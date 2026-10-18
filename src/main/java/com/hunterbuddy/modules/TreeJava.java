@@ -145,6 +145,8 @@ public final class TreeJava extends Module {
         autoSubscribe = false;
         engine.bots().register("lab", () -> new LabBot(labSettings));
         engine.bots().register("farmerbuddy", () -> new FarmerBuddyBot(farmerSettings, farmerCatalog, world, baritone, engine.outputs(), farmerWaypoints));
+        com.hunterbuddy.behavior.hunter.HunterSettings hunterSettings = new com.hunterbuddy.behavior.hunter.HunterSettings();
+        engine.bots().register("hunterbot", () -> new com.hunterbuddy.behavior.hunter.HunterBot(hunterSettings));
         engine.botSession(jsonl::session);
         List<SettingGroup> farmerStepGroups = new ArrayList<>();
         for (int i = 1; i <= FarmerSettings.MAX_STEPS; i++) farmerStepGroups.add(settings.createGroup("FarmerBuddy: step " + i));

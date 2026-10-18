@@ -1,0 +1,88 @@
+package com.hunterbuddy.behavior.hunter;
+
+import java.util.Locale;
+import java.util.Map;
+
+public final class HunterDecision {
+    public void decide(HunterNode node, Map<HunterDimension, HunterGrid> grids, double playerX, double playerZ,
+                        HunterDimension playerDimension, HunterTuning tuning, long now) {
+        HunterGrid grid = grids.get(node.dimension);
+        node.decision = "OBSERVE";
+        if (node.kind == HunterNode.Kind.HUB || node.kind == HunterNode.Kind.FORK || node.kind == HunterNode.Kind.CROSSING) {
+            node.decision = "EXPLORE_FRONTIER";
+            node.reasons.add("TRANSIT_NODE_NO_CHECK");
+            return;
+        }
+        if (node.square == HunterNode.Square.SQUARE_SPAWN) {
+            node.decision = "LOCAL_INSPECT";
+            node.reasons.add("VIEW_SQUARE_NO_PORTAL_CHECK");
+            return;
+        }
+        if (excluded(node, grids)) {
+            node.reasons.add("KNOWN_PORTAL_EXCLUSION_128_OW_BLOCKS");
+            return;
+        }
+        if (node.dimension == HunterDimension.NETHER && nearbyFreshOther(node, grid, tuning, now)) {
+            node.decision = "OBSERVE_LOCAL_PRESENCE";
+            node.reasons.add("FRESH_NETHER_ACTIVITY_ESTIMATE_NO_CHECK");
+            return;
+        }
+        HunterNode linked = node.shadow == null ? null : grids.get(node.shadow.dimension()).nodes.get(node.shadow.linkedNode());
+        boolean linkedSquare = linked != null && (linked.square == HunterNode.Square.SQUARE_PORTAL_112
+            || linked.square == HunterNode.Square.SQUARE_PORTAL_MODERN);
+        boolean square = node.square == HunterNode.Square.SQUARE_PORTAL_112 || node.square == HunterNode.Square.SQUARE_PORTAL_MODERN;
+        double probability;
+        if (square) probability = linkedSquare || linked != null && linked.kind == HunterNode.Kind.END
+            ? tuning.highProbability() : tuning.lowProbability();
+        else if (node.kind == HunterNode.Kind.END && node.dimension == HunterDimension.NETHER) {
+            boolean coherent = node.segments.stream().map(grid.segments::get).filter(segment -> segment != null)
+                .anyMatch(segment -> segment.width() <= tuning.thinWidth()
+                    && 1 - segment.gaps().stream().mapToInt(Integer::intValue).sum() / Math.max(1, segment.length()) >= tuning.continuity());
+            if (!coherent || !HunterScorer.remote(node, grid, tuning.remoteBlocks())) {
+                node.reasons.add("END_NOT_REMOTE_THIN_CONTINUOUS");
+                return;
+            }
+            probability = node.era == ChunkEra.OLD_112
+                ? linkedSquare ? tuning.highProbability() : tuning.mediumProbability()
+                : linked != null && linked.square == HunterNode.Square.SQUARE_PORTAL_MODERN
+                    ? tuning.highProbability() : tuning.lowProbability();
+        } else {
+            node.reasons.add("NODE_NOT_A_CHECK_CANDIDATE");
+            return;
+        }
+        double currentX = playerX;
+        double currentZ = playerZ;
+        if (playerDimension != null && playerDimension != node.dimension) {
+            currentX = playerDimension.project(playerX);
+            currentZ = playerDimension.project(playerZ);
+        }
+        double move = Math.hypot(node.x() - currentX, node.z() - currentZ) * tuning.moveCost();
+        double utility = probability * tuning.gain() - tuning.checkCost() - move;
+        node.reasons.add(String.format(Locale.ROOT, "M_UTILITY=%.3f p=%.3f gain=%.2f cost=%.2f move=%.3f", utility,
+            probability, tuning.gain(), tuning.checkCost(), move));
+        if (node.score >= tuning.minCheckScore() && utility > 0) node.decision = "WOULD_CHECK";
+        else node.reasons.add("SCORE_OR_EXPECTED_VALUE_TOO_LOW");
+    }
+
+    private boolean nearbyFreshOther(HunterNode node, HunterGrid grid, HunterTuning tuning, long now) {
+        for (int x = -8; x <= 8; x++) for (int z = -8; z <= 8; z++) {
+            HunterCell cell = grid.cell(node.chunkX + x, node.chunkZ + z);
+            if (cell != null && cell.era() == ChunkEra.MODERN_FRESH_OTHER && now - cell.seenAt() <= tuning.freshMaxAgeMs()
+                && Math.hypot(x * 16.0, z * 16.0) <= 128) return true;
+        }
+        return false;
+    }
+
+    public boolean excluded(HunterNode node, Map<HunterDimension, HunterGrid> grids) {
+        double x = node.dimension == HunterDimension.NETHER ? node.x() * 8 : node.x();
+        double z = node.dimension == HunterDimension.NETHER ? node.z() * 8 : node.z();
+        for (HunterDimension dimension : HunterDimension.values()) {
+            double scale = dimension == HunterDimension.NETHER ? 8 : 1;
+            for (HunterPortal portal : grids.get(dimension).portals.values()) {
+                if (portal.source() != HunterPortal.Source.OBSERVED) continue;
+                if (Math.abs(portal.x() * scale - x) <= 128 && Math.abs(portal.z() * scale - z) <= 128) return true;
+            }
+        }
+        return false;
+    }
+}
