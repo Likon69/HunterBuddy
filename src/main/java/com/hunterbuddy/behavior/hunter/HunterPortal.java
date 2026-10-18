@@ -1,5 +1,19 @@
 package com.hunterbuddy.behavior.hunter;
 
-public record HunterPortal(String id, double x, double y, double z, Source source, long seenAt) {
+public record HunterPortal(String id, double x, double y, double z, Source source, long seenAt,
+                           Marker marker, HunterWindow origin) {
+    public HunterPortal {
+        marker = marker == null ? Marker.UNREAD : marker;
+    }
+
+    public HunterPortal(String id, double x, double y, double z, Source source, long seenAt) {
+        this(id, x, y, z, source, seenAt, Marker.UNREAD, null);
+    }
+
+    public HunterPortal withVerdict(Marker verdict, HunterWindow departure) {
+        return new HunterPortal(id, x, y, z, source, seenAt, verdict, departure);
+    }
+
     public enum Source { OBSERVED, INFERRED, OWN }
+    public enum Marker { UNREAD, PLAIN, CORNERED, FALLBACK }
 }

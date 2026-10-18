@@ -46,12 +46,18 @@ public final class HunterExploration {
                     grid.squareCounts.merge(node.side, 1L, Long::sum);
                     log.accept("HunterBot M1_SQUARE dim=" + node.dimension + " side=" + node.side + " isolation=" + node.isolation
                         + " knownPerimeter=" + node.knownPerimeter + " count=" + grid.squareCounts.get(node.side));
+                    if (node.arrival != null) logArrival(node, log);
                 }
             } else {
                 old.seenAt = node.seenAt;
                 old.segments = node.segments;
                 old.isolation = node.isolation;
                 old.knownPerimeter = node.knownPerimeter;
+                if (node.arrival != null && !node.arrival.equals(old.arrival)) {
+                    old.arrival = node.arrival;
+                    grid.waypointChanges.add(old.id);
+                    logArrival(old, log);
+                }
                 grid.changedNodes.add(old.id);
                 grid.touch(old.chunkX, old.chunkZ);
             }
@@ -75,6 +81,10 @@ public final class HunterExploration {
         });
         for (HunterSegment segment : incoming.values()) refresh(grid, result.dimension(), segment, tuning, now);
         bound(grid, budget);
+    }
+
+    private void logArrival(HunterNode node, Consumer<String> log) {
+        log.accept("HunterBot SQUARE_ARRIVAL_BUMP node=" + node.id + " arrival=" + node.arrival.describe() + " estimate=true");
     }
 
     private boolean overlaps(HunterNode a, HunterNode b) {

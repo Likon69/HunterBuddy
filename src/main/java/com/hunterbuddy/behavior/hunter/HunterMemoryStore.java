@@ -142,7 +142,8 @@ public final class HunterMemoryStore implements AutoCloseable {
                 || node.reasons.stream().anyMatch(java.util.Objects::isNull) || node.segments.stream().anyMatch(java.util.Objects::isNull)
                 || HunterRegion.key(node.chunkX, node.chunkZ) != owner
                 || !node.dimension.name().equals(file.getParent().getFileName().toString())) throw new IOException("Invalid regional node");
-            if (node.shadow != null && (node.shadow.dimension() == null || node.shadow.linkedNode() == null)) throw new IOException("Invalid node shadow");
+            if (node.shadow != null && (node.shadow.dimension() == null || node.shadow.linkedNode() == null
+                || node.shadow.window() != null && !node.shadow.window().valid())) throw new IOException("Invalid node shadow");
         }
         for (HunterSegment segment : snapshot.segments()) {
             if (segment == null || segment.id() == null || segment.era() == null || segment.centerline().isEmpty()) throw new IOException("Invalid regional segment");
@@ -155,6 +156,7 @@ public final class HunterMemoryStore implements AutoCloseable {
         }
         for (HunterPortal portal : snapshot.portals()) {
             if (portal == null || portal.id() == null || portal.source() == null
+                || portal.origin() != null && !portal.origin().valid()
                 || HunterRegion.key((int) Math.floor(portal.x() / 16), (int) Math.floor(portal.z() / 16)) != owner) throw new IOException("Invalid regional portal");
         }
     }

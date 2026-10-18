@@ -7,8 +7,10 @@ import java.util.Map;
 
 public final class HunterScorer {
     private final HunterHighways highways = new HunterHighways();
+    private final HunterPlayerTrace traces = new HunterPlayerTrace();
 
-    public void score(HunterNode node, HunterGrid grid, HunterTuning tuning, HunterSignalPolicy policy, long now) {
+    public void score(HunterNode node, Map<HunterDimension, HunterGrid> grids, HunterTuning tuning, HunterSignalPolicy policy, long now) {
+        HunterGrid grid = grids.get(node.dimension);
         List<String> reasons = new ArrayList<>();
         double score = 0;
         if (node.kind == HunterNode.Kind.SQUARE) {
@@ -38,6 +40,13 @@ public final class HunterScorer {
             reasons.add("OBSERVED_ACTIVE_PORTAL +" + tuning.portalWeight());
         }
         if (node.shadow != null && !node.shadow.linkedNode().isEmpty()) reasons.add("KNOWN_SHADOW=" + node.shadow.linkedNode());
+        if (node.shadow != null && !node.shadow.exactMatch().isEmpty()) reasons.add("EXACT_SHADOW_MATCH=" + node.shadow.exactMatch());
+        node.noPlayerTrace = traces.absent(node, grids);
+        if (node.noPlayerTrace) {
+            score += tuning.noTraceWeight();
+            reasons.add("POSSIBLE_ENTITY_OR_IMMEDIATE_RETURN flag=NO_PLAYER_TRACE +" + tuning.noTraceWeight());
+            if (node.dimension == HunterDimension.NETHER) reasons.add("POSSIBLE_LIT_OVERWORLD_PORTAL +0");
+        }
         Map<HunterSignal.Kind, long[]> totals = new EnumMap<>(HunterSignal.Kind.class);
         for (HunterSignal signal : grid.signals(node.x(), node.z(), 128, now, policy)) {
             long[] total = totals.computeIfAbsent(signal.kind(), ignored -> new long[2]);

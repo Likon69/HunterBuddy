@@ -25,6 +25,8 @@ public final class HunterNode {
     public int squareMinX;
     public int squareMinZ;
     public boolean measured;
+    public HunterArrival arrival;
+    public boolean noPlayerTrace;
     public transient long evaluatedAt;
 
     public HunterNode(HunterDimension dimension, int chunkX, int chunkZ, Kind kind, Square square,
@@ -68,6 +70,8 @@ public final class HunterNode {
         copy.squareMinX = squareMinX;
         copy.squareMinZ = squareMinZ;
         copy.measured = measured;
+        copy.arrival = arrival;
+        copy.noPlayerTrace = noPlayerTrace;
         return copy;
     }
 

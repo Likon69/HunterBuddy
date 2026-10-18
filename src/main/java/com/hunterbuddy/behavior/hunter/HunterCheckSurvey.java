@@ -44,6 +44,8 @@ public final class HunterCheckSurvey extends Node {
         check.sightings.add(sighting);
         check.flags.add("OLD_PORTAL_NEARBY");
         check.route.runtime.portalSeen(check, index);
+        check.route.runtime.readFrame(HunterDimension.OVERWORLD, "check:" + check.id + ":seen:" + index,
+            sighting.position().block(), sighting.lit());
         if (sighting.lit()) unremembered.add(index);
     }
 

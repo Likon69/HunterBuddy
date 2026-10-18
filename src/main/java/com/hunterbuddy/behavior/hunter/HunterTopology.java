@@ -14,11 +14,15 @@ public final class HunterTopology {
     private final HunterSkeleton skeleton = new HunterSkeleton();
     private final HunterLineFit fitter = new HunterLineFit();
     private final HunterSquareDetector squares = new HunterSquareDetector();
+    private final HunterSquareBump bumps = new HunterSquareBump();
 
     public HunterTopologyResult analyze(HunterDimension dimension, Map<Long, HunterCell> cells,
                                          int x, int z, int vd, HunterTuning tuning, long now) {
         List<HunterSegment> segments = new ArrayList<>();
         List<HunterNode> nodes = new ArrayList<>(squares.detect(dimension, cells, x, z, tuning.radius(), tuning, now));
+        for (HunterNode square : nodes) {
+            if (square.square == HunterNode.Square.SQUARE_PORTAL_112) square.arrival = bumps.find(square, cells, vd == 0 ? 4 : vd);
+        }
         Map<Long, Integer> widths = new HashMap<>();
         long known = cells.values().stream().filter(cell -> cell.era() != ChunkEra.UNSEEN).count();
         long old = cells.values().stream().filter(cell -> cell.era() == ChunkEra.OLD_112).count();

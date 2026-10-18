@@ -49,9 +49,14 @@ public final class HunterSettings {
         integer(group, "portal-scan-budget", 4096, 256, 16384, "M: world blocks inspected per portal search tick.");
         integer(group, "portal-survey-seconds", 10, 1, 60, "M: maximum wait for chunks around the arrival portal before the old portal survey ends.");
         integer(group, "portal-site-budget", 32, 1, 128, "M: supported frame sites inspected per tick.");
+        integer(group, "fallback-reads", 2, 1, 16, "M: seen portals read per tick for the fallback platform signature.");
+        integer(group, "fallback-retry-seconds", 30, 1, 600, "M: seconds a seen portal waits for its neighbouring chunks and classification before the fallback read is dropped.");
+        integer(group, "fallback-pending", 64, 8, 1024, "Maximum seen portals waiting for the fallback platform read.");
         squareSides = group.add(new StringSetting.Builder().name("hunter-portal-sides")
-            .description("Candidate historical portal square sides, comma separated odd values from 3 to 31; M1 is measured per dimension.")
+            .description("Candidate historical portal square sides, comma separated values from 3 to 31, odd or even; an even side can also come from an odd square whose fringe is still old, which biases the radius estimate; M1 is measured per dimension.")
             .defaultValue("13,15,17").build());
+        integer(group, "radius-samples", 20, 1, 100000, "M: squares required in a side family 2k+1 and 2k+2 before the search radius remainder is estimated.");
+        integer(group, "no-trace-weight", 0, -100, 100, "M: score weight for a 1.12 square without a crossing trail, arrival bump or created frame inside; 0 until measured.");
         integer(group, "hud-x", 12, 0, 4096, "HUD horizontal position.");
         integer(group, "hud-y", 180, 0, 4096, "HUD vertical position.");
         integer(group, "analysis-radius", 64, 32, 128, "Local topology radius in chunks.");
@@ -175,7 +180,8 @@ public final class HunterSettings {
             integer("fresh-max-age-seconds") * 1000L, integer("hub-radius"), decimal("width-axis-angle"),
             portalSides(),
             integer("known-perimeter"), decimal("dense-old-ratio"), decimal("virgin-priority"),
-            decimal("highway-tolerance"), decimal("highway-follow-ratio"), decimal("departure-priority"));
+            decimal("highway-tolerance"), decimal("highway-follow-ratio"), decimal("departure-priority"),
+            integer("no-trace-weight"));
     }
 
     public HunterSignalPolicy signalPolicy() {
@@ -188,7 +194,7 @@ public final class HunterSettings {
 
     private java.util.List<Integer> portalSides() {
         var sides = Arrays.stream(squareSides.get().split(",")).map(String::trim).filter(value -> value.matches("[0-9]{1,2}"))
-            .map(Integer::parseInt).filter(side -> side >= 3 && side <= 31 && side % 2 == 1)
+            .map(Integer::parseInt).filter(side -> side >= 3 && side <= 31)
             .distinct().sorted(Comparator.reverseOrder()).toList();
         return sides.isEmpty() ? java.util.List.of(17, 15, 13) : sides;
     }

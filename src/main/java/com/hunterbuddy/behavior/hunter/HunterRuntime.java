@@ -1,6 +1,7 @@
 package com.hunterbuddy.behavior.hunter;
 
 import com.google.gson.Gson;
+import com.hunterbuddy.behavior.mc.WorldReader;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -20,6 +21,7 @@ import java.util.function.Consumer;
 import meteordevelopment.meteorclient.MeteorClient;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.util.WorldSavePath;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.chunk.WorldChunk;
 
 public final class HunterRuntime implements AutoCloseable {
@@ -38,12 +40,14 @@ public final class HunterRuntime implements AutoCloseable {
     private final Deque<Pending> waiting = new ArrayDeque<>();
     private final HunterArrivalTracker arrivals = new HunterArrivalTracker();
     private final HunterExploration exploration = new HunterExploration();
-    private final HunterShadows shadows = new HunterShadows();
+    private final HunterShadows shadows;
     private final HunterScorer scorer = new HunterScorer();
     private final HunterDecision decision = new HunterDecision();
+    private final HunterRadiusEstimate estimates = new HunterRadiusEstimate();
     private final HunterChunkSource source;
     private final HunterHud hud;
     private final HunterWaypoints waypoints;
+    private final HunterFallbackReader fallbacks;
     private final ExecutorService analyzer = Executors.newSingleThreadExecutor(task -> {
         Thread thread = new Thread(task, "hunter-topology");
         thread.setDaemon(true);
@@ -71,6 +75,7 @@ public final class HunterRuntime implements AutoCloseable {
     private List<String> latestReasons = List.of();
     private List<String> pilotLines = List.of();
     private List<String> checkLines = List.of();
+    private List<HunterRadiusEstimate.Estimate> radiusEstimates = List.of();
     private boolean closed;
     private boolean waypointEnabled;
 
@@ -86,6 +91,8 @@ public final class HunterRuntime implements AutoCloseable {
         source = new HunterChunkSource(client, this::receive);
         hud = new HunterHud(settings, this::hudLines);
         waypoints = new HunterWaypoints(log);
+        shadows = new HunterShadows(log);
+        fallbacks = new HunterFallbackReader(this, settings, new WorldReader(client));
     }
 
     public void start() {
@@ -189,10 +196,15 @@ public final class HunterRuntime implements AutoCloseable {
             }
         }
         String portalId = "seen:" + cell.x() + ":" + cell.z();
+        HunterPortal known = grid.portals.get(portalId);
         grid.removePortal(portalId);
         if (observation.activePortal() != null) {
             var pos = observation.activePortal();
-            grid.putPortal(new HunterPortal(portalId, pos.getX(), pos.getY(), pos.getZ(), HunterPortal.Source.OBSERVED, cell.seenAt()));
+            boolean unchanged = known != null && known.x() == pos.getX() && known.y() == pos.getY() && known.z() == pos.getZ();
+            HunterPortal portal = new HunterPortal(portalId, pos.getX(), pos.getY(), pos.getZ(), HunterPortal.Source.OBSERVED, cell.seenAt(),
+                unchanged ? known.marker() : HunterPortal.Marker.UNREAD, unchanged ? known.origin() : null);
+            grid.putPortal(portal);
+            if (portal.marker() == HunterPortal.Marker.UNREAD) fallbacks.request(dimension, session, portalId, pos, true);
         }
         for (HunterNode node : grid.nodeIndex.query(cell.x() - 8, cell.z() - 8, cell.x() + 8, cell.z() + 8)) grid.changedNodes.add(node.id);
         dirty(cell.x(), cell.z());
@@ -231,6 +243,7 @@ public final class HunterRuntime implements AutoCloseable {
                 PendingSignals pending = waitingSignals.removeFirst();
                 mergeSignals(pending.batch(), pending.passes());
             }
+            fallbacks.tick(dimension, session);
             HunterGrid grid = grid();
             long key = HunterCell.key(x, z);
             if (cache.ready(server, dimension, grid, x, z)) {
@@ -272,6 +285,7 @@ public final class HunterRuntime implements AutoCloseable {
             for (ChunkEra era : ChunkEra.values()) log.accept("HunterBot SHADOW_ERA dim=" + dimension + " " + grid().measurements.era(era));
             log.accept("HunterBot SIGNAL_TOTALS dim=" + dimension + " counts=" + grid().signalCounts.snapshot()
                 + " dropped=" + (signalSource.dropped() + signalPerception.dropped()));
+            radiusEstimates.forEach(estimate -> log.accept("HunterBot " + estimate.describe(dimension)));
         }
     }
 
@@ -350,7 +364,7 @@ public final class HunterRuntime implements AutoCloseable {
                 if (node == null) continue;
                 node.evaluatedAt = now;
                 shadows.update(node, grids);
-                scorer.score(node, grid, tuning, settings.signalPolicy(), now);
+                scorer.score(node, grids, tuning, settings.signalPolicy(), now);
                 decision.decide(node, grids, client.player.getX(), client.player.getZ(), dimension, tuning, settings.signalPolicy(), now);
                 if (node.decision.equals("WOULD_CHECK") && now - lastNearbyPlayer <= settings.integer("player-cooldown-seconds") * 1000L) {
                     node.decision = "OBSERVE";
@@ -371,6 +385,7 @@ public final class HunterRuntime implements AutoCloseable {
             latest = displayed.decision + " " + displayed.kind + " score=" + String.format(Locale.ROOT, "%.2f", displayed.score);
             latestReasons = List.copyOf(displayed.reasons);
         }
+        radiusEstimates = estimates.of(grids.get(dimension).squareCounts, tuning.squareSides(), settings.integer("radius-samples"));
     }
 
     public List<String> hudLines() {
@@ -381,6 +396,7 @@ public final class HunterRuntime implements AutoCloseable {
             lines.add("vd=" + (grid.measuredVd == 0 ? "unmeasured" : grid.measuredVd) + " nodes=" + grid.nodes.size()
                 + " segments=" + grid.segments.size() + " frontier=" + grid.frontier.size() + " regions=" + grid.regions.size());
             lines.add("M1 sides=" + grid.squareCounts);
+            radiusEstimates.forEach(estimate -> lines.add(estimate.describe(dimension)));
             lines.add("Signals=" + grid.signalCounts.totals());
             if (grid.lastSignal != null) lines.add("Last signal=" + grid.lastSignal.kind() + " @" + grid.lastSignal.x()
                 + "," + grid.lastSignal.y() + "," + grid.lastSignal.z() + " era=" + grid.lastSignal.era());
@@ -427,8 +443,14 @@ public final class HunterRuntime implements AutoCloseable {
             log("PORTAL_NOT_REMEMBERED id=" + portal.id() + " dimension=" + dim + " reason=region not resident");
             return;
         }
+        HunterPortal known = grid(dim).portals.get(portal.id());
+        if (known != null && portal.marker() == HunterPortal.Marker.UNREAD && known.marker() != HunterPortal.Marker.UNREAD) {
+            portal = portal.withVerdict(known.marker(), known.origin());
+        }
         grid(dim).putPortal(portal);
     }
+    public void readFrame(HunterDimension dim, String id, BlockPos at, boolean lit) { fallbacks.request(dim, session, id, at, lit); }
+    public void pin(String name, HunterDimension dim, int x, int z) { waypoints.pin(name, dim, x, z); }
     public void forgetSourcePortal(HunterCheckContext check) {
         HunterGrid grid = grid(HunterDimension.NETHER);
         grid.portals.values().stream().filter(portal -> check.sourcePortal.contains(new HunterCheckPoint(portal.x(), portal.y(), portal.z()).block()))
