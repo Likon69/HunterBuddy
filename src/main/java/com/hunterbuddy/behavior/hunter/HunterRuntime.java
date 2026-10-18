@@ -31,7 +31,10 @@ public final class HunterRuntime implements AutoCloseable {
     private final HunterRegionCache cache;
     private HunterMemory memory;
     private final HunterPerception perception = new HunterPerception();
-    private final Deque<HunterChunkClassifier.Observation> waiting = new ArrayDeque<>();
+    private final HunterSignalPerception signalPerception;
+    private final HunterSignalSource signalSource;
+    private final Deque<PendingSignals> waitingSignals = new ArrayDeque<>();
+    private final Deque<Pending> waiting = new ArrayDeque<>();
     private final HunterArrivalTracker arrivals = new HunterArrivalTracker();
     private final HunterExploration exploration = new HunterExploration();
     private final HunterShadows shadows = new HunterShadows();
@@ -73,9 +76,11 @@ public final class HunterRuntime implements AutoCloseable {
         this.settings = settings;
         this.log = log;
         this.announce = announce;
-        store = new HunterMemoryStore(MeteorClient.FOLDER.toPath().resolve("hunterbuddy/hunter-memory.json"));
+        store = new HunterMemoryStore(MeteorClient.FOLDER.toPath().resolve("hunterbuddy/hunter-memory.json"), log);
         loading = store.load();
         cache = new HunterRegionCache(store, settings, log);
+        signalPerception = new HunterSignalPerception(settings.integer("pending-signals"), log);
+        signalSource = new HunterSignalSource(client, signalPerception, settings);
         source = new HunterChunkSource(client, this::receive);
         hud = new HunterHud(settings, this::hudLines);
         waypoints = new HunterWaypoints(log);
@@ -85,12 +90,14 @@ public final class HunterRuntime implements AutoCloseable {
         bind();
         MeteorClient.EVENT_BUS.subscribe(source);
         MeteorClient.EVENT_BUS.subscribe(hud);
+        MeteorClient.EVENT_BUS.subscribe(signalSource);
         log.accept("HunterBot mode=" + (settings.autopilot() ? "PILOT" : "SHADOW") + "; thresholds marked M are estimates; no portal construction");
     }
 
     private boolean bind() {
         if (client.world == null || client.player == null || client.getNetworkHandler() == null) {
             source.clear();
+            signalSource.clear();
             arrivals.clear();
             lastTrace.clear();
             dimension = null;
@@ -98,7 +105,7 @@ public final class HunterRuntime implements AutoCloseable {
             return false;
         }
         HunterDimension next = HunterDimension.from(client.world.getRegistryKey().getValue().toString());
-        if (next == null) { source.clear(); dimension = null; worldId = 0; return false; }
+        if (next == null) { source.clear(); signalSource.clear(); dimension = null; worldId = 0; return false; }
         int nextWorld = System.identityHashCode(client.world);
         int nextConnection = System.identityHashCode(client.getNetworkHandler().getConnection());
         if (nextWorld != worldId || nextConnection != connectionId) {
@@ -119,38 +126,49 @@ public final class HunterRuntime implements AutoCloseable {
             windows.clear();
             queued.clear();
             waiting.clear();
+            waitingSignals.clear();
             arrivals.move(client.player.getChunkPos().x, client.player.getChunkPos().z, client.options.getClampedViewDistance(), monotone());
             source.bootstrap();
+            signalSource.bind(session, dimension);
         }
         return true;
     }
 
     private void receive(WorldChunk chunk, boolean received) {
         if (closed || !bind() || chunk.getWorld() != client.world) return;
-        if (perception.full(settings.integer("pending-chunks") - waiting.size())) { dropped++; return; }
         HunterGrid grid = grid();
-        if (!received && grid != null && grid.cell(chunk.getPos().x, chunk.getPos().z) != null) return;
+        HunterCell known = grid == null ? null : grid.cell(chunk.getPos().x, chunk.getPos().z);
+        if (!received && known != null && known.has(HunterCell.FIRST_RECEIPT)) return;
+        if (perception.full(settings.integer("pending-chunks") - waiting.size())) { dropped++; return; }
         HunterArrivalTracker.Estimate timing = received ? arrivals.estimate(chunk.getPos().x, chunk.getPos().z, monotone(),
             settings.integer("memory-delay-ms"), settings.integer("generation-delay-ms"))
             : new HunterArrivalTracker.Estimate(-1, HunterCell.Arrival.UNKNOWN, HunterArrivalTracker.Origin.UNKNOWN);
         long start = System.nanoTime();
         HunterChunkSnapshot snapshot = HunterChunkSnapshot.capture(server, dimension, session, chunk, timing, received);
-        if (grid != null) grid.measurements.capture(System.nanoTime() - start);
+        if (grid != null && received) grid.measurements.capture(System.nanoTime() - start);
         perception.submit(snapshot, settings.integer("palette-sections"));
     }
 
     private void merge(HunterChunkClassifier.Observation observation) {
+        merge(observation, 0);
+    }
+
+    private void merge(HunterChunkClassifier.Observation observation, int passes) {
         if (observation.session() != session || observation.dimension() != dimension || !observation.server().equals(server)) return;
         HunterGrid grid = grid();
         HunterCell cell = observation.cell();
         if (grid == null || !cache.ready(server, dimension, grid, cell.x(), cell.z())) {
-            if (waiting.size() < settings.integer("pending-chunks")) waiting.addLast(observation);
+            if (passes < settings.integer("waiting-passes") && waiting.size() < settings.integer("pending-chunks")) waiting.addLast(new Pending(observation, passes + 1));
             else dropped++;
             return;
         }
         HunterCell previous = grid.cell(cell.x(), cell.z());
-        if (!observation.received() && previous != null) return;
+        if (!observation.received() && previous != null) {
+            grid.region(cell.x(), cell.z()).lockFirstReceipt(cell);
+            return;
+        }
         grid.put(cell);
+        signalPerception.chunks(session, dimension, observation.signals(), settings.signalPolicy());
         HunterCell stored = grid.cell(cell.x(), cell.z());
         if (observation.received()) observed++;
         grid.measurements.sample(cell.era(), observation.measurement());
@@ -160,9 +178,12 @@ public final class HunterRuntime implements AutoCloseable {
         }
         if (dimension == HunterDimension.NETHER) {
             var sample = observation.measurement();
-            log.accept(String.format(Locale.ROOT, "HunterBot SHADOW_SAMPLE dim=NETHER chunk=%d,%d era=%s bedrock112=%.6f matches=%d/%d agedFires=%d scanMs=%.3f",
-                cell.x(), cell.z(), cell.era(), sample.matches() / (double) Math.max(1, sample.compared()), sample.matches(), sample.compared(),
-                sample.agedFires(), sample.scanNanos() / 1_000_000.0));
+            double agreement = sample.matches() / (double) Math.max(1, sample.compared());
+            double threshold = settings.decimal("bedrock-agreement");
+            if (cell.era() == ChunkEra.OLD_112 ? agreement < threshold : agreement > threshold) {
+                log.accept(String.format(Locale.ROOT, "HunterBot BEDROCK_CONTRADICTION dim=NETHER chunk=%d,%d era=%s agreement=%.6f matches=%d/%d",
+                    cell.x(), cell.z(), cell.era(), agreement, sample.matches(), sample.compared()));
+            }
         }
         String portalId = "seen:" + cell.x() + ":" + cell.z();
         grid.removePortal(portalId);
@@ -194,9 +215,19 @@ public final class HunterRuntime implements AutoCloseable {
                 (int) Math.floor(dimension.project(client.player.getZ()) / 16));
             arrivals.move(x, z, client.options.getClampedViewDistance(), monotone());
             source.poll();
+            signalSource.poll();
             perception.drain(settings.integer("results-per-tick"), this::merge, log);
+            signalPerception.drain(settings.integer("results-per-tick"), batch -> mergeSignals(batch, 0));
             int count = Math.min(waiting.size(), settings.integer("results-per-tick"));
-            for (int i = 0; i < count; i++) merge(waiting.removeFirst());
+            for (int i = 0; i < count; i++) {
+                Pending pending = waiting.removeFirst();
+                merge(pending.observation(), pending.passes());
+            }
+            int signalCount = Math.min(waitingSignals.size(), settings.integer("results-per-tick"));
+            for (int i = 0; i < signalCount; i++) {
+                PendingSignals pending = waitingSignals.removeFirst();
+                mergeSignals(pending.batch(), pending.passes());
+            }
             HunterGrid grid = grid();
             long key = HunterCell.key(x, z);
             if (cache.ready(server, dimension, grid, x, z)) {
@@ -236,6 +267,30 @@ public final class HunterRuntime implements AutoCloseable {
             lastMetrics = tick;
             log.accept("HunterBot TIMING dim=" + dimension + " " + grid().measurements.timing() + " dropped=" + dropped);
             for (ChunkEra era : ChunkEra.values()) log.accept("HunterBot SHADOW_ERA dim=" + dimension + " " + grid().measurements.era(era));
+            log.accept("HunterBot SIGNAL_TOTALS dim=" + dimension + " counts=" + grid().signalCounts.snapshot()
+                + " dropped=" + (signalSource.dropped() + signalPerception.dropped()));
+        }
+    }
+
+    private void mergeSignals(HunterSignalPerception.Batch batch, int passes) {
+        if (batch.session() != session || batch.dimension() != dimension) return;
+        HunterGrid grid = grid();
+        if (grid == null) return;
+        HunterSignalPolicy policy = settings.signalPolicy();
+        List<HunterSignal> blocked = new ArrayList<>();
+        for (HunterSignal signal : batch.signals()) {
+            if (!cache.ready(server, dimension, grid, signal.chunkX(), signal.chunkZ())) { blocked.add(signal); continue; }
+            HunterCell cell = grid.cell(signal.chunkX(), signal.chunkZ());
+            HunterSignal current = signal.era() == ChunkEra.UNSEEN && cell != null ? signal.withEra(cell.era()) : signal;
+            if (grid.putSignal(current, policy.regionLimit())) log.accept("HunterBot SIGNAL_NEW kind=" + current.kind()
+                + " dim=" + dimension + " chunk=" + current.chunkX() + "," + current.chunkZ() + " count=" + current.count()
+                + " example=" + current.x() + "," + current.y() + "," + current.z() + " era=" + current.era()
+                + " weight=" + policy.weight(current.kind()) + " mode=" + (current.kind().live ? "LIVE" : "DURABLE"));
+        }
+        if (!blocked.isEmpty()) {
+            if (passes < settings.integer("waiting-passes") && waitingSignals.size() < settings.integer("pending-signals")) {
+                waitingSignals.addLast(new PendingSignals(new HunterSignalPerception.Batch(batch.session(), batch.dimension(), List.copyOf(blocked)), passes + 1));
+            } else dropped += blocked.size();
         }
     }
 
@@ -292,14 +347,14 @@ public final class HunterRuntime implements AutoCloseable {
                 if (node == null) continue;
                 node.evaluatedAt = now;
                 shadows.update(node, grids);
-                scorer.score(node, grid, tuning, now);
-                decision.decide(node, grids, client.player.getX(), client.player.getZ(), dimension, tuning, now);
+                scorer.score(node, grid, tuning, settings.signalPolicy(), now);
+                decision.decide(node, grids, client.player.getX(), client.player.getZ(), dimension, tuning, settings.signalPolicy(), now);
                 if (node.decision.equals("WOULD_CHECK") && now - lastNearbyPlayer <= settings.integer("player-cooldown-seconds") * 1000L) {
                     node.decision = "OBSERVE";
                     node.reasons.add("NEARBY_PLAYER_COOLDOWN_NO_CHECK");
                 }
                 if (node.dimension == dimension && (displayed == null || node.score > displayed.score)) displayed = node;
-                String signature = node.decision + ":" + node.score + ":" + node.reasons.stream().filter(reason -> !reason.startsWith("M_UTILITY=")).toList();
+                String signature = node.decisionSignature();
                 if (node.announced.equals(signature)) continue;
                 node.announced = signature;
                 grid.touch(node.chunkX, node.chunkZ);
@@ -323,6 +378,9 @@ public final class HunterRuntime implements AutoCloseable {
             lines.add("vd=" + (grid.measuredVd == 0 ? "unmeasured" : grid.measuredVd) + " nodes=" + grid.nodes.size()
                 + " segments=" + grid.segments.size() + " frontier=" + grid.frontier.size() + " regions=" + grid.regions.size());
             lines.add("M1 sides=" + grid.squareCounts);
+            lines.add("Signals=" + grid.signalCounts.totals());
+            if (grid.lastSignal != null) lines.add("Last signal=" + grid.lastSignal.kind() + " @" + grid.lastSignal.x()
+                + "," + grid.lastSignal.y() + "," + grid.lastSignal.z() + " era=" + grid.lastSignal.era());
             lines.add(grid.measurements.timing());
             if (dimension == HunterDimension.NETHER) for (ChunkEra era : ChunkEra.values()) {
                 if (era != ChunkEra.UNSEEN) lines.add(grid.measurements.era(era));
@@ -331,7 +389,8 @@ public final class HunterRuntime implements AutoCloseable {
         lines.add("Received=" + observed + " dropped=" + dropped + " pending windows=" + windows.size());
         lines.addAll(pilotLines);
         lines.add(latest);
-        lines.addAll(latestReasons);
+        lines.addAll(latestReasons.stream().limit(8).toList());
+        if (latestReasons.size() > 8) lines.add("Additional reasons=" + (latestReasons.size() - 8));
         return List.copyOf(lines);
     }
 
@@ -361,6 +420,9 @@ public final class HunterRuntime implements AutoCloseable {
         closed = true;
         MeteorClient.EVENT_BUS.unsubscribe(source);
         MeteorClient.EVENT_BUS.unsubscribe(hud);
+        MeteorClient.EVENT_BUS.unsubscribe(signalSource);
+        signalSource.clear();
+        signalPerception.close();
         source.clear();
         perception.close();
         if (analysis != null) analysis.cancel(true);
@@ -373,4 +435,6 @@ public final class HunterRuntime implements AutoCloseable {
     }
 
     private record Window(String server, HunterDimension dimension, int session, int x, int z) {}
+    private record Pending(HunterChunkClassifier.Observation observation, int passes) {}
+    private record PendingSignals(HunterSignalPerception.Batch batch, int passes) {}
 }

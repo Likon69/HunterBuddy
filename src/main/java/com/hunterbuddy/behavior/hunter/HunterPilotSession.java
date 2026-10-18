@@ -6,6 +6,7 @@ import com.hunterbuddy.behavior.core.Key;
 import com.hunterbuddy.behavior.core.Node;
 import com.hunterbuddy.behavior.core.NodeResult;
 import com.hunterbuddy.behavior.core.Scope;
+import com.hunterbuddy.behavior.core.Success;
 import com.hunterbuddy.behavior.core.TickContext;
 
 public final class HunterPilotSession extends Decorator {
@@ -18,6 +19,13 @@ public final class HunterPilotSession extends Decorator {
     protected NodeResult onTick(TickContext ctx) {
         route.runtime.tick(ctx.tick());
         ctx.bb().set(ctx.owner(), ROUTE, route);
+        if (route.runtime.dimension() == HunterDimension.NETHER && ctx.sensors().y() < 128) {
+            route.result = "Nether autopilot refused below y=128; no under-roof flight or return";
+            route.runtime.log("PILOT_REFUSED reason=" + route.result);
+            child().halt(ctx, ExitReason.ABORTED);
+            ctx.stopBot(ExitReason.STOPPED, route.result);
+            return Success.INSTANCE;
+        }
         return child().execute(ctx);
     }
 

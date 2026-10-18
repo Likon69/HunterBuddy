@@ -13,12 +13,12 @@ public final class HunterRecover extends Node {
 
     @Override
     protected NodeResult onTick(TickContext ctx) {
-        if (route.lastKnown == null) { route.returnHome("no last known trail point"); return Success.INSTANCE; }
+        if (route.lastKnown == null) { route.endBranch("no last known trail point", false); return Success.INSTANCE; }
         route.aim(route.lastKnown, ctx);
         if (route.phase != HunterRoute.Phase.RECOVER) return Success.INSTANCE;
         if (route.distance(route.lastKnown) > 2) return new Running("returning to last known old band");
         HunterGrid grid = route.runtime.grid();
-        if (grid == null || !route.navigation.oldInView(grid, route.x(), route.z(), route.vd())) route.returnHome("old trail absent at recovery point");
+        if (grid == null || !route.navigation.oldInView(grid, route.x(), route.z(), route.vd())) route.endBranch("old trail absent at recovery point", false);
         else {
             route.noOldSince = -1;
             route.gap = 0;

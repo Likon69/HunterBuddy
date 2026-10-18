@@ -1,12 +1,14 @@
 package com.hunterbuddy.behavior.hunter;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 
 public final class HunterScorer {
     private final HunterHighways highways = new HunterHighways();
 
-    public void score(HunterNode node, HunterGrid grid, HunterTuning tuning, long now) {
+    public void score(HunterNode node, HunterGrid grid, HunterTuning tuning, HunterSignalPolicy policy, long now) {
         List<String> reasons = new ArrayList<>();
         double score = 0;
         if (node.kind == HunterNode.Kind.SQUARE) {
@@ -36,6 +38,17 @@ public final class HunterScorer {
             reasons.add("OBSERVED_ACTIVE_PORTAL +" + tuning.portalWeight());
         }
         if (node.shadow != null && !node.shadow.linkedNode().isEmpty()) reasons.add("KNOWN_SHADOW=" + node.shadow.linkedNode());
+        Map<HunterSignal.Kind, long[]> totals = new EnumMap<>(HunterSignal.Kind.class);
+        for (HunterSignal signal : grid.signals(node.x(), node.z(), 128, now, policy)) {
+            long[] total = totals.computeIfAbsent(signal.kind(), ignored -> new long[2]);
+            total[0] += signal.count();
+            total[1]++;
+        }
+        for (var entry : totals.entrySet()) {
+            int weight = policy.weight(entry.getKey());
+            score += weight;
+            reasons.add("SIGNAL_" + entry.getKey() + " x" + entry.getValue()[0] + " chunks=" + entry.getValue()[1] + " +" + weight);
+        }
         if (node.kind == HunterNode.Kind.HUB || highways.distance(node.dimension, node.x(), node.z()) <= tuning.highwayTolerance()) {
             score *= tuning.publicMultiplier();
             reasons.add("PUBLIC_HIGHWAY_OR_HUB x" + tuning.publicMultiplier());

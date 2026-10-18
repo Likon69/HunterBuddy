@@ -5,9 +5,15 @@ import java.util.Map;
 
 public final class HunterDecision {
     public void decide(HunterNode node, Map<HunterDimension, HunterGrid> grids, double playerX, double playerZ,
-                        HunterDimension playerDimension, HunterTuning tuning, long now) {
+                        HunterDimension playerDimension, HunterTuning tuning, HunterSignalPolicy policy, long now) {
         HunterGrid grid = grids.get(node.dimension);
         node.decision = "OBSERVE";
+        if (node.dimension == HunterDimension.NETHER && (nearbyFreshOther(node, grid, tuning, now)
+            || grid.signals(node.x(), node.z(), 128, now, policy).stream().anyMatch(signal -> signal.kind().live))) {
+            node.decision = "OBSERVE_LOCAL_PRESENCE";
+            node.reasons.add("LIVE_NETHER_PRESENCE_NO_CHECK");
+            return;
+        }
         if (node.kind == HunterNode.Kind.HUB || node.kind == HunterNode.Kind.FORK || node.kind == HunterNode.Kind.CROSSING) {
             node.decision = "EXPLORE_FRONTIER";
             node.reasons.add("TRANSIT_NODE_NO_CHECK");
@@ -22,11 +28,6 @@ public final class HunterDecision {
         }
         if (excluded(node, grids)) {
             node.reasons.add("KNOWN_PORTAL_EXCLUSION_128_OW_BLOCKS");
-            return;
-        }
-        if (node.dimension == HunterDimension.NETHER && nearbyFreshOther(node, grid, tuning, now)) {
-            node.decision = "OBSERVE_LOCAL_PRESENCE";
-            node.reasons.add("FRESH_NETHER_ACTIVITY_ESTIMATE_NO_CHECK");
             return;
         }
         HunterNode linked = node.shadow == null ? null : grids.get(node.shadow.dimension()).nodes.get(node.shadow.linkedNode());

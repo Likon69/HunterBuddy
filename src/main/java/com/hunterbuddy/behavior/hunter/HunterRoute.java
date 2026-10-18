@@ -24,6 +24,7 @@ public final class HunterRoute {
     final HunterNavigation navigation = new HunterNavigation();
     final HunterHighways highways = new HunterHighways();
     final BlockPos home;
+    final String homeWorld;
     final HunterDimension dimension;
     final Map<String, Integer> attempts = new HashMap<>();
     final Set<String> deferred = new HashSet<>();
@@ -43,6 +44,7 @@ public final class HunterRoute {
     String result = "no private old trail available";
     CompletableFuture<HunterFrontier> saved;
     private HunterTuning measuredTuning;
+    private long savedReadAt = Long.MIN_VALUE;
 
     public HunterRoute(HunterRuntime runtime, HunterSettings settings, WorldReader world, BaritoneBridge baritone, Outputs outputs) {
         this.runtime = runtime;
@@ -51,6 +53,7 @@ public final class HunterRoute {
         this.baritone = baritone;
         this.outputs = outputs;
         home = world.feet().toImmutable();
+        homeWorld = world.storageKey();
         dimension = HunterDimension.from(world.identity().dimensionKey());
     }
 
@@ -104,17 +107,25 @@ public final class HunterRoute {
         next = best();
         if (next != null) return true;
         if (saved == null) {
+            long now = System.nanoTime() / 1_000_000;
+            if (savedReadAt != Long.MIN_VALUE && now - savedReadAt < settings.integer("frontier-read-seconds") * 1000L) return false;
             Set<String> excluded = new HashSet<>(deferred);
             attempts.forEach((id, visits) -> { if (visits >= settings.integer("branch-attempts")) excluded.add(id); });
             HunterGrid grid = runtime.grid();
             if (grid != null) for (String id : grid.traversed) { excluded.add(id + ":A"); excluded.add(id + ":B"); }
             saved = runtime.savedFrontier(world.feet().getX(), world.feet().getZ(), excluded);
+            savedReadAt = now;
             return false;
         }
         if (!saved.isDone()) return false;
         try { next = saved.join(); }
         catch (RuntimeException ex) { runtime.log("FRONTIER_READ_FAILED reason=" + ex.getMessage()); }
         return true;
+    }
+
+    void retryFrontierRead() {
+        if (saved != null && saved.isDone() && System.nanoTime() / 1_000_000 - savedReadAt
+            >= settings.integer("frontier-read-seconds") * 1000L) saved = null;
     }
 
     void endBranch(String reason, boolean confirmed) {
@@ -160,7 +171,10 @@ public final class HunterRoute {
             if (navigation.oldInView(grid, x(), z(), radius)) noOldSince = -1;
             else if (noOldSince < 0) noOldSince = ctx.tick();
             else if (ctx.tick() - noOldSince >= settings.integer("lost-seconds") * 20L) {
-                if (lastKnown == null || recoveries++ >= settings.integer("branch-attempts")) returnHome("old trail lost; recovery limit reached");
+                if (lastKnown == null || recoveries++ >= settings.integer("branch-attempts")) {
+                    endBranch("old trail lost; branch recovery limit reached", false);
+                    recoveries = 0;
+                }
                 else { phase = Phase.RECOVER; runtime.log("TRACE_LOST returnTo=" + lastKnown); }
             }
         }

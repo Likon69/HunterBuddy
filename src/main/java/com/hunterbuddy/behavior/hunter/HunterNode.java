@@ -50,6 +50,11 @@ public final class HunterNode {
         return chunkZ * 16.0 + 8;
     }
 
+    public String decisionSignature() {
+        return decision + ":" + score + ":" + reasons.stream().filter(reason -> reason.startsWith("SIGNAL_"))
+            .map(reason -> reason.split(" ", 2)[0]).distinct().sorted().toList();
+    }
+
     public HunterNode snapshot() {
         HunterNode copy = new HunterNode(dimension, chunkX, chunkZ, kind, square, side, era, segments, firstSeenAt);
         copy.seenAt = seenAt;

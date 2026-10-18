@@ -14,7 +14,7 @@ public final class HunterSearch extends Node {
     @Override
     protected NodeResult onTick(TickContext ctx) {
         HunterGrid grid = route.runtime.grid();
-        if (grid == null) { route.returnHome("continuation memory unavailable"); return Success.INSTANCE; }
+        if (grid == null) { route.endBranch("continuation memory unavailable", false); return Success.INSTANCE; }
         int vd = route.vd();
         int tolerance = (int) Math.ceil(Math.max(route.tuning().minGap(),
             route.tuning().gapMultiplier() * (route.segment == null ? 0 : route.segment.gapMedian())));

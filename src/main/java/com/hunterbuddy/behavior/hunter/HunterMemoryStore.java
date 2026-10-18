@@ -14,25 +14,26 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 
 public final class HunterMemoryStore implements AutoCloseable {
     private final Gson gson = new Gson();
     private final Path path;
+    private final Consumer<String> log;
     private final ExecutorService worker = Executors.newSingleThreadExecutor(task -> {
         Thread thread = new Thread(task, "hunter-memory");
         thread.setDaemon(true);
         return thread;
     });
 
-    public HunterMemoryStore(Path path) { this.path = path; }
+    public HunterMemoryStore(Path path, Consumer<String> log) { this.path = path; this.log = log; }
 
     public CompletableFuture<HunterMemory> load() {
         return CompletableFuture.supplyAsync(() -> {
             if (!Files.exists(path)) return new HunterMemory();
             try {
                 int version = version();
-                if (version == 1) return new HunterLegacyMemory(this, gson).load(path);
-                if (version != 2) throw new IOException("Unsupported hunter memory version");
+                if (version != 2) throw new IOException("Unsupported hunter memory version " + version + "; expected 2; original file preserved");
                 try (var reader = Files.newBufferedReader(path)) { return gson.fromJson(reader, HunterMemory.class); }
             } catch (IOException | RuntimeException ex) {
                 throw new IllegalStateException("Cannot load hunter memory " + path, ex);
@@ -67,7 +68,8 @@ public final class HunterMemoryStore implements AutoCloseable {
                 if (key == HunterRegion.key(HunterCell.x(anchor), HunterCell.z(anchor))) traversed.add(segment.id());
                 write(file, new HunterRegionSnapshot(snapshot.x(), snapshot.z(), snapshot.frontier().stream()
                     .filter(branch -> !branch.segment().equals(segment.id())).toList(), snapshot.nodes(), snapshot.segments(), traversed,
-                    snapshot.portals(), snapshot.states(), snapshot.firstSeen(), snapshot.lastSeen(), snapshot.arrivalMs(), snapshot.widths()));
+                    snapshot.portals(), snapshot.states(), snapshot.firstSeen(), snapshot.lastSeen(), snapshot.arrivalMs(), snapshot.widths(),
+                    snapshot.signals(), snapshot.signalKinds()));
             }
         }, worker);
     }
@@ -81,7 +83,8 @@ public final class HunterMemoryStore implements AutoCloseable {
             try (var paths = Files.list(directory)) {
                 var iterator = paths.filter(file -> file.getFileName().toString().endsWith(".json")).iterator();
                 while (iterator.hasNext()) {
-                    try (var reader = new com.google.gson.stream.JsonReader(Files.newBufferedReader(iterator.next()))) {
+                    Path file = iterator.next();
+                    try (var reader = new com.google.gson.stream.JsonReader(Files.newBufferedReader(file))) {
                         reader.beginObject();
                         while (reader.hasNext()) {
                             if (!reader.nextName().equals("frontier")) { reader.skipValue(); continue; }
@@ -94,7 +97,7 @@ public final class HunterMemoryStore implements AutoCloseable {
                             }
                             break;
                         }
-                    }
+                    } catch (IOException | RuntimeException ex) { quarantine(file, ex); }
                 }
             } catch (IOException ex) { throw new IllegalStateException("Cannot inspect saved hunter frontier", ex); }
             return best;
@@ -108,22 +111,71 @@ public final class HunterMemoryStore implements AutoCloseable {
             snapshot.region();
             if (snapshot.nodes() == null || snapshot.segments() == null || snapshot.frontier() == null
                 || snapshot.traversed() == null || snapshot.portals() == null) throw new IOException("Missing regional metadata");
+            if (!file.getFileName().toString().equals(snapshot.x() + "_" + snapshot.z() + ".json")) throw new IOException("Region coordinate mismatch");
+            for (short state : snapshot.states()) {
+                if ((state & 7) > ChunkEra.values().length || (state >> 3 & 7) >= PaletteState.values().length) {
+                    throw new IOException("Invalid packed cell state");
+                }
+            }
+            for (HunterSignal signal : snapshot.signals()) {
+                if (signal.kind() == null || signal.era() == null || HunterRegion.key(signal.chunkX(), signal.chunkZ())
+                    != HunterCell.key(snapshot.x(), snapshot.z())) throw new IOException("Invalid regional signal");
+            }
+            validateMetadata(snapshot, file);
             return snapshot;
-        } catch (IOException | RuntimeException ex) { throw new IllegalStateException("Cannot read hunter region " + file, ex); }
+        } catch (IOException | RuntimeException ex) {
+            quarantine(file, ex);
+            return null;
+        }
     }
 
-    Path directory(String server, HunterDimension dimension) {
+    private void validateMetadata(HunterRegionSnapshot snapshot, Path file) throws IOException {
+        long owner = HunterCell.key(snapshot.x(), snapshot.z());
+        for (HunterNode node : snapshot.nodes()) {
+            if (node == null || node.id == null || node.dimension == null || node.kind == null || node.square == null
+                || node.era == null || node.segments == null || node.reasons == null || node.decision == null || node.announced == null
+                || node.reasons.stream().anyMatch(java.util.Objects::isNull) || node.segments.stream().anyMatch(java.util.Objects::isNull)
+                || HunterRegion.key(node.chunkX, node.chunkZ) != owner
+                || !node.dimension.name().equals(file.getParent().getFileName().toString())) throw new IOException("Invalid regional node");
+            if (node.shadow != null && (node.shadow.dimension() == null || node.shadow.linkedNode() == null)) throw new IOException("Invalid node shadow");
+        }
+        for (HunterSegment segment : snapshot.segments()) {
+            if (segment == null || segment.id() == null || segment.era() == null || segment.centerline().isEmpty()) throw new IOException("Invalid regional segment");
+            long anchor = segment.centerline().get(segment.centerline().size() / 2);
+            if (HunterRegion.key(HunterCell.x(anchor), HunterCell.z(anchor)) != owner) throw new IOException("Invalid segment owner");
+        }
+        for (HunterFrontier branch : snapshot.frontier()) {
+            if (branch == null || branch.id() == null || branch.node() == null || branch.segment() == null
+                || HunterRegion.key(HunterCell.x(branch.target()), HunterCell.z(branch.target())) != owner) throw new IOException("Invalid regional frontier");
+        }
+        for (HunterPortal portal : snapshot.portals()) {
+            if (portal == null || portal.id() == null || portal.source() == null
+                || HunterRegion.key((int) Math.floor(portal.x() / 16), (int) Math.floor(portal.z() / 16)) != owner) throw new IOException("Invalid regional portal");
+        }
+    }
+
+    private void quarantine(Path file, Exception cause) {
+        Path backup = file.resolveSibling(file.getFileName() + ".corrupt-" + System.currentTimeMillis() + "-" + java.util.UUID.randomUUID());
+        try {
+            Files.move(file, backup);
+            log.accept("HunterBot REGION_QUARANTINED file=" + file + " backup=" + backup + " reason=" + cause.getMessage());
+        } catch (IOException move) {
+            throw new IllegalStateException("Cannot preserve unreadable hunter region " + file, move);
+        }
+    }
+
+    private Path directory(String server, HunterDimension dimension) {
         try {
             String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(server.getBytes(StandardCharsets.UTF_8)));
             return path.resolveSibling("hunter-regions").resolve(hash).resolve(dimension.name());
         } catch (NoSuchAlgorithmException ex) { throw new IllegalStateException(ex); }
     }
 
-    Path regionPath(String server, HunterDimension dimension, long key) {
+    private Path regionPath(String server, HunterDimension dimension, long key) {
         return directory(server, dimension).resolve(HunterCell.x(key) + "_" + HunterCell.z(key) + ".json");
     }
 
-    void write(Path file, Object snapshot) {
+    private void write(Path file, Object snapshot) {
         try {
             Files.createDirectories(file.getParent());
             Path temporary = file.resolveSibling(file.getFileName() + ".tmp-" + java.util.UUID.randomUUID());

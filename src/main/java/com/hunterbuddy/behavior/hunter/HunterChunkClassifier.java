@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter;
 
+import java.util.List;
 import java.util.Set;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
@@ -78,19 +79,20 @@ public final class HunterChunkClassifier {
             : fresh && chunk.timing().origin() == HunterArrivalTracker.Origin.SELF_ESTIMATE ? ChunkEra.MODERN_FRESH_MINE
             : fresh && chunk.timing().origin() == HunterArrivalTracker.Origin.OTHER_ESTIMATE ? ChunkEra.MODERN_FRESH_OTHER
             : !fresh && palette == PaletteState.LINEAR ? ChunkEra.MODERN_STORED : ChunkEra.MODERN_UNCERTAIN;
-        int flags = (chunk.received() ? HunterCell.FIRST_RECEIPT : 0) | (modernBiome ? HunterCell.MODERN_BIOME : 0)
+        int flags = HunterCell.FIRST_RECEIPT | (modernBiome ? HunterCell.MODERN_BIOME : 0)
             | (plains ? HunterCell.PLAINS_BIOME : 0);
-        if (chunk.received() && era == ChunkEra.OLD_112 && conversion) {
+        if (era == ChunkEra.OLD_112 && conversion) {
             flags |= HunterCell.VIRGIN;
-            if (chunk.timing().arrival() == HunterCell.Arrival.MEM) flags |= HunterCell.OLD_FIRST_LOAD_OTHER;
+            if (chunk.received() && chunk.timing().arrival() == HunterCell.Arrival.MEM) flags |= HunterCell.OLD_FIRST_LOAD_OTHER;
         }
         HunterBedrock112.Result bedrock = chunk.dimension() == HunterDimension.NETHER
             ? new HunterBedrock112().compare(chunk.x(), chunk.z(), key -> state(chunk, key & 15, key >>> 8, key >>> 4 & 15).isOf(Blocks.BEDROCK))
             : new HunterBedrock112.Result(0, 0);
         HunterCell cell = new HunterCell(chunk.x(), chunk.z(), era, chunk.seenAt(), chunk.seenAt(), palette,
             (int) Math.min(Integer.MAX_VALUE, chunk.timing().delay()), chunk.timing().arrival(), flags);
+        List<HunterSignal> signals = new HunterBlockSignals().scan(chunk, era);
         return new Observation(chunk.server(), chunk.dimension(), chunk.session(), cell, portal, chunk.received(),
-            new HunterMeasurements.Sample(bedrock.matches(), bedrock.compared(), fires, System.nanoTime() - started));
+            new HunterMeasurements.Sample(bedrock.matches(), bedrock.compared(), fires, System.nanoTime() - started), signals);
     }
 
     private boolean agedFire(BlockState state) {
@@ -104,5 +106,5 @@ public final class HunterChunkClassifier {
     }
 
     public record Observation(String server, HunterDimension dimension, int session, HunterCell cell, BlockPos activePortal,
-                              boolean received, HunterMeasurements.Sample measurement) {}
+                              boolean received, HunterMeasurements.Sample measurement, List<HunterSignal> signals) {}
 }

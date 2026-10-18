@@ -1,6 +1,8 @@
 package com.hunterbuddy.behavior.hunter;
 
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 
 public final class HunterRegion {
@@ -18,6 +20,8 @@ public final class HunterRegion {
     public final Set<String> segments = new HashSet<>();
     public final Set<String> frontier = new HashSet<>();
     public final Set<String> portals = new HashSet<>();
+    public final Map<HunterSignal.Key, HunterSignal> signals = new HashMap<>();
+    public final int[] signalKinds = new int[1024];
     public long revision;
     public long savedRevision;
 
@@ -73,6 +77,23 @@ public final class HunterRegion {
         if (((states[index] & 0xffff) >> 8 & HunterCell.VISITED) != 0) return;
         states[index] |= (short) (HunterCell.VISITED << 8);
         revision++;
+    }
+
+    public void lockFirstReceipt(HunterCell observed) {
+        int index = index(observed.x(), observed.z());
+        if (((states[index] & 0xffff) >> 8 & HunterCell.FIRST_RECEIPT) != 0) return;
+        int mask = (HunterCell.FIRST_RECEIPT | HunterCell.VIRGIN) << 8;
+        states[index] = (short) (states[index] & ~mask | (observed.flags() << 8 & mask));
+        revision++;
+    }
+
+    public boolean firstSignal(HunterSignal signal) {
+        int index = index(signal.chunkX(), signal.chunkZ());
+        int bit = 1 << signal.kind().ordinal();
+        if ((signalKinds[index] & bit) != 0) return false;
+        signalKinds[index] |= bit;
+        revision++;
+        return true;
     }
 
     public void width(int chunkX, int chunkZ, int width) {

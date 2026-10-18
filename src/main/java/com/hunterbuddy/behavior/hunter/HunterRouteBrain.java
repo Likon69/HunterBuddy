@@ -18,7 +18,7 @@ public final class HunterRouteBrain extends Composite {
             new Timeout(route.settings.integer("transition-seconds") * 20, new HunterGap(route)),
             new Timeout(route.settings.integer("transition-seconds") * 20, new HunterSearch(route)),
             new Timeout(route.settings.integer("acquire-seconds") * 20, new HunterSelectFrontier(route)),
-            new Timeout(route.settings.integer("transition-seconds") * 20, new HunterTransit(route)),
+            new HunterTransitTimeout(route, new HunterTransit(route)),
             new Timeout(route.settings.integer("transition-seconds") * 20, new HunterRecover(route)),
             new HunterReturn(route));
         this.route = route;
@@ -36,6 +36,8 @@ public final class HunterRouteBrain extends Composite {
                 route.deferred.add(route.next.id());
                 route.saved = null;
                 route.phase = HunterRoute.Phase.SELECT;
+            } else if (route.phase == HunterRoute.Phase.GAP || route.phase == HunterRoute.Phase.SEARCH || route.phase == HunterRoute.Phase.RECOVER) {
+                route.endBranch("stage " + route.phase + ": " + failure.reason(), false);
             } else route.returnHome("stage " + route.phase + ": " + failure.reason());
         }
         return new Running("hunter route " + route.phase);

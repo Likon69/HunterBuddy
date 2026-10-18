@@ -23,8 +23,9 @@ public final class HunterExploration {
         }
         for (HunterNode node : result.nodes()) {
             if (!grid.regions.containsKey(HunterRegion.key(node.chunkX, node.chunkZ))) continue;
-            if (node.kind != HunterNode.Kind.SQUARE && node.segments.stream().map(incoming::get)
-                .filter(segment -> segment != null).allMatch(segment -> highways.follows(result.dimension(), segment, tuning))) continue;
+            var incident = node.segments.stream().map(grid.segments::get).filter(segment -> segment != null).toList();
+            if (node.kind != HunterNode.Kind.SQUARE && !incident.isEmpty()
+                && incident.stream().allMatch(segment -> highways.follows(result.dimension(), segment, tuning))) continue;
             HunterNode old = grid.nodeIndex.query(node.chunkX - 18, node.chunkZ - 18, node.chunkX + 18, node.chunkZ + 18).stream()
                 .filter(candidate -> candidate.kind == node.kind && candidate.square == node.square && candidate.era == node.era)
                 .filter(candidate -> node.kind == HunterNode.Kind.SQUARE ? overlaps(candidate, node)

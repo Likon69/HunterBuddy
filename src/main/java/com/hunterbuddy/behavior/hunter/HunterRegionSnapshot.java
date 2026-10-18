@@ -1,15 +1,26 @@
 package com.hunterbuddy.behavior.hunter;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 public record HunterRegionSnapshot(int x, int z, List<HunterFrontier> frontier, List<HunterNode> nodes,
                                     List<HunterSegment> segments, Set<String> traversed, List<HunterPortal> portals,
-                                    short[] states, long[] firstSeen, long[] lastSeen, int[] arrivalMs, byte[] widths) {
+                                    short[] states, long[] firstSeen, long[] lastSeen, int[] arrivalMs, byte[] widths,
+                                    List<HunterSignal> signals, int[] signalKinds) {
+    public HunterRegionSnapshot {
+        Map<HunterSignal.Key, HunterSignal> grouped = new LinkedHashMap<>();
+        if (signals != null) for (HunterSignal signal : signals) grouped.merge(signal.key(), signal, HunterSignal::combine);
+        signals = List.copyOf(grouped.values());
+        signalKinds = signalKinds == null ? new int[1024] : signalKinds;
+    }
     public HunterRegion region() {
         if (states == null || states.length != 1024 || firstSeen == null || firstSeen.length != 1024
             || lastSeen == null || lastSeen.length != 1024 || arrivalMs == null || arrivalMs.length != 1024
-            || widths == null || widths.length != 1024) throw new IllegalStateException("Invalid hunter region arrays");
-        return new HunterRegion(x, z, states, firstSeen, lastSeen, arrivalMs, widths);
+            || widths == null || widths.length != 1024 || signalKinds.length != 1024) throw new IllegalStateException("Invalid hunter region arrays");
+        HunterRegion region = new HunterRegion(x, z, states, firstSeen, lastSeen, arrivalMs, widths);
+        System.arraycopy(signalKinds, 0, region.signalKinds, 0, signalKinds.length);
+        return region;
     }
 }

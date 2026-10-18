@@ -2,7 +2,9 @@ package com.hunterbuddy.behavior.hunter;
 
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import meteordevelopment.meteorclient.settings.BoolSetting;
 import meteordevelopment.meteorclient.settings.DoubleSetting;
@@ -38,9 +40,24 @@ public final class HunterSettings {
         integer(group, "analysis-ticks", 40, 10, 1200, "Ticks between topology snapshots.");
         integer(group, "save-ticks", 200, 20, 2400, "Ticks between atomic memory saves.");
         integer(group, "palette-sections", 3, 1, 24, "M: positive sections for fresh palettes and first-receipt virgin conversion flags.");
+        integer(group, "signals-per-region", 256, 16, 4096, "M: maximum presence signal groups per region, keyed by kind and chunk.");
+        integer(group, "pending-signals", 256, 16, 4096, "Maximum queued passive signal copies and worker results.");
+        integer(group, "live-signal-seconds", 60, 1, 3600, "M: lifetime of live container opening signals only.");
+        integer(group, "own-action-seconds", 8, 1, 120, "M: recent own action window for conservative signal exclusion.");
+        decimal(group, "own-action-radius", 8, 1, 64, "M: blocks around recent own actions excluded from signals.");
+        for (HunterSignal.Kind kind : HunterSignal.Kind.values()) {
+            if (kind == HunterSignal.Kind.OVERWORLD_FIRE) continue;
+            integer(group, "signal-" + kind.name().toLowerCase(Locale.ROOT).replace('_', '-') + "-weight", kind.defaultWeight,
+                0, 100, "M: passive " + kind.name() + " signal weight.");
+        }
         integer(group, "resident-regions", 32, 9, 128, "Maximum resident 32 by 32 chunk regions per dimension; remote data is saved and unloaded.");
         integer(group, "region-loads", 4, 1, 16, "Maximum concurrent region reads.");
         integer(group, "pending-chunks", 128, 16, 1024, "Bound on captured chunk copies waiting for background classification.");
+        integer(group, "waiting-passes", 64, 1, 1024, "M: maximum regional merge attempts before an observation is dropped and counted.");
+        integer(group, "frontier-read-seconds", 15, 1, 600, "M: minimum interval between saved frontier searches.");
+        integer(group, "transit-margin-seconds", 60, 1, 3600, "M: extra time for travel to a remote frontier.");
+        decimal(group, "transit-min-speed", 8, 0.1, 100, "M: minimum expected transit speed in blocks per second.");
+        decimal(group, "bedrock-agreement", 0.9, 0, 1, "M: agreement threshold for logging contradictory bedrock observations.");
         integer(group, "results-per-tick", 8, 1, 64, "Maximum classified chunk results merged per tick.");
         integer(group, "metadata-per-region", 512, 32, 4096, "Maximum retained segment observations per region.");
         integer(group, "known-perimeter", 16, 4, 128, "M: minimum observed cells on a square perimeter before estimating isolation.");
@@ -103,7 +120,7 @@ public final class HunterSettings {
         return integers.get(name).get();
     }
 
-    private double decimal(String name) {
+    public double decimal(String name) {
         return decimals.get(name).get();
     }
 
@@ -139,6 +156,14 @@ public final class HunterSettings {
             portalSides(),
             integer("known-perimeter"), decimal("dense-old-ratio"), decimal("virgin-priority"),
             decimal("highway-tolerance"), decimal("highway-follow-ratio"), decimal("departure-priority"));
+    }
+
+    public HunterSignalPolicy signalPolicy() {
+        Map<HunterSignal.Kind, Integer> weights = new EnumMap<>(HunterSignal.Kind.class);
+        for (HunterSignal.Kind kind : HunterSignal.Kind.values()) weights.put(kind, kind == HunterSignal.Kind.OVERWORLD_FIRE ? 0
+            : integer("signal-" + kind.name().toLowerCase(Locale.ROOT).replace('_', '-') + "-weight"));
+        return new HunterSignalPolicy(weights, integer("live-signal-seconds") * 1000L, integer("signals-per-region"),
+            integer("own-action-seconds") * 1000L, decimal("own-action-radius"));
     }
 
     private java.util.List<Integer> portalSides() {

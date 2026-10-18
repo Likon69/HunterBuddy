@@ -23,7 +23,7 @@ public final class HunterAcquire extends Node {
             return Success.INSTANCE;
         }
         if (!route.frontierReady()) return new Running("waiting for saved private frontier");
-        if (route.next == null) { route.saved = null; return new Running("waiting for an observed private old segment"); }
+        if (route.next == null) { route.retryFrontierRead(); return new Running("waiting for an observed private old segment"); }
         route.phase = HunterRoute.Phase.TRANSIT;
         route.aim(route.next.target(), ctx);
         return Success.INSTANCE;
