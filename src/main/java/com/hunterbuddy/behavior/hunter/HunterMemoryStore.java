@@ -69,7 +69,7 @@ public final class HunterMemoryStore implements AutoCloseable {
                 write(file, new HunterRegionSnapshot(snapshot.x(), snapshot.z(), snapshot.frontier().stream()
                     .filter(branch -> !branch.segment().equals(segment.id())).toList(), snapshot.nodes(), snapshot.segments(), traversed,
                     snapshot.portals(), snapshot.states(), snapshot.firstSeen(), snapshot.lastSeen(), snapshot.arrivalMs(), snapshot.widths(),
-                    snapshot.signals(), snapshot.signalKinds()));
+                    snapshot.signals(), snapshot.signalKinds(), snapshot.checks()));
             }
         }, worker);
     }
@@ -122,6 +122,11 @@ public final class HunterMemoryStore implements AutoCloseable {
                     != HunterCell.key(snapshot.x(), snapshot.z())) throw new IOException("Invalid regional signal");
             }
             validateMetadata(snapshot, file);
+            for (HunterCheckRecord check : snapshot.checks()) {
+                if (check == null || check.id() == null || check.nether() == null || check.result() == null
+                    || HunterRegion.key((int) Math.floor(check.nether().x() / 16), (int) Math.floor(check.nether().z() / 16))
+                    != HunterCell.key(snapshot.x(), snapshot.z())) throw new IOException("Invalid regional portal check");
+            }
             return snapshot;
         } catch (IOException | RuntimeException ex) {
             quarantine(file, ex);

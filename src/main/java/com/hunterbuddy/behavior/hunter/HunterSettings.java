@@ -20,6 +20,7 @@ public final class HunterSettings {
     private Setting<Boolean> waypoints;
     private Setting<Boolean> announcements;
     private Setting<Boolean> autopilot;
+    private Setting<Boolean> portalCheck;
     private Setting<String> squareSides;
     private Runnable modeChanged = () -> {};
 
@@ -31,6 +32,23 @@ public final class HunterSettings {
         autopilot = group.add(new BoolSetting.Builder().name("hunter-autopilot")
             .description("Follow old trails with the behavior flight stack. Changing mode restarts HunterBot and releases its previous controls.")
             .defaultValue(false).onChanged(value -> modeChanged.run()).build());
+        portalCheck = group.add(new BoolSetting.Builder().name("hunter-portal-check")
+            .description("Perform selected Nether to Overworld portal checks while autopilot is active.").defaultValue(false).build());
+        decimal(group, "native-path-distance", 400, 100, 2000, "M: projected native elytra target distance along the trail heading.");
+        decimal(group, "native-advance-distance", 160, 64, 350, "M: remaining target distance that advances a continuous native trail flight before landing.");
+        decimal(group, "native-turn-angle", 20, 1, 90, "M: heading change in degrees that permits a new native flight target.");
+        decimal(group, "native-arrival-distance", 96, 64, 160, "M: finite flight handoff distance before Baritone selects an internal landing destination.");
+        integer(group, "portal-passage-seconds", 30, 5, 120, "M: maximum armed dimension passage duration.");
+        integer(group, "portal-stage-seconds", 120, 10, 600, "M: timeout for each portal check stage.");
+        integer(group, "portal-cleanup-seconds", 300, 30, 1200, "M: timeout for frame mining and collection.");
+        integer(group, "portal-obsidian-reserve", 25, 25, 256, "M: obsidian retained beyond the frame (ten blocks, fourteen with corners); the core requires at least 25.");
+        decimal(group, "portal-trail-blocks", 2000, 32, 100000, "M: followed trail blocks per additional check after the initial check.");
+        decimal(group, "portal-cost-alpha", .2, .01, 1, "M: exponential smoothing factor for completed check duration.");
+        decimal(group, "portal-cost-reference-seconds", 120, 1, 3600, "M: measured check duration in seconds that costs exactly check-cost.");
+        integer(group, "portal-candidate-range", 256, 32, 2048, "M: maximum Nether distance to a portal check candidate.");
+        integer(group, "portal-scan-budget", 4096, 256, 16384, "M: world blocks inspected per portal search tick.");
+        integer(group, "portal-survey-seconds", 10, 1, 60, "M: maximum wait for chunks around the arrival portal before the old portal survey ends.");
+        integer(group, "portal-site-budget", 32, 1, 128, "M: supported frame sites inspected per tick.");
         squareSides = group.add(new StringSetting.Builder().name("hunter-portal-sides")
             .description("Candidate historical portal square sides, comma separated odd values from 3 to 31; M1 is measured per dimension.")
             .defaultValue("13,15,17").build());
@@ -140,6 +158,8 @@ public final class HunterSettings {
         return autopilot != null && autopilot.get();
     }
 
+    public boolean portalCheck() { return autopilot() && portalCheck != null && portalCheck.get(); }
+
     public void modeChanged(Runnable changed) {
         modeChanged = changed;
     }
@@ -149,7 +169,7 @@ public final class HunterSettings {
             decimal("max-residual"), integer("min-width-samples"), integer("min-gap"), decimal("gap-multiplier"),
             decimal("isolation"), integer("hub-segments"), decimal("crossing-angle"), integer("remote-blocks"),
             decimal("thin-width"), decimal("continuity"), decimal("high-probability"), decimal("medium-probability"),
-            decimal("low-probability"), decimal("gain"), decimal("check-cost"), decimal("move-cost"),
+            decimal("low-probability"), decimal("gain"), decimal("check-cost"), decimal("portal-cost-reference-seconds"), decimal("move-cost"),
             decimal("public-multiplier"), decimal("min-check-score"), integer("fresh-weight"), integer("square-weight"),
             integer("end-weight"), integer("geometry-weight"), integer("portal-weight"),
             integer("fresh-max-age-seconds") * 1000L, integer("hub-radius"), decimal("width-axis-angle"),

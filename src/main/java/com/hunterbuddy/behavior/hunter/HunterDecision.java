@@ -60,9 +60,11 @@ public final class HunterDecision {
             currentZ = playerDimension.project(playerZ);
         }
         double move = Math.hypot(node.x() - currentX, node.z() - currentZ) * tuning.moveCost();
-        double utility = probability * tuning.gain() - tuning.checkCost() - move;
+        double measured = grids.get(HunterDimension.NETHER).checkStats.meanSeconds;
+        double cost = measured > 0 ? tuning.checkCost() * measured / tuning.costReferenceSeconds() : tuning.checkCost();
+        double utility = probability * tuning.gain() - cost - move;
         node.reasons.add(String.format(Locale.ROOT, "M_UTILITY=%.3f p=%.3f gain=%.2f cost=%.2f move=%.3f", utility,
-            probability, tuning.gain(), tuning.checkCost(), move));
+            probability, tuning.gain(), cost, move));
         if (node.score >= tuning.minCheckScore() && utility > 0) node.decision = "WOULD_CHECK";
         else node.reasons.add("SCORE_OR_EXPECTED_VALUE_TOO_LOW");
     }
@@ -86,7 +88,7 @@ public final class HunterDecision {
             int radius = (int) Math.ceil(128 / scale / 16) + 1;
             for (HunterPortal portal : grids.get(dimension).portalIndex.query((int) Math.floor(localX) - radius,
                 (int) Math.floor(localZ) - radius, (int) Math.floor(localX) + radius, (int) Math.floor(localZ) + radius)) {
-                if (portal.source() != HunterPortal.Source.OBSERVED) continue;
+                if (portal.source() == HunterPortal.Source.INFERRED) continue;
                 if (Math.abs(portal.x() * scale - x) <= 128 && Math.abs(portal.z() * scale - z) <= 128) return true;
             }
         }

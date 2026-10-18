@@ -16,6 +16,8 @@ public final class HunterGrid {
     public final Set<String> traversed = new HashSet<>();
     public final Map<String, HunterFrontier> frontier = new HashMap<>();
     public final Map<String, HunterPortal> portals = new HashMap<>();
+    public final Map<String, HunterCheckRecord> checks = new HashMap<>();
+    public HunterCheckStats checkStats = new HunterCheckStats();
     public final HunterSpatialIndex<HunterNode> nodeIndex = new HunterSpatialIndex<>();
     public final HunterSpatialIndex<HunterSegment> segmentIndex = new HunterSpatialIndex<>();
     public final HunterSpatialIndex<HunterPortal> portalIndex = new HunterSpatialIndex<>();
@@ -196,6 +198,16 @@ public final class HunterGrid {
         touch(x, z);
     }
 
+    public void putCheck(HunterCheckRecord check) {
+        int x = (int) Math.floor(check.nether().x() / 16);
+        int z = (int) Math.floor(check.nether().z() / 16);
+        HunterRegion region = regions.get(HunterRegion.key(x, z));
+        if (region == null) throw new IllegalStateException("Check region is not loaded");
+        checks.put(check.id(), check);
+        region.checks.add(check.id());
+        touch(x, z);
+    }
+
     public void touch(int x, int z) {
         HunterRegion region = regions.get(HunterRegion.key(x, z));
         if (region != null) region.revision++;
@@ -220,7 +232,7 @@ public final class HunterGrid {
             region.nodes.stream().map(nodes::get).filter(value -> value != null).map(HunterNode::snapshot).toList(),
             localSegments, Set.copyOf(localTraversed), region.portals.stream().map(portals::get).filter(value -> value != null).toList(),
             region.states.clone(), region.firstSeen.clone(), region.lastSeen.clone(), region.arrivalMs.clone(), region.widths.clone(),
-            List.copyOf(region.signals.values()), region.signalKinds.clone());
+            List.copyOf(region.signals.values()), region.signalKinds.clone(), region.checks.stream().map(checks::get).filter(value -> value != null).toList());
     }
 
     public void install(HunterRegionSnapshot snapshot) {
@@ -232,6 +244,7 @@ public final class HunterGrid {
         snapshot.segments().forEach(this::putSegment);
         snapshot.frontier().forEach(this::putFrontier);
         snapshot.portals().forEach(this::putPortal);
+        snapshot.checks().forEach(this::putCheck);
         traversed.addAll(snapshot.traversed());
         for (HunterSignal signal : snapshot.signals()) {
             region.signals.put(signal.key(), signal);
@@ -252,6 +265,7 @@ public final class HunterGrid {
             traversed.remove(id);
         }
         for (String id : region.frontier) frontier.remove(id);
+        for (String id : region.checks) checks.remove(id);
         for (String id : new ArrayList<>(region.portals)) {
             portals.remove(id);
             portalIndex.remove(id);
@@ -259,4 +273,5 @@ public final class HunterGrid {
         region.signals.values().forEach(signal -> signal.entities().forEach(id -> entitySignals.remove(id, signal.key())));
         regions.remove(key);
     }
+
 }

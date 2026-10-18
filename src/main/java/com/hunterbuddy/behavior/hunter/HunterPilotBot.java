@@ -22,19 +22,21 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
     private final BaritoneBridge baritone;
     private final Outputs outputs;
     private WorldIdentity identity;
+    private final HunterPassage passage;
 
     public HunterPilotBot(HunterSettings settings, WorldReader world, BaritoneBridge baritone, Outputs outputs) {
         super(settings);
         this.world = world;
         this.baritone = baritone;
         this.outputs = outputs;
+        passage = new HunterPassage(world, settings);
         identity = world.identity();
     }
 
     @Override
     public HookEntry taskEntry(BotContext context) {
         requireContext(context);
-        Node work = new Deferred("hunter-pilot-mission", () -> HunterPilotTree.build(new HunterRoute(runtime, settings, world, baritone, outputs)));
+        Node work = new Deferred("hunter-pilot-mission", () -> HunterPilotTree.build(new HunterRoute(runtime, settings, world, baritone, outputs, passage)));
         return new HookEntry(Hook.BOT, context.owner(), Contributor.BOT, 0,
             new Guard(new Condition("hunter-pilot-ready", sensors -> true), work), true, work);
     }
@@ -43,6 +45,7 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
     public void onStart(BotContext context) {
         super.onStart(context);
         identity = world.identity();
+        passage.clear();
         outputs.flight().claim(context.owner(), () -> outputs.flight().minimumRockets());
     }
 
@@ -56,10 +59,10 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
     }
 
     @Override
-    public WorldIdentity identity() { return identity; }
+    public WorldIdentity identity() { identity = passage.follow(identity); return identity; }
 
     @Override
     public Set<Resource> resources() {
-        return Set.of(Resource.MOVEMENT, Resource.LOOK, Resource.SLOT, Resource.BARITONE, Resource.ROCKETS, Resource.INVENTORY, Resource.INTERACT);
+        return Set.of(Resource.MOVEMENT, Resource.LOOK, Resource.SLOT, Resource.BARITONE, Resource.ROCKETS, Resource.INVENTORY, Resource.INTERACT, Resource.MINING);
     }
 }

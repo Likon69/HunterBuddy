@@ -20,7 +20,13 @@ public final class ElytraOutput {
     public ElytraOutput(BaritoneBridge bridge, WorldReader world) { this.bridge = bridge; this.world = world; }
 
     public void apply(Lease lease, BlockPos destination, boolean rockets) {
-        if (this.lease == lease && this.destination.equals(destination) && mode == Mode.ACTIVE) return;
+        if (this.lease == lease && mode == Mode.ACTIVE) {
+            if (!this.destination.equals(destination)) {
+                bridge.flyTo(destination);
+                this.destination = destination.toImmutable();
+            }
+            return;
+        }
         if (mode != Mode.IDLE) throw new IllegalStateException("elytra output still owns its lease");
         if (!bridge.elytraAvailable() || !world.elytraEquipped()) throw new IllegalStateException("Baritone elytra flight is unavailable");
         if (bridge.capture().inControl() || bridge.capture().pathing() || bridge.capture().calcInProgress()) throw new IllegalStateException("another Baritone process still owns control");

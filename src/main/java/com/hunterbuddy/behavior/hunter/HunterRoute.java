@@ -26,6 +26,8 @@ public final class HunterRoute {
     final BlockPos home;
     final String homeWorld;
     final HunterDimension dimension;
+    final HunterPassage passage;
+    final HunterFlightDistance flightDistance = new HunterFlightDistance();
     final Map<String, Integer> attempts = new HashMap<>();
     final Set<String> deferred = new HashSet<>();
     Phase phase = Phase.FOLLOW;
@@ -46,12 +48,13 @@ public final class HunterRoute {
     private HunterTuning measuredTuning;
     private long savedReadAt = Long.MIN_VALUE;
 
-    public HunterRoute(HunterRuntime runtime, HunterSettings settings, WorldReader world, BaritoneBridge baritone, Outputs outputs) {
+    public HunterRoute(HunterRuntime runtime, HunterSettings settings, WorldReader world, BaritoneBridge baritone, Outputs outputs, HunterPassage passage) {
         this.runtime = runtime;
         this.settings = settings;
         this.world = world;
         this.baritone = baritone;
         this.outputs = outputs;
+        this.passage = passage;
         home = world.feet().toImmutable();
         homeWorld = world.storageKey();
         dimension = HunterDimension.from(world.identity().dimensionKey());
@@ -163,7 +166,7 @@ public final class HunterRoute {
     void observe(TickContext ctx, FlightPlan plan, HunterRouteBrain brain) {
         measuredTuning = settings.tuning();
         if (started < 0) started = ctx.tick();
-        if (runtime.dimension() != dimension) returnHome("dimension changed");
+        if (runtime.dimension() != dimension && !passage.checking()) returnHome("dimension changed");
         if (ctx.tick() - started >= settings.integer("mission-minutes") * 1200L) returnHome("mission time limit reached");
         HunterGrid grid = runtime.grid();
         if (grid != null && phase != Phase.RETURN && phase != Phase.RECOVER && phase != Phase.TRANSIT && phase != Phase.SELECT) {

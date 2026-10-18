@@ -18,9 +18,10 @@ public final class HunterPilotSession extends Decorator {
     @Override
     protected NodeResult onTick(TickContext ctx) {
         route.runtime.tick(ctx.tick());
+        route.flightDistance.observe(route.runtime.dimension(), ctx.sensors().x(), ctx.sensors().z());
         ctx.bb().set(ctx.owner(), ROUTE, route);
-        if (route.runtime.dimension() == HunterDimension.NETHER && ctx.sensors().y() < 128) {
-            route.result = "Nether autopilot refused below y=128; no under-roof flight or return";
+        if (route.runtime.dimension() == HunterDimension.NETHER && ctx.sensors().y() < 128 && !route.baritone.elytraAvailable()) {
+            route.result = "Nether under-roof autopilot requires the native Baritone elytra process";
             route.runtime.log("PILOT_REFUSED reason=" + route.result);
             child().halt(ctx, ExitReason.ABORTED);
             ctx.stopBot(ExitReason.STOPPED, route.result);

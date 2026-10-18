@@ -1,0 +1,46 @@
+package com.hunterbuddy.behavior.hunter;
+
+import com.hunterbuddy.behavior.mc.WorldIdentity;
+import com.hunterbuddy.behavior.mc.WorldReader;
+import net.minecraft.block.Blocks;
+
+public final class HunterPassage {
+    private final WorldReader world;
+    private final HunterSettings settings;
+    private String expected;
+    private int connection;
+    private long deadline;
+    private boolean arrived;
+    private boolean checking;
+
+    public HunterPassage(WorldReader world, HunterSettings settings) { this.world = world; this.settings = settings; }
+
+    public boolean arm(HunterDimension target) {
+        if (expected != null) return true;
+        if (!world.available() || world.client().getNetworkHandler() == null || !world.state(world.feet()).isOf(Blocks.NETHER_PORTAL)) return false;
+        if (HunterDimension.from(world.identity().dimensionKey()) != target.opposite()) return false;
+        expected = target == HunterDimension.NETHER ? "minecraft:the_nether" : "minecraft:overworld";
+        connection = System.identityHashCode(world.client().getNetworkHandler().getConnection());
+        deadline = now() + settings.integer("portal-passage-seconds") * 1000L;
+        arrived = false;
+        return true;
+    }
+
+    public WorldIdentity follow(WorldIdentity previous) {
+        if (expected == null) return previous;
+        if (now() > deadline) { expected = null; return previous; }
+        if (!world.available() || world.client().getNetworkHandler() == null) return previous;
+        WorldIdentity current = world.identity();
+        if (!current.dimensionKey().equals(expected) || connection != System.identityHashCode(world.client().getNetworkHandler().getConnection())) return previous;
+        expected = null;
+        arrived = true;
+        return current;
+    }
+
+    public boolean arrived() { return arrived; }
+    public boolean armed() { return expected != null && now() <= deadline; }
+    public boolean checking() { return checking; }
+    public void checking(boolean active) { checking = active; }
+    public void clear() { expected = null; arrived = false; }
+    private long now() { return System.nanoTime() / 1_000_000; }
+}

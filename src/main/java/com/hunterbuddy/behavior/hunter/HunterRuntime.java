@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter;
 
+import com.google.gson.Gson;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -69,6 +70,7 @@ public final class HunterRuntime implements AutoCloseable {
     private String latest = "OBSERVE: waiting for topology";
     private List<String> latestReasons = List.of();
     private List<String> pilotLines = List.of();
+    private List<String> checkLines = List.of();
     private boolean closed;
     private boolean waypointEnabled;
 
@@ -91,7 +93,7 @@ public final class HunterRuntime implements AutoCloseable {
         MeteorClient.EVENT_BUS.subscribe(source);
         MeteorClient.EVENT_BUS.subscribe(hud);
         MeteorClient.EVENT_BUS.subscribe(signalSource);
-        log.accept("HunterBot mode=" + (settings.autopilot() ? "PILOT" : "SHADOW") + "; thresholds marked M are estimates; no portal construction");
+        log.accept("HunterBot mode=" + (settings.autopilot() ? "PILOT" : "SHADOW") + "; thresholds marked M are estimates; portalCheck=" + settings.portalCheck());
     }
 
     private boolean bind() {
@@ -109,6 +111,7 @@ public final class HunterRuntime implements AutoCloseable {
         int nextWorld = System.identityHashCode(client.world);
         int nextConnection = System.identityHashCode(client.getNetworkHandler().getConnection());
         if (nextWorld != worldId || nextConnection != connectionId) {
+            boolean connectionChanged = nextConnection != connectionId;
             String nextServer = client.getCurrentServerEntry() != null ? client.getCurrentServerEntry().address
                 : client.getServer() == null ? "local" : client.getServer().getSavePath(WorldSavePath.ROOT).toAbsolutePath().normalize().toString();
             if (memory != null && !server.isEmpty()) {
@@ -122,7 +125,7 @@ public final class HunterRuntime implements AutoCloseable {
             session++;
             arrivals.clear();
             lastTrace.clear();
-            lastNearbyPlayer = 0;
+            if (connectionChanged) lastNearbyPlayer = 0;
             windows.clear();
             queued.clear();
             waiting.clear();
@@ -388,6 +391,11 @@ public final class HunterRuntime implements AutoCloseable {
         }
         lines.add("Received=" + observed + " dropped=" + dropped + " pending windows=" + windows.size());
         lines.addAll(pilotLines);
+        lines.addAll(checkLines);
+        if (checkLines.isEmpty()) lines.add("Portal check=" + (settings.portalCheck() ? "waiting for candidate" : "disabled"));
+        HunterGrid checks = grid(HunterDimension.NETHER);
+        if (checks != null) lines.add("Checks=" + checks.checkStats.performed + " refused=" + checks.checkStats.refused
+            + " last=" + checks.checkStats.lastResult + " meanSeconds=" + checks.checkStats.meanSeconds);
         lines.add(latest);
         lines.addAll(latestReasons.stream().limit(8).toList());
         if (latestReasons.size() > 8) lines.add("Additional reasons=" + (latestReasons.size() - 8));
@@ -395,6 +403,67 @@ public final class HunterRuntime implements AutoCloseable {
     }
 
     public HunterGrid grid() { return memory == null || dimension == null ? null : memory.server(server).get(dimension); }
+    public HunterGrid grid(HunterDimension dim) { return memory == null ? null : memory.server(server).get(dim); }
+    public String server() { return server; }
+    public boolean playerCooldown() { return System.currentTimeMillis() - lastNearbyPlayer < settings.integer("player-cooldown-seconds") * 1000L; }
+    public void checkLines(List<String> lines) { checkLines = List.copyOf(lines); }
+    public boolean checkAreaReady(HunterCheckPoint point) {
+        boolean ready = true;
+        for (HunterDimension dim : HunterDimension.values()) {
+            double scale = dim == HunterDimension.OVERWORLD ? 8 : 1;
+            int radius = dim == HunterDimension.OVERWORLD ? 128 : 32;
+            for (int dx : new int[] {-radius, radius}) for (int dz : new int[] {-radius, radius}) {
+                ready &= cache.ready(server, dim, grid(dim), (int) Math.floor((point.x() * scale + dx) / 16),
+                    (int) Math.floor((point.z() * scale + dz) / 16));
+            }
+        }
+        return ready;
+    }
+    public boolean regionReady(HunterDimension dim, double x, double z) {
+        return cache.ready(server, dim, grid(dim), (int) Math.floor(x / 16), (int) Math.floor(z / 16));
+    }
+    public void rememberPortal(HunterDimension dim, HunterPortal portal) {
+        if (!regionReady(dim, portal.x(), portal.z())) {
+            log("PORTAL_NOT_REMEMBERED id=" + portal.id() + " dimension=" + dim + " reason=region not resident");
+            return;
+        }
+        grid(dim).putPortal(portal);
+    }
+    public void forgetSourcePortal(HunterCheckContext check) {
+        HunterGrid grid = grid(HunterDimension.NETHER);
+        grid.portals.values().stream().filter(portal -> check.sourcePortal.contains(new HunterCheckPoint(portal.x(), portal.y(), portal.z()).block()))
+            .map(HunterPortal::id).toList().forEach(grid::removePortal);
+    }
+    public void portalHit(HunterCheckContext check) {
+        String message = "PORTAL_HIT destination=" + check.destination + " result=" + check.result + " check=" + check.id;
+        log(message);
+        announce.accept("HunterBot " + message);
+        waypoints.hit(check.id, check.destination);
+    }
+    public void portalSeen(HunterCheckContext check, int index) {
+        HunterPortalSighting sighting = check.sightings.get(index);
+        var pos = sighting.position().block();
+        log("PORTAL_SEEN_NEAR_ARRIVAL check=" + check.id + " pos=" + pos.getX() + "," + pos.getY() + "," + pos.getZ()
+            + " lit=" + sighting.lit() + " corners=" + sighting.corners());
+        waypoints.seen(check.id + ":" + index, sighting.position());
+    }
+    public CompletableFuture<Void> persistCheck(HunterCheckContext check, boolean complete) {
+        HunterGrid grid = grid(HunterDimension.NETHER);
+        HunterCheckRecord record = check.record();
+        if (complete && !check.committed) {
+            grid.checkStats.complete(record, settings.decimal("portal-cost-alpha"));
+            check.committed = true;
+            memory.server(server).values().forEach(value -> value.changedNodes.addAll(value.nodes.keySet()));
+        }
+        long key = HunterRegion.key((int) Math.floor(record.nether().x() / 16), (int) Math.floor(record.nether().z() / 16));
+        if (!grid.regions.containsKey(key)) {
+            log("PORTAL_CHECK_UNSAVED " + new Gson().toJson(record));
+            return store.save(memory.snapshot());
+        }
+        grid.putCheck(record);
+        CompletableFuture<Void> region = store.save(server, HunterDimension.NETHER, key, grid.snapshot(key));
+        return CompletableFuture.allOf(region, store.save(memory.snapshot()));
+    }
     public HunterDimension dimension() { return dimension; }
     public HunterMemory memory() { return memory; }
     public long observed() { return observed; }

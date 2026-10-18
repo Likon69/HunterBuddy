@@ -20,6 +20,7 @@ public final class HunterRegion {
     public final Set<String> segments = new HashSet<>();
     public final Set<String> frontier = new HashSet<>();
     public final Set<String> portals = new HashSet<>();
+    public final Set<String> checks = new HashSet<>();
     public final Map<HunterSignal.Key, HunterSignal> signals = new HashMap<>();
     public final int[] signalKinds = new int[1024];
     public long revision;
