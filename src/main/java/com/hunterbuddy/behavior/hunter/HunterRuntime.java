@@ -44,6 +44,7 @@ public final class HunterRuntime implements AutoCloseable {
     private final HunterScorer scorer = new HunterScorer();
     private final HunterDecision decision = new HunterDecision();
     private final HunterRadiusEstimate estimates = new HunterRadiusEstimate();
+    private final HunterOwnPassages ownPassages = new HunterOwnPassages();
     private final HunterChunkSource source;
     private final HunterHud hud;
     private final HunterWaypoints waypoints;
@@ -330,7 +331,8 @@ public final class HunterRuntime implements AutoCloseable {
             HunterTopologyResult result = analysis.get();
             if (analyzing.session() != session || memory == null) return;
             HunterGrid grid = memory.server(analyzing.server()).get(result.dimension());
-            exploration.merge(grid, result, settings.tuning(), settings.integer("metadata-per-region"), System.currentTimeMillis(), log);
+            exploration.merge(grid, ownPassages.exclude(result, memory.server(analyzing.server())), settings.tuning(),
+                settings.integer("metadata-per-region"), System.currentTimeMillis(), log);
             int previous = grid.measuredVd;
             exploration.measureVd(grid, settings.integer("min-width-samples"));
             if (grid.measuredVd != previous) log.accept("HunterBot MEASURED_VD dim=" + result.dimension() + " vd=" + grid.measuredVd

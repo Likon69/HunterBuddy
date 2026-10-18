@@ -14,6 +14,7 @@ public final class HunterTopology {
     private final HunterSkeleton skeleton = new HunterSkeleton();
     private final HunterLineFit fitter = new HunterLineFit();
     private final HunterSquareDetector squares = new HunterSquareDetector();
+    private final HunterPassageDetector passages = new HunterPassageDetector();
     private final HunterSquareBump bumps = new HunterSquareBump();
 
     public HunterTopologyResult analyze(HunterDimension dimension, Map<Long, HunterCell> cells,
@@ -23,6 +24,7 @@ public final class HunterTopology {
         for (HunterNode square : nodes) {
             if (square.square == HunterNode.Square.SQUARE_PORTAL_112) square.arrival = bumps.find(square, cells, vd == 0 ? 4 : vd);
         }
+        nodes.addAll(passages.detect(dimension, cells, x, z, tuning.radius(), tuning, now));
         Map<Long, Integer> widths = new HashMap<>();
         long known = cells.values().stream().filter(cell -> cell.era() != ChunkEra.UNSEEN).count();
         long old = cells.values().stream().filter(cell -> cell.era() == ChunkEra.OLD_112).count();

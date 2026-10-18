@@ -26,7 +26,8 @@ public final class HunterExploration {
             var incident = node.segments.stream().map(grid.segments::get).filter(segment -> segment != null).toList();
             if (node.kind != HunterNode.Kind.SQUARE && !incident.isEmpty()
                 && incident.stream().allMatch(segment -> highways.follows(result.dimension(), segment, tuning))) continue;
-            HunterNode old = grid.nodeIndex.query(node.chunkX - 18, node.chunkZ - 18, node.chunkX + 18, node.chunkZ + 18).stream()
+            int reach = Math.max(18, node.side);
+            HunterNode old = grid.nodeIndex.query(node.chunkX - reach, node.chunkZ - reach, node.chunkX + reach, node.chunkZ + reach).stream()
                 .filter(candidate -> candidate.kind == node.kind && candidate.square == node.square && candidate.era == node.era)
                 .filter(candidate -> node.kind == HunterNode.Kind.SQUARE ? overlaps(candidate, node)
                     : Math.max(Math.abs(candidate.chunkX - node.chunkX), Math.abs(candidate.chunkZ - node.chunkZ)) <= 2)
@@ -41,7 +42,8 @@ public final class HunterExploration {
             if (old == null) {
                 grid.putNode(node);
                 old = node;
-                if (node.kind == HunterNode.Kind.SQUARE) {
+                if (node.square == HunterNode.Square.SQUARE_PASSAGE_MODERN) logPassage(node, log);
+                else if (node.kind == HunterNode.Kind.SQUARE) {
                     node.measured = true;
                     grid.squareCounts.merge(node.side, 1L, Long::sum);
                     log.accept("HunterBot M1_SQUARE dim=" + node.dimension + " side=" + node.side + " isolation=" + node.isolation
@@ -53,6 +55,7 @@ public final class HunterExploration {
                 old.segments = node.segments;
                 old.isolation = node.isolation;
                 old.knownPerimeter = node.knownPerimeter;
+                old.slack = node.slack;
                 if (node.arrival != null && !node.arrival.equals(old.arrival)) {
                     old.arrival = node.arrival;
                     grid.waypointChanges.add(old.id);
@@ -62,12 +65,14 @@ public final class HunterExploration {
                 grid.touch(old.chunkX, old.chunkZ);
             }
             updated.add(old.id);
-            if (old.kind == HunterNode.Kind.SQUARE) grid.putPortal(new HunterPortal(old.id, old.x(), 0, old.z(),
-                HunterPortal.Source.INFERRED, old.seenAt));
+            if (old.kind == HunterNode.Kind.SQUARE && old.square != HunterNode.Square.SQUARE_PASSAGE_MODERN) {
+                grid.putPortal(new HunterPortal(old.id, old.x(), 0, old.z(), HunterPortal.Source.INFERRED, old.seenAt));
+            }
         }
         for (HunterNode node : grid.nodeIndex.query(result.centerX() - interior, result.centerZ() - interior,
             result.centerX() + interior, result.centerZ() + interior)) {
-            if (Math.abs(node.chunkX - result.centerX()) < interior && Math.abs(node.chunkZ - result.centerZ()) < interior
+            int limit = result.radius() - Math.max(18, node.side / 2 + 2);
+            if (Math.abs(node.chunkX - result.centerX()) < limit && Math.abs(node.chunkZ - result.centerZ()) < limit
                 && !updated.contains(node.id)) { grid.removeNode(node.id, true); grid.removePortal(node.id); }
         }
         for (HunterSegment segment : grid.segmentIndex.query(result.centerX() - interior, result.centerZ() - interior,
@@ -85,6 +90,11 @@ public final class HunterExploration {
 
     private void logArrival(HunterNode node, Consumer<String> log) {
         log.accept("HunterBot SQUARE_ARRIVAL_BUMP node=" + node.id + " arrival=" + node.arrival.describe() + " estimate=true");
+    }
+
+    private void logPassage(HunterNode node, Consumer<String> log) {
+        log.accept("HunterBot PASSAGE_SQUARE dim=" + node.dimension + " side=" + node.side + " center=" + (int) node.x() + "," + (int) node.z()
+            + " estimate=true");
     }
 
     private boolean overlaps(HunterNode a, HunterNode b) {

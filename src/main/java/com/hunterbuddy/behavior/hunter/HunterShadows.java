@@ -67,7 +67,7 @@ public final class HunterShadows {
     }
 
     private boolean compatible(HunterNode node, HunterNode other) {
-        boolean square = other.kind == HunterNode.Kind.SQUARE;
+        boolean square = other.kind == HunterNode.Kind.SQUARE && other.square != HunterNode.Square.SQUARE_PASSAGE_MODERN;
         if (node.kind == HunterNode.Kind.END) return square;
         if (node.kind == HunterNode.Kind.SQUARE) return square || other.kind == HunterNode.Kind.END;
         return node.kind == other.kind;

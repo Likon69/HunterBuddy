@@ -24,6 +24,7 @@ public final class HunterNode {
     public int knownPerimeter;
     public int squareMinX;
     public int squareMinZ;
+    public int slack;
     public boolean measured;
     public HunterArrival arrival;
     public boolean noPlayerTrace;
@@ -69,6 +70,7 @@ public final class HunterNode {
         copy.knownPerimeter = knownPerimeter;
         copy.squareMinX = squareMinX;
         copy.squareMinZ = squareMinZ;
+        copy.slack = slack;
         copy.measured = measured;
         copy.arrival = arrival;
         copy.noPlayerTrace = noPlayerTrace;
@@ -76,5 +78,5 @@ public final class HunterNode {
     }
 
     public enum Kind { FORK, CROSSING, END, SQUARE, HUB }
-    public enum Square { NONE, SQUARE_PORTAL_112, SQUARE_PORTAL_MODERN }
+    public enum Square { NONE, SQUARE_PORTAL_112, SQUARE_PORTAL_MODERN, SQUARE_PASSAGE_MODERN }
 }

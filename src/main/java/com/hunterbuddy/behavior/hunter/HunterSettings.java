@@ -22,6 +22,7 @@ public final class HunterSettings {
     private Setting<Boolean> autopilot;
     private Setting<Boolean> portalCheck;
     private Setting<String> squareSides;
+    private Setting<String> passageSides;
     private Runnable modeChanged = () -> {};
 
     public void register(SettingGroup group) {
@@ -55,6 +56,14 @@ public final class HunterSettings {
         squareSides = group.add(new StringSetting.Builder().name("hunter-portal-sides")
             .description("Candidate historical portal square sides, comma separated values from 3 to 31, odd or even; an even side can also come from an odd square whose fringe is still old, which biases the radius estimate; M1 is measured per dimension.")
             .defaultValue("13,15,17").build());
+        passageSides = group.add(new StringSetting.Builder().name("hunter-passage-sides")
+            .description("M: side range in chunks, written min-max, of reloaded old chunk blocks read as modern portal passages; the exact preload sides are 21 in the Overworld and 7 in the Nether.")
+            .defaultValue("7-41").build());
+        decimal(group, "passage-reloaded", 0.9, 0.5, 1, "M: minimum reloaded share of the known old cells inside a passage block.");
+        decimal(group, "passage-virgin", 0.7, 0.5, 1, "M: minimum virgin share of the known old cells on the ring around a passage block.");
+        integer(group, "passage-min-cells", 16, 1, 1024, "M: minimum known old cells inside a passage block and on its ring.");
+        integer(group, "passage-slack", 1, 0, 4, "M: chunks added around the projected source window when the block side is not the exact preload side.");
+        integer(group, "passage-weight", 0, -100, 100, "M: score weight for a modern portal passage; 0 until measured.");
         integer(group, "radius-samples", 20, 1, 100000, "M: squares required in a side family 2k+1 and 2k+2 before the search radius remainder is estimated.");
         integer(group, "no-trace-weight", 0, -100, 100, "M: score weight for a 1.12 square without a crossing trail, arrival bump or created frame inside; 0 until measured.");
         integer(group, "hud-x", 12, 0, 4096, "HUD horizontal position.");
@@ -170,6 +179,7 @@ public final class HunterSettings {
     }
 
     public HunterTuning tuning() {
+        int[] passage = passageRange();
         return new HunterTuning(integer("analysis-radius"), integer("min-hits"), integer("min-span"),
             decimal("max-residual"), integer("min-width-samples"), integer("min-gap"), decimal("gap-multiplier"),
             decimal("isolation"), integer("hub-segments"), decimal("crossing-angle"), integer("remote-blocks"),
@@ -181,7 +191,8 @@ public final class HunterSettings {
             portalSides(),
             integer("known-perimeter"), decimal("dense-old-ratio"), decimal("virgin-priority"),
             decimal("highway-tolerance"), decimal("highway-follow-ratio"), decimal("departure-priority"),
-            integer("no-trace-weight"));
+            integer("no-trace-weight"), passage[0], passage[1], decimal("passage-reloaded"), decimal("passage-virgin"),
+            integer("passage-min-cells"), integer("passage-slack"), integer("passage-weight"));
     }
 
     public HunterSignalPolicy signalPolicy() {
@@ -197,5 +208,15 @@ public final class HunterSettings {
             .map(Integer::parseInt).filter(side -> side >= 3 && side <= 31)
             .distinct().sorted(Comparator.reverseOrder()).toList();
         return sides.isEmpty() ? java.util.List.of(17, 15, 13) : sides;
+    }
+
+    private int[] passageRange() {
+        String[] range = passageSides.get().trim().split("\\s*-\\s*");
+        if (range.length == 2 && range[0].matches("[0-9]{1,2}") && range[1].matches("[0-9]{1,2}")) {
+            int low = Integer.parseInt(range[0]);
+            int high = Integer.parseInt(range[1]);
+            if (low >= 3 && low <= high && high <= 63) return new int[] {low, high};
+        }
+        return new int[] {7, 41};
     }
 }

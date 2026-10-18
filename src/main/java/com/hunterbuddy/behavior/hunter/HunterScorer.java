@@ -13,7 +13,10 @@ public final class HunterScorer {
         HunterGrid grid = grids.get(node.dimension);
         List<String> reasons = new ArrayList<>();
         double score = 0;
-        if (node.kind == HunterNode.Kind.SQUARE) {
+        if (node.square == HunterNode.Square.SQUARE_PASSAGE_MODERN) {
+            score += tuning.passageWeight();
+            reasons.add("MODERN_PORTAL_PASSAGE side=" + node.side + " +" + tuning.passageWeight());
+        } else if (node.kind == HunterNode.Kind.SQUARE) {
             score += tuning.squareWeight();
             reasons.add(node.square + " side=" + node.side + " isolation=" + node.isolation + " +" + tuning.squareWeight());
         } else if (node.kind == HunterNode.Kind.END && remote(node, grid, tuning.remoteBlocks())) {

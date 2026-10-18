@@ -1,20 +1,22 @@
 package com.hunterbuddy.behavior.hunter;
 
+import java.util.stream.IntStream;
+
 public final class HunterSquareProjection {
     public Projection project(HunterNode node) {
         if (node.kind != HunterNode.Kind.SQUARE) return null;
         boolean old = node.square == HunterNode.Square.SQUARE_PORTAL_112;
         HunterWindow window = null;
-        for (int x : centers(node.squareMinX, node.side)) for (int z : centers(node.squareMinZ, node.side)) {
+        for (int x : centers(node.squareMinX, node.side, node.slack)) for (int z : centers(node.squareMinZ, node.side, node.slack)) {
             HunterWindow part = new HunterWindow(low(x, node.dimension, old), low(z, node.dimension, old),
                 high(x, node.dimension, old), high(z, node.dimension, old));
             window = window == null ? part : window.union(part);
         }
-        return new Projection(window, !old);
+        return new Projection(window, node.square == HunterNode.Square.SQUARE_PORTAL_MODERN || node.slack > 0);
     }
 
-    private int[] centers(int min, int side) {
-        return side % 2 == 1 ? new int[] {min + side / 2} : new int[] {min + side / 2 - 1, min + side / 2};
+    private int[] centers(int min, int side, int slack) {
+        return IntStream.rangeClosed(min + (side - 1) / 2 - slack, min + side / 2 + slack).toArray();
     }
 
     private int low(int center, HunterDimension dimension, boolean old) {

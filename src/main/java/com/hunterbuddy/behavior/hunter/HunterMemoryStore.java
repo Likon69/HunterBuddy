@@ -140,7 +140,7 @@ public final class HunterMemoryStore implements AutoCloseable {
             if (node == null || node.id == null || node.dimension == null || node.kind == null || node.square == null
                 || node.era == null || node.segments == null || node.reasons == null || node.decision == null || node.announced == null
                 || node.reasons.stream().anyMatch(java.util.Objects::isNull) || node.segments.stream().anyMatch(java.util.Objects::isNull)
-                || HunterRegion.key(node.chunkX, node.chunkZ) != owner
+                || node.slack < 0 || HunterRegion.key(node.chunkX, node.chunkZ) != owner
                 || !node.dimension.name().equals(file.getParent().getFileName().toString())) throw new IOException("Invalid regional node");
             if (node.shadow != null && (node.shadow.dimension() == null || node.shadow.linkedNode() == null
                 || node.shadow.window() != null && !node.shadow.window().valid())) throw new IOException("Invalid node shadow");
