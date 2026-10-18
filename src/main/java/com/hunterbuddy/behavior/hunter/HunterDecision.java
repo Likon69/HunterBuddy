@@ -13,9 +13,11 @@ public final class HunterDecision {
             node.reasons.add("TRANSIT_NODE_NO_CHECK");
             return;
         }
-        if (node.square == HunterNode.Square.SQUARE_SPAWN) {
-            node.decision = "LOCAL_INSPECT";
-            node.reasons.add("VIEW_SQUARE_NO_PORTAL_CHECK");
+        HunterHighways highways = new HunterHighways();
+        var incident = node.segments.stream().map(grid.segments::get).filter(segment -> segment != null).toList();
+        if (highways.distance(node.dimension, node.x(), node.z()) <= tuning.highwayTolerance()
+            || !incident.isEmpty() && incident.stream().allMatch(segment -> highways.follows(node.dimension, segment, tuning))) {
+            node.reasons.add("PUBLIC_HIGHWAY_NO_CHECK");
             return;
         }
         if (excluded(node, grids)) {
@@ -78,7 +80,11 @@ public final class HunterDecision {
         double z = node.dimension == HunterDimension.NETHER ? node.z() * 8 : node.z();
         for (HunterDimension dimension : HunterDimension.values()) {
             double scale = dimension == HunterDimension.NETHER ? 8 : 1;
-            for (HunterPortal portal : grids.get(dimension).portals.values()) {
+            double localX = x / scale / 16;
+            double localZ = z / scale / 16;
+            int radius = (int) Math.ceil(128 / scale / 16) + 1;
+            for (HunterPortal portal : grids.get(dimension).portalIndex.query((int) Math.floor(localX) - radius,
+                (int) Math.floor(localZ) - radius, (int) Math.floor(localX) + radius, (int) Math.floor(localZ) + radius)) {
                 if (portal.source() != HunterPortal.Source.OBSERVED) continue;
                 if (Math.abs(portal.x() * scale - x) <= 128 && Math.abs(portal.z() * scale - z) <= 128) return true;
             }

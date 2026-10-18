@@ -1,5 +1,7 @@
 package com.hunterbuddy.behavior.hunter;
 
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Map;
 import meteordevelopment.meteorclient.settings.BoolSetting;
@@ -7,6 +9,7 @@ import meteordevelopment.meteorclient.settings.DoubleSetting;
 import meteordevelopment.meteorclient.settings.IntSetting;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
+import meteordevelopment.meteorclient.settings.StringSetting;
 
 public final class HunterSettings {
     private final Map<String, Setting<Integer>> integers = new HashMap<>();
@@ -14,18 +17,39 @@ public final class HunterSettings {
     private Setting<Boolean> hud;
     private Setting<Boolean> waypoints;
     private Setting<Boolean> announcements;
+    private Setting<Boolean> autopilot;
+    private Setting<String> squareSides;
+    private Runnable modeChanged = () -> {};
 
     public void register(SettingGroup group) {
         if (hud != null) return;
         hud = group.add(new BoolSetting.Builder().name("hunter-hud").description("Show HunterBot shadow observations.").defaultValue(true).build());
         waypoints = group.add(new BoolSetting.Builder().name("hunter-waypoints").description("Publish only confirmed topology nodes to Xaero.").defaultValue(true).build());
         announcements = group.add(new BoolSetting.Builder().name("hunter-announcements").description("Announce new nodes and changed shadow decisions in chat.").defaultValue(true).build());
+        autopilot = group.add(new BoolSetting.Builder().name("hunter-autopilot")
+            .description("Follow old trails with the behavior flight stack. Changing mode restarts HunterBot and releases its previous controls.")
+            .defaultValue(false).onChanged(value -> modeChanged.run()).build());
+        squareSides = group.add(new StringSetting.Builder().name("hunter-portal-sides")
+            .description("Candidate historical portal square sides, comma separated odd values from 3 to 31; M1 is measured per dimension.")
+            .defaultValue("13,15,17").build());
         integer(group, "hud-x", 12, 0, 4096, "HUD horizontal position.");
         integer(group, "hud-y", 180, 0, 4096, "HUD vertical position.");
         integer(group, "analysis-radius", 64, 32, 128, "Local topology radius in chunks.");
         integer(group, "analysis-ticks", 40, 10, 1200, "Ticks between topology snapshots.");
         integer(group, "save-ticks", 200, 20, 2400, "Ticks between atomic memory saves.");
-        integer(group, "palette-sections", 2, 1, 24, "M: positive block palette sections required for a fresh classification.");
+        integer(group, "palette-sections", 3, 1, 24, "M: positive sections for fresh palettes and first-receipt virgin conversion flags.");
+        integer(group, "resident-regions", 32, 9, 128, "Maximum resident 32 by 32 chunk regions per dimension; remote data is saved and unloaded.");
+        integer(group, "region-loads", 4, 1, 16, "Maximum concurrent region reads.");
+        integer(group, "pending-chunks", 128, 16, 1024, "Bound on captured chunk copies waiting for background classification.");
+        integer(group, "results-per-tick", 8, 1, 64, "Maximum classified chunk results merged per tick.");
+        integer(group, "metadata-per-region", 512, 32, 4096, "Maximum retained segment observations per region.");
+        integer(group, "known-perimeter", 16, 4, 128, "M: minimum observed cells on a square perimeter before estimating isolation.");
+        integer(group, "node-budget", 64, 8, 512, "Maximum changed or nearby nodes evaluated per update.");
+        integer(group, "lost-seconds", 10, 1, 120, "M: seconds without any old chunk in view before returning to the last known trail point.");
+        integer(group, "acquire-seconds", 60, 5, 600, "M: timeout for acquiring a private old trail or a saved frontier.");
+        integer(group, "transition-seconds", 180, 10, 3600, "M: maximum time for a branch transfer, continuation search or recovery.");
+        integer(group, "mission-minutes", 180, 1, 1440, "Maximum autopilot mission duration before returning through the flight stack.");
+        integer(group, "branch-attempts", 3, 1, 10, "M: maximum visits to an inaccessible frontier before deferring it.");
         integer(group, "memory-delay-ms", 100, 0, 30000, "M: maximum arrival delay for a memory timing estimate.");
         integer(group, "generation-delay-ms", 750, 1, 60000, "M: minimum arrival delay for a generation timing estimate.");
         integer(group, "min-hits", 5, 3, 128, "M: minimum centerline hits per segment.");
@@ -40,7 +64,12 @@ public final class HunterSettings {
         integer(group, "remote-blocks", 1000, 16, 100000, "M: minimum Nether distance from axes and hubs for endpoint checks.");
         decimal(group, "max-residual", 2, 0.1, 16, "M: maximum local line fit residual in chunks.");
         decimal(group, "gap-multiplier", 3, 1, 10, "M: tolerated gap multiplier over the measured median.");
-        decimal(group, "isolation", 0.6, 0.51, 1, "M: minimum nonmatching fraction of a fully observed square perimeter.");
+        decimal(group, "isolation", 0.6, 0.51, 1, "M: minimum nonmatching fraction among known square perimeter cells.");
+        decimal(group, "dense-old-ratio", 0.8, 0.1, 1, "M: old chunk density above which no trail junctions or endpoints are inferred.");
+        decimal(group, "virgin-priority", 4, 0, 100, "M: frontier priority bonus for segments dominated by first-load virgin old chunks.");
+        decimal(group, "highway-tolerance", 16, 0, 256, "M: block distance from a known highway treated as public traffic.");
+        decimal(group, "highway-follow-ratio", 0.8, 0.5, 1, "M: centerline fraction near a highway that makes an entire segment public.");
+        decimal(group, "departure-priority", 8, 0, 100, "M: frontier priority bonus for the end leading away from a highway.");
         decimal(group, "crossing-angle", 30, 5, 90, "M: minimum distinct branch angle in degrees.");
         decimal(group, "width-axis-angle", 1, 0, 10, "M: maximum angle from an axis for historical view distance calibration.");
         decimal(group, "thin-width", 13, 1, 65, "M: maximum width for a lone traveler endpoint candidate.");
@@ -55,7 +84,6 @@ public final class HunterSettings {
         decimal(group, "min-check-score", 3, 0, 1000, "M: minimum anomaly score for a shadow portal check.");
         integer(group, "fresh-weight", 5, 0, 100, "M: weight for estimated fresh chunks of another observer.");
         integer(group, "square-weight", 4, 0, 100, "M: weight for an isolated historical portal square.");
-        integer(group, "spawn-weight", 2, 0, 100, "M: weight for an isolated historical view square.");
         integer(group, "end-weight", 3, 0, 100, "M: weight for a confirmed remote endpoint.");
         integer(group, "geometry-weight", 1, 0, 100, "M: weight for a geometric junction.");
         integer(group, "portal-weight", 4, 0, 100, "M: weight for an observed active portal.");
@@ -91,6 +119,14 @@ public final class HunterSettings {
         return announcements.get();
     }
 
+    public boolean autopilot() {
+        return autopilot != null && autopilot.get();
+    }
+
+    public void modeChanged(Runnable changed) {
+        modeChanged = changed;
+    }
+
     public HunterTuning tuning() {
         return new HunterTuning(integer("analysis-radius"), integer("min-hits"), integer("min-span"),
             decimal("max-residual"), integer("min-width-samples"), integer("min-gap"), decimal("gap-multiplier"),
@@ -98,7 +134,17 @@ public final class HunterSettings {
             decimal("thin-width"), decimal("continuity"), decimal("high-probability"), decimal("medium-probability"),
             decimal("low-probability"), decimal("gain"), decimal("check-cost"), decimal("move-cost"),
             decimal("public-multiplier"), decimal("min-check-score"), integer("fresh-weight"), integer("square-weight"),
-            integer("spawn-weight"), integer("end-weight"), integer("geometry-weight"), integer("portal-weight"),
-            integer("fresh-max-age-seconds") * 1000L, integer("hub-radius"), decimal("width-axis-angle"));
+            integer("end-weight"), integer("geometry-weight"), integer("portal-weight"),
+            integer("fresh-max-age-seconds") * 1000L, integer("hub-radius"), decimal("width-axis-angle"),
+            portalSides(),
+            integer("known-perimeter"), decimal("dense-old-ratio"), decimal("virgin-priority"),
+            decimal("highway-tolerance"), decimal("highway-follow-ratio"), decimal("departure-priority"));
+    }
+
+    private java.util.List<Integer> portalSides() {
+        var sides = Arrays.stream(squareSides.get().split(",")).map(String::trim).filter(value -> value.matches("[0-9]{1,2}"))
+            .map(Integer::parseInt).filter(side -> side >= 3 && side <= 31 && side % 2 == 1)
+            .distinct().sorted(Comparator.reverseOrder()).toList();
+        return sides.isEmpty() ? java.util.List.of(17, 15, 13) : sides;
     }
 }

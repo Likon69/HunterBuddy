@@ -49,7 +49,9 @@ public final class HunterLineFit {
         int end = (int) Math.floor((mx * ux + mz * uz + max) / 32);
         String id = era + ":" + angle + ":" + intercept + ":" + start + ":" + end;
         return new HunterSegment(id, line, era, heading, median(widths), residual, gaps, gapMedian,
-            gaps.stream().mapToInt(Integer::intValue).max().orElse(0), now);
+            gaps.stream().mapToInt(Integer::intValue).max().orElse(0), now,
+            line.stream().map(cells::get).filter(cell -> cell != null && cell.era() == ChunkEra.OLD_112 && cell.has(HunterCell.VIRGIN)).count()
+                / (double) Math.max(1, line.stream().map(cells::get).filter(cell -> cell != null && cell.era() == era).count()));
     }
 
     public double width(long key, double heading, Map<Long, HunterCell> cells, ChunkEra era) {

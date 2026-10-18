@@ -1,0 +1,65 @@
+package com.hunterbuddy.behavior.hunter;
+
+import com.hunterbuddy.behavior.bot.BotContext;
+import com.hunterbuddy.behavior.bot.LiveWorldBot;
+import com.hunterbuddy.behavior.core.Node;
+import com.hunterbuddy.behavior.core.StopReport;
+import com.hunterbuddy.behavior.hooks.Contributor;
+import com.hunterbuddy.behavior.hooks.Hook;
+import com.hunterbuddy.behavior.hooks.HookEntry;
+import com.hunterbuddy.behavior.mc.BaritoneBridge;
+import com.hunterbuddy.behavior.mc.WorldIdentity;
+import com.hunterbuddy.behavior.mc.WorldReader;
+import com.hunterbuddy.behavior.nodes.Condition;
+import com.hunterbuddy.behavior.nodes.Deferred;
+import com.hunterbuddy.behavior.nodes.Guard;
+import com.hunterbuddy.behavior.resource.Outputs;
+import com.hunterbuddy.behavior.resource.Resource;
+import java.util.Set;
+
+public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
+    private final WorldReader world;
+    private final BaritoneBridge baritone;
+    private final Outputs outputs;
+    private WorldIdentity identity;
+
+    public HunterPilotBot(HunterSettings settings, WorldReader world, BaritoneBridge baritone, Outputs outputs) {
+        super(settings);
+        this.world = world;
+        this.baritone = baritone;
+        this.outputs = outputs;
+        identity = world.identity();
+    }
+
+    @Override
+    public HookEntry taskEntry(BotContext context) {
+        requireContext(context);
+        Node work = new Deferred("hunter-pilot-mission", () -> HunterPilotTree.build(new HunterRoute(runtime, settings, world, baritone, outputs)));
+        return new HookEntry(Hook.BOT, context.owner(), Contributor.BOT, 0,
+            new Guard(new Condition("hunter-pilot-ready", sensors -> true), work), true, work);
+    }
+
+    @Override
+    public void onStart(BotContext context) {
+        super.onStart(context);
+        identity = world.identity();
+        outputs.flight().claim(context.owner(), () -> outputs.flight().minimumRockets());
+    }
+
+    @Override
+    public void onResume(BotContext context) { requireContext(context); identity = world.identity(); }
+
+    @Override
+    public void onStop(StopReport report) {
+        outputs.flight().releasePilot("bot:" + name());
+        super.onStop(report);
+    }
+
+    @Override
+    public WorldIdentity identity() { return identity; }
+
+    @Override
+    public Set<Resource> resources() {
+        return Set.of(Resource.MOVEMENT, Resource.LOOK, Resource.SLOT, Resource.BARITONE, Resource.ROCKETS, Resource.INVENTORY, Resource.INTERACT);
+    }
+}

@@ -20,6 +20,12 @@ public final class HunterNode {
     public HunterShadow shadow;
     public String decision = "OBSERVE";
     public String announced = "";
+    public double isolation;
+    public int knownPerimeter;
+    public int squareMinX;
+    public int squareMinZ;
+    public boolean measured;
+    public transient long evaluatedAt;
 
     public HunterNode(HunterDimension dimension, int chunkX, int chunkZ, Kind kind, Square square,
                       int side, ChunkEra era, List<String> segments, long now) {
@@ -44,6 +50,22 @@ public final class HunterNode {
         return chunkZ * 16.0 + 8;
     }
 
+    public HunterNode snapshot() {
+        HunterNode copy = new HunterNode(dimension, chunkX, chunkZ, kind, square, side, era, segments, firstSeenAt);
+        copy.seenAt = seenAt;
+        copy.score = score;
+        copy.reasons = List.copyOf(reasons);
+        copy.shadow = shadow;
+        copy.decision = decision;
+        copy.announced = announced;
+        copy.isolation = isolation;
+        copy.knownPerimeter = knownPerimeter;
+        copy.squareMinX = squareMinX;
+        copy.squareMinZ = squareMinZ;
+        copy.measured = measured;
+        return copy;
+    }
+
     public enum Kind { FORK, CROSSING, END, SQUARE, HUB }
-    public enum Square { NONE, SQUARE_PORTAL_112, SQUARE_SPAWN, SQUARE_PORTAL_MODERN }
+    public enum Square { NONE, SQUARE_PORTAL_112, SQUARE_PORTAL_MODERN }
 }

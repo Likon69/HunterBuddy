@@ -32,7 +32,7 @@ public final class HunterArrivalTracker {
         HunterCell.Arrival arrival = delay <= memoryDelay ? HunterCell.Arrival.MEM
             : delay >= generationDelay ? HunterCell.Arrival.GEN : HunterCell.Arrival.DISK;
         Origin origin = entry.frontier() && arrival == HunterCell.Arrival.GEN ? Origin.SELF_ESTIMATE
-            : !entry.frontier() && arrival == HunterCell.Arrival.MEM ? Origin.OTHER_ESTIMATE : Origin.UNKNOWN;
+            : arrival == HunterCell.Arrival.MEM ? Origin.OTHER_ESTIMATE : Origin.UNKNOWN;
         return new Estimate(delay, arrival, origin);
     }
 

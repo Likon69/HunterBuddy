@@ -4,12 +4,13 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.EnumMap;
-import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -26,8 +27,11 @@ public final class HunterRuntime implements AutoCloseable {
     private final Consumer<String> log;
     private final Consumer<String> announce;
     private final HunterMemoryStore store;
-    private final HunterMemory memory;
-    private final HunterChunkClassifier classifier = new HunterChunkClassifier();
+    private final CompletableFuture<HunterMemory> loading;
+    private final HunterRegionCache cache;
+    private HunterMemory memory;
+    private final HunterPerception perception = new HunterPerception();
+    private final Deque<HunterChunkClassifier.Observation> waiting = new ArrayDeque<>();
     private final HunterArrivalTracker arrivals = new HunterArrivalTracker();
     private final HunterExploration exploration = new HunterExploration();
     private final HunterShadows shadows = new HunterShadows();
@@ -43,36 +47,35 @@ public final class HunterRuntime implements AutoCloseable {
     });
     private final Deque<Window> windows = new ArrayDeque<>();
     private final Set<Window> queued = new HashSet<>();
-    private final Set<String> restored = new HashSet<>();
     private final Map<HunterDimension, Long> lastTrace = new EnumMap<>(HunterDimension.class);
     private Future<HunterTopologyResult> analysis;
     private Window analyzing;
+    private CompletableFuture<Void> saving = CompletableFuture.completedFuture(null);
     private String server = "";
     private HunterDimension dimension;
     private int worldId;
     private int connectionId;
+    private int session;
     private long observed;
+    private long dropped;
     private long lastAnalysis;
     private long lastSave;
     private long lastDecision;
-    private long lastWaypoint;
+    private long lastMetrics;
     private long lastNearbyPlayer;
     private String latest = "OBSERVE: waiting for topology";
     private List<String> latestReasons = List.of();
+    private List<String> pilotLines = List.of();
     private boolean closed;
+    private boolean waypointEnabled;
 
     public HunterRuntime(HunterSettings settings, Consumer<String> log, Consumer<String> announce) {
         this.settings = settings;
         this.log = log;
         this.announce = announce;
         store = new HunterMemoryStore(MeteorClient.FOLDER.toPath().resolve("hunterbuddy/hunter-memory.json"));
-        try {
-            memory = store.load();
-        } catch (RuntimeException ex) {
-            store.close();
-            analyzer.shutdownNow();
-            throw ex;
-        }
+        loading = store.load();
+        cache = new HunterRegionCache(store, settings, log);
         source = new HunterChunkSource(client, this::receive);
         hud = new HunterHud(settings, this::hudLines);
         waypoints = new HunterWaypoints(log);
@@ -82,7 +85,7 @@ public final class HunterRuntime implements AutoCloseable {
         bind();
         MeteorClient.EVENT_BUS.subscribe(source);
         MeteorClient.EVENT_BUS.subscribe(hud);
-        log.accept("HunterBot SHADOW: observation only; arrival and decision thresholds are M estimates");
+        log.accept("HunterBot mode=" + (settings.autopilot() ? "PILOT" : "SHADOW") + "; thresholds marked M are estimates; no portal construction");
     }
 
     private boolean bind() {
@@ -90,100 +93,149 @@ public final class HunterRuntime implements AutoCloseable {
             source.clear();
             arrivals.clear();
             lastTrace.clear();
-            lastNearbyPlayer = 0;
             dimension = null;
             worldId = 0;
             return false;
         }
         HunterDimension next = HunterDimension.from(client.world.getRegistryKey().getValue().toString());
-        if (next == null) {
-            source.clear();
-            dimension = null;
-            worldId = 0;
-            return false;
-        }
+        if (next == null) { source.clear(); dimension = null; worldId = 0; return false; }
         int nextWorld = System.identityHashCode(client.world);
         int nextConnection = System.identityHashCode(client.getNetworkHandler().getConnection());
         if (nextWorld != worldId || nextConnection != connectionId) {
             String nextServer = client.getCurrentServerEntry() != null ? client.getCurrentServerEntry().address
                 : client.getServer() == null ? "local" : client.getServer().getSavePath(WorldSavePath.ROOT).toAbsolutePath().normalize().toString();
+            if (memory != null && !server.isEmpty()) {
+                memory.server(server).forEach((dim, grid) -> cache.finish(server, dim, grid));
+                if (!server.equals(nextServer)) { cache.retire(server); memory.retire(server); }
+            }
             server = nextServer;
             dimension = next;
             worldId = nextWorld;
             connectionId = nextConnection;
-            memory.server(server);
+            session++;
             arrivals.clear();
             lastTrace.clear();
+            lastNearbyPlayer = 0;
+            windows.clear();
+            queued.clear();
+            waiting.clear();
             arrivals.move(client.player.getChunkPos().x, client.player.getChunkPos().z, client.options.getClampedViewDistance(), monotone());
             source.bootstrap();
-            if (restored.add(server + ":" + dimension)) {
-                for (long key : memory.server(server).get(dimension).cells.keySet()) dirty(HunterCell.x(key), HunterCell.z(key));
-            }
         }
         return true;
     }
 
     private void receive(WorldChunk chunk, boolean received) {
-        if (closed || !bind() || client.world == null || chunk.getWorld() != client.world) return;
-        HunterGrid grid = memory.server(server).get(dimension);
-        long key = HunterCell.key(chunk.getPos().x, chunk.getPos().z);
-        if (!received && grid.cells.containsKey(key)) return;
-        HunterArrivalTracker.Estimate timing = received ? arrivals.estimate(chunk.getPos().x, chunk.getPos().z,
-            monotone(), settings.integer("memory-delay-ms"), settings.integer("generation-delay-ms"))
+        if (closed || !bind() || chunk.getWorld() != client.world) return;
+        if (perception.full(settings.integer("pending-chunks") - waiting.size())) { dropped++; return; }
+        HunterGrid grid = grid();
+        if (!received && grid != null && grid.cell(chunk.getPos().x, chunk.getPos().z) != null) return;
+        HunterArrivalTracker.Estimate timing = received ? arrivals.estimate(chunk.getPos().x, chunk.getPos().z, monotone(),
+            settings.integer("memory-delay-ms"), settings.integer("generation-delay-ms"))
             : new HunterArrivalTracker.Estimate(-1, HunterCell.Arrival.UNKNOWN, HunterArrivalTracker.Origin.UNKNOWN);
-        HunterChunkClassifier.Observation observation = classifier.classify(chunk, dimension, grid.cells.get(key),
-            System.currentTimeMillis(), timing, settings.integer("palette-sections"), received);
-        grid.cells.put(key, observation.cell());
-        if (received) observed++;
-        grid.portals.values().removeIf(portal -> portal.source() == HunterPortal.Source.OBSERVED
-            && (int) Math.floor(portal.x() / 16) == chunk.getPos().x && (int) Math.floor(portal.z() / 16) == chunk.getPos().z);
+        long start = System.nanoTime();
+        HunterChunkSnapshot snapshot = HunterChunkSnapshot.capture(server, dimension, session, chunk, timing, received);
+        if (grid != null) grid.measurements.capture(System.nanoTime() - start);
+        perception.submit(snapshot, settings.integer("palette-sections"));
+    }
+
+    private void merge(HunterChunkClassifier.Observation observation) {
+        if (observation.session() != session || observation.dimension() != dimension || !observation.server().equals(server)) return;
+        HunterGrid grid = grid();
+        HunterCell cell = observation.cell();
+        if (grid == null || !cache.ready(server, dimension, grid, cell.x(), cell.z())) {
+            if (waiting.size() < settings.integer("pending-chunks")) waiting.addLast(observation);
+            else dropped++;
+            return;
+        }
+        HunterCell previous = grid.cell(cell.x(), cell.z());
+        if (!observation.received() && previous != null) return;
+        grid.put(cell);
+        HunterCell stored = grid.cell(cell.x(), cell.z());
+        if (observation.received()) observed++;
+        grid.measurements.sample(cell.era(), observation.measurement());
+        if (cell.era() == ChunkEra.OLD_112 && stored.has(HunterCell.OLD_FIRST_LOAD_OTHER)
+            && (previous == null || !previous.has(HunterCell.FIRST_RECEIPT))) {
+            log.accept("HunterBot OLD_112_FIRST_LOAD_BY_OTHER dim=" + dimension + " chunk=" + cell.x() + "," + cell.z() + " weight=0");
+        }
+        if (dimension == HunterDimension.NETHER) {
+            var sample = observation.measurement();
+            log.accept(String.format(Locale.ROOT, "HunterBot SHADOW_SAMPLE dim=NETHER chunk=%d,%d era=%s bedrock112=%.6f matches=%d/%d agedFires=%d scanMs=%.3f",
+                cell.x(), cell.z(), cell.era(), sample.matches() / (double) Math.max(1, sample.compared()), sample.matches(), sample.compared(),
+                sample.agedFires(), sample.scanNanos() / 1_000_000.0));
+        }
+        String portalId = "seen:" + cell.x() + ":" + cell.z();
+        grid.removePortal(portalId);
         if (observation.activePortal() != null) {
             var pos = observation.activePortal();
-            String id = "seen:" + chunk.getPos().x + ":" + chunk.getPos().z;
-            grid.portals.put(id, new HunterPortal(id, pos.getX(), pos.getY(), pos.getZ(), HunterPortal.Source.OBSERVED, System.currentTimeMillis()));
+            grid.putPortal(new HunterPortal(portalId, pos.getX(), pos.getY(), pos.getZ(), HunterPortal.Source.OBSERVED, cell.seenAt()));
         }
-        dirty(chunk.getPos().x, chunk.getPos().z);
+        for (HunterNode node : grid.nodeIndex.query(cell.x() - 8, cell.z() - 8, cell.x() + 8, cell.z() + 8)) grid.changedNodes.add(node.id);
+        dirty(cell.x(), cell.z());
     }
 
     private void dirty(int x, int z) {
-        Window window = new Window(server, dimension, Math.floorDiv(x, 32) * 32 + 16, Math.floorDiv(z, 32) * 32 + 16);
-        if (queued.add(window)) windows.addLast(window);
+        Window window = new Window(server, dimension, session, Math.floorDiv(x, 32) * 32 + 16, Math.floorDiv(z, 32) * 32 + 16);
+        if (queued.size() < 64 && queued.add(window)) windows.addLast(window);
     }
 
     public void tick(long tick) {
         if (closed) return;
+        if (memory == null && loading.isDone()) {
+            try { memory = loading.join(); }
+            catch (RuntimeException ex) { throw new IllegalStateException("Hunter memory unavailable; original file preserved", ex); }
+        }
         boolean available = bind();
-        if (available && client.world != null && client.player != null) {
+        if (available && memory != null) {
             int x = client.player.getChunkPos().x;
             int z = client.player.getChunkPos().z;
+            cache.tick(memory, server, dimension, x, z);
+            cache.tick(memory, server, dimension.opposite(), (int) Math.floor(dimension.project(client.player.getX()) / 16),
+                (int) Math.floor(dimension.project(client.player.getZ()) / 16));
             arrivals.move(x, z, client.options.getClampedViewDistance(), monotone());
             source.poll();
-            HunterGrid grid = memory.server(server).get(dimension);
+            perception.drain(settings.integer("results-per-tick"), this::merge, log);
+            int count = Math.min(waiting.size(), settings.integer("results-per-tick"));
+            for (int i = 0; i < count; i++) merge(waiting.removeFirst());
+            HunterGrid grid = grid();
             long key = HunterCell.key(x, z);
-            Long previous = lastTrace.put(dimension, key);
-            if (previous != null) exploration.trace(grid, previous, key);
-            else grid.playerTrace.add(key);
+            if (cache.ready(server, dimension, grid, x, z)) {
+                Long previous = lastTrace.put(dimension, key);
+                if (previous == null || previous != key) exploration.trace(grid, dimension, previous == null ? key : previous, key, settings.tuning(), System.currentTimeMillis());
+            }
             if (client.world.getPlayers().stream().anyMatch(player -> player != client.player
                 && player.squaredDistanceTo(client.player) <= (double) settings.integer("player-radius") * settings.integer("player-radius"))) {
                 lastNearbyPlayer = System.currentTimeMillis();
             }
         }
         finishAnalysis();
-        if (analysis == null && !windows.isEmpty() && tick - lastAnalysis >= settings.integer("analysis-ticks")) {
+        if (memory != null && analysis == null && !windows.isEmpty() && tick - lastAnalysis >= settings.integer("analysis-ticks")) {
             lastAnalysis = tick;
             submitAnalysis();
         }
-        if (available && tick - lastDecision >= 20) {
+        if (available && memory != null && tick - lastDecision >= 20) {
             lastDecision = tick;
             evaluate();
+            if (settings.waypoints()) {
+                if (!waypointEnabled) memory.server(server).values().forEach(grid -> grid.nodes.values().stream()
+                    .filter(node -> node.kind == HunterNode.Kind.SQUARE || node.kind == HunterNode.Kind.END)
+                    .forEach(node -> grid.waypointChanges.add(node.id)));
+                waypoints.sync(dimension, grid());
+            } else memory.server(server).values().forEach(grid -> { grid.waypointChanges.clear(); grid.waypointRemoved.clear(); });
+            waypointEnabled = settings.waypoints();
         }
-        if (available && tick - lastWaypoint >= 100 && settings.waypoints()) {
-            lastWaypoint = tick;
-            waypoints.sync(dimension, memory.server(server).get(dimension));
-        }
-        if (tick - lastSave >= settings.integer("save-ticks")) {
-            store.save(memory, false);
+        if (memory != null && tick - lastSave >= settings.integer("save-ticks")) {
+            if (!server.isEmpty()) memory.server(server).forEach((dim, grid) -> cache.flush(server, dim, grid));
+            if (saving.isDone()) {
+                try { saving.join(); } catch (RuntimeException ex) { log.accept("HunterBot SUMMARY_SAVE_FAILED " + ex.getMessage()); }
+                saving = store.save(memory.snapshot());
+            }
             lastSave = tick;
+        }
+        if (available && memory != null && tick - lastMetrics >= 200) {
+            lastMetrics = tick;
+            log.accept("HunterBot TIMING dim=" + dimension + " " + grid().measurements.timing() + " dropped=" + dropped);
+            for (ChunkEra era : ChunkEra.values()) log.accept("HunterBot SHADOW_ERA dim=" + dimension + " " + grid().measurements.era(era));
         }
     }
 
@@ -191,14 +243,10 @@ public final class HunterRuntime implements AutoCloseable {
         analyzing = windows.removeFirst();
         queued.remove(analyzing);
         Window window = analyzing;
+        if (window.session() != session) { analyzing = null; return; }
         HunterGrid grid = memory.server(window.server()).get(window.dimension());
         HunterTuning tuning = settings.tuning();
-        Map<Long, HunterCell> cells = new HashMap<>();
-        for (int dx = -tuning.radius(); dx <= tuning.radius(); dx++) for (int dz = -tuning.radius(); dz <= tuning.radius(); dz++) {
-            long key = HunterCell.key(window.x() + dx, window.z() + dz);
-            HunterCell cell = grid.cells.get(key);
-            if (cell != null) cells.put(key, cell);
-        }
+        Map<Long, HunterCell> cells = grid.cells(window.x(), window.z(), tuning.radius());
         int vd = grid.measuredVd;
         long now = System.currentTimeMillis();
         analysis = analyzer.submit(() -> new HunterTopology().analyze(window.dimension(), cells, window.x(), window.z(), vd, tuning, now));
@@ -208,95 +256,104 @@ public final class HunterRuntime implements AutoCloseable {
         if (analysis == null || !analysis.isDone()) return;
         try {
             HunterTopologyResult result = analysis.get();
+            if (analyzing.session() != session || memory == null) return;
             HunterGrid grid = memory.server(analyzing.server()).get(result.dimension());
-            exploration.merge(grid, result, settings.tuning(), System.currentTimeMillis());
+            exploration.merge(grid, result, settings.tuning(), settings.integer("metadata-per-region"), System.currentTimeMillis(), log);
             int previous = grid.measuredVd;
             exploration.measureVd(grid, settings.integer("min-width-samples"));
-            if (grid.measuredVd != previous) {
-                log.accept("HunterBot MEASURED_VD dimension=" + result.dimension() + " vd=" + grid.measuredVd
-                    + " width=" + (2 * grid.measuredVd + 1) + " samples=" + grid.widthSamples.size());
-                if (server.equals(analyzing.server()) && dimension == result.dimension()) dirty(result.centerX(), result.centerZ());
-            }
+            if (grid.measuredVd != previous) log.accept("HunterBot MEASURED_VD dim=" + result.dimension() + " vd=" + grid.measuredVd
+                + " width=" + (2 * grid.measuredVd + 1) + " samples=" + grid.measuredWidthSamples + " expected112Width=9 measurementOnly=true");
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
-            throw new IllegalStateException("Hunter topology interrupted", ex);
-        } catch (ExecutionException ex) {
-            throw new IllegalStateException("Hunter topology failed", ex.getCause());
-        } finally {
-            analysis = null;
-            analyzing = null;
-        }
+            log.accept("HunterBot WINDOW_DROPPED interrupted " + analyzing);
+        } catch (ExecutionException | RuntimeException ex) { log.accept("HunterBot WINDOW_DROPPED " + analyzing + " reason=" + ex.getMessage()); }
+        finally { analysis = null; analyzing = null; }
     }
 
     private void evaluate() {
-        if (client.world == null || client.player == null || dimension == null) return;
         Map<HunterDimension, HunterGrid> grids = memory.server(server);
-        shadows.update(grids);
         HunterTuning tuning = settings.tuning();
         long now = System.currentTimeMillis();
         HunterNode displayed = null;
-        for (HunterGrid grid : grids.values()) {
-            for (HunterNode node : grid.nodes.values()) {
+        for (var entry : grids.entrySet()) {
+            HunterGrid grid = entry.getValue();
+            Set<String> selected = new LinkedHashSet<>(grid.changedNodes);
+            if (entry.getKey() == dimension) {
+                int x = client.player.getChunkPos().x;
+                int z = client.player.getChunkPos().z;
+                grid.nodeIndex.query(x - 16, z - 16, x + 16, z + 16).stream()
+                    .sorted(java.util.Comparator.comparingLong(node -> node.evaluatedAt)).forEach(node -> selected.add(node.id));
+            }
+            int count = 0;
+            for (String id : selected) {
+                if (count++ >= settings.integer("node-budget")) break;
+                grid.changedNodes.remove(id);
+                HunterNode node = grid.nodes.get(id);
+                if (node == null) continue;
+                node.evaluatedAt = now;
+                shadows.update(node, grids);
                 scorer.score(node, grid, tuning, now);
                 decision.decide(node, grids, client.player.getX(), client.player.getZ(), dimension, tuning, now);
                 if (node.decision.equals("WOULD_CHECK") && now - lastNearbyPlayer <= settings.integer("player-cooldown-seconds") * 1000L) {
                     node.decision = "OBSERVE";
                     node.reasons.add("NEARBY_PLAYER_COOLDOWN_NO_CHECK");
                 }
-                if (node.dimension == dimension && (displayed == null || node.score > displayed.score
-                    || node.score == displayed.score && Math.hypot(node.x() - client.player.getX(), node.z() - client.player.getZ())
-                        < Math.hypot(displayed.x() - client.player.getX(), displayed.z() - client.player.getZ()))) displayed = node;
-                String signature = node.decision + ":" + node.score + ":" + node.reasons.stream()
-                    .filter(reason -> !reason.startsWith("M_UTILITY=")).toList();
+                if (node.dimension == dimension && (displayed == null || node.score > displayed.score)) displayed = node;
+                String signature = node.decision + ":" + node.score + ":" + node.reasons.stream().filter(reason -> !reason.startsWith("M_UTILITY=")).toList();
                 if (node.announced.equals(signature)) continue;
                 node.announced = signature;
+                grid.touch(node.chunkX, node.chunkZ);
                 String message = String.format(Locale.ROOT, "HunterBot %s dim=%s node=%s @ %.0f,%.0f score=%.2f reasons=%s",
                     node.decision, node.dimension, node.id, node.x(), node.z(), node.score, node.reasons);
                 log.accept(message);
                 if (settings.announcements()) announce.accept(message);
             }
-            exploration.refreshFrontier(grid, tuning, now);
         }
         if (displayed != null) {
-            latest = displayed.decision + " " + displayed.dimension + " " + displayed.kind + " score=" + String.format(Locale.ROOT, "%.2f", displayed.score);
+            latest = displayed.decision + " " + displayed.kind + " score=" + String.format(Locale.ROOT, "%.2f", displayed.score);
             latestReasons = List.copyOf(displayed.reasons);
-        } else {
-            latest = "OBSERVE: waiting for topology";
-            latestReasons = List.of();
         }
     }
 
     public List<String> hudLines() {
         List<String> lines = new ArrayList<>();
-        lines.add("HunterBot SHADOW | " + (dimension == null ? "waiting for Overworld or Nether" : dimension));
-        if (!server.isEmpty()) {
-            for (var entry : memory.server(server).entrySet()) {
-                HunterGrid grid = entry.getValue();
-                lines.add(entry.getKey() + " vd=" + (grid.measuredVd == 0 ? "unmeasured" : grid.measuredVd)
-                    + " nodes=" + grid.nodes.size() + " segments=" + grid.segments.size() + " frontier=" + grid.frontier.size());
+        lines.add("HunterBot " + (settings.autopilot() ? "PILOT" : "SHADOW") + " | " + (dimension == null ? "waiting" : dimension));
+        HunterGrid grid = grid();
+        if (grid != null) {
+            lines.add("vd=" + (grid.measuredVd == 0 ? "unmeasured" : grid.measuredVd) + " nodes=" + grid.nodes.size()
+                + " segments=" + grid.segments.size() + " frontier=" + grid.frontier.size() + " regions=" + grid.regions.size());
+            lines.add("M1 sides=" + grid.squareCounts);
+            lines.add(grid.measurements.timing());
+            if (dimension == HunterDimension.NETHER) for (ChunkEra era : ChunkEra.values()) {
+                if (era != ChunkEra.UNSEEN) lines.add(grid.measurements.era(era));
             }
         }
-        lines.add("Received=" + observed + " | pending windows=" + windows.size());
+        lines.add("Received=" + observed + " dropped=" + dropped + " pending windows=" + windows.size());
+        lines.addAll(pilotLines);
         lines.add(latest);
-        for (String reason : latestReasons) lines.add(reason);
+        lines.addAll(latestReasons);
         return List.copyOf(lines);
     }
 
-    public HunterMemory memory() {
-        return memory;
+    public HunterGrid grid() { return memory == null || dimension == null ? null : memory.server(server).get(dimension); }
+    public HunterDimension dimension() { return dimension; }
+    public HunterMemory memory() { return memory; }
+    public long observed() { return observed; }
+    public String status() { return (settings.autopilot() ? "pilot: " : "shadow: ") + latest; }
+    public void pilotLines(List<String> lines) { pilotLines = List.copyOf(lines); }
+    public void log(String message) { log.accept("HunterBot " + message); }
+    public boolean loadAt(int x, int z) { return grid() != null && cache.ready(server, dimension, grid(), x, z); }
+    public CompletableFuture<HunterFrontier> savedFrontier(double x, double z, Set<String> excluded) {
+        return store.frontier(server, dimension, x, z, Set.copyOf(excluded));
+    }
+    public void complete(HunterSegment segment) {
+        store.complete(server, dimension, segment).exceptionally(ex -> {
+            log.accept("HunterBot BRANCH_SAVE_FAILED reason=" + ex.getMessage());
+            return null;
+        });
     }
 
-    public long observed() {
-        return observed;
-    }
-
-    public String status() {
-        return "shadow: " + latest;
-    }
-
-    private long monotone() {
-        return System.nanoTime() / 1_000_000;
-    }
+    private long monotone() { return System.nanoTime() / 1_000_000; }
 
     @Override
     public void close() {
@@ -305,15 +362,15 @@ public final class HunterRuntime implements AutoCloseable {
         MeteorClient.EVENT_BUS.unsubscribe(source);
         MeteorClient.EVENT_BUS.unsubscribe(hud);
         source.clear();
+        perception.close();
         if (analysis != null) analysis.cancel(true);
         analyzer.shutdownNow();
-        try {
-            store.save(memory, true);
-        } finally {
-            store.close();
+        if (memory != null) {
+            if (!server.isEmpty()) memory.server(server).forEach((dim, grid) -> cache.finish(server, dim, grid));
+            store.save(memory.snapshot());
         }
+        store.close();
     }
 
-    private record Window(String server, HunterDimension dimension, int x, int z) {
-    }
+    private record Window(String server, HunterDimension dimension, int session, int x, int z) {}
 }

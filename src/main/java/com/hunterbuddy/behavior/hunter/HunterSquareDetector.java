@@ -7,48 +7,54 @@ import java.util.Map;
 
 public final class HunterSquareDetector {
     public List<HunterNode> detect(HunterDimension dimension, Map<Long, HunterCell> cells, int x, int z,
-                                   int radius, int vd, double isolation, long now) {
+                                   int radius, HunterTuning tuning, long now) {
+        List<Candidate> candidates = new ArrayList<>();
+        for (int side : tuning.squareSides()) scan(candidates, cells, x, z, radius, side, true, tuning);
+        scan(candidates, cells, x, z, radius, 7, false, tuning);
+        candidates.sort(Comparator.comparingInt(Candidate::side).reversed()
+            .thenComparing(Comparator.comparingDouble(Candidate::isolation).reversed())
+            .thenComparingInt(Candidate::x).thenComparingInt(Candidate::z));
+        List<Candidate> selected = new ArrayList<>();
         List<HunterNode> nodes = new ArrayList<>();
-        scan(nodes, dimension, cells, x, z, radius, 17, ChunkEra.OLD_112, HunterNode.Square.SQUARE_PORTAL_112, isolation, now);
-        if (vd > 0 && 2 * vd + 1 != 17) {
-            scan(nodes, dimension, cells, x, z, radius, 2 * vd + 1, ChunkEra.OLD_112, HunterNode.Square.SQUARE_SPAWN, isolation, now);
+        for (Candidate candidate : candidates) {
+            if (selected.stream().anyMatch(other -> overlaps(candidate, other))) continue;
+            selected.add(candidate);
+            HunterNode node = new HunterNode(dimension, candidate.x() + candidate.side() / 2,
+                candidate.z() + candidate.side() / 2, HunterNode.Kind.SQUARE,
+                candidate.old() ? HunterNode.Square.SQUARE_PORTAL_112 : HunterNode.Square.SQUARE_PORTAL_MODERN,
+                candidate.side(), candidate.old() ? ChunkEra.OLD_112 : ChunkEra.MODERN_STORED, List.of(), now);
+            node.isolation = candidate.isolation();
+            node.knownPerimeter = candidate.known();
+            node.squareMinX = candidate.x();
+            node.squareMinZ = candidate.z();
+            nodes.add(node);
         }
-        scan(nodes, dimension, cells, x, z, radius, 7, ChunkEra.MODERN_STORED, HunterNode.Square.SQUARE_PORTAL_MODERN, isolation, now);
         return nodes;
     }
 
-    private void scan(List<HunterNode> nodes, HunterDimension dimension, Map<Long, HunterCell> cells,
-                      int cx, int cz, int radius, int side, ChunkEra era, HunterNode.Square kind, double isolation, long now) {
+    private void scan(List<Candidate> candidates, Map<Long, HunterCell> cells, int cx, int cz,
+                      int radius, int side, boolean old, HunterTuning tuning) {
         int size = radius * 2 + 1;
         int[][] matching = new int[size + 1][size + 1];
         int[][] known = new int[size + 1][size + 1];
         for (int x = 0; x < size; x++) for (int z = 0; z < size; z++) {
             HunterCell cell = cells.get(HunterCell.key(cx - radius + x, cz - radius + z));
             matching[x + 1][z + 1] = matching[x][z + 1] + matching[x + 1][z] - matching[x][z]
-                + (cell != null && cell.era() == era ? 1 : 0);
+                + (cell != null && cell.era() == (old ? ChunkEra.OLD_112 : ChunkEra.MODERN_STORED) ? 1 : 0);
             known[x + 1][z + 1] = known[x][z + 1] + known[x + 1][z] - known[x][z]
                 + (cell != null && cell.era() != ChunkEra.UNSEEN ? 1 : 0);
         }
-        List<Candidate> candidates = new ArrayList<>();
-        int perimeter = (side + 2) * (side + 2) - side * side;
         for (int x = 1; x + side < size; x++) for (int z = 1; z + side < size; z++) {
-            if (sum(matching, x, z, side) != side * side) continue;
-            int knownRing = sum(known, x - 1, z - 1, side + 2) - side * side;
-            if (knownRing != perimeter) continue;
-            int matchingRing = sum(matching, x - 1, z - 1, side + 2) - side * side;
-            double isolated = 1 - (double) matchingRing / perimeter;
-            if (isolated >= isolation) candidates.add(new Candidate(cx - radius + x + side / 2,
-                cz - radius + z + side / 2, isolated));
-        }
-        candidates.sort(Comparator.comparingDouble(Candidate::isolation).reversed()
-            .thenComparingInt(Candidate::x).thenComparingInt(Candidate::z));
-        List<Candidate> selected = new ArrayList<>();
-        for (Candidate candidate : candidates) {
-            if (selected.stream().anyMatch(other -> Math.max(Math.abs(other.x() - candidate.x()),
-                Math.abs(other.z() - candidate.z())) <= side / 2)) continue;
-            selected.add(candidate);
-            nodes.add(new HunterNode(dimension, candidate.x(), candidate.z(), HunterNode.Kind.SQUARE,
-                kind, side, era, List.of(), now));
+            int core = old ? side - 1 : side;
+            if (sum(matching, x, z, core) != core * core) continue;
+            int knownInterior = sum(known, x, z, side);
+            if (knownInterior != side * side) continue;
+            int knownRing = sum(known, x - 1, z - 1, side + 2) - knownInterior;
+            if (knownRing < tuning.minKnownPerimeter()) continue;
+            int matchingRing = sum(matching, x - 1, z - 1, side + 2) - sum(matching, x, z, side);
+            double isolated = 1 - (double) matchingRing / knownRing;
+            if (isolated >= tuning.isolation()) candidates.add(new Candidate(cx - radius + x,
+                cz - radius + z, side, isolated, knownRing, old));
         }
     }
 
@@ -56,6 +62,12 @@ public final class HunterSquareDetector {
         return prefix[x + side][z + side] - prefix[x][z + side] - prefix[x + side][z] + prefix[x][z];
     }
 
-    private record Candidate(int x, int z, double isolation) {
+    private boolean overlaps(Candidate a, Candidate b) {
+        int width = Math.max(0, Math.min(a.x() + a.side(), b.x() + b.side()) - Math.max(a.x(), b.x()));
+        int height = Math.max(0, Math.min(a.z() + a.side(), b.z() + b.side()) - Math.max(a.z(), b.z()));
+        return width * height * 2 > Math.min(a.side() * a.side(), b.side() * b.side());
+    }
+
+    private record Candidate(int x, int z, int side, double isolation, int known, boolean old) {
     }
 }

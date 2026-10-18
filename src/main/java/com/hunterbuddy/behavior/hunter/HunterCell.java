@@ -1,11 +1,16 @@
 package com.hunterbuddy.behavior.hunter;
 
-import java.util.List;
-
 public record HunterCell(int x, int z, ChunkEra era, long firstSeenAt, long seenAt,
-                         PaletteState palette, long arrivalMs, Arrival arrival, List<String> evidence) {
-    public HunterCell {
-        evidence = List.copyOf(evidence);
+                         PaletteState palette, int arrivalMs, Arrival arrival, int flags) {
+    public static final int FIRST_RECEIPT = 1;
+    public static final int VIRGIN = 2;
+    public static final int OLD_FIRST_LOAD_OTHER = 4;
+    public static final int VISITED = 8;
+    public static final int MODERN_BIOME = 16;
+    public static final int PLAINS_BIOME = 32;
+
+    public boolean has(int flag) {
+        return (flags & flag) != 0;
     }
 
     public static long key(int x, int z) {

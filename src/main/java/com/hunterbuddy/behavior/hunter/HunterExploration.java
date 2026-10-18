@@ -6,98 +6,164 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 
 public final class HunterExploration {
-    public void merge(HunterGrid grid, HunterTopologyResult result, HunterTuning tuning, long now) {
+    private final HunterHighways highways = new HunterHighways();
+
+    public void merge(HunterGrid grid, HunterTopologyResult result, HunterTuning tuning, int budget, long now, Consumer<String> log) {
         int interior = result.radius() - 18;
         Set<String> updated = new HashSet<>();
+        Map<String, HunterSegment> incoming = new HashMap<>();
+        for (HunterSegment segment : result.segments()) {
+            long anchor = segment.centerline().get(segment.centerline().size() / 2);
+            if (!grid.regions.containsKey(HunterRegion.key(HunterCell.x(anchor), HunterCell.z(anchor)))) continue;
+            grid.putSegment(segment);
+            incoming.put(segment.id(), segment);
+        }
         for (HunterNode node : result.nodes()) {
-            HunterNode old = grid.nodes.values().stream().filter(candidate -> candidate.kind == node.kind && candidate.square == node.square && candidate.era == node.era
-                && candidate.side == node.side && Math.max(Math.abs(candidate.chunkX - node.chunkX), Math.abs(candidate.chunkZ - node.chunkZ)) <= 2)
-                .min(Comparator.comparingDouble(candidate -> Math.hypot(candidate.chunkX - node.chunkX, candidate.chunkZ - node.chunkZ))).orElse(null);
+            if (!grid.regions.containsKey(HunterRegion.key(node.chunkX, node.chunkZ))) continue;
+            if (node.kind != HunterNode.Kind.SQUARE && node.segments.stream().map(incoming::get)
+                .filter(segment -> segment != null).allMatch(segment -> highways.follows(result.dimension(), segment, tuning))) continue;
+            HunterNode old = grid.nodeIndex.query(node.chunkX - 18, node.chunkZ - 18, node.chunkX + 18, node.chunkZ + 18).stream()
+                .filter(candidate -> candidate.kind == node.kind && candidate.square == node.square && candidate.era == node.era)
+                .filter(candidate -> node.kind == HunterNode.Kind.SQUARE ? overlaps(candidate, node)
+                    : Math.max(Math.abs(candidate.chunkX - node.chunkX), Math.abs(candidate.chunkZ - node.chunkZ)) <= 2)
+                .max(Comparator.comparingInt(candidate -> candidate.side)).orElse(null);
+            if (old != null && old.kind == HunterNode.Kind.SQUARE && old.side > node.side) { updated.add(old.id); continue; }
+            if (old != null && old.side != node.side) {
+                if (old.measured) grid.squareCounts.computeIfPresent(old.side, (side, count) -> Math.max(0, count - 1));
+                grid.removeNode(old.id, true);
+                grid.removePortal(old.id);
+                old = null;
+            }
             if (old == null) {
-                grid.nodes.put(node.id, node);
-                updated.add(node.id);
+                grid.putNode(node);
+                old = node;
+                if (node.kind == HunterNode.Kind.SQUARE) {
+                    node.measured = true;
+                    grid.squareCounts.merge(node.side, 1L, Long::sum);
+                    log.accept("HunterBot M1_SQUARE dim=" + node.dimension + " side=" + node.side + " isolation=" + node.isolation
+                        + " knownPerimeter=" + node.knownPerimeter + " count=" + grid.squareCounts.get(node.side));
+                }
             } else {
                 old.seenAt = node.seenAt;
                 old.segments = node.segments;
-                updated.add(old.id);
+                old.isolation = node.isolation;
+                old.knownPerimeter = node.knownPerimeter;
+                grid.changedNodes.add(old.id);
+                grid.touch(old.chunkX, old.chunkZ);
+            }
+            updated.add(old.id);
+            if (old.kind == HunterNode.Kind.SQUARE) grid.putPortal(new HunterPortal(old.id, old.x(), 0, old.z(),
+                HunterPortal.Source.INFERRED, old.seenAt));
+        }
+        for (HunterNode node : grid.nodeIndex.query(result.centerX() - interior, result.centerZ() - interior,
+            result.centerX() + interior, result.centerZ() + interior)) {
+            if (Math.abs(node.chunkX - result.centerX()) < interior && Math.abs(node.chunkZ - result.centerZ()) < interior
+                && !updated.contains(node.id)) { grid.removeNode(node.id, true); grid.removePortal(node.id); }
+        }
+        for (HunterSegment segment : grid.segmentIndex.query(result.centerX() - interior, result.centerZ() - interior,
+            result.centerX() + interior, result.centerZ() + interior)) {
+            if (!incoming.containsKey(segment.id()) && segment.centerline().stream().allMatch(key ->
+                Math.abs(HunterCell.x(key) - result.centerX()) < interior && Math.abs(HunterCell.z(key) - result.centerZ()) < interior)) grid.removeSegment(segment.id());
+        }
+        result.completeWidths().forEach((key, width) -> {
+            HunterRegion region = grid.regions.get(HunterRegion.key(HunterCell.x(key), HunterCell.z(key)));
+            if (region != null) region.width(HunterCell.x(key), HunterCell.z(key), width);
+        });
+        for (HunterSegment segment : incoming.values()) refresh(grid, result.dimension(), segment, tuning, now);
+        bound(grid, budget);
+    }
+
+    private boolean overlaps(HunterNode a, HunterNode b) {
+        int overlapX = Math.max(0, Math.min(a.squareMinX + a.side, b.squareMinX + b.side) - Math.max(a.squareMinX, b.squareMinX));
+        int overlapZ = Math.max(0, Math.min(a.squareMinZ + a.side, b.squareMinZ + b.side) - Math.max(a.squareMinZ, b.squareMinZ));
+        return overlapX * overlapZ * 2 > Math.min(a.side * a.side, b.side * b.side);
+    }
+
+    private void bound(HunterGrid grid, int budget) {
+        for (HunterRegion region : grid.regions.values()) {
+            if (region.segments.size() > budget) {
+                var oldest = region.segments.stream().map(grid.segments::get).filter(segment -> segment != null)
+                    .sorted(Comparator.comparingLong(HunterSegment::observedAt)).limit(region.segments.size() - budget).toList();
+                oldest.forEach(segment -> grid.removeSegment(segment.id()));
+            }
+            if (region.nodes.size() > budget) {
+                var oldest = region.nodes.stream().map(grid.nodes::get).filter(node -> node != null)
+                    .sorted(Comparator.comparingLong(node -> node.seenAt)).limit(region.nodes.size() - budget).toList();
+                oldest.forEach(node -> { grid.removeNode(node.id, true); grid.removePortal(node.id); });
             }
         }
-        grid.nodes.values().removeIf(node -> Math.abs(node.chunkX - result.centerX()) < interior
-            && Math.abs(node.chunkZ - result.centerZ()) < interior && !updated.contains(node.id));
-        Set<String> segmentIds = new HashSet<>();
-        for (HunterSegment segment : result.segments()) {
-            grid.segments.put(segment.id(), segment);
-            segmentIds.add(segment.id());
-        }
-        grid.segments.values().removeIf(segment -> !segmentIds.contains(segment.id()) && segment.centerline().stream().allMatch(key ->
-            Math.abs(HunterCell.x(key) - result.centerX()) < interior && Math.abs(HunterCell.z(key) - result.centerZ()) < interior));
-        grid.widthSamples.putAll(result.completeWidths());
-        grid.portals.values().removeIf(portal -> portal.source() == HunterPortal.Source.INFERRED && !grid.nodes.containsKey(portal.id()));
-        for (HunterNode node : grid.nodes.values()) {
-            if (node.square == HunterNode.Square.SQUARE_PORTAL_112 || node.square == HunterNode.Square.SQUARE_PORTAL_MODERN) {
-                grid.portals.put(node.id, new HunterPortal(node.id, node.x(), 0, node.z(), HunterPortal.Source.INFERRED, node.seenAt));
-            }
-        }
-        refreshFrontier(grid, tuning, now);
     }
 
     public int measureVd(HunterGrid grid, int minSamples) {
         Map<Integer, Integer> counts = new HashMap<>();
-        grid.widthSamples.values().forEach(width -> counts.merge(width, 1, Integer::sum));
+        for (HunterRegion region : grid.regions.values()) for (byte width : region.widths) {
+            if (width > 0) counts.merge(Byte.toUnsignedInt(width), 1, Integer::sum);
+        }
         Map.Entry<Integer, Integer> mode = counts.entrySet().stream()
             .max(Map.Entry.<Integer, Integer>comparingByValue().thenComparing(Map.Entry.comparingByKey())).orElse(null);
-        if (mode != null && mode.getValue() >= minSamples) grid.measuredVd = (mode.getKey() - 1) / 2;
+        if (mode != null && mode.getValue() >= minSamples) {
+            grid.measuredVd = (mode.getKey() - 1) / 2;
+            grid.measuredWidthSamples = mode.getValue();
+        }
         return grid.measuredVd;
     }
 
-    public void trace(HunterGrid grid, long previous, long current) {
-        if (Math.max(Math.abs(HunterCell.x(current) - HunterCell.x(previous)), Math.abs(HunterCell.z(current) - HunterCell.z(previous))) > 8) {
-            grid.playerTrace.add(current);
-            return;
-        }
-        grid.playerTrace.addAll(HunterTopology.interpolate(previous, current));
+    public void trace(HunterGrid grid, HunterDimension dimension, long previous, long current, HunterTuning tuning, long now) {
+        List<Long> path = Math.max(Math.abs(HunterCell.x(current) - HunterCell.x(previous)), Math.abs(HunterCell.z(current) - HunterCell.z(previous))) > 8
+            ? List.of(current) : HunterTopology.interpolate(previous, current);
+        for (long key : path) if (grid.regions.containsKey(HunterRegion.key(HunterCell.x(key), HunterCell.z(key)))) grid.visit(key);
+        int x = HunterCell.x(current);
+        int z = HunterCell.z(current);
+        for (HunterSegment segment : grid.segmentIndex.query(x - 3, z - 3, x + 3, z + 3)) refresh(grid, dimension, segment, tuning, now);
     }
 
-    public void refreshFrontier(HunterGrid grid, HunterTuning tuning, long now) {
-        Map<String, HunterFrontier> previous = new HashMap<>(grid.frontier);
-        grid.frontier.clear();
-        for (HunterSegment segment : grid.segments.values()) {
-            if (segment.centerline().stream().allMatch(key -> visited(grid, key))) grid.traversed.add(segment.id());
-            if (grid.traversed.contains(segment.id())) continue;
-            addFrontier(grid, segment, false, previous, tuning, now);
-            addFrontier(grid, segment, true, previous, tuning, now);
+    public void refresh(HunterGrid grid, HunterDimension dimension, HunterSegment segment, HunterTuning tuning, long now) {
+        grid.removeFrontier(segment.id() + ":A");
+        grid.removeFrontier(segment.id() + ":B");
+        if (segment.era() != ChunkEra.OLD_112 || highways.follows(dimension, segment, tuning)) return;
+        if (segment.centerline().stream().allMatch(key -> visited(grid, key))) {
+            grid.traversed.add(segment.id());
+            long anchor = segment.centerline().get(segment.centerline().size() / 2);
+            grid.touch(HunterCell.x(anchor), HunterCell.z(anchor));
         }
+        if (grid.traversed.contains(segment.id())) return;
+        boolean departure = highways.touches(dimension, segment, tuning.highwayTolerance());
+        double a = highways.distance(dimension, segment.centerline().getFirst());
+        double b = highways.distance(dimension, segment.centerline().getLast());
+        if (!departure || a >= b) addFrontier(grid, dimension, segment, false, tuning, now, departure);
+        if (!departure || b > a) addFrontier(grid, dimension, segment, true, tuning, now, departure);
     }
 
-    private void addFrontier(HunterGrid grid, HunterSegment segment, boolean reverse, Map<String, HunterFrontier> previous,
-                              HunterTuning tuning, long now) {
+    private void addFrontier(HunterGrid grid, HunterDimension dimension, HunterSegment segment, boolean reverse,
+                             HunterTuning tuning, long now, boolean departure) {
         List<Long> line = reverse ? segment.centerline().reversed() : segment.centerline();
         if (line.stream().limit(5).allMatch(key -> visited(grid, key))) return;
         long target = line.getFirst();
+        if (!grid.regions.containsKey(HunterRegion.key(HunterCell.x(target), HunterCell.z(target)))
+            || highways.distance(dimension, target) <= tuning.highwayTolerance()) return;
         long next = line.get(Math.min(5, line.size() - 1));
-        double heading = Math.atan2(HunterCell.z(next) - HunterCell.z(target), HunterCell.x(next) - HunterCell.x(target));
-        HunterNode node = grid.nodes.values().stream().filter(candidate -> candidate.segments.contains(segment.id()))
-            .filter(candidate -> Math.hypot(candidate.chunkX - HunterCell.x(target), candidate.chunkZ - HunterCell.z(target)) <= 3)
-            .min(Comparator.comparingDouble(candidate -> Math.hypot(candidate.chunkX - HunterCell.x(target), candidate.chunkZ - HunterCell.z(target)))).orElse(null);
-        long hubs = grid.nodes.values().stream().filter(candidate -> candidate.kind == HunterNode.Kind.HUB
-            && Math.hypot(candidate.chunkX - HunterCell.x(target), candidate.chunkZ - HunterCell.z(target)) <= tuning.hubRadius()).count();
-        long similar = grid.segments.values().stream().filter(branch -> !branch.id().equals(segment.id())
-            && Math.abs(Math.IEEEremainder(branch.heading() - heading, Math.PI)) < Math.toRadians(tuning.crossingAngle())
-            && branch.centerline().stream().anyMatch(key -> Math.hypot(HunterCell.x(key) - HunterCell.x(target),
-                HunterCell.z(key) - HunterCell.z(target)) <= tuning.hubRadius())).count();
+        double heading = Math.atan2(HunterCell.z(target) - HunterCell.z(next), HunterCell.x(target) - HunterCell.x(next));
+        int x = HunterCell.x(target);
+        int z = HunterCell.z(target);
+        HunterNode node = grid.nodeIndex.query(x - 3, z - 3, x + 3, z + 3).stream()
+            .filter(candidate -> candidate.segments.contains(segment.id()) && Math.hypot(candidate.chunkX - x, candidate.chunkZ - z) <= 3)
+            .min(Comparator.comparingDouble(candidate -> Math.hypot(candidate.chunkX - x, candidate.chunkZ - z))).orElse(null);
+        long hubs = grid.nodeIndex.query(x - tuning.hubRadius(), z - tuning.hubRadius(), x + tuning.hubRadius(), z + tuning.hubRadius()).stream()
+            .filter(candidate -> candidate.kind == HunterNode.Kind.HUB && Math.hypot(candidate.chunkX - x, candidate.chunkZ - z) <= tuning.hubRadius()).count();
         double freshness = 1.0 / (1 + Math.max(0, now - segment.observedAt()) / (double) tuning.freshMaxAgeMs());
-        double priority = Math.max(1, node == null ? 1 : node.score) * freshness
-            / (1 + hubs) / (1 + similar) / Math.max(1, segment.width()) / (1 + segment.maxGap());
+        double priority = Math.max(1, node == null ? 1 : node.score) * freshness / (1 + hubs)
+            / Math.max(1, segment.width()) / (1 + segment.maxGap());
+        priority *= 1 + tuning.virginPriority() * segment.virginFraction() + (departure ? tuning.departurePriority() : 0);
         String id = segment.id() + (reverse ? ":B" : ":A");
-        grid.frontier.put(id, new HunterFrontier(id, node == null ? "" : node.id, segment.id(), target,
-            heading, priority, previous.containsKey(id) ? previous.get(id).discoveredAt() : segment.observedAt()));
+        grid.putFrontier(new HunterFrontier(id, node == null ? "" : node.id, segment.id(), target, heading, priority, now));
     }
 
     private boolean visited(HunterGrid grid, long key) {
         for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) {
-            if (grid.playerTrace.contains(HunterCell.key(HunterCell.x(key) + x, HunterCell.z(key) + z))) return true;
+            if (grid.visited(HunterCell.key(HunterCell.x(key) + x, HunterCell.z(key) + z))) return true;
         }
         return false;
     }

@@ -18,8 +18,13 @@ public final class HunterTopology {
     public HunterTopologyResult analyze(HunterDimension dimension, Map<Long, HunterCell> cells,
                                          int x, int z, int vd, HunterTuning tuning, long now) {
         List<HunterSegment> segments = new ArrayList<>();
-        List<HunterNode> nodes = new ArrayList<>(squares.detect(dimension, cells, x, z, tuning.radius(), vd, tuning.isolation(), now));
+        List<HunterNode> nodes = new ArrayList<>(squares.detect(dimension, cells, x, z, tuning.radius(), tuning, now));
         Map<Long, Integer> widths = new HashMap<>();
+        long known = cells.values().stream().filter(cell -> cell.era() != ChunkEra.UNSEEN).count();
+        long old = cells.values().stream().filter(cell -> cell.era() == ChunkEra.OLD_112).count();
+        if (known > 0 && (double) old / known > tuning.denseOldRatio()) {
+            return new HunterTopologyResult(dimension, x, z, tuning.radius(), List.of(), List.copyOf(nodes), Map.of());
+        }
         for (ChunkEra era : List.of(ChunkEra.OLD_112, ChunkEra.MODERN_STORED)) {
             Set<Long> mask = new HashSet<>();
             cells.forEach((key, cell) -> { if (cell.era() == era) mask.add(key); });
@@ -78,7 +83,7 @@ public final class HunterTopology {
                         long key = line.get(i);
                         double width = fitter.width(key, segment.heading(), cells, era);
                         int rounded = (int) Math.round(width);
-                        if (width > 0 && rounded % 2 == 1 && rounded >= 7 && rounded <= 65) widths.put(key, rounded);
+                        if (width > 0 && rounded % 2 == 1 && rounded >= 3 && rounded <= 65) widths.put(key, rounded);
                     }
                 }
             }

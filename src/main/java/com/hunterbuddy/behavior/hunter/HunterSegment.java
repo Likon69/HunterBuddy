@@ -4,7 +4,7 @@ import java.util.List;
 
 public record HunterSegment(String id, List<Long> centerline, ChunkEra era, double heading,
                             double width, double residual, List<Integer> gaps, double gapMedian,
-                            int maxGap, long observedAt) {
+                            int maxGap, long observedAt, double virginFraction) {
     public HunterSegment {
         centerline = List.copyOf(centerline);
         gaps = List.copyOf(gaps);

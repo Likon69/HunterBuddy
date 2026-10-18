@@ -11,7 +11,7 @@ import net.minecraft.world.chunk.WorldChunk;
 public final class HunterChunkSource {
     private final MinecraftClient client;
     private final BiConsumer<WorldChunk, Boolean> receiver;
-    private final Deque<WorldChunk> bootstrap = new ArrayDeque<>();
+    private final Deque<Long> bootstrap = new ArrayDeque<>();
 
     public HunterChunkSource(MinecraftClient client, BiConsumer<WorldChunk, Boolean> receiver) {
         this.client = client;
@@ -20,8 +20,7 @@ public final class HunterChunkSource {
 
     @EventHandler
     private void received(ChunkDataEvent event) {
-        if (client.world == null || client.player == null || HunterDimension.from(client.world.getRegistryKey().getValue().toString()) == null) return;
-        receiver.accept(event.chunk(), true);
+        if (client.world != null && client.player != null) receiver.accept(event.chunk(), true);
     }
 
     public void bootstrap() {
@@ -30,15 +29,18 @@ public final class HunterChunkSource {
         var chunks = client.world.getChunkManager().chunks.chunks;
         for (int i = 0; i < chunks.length(); i++) {
             WorldChunk chunk = chunks.get(i);
-            if (chunk != null) bootstrap.add(chunk);
+            if (chunk != null) bootstrap.add(HunterCell.key(chunk.getPos().x, chunk.getPos().z));
         }
     }
 
     public void poll() {
-        for (int i = 0; i < 4 && !bootstrap.isEmpty(); i++) receiver.accept(bootstrap.removeFirst(), false);
+        if (client.world == null) return;
+        for (int i = 0; i < 4 && !bootstrap.isEmpty(); i++) {
+            long key = bootstrap.removeFirst();
+            WorldChunk chunk = client.world.getChunkManager().getWorldChunk(HunterCell.x(key), HunterCell.z(key));
+            if (chunk != null) receiver.accept(chunk, false);
+        }
     }
 
-    public void clear() {
-        bootstrap.clear();
-    }
+    public void clear() { bootstrap.clear(); }
 }

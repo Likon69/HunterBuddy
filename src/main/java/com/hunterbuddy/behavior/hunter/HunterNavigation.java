@@ -1,0 +1,62 @@
+package com.hunterbuddy.behavior.hunter;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import net.minecraft.util.math.BlockPos;
+
+public final class HunterNavigation {
+    private final HunterHighways highways = new HunterHighways();
+
+    public HunterSegment nearest(HunterGrid grid, HunterDimension dimension, int x, int z, double heading, HunterTuning tuning) {
+        return grid.segmentIndex.query(x - 16, z - 16, x + 16, z + 16).stream()
+            .filter(segment -> segment.era() == ChunkEra.OLD_112 && !grid.traversed.contains(segment.id())
+                && !highways.follows(dimension, segment, tuning))
+            .filter(segment -> Math.abs(Math.IEEEremainder(segment.heading() - heading, Math.PI)) < Math.toRadians(tuning.crossingAngle()))
+            .filter(segment -> segment.centerline().stream().anyMatch(key -> Math.hypot(HunterCell.x(key) - x, HunterCell.z(key) - z) <= 8))
+            .min(Comparator.comparingDouble(segment -> segment.centerline().stream()
+                .mapToDouble(key -> Math.hypot(HunterCell.x(key) - x, HunterCell.z(key) - z)).min().orElse(Double.MAX_VALUE))).orElse(null);
+    }
+
+    public Long center(HunterGrid grid, HunterDimension dimension, double x, double z, double heading, int lateral, HunterTuning tuning) {
+        List<List<Long>> bands = new ArrayList<>();
+        List<Long> band = new ArrayList<>();
+        for (int offset = -lateral; offset <= lateral; offset++) {
+            int cx = (int) Math.round(x - Math.sin(heading) * offset);
+            int cz = (int) Math.round(z + Math.cos(heading) * offset);
+            HunterCell cell = grid.cell(cx, cz);
+            if (cell != null && cell.era() == ChunkEra.OLD_112
+                && highways.distance(dimension, cx * 16.0 + 8, cz * 16.0 + 8) > tuning.highwayTolerance()) band.add(HunterCell.key(cx, cz));
+            else if (!band.isEmpty()) { bands.add(band); band = new ArrayList<>(); }
+        }
+        if (!band.isEmpty()) bands.add(band);
+        return bands.stream().map(values -> values.get(values.size() / 2))
+            .min(Comparator.comparingDouble(key -> Math.hypot(HunterCell.x(key) - x, HunterCell.z(key) - z))).orElse(null);
+    }
+
+    public long ahead(long origin, double heading, double distance) {
+        return HunterCell.key((int) Math.round(HunterCell.x(origin) + Math.cos(heading) * distance),
+            (int) Math.round(HunterCell.z(origin) + Math.sin(heading) * distance));
+    }
+
+    public BlockPos point(long key, int y) { return new BlockPos(HunterCell.x(key) * 16 + 8, y, HunterCell.z(key) * 16 + 8); }
+
+    public boolean publicLeg(HunterDimension dimension, BlockPos from, BlockPos to, HunterTuning tuning) {
+        if (Math.hypot(to.getX() - from.getX(), to.getZ() - from.getZ()) < 16) return false;
+        int publicSamples = 0;
+        for (int i = 0; i <= 16; i++) {
+            if (highways.distance(dimension, from.getX() + (to.getX() - from.getX()) * i / 16.0,
+                from.getZ() + (to.getZ() - from.getZ()) * i / 16.0) <= tuning.highwayTolerance()) publicSamples++;
+        }
+        return publicSamples / 17.0 >= tuning.highwayFollowRatio();
+    }
+
+    public boolean oldInView(HunterGrid grid, int x, int z, int radius) {
+        for (int dx = -radius; dx <= radius; dx++) for (int dz = -radius; dz <= radius; dz++) {
+            if (dx * dx + dz * dz > radius * radius) continue;
+            HunterCell cell = grid.cell(x + dx, z + dz);
+            if (cell != null && cell.era() == ChunkEra.OLD_112) return true;
+        }
+        return false;
+    }
+}

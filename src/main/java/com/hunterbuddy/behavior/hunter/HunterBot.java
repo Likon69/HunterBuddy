@@ -21,9 +21,9 @@ import java.util.Set;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.utils.player.ChatUtils;
 
-public final class HunterBot implements Bot {
-    private final HunterSettings settings;
-    private HunterRuntime runtime;
+public class HunterBot implements Bot {
+    protected final HunterSettings settings;
+    protected HunterRuntime runtime;
 
     public HunterBot(HunterSettings settings) {
         this.settings = Objects.requireNonNull(settings);
@@ -36,7 +36,7 @@ public final class HunterBot implements Bot {
 
     @Override
     public String description() {
-        return "HunterBot: passive trail perception, persistent topology and explained shadow decisions.";
+        return "HunterBot: regional trail perception, explained shadow decisions and optional behavior tree flight.";
     }
 
     @Override
@@ -44,7 +44,7 @@ public final class HunterBot implements Bot {
         settings.register(group);
     }
 
-    private void requireContext(BotContext context) {
+    protected final void requireContext(BotContext context) {
         Objects.requireNonNull(context);
         if (!context.owner().equals("bot:" + name())) throw new IllegalArgumentException("wrong HunterBot owner");
     }
@@ -79,11 +79,12 @@ public final class HunterBot implements Bot {
     @Override
     public void onStop(StopReport report) {
         Objects.requireNonNull(report);
+        if (runtime != null) runtime.log("STOP reason=" + report.reason() + " detail=" + report.detail());
         if (runtime != null) runtime.close();
     }
 
     @Override
     public BotStatus status() {
-        return new BotStatus("hunter-shadow", runtime == null ? "shadow: waiting" : runtime.status(), runtime == null ? 0 : runtime.observed());
+        return new BotStatus("hunterbot", runtime == null ? "waiting" : runtime.status(), runtime == null ? 0 : runtime.observed());
     }
 }

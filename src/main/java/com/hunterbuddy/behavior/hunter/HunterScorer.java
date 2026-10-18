@@ -4,15 +4,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class HunterScorer {
+    private final HunterHighways highways = new HunterHighways();
+
     public void score(HunterNode node, HunterGrid grid, HunterTuning tuning, long now) {
         List<String> reasons = new ArrayList<>();
         double score = 0;
-        if (node.square == HunterNode.Square.SQUARE_PORTAL_112 || node.square == HunterNode.Square.SQUARE_PORTAL_MODERN) {
+        if (node.kind == HunterNode.Kind.SQUARE) {
             score += tuning.squareWeight();
-            reasons.add(node.square + " +" + tuning.squareWeight());
-        } else if (node.square == HunterNode.Square.SQUARE_SPAWN) {
-            score += tuning.spawnWeight();
-            reasons.add("SQUARE_SPAWN +" + tuning.spawnWeight());
+            reasons.add(node.square + " side=" + node.side + " isolation=" + node.isolation + " +" + tuning.squareWeight());
         } else if (node.kind == HunterNode.Kind.END && remote(node, grid, tuning.remoteBlocks())) {
             score += tuning.endWeight();
             reasons.add("REMOTE_CONFIRMED_END +" + tuning.endWeight());
@@ -21,37 +20,36 @@ public final class HunterScorer {
             reasons.add("GEOMETRIC_JUNCTION +" + tuning.geometryWeight());
         }
         boolean freshOther = false;
+        boolean virginOther = false;
         for (int dx = -8; dx <= 8; dx++) for (int dz = -8; dz <= 8; dz++) {
+            if (Math.hypot(dx, dz) > 8) continue;
             HunterCell cell = grid.cell(node.chunkX + dx, node.chunkZ + dz);
-            if (cell != null && cell.era() == ChunkEra.MODERN_FRESH_OTHER && now - cell.seenAt() <= tuning.freshMaxAgeMs()
-                && Math.hypot(cell.x() * 16.0 + 8 - node.x(), cell.z() * 16.0 + 8 - node.z()) <= 128) freshOther = true;
+            if (cell == null) continue;
+            freshOther |= cell.era() == ChunkEra.MODERN_FRESH_OTHER && now - cell.seenAt() <= tuning.freshMaxAgeMs();
+            virginOther |= cell.has(HunterCell.OLD_FIRST_LOAD_OTHER);
         }
-        if (freshOther) {
-            score += tuning.freshWeight();
-            reasons.add("FRESH_OTHER_M_ESTIMATE +" + tuning.freshWeight());
-        }
-        if (grid.portals.values().stream().anyMatch(portal -> portal.source() == HunterPortal.Source.OBSERVED
-            && Math.hypot(portal.x() - node.x(), portal.z() - node.z()) <= 128)) {
+        if (freshOther) { score += tuning.freshWeight(); reasons.add("FRESH_OTHER_M_ESTIMATE +" + tuning.freshWeight()); }
+        if (virginOther) reasons.add("OLD_112_FIRST_LOAD_BY_OTHER +0");
+        if (grid.portalIndex.query(node.chunkX - 8, node.chunkZ - 8, node.chunkX + 8, node.chunkZ + 8).stream()
+            .anyMatch(portal -> portal.source() == HunterPortal.Source.OBSERVED && Math.hypot(portal.x() - node.x(), portal.z() - node.z()) <= 128)) {
             score += tuning.portalWeight();
             reasons.add("OBSERVED_ACTIVE_PORTAL +" + tuning.portalWeight());
         }
         if (node.shadow != null && !node.shadow.linkedNode().isEmpty()) reasons.add("KNOWN_SHADOW=" + node.shadow.linkedNode());
-        if (node.kind == HunterNode.Kind.HUB || axisDistance(node.x(), node.z()) <= 16) {
+        if (node.kind == HunterNode.Kind.HUB || highways.distance(node.dimension, node.x(), node.z()) <= tuning.highwayTolerance()) {
             score *= tuning.publicMultiplier();
-            reasons.add("PUBLIC_AXIS_OR_HUB x" + tuning.publicMultiplier());
+            reasons.add("PUBLIC_HIGHWAY_OR_HUB x" + tuning.publicMultiplier());
         }
         if (reasons.isEmpty()) reasons.add("NO_PROVEN_PASSIVE_SIGNAL +0");
         node.score = score;
         node.reasons = reasons;
     }
 
-    public static double axisDistance(double x, double z) {
-        return Math.min(Math.abs(x), Math.abs(z));
-    }
-
     public static boolean remote(HunterNode node, HunterGrid grid, int minimum) {
-        return axisDistance(node.x(), node.z()) > minimum && grid.nodes.values().stream()
-            .filter(other -> other.kind == HunterNode.Kind.HUB)
-            .noneMatch(other -> Math.hypot(other.x() - node.x(), other.z() - node.z()) <= minimum);
+        int radius = (minimum + 15) / 16;
+        return new HunterHighways().distance(node.dimension, node.x(), node.z()) > minimum
+            && grid.nodeIndex.query(node.chunkX - radius, node.chunkZ - radius, node.chunkX + radius, node.chunkZ + radius).stream()
+                .filter(other -> other.kind == HunterNode.Kind.HUB)
+                .noneMatch(other -> Math.hypot(other.x() - node.x(), other.z() - node.z()) <= minimum);
     }
 }
