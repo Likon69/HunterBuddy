@@ -23,8 +23,9 @@ public final class HunterConfirmSupplies extends Action {
             List<String> missing = regear.needs.unmet().stream().filter(need -> need.kind() != HunterSupplyKind.OBSIDIAN)
                 .map(need -> need.kind().label).toList();
             if (!missing.isEmpty()) {
-                regear.impossible = "supplies missing: " + String.join(", ", missing);
+                regear.shortage = "supplies missing: " + String.join(", ", missing);
                 route.runtime.log("REGEAR_SUPPLIES_MISSING " + missing);
+                regear.save(ctx, "supplies-missing");
                 return Success.INSTANCE;
             }
             regear.suppliesTaken = true;

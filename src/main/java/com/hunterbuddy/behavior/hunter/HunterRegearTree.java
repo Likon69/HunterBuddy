@@ -17,6 +17,7 @@ import com.hunterbuddy.behavior.resource.LeasePolicy;
 import com.hunterbuddy.behavior.resource.Resource;
 import com.hunterbuddy.behavior.trees.ContainerTree;
 import com.hunterbuddy.behavior.trees.EquipmentTree;
+import com.hunterbuddy.behavior.trees.GroundTravel;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 import net.minecraft.util.math.BlockPos;
@@ -44,7 +45,8 @@ public final class HunterRegearTree {
             guard("shulker-in-inventory", regear::shulkerInInventory, step(route, "PLACE_SHULKER", new Sequence("close-and-place-shulker",
                 ContainerTree.close(route.outputs), new Deferred("place-shulker", () -> placeShulker(route))))),
             guard("service-chest-open", regear::serviceChestOpen, step(route, "TAKE_SHULKER", new Sequence("choose-and-take-supply-shulker",
-                new HunterChooseSupplyShulker(route), takeShulkerOut(route)))),
+                new HunterChooseSupplyShulker(route), new Selector("take-chosen-supply-shulker",
+                    new Condition("no-supply-shulker", sensors -> regear.noSupplyShulker()), takeShulkerOut(route))))),
             guard("service-chest-placed", regear::serviceChestPlaced, step(route, "OPEN_SERVICE", openServiceChest(route))),
             guard("on-safe-floor", regear::onSafeFloor, step(route, "PLACE_SERVICE", new Sequence("choose-site-and-place-service-chest",
                 new HunterChooseRegearSite(route), HunterConsumedChestTree.place(route, regear.service)))),
@@ -98,6 +100,8 @@ public final class HunterRegearTree {
 
     private static Node finishUnlessConversionDue(HunterRoute route) {
         return new Selector("finish-unless-conversion-due",
+            new Sequence("finish-with-shortage", new Condition("regear-shortage", sensors -> route.regear.hasShortage()),
+                new HunterMarkResourcesExhausted(route, () -> route.regear.shortage)),
             new Condition("spare-conversion-due", sensors -> route.regear.spareConversionDue()), new HunterMarkRegearDone(route)).propagateFailures();
     }
 
@@ -105,6 +109,8 @@ public final class HunterRegearTree {
         return new Selector("land-on-safe-floor",
             new Sequence("land-when-gliding", new Condition("gliding", sensors -> sensors.gliding()),
                 new Deferred("land-in-place", () -> landInPlace(route))),
+            new Sequence("walk-to-safe-regear-site", new Condition("on-ground", sensors -> sensors.onGround()), new HunterFindRegearSite(route),
+                new Deferred("walk-to-regear-site", () -> GroundTravel.build(route.regear.walkTarget, 0, route.baritone, route.outputs))),
             new Succeed()).propagateFailures();
     }
 

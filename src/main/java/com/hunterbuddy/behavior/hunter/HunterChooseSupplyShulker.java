@@ -37,8 +37,9 @@ public final class HunterChooseSupplyShulker extends Action {
                 }
             }
             if (best < 0) {
-                regear.impossible = "no supply shulker";
-                return fail(FailureCode.MISSING_ITEM, regear.impossible);
+                regear.shortage = "no supply shulker";
+                regear.save(ctx, "no-supply-shulker");
+                return Success.INSTANCE;
             }
             TemporaryEquipment chosen = new TemporaryEquipment("regear-shulker", regear.shulkerPos, false, route.world, route.journal);
             chosen.signature(ShulkerSignature.of(contents.get(best), route.world));

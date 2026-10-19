@@ -46,13 +46,13 @@ public final class HunterPilotTree {
                     new Condition("end-action-disconnect", sensors -> route.endActionDisconnect()),
                     StopBot.disconnecting(ExitReason.COMPLETED, ctx -> route.end.reason())),
                     StopBot.withReason(ExitReason.COMPLETED, ctx -> route.end.reason())))),
-            new Guard(new Condition("regear-needed", sensors -> route.regear.needed()), HunterRouteTree.fallback("REGEAR",
-                new Deferred("regear", () -> HunterRegearTree.build(route)), new HunterNoteRegearFailure(route, "note-regear-failure", "REGEAR")))
-                .stayWhile(new Condition("until-finished", sensors -> true)),
             guard("check-selected", route::checkSelected, new Selector("finish-selected-check",
                 new RecordFailure(HunterRoute.FAILURE, new Sequence("check-and-end",
                     new Deferred("portal-check", () -> HunterPortalCheckTree.build(route.check)), new HunterEndCheck(route))),
                 new Sequence("note-check-failure-and-end", new HunterNoteRouteFailure(route, "CHECK"), new HunterEndCheck(route)))),
+            new Guard(new Condition("regear-needed", sensors -> route.regear.needed()), HunterRouteTree.fallback("REGEAR",
+                new Deferred("regear", () -> HunterRegearTree.build(route)), new HunterNoteRegearFailure(route, "note-regear-failure", "REGEAR")))
+                .stayWhile(new Condition("until-finished", sensors -> true)),
             guard("trail-acquired", route::trailAcquired, HunterTrailFlightTree.build(route)),
             guard("no-trail-yet", route::noTrailYet, HunterRouteTree.fallback("ACQUIRE", new Sequence("acquire-and-release",
                 new Timeout(acquire, new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK), LeasePolicy.WAIT,

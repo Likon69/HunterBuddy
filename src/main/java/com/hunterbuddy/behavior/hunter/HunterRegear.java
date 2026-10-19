@@ -22,7 +22,9 @@ public final class HunterRegear {
     final HunterRegearChest spare = new HunterRegearChest("spare");
     TemporaryEquipment shulker;
     BlockPos shulkerPos;
+    BlockPos walkTarget;
     String impossible;
+    String shortage;
     String failure;
     int failures;
     boolean started;
@@ -48,8 +50,10 @@ public final class HunterRegear {
     boolean done() { return done; }
     boolean spareChestAvailable() { return needs.enderChests() > needs.enderChestFloor(); }
     boolean impossible() { return impossibleReason() != null; }
-    boolean suppliesTaken() { return suppliesTaken; }
-    boolean shulkerStored() { return stored; }
+    boolean suppliesTaken() { return suppliesTaken || hasShortage() && shulker != null; }
+    boolean noSupplyShulker() { return hasShortage() && shulker == null; }
+    boolean hasShortage() { return shortage != null; }
+    boolean shulkerStored() { return stored || noSupplyShulker(); }
     boolean shulkerRecovered() { return shulker != null && shulker.pickedUpConfirmed(); }
     boolean serviceChestBroken() { return service.broken(route.world); }
     boolean serviceChestPlaced() { return service.placed && service.present(route.world); }
@@ -69,8 +73,9 @@ public final class HunterRegear {
     boolean breakPickaxeAvailable() { return route.world.countMatching(HunterRegear::breakPickaxe) > 0; }
 
     boolean spareConversionDue() {
-        return spare.running || (service.confirmed && route.settings.portalCheck()
-            && route.world.count(Items.OBSIDIAN) < needs.obsidianTarget() && spareChestAvailable() && breakPickaxeAvailable());
+        return !hasShortage() && (spare.running || (service.confirmed && route.settings.portalCheck()
+            && route.world.count(Items.OBSIDIAN) < needs.obsidianTarget()
+            && needs.enderChests() > needs.enderChestFloor() + 1 && breakPickaxeAvailable()));
     }
 
     String impossibleReason() {
@@ -176,6 +181,7 @@ public final class HunterRegear {
             failures = state.get("failures").getAsInt();
             suppliesTaken = state.get("suppliesTaken").getAsBoolean();
             stored = state.get("stored").getAsBoolean();
+            shortage = state.has("shortage") ? state.get("shortage").getAsString() : null;
             shulkerPos = state.has("shulkerPos") ? HunterRegearChest.position(state.getAsJsonObject("shulkerPos")) : null;
             service.read(state.getAsJsonObject("service"));
             spare.read(state.getAsJsonObject("spare"));
@@ -212,6 +218,8 @@ public final class HunterRegear {
         spare.clear();
         shulker = null;
         shulkerPos = null;
+        walkTarget = null;
+        shortage = null;
         suppliesTaken = false;
         stored = false;
         started = false;
@@ -235,6 +243,7 @@ public final class HunterRegear {
         state.addProperty("failures", failures);
         state.addProperty("suppliesTaken", suppliesTaken);
         state.addProperty("stored", stored);
+        if (shortage != null) state.addProperty("shortage", shortage);
         state.addProperty("shulkerChosen", shulker != null);
         if (shulkerPos != null) state.add("shulkerPos", HunterRegearChest.position(shulkerPos));
         state.add("service", service.json());

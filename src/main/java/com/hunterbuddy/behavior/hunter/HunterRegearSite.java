@@ -8,7 +8,10 @@ import net.minecraft.util.math.Direction;
 public record HunterRegearSite(BlockPos service, BlockPos shulker) {
     public static HunterRegearSite find(WorldReader world) {
         if (world.client().player.isGliding() || !world.client().player.isOnGround()) return null;
-        BlockPos feet = world.feet();
+        return find(world, world.feet());
+    }
+
+    static HunterRegearSite find(WorldReader world, BlockPos feet) {
         if (!FlightTerrain.landing(feet, world) || !HunterPortalSite.dry(world, feet)) return null;
         for (Direction direction : Direction.Type.HORIZONTAL) {
             BlockPos service = feet.offset(direction);
