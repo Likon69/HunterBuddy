@@ -1,5 +1,7 @@
 package com.hunterbuddy.behavior.hunter;
 
+import com.hunterbuddy.behavior.core.Key;
+import com.hunterbuddy.behavior.core.Scope;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -8,9 +10,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import net.minecraft.block.Blocks;
+import net.minecraft.item.Items;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterCheckContext {
+    public static final Key<String> CHECK_FAILURE = new Key<>("hunter-check-failure", String.class, Scope.OWNER, false);
     final HunterRoute route;
     final String node;
     final String id = UUID.randomUUID().toString();
@@ -38,6 +43,18 @@ public final class HunterCheckContext {
     boolean committed;
     boolean toolHeld;
     int obsidianBeforeBuild;
+    String failedStage;
+    boolean atArea;
+    boolean portalsScanned;
+    boolean siteReached;
+    String entryRefusal;
+    boolean destinationLoaded;
+    boolean surveyed;
+    boolean returned;
+    BlockPos exit;
+    BlockPos dropTarget;
+    boolean persistFailed;
+    boolean obsidianCounted;
 
     public HunterCheckContext(HunterRoute route, HunterNode node, HunterCheckPoint point) {
         this.route = route; this.node = node.dimension + ":" + node.id; nether = point; expected = point.overworld();
@@ -52,11 +69,47 @@ public final class HunterCheckContext {
     void finishStage() { stages.merge(stage, Math.max(0, System.currentTimeMillis() - stageAt), Long::sum); stageAt = System.currentTimeMillis(); }
 
     void abort(String reason, HunterCheckRecord.Result failure) {
+        failedStage = stage;
         if (result == HunterCheckRecord.Result.LINKED_EXISTING_PORTAL || result == HunterCheckRecord.Result.CREATED_NEW_PORTAL) flags.add("OBSERVED_" + result);
         result = failure; detail = reason;
         fatal |= route.runtime.dimension() != HunterDimension.NETHER || failure == HunterCheckRecord.Result.FAILED_RETURN;
         route.runtime.log("PORTAL_ABORT check=" + id + " result=" + result + " reason=" + reason);
     }
+
+    public boolean started() { return !stage.equals("Candidate"); }
+    public boolean finished() { return persisted || persistFailed; }
+    public boolean failed() { return failedStage != null; }
+    public boolean readyToPersist() { return returned && (placed.isEmpty() || flags.contains("FRAME_RECOVERED")); }
+    public boolean ownFrameToRecover() { return returned && !placed.isEmpty(); }
+    public boolean surveyDone() { return surveyed; }
+    public boolean arrivalClassified() { return destinationPortal != null; }
+    public boolean destinationLoaded() { return destinationLoaded; }
+    public boolean inDestination() { return arrivedAt > 0; }
+    public boolean sourcePortalLit() { return sourcePortal != null; }
+    public boolean frameComplete() { return site != null && placed.containsAll(site.frame()); }
+    public boolean frameSiteReached() { return siteReached; }
+    public boolean atCheckArea() { return atArea; }
+    public boolean siteReady() { return sourcePortal != null || siteReached; }
+    public boolean frameSiteChosen() { return site != null; }
+    public boolean portalsScanned() { return portalsScanned; }
+    public boolean noNearbyPlayer() { return !route.runtime.playerCooldown(); }
+    public boolean obsidianForCornerFrame() { return route.world.count(Items.OBSIDIAN) >= 14 + route.settings.integer("portal-obsidian-reserve"); }
+    public boolean entryAllowed() { return entryRefusal == null; }
+    public boolean ownFrameBlockUnchanged(BlockPos pos) { return route.world.loaded(pos) && (route.world.state(pos).isAir() || route.world.state(pos).isOf(Blocks.OBSIDIAN)); }
+    public boolean obsidianRestored() {
+        return route.world.count(Items.OBSIDIAN) >= obsidianBeforeBuild
+            && route.outputs.inventory().confirmedCount(stack -> stack.isOf(Items.OBSIDIAN)) >= obsidianBeforeBuild;
+    }
+    public HunterPortalShape portal(HunterDimension target) { return target == HunterDimension.NETHER ? destinationPortal : sourcePortal; }
+    public boolean passageConfirmed(HunterDimension target) { return target == HunterDimension.NETHER ? returned : arrivedAt > 0; }
+    public boolean passageArrived() { return route.passage.arrived(); }
+    public boolean passageExpired() { return route.passage.expired(); }
+    public boolean cooldownOutsidePortal(HunterDimension target) {
+        return cooldownInsidePortal() && !insidePortal(target);
+    }
+    public boolean insidePortal(HunterDimension target) { return portal(target).contains(route.world.feet()) && HunterPortalShape.portal(route.world, route.world.feet()); }
+    public boolean cooldownInsidePortal() { return !route.passage.armed() && route.world.client().player.hasPortalCooldown(); }
+    public boolean portalCooldownOver() { return !route.world.client().player.hasPortalCooldown(); }
 
     HunterCheckRecord record() {
         Map<String,Long> durations = new HashMap<>(stages);

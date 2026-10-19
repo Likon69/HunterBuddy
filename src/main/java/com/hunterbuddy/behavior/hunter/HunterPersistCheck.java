@@ -1,22 +1,28 @@
 package com.hunterbuddy.behavior.hunter;
 
+import com.hunterbuddy.behavior.core.Action;
 import com.hunterbuddy.behavior.core.FailureCode;
-import com.hunterbuddy.behavior.core.Node;
 import com.hunterbuddy.behavior.core.NodeResult;
 import com.hunterbuddy.behavior.core.Running;
 import com.hunterbuddy.behavior.core.Success;
 import com.hunterbuddy.behavior.core.TickContext;
 import java.util.concurrent.CompletableFuture;
 
-public final class HunterCheckPersist extends Node {
+public final class HunterPersistCheck extends Action {
     private final HunterCheckContext check;
     private CompletableFuture<Void> saving;
     private boolean finalWrite;
 
-    public HunterCheckPersist(HunterCheckContext check) { super("hunter-check-persist-regional-record"); this.check = check; }
+    public HunterPersistCheck(HunterCheckContext check) {
+        super("persist-check"); this.check = check;
+        limit(check.route.settings.integer("portal-stage-seconds") * 20);
+    }
 
     @Override
-    protected NodeResult onTick(TickContext ctx) {
+    protected void onActionStart(TickContext ctx) { saving = null; finalWrite = false; }
+
+    @Override
+    protected NodeResult onActionTick(TickContext ctx) {
         try {
             if (saving == null) {
                 if (!writable()) return new Running("waiting for the regional check record to load");

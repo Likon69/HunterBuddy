@@ -30,7 +30,7 @@ public final class HunterMissionFlow extends Node {
                 route.phase == HunterRoute.Phase.RETURN, route.world, route.baritone, route.outputs);
             return new HunterFlight(route, plan, new HunterRouteBrain(route));
         });
-        check = new Deferred("hunter-start-selected-portal-check", () -> new HunterPortalMachine(activeCheck));
+        check = new Deferred("hunter-start-selected-portal-check", () -> HunterPortalCheckTree.build(activeCheck));
     }
 
     @Override
@@ -50,6 +50,7 @@ public final class HunterMissionFlow extends Node {
             if (result instanceof Running) return result;
             route.passage.checking(false);
             route.passage.clear();
+            activeCheck.placed.forEach(route.outputs.mining()::forgetTemporaryBlock);
             if (activeCheck.fatal || result instanceof Failure) {
                 route.result = "portal check stopped: " + activeCheck.detail;
                 route.runtime.log("PORTAL_CHECK_STOP reason=" + route.result);
@@ -80,7 +81,20 @@ public final class HunterMissionFlow extends Node {
     @Override
     protected void onStop(TickContext ctx, ExitReason reason) {
         route.passage.checking(false); route.passage.clear();
-        if (activeCheck != null && !activeCheck.committed && !activeCheck.persisted) {
+        if (activeCheck != null && activeCheck.started() && !activeCheck.persisted) {
+            activeCheck.placed.forEach(route.outputs.mining()::forgetTemporaryBlock);
+            if (activeCheck.toolHeld) {
+                route.outputs.mining().releaseTool(); activeCheck.toolHeld = false;
+            }
+            if (!activeCheck.placed.isEmpty() && !activeCheck.flags.contains("FRAME_RECOVERED")) activeCheck.flags.add("SOURCE_FRAME_REMAINS");
+            if (!activeCheck.flags.contains("PERSIST_FAILED")) activeCheck.abort("check interrupted: " + reason,
+                reason == ExitReason.WORLD_CHANGED && activeCheck.surveyed && !activeCheck.returned
+                    ? HunterCheckRecord.Result.FAILED_RETURN : HunterCheckRecord.Result.ABORTED);
+            activeCheck.finishStage();
+            route.runtime.persistCheck(activeCheck, true).exceptionally(ex -> {
+                route.runtime.log("PORTAL_INTERRUPTED_SAVE_FAILED reason=" + ex.getMessage()); return null;
+            });
+        } else if (activeCheck != null && !activeCheck.committed && !activeCheck.persisted) {
             activeCheck.abort("candidate interrupted: " + reason, HunterCheckRecord.Result.ABORTED);
             route.runtime.persistCheck(activeCheck, true).exceptionally(ex -> {
                 route.runtime.log("PORTAL_CANDIDATE_SAVE_FAILED reason=" + ex.getMessage()); return null;

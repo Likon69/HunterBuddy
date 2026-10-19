@@ -1,0 +1,33 @@
+package com.hunterbuddy.behavior.hunter;
+
+import com.hunterbuddy.behavior.core.Action;
+import com.hunterbuddy.behavior.core.FailureCode;
+import com.hunterbuddy.behavior.core.NodeResult;
+import com.hunterbuddy.behavior.core.OperationFailure;
+import com.hunterbuddy.behavior.core.Success;
+import com.hunterbuddy.behavior.core.TickContext;
+
+public final class HunterConfirmArrival extends Action {
+    private final HunterCheckContext check;
+    private final HunterDimension target;
+
+    public HunterConfirmArrival(HunterCheckContext check, HunterDimension target) {
+        super("confirm-arrival(" + target + ")"); this.check = check; this.target = target;
+    }
+
+    @Override
+    protected NodeResult onActionTick(TickContext ctx) {
+        try {
+            var route = check.route;
+            if (route.runtime.dimension() != target) return fail(FailureCode.NOT_CONFIRMED, "portal passage reached unexpected dimension");
+            if (target == HunterDimension.NETHER && HunterCheckPoint.at(route.world.feet()).chebyshev(check.nether) > 16) {
+                return fail(FailureCode.UNREACHABLE, "FAILED_RETURN: portal returned more than 16 Nether blocks from source");
+            }
+            if (target == HunterDimension.OVERWORLD) check.arrivedAt = System.currentTimeMillis();
+            else check.returned = true;
+            route.passage.clear();
+            return Success.INSTANCE;
+        } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
+        catch (IllegalStateException | IllegalArgumentException ex) { return fail(FailureCode.REFUSED, ex.getMessage()); }
+    }
+}
