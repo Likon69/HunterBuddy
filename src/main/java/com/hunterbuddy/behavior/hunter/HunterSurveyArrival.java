@@ -51,8 +51,8 @@ public final class HunterSurveyArrival extends Action {
         int index = check.sightings.size();
         check.sightings.add(sighting);
         check.flags.add("OLD_PORTAL_NEARBY");
-        check.route.runtime.portalSeen(check, index);
-        check.route.runtime.readFrame(HunterDimension.OVERWORLD, "check:" + check.id + ":seen:" + index,
+        check.route.runtime.checks().portalSeen(check, index);
+        check.route.runtime.checks().readFrame(HunterDimension.OVERWORLD, "check:" + check.id + ":seen:" + index,
             sighting.position().block(), sighting.lit());
         if (sighting.lit()) unremembered.add(index);
     }
@@ -60,8 +60,8 @@ public final class HunterSurveyArrival extends Action {
     private boolean remember(int index) {
         var runtime = check.route.runtime;
         HunterCheckPoint position = check.sightings.get(index).position();
-        if (!runtime.regionReady(HunterDimension.OVERWORLD, position.x(), position.z())) return false;
-        runtime.rememberPortal(HunterDimension.OVERWORLD, new HunterPortal("check:" + check.id + ":seen:" + index,
+        if (!runtime.regions().regionReady(HunterDimension.OVERWORLD, position.x(), position.z())) return false;
+        runtime.checks().rememberPortal(HunterDimension.OVERWORLD, new HunterPortal("check:" + check.id + ":seen:" + index,
             position.x(), position.y(), position.z(), HunterPortal.Source.OBSERVED, System.currentTimeMillis()));
         return true;
     }

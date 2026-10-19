@@ -57,12 +57,12 @@ public final class HunterMissionFlow extends Node {
                 ctx.stopBot(ExitReason.FAILED, route.result);
                 return Success.INSTANCE;
             }
-            route.runtime.checkLines(List.of("Portal check=idle last=" + activeCheck.result + ": " + activeCheck.detail));
+            route.runtime.display().checkLines(List.of("Portal check=idle last=" + activeCheck.result + ": " + activeCheck.detail));
             activeCheck = null; route.noOldSince = -1;
             check.resetMemory(); flight.resetMemory();
             nativeMode = HunterTravel.nativeMode(route);
-        } else if (route.phase == HunterRoute.Phase.FOLLOW && route.runtime.dimension() == HunterDimension.NETHER && distance < 64) {
-            route.runtime.grid(HunterDimension.NETHER).checkStats.trailBlocks += distance;
+        } else if (route.phase == HunterRoute.Phase.FOLLOW && route.runtime.world().dimension() == HunterDimension.NETHER && distance < 64) {
+            route.runtime.regions().grid(HunterDimension.NETHER).checkStats.trailBlocks += distance;
         }
         if (route.phase != HunterRoute.Phase.RETURN && ctx.tick() - considered >= 20) {
             considered = ctx.tick(); activeCheck = candidates.pick();
@@ -91,12 +91,12 @@ public final class HunterMissionFlow extends Node {
                 reason == ExitReason.WORLD_CHANGED && activeCheck.surveyed && !activeCheck.returned
                     ? HunterCheckRecord.Result.FAILED_RETURN : HunterCheckRecord.Result.ABORTED);
             activeCheck.finishStage();
-            route.runtime.persistCheck(activeCheck, true).exceptionally(ex -> {
+            route.runtime.checks().persistCheck(activeCheck, true).exceptionally(ex -> {
                 route.runtime.log("PORTAL_INTERRUPTED_SAVE_FAILED reason=" + ex.getMessage()); return null;
             });
         } else if (activeCheck != null && !activeCheck.committed && !activeCheck.persisted) {
             activeCheck.abort("candidate interrupted: " + reason, HunterCheckRecord.Result.ABORTED);
-            route.runtime.persistCheck(activeCheck, true).exceptionally(ex -> {
+            route.runtime.checks().persistCheck(activeCheck, true).exceptionally(ex -> {
                 route.runtime.log("PORTAL_CANDIDATE_SAVE_FAILED reason=" + ex.getMessage()); return null;
             });
         }

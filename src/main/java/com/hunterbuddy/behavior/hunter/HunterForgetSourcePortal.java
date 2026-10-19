@@ -18,7 +18,7 @@ public final class HunterForgetSourcePortal extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            check.route.runtime.forgetSourcePortal(check);
+            check.route.runtime.checks().forgetSourcePortal(check);
             check.flags.add("FRAME_RECOVERED");
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }

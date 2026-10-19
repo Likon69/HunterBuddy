@@ -17,7 +17,7 @@ public final class HunterRecover extends Node {
         route.aim(route.lastKnown, ctx);
         if (route.phase != HunterRoute.Phase.RECOVER) return Success.INSTANCE;
         if (route.distance(route.lastKnown) > 2) return new Running("returning to last known old band");
-        HunterGrid grid = route.runtime.grid();
+        HunterGrid grid = route.runtime.regions().grid();
         if (grid == null || !route.navigation.oldInView(grid, route.x(), route.z(), route.vd())) route.endBranch("old trail absent at recovery point", false);
         else {
             route.noOldSince = -1;

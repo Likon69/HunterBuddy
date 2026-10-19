@@ -6,11 +6,16 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 
 public final class HunterFallbackReader {
-    private final HunterRuntime runtime;
+    private final HunterRegionMemory regions;
+    private final BiConsumer<HunterDimension, HunterPortal> rememberPortal;
+    private final Consumer<HunterNodeWaypoints.Pin> pin;
+    private final Consumer<String> log;
     private final HunterSettings settings;
     private final WorldReader world;
     private final HunterFallbackSignature signature = new HunterFallbackSignature();
@@ -18,8 +23,12 @@ public final class HunterFallbackReader {
     private final Map<String, Request> pending = new LinkedHashMap<>();
     private final Set<String> reported = new HashSet<>();
 
-    public HunterFallbackReader(HunterRuntime runtime, HunterSettings settings, WorldReader world) {
-        this.runtime = runtime;
+    public HunterFallbackReader(HunterRegionMemory regions, BiConsumer<HunterDimension, HunterPortal> rememberPortal,
+                                Consumer<HunterNodeWaypoints.Pin> pin, Consumer<String> log, HunterSettings settings, WorldReader world) {
+        this.regions = regions;
+        this.rememberPortal = rememberPortal;
+        this.pin = pin;
+        this.log = log;
         this.settings = settings;
         this.world = world;
     }
@@ -43,7 +52,7 @@ public final class HunterFallbackReader {
             boolean finished;
             try { finished = read(request); }
             catch (RuntimeException ex) {
-                runtime.log("FALLBACK_READ_DROPPED id=" + request.id() + " reason=" + ex.getMessage());
+                log.accept("FALLBACK_READ_DROPPED id=" + request.id() + " reason=" + ex.getMessage());
                 finished = true;
             }
             if (!finished) continue;
@@ -54,13 +63,13 @@ public final class HunterFallbackReader {
 
     private boolean read(Request request) {
         BlockPos at = request.at();
-        if (!runtime.regionReady(request.dimension(), at.getX(), at.getZ()) || !neighborsLoaded(at)) return false;
+        if (!regions.regionReady(request.dimension(), at.getX(), at.getZ()) || !neighborsLoaded(at)) return false;
         Shape shape = shape(request);
         if (shape == null) return !request.lit() || verdict(request, HunterPortal.Marker.PLAIN, null);
         if (shape.corners() < 4) return verdict(request, HunterPortal.Marker.PLAIN, null);
         BlockPos base = shape.base();
-        HunterCell cell = runtime.regionReady(request.dimension(), base.getX(), base.getZ())
-            ? runtime.grid(request.dimension()).cell(base.getX() >> 4, base.getZ() >> 4) : null;
+        HunterCell cell = regions.regionReady(request.dimension(), base.getX(), base.getZ())
+            ? regions.grid(request.dimension()).cell(base.getX() >> 4, base.getZ() >> 4) : null;
         if (cell == null || cell.era() == ChunkEra.UNSEEN || !signature.complete(world, base)) return false;
         boolean old = cell.era() == ChunkEra.OLD_112 && shape.along() == Direction.SOUTH;
         if (!fallback(request.dimension(), shape, old)) return verdict(request, HunterPortal.Marker.CORNERED, null);
@@ -78,25 +87,25 @@ public final class HunterFallbackReader {
 
     private boolean verdict(Request request, HunterPortal.Marker marker, HunterWindow origin) {
         HunterDimension dimension = request.dimension();
-        HunterPortal known = runtime.grid(dimension).portals.get(request.id());
+        HunterPortal known = regions.grid(dimension).portals.get(request.id());
         if (known == null && marker != HunterPortal.Marker.FALLBACK) return true;
         BlockPos at = request.at();
         HunterPortal portal = known == null
             ? new HunterPortal(request.id(), at.getX(), at.getY(), at.getZ(), HunterPortal.Source.OBSERVED,
                 System.currentTimeMillis(), marker, origin)
             : known.withVerdict(marker, origin);
-        if (!runtime.regionReady(dimension, portal.x(), portal.z())) return false;
-        runtime.rememberPortal(dimension, portal);
+        if (!regions.regionReady(dimension, portal.x(), portal.z())) return false;
+        rememberPortal.accept(dimension, portal);
         return true;
     }
 
     private void announce(Request request, BlockPos base, HunterFallbackTarget.Result result) {
         if (!reported.add(request.dimension() + ":" + base.asLong())) return;
-        runtime.log("FALLBACK_PORTAL pos=" + base.getX() + "," + base.getY() + "," + base.getZ()
+        log.accept("FALLBACK_PORTAL pos=" + base.getX() + "," + base.getY() + "," + base.getZ()
             + " target=" + result.describeTargets() + " source=" + result.origin().describe()
             + " dim=" + request.dimension() + " epoch=" + (result.old() ? "V112" : "MODERN"));
-        runtime.pin("FALLBACK_SOURCE " + request.id(), request.dimension().opposite(),
-            result.origin().centerX(), result.origin().centerZ());
+        pin.accept(new HunterNodeWaypoints.Pin(request.dimension().opposite(), "FALLBACK_SOURCE " + request.id(),
+            result.origin().centerX(), result.origin().centerZ(), "FS"));
     }
 
     private boolean neighborsLoaded(BlockPos at) {

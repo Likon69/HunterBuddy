@@ -19,8 +19,8 @@ public final class HunterTransit extends Node {
         if (route.distance(route.next.target()) > 2) return new Running("transferring to unvisited branch including backtracking");
         int x = HunterCell.x(route.next.target());
         int z = HunterCell.z(route.next.target());
-        if (!route.runtime.loadAt(x, z)) return new Running("loading frontier region");
-        HunterGrid grid = route.runtime.grid();
+        if (!route.runtime.regions().loadAt(x, z)) return new Running("loading frontier region");
+        HunterGrid grid = route.runtime.regions().grid();
         HunterSegment segment = grid.segments.get(route.next.segment());
         if (segment == null) segment = route.navigation.nearest(grid, route.dimension, x, z, route.next.heading(), route.tuning());
         if (segment != null) route.select(segment, route.next.heading());

@@ -63,7 +63,7 @@ public final class HunterCheckContext {
     void begin(String next) {
         finishStage(); stage = next; stageAt = System.currentTimeMillis();
         route.runtime.log("PORTAL_STAGE check=" + id + " stage=" + stage);
-        route.runtime.checkLines(List.of("Portal check=" + stage + " target=" + expected.x() + "," + expected.z()));
+        route.runtime.display().checkLines(List.of("Portal check=" + stage + " target=" + expected.x() + "," + expected.z()));
     }
 
     void finishStage() { stages.merge(stage, Math.max(0, System.currentTimeMillis() - stageAt), Long::sum); stageAt = System.currentTimeMillis(); }
@@ -72,7 +72,7 @@ public final class HunterCheckContext {
         failedStage = stage;
         if (result == HunterCheckRecord.Result.LINKED_EXISTING_PORTAL || result == HunterCheckRecord.Result.CREATED_NEW_PORTAL) flags.add("OBSERVED_" + result);
         result = failure; detail = reason;
-        fatal |= route.runtime.dimension() != HunterDimension.NETHER || failure == HunterCheckRecord.Result.FAILED_RETURN;
+        fatal |= route.runtime.world().dimension() != HunterDimension.NETHER || failure == HunterCheckRecord.Result.FAILED_RETURN;
         route.runtime.log("PORTAL_ABORT check=" + id + " result=" + result + " reason=" + reason);
     }
 
@@ -92,7 +92,7 @@ public final class HunterCheckContext {
     public boolean siteReady() { return sourcePortal != null || siteReached; }
     public boolean frameSiteChosen() { return site != null; }
     public boolean portalsScanned() { return portalsScanned; }
-    public boolean noNearbyPlayer() { return !route.runtime.playerCooldown(); }
+    public boolean noNearbyPlayer() { return !route.runtime.presence().playerCooldown(); }
     public boolean obsidianForCornerFrame() { return route.world.count(Items.OBSIDIAN) >= 14 + route.settings.integer("portal-obsidian-reserve"); }
     public boolean entryAllowed() { return entryRefusal == null; }
     public boolean ownFrameBlockUnchanged(BlockPos pos) { return route.world.loaded(pos) && (route.world.state(pos).isAir() || route.world.state(pos).isOf(Blocks.OBSIDIAN)); }

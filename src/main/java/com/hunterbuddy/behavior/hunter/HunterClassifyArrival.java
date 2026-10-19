@@ -29,7 +29,7 @@ public final class HunterClassifyArrival extends Action {
             check.flags.add("COVERED");
             if (check.result == HunterCheckRecord.Result.CREATED_NEW_PORTAL) check.flags.add("AMBIGUOUS");
             check.detail = "destination distance=" + check.expected.chebyshev(check.destination) + " corners=" + portal.corners();
-            HunterGrid grid = route.runtime.grid();
+            HunterGrid grid = route.runtime.regions().grid();
             for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
                 HunterCell cell = grid.cell((portal.base().getX() >> 4) + dx, (portal.base().getZ() >> 4) + dz);
                 if (cell != null && cell.seenAt() >= check.departedAt) check.eras.put(HunterCell.key(cell.x(), cell.z()), cell.era());
@@ -37,10 +37,10 @@ public final class HunterClassifyArrival extends Action {
             for (HunterSignal signal : grid.signals(check.destination.x(), check.destination.z(), 128, System.currentTimeMillis(), route.settings.signalPolicy())) {
                 if (signal.seenAt() >= check.departedAt) check.signals.merge(signal.kind(), signal.count(), Long::sum);
             }
-            route.runtime.rememberPortal(HunterDimension.OVERWORLD, new HunterPortal("check:" + check.id + ":destination", check.destination.x(), check.destination.y(), check.destination.z(),
+            route.runtime.checks().rememberPortal(HunterDimension.OVERWORLD, new HunterPortal("check:" + check.id + ":destination", check.destination.x(), check.destination.y(), check.destination.z(),
                 check.result == HunterCheckRecord.Result.CREATED_NEW_PORTAL ? HunterPortal.Source.OWN : HunterPortal.Source.OBSERVED, System.currentTimeMillis()));
             route.runtime.log("PORTAL_CLASSIFIED check=" + check.id + " result=" + check.result + " flags=" + check.flags + " " + check.detail);
-            if (check.result == HunterCheckRecord.Result.LINKED_EXISTING_PORTAL) route.runtime.portalHit(check);
+            if (check.result == HunterCheckRecord.Result.LINKED_EXISTING_PORTAL) route.runtime.checks().portalHit(check);
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (IllegalStateException | IllegalArgumentException ex) { return fail(FailureCode.REFUSED, ex.getMessage()); }

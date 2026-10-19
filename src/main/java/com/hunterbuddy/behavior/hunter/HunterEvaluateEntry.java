@@ -21,8 +21,8 @@ public final class HunterEvaluateEntry extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             HunterCheckPoint actual = HunterCheckPoint.at(check.sourcePortal.base());
-            if (!check.route.runtime.checkAreaReady(actual)) return new Running("loading coverage around actual frame site");
-            check.entryRefusal = check.route.runtime.playerCooldown() ? "recent player before portal entry"
+            if (!check.route.runtime.regions().checkAreaReady(actual)) return new Running("loading coverage around actual frame site");
+            check.entryRefusal = check.route.runtime.presence().playerCooldown() ? "recent player before portal entry"
                 : HunterCheckCandidates.coverage(check.route, actual, check.sourcePortal);
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }

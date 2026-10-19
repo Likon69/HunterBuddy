@@ -21,11 +21,11 @@ public final class HunterLoadDestination extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             var route = check.route;
-            if (!route.world.available() || route.runtime.dimension() != HunterDimension.OVERWORLD || !route.world.loadedRadiusOne()) {
+            if (!route.world.available() || route.runtime.world().dimension() != HunterDimension.OVERWORLD || !route.world.loadedRadiusOne()) {
                 return new Running("waiting for destination world and surrounding chunks");
             }
-            if (!route.runtime.loadAt(route.x(), route.z())) return new Running("waiting for destination regional memory");
-            HunterCell cell = route.runtime.grid().cell(route.x(), route.z());
+            if (!route.runtime.regions().loadAt(route.x(), route.z())) return new Running("waiting for destination regional memory");
+            HunterCell cell = route.runtime.regions().grid().cell(route.x(), route.z());
             if (cell == null || cell.seenAt() < check.departedAt || System.currentTimeMillis() - check.arrivedAt < 500) {
                 return new Running("waiting for received destination chunk classification");
             }

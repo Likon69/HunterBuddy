@@ -85,6 +85,6 @@ public class HunterBot implements Bot {
 
     @Override
     public BotStatus status() {
-        return new BotStatus("hunterbot", runtime == null ? "waiting" : runtime.status(), runtime == null ? 0 : runtime.observed());
+        return new BotStatus("hunterbot", runtime == null ? "waiting" : runtime.status(), runtime == null ? 0 : runtime.chunks().observed());
     }
 }

@@ -13,7 +13,7 @@ public final class HunterAcquire extends Node {
 
     @Override
     protected NodeResult onTick(TickContext ctx) {
-        HunterGrid grid = route.runtime.grid();
+        HunterGrid grid = route.runtime.regions().grid();
         if (grid == null) return new Running("waiting for regional memory and perception");
         double heading = Math.toRadians(route.world.client().player.getYaw() + 90);
         HunterSegment segment = route.navigation.nearest(grid, route.dimension, route.x(), route.z(), heading, route.tuning());

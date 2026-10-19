@@ -1,0 +1,109 @@
+package com.hunterbuddy.behavior.hunter;
+
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
+import meteordevelopment.meteorclient.MeteorClient;
+import net.minecraft.client.MinecraftClient;
+
+public final class HunterRegionMemory implements AutoCloseable {
+    private final MinecraftClient client;
+    private final HunterSettings settings;
+    private final Consumer<String> log;
+    private final HunterWorldSession world;
+    private final HunterMemoryStore store;
+    private final CompletableFuture<HunterMemory> loading;
+    private final HunterRegionCache cache;
+    private HunterMemory memory;
+    private long lastSave;
+    private CompletableFuture<Void> saving = CompletableFuture.completedFuture(null);
+
+    public HunterRegionMemory(MinecraftClient client, HunterSettings settings, Consumer<String> log, HunterWorldSession world) {
+        this.client = client;
+        this.settings = settings;
+        this.log = log;
+        this.world = world;
+        store = new HunterMemoryStore(MeteorClient.FOLDER.toPath().resolve("hunterbuddy/hunter-memory.json"), log);
+        loading = store.load();
+        cache = new HunterRegionCache(store, settings, log);
+    }
+
+    public void load() {
+        if (memory == null && loading.isDone()) {
+            try { memory = loading.join(); }
+            catch (RuntimeException ex) { throw new IllegalStateException("Hunter memory unavailable; original file preserved", ex); }
+        }
+    }
+
+    public void tick(int x, int z) {
+        cache.tick(memory, world.server(), world.dimension(), x, z);
+        cache.tick(memory, world.server(), world.dimension().opposite(), (int) Math.floor(world.dimension().project(client.player.getX()) / 16),
+            (int) Math.floor(world.dimension().project(client.player.getZ()) / 16));
+    }
+
+    public void finishPrevious(String previousServer, String nextServer) {
+        if (memory != null && !previousServer.isEmpty()) {
+            memory.server(previousServer).forEach((dim, grid) -> cache.finish(previousServer, dim, grid));
+            if (!previousServer.equals(nextServer)) { cache.retire(previousServer); memory.retire(previousServer); }
+        }
+    }
+
+    public void saveIfDue(long tick) {
+        if (memory != null && tick - lastSave >= settings.integer("save-ticks")) {
+            if (!world.server().isEmpty()) memory.server(world.server()).forEach((dim, grid) -> cache.flush(world.server(), dim, grid));
+            if (saving.isDone()) {
+                try { saving.join(); } catch (RuntimeException ex) { log.accept("HunterBot SUMMARY_SAVE_FAILED " + ex.getMessage()); }
+                saving = store.save(memory.snapshot());
+            }
+            lastSave = tick;
+        }
+    }
+
+    public boolean ready(HunterDimension dimension, HunterGrid grid, int x, int z) { return cache.ready(world.server(), dimension, grid, x, z); }
+    public HunterMemory memory() { return memory; }
+    public CompletableFuture<Void> save() { return store.save(memory.snapshot()); }
+    public CompletableFuture<Void> save(HunterDimension dimension, long key) { return store.save(world.server(), dimension, key, grid(dimension).snapshot(key)); }
+
+    public HunterGrid grid() { return memory == null || world.dimension() == null ? null : memory.server(world.server()).get(world.dimension()); }
+
+    public HunterGrid grid(HunterDimension dim) { return memory == null ? null : memory.server(world.server()).get(dim); }
+
+    public boolean checkAreaReady(HunterCheckPoint point) {
+        boolean ready = true;
+        for (HunterDimension dim : HunterDimension.values()) {
+            double scale = dim == HunterDimension.OVERWORLD ? 8 : 1;
+            int radius = dim == HunterDimension.OVERWORLD ? 128 : 32;
+            for (int dx : new int[] {-radius, radius}) for (int dz : new int[] {-radius, radius}) {
+                ready &= cache.ready(world.server(), dim, grid(dim), (int) Math.floor((point.x() * scale + dx) / 16),
+                    (int) Math.floor((point.z() * scale + dz) / 16));
+            }
+        }
+        return ready;
+    }
+
+    public boolean regionReady(HunterDimension dim, double x, double z) {
+        return cache.ready(world.server(), dim, grid(dim), (int) Math.floor(x / 16), (int) Math.floor(z / 16));
+    }
+
+    public boolean loadAt(int x, int z) { return grid() != null && cache.ready(world.server(), world.dimension(), grid(), x, z); }
+
+    public CompletableFuture<HunterFrontier> savedFrontier(double x, double z, Set<String> excluded) {
+        return store.frontier(world.server(), world.dimension(), x, z, Set.copyOf(excluded));
+    }
+
+    public void complete(HunterSegment segment) {
+        store.complete(world.server(), world.dimension(), segment).exceptionally(ex -> {
+            log.accept("HunterBot BRANCH_SAVE_FAILED reason=" + ex.getMessage());
+            return null;
+        });
+    }
+
+    @Override
+    public void close() {
+        if (memory != null) {
+            if (!world.server().isEmpty()) memory.server(world.server()).forEach((dim, grid) -> cache.finish(world.server(), dim, grid));
+            store.save(memory.snapshot());
+        }
+        store.close();
+    }
+}

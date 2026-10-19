@@ -26,14 +26,14 @@ public final class HunterPersistCheck extends Action {
         try {
             if (saving == null) {
                 if (!writable()) return new Running("waiting for the regional check record to load");
-                saving = check.route.runtime.persistCheck(check, false);
+                saving = check.route.runtime.checks().persistCheck(check, false);
             }
             if (!saving.isDone()) return new Running("waiting for regional check record persistence");
             saving.join();
             if (!finalWrite) {
                 if (!writable()) return new Running("waiting for the regional check record to load");
                 check.finishStage();
-                saving = check.route.runtime.persistCheck(check, true); finalWrite = true;
+                saving = check.route.runtime.checks().persistCheck(check, true); finalWrite = true;
                 return new Running("saving measured check duration and cost");
             }
             check.persisted = true;
@@ -42,5 +42,5 @@ public final class HunterPersistCheck extends Action {
         } catch (RuntimeException ex) { return fail(FailureCode.FAULT, "portal check persistence failed: " + ex.getMessage()); }
     }
 
-    private boolean writable() { return check.route.runtime.regionReady(HunterDimension.NETHER, check.nether.x(), check.nether.z()); }
+    private boolean writable() { return check.route.runtime.regions().regionReady(HunterDimension.NETHER, check.nether.x(), check.nether.z()); }
 }

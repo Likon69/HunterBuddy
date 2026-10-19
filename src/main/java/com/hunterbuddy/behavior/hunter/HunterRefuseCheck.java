@@ -21,7 +21,7 @@ public final class HunterRefuseCheck extends Action {
         try {
             String refusal = reason.get();
             check.route.runtime.log("CHECK_REFUSED node=" + check.node + " reason=" + refusal);
-            check.route.runtime.grid(HunterDimension.NETHER).checkStats.refused++;
+            check.route.runtime.regions().grid(HunterDimension.NETHER).checkStats.refused++;
             return fail(FailureCode.REFUSED, refusal);
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (IllegalStateException | IllegalArgumentException ex) { return fail(FailureCode.REFUSED, ex.getMessage()); }

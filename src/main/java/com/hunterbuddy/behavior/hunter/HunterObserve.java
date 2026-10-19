@@ -22,10 +22,10 @@ public final class HunterObserve extends Node {
     protected NodeResult onTick(TickContext ctx) {
         HunterRuntime current = runtime.get();
         current.tick(ctx.tick());
-        if (current.memory() != null) ctx.bb().set(ctx.owner(), MEMORY, current.memory());
+        if (current.regions().memory() != null) ctx.bb().set(ctx.owner(), MEMORY, current.regions().memory());
         ctx.bb().set(ctx.owner(), TickContext.CURRENT_TARGET, current.status());
-        if (current.observed() > observed) {
-            observed = current.observed();
+        if (current.chunks().observed() > observed) {
+            observed = current.chunks().observed();
             ctx.progress("hunter received chunks=" + observed);
         }
         return new Running(current.status());

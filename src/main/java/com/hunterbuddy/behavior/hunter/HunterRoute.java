@@ -60,7 +60,7 @@ public final class HunterRoute {
         dimension = HunterDimension.from(world.identity().dimensionKey());
     }
 
-    int vd() { HunterGrid grid = runtime.grid(); return grid == null || grid.measuredVd == 0 ? 4 : grid.measuredVd; }
+    int vd() { HunterGrid grid = runtime.regions().grid(); return grid == null || grid.measuredVd == 0 ? 4 : grid.measuredVd; }
     int x() { return world.feet().getX() >> 4; }
     int z() { return world.feet().getZ() >> 4; }
     long position() { return HunterCell.key(x(), z()); }
@@ -94,7 +94,7 @@ public final class HunterRoute {
     }
 
     HunterFrontier best() {
-        HunterGrid grid = runtime.grid();
+        HunterGrid grid = runtime.regions().grid();
         if (grid == null) return null;
         return grid.frontier.values().stream().filter(branch -> !deferred.contains(branch.id()))
             .filter(branch -> attempts.getOrDefault(branch.id(), 0) < settings.integer("branch-attempts"))
@@ -114,9 +114,9 @@ public final class HunterRoute {
             if (savedReadAt != Long.MIN_VALUE && now - savedReadAt < settings.integer("frontier-read-seconds") * 1000L) return false;
             Set<String> excluded = new HashSet<>(deferred);
             attempts.forEach((id, visits) -> { if (visits >= settings.integer("branch-attempts")) excluded.add(id); });
-            HunterGrid grid = runtime.grid();
+            HunterGrid grid = runtime.regions().grid();
             if (grid != null) for (String id : grid.traversed) { excluded.add(id + ":A"); excluded.add(id + ":B"); }
-            saved = runtime.savedFrontier(world.feet().getX(), world.feet().getZ(), excluded);
+            saved = runtime.regions().savedFrontier(world.feet().getX(), world.feet().getZ(), excluded);
             savedReadAt = now;
             return false;
         }
@@ -132,7 +132,7 @@ public final class HunterRoute {
     }
 
     void endBranch(String reason, boolean confirmed) {
-        HunterGrid grid = runtime.grid();
+        HunterGrid grid = runtime.regions().grid();
         if (confirmed && lastKnown != null && grid != null && highways.distance(dimension, lastKnown) > tuning().highwayTolerance()) {
             HunterNode end = new HunterNode(dimension, HunterCell.x(lastKnown), HunterCell.z(lastKnown), HunterNode.Kind.END,
                 HunterNode.Square.NONE, 0, ChunkEra.OLD_112, segment == null ? List.of() : List.of(segment.id()), System.currentTimeMillis());
@@ -144,7 +144,7 @@ public final class HunterRoute {
             grid.removeFrontier(segment.id() + ":B");
             long anchor = segment.centerline().get(segment.centerline().size() / 2);
             grid.touch(HunterCell.x(anchor), HunterCell.z(anchor));
-            runtime.complete(segment);
+            runtime.regions().complete(segment);
         }
         if (!confirmed && segment != null) {
             deferred.add(segment.id() + ":A");
@@ -166,9 +166,9 @@ public final class HunterRoute {
     void observe(TickContext ctx, FlightPlan plan, HunterRouteBrain brain) {
         measuredTuning = settings.tuning();
         if (started < 0) started = ctx.tick();
-        if (runtime.dimension() != dimension && !passage.checking()) returnHome("dimension changed");
+        if (runtime.world().dimension() != dimension && !passage.checking()) returnHome("dimension changed");
         if (ctx.tick() - started >= settings.integer("mission-minutes") * 1200L) returnHome("mission time limit reached");
-        HunterGrid grid = runtime.grid();
+        HunterGrid grid = runtime.regions().grid();
         if (grid != null && phase != Phase.RETURN && phase != Phase.RECOVER && phase != Phase.TRANSIT && phase != Phase.SELECT) {
             int radius = world.client().options.getClampedViewDistance();
             if (navigation.oldInView(grid, x(), z(), radius)) noOldSince = -1;
@@ -196,7 +196,7 @@ public final class HunterRoute {
                 plan.improvedAt = ctx.tick();
             }
         }
-        runtime.pilotLines(List.of("Stage=" + phase + " segment=" + (segment == null ? "none" : segment.id()),
+        runtime.display().pilotLines(List.of("Stage=" + phase + " segment=" + (segment == null ? "none" : segment.id()),
             "Target=" + (target == null ? "none" : target.toShortString()) + " gap=" + gap,
             "Next frontier=" + (next == null ? "none" : next.id())));
         long key = position();

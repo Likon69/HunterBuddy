@@ -18,7 +18,7 @@ public final class HunterGap extends Node {
         route.gap = Math.max(0, (int) Math.floor((route.x() - HunterCell.x(route.gapOrigin)) * Math.cos(route.heading)
             + (route.z() - HunterCell.z(route.gapOrigin)) * Math.sin(route.heading)));
         long probe = route.navigation.ahead(route.gapOrigin, route.heading, Math.min(tolerance + 1, route.gap + route.vd()));
-        HunterGrid grid = route.runtime.grid();
+        HunterGrid grid = route.runtime.regions().grid();
         Long next = grid == null ? null : route.navigation.center(grid, route.dimension, HunterCell.x(probe), HunterCell.z(probe),
             route.heading, route.vd(), route.tuning());
         if (next != null) {

@@ -13,7 +13,7 @@ public final class HunterFollow extends Node {
 
     @Override
     protected NodeResult onTick(TickContext ctx) {
-        HunterGrid grid = route.runtime.grid();
+        HunterGrid grid = route.runtime.regions().grid();
         if (grid == null || route.lastKnown == null) { route.endBranch("current trail unavailable", false); return Success.INSTANCE; }
         if (route.segment != null && route.highways.follows(route.dimension, route.segment, route.tuning())) {
             route.phase = HunterRoute.Phase.SELECT;
