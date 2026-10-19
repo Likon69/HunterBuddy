@@ -37,6 +37,7 @@ public final class FlightPlan {
     public double bestDistance = Double.POSITIVE_INFINITY;
     public long improvedAt;
     public boolean cruiseThrough;
+    public int cruiseRounds = 72;
     public Consumer<TickContext> observer = ctx -> {};
     public final Set<BlockPos> failedLandings = new HashSet<>();
     public final Set<BlockPos> failedTakeoffs = new HashSet<>();

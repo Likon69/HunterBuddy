@@ -24,6 +24,7 @@ public final class TreeRoot {
     private boolean ticking;
     private boolean recovering;
     private long evidenceSequence;
+    private long provenEvidenceSequence;
     private long attemptBaselineMs;
     private StopReport stopReport;
     private HookEntry pauseEntry;
@@ -54,6 +55,7 @@ public final class TreeRoot {
         mutate(() -> {
             if (state == RootState.RUNNING || state == RootState.PAUSED) return;
             recovery.reset();
+            provenEvidenceSequence = ctx.evidenceSequence();
             recovering = false;
             beginAttempt();
             stopReport = null;
@@ -307,7 +309,10 @@ public final class TreeRoot {
             evidenceSequence = ctx.evidenceSequence();
             attemptBaselineMs = 0;
             completions.clear();
-            if (ctx.monitor().sustainedFor(60_000)) recovery.provenProgress();
+            if (ctx.monitor().sustainedFor(60_000)) {
+                recovery.provenProgress();
+                provenEvidenceSequence = ctx.evidenceSequence();
+            }
         }
         if (result instanceof Running) return;
         if (recovering) {
@@ -323,7 +328,11 @@ public final class TreeRoot {
             beginAttempt();
             return;
         }
-        if (result instanceof Success && hooks.build().successfulHook() == Hook.BOT) recovery.provenProgress();
+        if (result instanceof Success && hooks.build().successfulHook() == Hook.BOT
+            && ctx.evidenceSequence() > provenEvidenceSequence) {
+            recovery.provenProgress();
+            provenEvidenceSequence = ctx.evidenceSequence();
+        }
         completions.addLast(ctx.tick());
         while (!completions.isEmpty() && ctx.tick() - completions.peekFirst() >= 20) completions.removeFirst();
         if (completions.size() >= 20 && ctx.monitor().inactiveMs() > 0) {

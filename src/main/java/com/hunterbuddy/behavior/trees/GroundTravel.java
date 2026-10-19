@@ -44,6 +44,6 @@ public final class GroundTravel {
             new WithLease(Set.of(Resource.BARITONE, Resource.MINING), LeasePolicy.WAIT, new BaritoneGoTo(key, () -> {
                 var rule = outputs.mining().breakRule();
                 return allowBreak && rule != null && rule.test(MinecraftClient.getInstance().player.getBlockPos()) && rule.test(destination);
-            }, false, bridge, outputs)))));
+            }, false, bridge, outputs).limit(2_400)))));
     }
 }

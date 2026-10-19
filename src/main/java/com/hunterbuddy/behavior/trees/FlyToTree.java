@@ -60,7 +60,7 @@ public final class FlyToTree {
     }
 
     private static Node cruise(FlightPlan plan) {
-        return new RepeatUntil("cruise-until-approach-range", plan::nearDestination, 72,
+        return new RepeatUntil("cruise-until-approach-range", plan::nearDestination, plan.cruiseRounds,
             new Sequence("flight-and-equipment-maintenance", FlightEquipmentTree.wear(plan, true),
                 FlightEquipmentTree.rockets(plan), FlightTakeoffTree.build(plan),
                 new Timeout(72000, new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK, Resource.ROCKETS),
