@@ -1,10 +1,13 @@
 package com.hunterbuddy.behavior.hunter;
 
+import com.hunterbuddy.behavior.core.FailureCode;
 import com.hunterbuddy.behavior.core.Node;
 import com.hunterbuddy.behavior.mc.InventoryLayout;
 import com.hunterbuddy.behavior.nodes.Condition;
 import com.hunterbuddy.behavior.nodes.Deferred;
+import com.hunterbuddy.behavior.nodes.Fail;
 import com.hunterbuddy.behavior.nodes.Guard;
+import com.hunterbuddy.behavior.nodes.KeepFlying;
 import com.hunterbuddy.behavior.nodes.ReactiveSelector;
 import com.hunterbuddy.behavior.nodes.RepeatUntil;
 import com.hunterbuddy.behavior.nodes.Selector;
@@ -20,7 +23,6 @@ import com.hunterbuddy.behavior.trees.EquipmentTree;
 import com.hunterbuddy.behavior.trees.GroundTravel;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
-import net.minecraft.util.math.BlockPos;
 
 public final class HunterRegearTree {
     private HunterRegearTree() {}
@@ -82,8 +84,7 @@ public final class HunterRegearTree {
     }
 
     static Node landInPlace(HunterRoute route) {
-        BlockPos here = route.world.feet().toImmutable();
-        return HunterTravelTree.build(route, () -> here);
+        return new Timeout(route.settings.integer("regear-seconds") * 20, new KeepFlying(route.world, route.baritone, route.outputs));
     }
 
     private static Node takeShulkerOut(HunterRoute route) {
@@ -121,8 +122,12 @@ public final class HunterRegearTree {
         return new Selector("land-on-safe-floor",
             new Sequence("land-when-gliding", new Condition("gliding", sensors -> sensors.gliding()),
                 new Deferred("land-in-place", () -> landInPlace(route))),
-            new Sequence("walk-to-safe-regear-site", new Condition("on-ground", sensors -> sensors.onGround()), new HunterFindRegearSite(route),
-                new Deferred("walk-to-regear-site", () -> GroundTravel.build(route.regear.walkTarget, 0, route.baritone, route.outputs))),
+            new Sequence("walk-to-safe-regear-site", new Condition("on-ground", sensors -> sensors.onGround()),
+                new Selector("regear-sites-left", new Condition("sites-left", sensors -> route.regear.sitesLeft()),
+                    new Fail(FailureCode.UNREACHABLE, HunterRegear.MAX_SITES + " regear sites unreachable")).propagateFailures(),
+                new HunterFindRegearSite(route),
+                HunterRouteTree.fallback("REGEAR_SITE_WALK", new Deferred("walk-to-regear-site", () -> GroundTravel.build(route.regear.walkTarget, 0, route.baritone, route.outputs)),
+                    new HunterExcludeRegearSite(route))),
             new Succeed()).propagateFailures();
     }
 

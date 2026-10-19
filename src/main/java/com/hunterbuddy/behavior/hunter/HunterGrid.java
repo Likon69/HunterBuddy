@@ -28,7 +28,6 @@ public final class HunterGrid {
     public final HunterMeasurements measurements = new HunterMeasurements();
     public final HunterSignalCounts signalCounts = new HunterSignalCounts();
     private final Map<UUID, HunterSignal.Key> entitySignals = new HashMap<>();
-    public HunterSignal lastSignal;
     public int measuredVd;
     public int measuredWidthSamples;
 
@@ -49,7 +48,6 @@ public final class HunterGrid {
             HunterSignal current = signal.withEra(cell.era());
             region.signals.put(current.key(), current);
             signalCounts.reclassify(signal, current);
-            if (lastSignal != null && lastSignal.key().equals(signal.key())) lastSignal = current;
         }
     }
 
@@ -78,7 +76,6 @@ public final class HunterGrid {
         HunterSignal.Key key = signal.key();
         signal.entities().forEach(id -> entitySignals.put(id, key));
         region.revision++;
-        if (lastSignal == null || signal.seenAt() >= lastSignal.seenAt()) lastSignal = signal;
         for (HunterNode node : nodeIndex.query(signal.chunkX() - 8, signal.chunkZ() - 8, signal.chunkX() + 8, signal.chunkZ() + 8)) changedNodes.add(node.id);
         return region.firstSignal(signal);
     }
@@ -253,7 +250,6 @@ public final class HunterGrid {
             region.signals.put(signal.key(), signal);
             region.firstSignal(signal);
             signal.entities().forEach(id -> entitySignals.putIfAbsent(id, signal.key()));
-            if (lastSignal == null || signal.seenAt() >= lastSignal.seenAt()) lastSignal = signal;
         }
         region.savedRevision = region.revision;
     }

@@ -7,6 +7,7 @@ import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import net.minecraft.item.ItemStack;
 
@@ -33,9 +34,18 @@ public final class HunterRegearNeeds {
         return needs;
     }
 
-    boolean triggered() {
+    List<HunterSupplyNeed> triggers() {
         return all(false).stream().filter(need -> need.kind() != HunterSupplyKind.OBSIDIAN || !route.regear.obsidianExhausted)
-            .anyMatch(HunterSupplyNeed::unmet);
+            .filter(HunterSupplyNeed::unmet).toList();
+    }
+
+    boolean triggered() {
+        return !triggers().isEmpty();
+    }
+
+    String triggerSummary() {
+        List<HunterSupplyNeed> triggers = triggers();
+        return triggers.isEmpty() ? "none" : triggers.stream().map(need -> need.kind().label + " " + need.have() + "/" + need.minimum()).collect(Collectors.joining(", "));
     }
 
     List<HunterSupplyNeed> unmet() {

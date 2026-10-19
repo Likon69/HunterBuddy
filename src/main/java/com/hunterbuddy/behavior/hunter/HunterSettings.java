@@ -17,7 +17,6 @@ import meteordevelopment.meteorclient.settings.StringSetting;
 public final class HunterSettings {
     private final Map<String, Setting<Integer>> integers = new HashMap<>();
     private final Map<String, Setting<Double>> decimals = new HashMap<>();
-    private Setting<Boolean> hud;
     private Setting<Boolean> waypoints;
     private Setting<Boolean> announcements;
     private Setting<Boolean> autopilot;
@@ -28,8 +27,7 @@ public final class HunterSettings {
     private Runnable modeChanged = () -> {};
 
     public void register(SettingGroup group) {
-        if (hud != null) return;
-        hud = group.add(new BoolSetting.Builder().name("hunter-hud").description("Show HunterBot shadow observations.").defaultValue(true).build());
+        if (waypoints != null) return;
         waypoints = group.add(new BoolSetting.Builder().name("hunter-waypoints").description("Publish only confirmed topology nodes to Xaero.").defaultValue(true).build());
         announcements = group.add(new BoolSetting.Builder().name("hunter-announcements").description("Announce new nodes and changed shadow decisions in chat.").defaultValue(true).build());
         autopilot = group.add(new BoolSetting.Builder().name("hunter-autopilot")
@@ -61,6 +59,7 @@ public final class HunterSettings {
         integer(group, "regear-food", 16, 0, 2304, "M: food items below which HunterBot regears and up to which it takes food.");
         integer(group, "regear-ender-chests", 2, 2, 27, "M: ender chests a regear keeps; the service and spare ender chests are consumed only while more than this many are carried, and the core keeps at least 2.");
         integer(group, "regear-seconds", 600, 60, 3600, "M: timeout of one regear unit, from landing to the stored supply shulker and the collected obsidian.");
+        integer(group, "regear-retry-seconds", 30, 1, 3600, "M: seconds the regear stays off after a noted failure while no ender chest or supply shulker stands; the bot keeps doing what it was doing.");
         integer(group, "found-radius", 128, 16, 512, "M: radius in blocks of the evidence considered for a base or stash.");
         integer(group, "found-stash-storage", 3, 1, 256, "M: storage evidence required for a stash.");
         integer(group, "found-stash-shulkers", 1, 1, 256, "M: placed shulkers required among stash storage evidence.");
@@ -84,8 +83,6 @@ public final class HunterSettings {
         integer(group, "passage-weight", 0, -100, 100, "M: score weight for a modern portal passage; 0 until measured.");
         integer(group, "radius-samples", 20, 1, 100000, "M: squares required in a side family 2k+1 and 2k+2 before the search radius remainder is estimated.");
         integer(group, "no-trace-weight", 0, -100, 100, "M: score weight for a 1.12 square without a crossing trail, arrival bump or created frame inside; 0 until measured.");
-        integer(group, "hud-x", 12, 0, 4096, "HUD horizontal position.");
-        integer(group, "hud-y", 180, 0, 4096, "HUD vertical position.");
         integer(group, "analysis-radius", 64, 32, 128, "Local topology radius in chunks.");
         integer(group, "analysis-ticks", 40, 10, 1200, "Ticks between topology snapshots.");
         integer(group, "save-ticks", 200, 20, 2400, "Ticks between atomic memory saves.");
@@ -171,10 +168,6 @@ public final class HunterSettings {
 
     public double decimal(String name) {
         return decimals.get(name).get();
-    }
-
-    public boolean hud() {
-        return hud.get();
     }
 
     public boolean waypoints() {

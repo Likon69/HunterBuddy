@@ -36,7 +36,7 @@ public final class HunterRuntime implements AutoCloseable {
         evaluation = new HunterEvaluation(client, settings, log, announce, world, regions, presence);
         chunks = new HunterChunkIntake(client, settings, log, world, regions, signals, analysis, () -> closed, this::bind,
             (id, pos) -> checks().readFrame(world.dimension(), id, pos, true));
-        display = new HunterDisplay(settings, log, world, regions, chunks, signals, analysis, evaluation);
+        display = new HunterDisplay(settings, log, world, regions, chunks, signals, evaluation);
         fallbacks = new HunterFallbackReader(regions, (dim, portal) -> checks().rememberPortal(dim, portal),
             pin -> display.pin(pin.name(), pin.dimension(), pin.x(), pin.z()), this::log, settings, new WorldReader(client));
         checks = new HunterCheckRegistry(settings, world, regions, display, fallbacks, this::log, announce);
@@ -48,7 +48,6 @@ public final class HunterRuntime implements AutoCloseable {
         HunterJournal.get().begin();
         bind();
         MeteorClient.EVENT_BUS.subscribe(chunks.source());
-        MeteorClient.EVENT_BUS.subscribe(display.hud());
         MeteorClient.EVENT_BUS.subscribe(signals.source());
         log.accept("HunterBot mode=" + (settings.autopilot() ? "PILOT" : "SHADOW") + "; thresholds marked M are estimates; portalCheck=" + settings.portalCheck());
     }
@@ -135,7 +134,6 @@ public final class HunterRuntime implements AutoCloseable {
         closed = true;
         HunterJournal.get().end();
         MeteorClient.EVENT_BUS.unsubscribe(chunks.source());
-        MeteorClient.EVENT_BUS.unsubscribe(display.hud());
         MeteorClient.EVENT_BUS.unsubscribe(signals.source());
         signals.close();
         chunks.close();

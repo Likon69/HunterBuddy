@@ -6,6 +6,9 @@ import com.hunterbuddy.behavior.core.TickContext;
 import com.hunterbuddy.behavior.mc.InventoryLayout;
 import com.hunterbuddy.behavior.mc.InventoryTransaction;
 import com.hunterbuddy.behavior.mc.TemporaryEquipment;
+import java.util.HashSet;
+import java.util.Objects;
+import java.util.Set;
 import net.minecraft.block.Blocks;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
@@ -14,19 +17,24 @@ import net.minecraft.util.math.BlockPos;
 
 public final class HunterRegear {
     static final int MAX_FAILURES = 3;
+    static final int MAX_SITES = 5;
     private static final String JOURNAL = "regear";
     private static final String SHULKER = "regear-shulker";
     final HunterRoute route;
     final HunterRegearNeeds needs;
     final HunterRegearChest service = new HunterRegearChest("service");
     final HunterRegearChest spare = new HunterRegearChest("spare");
+    final Set<BlockPos> excludedSites = new HashSet<>();
     TemporaryEquipment shulker;
     BlockPos shulkerPos;
     BlockPos walkTarget;
     String impossible;
     String shortage;
     String failure;
+    String requestReason;
     private String dimension;
+    private long now;
+    private long retryAt;
     int failures;
     boolean started;
     boolean done;
@@ -47,7 +55,10 @@ public final class HunterRegear {
 
     boolean wanted() { return route.regearRequested || needs.triggered(); }
     boolean incomplete() { return started && !done && service.pos != null; }
-    boolean needed() { return wanted() || cleanupNeeded(); }
+    boolean needed() { return paused() ? standing() : wanted() || cleanupNeeded(); }
+    boolean paused() { return now < retryAt; }
+    boolean sitesLeft() { return excludedSites.size() < MAX_SITES; }
+    boolean standing() { return incomplete() && (service.placed || spare.placed) || shulkerStanding(); }
     boolean finished() { return done || failure != null; }
     boolean done() { return done; }
     boolean spareChestAvailable() { return needs.enderChests() > needs.enderChestFloor(); }
@@ -133,9 +144,15 @@ public final class HunterRegear {
         failure = null;
         impossible = null;
         started = true;
+        route.runtime.log("REGEAR_START needs=" + needs.triggerSummary() + " requested=" + (route.regearRequested ? Objects.toString(requestReason, "unknown") : "none"));
+    }
+
+    void tick(long tick) {
+        now = tick;
     }
 
     void complete(TickContext ctx) {
+        excludedSites.clear();
         done = true;
         failures = 0;
         route.regearRequested = false;
@@ -151,9 +168,11 @@ public final class HunterRegear {
 
     void fail(TickContext ctx, String reason) {
         releaseTool();
+        excludedSites.clear();
         if (impossible != null || failure != null) return;
         failure = reason;
         failures++;
+        retryAt = ctx.tick() + route.settings.integer("regear-retry-seconds") * 20L;
         route.runtime.log("REGEAR_FAILED count=" + failures + "/" + MAX_FAILURES + " reason=" + reason);
         if (failures >= MAX_FAILURES) route.end = new HunterRouteEnd(HunterRouteEnd.Kind.NO_RESOURCES, "regear failed: " + reason);
         save(ctx, "failed");
@@ -161,6 +180,7 @@ public final class HunterRegear {
 
     void request(TickContext ctx, String reason) {
         route.regearRequested = true;
+        requestReason = reason;
         route.runtime.log("REGEAR_REQUESTED reason=" + reason);
         save(ctx, "requested");
     }
@@ -232,9 +252,9 @@ public final class HunterRegear {
             started = state.get("started").getAsBoolean();
             done = state.get("done").getAsBoolean();
             route.regearRequested = state.get("requested").getAsBoolean();
-            failures = state.get("failures").getAsInt();
             suppliesTaken = state.get("suppliesTaken").getAsBoolean();
             stored = state.get("stored").getAsBoolean();
+            requestReason = state.has("requestReason") ? state.get("requestReason").getAsString() : null;
             obsidianExhausted = state.has("obsidianExhausted") && state.get("obsidianExhausted").getAsBoolean();
             shortage = state.has("shortage") ? state.get("shortage").getAsString() : null;
             shulkerPos = state.has("shulkerPos") ? HunterRegearChest.position(state.getAsJsonObject("shulkerPos")) : null;
@@ -283,6 +303,7 @@ public final class HunterRegear {
         failures = 0;
         failure = null;
         impossible = null;
+        requestReason = null;
         route.regearRequested = false;
         obsidianExhausted = false;
     }
@@ -293,7 +314,7 @@ public final class HunterRegear {
         state.addProperty("started", started);
         state.addProperty("done", done);
         state.addProperty("requested", route.regearRequested);
-        state.addProperty("failures", failures);
+        if (requestReason != null) state.addProperty("requestReason", requestReason);
         state.addProperty("suppliesTaken", suppliesTaken);
         state.addProperty("stored", stored);
         state.addProperty("obsidianExhausted", obsidianExhausted);

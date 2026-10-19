@@ -28,10 +28,4 @@ public final class HunterSignalCounts {
             counts.put(kind, copy);
         });
     }
-
-    public Map<HunterSignal.Kind, Long> totals() {
-        Map<HunterSignal.Kind, Long> totals = new EnumMap<>(HunterSignal.Kind.class);
-        counts.forEach((kind, eras) -> totals.put(kind, eras.values().stream().mapToLong(Long::longValue).sum()));
-        return totals;
-    }
 }

@@ -22,7 +22,6 @@ public final class HunterEvaluation {
     private final HunterRadiusEstimate estimates = new HunterRadiusEstimate();
     private long lastDecision;
     private String latest = "OBSERVE: waiting for topology";
-    private List<String> latestReasons = List.of();
     private List<HunterRadiusEstimate.Estimate> radiusEstimates = List.of();
 
     public HunterEvaluation(MinecraftClient client, HunterSettings settings, Consumer<String> log, Consumer<String> announce,
@@ -39,7 +38,6 @@ public final class HunterEvaluation {
 
     public boolean due(long tick) { return tick - lastDecision >= 20; }
     public String latest() { return latest; }
-    public List<String> latestReasons() { return latestReasons; }
     public List<HunterRadiusEstimate.Estimate> radiusEstimates() { return radiusEstimates; }
 
     public void evaluate(long tick) {
@@ -84,7 +82,6 @@ public final class HunterEvaluation {
         }
         if (displayed != null) {
             latest = displayed.decision + " " + displayed.kind + " score=" + String.format(Locale.ROOT, "%.2f", displayed.score);
-            latestReasons = List.copyOf(displayed.reasons);
         }
         radiusEstimates = estimates.of(grids.get(world.dimension()).squareCounts, tuning.squareSides(), settings.integer("radius-samples"));
     }

@@ -19,11 +19,12 @@ public final class HunterFindRegearSite extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            route.regear.walkTarget = null;
+            HunterRegear regear = route.regear;
+            regear.walkTarget = null;
             BlockPos origin = route.world.feet();
             for (BlockPos point : BlockPos.iterateOutwards(origin, 16, 16, 16)) {
-                if (point.getSquaredDistance(origin) > 256 || HunterRegearSite.find(route.world, point) == null) continue;
-                route.regear.walkTarget = point.toImmutable();
+                if (point.getSquaredDistance(origin) > 256 || regear.excludedSites.contains(point) || HunterRegearSite.find(route.world, point) == null) continue;
+                regear.walkTarget = point.toImmutable();
                 return Success.INSTANCE;
             }
             return fail(FailureCode.UNREACHABLE, "no safe regear site");

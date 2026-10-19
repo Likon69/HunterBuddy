@@ -40,7 +40,6 @@ public final class HunterAnalysis implements AutoCloseable {
 
     public void clearTrace() { lastTrace.clear(); }
     public void clearWindows() { windows.clear(); queued.clear(); }
-    public int pending() { return windows.size(); }
 
     public void trace(int x, int z) {
         HunterGrid grid = regions.grid();
