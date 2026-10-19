@@ -12,10 +12,10 @@ public final class ElytraOutput {
     private final WorldReader world;
     private Lease lease;
     private BlockPos destination;
+    private BlockPos launched;
     private Mode mode = Mode.IDLE;
     private Flight flight = Flight.NONE;
     private int starting;
-    private boolean landing;
     private Saved saved;
     private boolean rockets;
     private Settings.Setting<Boolean> holdSetting;
@@ -29,28 +29,35 @@ public final class ElytraOutput {
             return null;
         }
         if (mode != Mode.IDLE) throw new IllegalStateException("elytra output still owns its lease");
-        if (!bridge.elytraAvailable() || !world.elytraEquipped()) throw new IllegalStateException("Baritone elytra flight is unavailable");
-        if (flight == Flight.NONE && (bridge.capture().inControl() || bridge.capture().pathing() || bridge.capture().calcInProgress())) {
+        if (!bridge.elytraAvailable() || !world.elytraEquipped()) return "Baritone elytra flight is unavailable";
+        boolean flying = flight != Flight.NONE && bridge.elytraActive();
+        if (!flying && (bridge.capture().inControl() || bridge.capture().pathing() || bridge.capture().calcInProgress())) {
             return "another Baritone process still owns control";
         }
+        boolean adopt = flying && redirected();
         this.lease = lease;
         this.rockets = rockets;
         saveSettings();
         mode = Mode.ACTIVE;
-        if (flight == Flight.NONE) launch(destination);
-        else this.destination = destination.toImmutable();
+        if (adopt) this.destination = destination.toImmutable();
+        else launch(destination);
         return null;
     }
 
     private void launch(BlockPos destination) {
         bridge.flyTo(destination);
         this.destination = destination.toImmutable();
+        launched = this.destination;
         flight = Flight.STARTING;
         starting = 0;
     }
 
+    private boolean redirected() {
+        return launched != null && bridge.elytraActive() && !bridge.ownsFlight(launched);
+    }
+
     private void cancelFlight() {
-        if (flight == Flight.NONE || landing) return;
+        if (flight == Flight.NONE || redirected()) return;
         bridge.forceCancel();
         bridge.clearInputs();
         flight = Flight.NONE;
@@ -88,8 +95,6 @@ public final class ElytraOutput {
     public boolean attached() { return mode != Mode.IDLE; }
     public boolean noRockets() { return owns() && (!rockets || lease == null || lease.state() != LeaseState.GRANTED); }
     public boolean borrowed() { return mode == Mode.YIELDING; }
-
-    public void holdForLanding(boolean hold) { landing = hold; }
 
     public void suspend(boolean borrowed) {
         if (mode == Mode.IDLE) return;

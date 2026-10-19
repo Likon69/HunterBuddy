@@ -90,7 +90,6 @@ public final class TreeRoot {
             landingStopReason = reason;
             landingStopDetail = detail;
             landingStopDisconnect = disconnect;
-            ctx.outputs().holdElytraForLanding(true);
             hooks.haltAll(ctx, ExitReason.ABORTED);
             recovery.halt(ctx, ExitReason.ABORTED);
             ctx.leases().releaseAll();
@@ -113,7 +112,6 @@ public final class TreeRoot {
 
     private void stopNow(ExitReason reason, String detail, boolean disconnect) {
         if (state == RootState.STOPPED && reason != ExitReason.FAULT) return;
-        ctx.outputs().holdElytraForLanding(false);
         boolean finalDisconnect = reason != ExitReason.DEAD && reason != ExitReason.DISCONNECTED
             && (disconnect || landingStopDisconnect || stopReport != null && stopReport.disconnect());
         state = RootState.STOPPED;
