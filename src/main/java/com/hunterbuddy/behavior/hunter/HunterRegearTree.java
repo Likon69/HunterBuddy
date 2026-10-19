@@ -39,6 +39,9 @@ public final class HunterRegearTree {
                 collectObsidian(route, regear.service), finishUnlessConversionDue(route)))),
             guard("shulker-stored", regear::shulkerStored, step(route, "BREAK", new Sequence("close-and-break-service-chest",
                 ContainerTree.close(route.outputs), HunterConsumedChestTree.breakChest(route, regear.service)))),
+            new Guard(new Condition("away-from-site", sensors -> !sensors.gliding() && regear.awayFromContainer()), step(route, "WALK_TO_SITE",
+                new Deferred("walk-to-container", () -> GroundTravel.build(regear.service.pos, 2, route.baritone, route.outputs))))
+                .stayWhile(new Condition("until-container-reached", sensors -> true)),
             guard("shulker-recovered", regear::shulkerRecovered, step(route, "STORE", new Sequence("open-chest-and-store-shulker",
                 openServiceChest(route), storeShulker(route)))),
             guard("supplies-taken", regear::suppliesTaken, step(route, "RECOVER", new Sequence("close-and-recover-shulker",
@@ -65,7 +68,8 @@ public final class HunterRegearTree {
     }
 
     static Node openShulker(HunterRoute route) {
-        return new Timeout(240, ContainerTree.open(route.regear.shulker, route.world, route.outputs, route.journal));
+        return new Timeout(240, new Sequence("confirm-and-open-shulker", new HunterConfirmShulkerPlacement(route),
+            ContainerTree.open(route.regear.shulker, route.world, route.outputs, route.journal)));
     }
 
     static Node recoverShulker(HunterRoute route) {

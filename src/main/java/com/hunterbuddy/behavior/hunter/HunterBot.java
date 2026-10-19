@@ -16,9 +16,9 @@ import com.hunterbuddy.behavior.nodes.Condition;
 import com.hunterbuddy.behavior.nodes.Guard;
 import com.hunterbuddy.behavior.nodes.Timeout;
 import com.hunterbuddy.behavior.routine.DeathPolicy;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.utils.player.ChatUtils;
 
@@ -67,7 +67,7 @@ public class HunterBot implements Bot {
     @Override
     public BotConfig config() {
         return new BotConfig(DeathPolicy.STOP, false,
-            new ProgressPolicy(Set.of(EvidenceKind.MILESTONE), Long.MAX_VALUE), 1200);
+            new ProgressPolicy(EnumSet.allOf(EvidenceKind.class), Long.MAX_VALUE), 1200);
     }
 
     @Override

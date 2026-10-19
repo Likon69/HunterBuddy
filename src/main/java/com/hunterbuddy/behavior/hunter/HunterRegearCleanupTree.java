@@ -1,7 +1,6 @@
 package com.hunterbuddy.behavior.hunter;
 
 import com.hunterbuddy.behavior.core.Node;
-import com.hunterbuddy.behavior.mc.TemporaryEquipment;
 import com.hunterbuddy.behavior.nodes.Condition;
 import com.hunterbuddy.behavior.nodes.Deferred;
 import com.hunterbuddy.behavior.nodes.RecordFailure;
@@ -33,9 +32,8 @@ public final class HunterRegearCleanupTree {
     }
 
     private static Node recoverShulker(HunterRoute route) {
-        TemporaryEquipment equipment = route.regear.shulker;
-        if (equipment == null || !equipment.tracked()) return new Succeed();
-        return HunterRecoverShulkerTree.build(route);
+        if (!route.regear.shulkerStanding()) return new Succeed();
+        return new Sequence("confirm-and-recover-shulker", new Timeout(240, new HunterConfirmShulkerPlacement(route)), HunterRecoverShulkerTree.build(route));
     }
 
     private static Node attempt(HunterRoute route, String stage, Node child) {

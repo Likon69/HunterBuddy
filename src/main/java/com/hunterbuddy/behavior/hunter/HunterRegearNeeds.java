@@ -59,11 +59,15 @@ public final class HunterRegearNeeds {
         return (int) IntStream.range(0, 36).filter(slot -> layout.stack(slot).isEmpty()).count();
     }
 
+    static int reservedSlots(int obsidian) {
+        return 2 + (obsidian == 0 ? 1 : 0);
+    }
+
     static List<HunterSupplyTake> plan(List<HunterSupplyNeed> needs, List<ItemStack> contents, int freeSlots, int obsidian) {
         List<HunterSupplyTake> takes = new ArrayList<>();
         List<ItemStack> stock = contents.stream().map(ItemStack::copy).toList();
         Map<HunterSupplyKind, Integer> taken = new EnumMap<>(HunterSupplyKind.class);
-        int free = Math.max(0, freeSlots - 2 - (obsidian == 0 ? 1 : 0));
+        int free = Math.max(0, freeSlots - reservedSlots(obsidian));
         for (int pass = 0; pass < 2; pass++) {
             for (HunterSupplyNeed need : needs) {
                 int remaining = Math.max(0, (pass == 0 ? need.shortfall() : need.missing()) - taken.getOrDefault(need.kind(), 0));

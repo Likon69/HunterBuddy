@@ -13,7 +13,7 @@ public final class HunterOwnBlocks {
         if (current == route.dimension() && route.regear.inCurrentDimension()) {
             HunterRegear regear = route.regear;
             if (regear.service.placed && near(signal, regear.service.pos) || regear.spare.placed && near(signal, regear.spare.pos)) return true;
-            if (regear.shulker != null && regear.shulker.tracked() && near(signal, regear.shulker.pos())) return true;
+            if (regear.shulkerStanding() && near(signal, regear.shulker.pos())) return true;
         }
         if (nearFrame(signal, route.check, current) || nearFrame(signal, route.skip, current)) return true;
         return passages.near(current, signal, route.runtime.regions().memory().server(route.runtime.world().server()), route.crossings);

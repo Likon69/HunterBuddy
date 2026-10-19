@@ -42,8 +42,10 @@ public final class HunterChooseSupplyShulker extends Action {
                     route.runtime.log("REGEAR_OBSIDIAN_UNAVAILABLE");
                     regear.save(ctx, "no-obsidian-supply");
                 } else {
-                    regear.shortage = "no supply shulker";
-                    regear.save(ctx, "no-supply-shulker");
+                    boolean shulkerPresent = contents.stream().anyMatch(ShulkerSignature::isShulker);
+                    regear.shortage = shulkerPresent ? "supplies missing: " + String.join(", ", unmet.stream()
+                        .filter(need -> need.kind() != HunterSupplyKind.OBSIDIAN).map(need -> need.kind().label).toList()) : "no supply shulker";
+                    regear.save(ctx, shulkerPresent ? "supplies-missing" : "no-supply-shulker");
                 }
                 return Success.INSTANCE;
             }

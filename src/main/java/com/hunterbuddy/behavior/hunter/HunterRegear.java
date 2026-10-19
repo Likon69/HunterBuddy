@@ -62,13 +62,18 @@ public final class HunterRegear {
     boolean serviceChestOpen() { return service.pos != null && route.outputs.inventory().at(service.pos); }
     boolean shulkerOpen() { return shulker != null && route.outputs.inventory().at(shulker.pos()); }
     boolean onSafeFloor() { return HunterRegearSite.find(route.world) != null; }
-    boolean cleanupNeeded() { return incomplete() || shulker != null && shulker.tracked(); }
+    boolean cleanupNeeded() { return incomplete() || shulkerStanding(); }
     BlockPos site() { return service.pos == null ? shulkerPos : service.pos; }
     boolean inCurrentDimension() { return dimension != null && dimension.equals(route.world.identity().dimensionKey()); }
 
-    boolean shulkerPlaced() {
-        return shulker != null && shulker.tracked() && route.world.loaded(shulker.pos())
-            && shulker.signature().matchesBlock(route.world.state(shulker.pos()));
+    boolean shulkerStanding() {
+        return shulker != null && (shulker.tracked() || shulker.placementRequested() && shulkerBlockPresent());
+    }
+
+    boolean shulkerPlaced() { return shulkerStanding() && shulkerBlockPresent(); }
+
+    boolean shulkerBlockPresent() {
+        return route.world.loaded(shulker.pos()) && shulker.signature().matchesBlock(route.world.state(shulker.pos()));
     }
 
     boolean shulkerInInventory() {
@@ -88,8 +93,13 @@ public final class HunterRegear {
         if (service.placed || service.present(route.world)) return null;
         if (!spareChestAvailable()) return "no spare ender chest";
         if (!breakPickaxeAvailable()) return "no pickaxe without silk touch";
-        if (route.noFreeInventorySlot()) return "no free inventory slot";
+        if (route.world.client().player.isGliding() && route.noChestplate()) return "no chestplate";
+        if (needs.freeSlots() < HunterRegearNeeds.reservedSlots(route.world.count(Items.OBSIDIAN))) return "no free inventory slot";
         return null;
+    }
+
+    boolean awayFromContainer() {
+        return service.pos != null && service.pos.getSquaredDistance(route.world.feet()) > 16;
     }
 
     boolean near(BlockPos pos) {
