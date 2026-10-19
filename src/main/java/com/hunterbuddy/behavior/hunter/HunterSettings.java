@@ -101,7 +101,6 @@ public final class HunterSettings {
         integer(group, "lost-seconds", 10, 1, 120, "M: seconds without any old chunk in view before returning to the last known trail point.");
         integer(group, "acquire-seconds", 60, 5, 600, "M: timeout for acquiring a private old trail or a saved frontier.");
         integer(group, "transition-seconds", 180, 10, 3600, "M: maximum time for a branch transfer, continuation search or recovery.");
-        integer(group, "mission-minutes", 180, 1, 1440, "Maximum native flight command duration.");
         integer(group, "branch-attempts", 3, 1, 10, "M: maximum visits to an inaccessible frontier before deferring it.");
         integer(group, "memory-delay-ms", 100, 0, 30000, "M: maximum arrival delay for a memory timing estimate.");
         integer(group, "generation-delay-ms", 750, 1, 60000, "M: minimum arrival delay for a generation timing estimate.");

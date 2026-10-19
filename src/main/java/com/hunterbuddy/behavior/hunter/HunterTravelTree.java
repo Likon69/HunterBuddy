@@ -18,8 +18,9 @@ public final class HunterTravelTree {
     public static Node build(HunterRoute route, Supplier<BlockPos> target) {
         return new Timeout(Integer.MAX_VALUE, new Deferred("hunter-select-flight-backend", () -> {
             FlightPlan plan = new FlightPlan(target, route.world::feet, false, route.world, route.baritone, route.outputs);
+            plan.oneWay = true;
             return new Timeout(Integer.MAX_VALUE, nativeMode(route)
-                ? new HunterNativeTravel(plan, route.settings, () -> plan.destination, route.runtime::log, route.flightDistance)
+                ? HunterNativeTravelTree.build(plan, route.settings, () -> plan.destination, route.runtime::log, route.flightDistance)
                 : FlyToTree.build(plan));
         }));
     }

@@ -28,8 +28,10 @@ public final class HunterTrailFlightTree {
             new Deferred(nativeMode ? "native-trail-flight" : "classic-trail-flight", () -> {
                 FlightPlan plan = new FlightPlan(() -> route.target == null ? route.world.feet() : route.target,
                     route.world::feet, false, route.world, route.baritone, route.outputs);
+                plan.oneWay = true;
+                route.flightPlan = plan;
                 plan.cruiseThrough = true;
-                Node flight = nativeMode ? new HunterNativeTravel(plan, route.settings, () -> route.projectedTarget(plan), route.runtime::log, route.flightDistance)
+                Node flight = nativeMode ? HunterNativeTravelTree.build(plan, route.settings, () -> route.projectedTarget(plan), route.runtime::log, route.flightDistance)
                     : FlyToTree.build(plan);
                 return new Timeout(Integer.MAX_VALUE, new Parallel("follow-flight", ParallelPolicy.MAIN, RestartPolicy.restart(Integer.MAX_VALUE),
                     flight,

@@ -7,6 +7,7 @@ import com.hunterbuddy.behavior.mc.BaritoneBridge;
 import com.hunterbuddy.behavior.mc.FlightPlan;
 import com.hunterbuddy.behavior.mc.WorldReader;
 import com.hunterbuddy.behavior.resource.Outputs;
+import com.hunterbuddy.util.Rockets;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -53,6 +54,7 @@ public final class HunterRoute {
     long noOldSince = -1;
     String result = "no private old trail available";
     String flightFailure;
+    FlightPlan flightPlan;
     long consideredAt = -20;
     double transitBestDistance;
     private long routeTick;
@@ -81,7 +83,11 @@ public final class HunterRoute {
     boolean memoryLoaded() { return runtime.regions().memory() != null; }
     boolean nativeMode() { return HunterTravelTree.nativeMode(this); }
     boolean classicMode() { return !nativeMode(); }
-    boolean flightReserveReached() { return flightFailure != null && flightFailure.startsWith("BUDGET"); }
+    boolean flightReserveReached() {
+        return flightPlan != null && flightPlan.budget != null
+            && (flightPlan.world.countMatching(Rockets::isPlain) < flightPlan.budget.tripRockets(1, 0, false)
+                || flightPlan.totalDurability() <= flightPlan.returnWear() + 16);
+    }
     boolean publicLegRefused() { return legRefused; }
     boolean trailMemoryMissing() { return runtime.regions().grid() == null && (following() || searching()); }
     boolean traceLost() {
@@ -118,7 +124,7 @@ public final class HunterRoute {
         acquired = false;
         frontierExhausted = false;
         dimension = nextDimension;
-        runtime.log("ROUTE_DIMENSION_SWITCH from=" + previous + " to=" + dimension);
+        if (previous != null && previous != dimension) runtime.log("ROUTE_DIMENSION_SWITCH from=" + previous + " to=" + dimension);
     }
 
     void clearBranch() {
