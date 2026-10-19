@@ -68,6 +68,9 @@ public final class HunterSettings {
         integer(group, "found-base-support", 1, 1, 256, "M: storage or construction evidence required alongside life or decoration.");
         integer(group, "found-construction-chunks", 4, 1, 64, "M: chunks with player blocks outside the followed trail band required as construction evidence.");
         integer(group, "found-retreat", 256, 128, 2048, "M: distance in blocks from a found site for retreating toward the arrival side before stopping.");
+        decimal(group, "stop-width-factor", 2.0, 1, 8, "M: width relative to the segment median required for a stop point.");
+        integer(group, "stop-max-length", 12, 1, 128, "M: maximum widened run length in chunks for a stop point.");
+        integer(group, "stop-approach", 16, 1, 64, "M: distance in chunks at which an uninspected stop point is approached.");
         squareSides = group.add(new StringSetting.Builder().name("hunter-portal-sides")
             .description("Candidate historical portal square sides, comma separated values from 3 to 31, odd or even; an even side can also come from an odd square whose fringe is still old, which biases the radius estimate; M1 is measured per dimension.")
             .defaultValue("13,15,17").build());
@@ -208,7 +211,8 @@ public final class HunterSettings {
             integer("known-perimeter"), decimal("dense-old-ratio"), decimal("virgin-priority"),
             decimal("highway-tolerance"), decimal("highway-follow-ratio"), decimal("departure-priority"),
             integer("no-trace-weight"), passage[0], passage[1], decimal("passage-reloaded"), decimal("passage-virgin"),
-            integer("passage-min-cells"), integer("passage-slack"), integer("passage-weight"));
+            integer("passage-min-cells"), integer("passage-slack"), integer("passage-weight"),
+            decimal("stop-width-factor"), integer("stop-max-length"));
     }
 
     public HunterSignalPolicy signalPolicy() {

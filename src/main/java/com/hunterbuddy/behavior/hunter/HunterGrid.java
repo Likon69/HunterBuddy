@@ -111,11 +111,13 @@ public final class HunterGrid {
     }
 
     public void putNode(HunterNode node) {
+        HunterNode previous = nodes.get(node.id);
+        node.inspected |= previous != null && previous.inspected;
         nodes.put(node.id, node);
         region(node.chunkX, node.chunkZ).nodes.add(node.id);
         nodeIndex.put(node.id, node.chunkX, node.chunkZ, node.chunkX, node.chunkZ, node);
         changedNodes.add(node.id);
-        if (node.kind == HunterNode.Kind.SQUARE || node.kind == HunterNode.Kind.END) waypointChanges.add(node.id);
+        if (node.kind == HunterNode.Kind.SQUARE || node.kind == HunterNode.Kind.END || node.kind == HunterNode.Kind.STOP) waypointChanges.add(node.id);
         touch(node.chunkX, node.chunkZ);
     }
 
@@ -127,7 +129,7 @@ public final class HunterGrid {
         if (region != null) region.nodes.remove(id);
         changedNodes.remove(id);
         waypointChanges.remove(id);
-        if (invalid && (node.kind == HunterNode.Kind.SQUARE || node.kind == HunterNode.Kind.END)) waypointRemoved.add(id);
+        if (invalid && (node.kind == HunterNode.Kind.SQUARE || node.kind == HunterNode.Kind.END || node.kind == HunterNode.Kind.STOP)) waypointRemoved.add(id);
         if (invalid) touch(node.chunkX, node.chunkZ);
     }
 

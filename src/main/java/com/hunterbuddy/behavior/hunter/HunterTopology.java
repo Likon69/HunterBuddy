@@ -95,6 +95,7 @@ public final class HunterTopology {
             }
         }
         new HunterHubDetector().detect(nodes, segments, tuning, now);
+        nodes.addAll(new HunterStopDetector().detect(dimension, segments, cells, tuning, now));
         return new HunterTopologyResult(dimension, x, z, tuning.radius(), List.copyOf(segments), List.copyOf(nodes), Map.copyOf(widths));
     }
 

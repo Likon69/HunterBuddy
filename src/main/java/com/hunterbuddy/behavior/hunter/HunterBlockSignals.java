@@ -55,6 +55,10 @@ public final class HunterBlockSignals {
             int bottom = chunk.bottomY() + index * 16;
             for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
                 HunterSignal.Kind kind = overworldKind(section.getBlockState(x, y, z), era, chests);
+                if (kind == HunterSignal.Kind.OVERWORLD_FIRE) {
+                    BlockState base = state(chunk, x, bottom + y - 1, z);
+                    if (base.isOf(Blocks.NETHERRACK) || base.isOf(Blocks.MAGMA_BLOCK)) continue;
+                }
                 if (kind != null) blocks.add(kind, chunk.x() * 16 + x, bottom + y, chunk.z() * 16 + z);
             }
         }
@@ -62,6 +66,7 @@ public final class HunterBlockSignals {
     }
 
     private HunterSignal.Kind overworldKind(BlockState state, ChunkEra era, boolean chests) {
+        if (state.isOf(Blocks.FIRE)) return HunterSignal.Kind.OVERWORLD_FIRE;
         if (state.getBlock() instanceof ShulkerBoxBlock) return HunterSignal.Kind.SHULKER;
         if (state.isOf(Blocks.ENDER_CHEST) || chests && chest(state)) return HunterSignal.Kind.CHEST;
         if (era == ChunkEra.OLD_112 && state.getBlock() instanceof BedBlock) return HunterSignal.Kind.BED;

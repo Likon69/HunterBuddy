@@ -49,6 +49,7 @@ public final class HunterRoute {
     HunterCheckContext check;
     HunterRouteEnd end;
     HunterFoundSite found;
+    HunterNode stopPoint;
     HunterSegment segment;
     HunterFrontier next;
     HunterFrontier frontier;
@@ -129,6 +130,15 @@ public final class HunterRoute {
     boolean inGap() { return gapOrigin != null; }
     boolean branchOnHighway() { return following() && segment != null && highways.follows(dimension, segment, tuning()); }
     boolean following() { return lastKnown != null && !inGap() && !searching() && !recovering() && !frontierChosen(); }
+    boolean stopPointDue() {
+        if (!following()) return false;
+        HunterGrid grid = runtime.regions().grid();
+        if (grid == null) return false;
+        stopPoint = grid.nodes.values().stream().filter(node -> node.kind == HunterNode.Kind.STOP && !node.inspected && node.dimension == dimension)
+            .filter(node -> distance(HunterCell.key(node.chunkX, node.chunkZ)) < settings.integer("stop-approach"))
+            .min(Comparator.comparingDouble(node -> distance(HunterCell.key(node.chunkX, node.chunkZ)))).orElse(null);
+        return stopPoint != null;
+    }
     boolean frontiersExhausted() { return noCurrentBranch() && frontierExhausted; }
     boolean noBranch() { return true; }
     private boolean noCurrentBranch() { return lastKnown == null && !inGap() && !searching() && !recovering() && !frontierChosen(); }
@@ -208,6 +218,7 @@ public final class HunterRoute {
     }
 
     void clearBranch() {
+        stopPoint = null;
         segment = null;
         lastKnown = null;
         gapOrigin = null;
@@ -340,13 +351,30 @@ public final class HunterRoute {
 
     BlockPos projectedTarget(FlightPlan plan) {
         double ahead = settings.decimal("native-path-distance");
-        double direction = following() || inGap() && !searching() && !recovering() ? heading
+        double direction = stopPoint == null && (following() || inGap() && !searching() && !recovering()) ? heading
             : Math.atan2(plan.destination.getZ() - world.client().player.getZ(), plan.destination.getX() - world.client().player.getX());
         return new BlockPos((int) Math.floor(world.client().player.getX() + Math.cos(direction) * ahead),
             Math.clamp(world.feet().getY(), 16, 120), (int) Math.floor(world.client().player.getZ() + Math.sin(direction) * ahead));
     }
 
     String failure(TickContext ctx) { return ctx.bb().get(ctx.owner(), FAILURE).orElse("UNKNOWN: no recorded failure"); }
+
+    void markStopInspected(TickContext ctx, boolean completed) {
+        HunterNode point = stopPoint;
+        if (point == null) return;
+        point.inspected = true;
+        stopPoint = null;
+        HunterGrid grid = runtime.regions().grid();
+        if (grid == null) throw new IllegalStateException("stop point memory unavailable");
+        HunterNode current = grid.nodes.get(point.id);
+        if (current != null) current.inspected = true;
+        grid.touch(point.chunkX, point.chunkZ);
+        runtime.regions().save(point.dimension, HunterRegion.key(point.chunkX, point.chunkZ)).exceptionally(ex -> {
+            runtime.log("STOP_INSPECTION_SAVE_FAILED node=" + point.id + " reason=" + ex.getMessage());
+            return null;
+        });
+        if (completed) ctx.progress("hunter stop inspected=" + point.id);
+    }
 
     void noteFailure(TickContext ctx, String label) {
         String failure = failure(ctx);

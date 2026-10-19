@@ -31,6 +31,9 @@ public final class HunterRouteTree {
             guard("searching", route::searching, fallback("SEARCH", new Timeout(transition, new HunterSearchContinuation(route)), new HunterEndBranchAfterStage(route, "SEARCH"))),
             guard("in-gap", route::inGap, fallback("GAP", new Timeout(transition, new HunterCrossGap(route)), new HunterEndBranchAfterStage(route, "GAP"))),
             guard("branch-on-highway", route::branchOnHighway, fallback("ROUTE", new HunterDropHighwayBranch(route), new HunterNoteRouteFailure(route, "ROUTE"))),
+            new Guard(new Condition("stop-point-due", sensors -> route.stopPointDue()), fallback("INSPECT",
+                new Timeout(transition, new HunterInspectStopPoint(route)), new HunterNoteStopFailure(route)))
+                .stayWhile(new Condition("until-inspection-finished", sensors -> true)),
             guard("following", route::following, fallback("FOLLOW", new Timeout(Integer.MAX_VALUE, new HunterFollowTrail(route)), new HunterEndBranchAfterStage(route, "FOLLOW"))),
             guard("frontiers-exhausted", route::frontiersExhausted, fallback("ROUTE", new HunterNoteNothingLeft(route), new HunterNoteRouteFailure(route, "ROUTE"))),
             guard("no-branch", route::noBranch, fallback("SELECT", new Timeout(route.settings.integer("acquire-seconds") * 20,

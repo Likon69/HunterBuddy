@@ -44,7 +44,7 @@ public final class HunterDisplay {
     public void syncWaypoints() {
         if (settings.waypoints()) {
             if (!waypointEnabled) regions.memory().server(world.server()).values().forEach(grid -> grid.nodes.values().stream()
-                .filter(node -> node.kind == HunterNode.Kind.SQUARE || node.kind == HunterNode.Kind.END)
+                .filter(node -> node.kind == HunterNode.Kind.SQUARE || node.kind == HunterNode.Kind.END || node.kind == HunterNode.Kind.STOP)
                 .forEach(node -> grid.waypointChanges.add(node.id)));
             waypoints.sync(world.dimension(), regions.grid());
         } else regions.memory().server(world.server()).values().forEach(grid -> { grid.waypointChanges.clear(); grid.waypointRemoved.clear(); });
