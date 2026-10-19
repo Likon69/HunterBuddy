@@ -6,18 +6,19 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 
 public final class HunterFoundDetector {
     private final HunterHighways highways = new HunterHighways();
 
     public HunterFoundSite detect(HunterDimension dimension, HunterGrid grid, double x, double z, long now,
-                                  HunterSegment trail, HunterSettings settings) {
+                                  HunterSegment trail, HunterSettings settings, Predicate<HunterSignal> ignored) {
         HunterTuning tuning = settings.tuning();
         List<HunterSignal> selected = new ArrayList<>();
         List<HunterSignal> construction = new ArrayList<>();
         Set<Long> chunks = new HashSet<>();
         for (HunterSignal signal : grid.signals(x, z, settings.integer("found-radius"), now, settings.signalPolicy())) {
-            if (highways.distance(dimension, signal.x(), signal.z()) <= tuning.highwayTolerance() || nearHub(grid, signal, tuning)) continue;
+            if (ignored.test(signal) || highways.distance(dimension, signal.x(), signal.z()) <= tuning.highwayTolerance() || nearHub(grid, signal, tuning)) continue;
             switch (signal.kind()) {
                 case SHULKER, CHEST, CONTAINER_OPEN, BED, TAMED, FRAME, ARMOR_STAND, SIGN, ROOF_BLOCK, ROOF_HOLE -> selected.add(signal);
                 case PLAYER_BLOCK -> {

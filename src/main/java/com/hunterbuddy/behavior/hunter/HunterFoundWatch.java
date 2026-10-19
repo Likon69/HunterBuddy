@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 public final class HunterFoundWatch {
@@ -16,9 +17,11 @@ public final class HunterFoundWatch {
     private final Consumer<String> announce;
     private final Consumer<HunterFoundSite> pin;
     private final HunterFoundDetector detector = new HunterFoundDetector();
+    private final HunterOwnPassages passages = new HunterOwnPassages();
     private final List<HunterFoundSite> reported = new ArrayList<>();
     private Supplier<HunterSegment> trail = () -> null;
     private BooleanSupplier ready = () -> true;
+    private Predicate<HunterSignal> ignored = signal -> false;
     private String server = "";
     private CompletableFuture<HunterPilotState> loading;
     private CompletableFuture<Void> saving;
@@ -40,6 +43,7 @@ public final class HunterFoundWatch {
     }
 
     public void follow(Supplier<HunterSegment> value, BooleanSupplier restored) { trail = value; ready = restored; }
+    public void ignore(Predicate<HunterSignal> value) { ignored = value; }
     public HunterFoundSite latest() { return latest; }
     public List<HunterFoundSite> reported() { return List.copyOf(reported); }
 
@@ -76,7 +80,8 @@ public final class HunterFoundWatch {
         HunterGrid grid = regions.grid();
         if (grid == null) return;
         HunterSegment segment = trail.get();
-        HunterFoundSite found = detector.detect(world.dimension(), grid, x, z, System.currentTimeMillis(), segment, settings);
+        HunterFoundSite found = detector.detect(world.dimension(), grid, x, z, System.currentTimeMillis(), segment, settings,
+            signal -> ignored.test(signal) || passages.near(world.dimension(), signal, regions.memory().server(world.server()), restored.crossings()));
         if (found == null || known(found)) return;
         String message = "FOUND kind=" + found.kind() + " dim=" + found.dimension() + " center=" + found.center()
             + " evidence=" + found.evidenceText() + " branch=" + (segment == null ? "none" : segment.id());

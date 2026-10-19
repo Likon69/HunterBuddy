@@ -33,8 +33,8 @@ public final class HunterEndCrossing extends Action {
                 if (!check.finished() && !check.failed()) check.abort("crossing interrupted: " + route.failure(ctx), HunterCheckRecord.Result.ABORTED);
                 if (saving == null) saving = route.skipMemory.mark(check.skipNode,
                     check.skipNode.skip == HunterNode.Skip.EXPLORED ? HunterNode.Skip.EXPLORED : HunterNode.Skip.FAILED);
-                if (saving == null || !saving.isDone()) return new Running("saving abandoned portal skip");
-                saving.join();
+                if (saving != null && !saving.isDone()) return new Running("saving abandoned portal skip");
+                if (saving != null) saving.join();
                 route.runtime.log("PORTAL_ABORT_PERSIST check=" + check.id + " reason=" + check.detail + " flags=" + check.flags);
                 check.saveInterrupted(ExitReason.ABORTED);
             }

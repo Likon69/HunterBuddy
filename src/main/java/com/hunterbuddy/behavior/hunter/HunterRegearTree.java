@@ -29,11 +29,14 @@ public final class HunterRegearTree {
         HunterRegear regear = route.regear;
         regear.begin();
         Node decision = new ReactiveSelector("regear",
+            new Guard(new Condition("away-from-regear-site", sensors -> regear.awayFromSite()), step(route, "RETURN_SITE",
+                new Deferred("return-to-regear-site", () -> HunterTravelTree.build(route, regear::site))))
+                .stayWhile(new Condition("until-regear-site-reached", sensors -> true)),
             guard("regear-impossible", regear::impossible, step(route, "EXHAUSTED", new HunterMarkResourcesExhausted(route, regear::impossibleReason))),
-            guard("regear-done", regear::done, new Succeed()),
+            guard("regear-done", regear::done, step(route, "DONE", new Succeed())),
             guard("spare-conversion-due", regear::spareConversionDue, step(route, "SPARE", convertOneSpareChest(route))),
             guard("service-chest-broken", regear::serviceChestBroken, step(route, "COLLECT", new Sequence("collect-service-obsidian",
-                HunterConsumedChestTree.pickUp(route, regear.service), finishUnlessConversionDue(route)))),
+                collectObsidian(route, regear.service), finishUnlessConversionDue(route)))),
             guard("shulker-stored", regear::shulkerStored, step(route, "BREAK", new Sequence("close-and-break-service-chest",
                 ContainerTree.close(route.outputs), HunterConsumedChestTree.breakChest(route, regear.service)))),
             guard("shulker-recovered", regear::shulkerRecovered, step(route, "STORE", new Sequence("open-chest-and-store-shulker",
@@ -66,7 +69,7 @@ public final class HunterRegearTree {
     }
 
     static Node recoverShulker(HunterRoute route) {
-        return new Timeout(900, EquipmentTree.recover(route.regear.shulker, route.world, route.baritone, route.outputs, route.journal));
+        return HunterRecoverShulkerTree.build(route);
     }
 
     static Node openServiceChest(HunterRoute route) {
@@ -94,14 +97,19 @@ public final class HunterRegearTree {
     private static Node convertOneSpareChest(HunterRoute route) {
         HunterRegearChest spare = route.regear.spare;
         return new Sequence("convert-one-spare-chest", new HunterBeginSpareConversion(route),
-            HunterConsumedChestTree.place(route, spare), HunterConsumedChestTree.breakChest(route, spare),
-            HunterConsumedChestTree.pickUp(route, spare), new HunterEndSpareConversion(route));
+            new Selector("reuse-spare-chest", new Condition("spare-already-placed", sensors -> spare.placed), HunterConsumedChestTree.place(route, spare)).propagateFailures(),
+            HunterConsumedChestTree.breakChest(route, spare), collectObsidian(route, spare), new HunterEndSpareConversion(route));
+    }
+
+    static Node collectObsidian(HunterRoute route, HunterRegearChest chest) {
+        return HunterRouteTree.fallback("REGEAR_OBSIDIAN", HunterConsumedChestTree.pickUp(route, chest), new HunterNoteObsidianMissed(route, chest));
     }
 
     private static Node finishUnlessConversionDue(HunterRoute route) {
         return new Selector("finish-unless-conversion-due",
             new Sequence("finish-with-shortage", new Condition("regear-shortage", sensors -> route.regear.hasShortage()),
                 new HunterMarkResourcesExhausted(route, () -> route.regear.shortage)),
+            new Condition("regear-already-finished", sensors -> route.regear.done()),
             new Condition("spare-conversion-due", sensors -> route.regear.spareConversionDue()), new HunterMarkRegearDone(route)).propagateFailures();
     }
 

@@ -26,12 +26,14 @@ public final class HunterRegear {
     String impossible;
     String shortage;
     String failure;
+    private String dimension;
     int failures;
     boolean started;
     boolean done;
     boolean suppliesTaken;
     boolean stored;
     boolean toolHeld;
+    boolean obsidianExhausted;
 
     HunterRegear(HunterRoute route) {
         this.route = route;
@@ -45,13 +47,13 @@ public final class HunterRegear {
 
     boolean wanted() { return route.regearRequested || needs.triggered(); }
     boolean incomplete() { return started && !done && service.pos != null; }
-    boolean needed() { return wanted() || incomplete(); }
+    boolean needed() { return wanted() || cleanupNeeded(); }
     boolean finished() { return done || failure != null; }
     boolean done() { return done; }
     boolean spareChestAvailable() { return needs.enderChests() > needs.enderChestFloor(); }
     boolean impossible() { return impossibleReason() != null; }
     boolean suppliesTaken() { return suppliesTaken || hasShortage() && shulker != null; }
-    boolean noSupplyShulker() { return hasShortage() && shulker == null; }
+    boolean noSupplyShulker() { return shulker == null && (hasShortage() || stored); }
     boolean hasShortage() { return shortage != null; }
     boolean shulkerStored() { return stored || noSupplyShulker(); }
     boolean shulkerRecovered() { return shulker != null && shulker.pickedUpConfirmed(); }
@@ -60,6 +62,9 @@ public final class HunterRegear {
     boolean serviceChestOpen() { return service.pos != null && route.outputs.inventory().at(service.pos); }
     boolean shulkerOpen() { return shulker != null && route.outputs.inventory().at(shulker.pos()); }
     boolean onSafeFloor() { return HunterRegearSite.find(route.world) != null; }
+    boolean cleanupNeeded() { return incomplete() || shulker != null && shulker.tracked(); }
+    BlockPos site() { return service.pos == null ? shulkerPos : service.pos; }
+    boolean inCurrentDimension() { return dimension != null && dimension.equals(route.world.identity().dimensionKey()); }
 
     boolean shulkerPlaced() {
         return shulker != null && shulker.tracked() && route.world.loaded(shulker.pos())
@@ -93,6 +98,7 @@ public final class HunterRegear {
 
     void begin() {
         if (done) clearProgress();
+        dimension = route.world.identity().dimensionKey();
         done = false;
         failure = null;
         impossible = null;
@@ -103,10 +109,11 @@ public final class HunterRegear {
         done = true;
         failures = 0;
         route.regearRequested = false;
+        obsidianExhausted = route.world.count(Items.OBSIDIAN) < needs.obsidianTarget();
         if (route.crossingRefused) {
             String refusal = HunterPortalMaterials.refusal(route);
-            if (refusal == null) route.crossingRefused = false;
-            else route.end = new HunterRouteEnd(HunterRouteEnd.Kind.NO_RESOURCES, "regear could not supply portal materials: " + refusal);
+            route.crossingRefused = refusal != null;
+            route.crossingRefusal = refusal;
         }
         route.runtime.log("REGEAR_DONE obsidian=" + route.world.count(Items.OBSIDIAN) + " enderChests=" + needs.enderChests());
         save(ctx, "done");
@@ -126,6 +133,17 @@ public final class HunterRegear {
         route.regearRequested = true;
         route.runtime.log("REGEAR_REQUESTED reason=" + reason);
         save(ctx, "requested");
+    }
+
+    void refreshSupplies(TickContext ctx) {
+        if (obsidianExhausted && route.world.count(Items.OBSIDIAN) >= needs.obsidianTarget()) {
+            obsidianExhausted = false;
+            save(ctx, "obsidian-restored");
+        }
+        if (route.crossingRefused && HunterPortalMaterials.refusal(route) == null) {
+            route.crossingRefused = false;
+            route.crossingRefusal = null;
+        }
     }
 
     void holdTool(BlockPos pos, int slot) {
@@ -175,7 +193,8 @@ public final class HunterRegear {
         if (saved.isEmpty()) return;
         try {
             JsonObject state = JsonParser.parseString(saved).getAsJsonObject();
-            if (!state.get("dimension").getAsString().equals(route.world.identity().dimensionKey())) {
+            dimension = state.get("dimension").getAsString();
+            if (!inCurrentDimension()) {
                 route.runtime.log("REGEAR_STATE_DROPPED reason=dimension changed");
                 reset();
                 return;
@@ -186,6 +205,7 @@ public final class HunterRegear {
             failures = state.get("failures").getAsInt();
             suppliesTaken = state.get("suppliesTaken").getAsBoolean();
             stored = state.get("stored").getAsBoolean();
+            obsidianExhausted = state.has("obsidianExhausted") && state.get("obsidianExhausted").getAsBoolean();
             shortage = state.has("shortage") ? state.get("shortage").getAsString() : null;
             shulkerPos = state.has("shulkerPos") ? HunterRegearChest.position(state.getAsJsonObject("shulkerPos")) : null;
             service.read(state.getAsJsonObject("service"));
@@ -195,11 +215,6 @@ public final class HunterRegear {
                 shulker.restore(ctx);
                 shulker.signature();
             }
-            if (awayFromSite()) {
-                route.runtime.log("REGEAR_STATE_DROPPED reason=bot away from the regear site");
-                clearProgress();
-                return;
-            }
             route.runtime.log("REGEAR_STATE_RESTORED started=" + started + " done=" + done + " failures=" + failures
                 + " service=" + (service.pos == null ? "none" : service.pos.toShortString()) + " shulker=" + (shulker != null));
         } catch (RuntimeException ex) {
@@ -208,7 +223,8 @@ public final class HunterRegear {
         }
     }
 
-    private boolean awayFromSite() {
+    boolean awayFromSite() {
+        if (!cleanupNeeded()) return false;
         BlockPos feet = route.world.feet();
         return service.pos != null && service.pos.getSquaredDistance(feet) > 1024
             || shulkerPos != null && shulkerPos.getSquaredDistance(feet) > 1024;
@@ -219,6 +235,7 @@ public final class HunterRegear {
     }
 
     private void clearProgress() {
+        dimension = null;
         service.clear();
         spare.clear();
         shulker = null;
@@ -237,17 +254,19 @@ public final class HunterRegear {
         failure = null;
         impossible = null;
         route.regearRequested = false;
+        obsidianExhausted = false;
     }
 
     private JsonObject json() {
         JsonObject state = new JsonObject();
-        state.addProperty("dimension", route.world.identity().dimensionKey());
+        state.addProperty("dimension", dimension == null ? route.world.identity().dimensionKey() : dimension);
         state.addProperty("started", started);
         state.addProperty("done", done);
         state.addProperty("requested", route.regearRequested);
         state.addProperty("failures", failures);
         state.addProperty("suppliesTaken", suppliesTaken);
         state.addProperty("stored", stored);
+        state.addProperty("obsidianExhausted", obsidianExhausted);
         if (shortage != null) state.addProperty("shortage", shortage);
         state.addProperty("shulkerChosen", shulker != null);
         if (shulkerPos != null) state.add("shulkerPos", HunterRegearChest.position(shulkerPos));

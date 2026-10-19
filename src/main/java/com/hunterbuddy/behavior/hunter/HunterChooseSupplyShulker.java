@@ -37,8 +37,14 @@ public final class HunterChooseSupplyShulker extends Action {
                 }
             }
             if (best < 0) {
-                regear.shortage = "no supply shulker";
-                regear.save(ctx, "no-supply-shulker");
+                if (unmet.stream().allMatch(need -> need.kind() == HunterSupplyKind.OBSIDIAN)) {
+                    regear.stored = true;
+                    route.runtime.log("REGEAR_OBSIDIAN_UNAVAILABLE");
+                    regear.save(ctx, "no-obsidian-supply");
+                } else {
+                    regear.shortage = "no supply shulker";
+                    regear.save(ctx, "no-supply-shulker");
+                }
                 return Success.INSTANCE;
             }
             TemporaryEquipment chosen = new TemporaryEquipment("regear-shulker", regear.shulkerPos, false, route.world, route.journal);

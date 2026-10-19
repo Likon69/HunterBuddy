@@ -17,10 +17,12 @@ public final class HunterChooseSkip extends Action {
         try {
             HunterNode node = route.skipMemory.best();
             if (node == null) return fail(FailureCode.NO_OPTION, "no unexplored portal skip in the current dimension");
-            String refusal = HunterPortalMaterials.refusal(route);
+            String tools = HunterPortalMaterials.toolsRefusal(route);
+            String refusal = tools == null ? HunterPortalMaterials.refusal(route) : tools;
             if (refusal != null) {
                 route.crossingRefused = true;
-                route.regear.request(ctx, refusal);
+                route.crossingRefusal = refusal;
+                if (tools == null && !route.regear.obsidianExhausted) route.regear.request(ctx, refusal);
                 route.runtime.log("SKIP_REFUSED node=" + node.id + " dim=" + node.dimension + " reason=" + refusal);
                 return Success.INSTANCE;
             }

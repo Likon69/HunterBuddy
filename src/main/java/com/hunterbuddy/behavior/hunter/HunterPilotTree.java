@@ -28,6 +28,7 @@ public final class HunterPilotTree {
 
     public static Node build(HunterRoute route) {
         route.runtime.found().follow(() -> route.dimension() == route.runtime.world().dimension() ? route.segment : null, () -> route.stateRestored);
+        route.runtime.found().ignore(new HunterOwnBlocks(route)::contains);
         FlightPlan hold = new FlightPlan(route.world::feet, route.world::feet, false, route.world, route.baritone, route.outputs);
         hold.equipmentJournal = route.journal;
         int acquire = route.settings.integer("acquire-seconds") * 20;
@@ -41,6 +42,11 @@ public final class HunterPilotTree {
                     new Selector("restored-pilot-claim", new Condition("trail-not-restored", sensors -> route.trailNotRestored()),
                         new HunterReleasePilotClaim(route)))), new HunterNoteRouteFailure(route, "RESTORE"))),
             guard("end-reached", route::endReached, HunterRouteTree.fallback("END_ACTION", new Sequence("report-end-and-stop",
+                new Selector("finish-regear-cleanup", new Sequence("cleanup-before-end",
+                    new Condition("regear-cleanup-needed", sensors -> route.regear.cleanupNeeded()),
+                    HunterRouteTree.fallback("REGEAR_CLEANUP", new Deferred("cleanup-regear", () ->
+                        new Timeout(route.settings.integer("regear-seconds") * 20, HunterRegearCleanupTree.build(route))),
+                        new HunterNoteCleanupFailure(route, "UNIT"))), new Succeed()),
                 new Selector("finish-end-report",
                     HunterRouteTree.fallback("END", new HunterReportEnd(route), new HunterNoteRouteFailure(route, "END")), new Succeed()),
                 new Selector("finish-found-retreat", new Sequence("found-retreat",

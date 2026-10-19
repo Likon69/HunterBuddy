@@ -48,6 +48,7 @@ public final class HunterRoute {
     final HunterSkipMemory skipMemory = new HunterSkipMemory(this);
     HunterCheckContext skip;
     boolean crossingRefused;
+    String crossingRefusal;
     boolean regearRequested;
     boolean acquired;
     boolean nothingToAcquire;
@@ -218,6 +219,11 @@ public final class HunterRoute {
         recoveryPointEmpty = branch.recoveryPointEmpty();
         recoveries = branch.recoveries();
         frontier = branch.frontier();
+        if (lastKnown == null && frontier == null) {
+            clearBranch();
+            acquired = false;
+            return "ACQUIRE";
+        }
         if (lastKnown != null && distance(lastKnown) > vd() + 2 && !recovering()) {
             recoverTo = lastKnown;
             return "RECOVER";

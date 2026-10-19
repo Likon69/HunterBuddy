@@ -11,13 +11,15 @@ import com.hunterbuddy.behavior.resource.Resource;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import net.minecraft.item.Items;
 
 public final class HunterTakeSuppliesTree {
     private HunterTakeSuppliesTree() {}
 
     static Node build(HunterRoute route) {
         InventoryBridge inventory = route.outputs.inventory();
-        List<HunterSupplyTake> takes = HunterRegearNeeds.plan(route.regear.needs.all(true), inventory.containerContents(), route.regear.needs.freeSlots());
+        List<HunterSupplyTake> takes = HunterRegearNeeds.plan(route.regear.needs.all(true), inventory.containerContents(),
+            route.regear.needs.freeSlots(), route.world.count(Items.OBSIDIAN));
         List<Node> steps = new ArrayList<>();
         int budget = 100;
         for (HunterSupplyTake take : takes) {

@@ -4,7 +4,9 @@ import com.hunterbuddy.behavior.mc.InventoryLayout;
 import com.hunterbuddy.behavior.resource.ConsumablePolicy;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.IntStream;
 import net.minecraft.item.ItemStack;
 
@@ -16,23 +18,24 @@ public final class HunterRegearNeeds {
     }
 
     List<HunterSupplyNeed> all(boolean withEnderChests) {
-        boolean check = route.settings.portalCheck() || route.crossingRefused;
+        boolean check = route.crossingRefused ? HunterPortalMaterials.toolsRefusal(route) == null : route.settings.portalCheck();
         List<HunterSupplyNeed> needs = new ArrayList<>();
-        if (withEnderChests) needs.add(need(HunterSupplyKind.ENDER_CHESTS, enderChestFloor() + 1, enderChestFloor() + 1));
-        needs.add(need(HunterSupplyKind.CHESTPLATE, 1, 1));
-        int elytras = route.settings.integer("regear-elytras");
-        needs.add(need(HunterSupplyKind.ELYTRAS, elytras, elytras));
-        if (check) needs.add(need(HunterSupplyKind.LIGHTER, 1, 1));
         int rockets = route.settings.integer("regear-rockets");
         needs.add(need(HunterSupplyKind.ROCKETS, rockets, rockets * 2));
+        int elytras = route.settings.integer("regear-elytras");
+        needs.add(need(HunterSupplyKind.ELYTRAS, elytras, elytras));
         int food = route.settings.integer("regear-food");
         needs.add(need(HunterSupplyKind.FOOD, food, food));
+        needs.add(need(HunterSupplyKind.CHESTPLATE, 1, 1));
+        if (check) needs.add(need(HunterSupplyKind.LIGHTER, 1, 1));
         if (check) needs.add(need(HunterSupplyKind.OBSIDIAN, obsidianTarget(), obsidianTarget()));
+        if (withEnderChests) needs.add(need(HunterSupplyKind.ENDER_CHESTS, enderChestFloor() + 1, enderChestFloor() + 1));
         return needs;
     }
 
     boolean triggered() {
-        return all(false).stream().anyMatch(HunterSupplyNeed::unmet);
+        return all(false).stream().filter(need -> need.kind() != HunterSupplyKind.OBSIDIAN || !route.regear.obsidianExhausted)
+            .anyMatch(HunterSupplyNeed::unmet);
     }
 
     List<HunterSupplyNeed> unmet() {
@@ -56,19 +59,24 @@ public final class HunterRegearNeeds {
         return (int) IntStream.range(0, 36).filter(slot -> layout.stack(slot).isEmpty()).count();
     }
 
-    static List<HunterSupplyTake> plan(List<HunterSupplyNeed> needs, List<ItemStack> contents, int freeSlots) {
+    static List<HunterSupplyTake> plan(List<HunterSupplyNeed> needs, List<ItemStack> contents, int freeSlots, int obsidian) {
         List<HunterSupplyTake> takes = new ArrayList<>();
-        int free = freeSlots;
-        for (HunterSupplyNeed need : needs) {
-            if (!need.unmet()) continue;
-            int remaining = need.missing();
-            for (int slot : slots(need.kind(), contents)) {
-                if (remaining <= 0 || free <= 0) break;
-                ItemStack stack = contents.get(slot);
-                int count = Math.min(stack.getCount(), remaining);
-                takes.add(new HunterSupplyTake(need.kind(), slot, stack, count));
-                remaining -= count;
-                free--;
+        List<ItemStack> stock = contents.stream().map(ItemStack::copy).toList();
+        Map<HunterSupplyKind, Integer> taken = new EnumMap<>(HunterSupplyKind.class);
+        int free = Math.max(0, freeSlots - 2 - (obsidian == 0 ? 1 : 0));
+        for (int pass = 0; pass < 2; pass++) {
+            for (HunterSupplyNeed need : needs) {
+                int remaining = Math.max(0, (pass == 0 ? need.shortfall() : need.missing()) - taken.getOrDefault(need.kind(), 0));
+                for (int slot : slots(need.kind(), stock)) {
+                    if (remaining <= 0 || free <= 0) break;
+                    ItemStack stack = stock.get(slot);
+                    int count = Math.min(stack.getCount(), remaining);
+                    takes.add(new HunterSupplyTake(need.kind(), slot, stack.copy(), count));
+                    stack.decrement(count);
+                    taken.merge(need.kind(), count, Integer::sum);
+                    remaining -= count;
+                    free--;
+                }
             }
         }
         return takes;

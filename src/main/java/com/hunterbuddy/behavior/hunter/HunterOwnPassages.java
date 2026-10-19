@@ -15,6 +15,23 @@ public final class HunterOwnPassages {
         return kept.size() == result.nodes().size() ? result : result.withNodes(kept);
     }
 
+    boolean near(HunterDimension dimension, HunterSignal signal, Map<HunterDimension, HunterGrid> grids, List<HunterCrossing> crossings) {
+        HunterGrid grid = grids.get(dimension);
+        for (HunterPortal portal : grid.portalIndex.query(signal.chunkX() - 1, signal.chunkZ() - 1, signal.chunkX() + 1, signal.chunkZ() + 1)) {
+            if (portal.id().startsWith("check:") && (portal.id().endsWith(":source") || portal.id().endsWith(":destination"))
+                && near(signal, new HunterCheckPoint(portal.x(), portal.y(), portal.z()))) return true;
+        }
+        return crossings.stream().anyMatch(crossing -> crossing.from() == dimension && near(signal, crossing.source())
+            || crossing.to() == dimension && near(signal, crossing.destination()));
+    }
+
+    private boolean near(HunterSignal signal, HunterCheckPoint point) {
+        double dx = signal.x() - point.x();
+        double dy = signal.y() - point.y();
+        double dz = signal.z() - point.z();
+        return dx * dx + dy * dy + dz * dz <= 4;
+    }
+
     private List<Mark> marks(Map<HunterDimension, HunterGrid> grids) {
         List<Mark> marks = new ArrayList<>();
         for (HunterCheckRecord check : grids.get(HunterDimension.NETHER).checks.values()) {
