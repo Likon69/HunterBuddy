@@ -14,6 +14,7 @@ import com.hunterbuddy.behavior.hooks.Hook;
 import com.hunterbuddy.behavior.hooks.HookEntry;
 import com.hunterbuddy.behavior.nodes.Condition;
 import com.hunterbuddy.behavior.nodes.Guard;
+import com.hunterbuddy.behavior.nodes.Timeout;
 import com.hunterbuddy.behavior.routine.DeathPolicy;
 import java.util.List;
 import java.util.Objects;
@@ -52,7 +53,7 @@ public class HunterBot implements Bot {
     @Override
     public HookEntry taskEntry(BotContext context) {
         requireContext(context);
-        Node work = new HunterObserve(() -> Objects.requireNonNull(runtime, "HunterBot has not started"));
+        Node work = new Timeout(Integer.MAX_VALUE, new HunterObserveTrails(() -> Objects.requireNonNull(runtime, "HunterBot has not started")));
         return new HookEntry(Hook.BOT, context.owner(), Contributor.BOT, 0,
             new Guard(new Condition("hunter-shadow-ready", sensors -> true), work), true, work);
     }

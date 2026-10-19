@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter;
 
+import com.hunterbuddy.behavior.core.ExitReason;
 import com.hunterbuddy.behavior.core.Key;
 import com.hunterbuddy.behavior.core.Scope;
 import java.util.ArrayList;
@@ -55,6 +56,7 @@ public final class HunterCheckContext {
     BlockPos dropTarget;
     boolean persistFailed;
     boolean obsidianCounted;
+    private boolean interruptedSaved;
 
     public HunterCheckContext(HunterRoute route, HunterNode node, HunterCheckPoint point) {
         this.route = route; this.node = node.dimension + ":" + node.id; nether = point; expected = point.overworld();
@@ -67,6 +69,34 @@ public final class HunterCheckContext {
     }
 
     void finishStage() { stages.merge(stage, Math.max(0, System.currentTimeMillis() - stageAt), Long::sum); stageAt = System.currentTimeMillis(); }
+
+    void releaseTool() {
+        if (toolHeld) {
+            route.outputs.mining().releaseTool();
+            toolHeld = false;
+        }
+    }
+
+    void saveInterrupted(ExitReason reason) {
+        if (persisted || interruptedSaved) return;
+        if (started()) {
+            if (!placed.isEmpty() && !flags.contains("FRAME_RECOVERED")) flags.add("SOURCE_FRAME_REMAINS");
+            if (!flags.contains("PERSIST_FAILED")) abort("check interrupted: " + reason,
+                reason == ExitReason.WORLD_CHANGED && surveyed && !returned
+                    ? HunterCheckRecord.Result.FAILED_RETURN : HunterCheckRecord.Result.ABORTED);
+            finishStage();
+            route.runtime.checks().persistCheck(this, true).exceptionally(ex -> {
+                route.runtime.log("PORTAL_INTERRUPTED_SAVE_FAILED reason=" + ex.getMessage()); return null;
+            });
+            interruptedSaved = true;
+        } else if (!committed) {
+            abort("candidate interrupted: " + reason, HunterCheckRecord.Result.ABORTED);
+            route.runtime.checks().persistCheck(this, true).exceptionally(ex -> {
+                route.runtime.log("PORTAL_CANDIDATE_SAVE_FAILED reason=" + ex.getMessage()); return null;
+            });
+            interruptedSaved = true;
+        }
+    }
 
     void abort(String reason, HunterCheckRecord.Result failure) {
         failedStage = stage;

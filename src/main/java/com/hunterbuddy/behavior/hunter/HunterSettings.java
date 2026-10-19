@@ -8,6 +8,7 @@ import java.util.Locale;
 import java.util.Map;
 import meteordevelopment.meteorclient.settings.BoolSetting;
 import meteordevelopment.meteorclient.settings.DoubleSetting;
+import meteordevelopment.meteorclient.settings.EnumSetting;
 import meteordevelopment.meteorclient.settings.IntSetting;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
@@ -21,6 +22,7 @@ public final class HunterSettings {
     private Setting<Boolean> announcements;
     private Setting<Boolean> autopilot;
     private Setting<Boolean> portalCheck;
+    private Setting<HunterEndAction> endAction;
     private Setting<String> squareSides;
     private Setting<String> passageSides;
     private Runnable modeChanged = () -> {};
@@ -35,6 +37,8 @@ public final class HunterSettings {
             .defaultValue(false).onChanged(value -> modeChanged.run()).build());
         portalCheck = group.add(new BoolSetting.Builder().name("hunter-portal-check")
             .description("Perform selected Nether to Overworld portal checks while autopilot is active.").defaultValue(false).build());
+        endAction = group.add(new EnumSetting.Builder<HunterEndAction>().name("hunter-end-action")
+            .description("Disconnect or stay connected after an explained HunterBot end.").defaultValue(HunterEndAction.DISCONNECT).build());
         decimal(group, "native-path-distance", 400, 100, 2000, "M: projected native elytra target distance along the trail heading.");
         decimal(group, "native-advance-distance", 160, 64, 350, "M: remaining target distance that advances a continuous native trail flight before landing.");
         decimal(group, "native-turn-angle", 20, 1, 90, "M: heading change in degrees that permits a new native flight target.");
@@ -97,7 +101,7 @@ public final class HunterSettings {
         integer(group, "lost-seconds", 10, 1, 120, "M: seconds without any old chunk in view before returning to the last known trail point.");
         integer(group, "acquire-seconds", 60, 5, 600, "M: timeout for acquiring a private old trail or a saved frontier.");
         integer(group, "transition-seconds", 180, 10, 3600, "M: maximum time for a branch transfer, continuation search or recovery.");
-        integer(group, "mission-minutes", 180, 1, 1440, "Maximum autopilot mission duration before returning through the flight stack.");
+        integer(group, "mission-minutes", 180, 1, 1440, "Maximum native flight command duration.");
         integer(group, "branch-attempts", 3, 1, 10, "M: maximum visits to an inaccessible frontier before deferring it.");
         integer(group, "memory-delay-ms", 100, 0, 30000, "M: maximum arrival delay for a memory timing estimate.");
         integer(group, "generation-delay-ms", 750, 1, 60000, "M: minimum arrival delay for a generation timing estimate.");
@@ -173,6 +177,8 @@ public final class HunterSettings {
     }
 
     public boolean portalCheck() { return autopilot() && portalCheck != null && portalCheck.get(); }
+
+    public HunterEndAction endAction() { return endAction.get(); }
 
     public void modeChanged(Runnable changed) {
         modeChanged = changed;

@@ -15,6 +15,7 @@ import com.hunterbuddy.behavior.nodes.Deferred;
 import com.hunterbuddy.behavior.nodes.Guard;
 import com.hunterbuddy.behavior.resource.Outputs;
 import com.hunterbuddy.behavior.resource.Resource;
+import java.util.Objects;
 import java.util.Set;
 
 public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
@@ -23,6 +24,7 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
     private final Outputs outputs;
     private WorldIdentity identity;
     private final HunterPassage passage;
+    private HunterRoute route;
 
     public HunterPilotBot(HunterSettings settings, WorldReader world, BaritoneBridge baritone, Outputs outputs) {
         super(settings);
@@ -36,7 +38,7 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
     @Override
     public HookEntry taskEntry(BotContext context) {
         requireContext(context);
-        Node work = new Deferred("hunter-pilot-mission", () -> HunterPilotTree.build(new HunterRoute(runtime, settings, world, baritone, outputs, passage)));
+        Node work = new Deferred("hunter-pilot", () -> HunterPilotTree.build(Objects.requireNonNull(route, "HunterBot has not started")));
         return new HookEntry(Hook.BOT, context.owner(), Contributor.BOT, 0,
             new Guard(new Condition("hunter-pilot-ready", sensors -> true), work), true, work);
     }
@@ -46,6 +48,7 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
         super.onStart(context);
         identity = world.identity();
         passage.clear();
+        route = new HunterRoute(runtime, settings, world, baritone, outputs, passage);
         outputs.flight().claim(context.owner(), () -> outputs.flight().minimumRockets());
     }
 
@@ -54,8 +57,18 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
 
     @Override
     public void onStop(StopReport report) {
-        outputs.flight().releasePilot("bot:" + name());
-        super.onStop(report);
+        if (runtime != null) runtime.log("PILOT_TREE_STOP reason=" + report.reason() + " detail=" + report.detail());
+        try {
+            if (route != null && route.check != null) {
+                route.check.releaseTool();
+                route.check.placed.forEach(outputs.mining()::forgetTemporaryBlock);
+                route.check.saveInterrupted(report.reason());
+            }
+        } finally {
+            passage.clear();
+            outputs.flight().releasePilot("bot:" + name());
+            super.onStop(report);
+        }
     }
 
     @Override

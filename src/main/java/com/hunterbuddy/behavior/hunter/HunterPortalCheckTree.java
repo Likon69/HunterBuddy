@@ -74,7 +74,7 @@ public final class HunterPortalCheckTree {
                 new HunterMarkCheckFailed(check, "SITE_CHECK", HunterCheckRecord.Result.ABORTED))),
             guard("check-area-not-reached", () -> true, fallback("NAVIGATE",
                 new Sequence("navigate", new HunterBeginStage(check, "NAVIGATE"), new Timeout(step, new Sequence("navigate-and-note-check-area",
-                    HunterTravel.build(check.route, () -> check.nether.block(), false), new HunterNoteCheckArea(check)))),
+                    HunterTravelTree.build(check.route, () -> check.nether.block()), new HunterNoteCheckArea(check)))),
                 new HunterMarkCheckFailed(check, "NAVIGATE", HunterCheckRecord.Result.ABORTED))))));
     }
 

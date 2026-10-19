@@ -1,5 +1,7 @@
 package com.hunterbuddy.behavior.hunter;
 
+import com.hunterbuddy.behavior.core.Key;
+import com.hunterbuddy.behavior.core.Scope;
 import com.hunterbuddy.behavior.core.TickContext;
 import com.hunterbuddy.behavior.mc.BaritoneBridge;
 import com.hunterbuddy.behavior.mc.FlightPlan;
@@ -10,12 +12,13 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterRoute {
-    public enum Phase { FOLLOW, GAP, SEARCH, SELECT, TRANSIT, RECOVER, RETURN }
+    public static final Key<String> FAILURE = new Key<>("hunter-route-failure", String.class, Scope.OWNER, false);
     final HunterRuntime runtime;
     final HunterSettings settings;
     final WorldReader world;
@@ -23,27 +26,36 @@ public final class HunterRoute {
     final Outputs outputs;
     final HunterNavigation navigation = new HunterNavigation();
     final HunterHighways highways = new HunterHighways();
-    final BlockPos home;
-    final String homeWorld;
-    final HunterDimension dimension;
+    private HunterDimension dimension;
     final HunterPassage passage;
     final HunterFlightDistance flightDistance = new HunterFlightDistance();
+    final HunterCheckCandidates candidates;
     final Map<String, Integer> attempts = new HashMap<>();
     final Set<String> deferred = new HashSet<>();
-    Phase phase = Phase.FOLLOW;
+    boolean acquired;
+    HunterCheckContext check;
+    HunterRouteEnd end;
     HunterSegment segment;
     HunterFrontier next;
+    HunterFrontier frontier;
+    boolean frontierExhausted;
+    boolean legRefused;
     BlockPos target;
     Long lastKnown;
-    long gapOrigin;
+    Long gapOrigin;
     double heading;
     int gap;
-    int searchIndex;
+    int searchIndex = -1;
+    boolean searchAllObserved;
+    Long recoverTo;
+    boolean recoveryPointEmpty;
     int recoveries;
     long noOldSince = -1;
-    long started = -1;
-    long lastProgressChunk = Long.MIN_VALUE;
     String result = "no private old trail available";
+    String flightFailure;
+    long consideredAt = -20;
+    double transitBestDistance;
+    private long routeTick;
     CompletableFuture<HunterFrontier> saved;
     private HunterTuning measuredTuning;
     private long savedReadAt = Long.MIN_VALUE;
@@ -55,15 +67,82 @@ public final class HunterRoute {
         this.baritone = baritone;
         this.outputs = outputs;
         this.passage = passage;
-        home = world.feet().toImmutable();
-        homeWorld = world.storageKey();
-        dimension = HunterDimension.from(world.identity().dimensionKey());
+        candidates = new HunterCheckCandidates(this);
+        switchDimension(HunterDimension.from(world.identity().dimensionKey()));
+    }
+
+    HunterDimension dimension() { return dimension; }
+    boolean netherRoofUnsupported() { return nativeMode() && !baritone.elytraAvailable(); }
+    boolean endReached() { return end != null; }
+    boolean endActionDisconnect() { return settings.endAction() == HunterEndAction.DISCONNECT; }
+    boolean checkSelected() { return check != null; }
+    boolean trailAcquired() { return acquired; }
+    boolean noTrailYet() { return true; }
+    boolean memoryLoaded() { return runtime.regions().memory() != null; }
+    boolean nativeMode() { return HunterTravelTree.nativeMode(this); }
+    boolean classicMode() { return !nativeMode(); }
+    boolean flightReserveReached() { return flightFailure != null && flightFailure.startsWith("BUDGET"); }
+    boolean publicLegRefused() { return legRefused; }
+    boolean trailMemoryMissing() { return runtime.regions().grid() == null && (following() || searching()); }
+    boolean traceLost() {
+        return !recovering() && (following() || inGap() || searching()) && noOldSince >= 0
+            && routeTick - noOldSince >= settings.integer("lost-seconds") * 20L;
+    }
+    boolean lostAtRecoveryLimit() { return traceLost() && (lastKnown == null || recoveries >= settings.integer("branch-attempts")); }
+    boolean recoveryPointEmpty() { return recoveryPointEmpty; }
+    boolean recovering() { return recoverTo != null; }
+    boolean frontierChosen() { return frontier != null; }
+    boolean searchProvedEnd() { return searching() && searchAllObserved; }
+    boolean searchExhausted() { return searching() && searchIndex >= 5; }
+    boolean searching() { return searchIndex >= 0; }
+    boolean inGap() { return gapOrigin != null; }
+    boolean branchOnHighway() { return following() && segment != null && highways.follows(dimension, segment, tuning()); }
+    boolean following() { return lastKnown != null && !inGap() && !searching() && !recovering() && !frontierChosen(); }
+    boolean frontiersExhausted() { return noCurrentBranch() && frontierExhausted; }
+    boolean noBranch() { return true; }
+    private boolean noCurrentBranch() { return lastKnown == null && !inGap() && !searching() && !recovering() && !frontierChosen(); }
+
+    void refresh(long tick) { routeTick = tick; measuredTuning = settings.tuning(); }
+
+    String stage() {
+        if (recovering()) return "RECOVER";
+        if (frontierChosen()) return "TRANSIT";
+        if (searching()) return "SEARCH";
+        if (inGap()) return "GAP";
+        return following() ? "FOLLOW" : "SELECT";
+    }
+
+    void switchDimension(HunterDimension nextDimension) {
+        HunterDimension previous = dimension;
+        clearBranch();
+        acquired = false;
+        frontierExhausted = false;
+        dimension = nextDimension;
+        runtime.log("ROUTE_DIMENSION_SWITCH from=" + previous + " to=" + dimension);
+    }
+
+    void clearBranch() {
+        segment = null;
+        lastKnown = null;
+        gapOrigin = null;
+        gap = 0;
+        searchIndex = -1;
+        searchAllObserved = false;
+        recoverTo = null;
+        recoveryPointEmpty = false;
+        recoveries = 0;
+        frontier = null;
+        saved = null;
+        next = null;
+        target = null;
+        legRefused = false;
+        noOldSince = -1;
+        transitBestDistance = Double.POSITIVE_INFINITY;
     }
 
     int vd() { HunterGrid grid = runtime.regions().grid(); return grid == null || grid.measuredVd == 0 ? 4 : grid.measuredVd; }
     int x() { return world.feet().getX() >> 4; }
     int z() { return world.feet().getZ() >> 4; }
-    long position() { return HunterCell.key(x(), z()); }
     HunterTuning tuning() {
         if (measuredTuning == null) measuredTuning = settings.tuning();
         return measuredTuning;
@@ -76,21 +155,26 @@ public final class HunterRoute {
         if (Math.cos(heading - direction) < 0) heading += Math.PI;
         lastKnown = chosen.centerline().stream().min(Comparator.comparingDouble(this::distance)).orElseThrow();
         gap = 0;
-        phase = Phase.FOLLOW;
+        gapOrigin = null;
+        searchIndex = -1;
+        searchAllObserved = false;
+        recoverTo = null;
+        recoveryPointEmpty = false;
+        frontierExhausted = false;
         runtime.log("FOLLOW segment=" + segment.id() + " heading=" + heading + " vd=" + vd());
     }
 
     void aim(long key, TickContext ctx) {
-        BlockPos destination = navigation.point(key, home.getY());
+        BlockPos destination = navigation.point(key, world.feet().getY());
         if (navigation.publicLeg(dimension, world.feet(), destination, tuning())) {
             result = "public highway leg refused";
-            phase = Phase.SELECT;
+            legRefused = true;
             target = null;
             runtime.log("PUBLIC_LEG_REFUSED target=" + destination.toShortString());
             return;
         }
         target = destination;
-        ctx.bb().set(ctx.owner(), TickContext.CURRENT_TARGET, "hunter " + phase + " " + target.toShortString());
+        ctx.bb().set(ctx.owner(), TickContext.CURRENT_TARGET, "hunter " + stage() + " " + target.toShortString());
     }
 
     HunterFrontier best() {
@@ -122,7 +206,11 @@ public final class HunterRoute {
         }
         if (!saved.isDone()) return false;
         try { next = saved.join(); }
-        catch (RuntimeException ex) { runtime.log("FRONTIER_READ_FAILED reason=" + ex.getMessage()); }
+        catch (RuntimeException ex) {
+            runtime.log("FRONTIER_READ_FAILED reason=" + ex.getMessage());
+            saved = null;
+            throw ex;
+        }
         return true;
     }
 
@@ -131,7 +219,8 @@ public final class HunterRoute {
             >= settings.integer("frontier-read-seconds") * 1000L) saved = null;
     }
 
-    void endBranch(String reason, boolean confirmed) {
+    void endBranch(String reason, boolean confirmed, TickContext ctx) {
+        boolean hadBranch = segment != null || lastKnown != null || inGap() || searching() || recovering();
         HunterGrid grid = runtime.regions().grid();
         if (confirmed && lastKnown != null && grid != null && highways.distance(dimension, lastKnown) > tuning().highwayTolerance()) {
             HunterNode end = new HunterNode(dimension, HunterCell.x(lastKnown), HunterCell.z(lastKnown), HunterNode.Kind.END,
@@ -151,58 +240,39 @@ public final class HunterRoute {
             deferred.add(segment.id() + ":B");
         }
         runtime.log("BRANCH_FINISHED confirmedEnd=" + confirmed + " reason=" + reason);
-        phase = Phase.SELECT;
-        saved = null;
-        next = null;
+        clearBranch();
+        if (hadBranch) ctx.progress("hunter branch finished: " + reason);
     }
 
-    void returnHome(String reason) {
-        if (phase == Phase.RETURN) return;
-        result = reason;
-        phase = Phase.RETURN;
-        runtime.log("RETURN reason=" + reason);
+    int transitBudgetTicks() {
+        double blocks = frontier == null ? 0 : distance(frontier.target()) * 16;
+        long ticks = Math.max(1, (long) Math.ceil(20 * (blocks / settings.decimal("transit-min-speed")
+            + settings.integer("transit-margin-seconds"))));
+        runtime.log("TRANSIT_BUDGET blocks=" + blocks + " ticks=" + ticks);
+        return (int) Math.min(Integer.MAX_VALUE, ticks);
     }
 
-    void observe(TickContext ctx, FlightPlan plan, HunterRouteBrain brain) {
-        measuredTuning = settings.tuning();
-        if (started < 0) started = ctx.tick();
-        if (runtime.world().dimension() != dimension && !passage.checking()) returnHome("dimension changed");
-        if (ctx.tick() - started >= settings.integer("mission-minutes") * 1200L) returnHome("mission time limit reached");
-        HunterGrid grid = runtime.regions().grid();
-        if (grid != null && phase != Phase.RETURN && phase != Phase.RECOVER && phase != Phase.TRANSIT && phase != Phase.SELECT) {
-            int radius = world.client().options.getClampedViewDistance();
-            if (navigation.oldInView(grid, x(), z(), radius)) noOldSince = -1;
-            else if (noOldSince < 0) noOldSince = ctx.tick();
-            else if (ctx.tick() - noOldSince >= settings.integer("lost-seconds") * 20L) {
-                if (lastKnown == null || recoveries++ >= settings.integer("branch-attempts")) {
-                    endBranch("old trail lost; branch recovery limit reached", false);
-                    recoveries = 0;
-                }
-                else { phase = Phase.RECOVER; runtime.log("TRACE_LOST returnTo=" + lastKnown); }
-            }
-        }
-        if (plan.returning) {
-            phase = Phase.RETURN;
-        } else {
-            brain.execute(ctx);
-            if (phase == Phase.RETURN) {
-                brain.execute(ctx);
-                plan.beginReturn(ctx);
-            }
-            else if (target != null && !target.equals(plan.destination)) {
-                plan.destination = target;
-                plan.landing = null;
-                plan.bestDistance = Double.POSITIVE_INFINITY;
-                plan.improvedAt = ctx.tick();
-            }
-        }
-        runtime.display().pilotLines(List.of("Stage=" + phase + " segment=" + (segment == null ? "none" : segment.id()),
-            "Target=" + (target == null ? "none" : target.toShortString()) + " gap=" + gap,
-            "Next frontier=" + (next == null ? "none" : next.id())));
-        long key = position();
-        if (key != lastProgressChunk) {
-            lastProgressChunk = key;
-            ctx.progress("hunter route " + phase + " chunk=" + x() + "," + z());
-        }
+    BlockPos projectedTarget(FlightPlan plan) {
+        double ahead = settings.decimal("native-path-distance");
+        double direction = following() || inGap() && !searching() && !recovering() ? heading
+            : Math.atan2(plan.destination.getZ() - world.client().player.getZ(), plan.destination.getX() - world.client().player.getX());
+        return new BlockPos((int) Math.floor(world.client().player.getX() + Math.cos(direction) * ahead),
+            Math.clamp(world.feet().getY(), 16, 120), (int) Math.floor(world.client().player.getZ() + Math.sin(direction) * ahead));
+    }
+
+    String failure(TickContext ctx) { return ctx.bb().get(ctx.owner(), FAILURE).orElse("UNKNOWN: no recorded failure"); }
+
+    void noteFailure(TickContext ctx, String label) {
+        String failure = failure(ctx);
+        int colon = failure.indexOf(": ");
+        String code = colon < 0 ? "UNKNOWN" : failure.substring(0, colon);
+        String reason = colon < 0 ? failure : failure.substring(colon + 2);
+        runtime.log("STAGE_FAILED stage=" + label + " code=" + code + " reason=" + reason);
+    }
+
+    boolean reachedTrail(long key) {
+        boolean changed = !Objects.equals(lastKnown, key);
+        lastKnown = key;
+        return changed;
     }
 }

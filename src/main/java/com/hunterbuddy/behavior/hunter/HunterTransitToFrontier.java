@@ -1,0 +1,50 @@
+package com.hunterbuddy.behavior.hunter;
+
+import com.hunterbuddy.behavior.core.Action;
+import com.hunterbuddy.behavior.core.FailureCode;
+import com.hunterbuddy.behavior.core.NodeResult;
+import com.hunterbuddy.behavior.core.OperationFailure;
+import com.hunterbuddy.behavior.core.Running;
+import com.hunterbuddy.behavior.core.Success;
+import com.hunterbuddy.behavior.core.TickContext;
+
+public final class HunterTransitToFrontier extends Action {
+    private final HunterRoute route;
+
+    public HunterTransitToFrontier(HunterRoute route, int budget) {
+        super("transit-to-frontier");
+        this.route = route;
+        limit(budget);
+    }
+
+    @Override
+    protected NodeResult onActionTick(TickContext ctx) {
+        try {
+            route.aim(route.frontier.target(), ctx);
+            if (route.legRefused) return Success.INSTANCE;
+            double distance = route.distance(route.frontier.target());
+            if (!Double.isFinite(route.transitBestDistance)) route.transitBestDistance = distance;
+            if (distance <= route.transitBestDistance - 1) {
+                route.transitBestDistance = distance;
+                ctx.progress("hunter frontier closer=" + route.frontier.id());
+            }
+            if (distance > 2) return new Running("transferring to unvisited branch including backtracking");
+            int x = HunterCell.x(route.frontier.target());
+            int z = HunterCell.z(route.frontier.target());
+            if (!route.runtime.regions().loadAt(x, z)) return new Running("loading frontier region");
+            HunterGrid grid = route.runtime.regions().grid();
+            HunterSegment segment = grid.segments.get(route.frontier.segment());
+            if (segment == null) segment = route.navigation.nearest(grid, route.dimension(), x, z, route.frontier.heading(), route.tuning());
+            if (segment != null) route.select(segment, route.frontier.heading());
+            else {
+                route.heading = route.frontier.heading();
+                route.lastKnown = route.frontier.target();
+            }
+            route.noOldSince = -1;
+            ctx.progress("hunter frontier reached=" + route.frontier.id());
+            route.frontier = null;
+            return Success.INSTANCE;
+        } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
+        catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
+    }
+}

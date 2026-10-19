@@ -4,8 +4,13 @@ import com.hunterbuddy.behavior.core.ExitReason;
 import com.hunterbuddy.behavior.core.Node;
 import com.hunterbuddy.behavior.mc.FlightPlan;
 import com.hunterbuddy.behavior.nodes.Condition;
+import com.hunterbuddy.behavior.nodes.Deferred;
 import com.hunterbuddy.behavior.nodes.Guard;
-import com.hunterbuddy.behavior.nodes.InventoryMilestone;
+import com.hunterbuddy.behavior.nodes.Parallel;
+import com.hunterbuddy.behavior.nodes.ParallelPolicy;
+import com.hunterbuddy.behavior.nodes.ReactiveSelector;
+import com.hunterbuddy.behavior.nodes.RecordFailure;
+import com.hunterbuddy.behavior.nodes.RestartPolicy;
 import com.hunterbuddy.behavior.nodes.Selector;
 import com.hunterbuddy.behavior.nodes.Sequence;
 import com.hunterbuddy.behavior.nodes.SteadyFlight;
@@ -15,26 +20,38 @@ import com.hunterbuddy.behavior.nodes.WithLease;
 import com.hunterbuddy.behavior.resource.LeasePolicy;
 import com.hunterbuddy.behavior.resource.Resource;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 
 public final class HunterPilotTree {
     private HunterPilotTree() {}
 
     public static Node build(HunterRoute route) {
-        FlightPlan hold = new FlightPlan(route.world::feet, () -> route.home, false, route.world, route.baritone, route.outputs);
-        Node acquire = new Timeout(route.settings.integer("acquire-seconds") * 20,
-            new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK), LeasePolicy.WAIT,
-                new SteadyFlight(hold, new HunterAcquire(route))));
-        Node mission = new Sequence("hunter-acquire-follow-and-return", acquire,
-            new InventoryMilestone("hunter-transfer-pilot-claim-to-flight-scope", ctx -> route.outputs.flight().releasePilot(ctx.owner())),
-            new HunterMissionFlow(route), StopBot.withReason(ExitReason.COMPLETED, ctx -> route.result));
-        Node fallback = new Sequence("hunter-return-home-after-flight-failure",
-            new InventoryMilestone("hunter-log-failure-return", ctx -> route.runtime.log("FAILURE_RETURN_BEGIN reason=" + route.result)),
-            new Guard(new Condition("hunter-home-world-and-flight-available", sensors -> route.world.available() && route.homeWorld.equals(route.world.storageKey())
-                && (!HunterTravel.nativeMode(route) || route.baritone.elytraAvailable())),
-                HunterTravel.build(route, () -> route.home, true)),
-            StopBot.withReason(ExitReason.FAILED, ctx -> route.result));
-        return new HunterPilotSession(route, new Selector("hunter-mission-with-home-fallback",
-            new HunterMissionAttempt(route, mission), fallback,
-            StopBot.withReason(ExitReason.FAILED, ctx -> route.result + "; safe return unavailable or failed")));
+        FlightPlan hold = new FlightPlan(route.world::feet, route.world::feet, false, route.world, route.baritone, route.outputs);
+        int acquire = route.settings.integer("acquire-seconds") * 20;
+        Node decision = new ReactiveSelector("hunter-pilot-decision",
+            guard("nether-roof-unsupported", route::netherRoofUnsupported, new Sequence("refuse-pilot-and-stop",
+                new HunterRefusePilot(route), StopBot.withReason(ExitReason.STOPPED, ctx -> route.result))),
+            guard("end-reached", route::endReached, new Sequence("report-end-and-stop", new HunterReportEnd(route),
+                new Selector("end-action", new Sequence("disconnect-at-end",
+                    new Condition("end-action-disconnect", sensors -> route.endActionDisconnect()),
+                    StopBot.disconnecting(ExitReason.COMPLETED, ctx -> route.end.reason())),
+                    StopBot.withReason(ExitReason.COMPLETED, ctx -> route.end.reason())))),
+            guard("check-selected", route::checkSelected, new Selector("finish-selected-check",
+                new RecordFailure(HunterRoute.FAILURE, new Sequence("check-and-end",
+                    new Deferred("portal-check", () -> HunterPortalCheckTree.build(route.check)), new HunterEndCheck(route))),
+                new Sequence("note-check-failure-and-end", new HunterNoteRouteFailure(route, "CHECK"), new HunterEndCheck(route)))),
+            guard("trail-acquired", route::trailAcquired, HunterTrailFlightTree.build(route)),
+            guard("no-trail-yet", route::noTrailYet, HunterRouteTree.fallback("ACQUIRE", new Sequence("acquire-and-release",
+                new Timeout(acquire, new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK), LeasePolicy.WAIT,
+                    new SteadyFlight(hold, new HunterAcquireTrail(route)))), new HunterReleasePilotClaim(route)),
+                new Selector("acquisition-failure", new Sequence("no-trail-in-loaded-memory",
+                    new Condition("memory-loaded", sensors -> route.memoryLoaded()), new HunterMarkNoTrailAtStart(route)),
+                    new HunterNoteRouteFailure(route, "ACQUIRE")))));
+        return new Timeout(Integer.MAX_VALUE, new Parallel("hunter-pilot", ParallelPolicy.MAIN, RestartPolicy.restart(Integer.MAX_VALUE),
+            decision, HunterRouteTree.fallback("PERCEIVE", new HunterPerceive(route), new HunterNoteRouteFailure(route, "PERCEIVE"))));
+    }
+
+    private static Node guard(String name, BooleanSupplier fact, Node child) {
+        return new Guard(new Condition(name, sensors -> fact.getAsBoolean()), child);
     }
 }

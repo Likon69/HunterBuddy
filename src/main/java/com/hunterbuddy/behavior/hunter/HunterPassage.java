@@ -11,7 +11,6 @@ public final class HunterPassage {
     private int connection;
     private long deadline;
     private boolean arrived;
-    private boolean checking;
     private boolean wasArmed;
 
     public HunterPassage(WorldReader world, HunterSettings settings) { this.world = world; this.settings = settings; }
@@ -42,8 +41,6 @@ public final class HunterPassage {
     public boolean arrived() { return arrived; }
     public boolean armed() { return expected != null && now() <= deadline; }
     public boolean expired() { return wasArmed && !armed() && !arrived; }
-    public boolean checking() { return checking; }
-    public void checking(boolean active) { checking = active; }
     public void clear() { expected = null; arrived = false; wasArmed = false; }
     private long now() { return System.nanoTime() / 1_000_000; }
 }
