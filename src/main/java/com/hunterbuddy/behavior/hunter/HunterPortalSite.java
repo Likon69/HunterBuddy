@@ -8,22 +8,17 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 
 public record HunterPortalSite(BlockPos origin, Direction along, Direction front, List<BlockPos> frame, BlockPos stand, boolean corners) {
-    public static HunterPortalSite supported(WorldReader world, BlockPos origin, Direction along, Direction front, boolean corners) {
+    public static HunterPortalSite free(WorldReader world, BlockPos feet, Direction direction) {
+        BlockPos origin = feet.offset(direction, 2);
         if (origin.getY() < 2 || origin.getY() + 4 >= 127 || !dry(world, origin)) return null;
-        List<BlockPos> frame = frame(origin, along, corners);
-        for (int x = -1; x <= 2; x++) {
-            BlockPos floor = origin.offset(along, x).down();
-            if (!solid(world, floor)) return null;
-            for (int y = 0; y < 5; y++) {
-                BlockPos pos = origin.offset(along, x).up(y);
-                if (!air(world, pos) || !air(world, pos.offset(front))) return null;
-            }
-        }
-        if (!corners) for (BlockPos pos : frame) if (!solid(world, pos.offset(front.getOpposite()))) return null;
-        BlockPos stand = origin.offset(front, 2);
-        if (!solid(world, stand.down()) || !air(world, stand) || !air(world, stand.up())) return null;
-        for (BlockPos pos : frame) if (!dry(world, pos)) return null;
-        return new HunterPortalSite(origin.toImmutable(), along, front, List.copyOf(frame), stand, corners);
+        Direction along = direction.rotateYClockwise();
+        List<BlockPos> frame = frame(origin, along, false);
+        for (BlockPos pos : frame) if (!air(world, pos)) return null;
+        for (int x = 0; x < 2; x++) for (int y = 1; y <= 3; y++) if (!air(world, origin.offset(along, x).up(y))) return null;
+        BlockPos approach = feet.offset(direction);
+        if (!solid(world, approach.down()) || !air(world, approach) || !air(world, approach.up())) return null;
+        Direction front = direction.getOpposite();
+        return new HunterPortalSite(origin.toImmutable(), along, front, frame, origin.offset(front, 2), false);
     }
 
     public static List<BlockPos> frame(BlockPos origin, Direction along, boolean corners) {

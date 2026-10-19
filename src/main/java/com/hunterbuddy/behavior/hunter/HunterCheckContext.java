@@ -123,7 +123,6 @@ public final class HunterCheckContext {
     public boolean frameSiteChosen() { return site != null; }
     public boolean portalsScanned() { return portalsScanned; }
     public boolean noNearbyPlayer() { return !route.runtime.presence().playerCooldown(); }
-    public boolean obsidianForCornerFrame() { return route.world.count(Items.OBSIDIAN) >= 14 + route.settings.integer("portal-obsidian-reserve"); }
     public boolean entryAllowed() { return entryRefusal == null; }
     public boolean ownFrameBlockUnchanged(BlockPos pos) { return route.world.loaded(pos) && (route.world.state(pos).isAir() || route.world.state(pos).isOf(Blocks.OBSIDIAN)); }
     public boolean obsidianRestored() {

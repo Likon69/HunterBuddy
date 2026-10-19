@@ -46,14 +46,13 @@ public final class HunterSettings {
         integer(group, "portal-passage-seconds", 30, 5, 120, "M: maximum armed dimension passage duration.");
         integer(group, "portal-stage-seconds", 120, 10, 600, "M: timeout for each portal check stage.");
         integer(group, "portal-cleanup-seconds", 300, 30, 1200, "M: timeout for frame mining and collection.");
-        integer(group, "portal-obsidian-reserve", 25, 25, 256, "M: obsidian retained beyond the frame (ten blocks, fourteen with corners); the core requires at least 25.");
+        integer(group, "portal-obsidian-reserve", 25, 25, 256, "M: obsidian retained beyond the fourteen-block portal budget; the frame uses ten blocks and the core requires at least 25 in reserve.");
         decimal(group, "portal-trail-blocks", 2000, 32, 100000, "M: followed trail blocks per additional check after the initial check.");
         decimal(group, "portal-cost-alpha", .2, .01, 1, "M: exponential smoothing factor for completed check duration.");
         decimal(group, "portal-cost-reference-seconds", 120, 1, 3600, "M: measured check duration in seconds that costs exactly check-cost.");
         integer(group, "portal-candidate-range", 256, 32, 2048, "M: maximum Nether distance to a portal check candidate.");
         integer(group, "portal-scan-budget", 4096, 256, 16384, "M: world blocks inspected per portal search tick.");
         integer(group, "portal-survey-seconds", 10, 1, 60, "M: maximum wait for chunks around the arrival portal before the old portal survey ends.");
-        integer(group, "portal-site-budget", 32, 1, 128, "M: supported frame sites inspected per tick.");
         integer(group, "fallback-reads", 2, 1, 16, "M: seen portals read per tick for the fallback platform signature.");
         integer(group, "fallback-retry-seconds", 30, 1, 600, "M: seconds a seen portal waits for its neighbouring chunks and classification before the fallback read is dropped.");
         integer(group, "fallback-pending", 64, 8, 1024, "Maximum seen portals waiting for the fallback platform read.");

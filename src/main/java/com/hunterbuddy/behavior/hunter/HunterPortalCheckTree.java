@@ -65,7 +65,7 @@ public final class HunterPortalCheckTree {
                 new Sequence("ignite-stage", new HunterBeginStage(check, "IGNITE"), new Timeout(step, ignite(check))),
                 new HunterMarkCheckFailed(check, "IGNITE", HunterCheckRecord.Result.FAILED_PLACEMENT))),
             guard("frame-site-reached", check::frameSiteReached, fallback("BUILD",
-                new Sequence("build-stage", new HunterBeginStage(check, "BUILD"), new Deferred("build", () -> new Timeout(step, frame(check)))),
+                new Sequence("build-stage", new HunterBeginStage(check, "BUILD"), new Deferred("place-frame-in-air", () -> new Timeout(step, frame(check)))),
                 new HunterMarkCheckFailed(check, "BUILD", HunterCheckRecord.Result.FAILED_PLACEMENT))),
             guard("at-check-area", check::atCheckArea, fallback("SITE_CHECK",
                 new Sequence("site-check", new HunterBeginStage(check, "SITE_CHECK"),
@@ -88,16 +88,10 @@ public final class HunterPortalCheckTree {
             guard("frame-site-chosen", check::frameSiteChosen, fallback("SITE_CHECK", new Timeout(step, new Sequence("reach-frame-site",
                 new Deferred("frame-site-stand", () -> GroundTravel.withoutBreaking(check.site.stand(), check.route.baritone, check.route.outputs)), new HunterNoteSiteReached(check))),
                 new HunterMarkCheckFailed(check, "SITE_CHECK", HunterCheckRecord.Result.ABORTED))),
-            guard("portals-scanned", check::portalsScanned, fallback("SITE_CHECK", new Timeout(step, chooseFrameSite(check)),
+            guard("portals-scanned", check::portalsScanned, fallback("SITE_CHECK", new Timeout(step, new HunterFindFreeZone(check)),
                 new HunterMarkCheckFailed(check, "SITE_CHECK", HunterCheckRecord.Result.ABORTED))),
             guard("portals-not-scanned", () -> true, fallback("SITE_CHECK", new Timeout(step, new HunterScanExistingPortals(check)),
                 new HunterMarkCheckFailed(check, "SITE_CHECK", HunterCheckRecord.Result.ABORTED)))));
-    }
-
-    private static Node chooseFrameSite(HunterCheckContext check) {
-        return new Selector("choose-frame-site", new HunterFindFrameSite(check, false),
-            new Sequence("frame-with-corners", new Condition("obsidian-for-corner-frame", sensors -> check.obsidianForCornerFrame()), new HunterFindFrameSite(check, true)),
-            new HunterRefuseCheck(check, () -> "fourteen obsidian plus reserve required for a frame without a wall")).propagateFailures();
     }
 
     private static Node enter(HunterCheckContext check) {
@@ -116,10 +110,10 @@ public final class HunterPortalCheckTree {
             if (check.placed.contains(pos)) continue;
             actions.add(new SetValue<>(key, ctx -> pos));
             actions.add(new Timeout(100, new WithLease(Set.of(Resource.SLOT, Resource.LOOK, Resource.INTERACT), LeasePolicy.WAIT,
-                new PlaceBlock(key, stack -> stack.isOf(Items.OBSIDIAN), true, route.world, route.outputs))));
+                PlaceBlock.againstAir(key, stack -> stack.isOf(Items.OBSIDIAN), route.world, route.outputs))));
             actions.add(new HunterNotePlacedBlock(check, pos));
         }
-        return new Sequence("build", actions.toArray(Node[]::new));
+        return new Sequence("place-frame-in-air", actions.toArray(Node[]::new));
     }
 
     private static Node ignite(HunterCheckContext check) {
