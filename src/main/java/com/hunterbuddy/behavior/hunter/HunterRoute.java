@@ -48,6 +48,7 @@ public final class HunterRoute {
     boolean stateRestored;
     HunterCheckContext check;
     HunterRouteEnd end;
+    HunterFoundSite found;
     HunterSegment segment;
     HunterFrontier next;
     HunterFrontier frontier;
@@ -90,6 +91,7 @@ public final class HunterRoute {
     HunterDimension dimension() { return dimension; }
     boolean netherRoofUnsupported() { return nativeMode() && !baritone.elytraAvailable(); }
     boolean endReached() { return end != null; }
+    boolean foundEnd() { return end != null && end.kind() == HunterRouteEnd.Kind.FOUND; }
     boolean endActionDisconnect() { return settings.endAction() == HunterEndAction.DISCONNECT; }
     boolean checkSelected() { return check != null; }
     boolean pilotStatePending() { return !stateRestored; }
@@ -155,10 +157,11 @@ public final class HunterRoute {
     HunterPilotState pilotState() {
         Map<HunterDimension, HunterBranchState> snapshot = new EnumMap<>(branches);
         if (dimension != null) snapshot.put(dimension, branchState());
-        return new HunterPilotState(1, attempts, deferred, snapshot);
+        return new HunterPilotState(1, attempts, deferred, snapshot, runtime.found().reported());
     }
 
     void restore(HunterPilotState state) {
+        runtime.found().restore(state.reportedSites());
         attempts.clear();
         attempts.putAll(state.attempts());
         deferred.clear();

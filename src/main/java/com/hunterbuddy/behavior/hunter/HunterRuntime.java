@@ -19,6 +19,7 @@ public final class HunterRuntime implements AutoCloseable {
     private final HunterDisplay display;
     private final HunterCheckRegistry checks;
     private final HunterFallbackReader fallbacks;
+    private final HunterFoundWatch found;
     private boolean closed;
 
     public HunterRuntime(HunterSettings settings, Consumer<String> log, Consumer<String> announce) {
@@ -36,6 +37,8 @@ public final class HunterRuntime implements AutoCloseable {
         fallbacks = new HunterFallbackReader(regions, (dim, portal) -> checks().rememberPortal(dim, portal),
             pin -> display.pin(pin.name(), pin.dimension(), pin.x(), pin.z()), this::log, settings, new WorldReader(client));
         checks = new HunterCheckRegistry(settings, world, regions, display, fallbacks, this::log, announce);
+        found = new HunterFoundWatch(settings, world, regions, this::log, announce,
+            site -> display.pin(site.waypoint(), site.dimension(), (int) Math.round(site.x()), (int) Math.round(site.z())));
     }
 
     public void start() {
@@ -99,6 +102,7 @@ public final class HunterRuntime implements AutoCloseable {
         }
         analysis.finish();
         analysis.submitIfDue(tick);
+        if (available && regions.memory() != null) found.tick(tick, client.player.getX(), client.player.getZ());
         if (available && regions.memory() != null && evaluation.due(tick)) {
             evaluation.evaluate(tick);
             display.syncWaypoints();
@@ -118,6 +122,7 @@ public final class HunterRuntime implements AutoCloseable {
     public HunterEvaluation evaluation() { return evaluation; }
     public HunterDisplay display() { return display; }
     public HunterCheckRegistry checks() { return checks; }
+    public HunterFoundWatch found() { return found; }
 
     @Override
     public void close() {
@@ -129,6 +134,7 @@ public final class HunterRuntime implements AutoCloseable {
         signals.close();
         chunks.close();
         analysis.close();
+        found.flush();
         regions.close();
     }
 }

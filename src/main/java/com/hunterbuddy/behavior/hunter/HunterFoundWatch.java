@@ -1,0 +1,122 @@
+package com.hunterbuddy.behavior.hunter;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+
+public final class HunterFoundWatch {
+    private final HunterSettings settings;
+    private final boolean pilot;
+    private final HunterWorldSession world;
+    private final HunterRegionMemory regions;
+    private final Consumer<String> log;
+    private final Consumer<String> announce;
+    private final Consumer<HunterFoundSite> pin;
+    private final HunterFoundDetector detector = new HunterFoundDetector();
+    private final List<HunterFoundSite> reported = new ArrayList<>();
+    private Supplier<HunterSegment> trail = () -> null;
+    private BooleanSupplier ready = () -> true;
+    private String server = "";
+    private CompletableFuture<HunterPilotState> loading;
+    private CompletableFuture<Void> saving;
+    private HunterPilotState restored;
+    private HunterPilotState attempted;
+    private HunterFoundSite latest;
+    private long lastTick = -20;
+    private long savedAt;
+
+    public HunterFoundWatch(HunterSettings settings, HunterWorldSession world, HunterRegionMemory regions,
+                            Consumer<String> log, Consumer<String> announce, Consumer<HunterFoundSite> pin) {
+        this.settings = settings;
+        pilot = settings.autopilot();
+        this.world = world;
+        this.regions = regions;
+        this.log = log;
+        this.announce = announce;
+        this.pin = pin;
+    }
+
+    public void follow(Supplier<HunterSegment> value, BooleanSupplier restored) { trail = value; ready = restored; }
+    public HunterFoundSite latest() { return latest; }
+    public List<HunterFoundSite> reported() { return List.copyOf(reported); }
+
+    public CompletableFuture<HunterPilotState> loading() {
+        if (!server.equals(world.server()) || loading == null) {
+            flush();
+            server = world.server();
+            reported.clear();
+            latest = null;
+            restored = null;
+            attempted = null;
+            saving = null;
+            lastTick = -20;
+            loading = regions.loadPilotState();
+        }
+        return loading;
+    }
+
+    public void restore(List<HunterFoundSite> sites) {
+        for (HunterFoundSite site : sites) if (!known(site)) reported.add(site);
+    }
+
+    public void tick(long tick, double x, double z) {
+        CompletableFuture<HunterPilotState> pending = loading();
+        if (!pending.isDone()) return;
+        if (restored == null) {
+            restored = pending.join();
+            restore(restored.reportedSites());
+        }
+        saveShadow(tick);
+        if (!ready.getAsBoolean()) return;
+        if (tick - lastTick < 20) return;
+        lastTick = tick;
+        HunterGrid grid = regions.grid();
+        if (grid == null) return;
+        HunterSegment segment = trail.get();
+        HunterFoundSite found = detector.detect(world.dimension(), grid, x, z, System.currentTimeMillis(), segment, settings);
+        if (found == null || known(found)) return;
+        String message = "FOUND kind=" + found.kind() + " dim=" + found.dimension() + " center=" + found.center()
+            + " evidence=" + found.evidenceText() + " branch=" + (segment == null ? "none" : segment.id());
+        log.accept(message);
+        announce.accept("HunterBot " + message);
+        pin.accept(found);
+        reported.add(found);
+        latest = found;
+        saveShadow(tick);
+    }
+
+    private boolean known(HunterFoundSite found) {
+        return reported.stream().anyMatch(site -> site.dimension() == found.dimension() && Math.hypot(site.x() - found.x(), site.z() - found.z()) < 128);
+    }
+
+    private HunterPilotState snapshot() {
+        return new HunterPilotState(restored.version(), restored.attempts(), restored.deferred(), restored.branches(), reported());
+    }
+
+    private void saveShadow(long tick) {
+        if (pilot || restored == null) return;
+        if (saving != null) {
+            if (!saving.isDone()) return;
+            try { saving.join(); }
+            catch (RuntimeException ex) { log.accept("FOUND_STATE_SAVE_FAILED reason=" + ex.getMessage()); attempted = null; }
+            saving = null;
+        }
+        HunterPilotState snapshot = snapshot();
+        if (snapshot.equals(attempted) && tick - savedAt < 600) return;
+        attempted = snapshot;
+        savedAt = tick;
+        saving = regions.savePilotState(server, snapshot);
+    }
+
+    public void flush() {
+        if (pilot || restored == null || server.isEmpty()) return;
+        HunterPilotState snapshot = snapshot();
+        regions.savePilotState(server, snapshot).exceptionally(ex -> {
+            log.accept("FOUND_STATE_SAVE_FAILED reason=" + ex.getMessage());
+            return null;
+        });
+    }
+}

@@ -18,6 +18,7 @@ public final class HunterBlockSignals {
         Blocks.NETHER_WART, Blocks.SPAWNER, Blocks.CHEST);
 
     public List<HunterSignal> scan(HunterChunkSnapshot chunk, ChunkEra era) {
+        if (chunk.dimension() == HunterDimension.OVERWORLD) return overworld(chunk, era);
         List<HunterSignal> signals = new ArrayList<>();
         signals.addAll(new HunterRoofSignals().scan(chunk, era));
         HunterSignalAccumulator blocks = new HunterSignalAccumulator(chunk.seenAt(), era);
@@ -36,8 +37,7 @@ public final class HunterBlockSignals {
                 if (fire && state.isOf(Blocks.FIRE)) {
                     BlockState base = state(chunk, x, bottom + y - 1, z);
                     if (!base.isOf(Blocks.NETHERRACK) && !base.isOf(Blocks.MAGMA_BLOCK)) {
-                        blocks.add(chunk.dimension() == HunterDimension.NETHER ? HunterSignal.Kind.FIRE
-                            : HunterSignal.Kind.OVERWORLD_FIRE, chunk.x() * 16 + x, bottom + y, chunk.z() * 16 + z);
+                        blocks.add(HunterSignal.Kind.FIRE, chunk.x() * 16 + x, bottom + y, chunk.z() * 16 + z);
                     }
                 }
             }
@@ -45,6 +45,41 @@ public final class HunterBlockSignals {
         signals.addAll(blocks.signals());
         return List.copyOf(signals);
     }
+
+    private List<HunterSignal> overworld(HunterChunkSnapshot chunk, ChunkEra era) {
+        HunterSignalAccumulator blocks = new HunterSignalAccumulator(chunk.seenAt(), era);
+        boolean chests = groupedChests(chunk);
+        for (int index = 0; index < chunk.sections().size(); index++) {
+            ChunkSection section = chunk.sections().get(index);
+            if (section.isEmpty() || !section.hasAny(state -> overworldKind(state, era, chests) != null)) continue;
+            int bottom = chunk.bottomY() + index * 16;
+            for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+                HunterSignal.Kind kind = overworldKind(section.getBlockState(x, y, z), era, chests);
+                if (kind != null) blocks.add(kind, chunk.x() * 16 + x, bottom + y, chunk.z() * 16 + z);
+            }
+        }
+        return blocks.signals();
+    }
+
+    private HunterSignal.Kind overworldKind(BlockState state, ChunkEra era, boolean chests) {
+        if (state.getBlock() instanceof ShulkerBoxBlock) return HunterSignal.Kind.SHULKER;
+        if (state.isOf(Blocks.ENDER_CHEST) || chests && chest(state)) return HunterSignal.Kind.CHEST;
+        if (era == ChunkEra.OLD_112 && state.getBlock() instanceof BedBlock) return HunterSignal.Kind.BED;
+        return null;
+    }
+
+    private boolean groupedChests(HunterChunkSnapshot chunk) {
+        int count = 0;
+        for (ChunkSection section : chunk.sections()) {
+            if (!section.hasAny(this::chest)) continue;
+            for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+                if (chest(section.getBlockState(x, y, z)) && ++count >= 2) return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean chest(BlockState state) { return state.isOf(Blocks.CHEST) || state.isOf(Blocks.TRAPPED_CHEST); }
 
     private boolean player(BlockState state, boolean ruined) {
         if (state.isAir() || NATURAL_112.contains(state.getBlock())) return false;

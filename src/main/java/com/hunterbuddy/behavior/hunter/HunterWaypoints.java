@@ -18,7 +18,7 @@ import xaeroplus.feature.waypoint.WaypointAPI;
 
 public final class HunterWaypoints {
     private static final String PREFIX = "HunterBot ";
-    private static final List<String> MANAGED = List.of("PORTAL_HIT ", "PORTAL_SEEN ", "SQUARE:", "END:", "SOURCE ", "ARRIVAL ", "FALLBACK_SOURCE ");
+    private static final List<String> MANAGED = List.of("PORTAL_HIT ", "PORTAL_SEEN ", "SQUARE:", "END:", "SOURCE ", "ARRIVAL ", "FALLBACK_SOURCE ", "FOUND_STASH ", "FOUND_BASE ");
     private final Consumer<String> log;
     private final java.util.Set<HunterDimension> initialized = java.util.EnumSet.noneOf(HunterDimension.class);
     private String lastError = "";

@@ -63,6 +63,7 @@ public final class HunterRegionMemory implements AutoCloseable {
     public HunterMemory memory() { return memory; }
     public CompletableFuture<HunterPilotState> loadPilotState() { return store.loadPilotState(world.server()); }
     public CompletableFuture<Void> savePilotState(HunterPilotState snapshot) { return store.savePilotState(world.server(), snapshot); }
+    public CompletableFuture<Void> savePilotState(String server, HunterPilotState snapshot) { return store.savePilotState(server, snapshot); }
     public CompletableFuture<Void> save() { return store.save(memory.snapshot()); }
     public CompletableFuture<Void> save(HunterDimension dimension, long key) { return store.save(world.server(), dimension, key, grid(dimension).snapshot(key)); }
 

@@ -27,6 +27,7 @@ public final class HunterPilotTree {
     private HunterPilotTree() {}
 
     public static Node build(HunterRoute route) {
+        route.runtime.found().follow(() -> route.dimension() == route.runtime.world().dimension() ? route.segment : null, () -> route.stateRestored);
         FlightPlan hold = new FlightPlan(route.world::feet, route.world::feet, false, route.world, route.baritone, route.outputs);
         hold.equipmentJournal = route.journal;
         int acquire = route.settings.integer("acquire-seconds") * 20;
@@ -42,6 +43,10 @@ public final class HunterPilotTree {
             guard("end-reached", route::endReached, new Sequence("report-end-and-stop",
                 new Selector("finish-end-report",
                     HunterRouteTree.fallback("END", new HunterReportEnd(route), new HunterNoteRouteFailure(route, "END")), new Succeed()),
+                new Selector("finish-found-retreat", new Sequence("found-retreat",
+                    new Condition("found-end", sensors -> route.foundEnd()),
+                    HunterRouteTree.fallback("RETREAT", new Deferred("retreat-out-of-sight", () -> HunterRetreatTree.build(route)),
+                        new HunterNoteRouteFailure(route, "RETREAT"))), new Succeed()),
                 new Selector("end-action", new Sequence("disconnect-at-end",
                     new Condition("end-action-disconnect", sensors -> route.endActionDisconnect()),
                     StopBot.disconnecting(ExitReason.COMPLETED, ctx -> route.end.reason())),
@@ -65,6 +70,7 @@ public final class HunterPilotTree {
                     new HunterNoteRouteFailure(route, "ACQUIRE")))));
         return new Timeout(Integer.MAX_VALUE, new Parallel("hunter-pilot", ParallelPolicy.MAIN, RestartPolicy.restart(Integer.MAX_VALUE),
             decision, HunterRouteTree.fallback("PERCEIVE", new HunterPerceive(route), new HunterNoteRouteFailure(route, "PERCEIVE")),
+            HunterRouteTree.fallback("FOUND", new HunterNoteFound(route), new HunterNoteRouteFailure(route, "FOUND")),
             HunterRouteTree.fallback("PERSIST", new HunterPersistPilotState(route), new HunterNoteRouteFailure(route, "PERSIST"))));
     }
 

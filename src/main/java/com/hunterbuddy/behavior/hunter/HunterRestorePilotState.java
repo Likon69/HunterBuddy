@@ -24,7 +24,7 @@ public final class HunterRestorePilotState extends Action {
         try {
             if (route.runtime.world().server().isEmpty()) return new Running("waiting for hunter server binding");
             if (loading == null) {
-                try { loading = route.runtime.regions().loadPilotState(); }
+                try { loading = route.runtime.found().loading(); }
                 catch (RuntimeException ex) {
                     route.runtime.log("PILOT_STATE_UNREADABLE reason=" + ex.getMessage());
                     loading = CompletableFuture.completedFuture(new HunterPilotState());
@@ -41,6 +41,6 @@ public final class HunterRestorePilotState extends Action {
             route.regear.restore(ctx);
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
-        catch (RuntimeException ex) { return fail(FailureCode.FAULT, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
+        catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
     }
 }

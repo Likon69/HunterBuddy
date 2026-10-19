@@ -61,6 +61,13 @@ public final class HunterSettings {
         integer(group, "regear-food", 16, 0, 2304, "M: food items below which HunterBot regears and up to which it takes food.");
         integer(group, "regear-ender-chests", 2, 2, 27, "M: ender chests a regear keeps; the service and spare ender chests are consumed only while more than this many are carried, and the core keeps at least 2.");
         integer(group, "regear-seconds", 600, 60, 3600, "M: timeout of one regear unit, from landing to the stored supply shulker and the collected obsidian.");
+        integer(group, "found-radius", 128, 16, 512, "M: radius in blocks of the evidence considered for a base or stash.");
+        integer(group, "found-stash-storage", 3, 1, 256, "M: storage evidence required for a stash.");
+        integer(group, "found-stash-shulkers", 1, 1, 256, "M: placed shulkers required among stash storage evidence.");
+        integer(group, "found-base-life", 1, 1, 256, "M: life or decoration evidence required for a base.");
+        integer(group, "found-base-support", 1, 1, 256, "M: storage or construction evidence required alongside life or decoration.");
+        integer(group, "found-construction-chunks", 4, 1, 64, "M: chunks with player blocks outside the followed trail band required as construction evidence.");
+        integer(group, "found-retreat", 256, 128, 2048, "M: distance in blocks from a found site for retreating toward the arrival side before stopping.");
         squareSides = group.add(new StringSetting.Builder().name("hunter-portal-sides")
             .description("Candidate historical portal square sides, comma separated values from 3 to 31, odd or even; an even side can also come from an odd square whose fringe is still old, which biases the radius estimate; M1 is measured per dimension.")
             .defaultValue("13,15,17").build());
