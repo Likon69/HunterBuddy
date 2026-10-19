@@ -9,16 +9,18 @@ import com.hunterbuddy.behavior.core.TickContext;
 
 public final class HunterRefusePilot extends Action {
     private final HunterRoute route;
+    private final String reason;
 
-    public HunterRefusePilot(HunterRoute route) {
+    public HunterRefusePilot(HunterRoute route, String reason) {
         super("refuse-pilot");
         this.route = route;
+        this.reason = reason;
     }
 
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            route.result = "Nether under-roof autopilot requires the native Baritone elytra process";
+            route.result = reason;
             route.runtime.log("PILOT_REFUSED reason=" + route.result);
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }

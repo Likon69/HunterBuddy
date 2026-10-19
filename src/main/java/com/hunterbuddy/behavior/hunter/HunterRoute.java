@@ -98,6 +98,7 @@ public final class HunterRoute {
 
     HunterDimension dimension() { return dimension; }
     boolean netherRoofUnsupported() { return !stateRestored && nativeMode() && !baritone.elytraAvailable(); }
+    boolean glidingWithoutChestplate() { return !stateRestored && world.client().player.isGliding() && noChestplate(); }
     boolean endReached() { return end != null; }
     boolean foundEnd() { return end != null && end.kind() == HunterRouteEnd.Kind.FOUND; }
     boolean endActionDisconnect() { return settings.endAction() == HunterEndAction.DISCONNECT; }

@@ -9,6 +9,8 @@ import com.hunterbuddy.behavior.nodes.Sequence;
 import com.hunterbuddy.behavior.nodes.Succeed;
 import com.hunterbuddy.behavior.nodes.Timeout;
 import com.hunterbuddy.behavior.trees.ContainerTree;
+import com.hunterbuddy.behavior.trees.GroundTravel;
+import net.minecraft.util.math.BlockPos;
 
 public final class HunterRegearCleanupTree {
     private HunterRegearCleanupTree() {}
@@ -21,7 +23,13 @@ public final class HunterRegearCleanupTree {
             attempt(route, "RETURN_SITE", new Selector("return-to-cleanup-site",
                 new Condition("already-near-regear-site", sensors -> !regear.awayFromSite()),
                 new Deferred("cleanup-return-to-site", () -> HunterTravelTree.build(route, regear::site))).propagateFailures()),
+            attempt(route, "WALK_SHULKER", new Selector("walk-to-cleanup-shulker",
+                new Condition("no-shulker-walk-needed", sensors -> sensors.gliding() || !regear.shulkerStanding() || !farFrom(route, regear.shulker.pos())),
+                new Deferred("cleanup-walk-to-shulker", () -> GroundTravel.build(regear.shulker.pos(), 2, route.baritone, route.outputs))).propagateFailures()),
             attempt(route, "SHULKER", new Deferred("cleanup-recover-shulker", () -> recoverShulker(route))),
+            attempt(route, "WALK_CHEST", new Selector("walk-to-cleanup-chest",
+                new Condition("no-chest-walk-needed", sensors -> sensors.gliding() || !chest.present(route.world) || !farFrom(route, chest.pos)),
+                new Deferred("cleanup-walk-to-chest", () -> GroundTravel.build(chest.pos, 2, route.baritone, route.outputs))).propagateFailures()),
             attempt(route, "BREAK_SERVICE", new Selector("cleanup-break-service-chest",
                 new Condition("service-chest-absent", sensors -> !chest.present(route.world)),
                 new Deferred("cleanup-break-chest", () -> new Timeout(700, HunterConsumedChestTree.breakChest(route, chest)))).propagateFailures()),
@@ -34,6 +42,10 @@ public final class HunterRegearCleanupTree {
     private static Node recoverShulker(HunterRoute route) {
         if (!route.regear.shulkerStanding()) return new Succeed();
         return new Sequence("confirm-and-recover-shulker", new Timeout(240, new HunterConfirmShulkerPlacement(route)), HunterRecoverShulkerTree.build(route));
+    }
+
+    private static boolean farFrom(HunterRoute route, BlockPos pos) {
+        return pos != null && pos.getSquaredDistance(route.world.feet()) > 16;
     }
 
     private static Node attempt(HunterRoute route, String stage, Node child) {
