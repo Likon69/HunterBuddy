@@ -26,6 +26,7 @@ public final class FlightPlan {
     private final Supplier<BlockPos> destinationSource;
     private final Supplier<BlockPos> homeSource;
     public boolean returning;
+    public boolean oneWay;
     public FlightPerformance performance;
     public FlightBudget budget;
     public BlockPos destination;
@@ -72,7 +73,7 @@ public final class FlightPlan {
             throw new OperationFailure(FailureCode.REFUSED, "flight destination outside world border");
         }
         if (atDestination()) return;
-        double homeDistance = Math.hypot(destination.getX() - home.getX(), destination.getZ() - home.getZ());
+        double homeDistance = oneWay ? 0 : Math.hypot(destination.getX() - home.getX(), destination.getZ() - home.getZ());
         int required = budget.tripRockets(distance(destination), homeDistance, returning);
         if (world.countMatching(Rockets::isPlain) < required) {
             throw new OperationFailure(FailureCode.BUDGET, "flight budget missing: need " + required + " plain rockets including return reserve");
@@ -105,11 +106,11 @@ public final class FlightPlan {
     }
 
     public int rocketReserve() {
-        return returning ? 0 : budget.reserve(distance(home));
+        return returning ? 0 : budget.reserve(oneWay ? 0 : distance(home));
     }
 
     public int wearRequired() {
-        double backDistance = Math.hypot(destination.getX() - home.getX(), destination.getZ() - home.getZ());
+        double backDistance = oneWay ? 0 : Math.hypot(destination.getX() - home.getX(), destination.getZ() - home.getZ());
         return budget.tripWear(distance(destination), backDistance, returning);
     }
 
@@ -144,7 +145,7 @@ public final class FlightPlan {
     }
 
     public int returnWear() {
-        return budget.returnWear(distance(home));
+        return budget.returnWear(oneWay ? 0 : distance(home));
     }
 
     public boolean nearDestination() {
