@@ -14,13 +14,23 @@ import com.hunterbuddy.behavior.mc.FlightPlan;
 
 public final class FlightScope extends Decorator {
     private final FlightPlan plan;
+    private final boolean measured;
     private FlightMeasurement measurement;
     private FlightBiomes biomes;
     private boolean initialized;
 
     public FlightScope(FlightPlan plan, Node child) {
-        super("measured-flight", child);
+        this(plan, child, true);
+    }
+
+    private FlightScope(FlightPlan plan, Node child, boolean measured) {
+        super(measured ? "measured-flight" : "unmeasured-flight", child);
         this.plan = plan;
+        this.measured = measured;
+    }
+
+    public static FlightScope unmeasured(FlightPlan plan, Node child) {
+        return new FlightScope(plan, child, false);
     }
 
     @Override
@@ -37,16 +47,20 @@ public final class FlightScope extends Decorator {
                 plan.initialize(ctx);
                 plan.outputs.flight().claim(ctx.owner(), plan::rocketReserve);
                 plan.outputs.inventory().observePlayer();
-                measurement = new FlightMeasurement(plan);
-                measurement.reset(ctx);
-                biomes = new FlightBiomes(plan.world, ctx);
+                if (measured) {
+                    measurement = new FlightMeasurement(plan);
+                    measurement.reset(ctx);
+                    biomes = new FlightBiomes(plan.world, ctx);
+                }
                 initialized = true;
             }
             if (!plan.worldKey.equals(plan.world.storageKey())) {
                 return fail(FailureCode.REFUSED, "flight belongs to another world or dimension");
             }
-            measurement.sample(ctx);
-            biomes.sample(ctx);
+            if (measured) {
+                measurement.sample(ctx);
+                biomes.sample(ctx);
+            }
             plan.observer.accept(ctx);
             if (!plan.returning && ctx.sensors().gliding() && plan.totalDurability() <= plan.returnWear() + 16) {
                 String reason = "untouchable return elytra durability reserve reached";
@@ -72,7 +86,7 @@ public final class FlightScope extends Decorator {
 
     @Override
     protected void onResume(TickContext ctx, long ticks, long ms) {
-        if (initialized && plan.world.available()) measurement.reset(ctx);
+        if (measured && initialized && plan.world.available()) measurement.reset(ctx);
         if (initialized && !plan.outputs.flight().ownsPilot(ctx.owner())) {
             plan.outputs.flight().claim(ctx.owner(), plan::rocketReserve);
         }
@@ -81,7 +95,7 @@ public final class FlightScope extends Decorator {
 
     @Override
     protected void onStop(TickContext ctx, ExitReason reason) {
-        if (initialized && plan.world.available() && plan.worldKey.equals(plan.world.storageKey())) {
+        if (measured && initialized && plan.world.available() && plan.worldKey.equals(plan.world.storageKey())) {
             measurement.sample(ctx);
             plan.performance.save(ctx);
             biomes.save(ctx);

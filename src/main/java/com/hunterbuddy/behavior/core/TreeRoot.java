@@ -36,6 +36,7 @@ public final class TreeRoot {
     private boolean borrowed;
     private ExitReason landingStopReason;
     private String landingStopDetail;
+    private boolean landingStopDisconnect;
 
     public TreeRoot(TickContext ctx, TreeHooks hooks, Recovery recovery) {
         this.ctx = Objects.requireNonNull(ctx);
@@ -45,7 +46,7 @@ public final class TreeRoot {
         TreeValidator.validate(hooks.build(), recovery);
         TreeValidator.bind(recovery, "recovery", "core", Hook.RECOVERY);
         recovery.taskOwner(hooks.taskOwner());
-        ctx.stopReportHandler(this::requestStop);
+        ctx.stopReportHandler((reason, detail, disconnect) -> requestStop(reason, detail, disconnect));
     }
 
     public void start() {
@@ -67,17 +68,26 @@ public final class TreeRoot {
     }
 
     public void requestStop(ExitReason reason, String detail) {
-        mutate(() -> requestStopNow(reason, detail));
+        requestStop(reason, detail, false);
+    }
+
+    public void requestStop(ExitReason reason, String detail, boolean disconnect) {
+        mutate(() -> requestStopNow(reason, detail, disconnect));
     }
 
     private void requestStopNow(ExitReason reason, String detail) {
+        requestStopNow(reason, detail, false);
+    }
+
+    private void requestStopNow(ExitReason reason, String detail, boolean disconnect) {
         if (state == RootState.STOPPED) return;
         if (landingStopReason != null) {
-            stopNow(reason, landingStopReason + ": " + landingStopDetail + "; landing failed: " + detail);
+            stopNow(reason, landingStopReason + ": " + landingStopDetail + "; landing failed: " + detail, disconnect);
         } else if (ctx.sensors().gliding() && reason != ExitReason.DEAD
             && reason != ExitReason.DISCONNECTED) {
             landingStopReason = reason;
             landingStopDetail = detail;
+            landingStopDisconnect = disconnect;
             hooks.haltAll(ctx, ExitReason.ABORTED);
             recovery.halt(ctx, ExitReason.ABORTED);
             ctx.leases().releaseAll();
@@ -87,7 +97,7 @@ public final class TreeRoot {
             heldGates = List.of();
             pauseCause = "landing before stop: " + detail;
             state = RootState.RUNNING;
-        } else stopNow(reason, detail);
+        } else stopNow(reason, detail, disconnect);
     }
 
     public boolean landingToStop() {
@@ -95,14 +105,21 @@ public final class TreeRoot {
     }
 
     private void stopNow(ExitReason reason, String detail) {
+        stopNow(reason, detail, false);
+    }
+
+    private void stopNow(ExitReason reason, String detail, boolean disconnect) {
         if (state == RootState.STOPPED && reason != ExitReason.FAULT) return;
+        boolean finalDisconnect = reason != ExitReason.DEAD && reason != ExitReason.DISCONNECTED
+            && (disconnect || landingStopDisconnect || stopReport != null && stopReport.disconnect());
         state = RootState.STOPPED;
         landingStopReason = null;
         landingStopDetail = null;
+        landingStopDisconnect = false;
         pauseEntry = null;
         pauseCause = "none";
         heldGates = List.of();
-        stopReport = new StopReport(reason, detail, hooks.taskOwner(), ctx.tick(), ctx.nowMs());
+        stopReport = new StopReport(reason, detail, hooks.taskOwner(), ctx.tick(), ctx.nowMs(), finalDisconnect);
         RuntimeException failure = null;
         try {
             hooks.haltAll(ctx, reason);

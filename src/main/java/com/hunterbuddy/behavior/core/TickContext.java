@@ -30,7 +30,7 @@ public final class TickContext {
     private Sensors sensors;
     private Node current;
     private long evidenceSequence;
-    private BiConsumer<ExitReason, String> stopHandler;
+    private StopHandler stopHandler;
     private int monitorDepth;
     private boolean idleAnnounced;
     private String pluginOwner;
@@ -244,6 +244,11 @@ public final class TickContext {
     }
 
     public void stopReportHandler(BiConsumer<ExitReason, String> handler) {
+        Objects.requireNonNull(handler);
+        stopReportHandler((reason, detail, disconnect) -> handler.accept(reason, detail));
+    }
+
+    public void stopReportHandler(StopHandler handler) {
         stopHandler = Objects.requireNonNull(handler);
     }
 
@@ -252,7 +257,16 @@ public final class TickContext {
     }
 
     public void stopBot(ExitReason reason, String detail) {
+        stopBot(reason, detail, false);
+    }
+
+    public void stopBot(ExitReason reason, String detail, boolean disconnect) {
         if (stopHandler == null) throw new IllegalStateException("no bot stop handler installed");
-        stopHandler.accept(Objects.requireNonNull(reason), Objects.requireNonNull(detail));
+        stopHandler.accept(Objects.requireNonNull(reason), Objects.requireNonNull(detail), disconnect);
+    }
+
+    @FunctionalInterface
+    public interface StopHandler {
+        void accept(ExitReason reason, String detail, boolean disconnect);
     }
 }

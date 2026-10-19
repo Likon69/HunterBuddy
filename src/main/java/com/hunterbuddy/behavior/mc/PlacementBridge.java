@@ -89,6 +89,35 @@ public final class PlacementBridge {
         return consumables.pillar(stack);
     }
 
+    public NodeResult placeAgainstAir(TickContext ctx, BlockPos pos, Predicate<ItemStack> filter) {
+        for (Resource resource : new Resource[]{Resource.SLOT, Resource.LOOK, Resource.INTERACT}) {
+            if (ctx.leases().holder(resource).filter(lease -> lease.state() == LeaseState.GRANTED && lease.owner().equals(ctx.owner())).isEmpty()) {
+                throw new IllegalStateException("placement without " + resource + " lease");
+            }
+        }
+        if (!world.inBounds(pos) || !world.loaded(pos)) return new Failure(FailureCode.UNREACHABLE, "placement outside loaded world");
+        int slot = world.findSlot(stack -> filter.test(stack) && consumables.placement(stack));
+        if (slot < 0) return new Failure(FailureCode.MISSING_ITEM, "No hotbar block outside reserves; reserve=25 enderChestsMin=2");
+        if (!PlacementUtils.canPlace(pos, false)) return new Running("waiting for free placement space");
+        BlockHitResult hit = new BlockHitResult(Vec3d.ofCenter(pos), Direction.UP, pos, true);
+        if (world.client().player.getEyePos().squaredDistanceTo(hit.getPos()) > PlacementUtils.DEFAULT_REACH * PlacementUtils.DEFAULT_REACH) {
+            return new Failure(FailureCode.UNREACHABLE, "placement is out of reach");
+        }
+        float[] angles = PlacementUtils.rotationsForHit(hit);
+        LookIntent look = new LookIntent(ctx.sensors().yaw() + Conditions.wrap(angles[0] - ctx.sensors().yaw()), angles[1]);
+        outputs.look(ctx.owner(), look);
+        outputs.slot(ctx.owner(), new SlotIntent(slot, true));
+        if (!Conditions.facing(ctx.sensors(), look) || ctx.sensors().selectedSlot() != slot || ctx.sensors().serverSlot() != slot
+            || !outputs.slotSettled(slot)) return new Running("aligning visible placement look and slot");
+        if (outputs.nativeTick() - emittedAt < 1) return new Running("placement cadence=1");
+        ItemStack stack = world.client().player.getInventory().getStack(slot);
+        if (!filter.test(stack) || !consumables.placement(stack)) return new Failure(FailureCode.MISSING_ITEM, "reserve=25");
+        emittedAt = outputs.nativeTick();
+        receipt = new Receipt(world.identity(), pos.toImmutable(), ((BlockItem) stack.getItem()).getBlock());
+        PlacementUtils.grimPlace(hit);
+        return Success.INSTANCE;
+    }
+
     public NodeResult ignite(TickContext ctx, BlockPos support, Direction face) {
         for (Resource resource : new Resource[]{Resource.SLOT, Resource.LOOK, Resource.INTERACT}) {
             if (ctx.leases().holder(resource).filter(lease -> lease.state() == LeaseState.GRANTED && lease.owner().equals(ctx.owner())).isEmpty()) {

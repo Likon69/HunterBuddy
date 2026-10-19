@@ -259,23 +259,32 @@ public final class BehaviorEngine {
     }
 
     public void stopBot(ExitReason reason, String detail) {
+        stopBot(reason, detail, false);
+    }
+
+    public void stopBot(ExitReason reason, String detail, boolean disconnect) {
         Objects.requireNonNull(reason);
         Objects.requireNonNull(detail);
         if (callback == Callback.STOP) return;
         pending.clear();
-        if (ticking || callback != Callback.NONE) pending.addLast(() -> stopNow(reason, detail));
-        else stopNow(reason, detail);
+        if (ticking || callback != Callback.NONE) pending.addLast(() -> stopNow(reason, detail, disconnect));
+        else stopNow(reason, detail, disconnect);
     }
 
     private void stopNow(ExitReason reason, String detail) {
+        stopNow(reason, detail, false);
+    }
+
+    private void stopNow(ExitReason reason, String detail, boolean disconnect) {
         if (bot == null) return;
         try {
-            root.stop(reason, detail);
+            if (disconnect) root.requestStop(reason, detail, true);
+            else root.stop(reason, detail);
             ctx.end();
         } catch (RuntimeException ex) {
             root.fault(ex);
         }
-        finishStop();
+        if (root.state() == RootState.STOPPED) finishStop();
     }
 
     public void tick() {
@@ -391,11 +400,11 @@ public final class BehaviorEngine {
     private void callBot(Callback call, Runnable work) {
         if (callback != Callback.NONE) throw new IllegalStateException("reentrant bot callback");
         callback = call;
-        ctx.stopReportHandler(this::stopBot);
+        ctx.stopReportHandler((reason, detail, disconnect) -> stopBot(reason, detail, disconnect));
         try {
             work.run();
         } finally {
-            ctx.stopReportHandler((reason, detail) -> root.requestStop(reason, detail));
+            ctx.stopReportHandler((reason, detail, disconnect) -> root.requestStop(reason, detail, disconnect));
             callback = Callback.NONE;
         }
     }

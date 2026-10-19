@@ -12,6 +12,7 @@ import java.util.function.Function;
 public final class StopBot extends Node {
     private final ExitReason exitReason;
     private final Function<TickContext, String> reason;
+    private final boolean disconnect;
 
     public StopBot(String reason) {
         this(ExitReason.STOPPED, reason);
@@ -22,9 +23,14 @@ public final class StopBot extends Node {
     }
 
     private StopBot(ExitReason exitReason, Function<TickContext, String> reason) {
+        this(exitReason, reason, false);
+    }
+
+    private StopBot(ExitReason exitReason, Function<TickContext, String> reason, boolean disconnect) {
         super("stop-bot");
         this.exitReason = Objects.requireNonNull(exitReason);
         this.reason = Objects.requireNonNull(reason);
+        this.disconnect = disconnect;
     }
 
     public static StopBot withReason(Function<TickContext, String> reason) {
@@ -33,6 +39,10 @@ public final class StopBot extends Node {
 
     public static StopBot withReason(ExitReason exitReason, Function<TickContext, String> reason) {
         return new StopBot(exitReason, reason);
+    }
+
+    public static StopBot disconnecting(ExitReason exitReason, Function<TickContext, String> reason) {
+        return new StopBot(exitReason, reason, true);
     }
 
     private static Function<TickContext, String> fixedReason(String reason) {
@@ -44,7 +54,7 @@ public final class StopBot extends Node {
     protected NodeResult onTick(TickContext ctx) {
         String detail = Objects.requireNonNull(reason.apply(ctx));
         ctx.event(this, Kind.BOT, null, "stop", detail);
-        ctx.stopBot(exitReason, detail);
+        ctx.stopBot(exitReason, detail, disconnect);
         return Success.INSTANCE;
     }
 }

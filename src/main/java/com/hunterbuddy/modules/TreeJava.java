@@ -8,6 +8,7 @@ import com.hunterbuddy.behavior.core.EngineSnapshot;
 import com.hunterbuddy.behavior.core.ExitReason;
 import com.hunterbuddy.behavior.core.RootState;
 import com.hunterbuddy.behavior.core.Sensors;
+import com.hunterbuddy.behavior.core.StopReport;
 import com.hunterbuddy.behavior.core.TargetPoint;
 import com.hunterbuddy.behavior.farmer.FarmerBuddyBot;
 import com.hunterbuddy.behavior.farmer.FarmerCatalog;
@@ -87,7 +88,10 @@ import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.systems.modules.Modules;
+import net.minecraft.client.gui.screen.NoticeScreen;
+import net.minecraft.client.gui.screen.TitleScreen;
 import net.minecraft.item.Items;
+import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
 
 public final class TreeJava extends Module {
@@ -138,6 +142,7 @@ public final class TreeJava extends Module {
     private final Map<String, Setting<Boolean>> pluginSelection = new java.util.LinkedHashMap<>();
     private LabTask requestedTask;
     private String requestedBot;
+    private StopReport disconnectedStop;
 
     public TreeJava() {
         super(HunterBuddyAddon.HUNT_CATEGORY, "TreeJava", "Behavior tree laboratory: live movement, mining, placement and simulated scenarios.");
@@ -455,6 +460,7 @@ public final class TreeJava extends Module {
     public void stopEngine(ExitReason reason, String detail) {
         if (reason == ExitReason.WORLD_CHANGED) engine.outputs().worldLost();
         engine.stopBot(reason, detail);
+        finishStopped();
         if (isActive()) disable();
     }
 
@@ -487,8 +493,21 @@ public final class TreeJava extends Module {
             engine.fault(ex);
         } finally {
             serverFacts.endTick();
-            if (isActive() && engine.snapshot().state() == RootState.STOPPED) disable();
+            finishStopped();
         }
+    }
+
+    private void finishStopped() {
+        if (!isActive()) return;
+        EngineSnapshot snapshot = engine.snapshot();
+        if (snapshot.state() != RootState.STOPPED) return;
+        StopReport report = snapshot.stop();
+        disable();
+        if (report == null || !report.disconnect() || report == disconnectedStop) return;
+        disconnectedStop = report;
+        if (!world.available()) return;
+        mc.disconnect(Text.literal(report.detail()));
+        mc.setScreen(new NoticeScreen(() -> mc.setScreen(new TitleScreen()), Text.literal("TreeJava stopped"), Text.literal(report.detail())));
     }
 
     public EngineSnapshot snapshot() {
@@ -544,7 +563,7 @@ public final class TreeJava extends Module {
         inventory.worldLost();
         engine.outputs().worldLost();
         engine.disconnected();
-        if (isActive() && engine.snapshot().state() == RootState.STOPPED) disable();
+        finishStopped();
     }
 
     public void worldJoined() { engine.joined(); }
@@ -555,7 +574,7 @@ public final class TreeJava extends Module {
         if (live == null || !live.identity().equals(world.identity())) return;
         if (world.legacyRegear()) { flight.cancel(); return; }
         engine.tickPost();
-        if (engine.snapshot().state() == RootState.STOPPED) disable();
+        finishStopped();
     }
 
     public boolean hudEnabled() {
