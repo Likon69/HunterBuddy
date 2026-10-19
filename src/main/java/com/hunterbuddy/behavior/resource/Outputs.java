@@ -90,11 +90,12 @@ public final class Outputs {
     }
 
     public FlightBridge flight() { return Objects.requireNonNull(flight, "flight bridge not connected"); }
-    public void elytra(String owner, BlockPos destination, boolean rockets) {
+    public String elytra(String owner, BlockPos destination, boolean rockets) {
         Lease lease = requireLease(owner, Resource.BARITONE);
         if (rockets) requireLease(owner, Resource.ROCKETS);
-        Objects.requireNonNull(elytra).apply(lease, destination, rockets);
+        return Objects.requireNonNull(elytra).apply(lease, destination, rockets);
     }
+    public void holdElytraForLanding(boolean hold) { if (elytra != null) elytra.holdForLanding(hold); }
     public boolean ownElytra() { return elytra != null && elytra.owns(); }
     public boolean landingFlight() { return elytra != null && elytra.noRockets(); }
     public BlockPos lastGoal() { return baritoneOutput == null ? null : baritoneOutput.lastGoal(); }

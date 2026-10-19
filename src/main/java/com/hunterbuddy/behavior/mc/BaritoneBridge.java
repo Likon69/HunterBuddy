@@ -90,6 +90,11 @@ public final class BaritoneBridge {
     }
 
     public void flyTo(BlockPos destination) { requireInstance().getElytraProcess().pathTo(destination); }
+    public boolean elytraActive() {
+        IBaritone current = instance();
+        return current != null && current.getElytraProcess().isActive();
+    }
+
     public boolean ownsFlight(BlockPos destination) {
         IBaritone current = instance();
         return current != null && current.getElytraProcess().isActive() && destination.equals(current.getElytraProcess().currentDestination());

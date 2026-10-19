@@ -132,8 +132,9 @@ public final class KeepFlying extends Composite {
             BlockPos target = ctx.bb().get(ctx.owner(), TARGET).orElse(null);
             if (nativeFlight) {
                 if (target == null) return fail(FailureCode.NO_OPTION, "landing destination missing");
-                outputs.elytra(ctx.owner(), target, false);
-                if (++ticks > 20 && !bridge.ownsFlight(target)) return fail(FailureCode.UNREACHABLE, "Baritone landing process ended");
+                String refusal = outputs.elytra(ctx.owner(), target, false);
+                if (refusal != null) return fail(FailureCode.REFUSED, refusal);
+                if (++ticks > 20 && !outputs.ownElytra()) return fail(FailureCode.UNREACHABLE, "Baritone landing process ended");
             } else {
                 float yaw = ctx.sensors().yaw();
                 if (target != null) {
