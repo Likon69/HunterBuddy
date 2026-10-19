@@ -28,6 +28,7 @@ public final class HunterPilotTree {
 
     public static Node build(HunterRoute route) {
         FlightPlan hold = new FlightPlan(route.world::feet, route.world::feet, false, route.world, route.baritone, route.outputs);
+        hold.equipmentJournal = route.journal;
         int acquire = route.settings.integer("acquire-seconds") * 20;
         Node decision = new ReactiveSelector("hunter-pilot-decision",
             guard("nether-roof-unsupported", route::netherRoofUnsupported, new Sequence("refuse-pilot-and-stop",

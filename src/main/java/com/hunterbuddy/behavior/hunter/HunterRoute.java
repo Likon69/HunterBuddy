@@ -4,6 +4,8 @@ import com.hunterbuddy.behavior.core.Key;
 import com.hunterbuddy.behavior.core.Scope;
 import com.hunterbuddy.behavior.core.TickContext;
 import com.hunterbuddy.behavior.mc.BaritoneBridge;
+import com.hunterbuddy.behavior.mc.BlackboardEquipmentJournal;
+import com.hunterbuddy.behavior.mc.EquipmentJournal;
 import com.hunterbuddy.behavior.mc.FlightPlan;
 import com.hunterbuddy.behavior.mc.InventoryLayout;
 import com.hunterbuddy.behavior.mc.WorldReader;
@@ -29,6 +31,7 @@ public final class HunterRoute {
     final WorldReader world;
     final BaritoneBridge baritone;
     final Outputs outputs;
+    final EquipmentJournal journal = new BlackboardEquipmentJournal("hunter", null);
     final HunterNavigation navigation = new HunterNavigation();
     final HunterHighways highways = new HunterHighways();
     private HunterDimension dimension;

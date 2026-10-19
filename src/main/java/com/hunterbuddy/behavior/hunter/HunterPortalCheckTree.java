@@ -3,7 +3,6 @@ package com.hunterbuddy.behavior.hunter;
 import com.hunterbuddy.behavior.core.Key;
 import com.hunterbuddy.behavior.core.Node;
 import com.hunterbuddy.behavior.core.Scope;
-import com.hunterbuddy.behavior.farmer.MissionJournal;
 import com.hunterbuddy.behavior.mc.InventoryLayout;
 import com.hunterbuddy.behavior.nodes.BreakBlock;
 import com.hunterbuddy.behavior.nodes.Condition;
@@ -112,7 +111,7 @@ public final class HunterPortalCheckTree {
         Key<BlockPos> key = new Key<>("hunter-frame-block", BlockPos.class, Scope.OWNER, false);
         var actions = new ArrayList<Node>();
         actions.add(new HunterCountObsidian(check));
-        actions.add(EquipmentTree.prepareHeld(new InventoryLayout(route.world), stack -> stack.isOf(Items.OBSIDIAN), 6, route.outputs, new MissionJournal(1)));
+        actions.add(EquipmentTree.prepareHeld(new InventoryLayout(route.world), stack -> stack.isOf(Items.OBSIDIAN), 6, route.outputs, route.journal));
         for (BlockPos pos : check.site.frame()) {
             if (check.placed.contains(pos)) continue;
             actions.add(new SetValue<>(key, ctx -> pos));
@@ -125,7 +124,7 @@ public final class HunterPortalCheckTree {
 
     private static Node ignite(HunterCheckContext check) {
         return new Sequence("ignite", EquipmentTree.prepareHeld(new InventoryLayout(check.route.world),
-            stack -> stack.isOf(Items.FLINT_AND_STEEL) && !stack.willBreakNextUse(), 7, check.route.outputs, new MissionJournal(1)),
+            stack -> stack.isOf(Items.FLINT_AND_STEEL) && !stack.willBreakNextUse(), 7, check.route.outputs, check.route.journal),
             new WithLease(Set.of(Resource.SLOT, Resource.LOOK, Resource.INTERACT), LeasePolicy.WAIT, new HunterIgniteFrame(check)));
     }
 
@@ -134,7 +133,7 @@ public final class HunterPortalCheckTree {
         var actions = new ArrayList<Node>();
         actions.add(GroundTravel.withoutBreaking(check.site.stand(), route.baritone, route.outputs));
         actions.add(EquipmentTree.prepareHeld(new InventoryLayout(route.world), stack -> stack.isIn(ItemTags.PICKAXES)
-            && stack.isSuitableFor(Blocks.OBSIDIAN.getDefaultState()) && stack.getMaxDamage() - stack.getDamage() > 10, 5, route.outputs, new MissionJournal(1)));
+            && stack.isSuitableFor(Blocks.OBSIDIAN.getDefaultState()) && stack.getMaxDamage() - stack.getDamage() > 10, 5, route.outputs, route.journal));
         Key<BlockPos> key = new Key<>("hunter-own-frame-break", BlockPos.class, Scope.OWNER, false);
         var blocks = new ArrayList<>(check.placed);
         Collections.reverse(blocks);

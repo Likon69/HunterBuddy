@@ -28,6 +28,7 @@ public final class HunterTrailFlightTree {
             new Deferred(nativeMode ? "native-trail-flight" : "classic-trail-flight", () -> {
                 FlightPlan plan = new FlightPlan(route.world::feet,
                     route.world::feet, false, route.world, route.baritone, route.outputs);
+                plan.equipmentJournal = route.journal;
                 plan.oneWay = true;
                 route.flightPlan = plan;
                 plan.cruiseThrough = true;
