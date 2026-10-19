@@ -505,9 +505,11 @@ public final class TreeJava extends Module {
         disable();
         if (report == null || !report.disconnect() || report == disconnectedStop) return;
         disconnectedStop = report;
-        if (!world.available()) return;
-        mc.disconnect(Text.literal(report.detail()));
-        mc.setScreen(new NoticeScreen(() -> mc.setScreen(new TitleScreen()), Text.literal("TreeJava stopped"), Text.literal(report.detail())));
+        mc.send(() -> {
+            if (!world.available()) return;
+            mc.disconnect(Text.literal(report.detail()));
+            mc.setScreen(new NoticeScreen(() -> mc.setScreen(new TitleScreen()), Text.literal("TreeJava stopped"), Text.literal(report.detail())));
+        });
     }
 
     public EngineSnapshot snapshot() {

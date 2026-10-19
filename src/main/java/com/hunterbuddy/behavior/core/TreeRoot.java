@@ -238,17 +238,20 @@ public final class TreeRoot {
 
     private void tickRunning(Sensors sensors) {
         if (landingStopReason != null) {
+            HookEntry flight = hooks.entries().stream().filter(entry -> entry.hook() == Hook.FLIGHT)
+                .findFirst().orElse(null);
             if (sensors.dead()) {
+                if (flight != null) flight.node().halt(ctx, ExitReason.DEAD);
                 stopNow(ExitReason.DEAD, landingStopDetail + "; player died during landing");
             } else if (sensors.onGround() || sensors.inWater() || sensors.submerged()) {
+                if (flight != null) flight.node().halt(ctx, landingStopReason);
                 stopNow(landingStopReason, landingStopDetail);
             } else {
-                HookEntry flight = hooks.entries().stream().filter(entry -> entry.hook() == Hook.FLIGHT)
-                    .findFirst().orElse(null);
                 if (flight == null) stopNow(ExitReason.FAILED, landingStopDetail + "; FlightKeeper unavailable");
                 else {
                     NodeResult result = flight.node().execute(ctx);
                     if (result instanceof Failure failure) {
+                        flight.node().halt(ctx, ExitReason.FAILED);
                         stopNow(ExitReason.FAILED, landingStopReason + ": " + landingStopDetail + "; FlightKeeper failed ["
                             + failure.code() + "]: " + failure.reason());
                     }

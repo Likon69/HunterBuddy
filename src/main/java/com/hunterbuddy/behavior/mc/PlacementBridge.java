@@ -99,7 +99,7 @@ public final class PlacementBridge {
         int slot = world.findSlot(stack -> filter.test(stack) && consumables.placement(stack));
         if (slot < 0) return new Failure(FailureCode.MISSING_ITEM, "No hotbar block outside reserves; reserve=25 enderChestsMin=2");
         if (!PlacementUtils.canPlace(pos, false)) return new Running("waiting for free placement space");
-        BlockHitResult hit = new BlockHitResult(Vec3d.ofCenter(pos), Direction.UP, pos, true);
+        BlockHitResult hit = new BlockHitResult(Vec3d.ofCenter(pos), Direction.UP, pos, false);
         if (world.client().player.getEyePos().squaredDistanceTo(hit.getPos()) > PlacementUtils.DEFAULT_REACH * PlacementUtils.DEFAULT_REACH) {
             return new Failure(FailureCode.UNREACHABLE, "placement is out of reach");
         }
