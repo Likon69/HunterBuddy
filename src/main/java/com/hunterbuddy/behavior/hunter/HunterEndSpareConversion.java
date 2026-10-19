@@ -7,20 +7,21 @@ import com.hunterbuddy.behavior.core.OperationFailure;
 import com.hunterbuddy.behavior.core.Success;
 import com.hunterbuddy.behavior.core.TickContext;
 
-public final class HunterMarkNoResources extends Action {
+public final class HunterEndSpareConversion extends Action {
     private final HunterRoute route;
 
-    public HunterMarkNoResources(HunterRoute route) {
-        super("mark-no-resources");
+    public HunterEndSpareConversion(HunterRoute route) {
+        super("end-spare-conversion");
         this.route = route;
     }
 
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            String reason = route.flightReserveReached() ? "flight reserve reached: " + route.flightFailure
-                : route.noChestplate() ? "no chestplate" : "no free inventory slot";
-            route.end = new HunterRouteEnd(HunterRouteEnd.Kind.NO_RESOURCES, reason);
+            HunterRegear regear = route.regear;
+            route.runtime.log("REGEAR_SPARE_CONVERTED gained=" + regear.spare.gained + " enderChests=" + regear.needs.enderChests());
+            regear.spare.clear();
+            regear.save(ctx, "spare-conversion-done");
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }

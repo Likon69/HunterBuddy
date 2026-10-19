@@ -48,7 +48,7 @@ public record HunterPortalSite(BlockPos origin, Direction along, Direction front
         return true;
     }
 
-    private static boolean solid(WorldReader world, BlockPos pos) {
+    static boolean solid(WorldReader world, BlockPos pos) {
         return world.inBounds(pos) && world.loaded(pos) && world.state(pos).isFullCube(world.client().world, pos)
             && world.state(pos).getFluidState().isEmpty() && !world.state(pos).isOf(Blocks.MAGMA_BLOCK);
     }

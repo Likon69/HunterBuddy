@@ -57,6 +57,11 @@ public final class HunterSettings {
         integer(group, "fallback-reads", 2, 1, 16, "M: seen portals read per tick for the fallback platform signature.");
         integer(group, "fallback-retry-seconds", 30, 1, 600, "M: seconds a seen portal waits for its neighbouring chunks and classification before the fallback read is dropped.");
         integer(group, "fallback-pending", 64, 8, 1024, "Maximum seen portals waiting for the fallback platform read.");
+        integer(group, "regear-rockets", 128, 0, 4096, "M: plain firework rockets below which HunterBot regears from its supply shulker; the regear takes rockets up to twice this value.");
+        integer(group, "regear-elytras", 2, 0, 36, "M: usable elytras (more than 64 durability left) below which HunterBot regears and up to which it takes elytras.");
+        integer(group, "regear-food", 16, 0, 2304, "M: food items below which HunterBot regears and up to which it takes food.");
+        integer(group, "regear-ender-chests", 2, 2, 27, "M: ender chests a regear keeps; the service and spare ender chests are consumed only while more than this many are carried, and the core keeps at least 2.");
+        integer(group, "regear-seconds", 600, 60, 3600, "M: timeout of one regear unit, from landing to the stored supply shulker and the collected obsidian.");
         squareSides = group.add(new StringSetting.Builder().name("hunter-portal-sides")
             .description("Candidate historical portal square sides, comma separated values from 3 to 31, odd or even; an even side can also come from an odd square whose fringe is still old, which biases the radius estimate; M1 is measured per dimension.")
             .defaultValue("13,15,17").build());

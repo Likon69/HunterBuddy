@@ -39,8 +39,10 @@ public final class HunterRoute {
     final HunterPassage passage;
     final HunterFlightDistance flightDistance = new HunterFlightDistance();
     final HunterCheckCandidates candidates;
+    final HunterRegear regear;
     final Map<String, Integer> attempts = new HashMap<>();
     final Set<String> deferred = new HashSet<>();
+    boolean regearRequested;
     boolean acquired;
     boolean nothingToAcquire;
     boolean stateRestored;
@@ -81,6 +83,7 @@ public final class HunterRoute {
         this.outputs = outputs;
         this.passage = passage;
         candidates = new HunterCheckCandidates(this);
+        regear = new HunterRegear(this);
         switchDimension(HunterDimension.from(world.identity().dimensionKey()));
     }
 
@@ -107,7 +110,7 @@ public final class HunterRoute {
             && world.countMatching(GliderSwap::isChestPiece) == 0;
     }
     boolean noFreeInventorySlot() { return new InventoryLayout(world).freeSlot() < 0; }
-    boolean flightResourcesExhausted() { return flightReserveReached() || noChestplate() || noFreeInventorySlot(); }
+    boolean flightResourcesExhausted() { return flightReserveReached() || noChestplate(); }
     boolean publicLegRefused() { return legRefused; }
     boolean trailMemoryMissing() { return runtime.regions().grid() == null && (following() || searching()); }
     boolean traceLost() {

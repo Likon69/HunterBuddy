@@ -43,8 +43,11 @@ public final class HunterTrailFlightTree {
                     HunterRouteTree.fallback("STEER", new HunterSteerFlight(route, plan), new HunterNoteRouteFailure(route, "STEER")),
                     HunterRouteTree.fallback("REPORT_ROUTE", new HunterReportRoute(route), new HunterNoteRouteFailure(route, "REPORT_ROUTE"))));
             }), new Sequence("flight-failed", new HunterNoteFlightFailure(route),
-                new Selector("flight-failure-reaction", new Sequence("flight-resources-exhausted",
-                    new Condition("flight-resources-exhausted", sensors -> route.flightResourcesExhausted()), new HunterMarkNoResources(route)),
+                new Selector("flight-failure-reaction", new Sequence("flight-inventory-full",
+                    new Condition("no-free-inventory-slot", sensors -> route.noFreeInventorySlot()),
+                    new HunterMarkResourcesExhausted(route, () -> "no free inventory slot")),
+                    new Sequence("flight-resources-exhausted",
+                        new Condition("flight-resources-exhausted", sensors -> route.flightResourcesExhausted()), new HunterRequestRegear(route)),
                     new HunterAbandonCurrentTarget(route))));
     }
 }
