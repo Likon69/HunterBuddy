@@ -9,6 +9,7 @@ import com.hunterbuddy.behavior.mc.WorldReader;
 import com.hunterbuddy.behavior.resource.Outputs;
 import com.hunterbuddy.util.Rockets;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -28,12 +29,14 @@ public final class HunterRoute {
     final HunterNavigation navigation = new HunterNavigation();
     final HunterHighways highways = new HunterHighways();
     private HunterDimension dimension;
+    private final Map<HunterDimension, HunterBranchState> branches = new EnumMap<>(HunterDimension.class);
     final HunterPassage passage;
     final HunterFlightDistance flightDistance = new HunterFlightDistance();
     final HunterCheckCandidates candidates;
     final Map<String, Integer> attempts = new HashMap<>();
     final Set<String> deferred = new HashSet<>();
     boolean acquired;
+    boolean stateRestored;
     HunterCheckContext check;
     HunterRouteEnd end;
     HunterSegment segment;
@@ -78,6 +81,8 @@ public final class HunterRoute {
     boolean endReached() { return end != null; }
     boolean endActionDisconnect() { return settings.endAction() == HunterEndAction.DISCONNECT; }
     boolean checkSelected() { return check != null; }
+    boolean pilotStatePending() { return !stateRestored; }
+    boolean trailNotRestored() { return !acquired; }
     boolean trailAcquired() { return acquired; }
     boolean noTrailYet() { return true; }
     boolean memoryLoaded() { return runtime.regions().memory() != null; }
@@ -120,11 +125,65 @@ public final class HunterRoute {
 
     void switchDimension(HunterDimension nextDimension) {
         HunterDimension previous = dimension;
+        if (previous != null) branches.put(previous, branchState());
         clearBranch();
         acquired = false;
         frontierExhausted = false;
         dimension = nextDimension;
         if (previous != null && previous != dimension) runtime.log("ROUTE_DIMENSION_SWITCH from=" + previous + " to=" + dimension);
+        if (stateRestored) logRestored(applyBranch());
+    }
+
+    HunterPilotState pilotState() {
+        Map<HunterDimension, HunterBranchState> snapshot = new EnumMap<>(branches);
+        if (dimension != null) snapshot.put(dimension, branchState());
+        return new HunterPilotState(1, attempts, deferred, snapshot);
+    }
+
+    void restore(HunterPilotState state) {
+        attempts.clear();
+        attempts.putAll(state.attempts());
+        deferred.clear();
+        deferred.addAll(state.deferred());
+        branches.clear();
+        branches.putAll(state.branches());
+        clearBranch();
+        acquired = false;
+        frontierExhausted = false;
+        String restored = applyBranch();
+        stateRestored = true;
+        logRestored(restored);
+    }
+
+    private HunterBranchState branchState() {
+        return new HunterBranchState(acquired, segment, heading, lastKnown, gapOrigin, gap, searchIndex, searchAllObserved,
+            recoverTo, recoveryPointEmpty, recoveries, frontier);
+    }
+
+    private String applyBranch() {
+        HunterBranchState branch = branches.get(dimension);
+        if (branch == null || !branch.acquired()) return "ACQUIRE";
+        acquired = branch.acquired();
+        segment = branch.segment();
+        heading = branch.heading();
+        lastKnown = branch.lastKnown();
+        gapOrigin = branch.gapOrigin();
+        gap = branch.gap();
+        searchIndex = branch.searchIndex();
+        searchAllObserved = branch.searchAllObserved();
+        recoverTo = branch.recoverTo();
+        recoveryPointEmpty = branch.recoveryPointEmpty();
+        recoveries = branch.recoveries();
+        frontier = branch.frontier();
+        if (lastKnown != null && distance(lastKnown) > vd() + 2 && !recovering()) {
+            recoverTo = lastKnown;
+            return "RECOVER";
+        }
+        return "CONTINUE";
+    }
+
+    private void logRestored(String restored) {
+        runtime.log("PILOT_STATE_RESTORED dimension=" + dimension + " case=" + restored + " stage=" + stage() + " lastKnown=" + lastKnown);
     }
 
     void clearBranch() {

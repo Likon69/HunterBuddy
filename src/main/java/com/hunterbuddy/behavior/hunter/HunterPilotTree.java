@@ -31,6 +31,10 @@ public final class HunterPilotTree {
         Node decision = new ReactiveSelector("hunter-pilot-decision",
             guard("nether-roof-unsupported", route::netherRoofUnsupported, new Sequence("refuse-pilot-and-stop",
                 new HunterRefusePilot(route), StopBot.withReason(ExitReason.STOPPED, ctx -> route.result))),
+            guard("pilot-state-pending", route::pilotStatePending, HunterRouteTree.fallback("RESTORE",
+                new Timeout(Integer.MAX_VALUE, new Sequence("restore-pilot-and-release", new HunterRestorePilotState(route),
+                    new Selector("restored-pilot-claim", new Condition("trail-not-restored", sensors -> route.trailNotRestored()),
+                        new HunterReleasePilotClaim(route)))), new HunterNoteRouteFailure(route, "RESTORE"))),
             guard("end-reached", route::endReached, new Sequence("report-end-and-stop", new HunterReportEnd(route),
                 new Selector("end-action", new Sequence("disconnect-at-end",
                     new Condition("end-action-disconnect", sensors -> route.endActionDisconnect()),
@@ -48,7 +52,8 @@ public final class HunterPilotTree {
                     new Condition("memory-loaded", sensors -> route.memoryLoaded()), new HunterMarkNoTrailAtStart(route)),
                     new HunterNoteRouteFailure(route, "ACQUIRE")))));
         return new Timeout(Integer.MAX_VALUE, new Parallel("hunter-pilot", ParallelPolicy.MAIN, RestartPolicy.restart(Integer.MAX_VALUE),
-            decision, HunterRouteTree.fallback("PERCEIVE", new HunterPerceive(route), new HunterNoteRouteFailure(route, "PERCEIVE"))));
+            decision, HunterRouteTree.fallback("PERCEIVE", new HunterPerceive(route), new HunterNoteRouteFailure(route, "PERCEIVE")),
+            HunterRouteTree.fallback("PERSIST", new HunterPersistPilotState(route), new HunterNoteRouteFailure(route, "PERSIST"))));
     }
 
     private static Node guard(String name, BooleanSupplier fact, Node child) {

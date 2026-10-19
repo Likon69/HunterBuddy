@@ -57,6 +57,14 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
 
     @Override
     public void onStop(StopReport report) {
+        if (route != null && route.stateRestored) {
+            try {
+                runtime.regions().savePilotState(route.pilotState()).exceptionally(ex -> {
+                    runtime.log("PILOT_STATE_SAVE_FAILED reason=" + ex.getMessage());
+                    return null;
+                });
+            } catch (RuntimeException ex) { runtime.log("PILOT_STATE_SAVE_FAILED reason=" + ex.getMessage()); }
+        }
         if (runtime != null) runtime.log("PILOT_TREE_STOP reason=" + report.reason() + " detail=" + report.detail());
         try {
             if (route != null && route.check != null) {

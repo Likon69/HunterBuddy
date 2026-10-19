@@ -53,6 +53,31 @@ public final class HunterMemoryStore implements AutoCloseable {
         return CompletableFuture.runAsync(() -> write(path, snapshot), worker);
     }
 
+    public CompletableFuture<HunterPilotState> loadPilotState(String server) {
+        return CompletableFuture.supplyAsync(() -> readPilotState(directory(server).resolve("pilot-state.json")), worker);
+    }
+
+    public CompletableFuture<Void> savePilotState(String server, HunterPilotState snapshot) {
+        return CompletableFuture.runAsync(() -> write(directory(server).resolve("pilot-state.json"), snapshot), worker);
+    }
+
+    private HunterPilotState readPilotState(Path file) {
+        try {
+            if (!Files.exists(file)) return new HunterPilotState();
+            try (var reader = Files.newBufferedReader(file)) {
+                HunterPilotState snapshot = gson.fromJson(reader, HunterPilotState.class);
+                if (snapshot == null) throw new IOException("Missing hunter pilot state");
+                return snapshot;
+            }
+        } catch (IOException | RuntimeException ex) {
+            String reason = ex.getMessage();
+            try { quarantine(file, ex); }
+            catch (RuntimeException preserve) { reason += "; " + preserve.getMessage(); }
+            log.accept("HunterBot PILOT_STATE_UNREADABLE reason=" + reason);
+            return new HunterPilotState();
+        }
+    }
+
     public CompletableFuture<Void> complete(String server, HunterDimension dimension, HunterSegment segment) {
         return CompletableFuture.runAsync(() -> {
             long anchor = segment.centerline().get(segment.centerline().size() / 2);
@@ -172,9 +197,13 @@ public final class HunterMemoryStore implements AutoCloseable {
     }
 
     private Path directory(String server, HunterDimension dimension) {
+        return directory(server).resolve(dimension.name());
+    }
+
+    private Path directory(String server) {
         try {
             String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(server.getBytes(StandardCharsets.UTF_8)));
-            return path.resolveSibling("hunter-regions").resolve(hash).resolve(dimension.name());
+            return path.resolveSibling("hunter-regions").resolve(hash);
         } catch (NoSuchAlgorithmException ex) { throw new IllegalStateException(ex); }
     }
 
