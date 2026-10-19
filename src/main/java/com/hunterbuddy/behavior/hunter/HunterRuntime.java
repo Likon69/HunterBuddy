@@ -22,9 +22,12 @@ public final class HunterRuntime implements AutoCloseable {
     private final HunterFoundWatch found;
     private boolean closed;
 
-    public HunterRuntime(HunterSettings settings, Consumer<String> log, Consumer<String> announce) {
+    public HunterRuntime(HunterSettings settings, Consumer<String> sink, Consumer<String> announce) {
         this.settings = settings;
-        this.log = log;
+        this.log = line -> {
+            sink.accept(line);
+            HunterJournal.get().add(line);
+        };
         world = new HunterWorldSession(client);
         regions = new HunterRegionMemory(client, settings, log, world);
         analysis = new HunterAnalysis(settings, log, world, regions);
@@ -42,6 +45,7 @@ public final class HunterRuntime implements AutoCloseable {
     }
 
     public void start() {
+        HunterJournal.get().begin();
         bind();
         MeteorClient.EVENT_BUS.subscribe(chunks.source());
         MeteorClient.EVENT_BUS.subscribe(display.hud());
@@ -109,6 +113,7 @@ public final class HunterRuntime implements AutoCloseable {
         }
         regions.saveIfDue(tick);
         if (available && regions.memory() != null) display.metricsIfDue(tick);
+        display.infoIfDue(tick);
     }
 
     public String status() { return (settings.autopilot() ? "pilot: " : "shadow: ") + evaluation.latest(); }
@@ -128,6 +133,7 @@ public final class HunterRuntime implements AutoCloseable {
     public void close() {
         if (closed) return;
         closed = true;
+        HunterJournal.get().end();
         MeteorClient.EVENT_BUS.unsubscribe(chunks.source());
         MeteorClient.EVENT_BUS.unsubscribe(display.hud());
         MeteorClient.EVENT_BUS.unsubscribe(signals.source());

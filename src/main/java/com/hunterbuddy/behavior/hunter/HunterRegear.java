@@ -98,6 +98,26 @@ public final class HunterRegear {
         return null;
     }
 
+    String step() {
+        if (failure != null) return "failed " + failures + "/" + MAX_FAILURES + ": " + failure;
+        if (!started) return route.regearRequested ? "requested" : "idle";
+        if (done) return "done";
+        if (awayFromSite()) return "RETURN_SITE";
+        if (impossible()) return "EXHAUSTED: " + impossibleReason();
+        if (spareConversionDue()) return "SPARE";
+        if (serviceChestBroken()) return "COLLECT";
+        if (shulkerStored()) return "BREAK";
+        if (!route.world.client().player.isGliding() && awayFromContainer()) return "WALK_TO_SITE";
+        if (shulkerRecovered()) return "STORE";
+        if (suppliesTaken()) return "RECOVER";
+        if (shulkerOpen()) return "TAKE";
+        if (shulkerPlaced()) return "OPEN_SHULKER";
+        if (shulkerInInventory()) return "PLACE_SHULKER";
+        if (serviceChestOpen()) return "TAKE_SHULKER";
+        if (serviceChestPlaced()) return "OPEN_SERVICE";
+        return onSafeFloor() ? "PLACE_SERVICE" : "LAND";
+    }
+
     boolean awayFromContainer() {
         return service.pos != null && service.pos.getSquaredDistance(route.world.feet()) > 16;
     }

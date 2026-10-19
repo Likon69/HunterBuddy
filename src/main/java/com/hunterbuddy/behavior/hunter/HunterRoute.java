@@ -27,6 +27,7 @@ import net.minecraft.util.math.BlockPos;
 
 public final class HunterRoute {
     public static final Key<String> FAILURE = new Key<>("hunter-route-failure", String.class, Scope.OWNER, false);
+    private static final long WAITING_TICKS = 40;
     final HunterRuntime runtime;
     final HunterSettings settings;
     final WorldReader world;
@@ -76,6 +77,8 @@ public final class HunterRoute {
     String result = "no private old trail available";
     String flightFailure;
     String acquireFailure;
+    private String waiting;
+    private long waitingTick;
     FlightPlan flightPlan;
     long consideredAt = -20;
     double transitBestDistance;
@@ -154,6 +157,8 @@ public final class HunterRoute {
     private boolean noCurrentBranch() { return lastKnown == null && !inGap() && !searching() && !recovering() && !frontierChosen(); }
 
     void refresh(long tick) { routeTick = tick; measuredTuning = settings.tuning(); }
+    void waiting(String reason, long tick) { waiting = reason; waitingTick = tick; }
+    String waiting(long tick) { return waiting != null && tick - waitingTick <= WAITING_TICKS ? waiting : null; }
 
     String stage() {
         if (recovering()) return "RECOVER";

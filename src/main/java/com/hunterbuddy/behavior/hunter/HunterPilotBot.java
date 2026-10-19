@@ -49,6 +49,7 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
         identity = world.identity();
         passage.clear();
         route = new HunterRoute(runtime, settings, world, baritone, outputs, passage);
+        runtime.display().route(route);
         outputs.flight().claim(context.owner(), () -> outputs.flight().minimumRockets());
     }
 
