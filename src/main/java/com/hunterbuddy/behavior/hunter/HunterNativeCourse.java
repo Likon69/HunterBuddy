@@ -25,6 +25,7 @@ public final class HunterNativeCourse {
     BlockPos commanded;
     double commandedHeading;
     String pendingReason;
+    int pendingTicks;
 
     public HunterNativeCourse(FlightPlan plan, HunterSettings settings, Supplier<BlockPos> destination,
                               Consumer<String> log, HunterFlightDistance flightDistance) {

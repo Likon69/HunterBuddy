@@ -9,6 +9,7 @@ import com.hunterbuddy.behavior.core.TickContext;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterRetargetNativePath extends Action {
+    private static final int PENDING_LIMIT = 20;
     private final HunterNativeCourse course;
 
     public HunterRetargetNativePath(HunterNativeCourse course) {
@@ -31,12 +32,17 @@ public final class HunterRetargetNativePath extends Action {
                 course.commanded = desired.toImmutable();
                 course.commandedHeading = heading;
                 course.pendingReason = reason;
+                course.pendingTicks = 0;
                 ctx.bb().set(ctx.owner(), HunterNativeCourse.DESTINATION, course.commanded);
             }
-            if (course.pendingReason != null && course.plan.baritone.ownsFlight(course.commanded)) {
-                course.log.accept("NATIVE_PATH_TO reason=" + course.pendingReason + " target=" + course.commanded.toShortString()
-                    + " travelledSincePrevious=" + course.flightDistance.command());
-                course.pendingReason = null;
+            if (course.pendingReason != null) {
+                boolean applied = course.plan.baritone.ownsFlight(course.commanded);
+                if (applied || course.pendingTicks++ >= PENDING_LIMIT) {
+                    course.log.accept("NATIVE_PATH_TO reason=" + course.pendingReason + " target=" + course.commanded.toShortString()
+                        + " travelledSincePrevious=" + course.flightDistance.command() + (applied ? "" : " applied=false"));
+                    course.pendingReason = null;
+                    course.pendingTicks = 0;
+                }
             }
             return new Running("watching native flight target");
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
