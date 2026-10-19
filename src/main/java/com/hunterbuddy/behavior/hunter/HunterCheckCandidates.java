@@ -6,8 +6,6 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import net.minecraft.block.Blocks;
-import net.minecraft.item.Items;
-import net.minecraft.registry.tag.ItemTags;
 
 public final class HunterCheckCandidates {
     private final HunterRoute route;
@@ -65,10 +63,6 @@ public final class HunterCheckCandidates {
         if (route.baritone.settings().blocksToDisallowBreaking.value.contains(Blocks.OBSIDIAN)) return "obsidian is protected by Baritone mining settings";
         HunterCheckStats stats = route.runtime.regions().grid(HunterDimension.NETHER).checkStats;
         if (stats.performed >= 1 + (long) (stats.trailBlocks / route.settings.decimal("portal-trail-blocks"))) return "check budget per followed trail distance reached";
-        if (route.world.count(Items.OBSIDIAN) < 14 + route.settings.integer("portal-obsidian-reserve")) return "fourteen obsidian plus reserve required";
-        if (route.world.countMatching(stack -> stack.isOf(Items.FLINT_AND_STEEL) && !stack.willBreakNextUse()) == 0) return "usable flint and steel required";
-        if (route.world.countMatching(stack -> stack.isIn(ItemTags.PICKAXES) && stack.getMaxDamage() - stack.getDamage() > 10
-            && stack.isSuitableFor(Blocks.OBSIDIAN.getDefaultState())) == 0) return "obsidian-harvesting pickaxe with ten-block durability required";
-        return null;
+        return HunterPortalMaterials.refusal(route);
     }
 }

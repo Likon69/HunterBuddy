@@ -35,6 +35,8 @@ public final class HunterRouteTree {
                 new Timeout(transition, new HunterInspectStopPoint(route)), new HunterNoteStopFailure(route)))
                 .stayWhile(new Condition("until-inspection-finished", sensors -> true)),
             guard("following", route::following, fallback("FOLLOW", new Timeout(Integer.MAX_VALUE, new HunterFollowTrail(route)), new HunterEndBranchAfterStage(route, "FOLLOW"))),
+            guard("frontiers-exhausted & skip-to-explore", () -> route.frontiersExhausted() && route.skipToExplore(),
+                fallback("CROSSING", new HunterChooseSkip(route), new HunterNoteRouteFailure(route, "CROSSING"))),
             guard("frontiers-exhausted", route::frontiersExhausted, fallback("ROUTE", new HunterNoteNothingLeft(route), new HunterNoteRouteFailure(route, "ROUTE"))),
             guard("no-branch", route::noBranch, fallback("SELECT", new Timeout(route.settings.integer("acquire-seconds") * 20,
                 new HunterChooseFrontier(route)), new HunterNoteRouteFailure(route, "SELECT")))));

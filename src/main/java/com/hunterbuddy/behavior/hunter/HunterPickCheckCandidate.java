@@ -19,7 +19,7 @@ public final class HunterPickCheckCandidate extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            if (route.end == null && route.check == null && ctx.tick() - route.consideredAt >= 20) {
+            if (route.end == null && route.check == null && route.skip == null && !route.crossingRefused && ctx.tick() - route.consideredAt >= 20) {
                 route.consideredAt = ctx.tick();
                 route.check = route.candidates.pick();
             }

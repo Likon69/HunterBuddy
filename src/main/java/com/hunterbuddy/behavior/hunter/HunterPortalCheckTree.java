@@ -83,7 +83,7 @@ public final class HunterPortalCheckTree {
 
     private static Node guard(String name, BooleanSupplier fact, Node child) { return new Guard(new Condition(name, sensors -> fact.getAsBoolean()), child); }
 
-    private static Node siteSelection(HunterCheckContext check, int step) {
+    static Node siteSelection(HunterCheckContext check, int step) {
         return new RepeatUntil("site-ready", check::siteReady, 8, new ReactiveSelector("site-selection",
             guard("frame-site-chosen", check::frameSiteChosen, fallback("SITE_CHECK", new Timeout(step, new Sequence("reach-frame-site",
                 new Deferred("frame-site-stand", () -> GroundTravel.withoutBreaking(check.site.stand(), check.route.baritone, check.route.outputs)), new HunterNoteSiteReached(check))),
@@ -94,13 +94,14 @@ public final class HunterPortalCheckTree {
                 new HunterMarkCheckFailed(check, "SITE_CHECK", HunterCheckRecord.Result.ABORTED)))));
     }
 
-    private static Node enter(HunterCheckContext check) {
+    static Node enter(HunterCheckContext check) {
+        if (check.crossing) return HunterPortalPassageTree.build(check, check.targetDimension);
         return new Sequence("enter", new HunterEvaluateEntry(check),
             new Selector("entry-permission", new Condition("entry-allowed", sensors -> check.entryAllowed()), new HunterRefuseCheck(check, () -> check.entryRefusal)).propagateFailures(),
             HunterPortalPassageTree.build(check, HunterDimension.OVERWORLD));
     }
 
-    private static Node frame(HunterCheckContext check) {
+    static Node frame(HunterCheckContext check) {
         var route = check.route;
         Key<BlockPos> key = new Key<>("hunter-frame-block", BlockPos.class, Scope.OWNER, false);
         var actions = new ArrayList<Node>();
@@ -116,7 +117,7 @@ public final class HunterPortalCheckTree {
         return new Sequence("place-frame-in-air", actions.toArray(Node[]::new));
     }
 
-    private static Node ignite(HunterCheckContext check) {
+    static Node ignite(HunterCheckContext check) {
         return new Sequence("ignite", EquipmentTree.prepareHeld(new InventoryLayout(check.route.world),
             stack -> stack.isOf(Items.FLINT_AND_STEEL) && !stack.willBreakNextUse(), 7, check.route.outputs, check.route.journal),
             new WithLease(Set.of(Resource.SLOT, Resource.LOOK, Resource.INTERACT), LeasePolicy.WAIT, new HunterIgniteFrame(check)));

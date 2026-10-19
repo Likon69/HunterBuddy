@@ -12,6 +12,7 @@ import com.hunterbuddy.behavior.mc.WorldReader;
 import com.hunterbuddy.behavior.resource.Outputs;
 import com.hunterbuddy.util.GliderSwap;
 import com.hunterbuddy.util.Rockets;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -42,6 +43,11 @@ public final class HunterRoute {
     final HunterRegear regear;
     final Map<String, Integer> attempts = new HashMap<>();
     final Set<String> deferred = new HashSet<>();
+    final List<HunterNode> skips = new ArrayList<>();
+    final List<HunterCrossing> crossings = new ArrayList<>();
+    final HunterSkipMemory skipMemory = new HunterSkipMemory(this);
+    HunterCheckContext skip;
+    boolean crossingRefused;
     boolean regearRequested;
     boolean acquired;
     boolean nothingToAcquire;
@@ -90,11 +96,13 @@ public final class HunterRoute {
     }
 
     HunterDimension dimension() { return dimension; }
-    boolean netherRoofUnsupported() { return nativeMode() && !baritone.elytraAvailable(); }
+    boolean netherRoofUnsupported() { return !stateRestored && nativeMode() && !baritone.elytraAvailable(); }
     boolean endReached() { return end != null; }
     boolean foundEnd() { return end != null && end.kind() == HunterRouteEnd.Kind.FOUND; }
     boolean endActionDisconnect() { return settings.endAction() == HunterEndAction.DISCONNECT; }
     boolean checkSelected() { return check != null; }
+    boolean skipSelected() { return skip != null; }
+    boolean skipToExplore() { return skipMemory.best() != null; }
     boolean pilotStatePending() { return !stateRestored; }
     boolean trailNotRestored() { return !acquired; }
     boolean trailAcquired() { return acquired; }
@@ -167,7 +175,7 @@ public final class HunterRoute {
     HunterPilotState pilotState() {
         Map<HunterDimension, HunterBranchState> snapshot = new EnumMap<>(branches);
         if (dimension != null) snapshot.put(dimension, branchState());
-        return new HunterPilotState(1, attempts, deferred, snapshot, runtime.found().reported());
+        return new HunterPilotState(1, attempts, deferred, snapshot, runtime.found().reported(), skips.stream().map(HunterSkip::at).toList(), crossings);
     }
 
     void restore(HunterPilotState state) {
@@ -178,6 +186,10 @@ public final class HunterRoute {
         deferred.addAll(state.deferred());
         branches.clear();
         branches.putAll(state.branches());
+        skips.clear();
+        state.skips().stream().map(HunterSkip::node).forEach(skips::add);
+        crossings.clear();
+        crossings.addAll(state.crossings());
         clearBranch();
         acquired = false;
         frontierExhausted = false;

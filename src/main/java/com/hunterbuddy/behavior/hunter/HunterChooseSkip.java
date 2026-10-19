@@ -1,0 +1,35 @@
+package com.hunterbuddy.behavior.hunter;
+
+import com.hunterbuddy.behavior.core.Action;
+import com.hunterbuddy.behavior.core.FailureCode;
+import com.hunterbuddy.behavior.core.NodeResult;
+import com.hunterbuddy.behavior.core.OperationFailure;
+import com.hunterbuddy.behavior.core.Success;
+import com.hunterbuddy.behavior.core.TickContext;
+
+public final class HunterChooseSkip extends Action {
+    private final HunterRoute route;
+
+    public HunterChooseSkip(HunterRoute route) { super("choose-skip"); this.route = route; }
+
+    @Override
+    protected NodeResult onActionTick(TickContext ctx) {
+        try {
+            HunterNode node = route.skipMemory.best();
+            if (node == null) return fail(FailureCode.NO_OPTION, "no unexplored portal skip in the current dimension");
+            String refusal = HunterPortalMaterials.refusal(route);
+            if (refusal != null) {
+                route.crossingRefused = true;
+                route.regear.request(ctx, refusal);
+                route.runtime.log("SKIP_REFUSED node=" + node.id + " dim=" + node.dimension + " reason=" + refusal);
+                return Success.INSTANCE;
+            }
+            HunterCheckPoint point = new HunterCheckPoint(node.x(), route.world.feet().getY(), node.z());
+            route.skip = new HunterCheckContext(route, node, point, true);
+            route.runtime.log("SKIP_SELECTED node=" + node.id + " dim=" + node.dimension
+                + " distance=" + route.distance(HunterCell.key(node.chunkX, node.chunkZ)));
+            return Success.INSTANCE;
+        } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
+        catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
+    }
+}

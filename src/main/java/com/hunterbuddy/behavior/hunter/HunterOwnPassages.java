@@ -18,24 +18,21 @@ public final class HunterOwnPassages {
     private List<Mark> marks(Map<HunterDimension, HunterGrid> grids) {
         List<Mark> marks = new ArrayList<>();
         for (HunterCheckRecord check : grids.get(HunterDimension.NETHER).checks.values()) {
-            mark(marks, check.expected());
-            mark(marks, check.destination());
+            int scale = check.flags().contains("SKIP_CROSSING") && check.node().startsWith("OVERWORLD:") ? 8 : 1;
+            mark(marks, check.expected(), scale);
+            mark(marks, check.destination(), scale);
+            if (check.flags().contains("SKIP_CROSSING")) mark(marks, check.nether(), 8);
         }
-        for (HunterPortal portal : grids.get(HunterDimension.OVERWORLD).portals.values()) {
-            if (fromCheck(portal, ":destination")) mark(marks, portal.x(), portal.z(), 1);
-        }
-        for (HunterPortal portal : grids.get(HunterDimension.NETHER).portals.values()) {
-            if (fromCheck(portal, ":source")) mark(marks, portal.x(), portal.z(), 8);
+        for (var entry : grids.entrySet()) for (HunterPortal portal : entry.getValue().portals.values()) {
+            if (portal.id().startsWith("check:") && (portal.id().endsWith(":source") || portal.id().endsWith(":destination"))) {
+                mark(marks, portal.x(), portal.z(), entry.getKey() == HunterDimension.NETHER ? 8 : 1);
+            }
         }
         return marks;
     }
 
-    private boolean fromCheck(HunterPortal portal, String suffix) {
-        return portal.id().startsWith("check:") && portal.id().endsWith(suffix);
-    }
-
-    private void mark(List<Mark> marks, HunterCheckPoint point) {
-        if (point != null) mark(marks, point.x(), point.z(), 1);
+    private void mark(List<Mark> marks, HunterCheckPoint point, int scale) {
+        if (point != null) mark(marks, point.x(), point.z(), scale);
     }
 
     private void mark(List<Mark> marks, double x, double z, int scale) {

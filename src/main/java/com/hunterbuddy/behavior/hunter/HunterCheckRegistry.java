@@ -64,7 +64,7 @@ public final class HunterCheckRegistry {
         HunterGrid grid = regions.grid(HunterDimension.NETHER);
         HunterCheckRecord record = check.record();
         if (complete && !check.committed) {
-            grid.checkStats.complete(record, settings.decimal("portal-cost-alpha"));
+            if (!check.crossing) grid.checkStats.complete(record, settings.decimal("portal-cost-alpha"));
             check.committed = true;
             regions.memory().server(world.server()).values().forEach(value -> value.changedNodes.addAll(value.nodes.keySet()));
         }

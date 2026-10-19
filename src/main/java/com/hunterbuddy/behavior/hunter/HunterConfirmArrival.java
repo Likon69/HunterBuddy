@@ -20,10 +20,10 @@ public final class HunterConfirmArrival extends Action {
         try {
             var route = check.route;
             if (route.runtime.world().dimension() != target) return fail(FailureCode.NOT_CONFIRMED, "portal passage reached unexpected dimension");
-            if (target == HunterDimension.NETHER && HunterCheckPoint.at(route.world.feet()).chebyshev(check.nether) > 16) {
+            if (target == check.originDimension && HunterCheckPoint.at(route.world.feet()).chebyshev(check.nether) > 16) {
                 return fail(FailureCode.UNREACHABLE, "FAILED_RETURN: portal returned more than 16 Nether blocks from source");
             }
-            if (target == HunterDimension.OVERWORLD) check.arrivedAt = System.currentTimeMillis();
+            if (target == check.targetDimension) check.arrivedAt = System.currentTimeMillis();
             else check.returned = true;
             route.passage.clear();
             return Success.INSTANCE;

@@ -38,6 +38,7 @@ public final class HunterTrailFlightTree {
                 return new Timeout(Integer.MAX_VALUE, new Parallel("follow-flight", ParallelPolicy.MAIN, RestartPolicy.restart(Integer.MAX_VALUE),
                     flight,
                     HunterRouteTree.fallback("OBSERVE_ROUTE", new HunterObserveRoute(route), new HunterNoteRouteFailure(route, "OBSERVE_ROUTE")),
+                    HunterRouteTree.fallback("RETAIN_SKIPS", new HunterRetainSkipSquares(route), new HunterNoteRouteFailure(route, "RETAIN_SKIPS")),
                     HunterRouteTree.build(route),
                     HunterRouteTree.fallback("PICK_CHECK", new HunterPickCheckCandidate(route), new HunterNoteRouteFailure(route, "PICK_CHECK")),
                     HunterRouteTree.fallback("STEER", new HunterSteerFlight(route, plan), new HunterNoteRouteFailure(route, "STEER")),

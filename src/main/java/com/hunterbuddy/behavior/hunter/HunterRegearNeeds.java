@@ -16,7 +16,7 @@ public final class HunterRegearNeeds {
     }
 
     List<HunterSupplyNeed> all(boolean withEnderChests) {
-        boolean check = route.settings.portalCheck();
+        boolean check = route.settings.portalCheck() || route.crossingRefused;
         List<HunterSupplyNeed> needs = new ArrayList<>();
         if (withEnderChests) needs.add(need(HunterSupplyKind.ENDER_CHESTS, enderChestFloor() + 1, enderChestFloor() + 1));
         needs.add(need(HunterSupplyKind.CHESTPLATE, 1, 1));

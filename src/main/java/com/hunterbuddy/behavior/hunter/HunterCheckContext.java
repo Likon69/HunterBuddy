@@ -19,6 +19,10 @@ public final class HunterCheckContext {
     public static final Key<String> CHECK_FAILURE = new Key<>("hunter-check-failure", String.class, Scope.OWNER, false);
     final HunterRoute route;
     final String node;
+    final boolean crossing;
+    final HunterDimension originDimension;
+    final HunterDimension targetDimension;
+    final HunterNode skipNode;
     final String id = UUID.randomUUID().toString();
     final long startedAt = System.currentTimeMillis();
     final Map<String, Long> stages = new HashMap<>();
@@ -28,6 +32,7 @@ public final class HunterCheckContext {
     final Map<HunterSignal.Kind, Long> signals = new EnumMap<>(HunterSignal.Kind.class);
     final List<HunterPortalSighting> sightings = new ArrayList<>();
     HunterCheckPoint nether;
+    HunterCheckPoint source;
     HunterCheckPoint expected;
     HunterCheckPoint destination;
     HunterPortalSite site;
@@ -59,7 +64,24 @@ public final class HunterCheckContext {
     private boolean interruptedSaved;
 
     public HunterCheckContext(HunterRoute route, HunterNode node, HunterCheckPoint point) {
-        this.route = route; this.node = node.dimension + ":" + node.id; nether = point; expected = point.overworld();
+        this(route, node, point, false);
+    }
+
+    HunterCheckContext(HunterRoute route, HunterNode node, HunterCheckPoint point, boolean crossing) {
+        this.route = route;
+        this.node = node.dimension + ":" + node.id;
+        this.crossing = crossing;
+        originDimension = crossing ? route.dimension() : HunterDimension.NETHER;
+        targetDimension = originDimension.opposite();
+        skipNode = crossing ? node : null;
+        source = point;
+        nether = originDimension == HunterDimension.NETHER ? point : projected(point);
+        expected = projected(point);
+        if (crossing) flags.add("SKIP_CROSSING");
+    }
+
+    HunterCheckPoint projected(HunterCheckPoint point) {
+        return originDimension == HunterDimension.NETHER ? point.overworld() : new HunterCheckPoint(point.x() / 8, point.y(), point.z() / 8);
     }
 
     void begin(String next) {
@@ -102,7 +124,7 @@ public final class HunterCheckContext {
         failedStage = stage;
         if (result == HunterCheckRecord.Result.LINKED_EXISTING_PORTAL || result == HunterCheckRecord.Result.CREATED_NEW_PORTAL) flags.add("OBSERVED_" + result);
         result = failure; detail = reason;
-        fatal |= route.runtime.world().dimension() != HunterDimension.NETHER || failure == HunterCheckRecord.Result.FAILED_RETURN;
+        fatal |= route.runtime.world().dimension() != originDimension || failure == HunterCheckRecord.Result.FAILED_RETURN;
         route.runtime.log("PORTAL_ABORT check=" + id + " result=" + result + " reason=" + reason);
     }
 
@@ -129,8 +151,8 @@ public final class HunterCheckContext {
         return route.world.count(Items.OBSIDIAN) >= obsidianBeforeBuild
             && route.outputs.inventory().confirmedCount(stack -> stack.isOf(Items.OBSIDIAN)) >= obsidianBeforeBuild;
     }
-    public HunterPortalShape portal(HunterDimension target) { return target == HunterDimension.NETHER ? destinationPortal : sourcePortal; }
-    public boolean passageConfirmed(HunterDimension target) { return target == HunterDimension.NETHER ? returned : arrivedAt > 0; }
+    public HunterPortalShape portal(HunterDimension target) { return target == targetDimension ? sourcePortal : destinationPortal; }
+    public boolean passageConfirmed(HunterDimension target) { return target == targetDimension ? arrivedAt > 0 : returned; }
     public boolean passageArrived() { return route.passage.arrived(); }
     public boolean passageExpired() { return route.passage.expired(); }
     public boolean cooldownOutsidePortal(HunterDimension target) {

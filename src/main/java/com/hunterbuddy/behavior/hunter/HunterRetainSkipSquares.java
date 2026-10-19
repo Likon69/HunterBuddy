@@ -1,0 +1,33 @@
+package com.hunterbuddy.behavior.hunter;
+
+import com.hunterbuddy.behavior.core.Action;
+import com.hunterbuddy.behavior.core.FailureCode;
+import com.hunterbuddy.behavior.core.NodeResult;
+import com.hunterbuddy.behavior.core.OperationFailure;
+import com.hunterbuddy.behavior.core.Running;
+import com.hunterbuddy.behavior.core.TickContext;
+
+public final class HunterRetainSkipSquares extends Action {
+    private final HunterRoute route;
+    private long since = System.currentTimeMillis();
+    private long lastTick = -20;
+
+    public HunterRetainSkipSquares(HunterRoute route) {
+        super("retain-skip-squares");
+        this.route = route;
+        limit(Integer.MAX_VALUE);
+    }
+
+    @Override
+    protected NodeResult onActionTick(TickContext ctx) {
+        try {
+            if (ctx.tick() - lastTick >= 20) {
+                route.skipMemory.retain(since);
+                since = System.currentTimeMillis();
+                lastTick = ctx.tick();
+            }
+            return new Running("observing portal skip squares while following");
+        } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
+        catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
+    }
+}

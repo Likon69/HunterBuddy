@@ -21,8 +21,8 @@ public final class HunterPortalPassageTree {
 
     public static Node build(HunterCheckContext check, HunterDimension target) {
         int step = check.route.settings.integer("portal-stage-seconds") * 20;
-        String stage = target == HunterDimension.OVERWORLD ? "ENTER" : "RETURN";
-        HunterCheckRecord.Result failure = target == HunterDimension.OVERWORLD ? HunterCheckRecord.Result.ABORTED : HunterCheckRecord.Result.FAILED_RETURN;
+        String stage = target == check.targetDimension ? "ENTER" : "RETURN";
+        HunterCheckRecord.Result failure = target == check.targetDimension ? HunterCheckRecord.Result.ABORTED : HunterCheckRecord.Result.FAILED_RETURN;
         return new RepeatUntil("passage-confirmed", () -> check.passageConfirmed(target), 16, new ReactiveSelector("portal-passage",
             guard("passage-arrived", check::passageArrived, HunterPortalCheckTree.fallback(stage, new HunterConfirmArrival(check, target),
                 new HunterMarkCheckFailed(check, stage, failure))),

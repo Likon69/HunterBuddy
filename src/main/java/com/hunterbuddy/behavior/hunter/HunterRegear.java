@@ -73,7 +73,7 @@ public final class HunterRegear {
     boolean breakPickaxeAvailable() { return route.world.countMatching(HunterRegear::breakPickaxe) > 0; }
 
     boolean spareConversionDue() {
-        return !hasShortage() && (spare.running || (service.confirmed && route.settings.portalCheck()
+        return !hasShortage() && (spare.running || (service.confirmed && (route.settings.portalCheck() || route.crossingRefused)
             && route.world.count(Items.OBSIDIAN) < needs.obsidianTarget()
             && needs.enderChests() > needs.enderChestFloor() + 1 && breakPickaxeAvailable()));
     }
@@ -103,6 +103,11 @@ public final class HunterRegear {
         done = true;
         failures = 0;
         route.regearRequested = false;
+        if (route.crossingRefused) {
+            String refusal = HunterPortalMaterials.refusal(route);
+            if (refusal == null) route.crossingRefused = false;
+            else route.end = new HunterRouteEnd(HunterRouteEnd.Kind.NO_RESOURCES, "regear could not supply portal materials: " + refusal);
+        }
         route.runtime.log("REGEAR_DONE obsidian=" + route.world.count(Items.OBSIDIAN) + " enderChests=" + needs.enderChests());
         save(ctx, "done");
     }

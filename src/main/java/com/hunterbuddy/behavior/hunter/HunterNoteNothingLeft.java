@@ -20,7 +20,8 @@ public final class HunterNoteNothingLeft extends Action {
         try {
             HunterGrid grid = route.runtime.regions().grid();
             String reason = "all available private branches exhausted; dimension=" + route.dimension()
-                + " finished=" + (grid == null ? 0 : grid.traversed.size()) + " deferred=" + route.deferred.size();
+                + " finished=" + (grid == null ? 0 : grid.traversed.size()) + " deferred=" + route.deferred.size()
+                + " exploredSkips=" + route.skips.stream().filter(node -> node.dimension == route.dimension() && node.skip == HunterNode.Skip.EXPLORED).count();
             route.end = new HunterRouteEnd(HunterRouteEnd.Kind.NOTHING_LEFT, reason);
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }

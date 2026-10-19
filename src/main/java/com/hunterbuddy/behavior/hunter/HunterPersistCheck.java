@@ -3,6 +3,7 @@ package com.hunterbuddy.behavior.hunter;
 import com.hunterbuddy.behavior.core.Action;
 import com.hunterbuddy.behavior.core.FailureCode;
 import com.hunterbuddy.behavior.core.NodeResult;
+import com.hunterbuddy.behavior.core.OperationFailure;
 import com.hunterbuddy.behavior.core.Running;
 import com.hunterbuddy.behavior.core.Success;
 import com.hunterbuddy.behavior.core.TickContext;
@@ -33,14 +34,34 @@ public final class HunterPersistCheck extends Action {
             if (!finalWrite) {
                 if (!writable()) return new Running("waiting for the regional check record to load");
                 check.finishStage();
-                saving = check.route.runtime.checks().persistCheck(check, true); finalWrite = true;
+                saving = check.route.runtime.checks().persistCheck(check, true);
+                if (check.crossing) {
+                    var regions = check.route.runtime.regions();
+                    CompletableFuture<Void> source = regions.save(check.originDimension,
+                        HunterRegion.key(check.sourcePortal == null ? check.skipNode.chunkX : check.sourcePortal.base().getX() >> 4,
+                            check.sourcePortal == null ? check.skipNode.chunkZ : check.sourcePortal.base().getZ() >> 4));
+                    CompletableFuture<Void> destination = check.destination == null ? CompletableFuture.completedFuture(null)
+                        : regions.save(check.targetDimension, HunterRegion.key(check.destination.block().getX() >> 4, check.destination.block().getZ() >> 4));
+                    saving = CompletableFuture.allOf(saving, source, destination, regions.savePilotState(check.route.pilotState()));
+                }
+                finalWrite = true;
                 return new Running("saving measured check duration and cost");
             }
             check.persisted = true;
             check.route.runtime.log("PORTAL_CHECK_DONE check=" + check.id + " result=" + check.result + " detail=" + check.detail);
             return Success.INSTANCE;
-        } catch (RuntimeException ex) { return fail(FailureCode.FAULT, "portal check persistence failed: " + ex.getMessage()); }
+        } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
+        catch (RuntimeException ex) { return fail(FailureCode.REFUSED, "portal check persistence failed: " + ex.getMessage()); }
     }
 
-    private boolean writable() { return check.route.runtime.regions().regionReady(HunterDimension.NETHER, check.nether.x(), check.nether.z()); }
+    private boolean writable() {
+        var regions = check.route.runtime.regions();
+        boolean ready = regions.regionReady(HunterDimension.NETHER, check.nether.x(), check.nether.z());
+        if (check.crossing) {
+            HunterCheckPoint source = check.sourcePortal == null ? check.source : HunterCheckPoint.at(check.sourcePortal.base());
+            ready &= regions.regionReady(check.originDimension, source.x(), source.z());
+            if (check.destination != null) ready &= regions.regionReady(check.targetDimension, check.destination.x(), check.destination.z());
+        }
+        return ready;
+    }
 }
