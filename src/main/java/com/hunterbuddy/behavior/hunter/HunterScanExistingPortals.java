@@ -43,6 +43,6 @@ public final class HunterScanExistingPortals extends Action {
             if (existing != null) { check.sourcePortal = existing; check.flags.add("REUSED_SOURCE"); }
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
-        catch (IllegalStateException | IllegalArgumentException ex) { return fail(FailureCode.REFUSED, ex.getMessage()); }
+        catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
     }
 }

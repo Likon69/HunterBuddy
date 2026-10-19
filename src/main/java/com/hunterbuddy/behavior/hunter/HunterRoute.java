@@ -5,8 +5,10 @@ import com.hunterbuddy.behavior.core.Scope;
 import com.hunterbuddy.behavior.core.TickContext;
 import com.hunterbuddy.behavior.mc.BaritoneBridge;
 import com.hunterbuddy.behavior.mc.FlightPlan;
+import com.hunterbuddy.behavior.mc.InventoryLayout;
 import com.hunterbuddy.behavior.mc.WorldReader;
 import com.hunterbuddy.behavior.resource.Outputs;
+import com.hunterbuddy.util.GliderSwap;
 import com.hunterbuddy.util.Rockets;
 import java.util.Comparator;
 import java.util.EnumMap;
@@ -17,6 +19,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterRoute {
@@ -36,6 +39,7 @@ public final class HunterRoute {
     final Map<String, Integer> attempts = new HashMap<>();
     final Set<String> deferred = new HashSet<>();
     boolean acquired;
+    boolean nothingToAcquire;
     boolean stateRestored;
     HunterCheckContext check;
     HunterRouteEnd end;
@@ -57,6 +61,7 @@ public final class HunterRoute {
     long noOldSince = -1;
     String result = "no private old trail available";
     String flightFailure;
+    String acquireFailure;
     FlightPlan flightPlan;
     long consideredAt = -20;
     double transitBestDistance;
@@ -86,6 +91,7 @@ public final class HunterRoute {
     boolean trailAcquired() { return acquired; }
     boolean noTrailYet() { return true; }
     boolean memoryLoaded() { return runtime.regions().memory() != null; }
+    boolean acquisitionExpired() { return acquireFailure != null && acquireFailure.startsWith("TIMEOUT"); }
     boolean nativeMode() { return HunterTravelTree.nativeMode(this); }
     boolean classicMode() { return !nativeMode(); }
     boolean flightReserveReached() {
@@ -93,6 +99,12 @@ public final class HunterRoute {
             && (flightPlan.world.countMatching(Rockets::isPlain) < flightPlan.budget.tripRockets(1, 0, false)
                 || flightPlan.totalDurability() <= flightPlan.returnWear() + 16);
     }
+    boolean noChestplate() {
+        return !GliderSwap.isChestPiece(world.client().player.getEquippedStack(EquipmentSlot.CHEST))
+            && world.countMatching(GliderSwap::isChestPiece) == 0;
+    }
+    boolean noFreeInventorySlot() { return new InventoryLayout(world).freeSlot() < 0; }
+    boolean flightResourcesExhausted() { return flightReserveReached() || noChestplate() || noFreeInventorySlot(); }
     boolean publicLegRefused() { return legRefused; }
     boolean trailMemoryMissing() { return runtime.regions().grid() == null && (following() || searching()); }
     boolean traceLost() {

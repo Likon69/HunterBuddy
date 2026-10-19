@@ -26,11 +26,12 @@ public final class HunterTrailFlightTree {
     private static Node branch(HunterRoute route, boolean nativeMode) {
         return HunterRouteTree.fallback(nativeMode ? "native-mode" : "classic-mode",
             new Deferred(nativeMode ? "native-trail-flight" : "classic-trail-flight", () -> {
-                FlightPlan plan = new FlightPlan(() -> route.target == null ? route.world.feet() : route.target,
+                FlightPlan plan = new FlightPlan(route.world::feet,
                     route.world::feet, false, route.world, route.baritone, route.outputs);
                 plan.oneWay = true;
                 route.flightPlan = plan;
                 plan.cruiseThrough = true;
+                plan.cruiseRounds = Integer.MAX_VALUE;
                 Node flight = nativeMode ? HunterNativeTravelTree.build(plan, route.settings, () -> route.projectedTarget(plan), route.runtime::log, route.flightDistance)
                     : FlyToTree.build(plan);
                 return new Timeout(Integer.MAX_VALUE, new Parallel("follow-flight", ParallelPolicy.MAIN, RestartPolicy.restart(Integer.MAX_VALUE),
@@ -41,8 +42,8 @@ public final class HunterTrailFlightTree {
                     HunterRouteTree.fallback("STEER", new HunterSteerFlight(route, plan), new HunterNoteRouteFailure(route, "STEER")),
                     HunterRouteTree.fallback("REPORT_ROUTE", new HunterReportRoute(route), new HunterNoteRouteFailure(route, "REPORT_ROUTE"))));
             }), new Sequence("flight-failed", new HunterNoteFlightFailure(route),
-                new Selector("flight-failure-reaction", new Sequence("flight-reserve-exhausted",
-                    new Condition("flight-reserve-reached", sensors -> route.flightReserveReached()), new HunterMarkNoResources(route)),
+                new Selector("flight-failure-reaction", new Sequence("flight-resources-exhausted",
+                    new Condition("flight-resources-exhausted", sensors -> route.flightResourcesExhausted()), new HunterMarkNoResources(route)),
                     new HunterAbandonCurrentTarget(route))));
     }
 }

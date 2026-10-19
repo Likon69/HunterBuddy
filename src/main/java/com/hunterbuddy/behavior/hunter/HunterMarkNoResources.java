@@ -18,7 +18,9 @@ public final class HunterMarkNoResources extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            route.end = new HunterRouteEnd(HunterRouteEnd.Kind.NO_RESOURCES, "flight reserve reached: " + route.flightFailure);
+            String reason = route.flightReserveReached() ? "flight reserve reached: " + route.flightFailure
+                : route.noChestplate() ? "no chestplate" : "no free inventory slot";
+            route.end = new HunterRouteEnd(HunterRouteEnd.Kind.NO_RESOURCES, reason);
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }

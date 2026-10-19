@@ -18,10 +18,14 @@ public final class HunterAcquireTrail extends Action {
     }
 
     @Override
+    protected void onActionStart(TickContext ctx) { route.nothingToAcquire = false; }
+
+    @Override
     protected NodeResult onActionTick(TickContext ctx) {
+        route.nothingToAcquire = false;
         try {
             HunterGrid grid = route.runtime.regions().grid();
-            if (grid == null) return new Running("waiting for regional memory and perception");
+            if (grid == null || !route.memoryLoaded()) return new Running("waiting for regional memory and perception");
             double heading = Math.toRadians(route.world.client().player.getYaw() + 90);
             HunterSegment segment = route.navigation.nearest(grid, route.dimension(), route.x(), route.z(), heading, route.tuning());
             if (segment != null) {
@@ -31,7 +35,11 @@ public final class HunterAcquireTrail extends Action {
                 return Success.INSTANCE;
             }
             if (!route.frontierReady()) return new Running("waiting for saved private frontier");
-            if (route.next == null) { route.retryFrontierRead(); return new Running("waiting for an observed private old segment"); }
+            if (route.next == null) {
+                route.nothingToAcquire = true;
+                route.retryFrontierRead();
+                return new Running("waiting for an observed private old segment");
+            }
             route.frontier = route.next;
             route.frontierExhausted = false;
             route.aim(route.frontier.target(), ctx);

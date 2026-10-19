@@ -52,6 +52,6 @@ public final class HunterFindFrameSite extends Action {
             return fail(corners ? FailureCode.UNREACHABLE : FailureCode.NO_OPTION, corners
                 ? "no loaded dry supported 4 by 5 frame site with or without a wall" : "no loaded dry supported 4 by 5 frame site");
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
-        catch (IllegalStateException | IllegalArgumentException ex) { return fail(FailureCode.REFUSED, ex.getMessage()); }
+        catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
     }
 }

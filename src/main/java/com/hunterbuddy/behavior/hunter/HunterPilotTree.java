@@ -15,6 +15,7 @@ import com.hunterbuddy.behavior.nodes.Selector;
 import com.hunterbuddy.behavior.nodes.Sequence;
 import com.hunterbuddy.behavior.nodes.SteadyFlight;
 import com.hunterbuddy.behavior.nodes.StopBot;
+import com.hunterbuddy.behavior.nodes.Succeed;
 import com.hunterbuddy.behavior.nodes.Timeout;
 import com.hunterbuddy.behavior.nodes.WithLease;
 import com.hunterbuddy.behavior.resource.LeasePolicy;
@@ -30,12 +31,16 @@ public final class HunterPilotTree {
         int acquire = route.settings.integer("acquire-seconds") * 20;
         Node decision = new ReactiveSelector("hunter-pilot-decision",
             guard("nether-roof-unsupported", route::netherRoofUnsupported, new Sequence("refuse-pilot-and-stop",
-                new HunterRefusePilot(route), StopBot.withReason(ExitReason.STOPPED, ctx -> route.result))),
+                new Selector("finish-refusal-report",
+                    HunterRouteTree.fallback("REFUSE", new HunterRefusePilot(route), new HunterNoteRouteFailure(route, "REFUSE")), new Succeed()),
+                StopBot.withReason(ExitReason.STOPPED, ctx -> route.result))),
             guard("pilot-state-pending", route::pilotStatePending, HunterRouteTree.fallback("RESTORE",
                 new Timeout(Integer.MAX_VALUE, new Sequence("restore-pilot-and-release", new HunterRestorePilotState(route),
                     new Selector("restored-pilot-claim", new Condition("trail-not-restored", sensors -> route.trailNotRestored()),
                         new HunterReleasePilotClaim(route)))), new HunterNoteRouteFailure(route, "RESTORE"))),
-            guard("end-reached", route::endReached, new Sequence("report-end-and-stop", new HunterReportEnd(route),
+            guard("end-reached", route::endReached, new Sequence("report-end-and-stop",
+                new Selector("finish-end-report",
+                    HunterRouteTree.fallback("END", new HunterReportEnd(route), new HunterNoteRouteFailure(route, "END")), new Succeed()),
                 new Selector("end-action", new Sequence("disconnect-at-end",
                     new Condition("end-action-disconnect", sensors -> route.endActionDisconnect()),
                     StopBot.disconnecting(ExitReason.COMPLETED, ctx -> route.end.reason())),
@@ -49,7 +54,10 @@ public final class HunterPilotTree {
                 new Timeout(acquire, new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK), LeasePolicy.WAIT,
                     new SteadyFlight(hold, new HunterAcquireTrail(route)))), new HunterReleasePilotClaim(route)),
                 new Selector("acquisition-failure", new Sequence("no-trail-in-loaded-memory",
-                    new Condition("memory-loaded", sensors -> route.memoryLoaded()), new HunterMarkNoTrailAtStart(route)),
+                    new HunterNoteAcquisitionFailure(route),
+                    new Condition("memory-loaded", sensors -> route.memoryLoaded()),
+                    new Condition("acquisition-expired", sensors -> route.acquisitionExpired()),
+                    new Condition("nothing-to-acquire", sensors -> route.nothingToAcquire), new HunterMarkNoTrailAtStart(route)),
                     new HunterNoteRouteFailure(route, "ACQUIRE")))));
         return new Timeout(Integer.MAX_VALUE, new Parallel("hunter-pilot", ParallelPolicy.MAIN, RestartPolicy.restart(Integer.MAX_VALUE),
             decision, HunterRouteTree.fallback("PERCEIVE", new HunterPerceive(route), new HunterNoteRouteFailure(route, "PERCEIVE")),

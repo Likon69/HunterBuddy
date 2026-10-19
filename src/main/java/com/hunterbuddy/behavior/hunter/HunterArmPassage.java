@@ -31,6 +31,6 @@ public final class HunterArmPassage extends Action {
             }
             return new Running("waiting inside portal for dimension change");
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
-        catch (IllegalStateException | IllegalArgumentException ex) { return fail(FailureCode.REFUSED, ex.getMessage()); }
+        catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
     }
 }

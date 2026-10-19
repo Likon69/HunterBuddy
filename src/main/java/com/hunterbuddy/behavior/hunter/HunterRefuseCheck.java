@@ -24,6 +24,6 @@ public final class HunterRefuseCheck extends Action {
             check.route.runtime.regions().grid(HunterDimension.NETHER).checkStats.refused++;
             return fail(FailureCode.REFUSED, refusal);
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
-        catch (IllegalStateException | IllegalArgumentException ex) { return fail(FailureCode.REFUSED, ex.getMessage()); }
+        catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
     }
 }
