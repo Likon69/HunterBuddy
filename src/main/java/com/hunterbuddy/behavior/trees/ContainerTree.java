@@ -4,7 +4,7 @@ import com.hunterbuddy.behavior.core.Key;
 import com.hunterbuddy.behavior.core.Node;
 import com.hunterbuddy.behavior.core.Scope;
 import com.hunterbuddy.behavior.core.TargetPoint;
-import com.hunterbuddy.behavior.farmer.MissionJournal;
+import com.hunterbuddy.behavior.mc.EquipmentJournal;
 import com.hunterbuddy.behavior.mc.InventoryTransaction;
 import com.hunterbuddy.behavior.mc.TemporaryEquipment;
 import com.hunterbuddy.behavior.mc.WorldReader;
@@ -31,7 +31,7 @@ import net.minecraft.util.math.BlockPos;
 public final class ContainerTree {
     private ContainerTree() {}
 
-    public static Node open(TemporaryEquipment equipment, WorldReader world, Outputs outputs, MissionJournal journal) {
+    public static Node open(TemporaryEquipment equipment, WorldReader world, Outputs outputs, EquipmentJournal journal) {
         return new Sequence("open-tracked-equipment", open(equipment.pos(), world, outputs, journal),
             new InventoryMilestone("verify-opened-equipment", ctx -> {
                 if (!equipment.tracked()) throw new IllegalStateException("temporary equipment position is not tracked");
@@ -41,7 +41,7 @@ public final class ContainerTree {
             }));
     }
 
-    public static Node open(BlockPos pos, WorldReader world, Outputs outputs, MissionJournal journal) {
+    public static Node open(BlockPos pos, WorldReader world, Outputs outputs, EquipmentJournal journal) {
         Key<TargetPoint> target = new Key<>("container-look-" + pos.toShortString(), TargetPoint.class, Scope.OWNER, false);
         return new Timeout(160, new WithLease(Set.of(Resource.LOOK, Resource.SCREEN, Resource.INTERACT), LeasePolicy.WAIT,
             new Sequence("open-container", new SetValue<>(target, ctx -> new TargetPoint(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5)),
@@ -56,12 +56,12 @@ public final class ContainerTree {
         return new Timeout(100, new WithLease(Set.of(Resource.SCREEN), LeasePolicy.WAIT, new CloseScreen(outputs.inventory())));
     }
 
-    public static Node transfer(Outputs outputs, Supplier<InventoryTransaction> transaction, MissionJournal journal, String label) {
+    public static Node transfer(Outputs outputs, Supplier<InventoryTransaction> transaction, EquipmentJournal journal, String label) {
         return new Timeout(120, new WithLease(Set.of(Resource.INVENTORY), LeasePolicy.WAIT,
             new TransferItems(outputs.inventory(), transaction, null, journal, label)));
     }
 
-    public static Node deposit(Outputs outputs, Predicate<ItemStack> filter, MissionJournal journal, String label) {
+    public static Node deposit(Outputs outputs, Predicate<ItemStack> filter, EquipmentJournal journal, String label) {
         return new Timeout(1_200, new WithLease(Set.of(Resource.INVENTORY), LeasePolicy.WAIT,
             new TransferItems(outputs.inventory(), () -> outputs.inventory().firstDeposit(filter), filter, journal, label)));
     }

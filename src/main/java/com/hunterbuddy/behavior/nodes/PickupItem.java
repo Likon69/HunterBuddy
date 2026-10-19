@@ -13,8 +13,8 @@ import com.hunterbuddy.behavior.core.Running;
 import com.hunterbuddy.behavior.core.Scope;
 import com.hunterbuddy.behavior.core.Success;
 import com.hunterbuddy.behavior.core.TickContext;
-import com.hunterbuddy.behavior.farmer.MissionJournal;
 import com.hunterbuddy.behavior.mc.BaritoneBridge;
+import com.hunterbuddy.behavior.mc.EquipmentJournal;
 import com.hunterbuddy.behavior.mc.WorldReader;
 import com.hunterbuddy.behavior.resource.LeasePolicy;
 import com.hunterbuddy.behavior.resource.Outputs;
@@ -38,7 +38,7 @@ public final class PickupItem extends Action {
     private final Function<BlockPos, BlockPos> pickupPoint;
     private final BlockPos origin;
     private final IntSupplier baseline;
-    private final MissionJournal journal;
+    private final EquipmentJournal journal;
     private final String label;
     private final Node travel;
     private final Key<Goal> goal;
@@ -47,17 +47,17 @@ public final class PickupItem extends Action {
     private boolean arrived;
 
     public PickupItem(BlockPos origin, Predicate<ItemStack> filter, IntSupplier baseline, String label,
-                      WorldReader world, BaritoneBridge baritone, Outputs outputs, MissionJournal journal) {
+                      WorldReader world, BaritoneBridge baritone, Outputs outputs, EquipmentJournal journal) {
         this(origin, filter, baseline, label, world, baritone, outputs, journal, position -> true);
     }
 
     public PickupItem(BlockPos origin, Predicate<ItemStack> filter, IntSupplier baseline, String label,
-                      WorldReader world, BaritoneBridge baritone, Outputs outputs, MissionJournal journal, Predicate<BlockPos> allowed) {
+                      WorldReader world, BaritoneBridge baritone, Outputs outputs, EquipmentJournal journal, Predicate<BlockPos> allowed) {
         this(origin, filter, baseline, label, world, baritone, outputs, journal, allowed, position -> position);
     }
 
     public PickupItem(BlockPos origin, Predicate<ItemStack> filter, IntSupplier baseline, String label,
-                      WorldReader world, BaritoneBridge baritone, Outputs outputs, MissionJournal journal, Predicate<BlockPos> allowed,
+                      WorldReader world, BaritoneBridge baritone, Outputs outputs, EquipmentJournal journal, Predicate<BlockPos> allowed,
                       Function<BlockPos, BlockPos> pickupPoint) {
         super("pickup-expected-item");
         this.origin = origin;

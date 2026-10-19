@@ -3,8 +3,8 @@ package com.hunterbuddy.behavior.trees;
 import com.hunterbuddy.behavior.core.Key;
 import com.hunterbuddy.behavior.core.Node;
 import com.hunterbuddy.behavior.core.Scope;
-import com.hunterbuddy.behavior.farmer.MissionJournal;
 import com.hunterbuddy.behavior.mc.BaritoneBridge;
+import com.hunterbuddy.behavior.mc.EquipmentJournal;
 import com.hunterbuddy.behavior.mc.InventoryLayout;
 import com.hunterbuddy.behavior.mc.TemporaryEquipment;
 import com.hunterbuddy.behavior.mc.WorldReader;
@@ -32,7 +32,7 @@ public final class EquipmentTree {
             new PlaceEquipment(equipment, world, outputs)));
     }
 
-    public static Node recover(TemporaryEquipment equipment, WorldReader world, BaritoneBridge baritone, Outputs outputs, MissionJournal journal) {
+    public static Node recover(TemporaryEquipment equipment, WorldReader world, BaritoneBridge baritone, Outputs outputs, EquipmentJournal journal) {
         Key<BlockPos> key = new Key<>("temporary-break-" + equipment.pos().toShortString(), BlockPos.class, Scope.OWNER, false);
         return new Timeout(800, new Sequence("recover-equipment", new SetValue<>(key, ctx -> equipment.pos()),
             new WithLease(Set.of(Resource.MINING), LeasePolicy.WAIT, new BreakEquipment(equipment, key, world, outputs)),
@@ -45,7 +45,7 @@ public final class EquipmentTree {
             })));
     }
 
-    public static Node prepareHeld(InventoryLayout layout, java.util.function.Predicate<net.minecraft.item.ItemStack> filter, int slot, Outputs outputs, MissionJournal journal) {
+    public static Node prepareHeld(InventoryLayout layout, java.util.function.Predicate<net.minecraft.item.ItemStack> filter, int slot, Outputs outputs, EquipmentJournal journal) {
         return new Timeout(400, new WithLease(Set.of(Resource.INVENTORY), LeasePolicy.WAIT,
             new PrepareInventory(layout, outputs.inventory(), journal, filter, slot)));
     }

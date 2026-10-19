@@ -9,7 +9,7 @@ import com.hunterbuddy.behavior.core.ProgressEvidence;
 import com.hunterbuddy.behavior.core.Running;
 import com.hunterbuddy.behavior.core.Success;
 import com.hunterbuddy.behavior.core.TickContext;
-import com.hunterbuddy.behavior.farmer.MissionJournal;
+import com.hunterbuddy.behavior.mc.EquipmentJournal;
 import com.hunterbuddy.behavior.mc.InventoryBridge;
 import com.hunterbuddy.behavior.mc.InventoryTransaction;
 import com.hunterbuddy.behavior.resource.Lease;
@@ -24,7 +24,7 @@ public final class TransferItems extends Action {
     private final InventoryBridge inventory;
     private final Supplier<InventoryTransaction> transaction;
     private final Predicate<ItemStack> deposit;
-    private final MissionJournal journal;
+    private final EquipmentJournal journal;
     private final String label;
     private InventoryBridge.Ticket ticket;
     private int transfers;
@@ -32,12 +32,12 @@ public final class TransferItems extends Action {
     private final Consumer<TickContext> confirmed;
 
     public TransferItems(InventoryBridge inventory, Supplier<InventoryTransaction> transaction, 
-                         Predicate<ItemStack> deposit, MissionJournal journal, String label) {
+                         Predicate<ItemStack> deposit, EquipmentJournal journal, String label) {
         this(inventory, transaction, deposit, journal, label, null, null);
     }
 
     public TransferItems(InventoryBridge inventory, Supplier<InventoryTransaction> transaction, 
-                         Predicate<ItemStack> deposit, MissionJournal journal, String label,
+                         Predicate<ItemStack> deposit, EquipmentJournal journal, String label,
                          BiConsumer<TickContext, InventoryTransaction> before, Consumer<TickContext> confirmed) {
         super("transfer-items");
         this.inventory = inventory;

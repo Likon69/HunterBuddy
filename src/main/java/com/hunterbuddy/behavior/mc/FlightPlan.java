@@ -23,6 +23,7 @@ public final class FlightPlan {
     public final WorldReader world;
     public final BaritoneBridge baritone;
     public final Outputs outputs;
+    public EquipmentJournal equipmentJournal = new BlackboardEquipmentJournal("farmer", null);
     private final Supplier<BlockPos> destinationSource;
     private final Supplier<BlockPos> homeSource;
     public boolean returning;

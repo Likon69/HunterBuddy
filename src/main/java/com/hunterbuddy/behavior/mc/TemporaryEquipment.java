@@ -1,7 +1,6 @@
 package com.hunterbuddy.behavior.mc;
 
 import com.hunterbuddy.behavior.core.TickContext;
-import com.hunterbuddy.behavior.farmer.MissionJournal;
 import java.util.function.Predicate;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
@@ -12,7 +11,7 @@ public final class TemporaryEquipment {
     private final BlockPos pos;
     private final boolean enderChest;
     private final WorldReader world;
-    private final MissionJournal journal;
+    private final EquipmentJournal journal;
     private ShulkerSignature signature;
     private WorldIdentity placedWorld;
     private int beforePickup;
@@ -22,7 +21,7 @@ public final class TemporaryEquipment {
     private boolean breakRequested;
     private boolean pickupConfirmed;
 
-    public TemporaryEquipment(String name, BlockPos pos, boolean enderChest, WorldReader world, MissionJournal journal) {
+    public TemporaryEquipment(String name, BlockPos pos, boolean enderChest, WorldReader world, EquipmentJournal journal) {
         this.name = name;
         this.pos = pos.toImmutable();
         this.enderChest = enderChest;

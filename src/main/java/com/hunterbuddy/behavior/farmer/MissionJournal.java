@@ -3,13 +3,15 @@ package com.hunterbuddy.behavior.farmer;
 import com.hunterbuddy.behavior.core.Key;
 import com.hunterbuddy.behavior.core.Scope;
 import com.hunterbuddy.behavior.core.TickContext;
+import com.hunterbuddy.behavior.mc.BlackboardEquipmentJournal;
+import com.hunterbuddy.behavior.mc.EquipmentJournal;
 import java.util.ArrayList;
 import java.util.List;
 
-public final class MissionJournal {
+public final class MissionJournal implements EquipmentJournal {
     private static final Key<Integer> STEP = new Key<>("farmer-step", Integer.class, Scope.WORLD, true);
-    private static final Key<String> MILESTONE = new Key<>("farmer-milestone", String.class, Scope.WORLD, true);
     private final String owner;
+    private final BlackboardEquipmentJournal equipmentJournal;
     private final List<Key<Long>> delivered;
     private final List<Key<Long>> carried;
     private final List<Key<Long>> inProgress;
@@ -20,6 +22,7 @@ public final class MissionJournal {
 
     public MissionJournal(int maxSteps, String owner) {
         this.owner = owner;
+        equipmentJournal = new BlackboardEquipmentJournal("farmer", owner);
         delivered = perStep(maxSteps, "farmer-delivered-");
         carried = perStep(maxSteps, "farmer-carried-");
         inProgress = perStep(maxSteps, "farmer-in-progress-");
@@ -71,25 +74,28 @@ public final class MissionJournal {
         ctx.bb().set(owner(ctx), inProgress.get(stepIndex), value);
     }
 
+    @Override
     public void milestone(TickContext ctx, String label) {
-        milestone(ctx, owner(ctx), label);
+        equipmentJournal.milestone(ctx, label);
     }
 
+    @Override
     public void milestone(TickContext ctx, String owner, String label) {
-        ctx.bb().set(this.owner == null ? owner : this.owner, MILESTONE, label);
-        ctx.checkpoint(this.owner == null ? owner : this.owner);
+        equipmentJournal.milestone(ctx, owner, label);
     }
 
+    @Override
     public void equipment(TickContext ctx, String name, String state) {
-        equipment(ctx, owner(ctx), name, state);
+        equipmentJournal.equipment(ctx, name, state);
     }
 
     public void equipment(TickContext ctx, String owner, String name, String state) {
-        ctx.bb().set(this.owner == null ? owner : this.owner, new Key<>("farmer-equipment-" + name, String.class, Scope.WORLD, true), state);
+        equipmentJournal.equipment(ctx, owner, name, state);
     }
 
+    @Override
     public String equipment(TickContext ctx, String name) {
-        return ctx.bb().get(owner(ctx), new Key<>("farmer-equipment-" + name, String.class, Scope.WORLD, true)).orElse("");
+        return equipmentJournal.equipment(ctx, name);
     }
 
     public static void clear(TickContext ctx, String owner) {

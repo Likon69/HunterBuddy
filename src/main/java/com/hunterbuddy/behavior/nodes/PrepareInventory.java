@@ -6,7 +6,7 @@ import com.hunterbuddy.behavior.core.NodeResult;
 import com.hunterbuddy.behavior.core.Running;
 import com.hunterbuddy.behavior.core.Success;
 import com.hunterbuddy.behavior.core.TickContext;
-import com.hunterbuddy.behavior.farmer.MissionJournal;
+import com.hunterbuddy.behavior.mc.EquipmentJournal;
 import com.hunterbuddy.behavior.mc.InventoryBridge;
 import com.hunterbuddy.behavior.mc.InventoryLayout;
 import com.hunterbuddy.behavior.resource.Lease;
@@ -18,13 +18,13 @@ import net.minecraft.item.ItemStack;
 public final class PrepareInventory extends Action {
     private final InventoryLayout layout;
     private final InventoryBridge inventory;
-    private final MissionJournal journal;
+    private final EquipmentJournal journal;
     private final Predicate<ItemStack> held;
     private final int target;
     private InventoryBridge.Ticket ticket;
     private int attempts;
 
-    public PrepareInventory(InventoryLayout layout, InventoryBridge inventory, MissionJournal journal, Predicate<ItemStack> held, int target) {
+    public PrepareInventory(InventoryLayout layout, InventoryBridge inventory, EquipmentJournal journal, Predicate<ItemStack> held, int target) {
         super("prepare-inventory");
         this.layout = layout;
         this.inventory = inventory;

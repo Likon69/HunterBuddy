@@ -3,7 +3,6 @@ package com.hunterbuddy.behavior.trees;
 import com.hunterbuddy.behavior.core.Key;
 import com.hunterbuddy.behavior.core.Node;
 import com.hunterbuddy.behavior.core.Scope;
-import com.hunterbuddy.behavior.farmer.MissionJournal;
 import com.hunterbuddy.behavior.mc.FlightPlan;
 import com.hunterbuddy.behavior.mc.InventoryLayout;
 import com.hunterbuddy.behavior.nodes.ClearLaunchHeadroom;
@@ -40,7 +39,7 @@ public final class FlightLaunchPreparationTree {
             new Deferred("prepare-supported-air-column", () -> pillar
                 ? new Sequence("prepare-disposable-block-and-rise",
                     EquipmentTree.prepareHeld(new InventoryLayout(plan.world), plan.outputs.placement()::pillarItem,
-                        5, plan.outputs, new MissionJournal(8)),
+                        5, plan.outputs, plan.equipmentJournal),
                     new Timeout(1800, new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK, Resource.SLOT, Resource.INTERACT),
                         LeasePolicy.WAIT, new PillarUp(ctx -> ctx.bb().get(ctx.owner(), HEIGHT).orElseThrow(), plan.world, plan.outputs))))
                 : new Timeout(2400, new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK, Resource.MINING, Resource.SLOT),

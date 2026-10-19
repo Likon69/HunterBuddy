@@ -3,7 +3,6 @@ package com.hunterbuddy.behavior.trees;
 import com.hunterbuddy.behavior.core.FailureCode;
 import com.hunterbuddy.behavior.core.Node;
 import com.hunterbuddy.behavior.core.OperationFailure;
-import com.hunterbuddy.behavior.farmer.MissionJournal;
 import com.hunterbuddy.behavior.mc.FlightPlan;
 import com.hunterbuddy.behavior.mc.InventoryLayout;
 import com.hunterbuddy.behavior.nodes.AfterEating;
@@ -37,7 +36,7 @@ public final class FlightEquipmentTree {
                 ItemStack expected = chosen.copy();
                 Node exchange = new Timeout(600, new Sequence("prepare-and-equip-flight-item",
                     EquipmentTree.prepareHeld(new InventoryLayout(plan.world), stack -> ItemStack.areEqual(stack, expected),
-                        8, plan.outputs, new MissionJournal(8)),
+                        8, plan.outputs, plan.equipmentJournal),
                     new WithLease(Set.of(Resource.SLOT, Resource.INTERACT), LeasePolicy.WAIT,
                         new FlightEquipmentSwap(expected, plan.world, plan.outputs))));
                 return steady(plan, exchange);
@@ -48,7 +47,7 @@ public final class FlightEquipmentTree {
         return LogisticsOperations.unless("plain rocket hotbar ready", () -> plan.world.findSlot(Rockets::isPlain) >= 0
                 || plan.returning && plan.nearDestination() && plan.world.client().player.isGliding(),
             new Deferred("prepare-plain-rockets", () -> steady(plan,
-                EquipmentTree.prepareHeld(new InventoryLayout(plan.world), Rockets::isPlain, 3, plan.outputs, new MissionJournal(8)))));
+                EquipmentTree.prepareHeld(new InventoryLayout(plan.world), Rockets::isPlain, 3, plan.outputs, plan.equipmentJournal))));
     }
 
     private static Node steady(FlightPlan plan, Node operation) {
