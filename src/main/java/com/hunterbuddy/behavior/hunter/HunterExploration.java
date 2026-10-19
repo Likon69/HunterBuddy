@@ -144,7 +144,7 @@ public final class HunterExploration {
     public void refresh(HunterGrid grid, HunterDimension dimension, HunterSegment segment, HunterTuning tuning, long now) {
         grid.removeFrontier(segment.id() + ":A");
         grid.removeFrontier(segment.id() + ":B");
-        if (segment.era() != ChunkEra.OLD_112 || highways.follows(dimension, segment, tuning)) return;
+        if (!segment.era().trail() || highways.follows(dimension, segment, tuning)) return;
         if (segment.centerline().stream().allMatch(key -> visited(grid, key))) {
             grid.traversed.add(segment.id());
             long anchor = segment.centerline().get(segment.centerline().size() / 2);

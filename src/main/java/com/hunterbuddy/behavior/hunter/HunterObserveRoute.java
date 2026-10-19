@@ -31,7 +31,7 @@ public final class HunterObserveRoute extends Action {
             HunterGrid grid = route.runtime.regions().grid();
             if (grid != null && !route.recovering() && (route.following() || route.inGap() || route.searching())) {
                 int radius = route.world.client().options.getClampedViewDistance();
-                if (route.navigation.oldInView(grid, route.x(), route.z(), radius)) route.noOldSince = -1;
+                if (route.navigation.trailInView(grid, route.x(), route.z(), radius, route.era())) route.noOldSince = -1;
                 else if (route.noOldSince < 0) route.noOldSince = ctx.tick();
             }
             double distance = Math.hypot(ctx.sensors().x() - previousX, ctx.sensors().z() - previousZ);

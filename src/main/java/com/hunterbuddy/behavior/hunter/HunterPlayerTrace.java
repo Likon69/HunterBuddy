@@ -10,7 +10,7 @@ public final class HunterPlayerTrace {
         int maxX = node.squareMinX + node.side - 1;
         int maxZ = node.squareMinZ + node.side - 1;
         for (HunterSegment segment : grids.get(node.dimension).segmentIndex.query(node.squareMinX - 1, node.squareMinZ - 1, maxX + 1, maxZ + 1)) {
-            if (segment.era() == ChunkEra.OLD_112 && crosses(segment, node, maxX, maxZ)) return false;
+            if (segment.era().trail() && crosses(segment, node, maxX, maxZ)) return false;
         }
         HunterWindow blocks = new HunterWindow(node.squareMinX * 16, node.squareMinZ * 16, maxX * 16 + 15, maxZ * 16 + 15);
         return frames.within(grids, node.dimension, blocks).stream().noneMatch(HunterSeenFrames.Frame::created);

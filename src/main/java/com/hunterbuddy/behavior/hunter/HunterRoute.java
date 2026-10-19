@@ -261,6 +261,13 @@ public final class HunterRoute {
         transitBestDistance = Double.POSITIVE_INFINITY;
     }
 
+    ChunkEra era() {
+        if (segment != null) return segment.era();
+        HunterGrid grid = runtime.regions().grid();
+        HunterCell cell = grid == null || lastKnown == null ? null : grid.cell(HunterCell.x(lastKnown), HunterCell.z(lastKnown));
+        return cell != null && cell.era() == ChunkEra.MODERN_STORED ? ChunkEra.MODERN_STORED : ChunkEra.OLD_112;
+    }
+
     int vd() { HunterGrid grid = runtime.regions().grid(); return grid == null || grid.measuredVd == 0 ? 4 : grid.measuredVd; }
     int x() { return world.feet().getX() >> 4; }
     int z() { return world.feet().getZ() >> 4; }
@@ -345,7 +352,7 @@ public final class HunterRoute {
         HunterGrid grid = runtime.regions().grid();
         if (confirmed && lastKnown != null && grid != null && highways.distance(dimension, lastKnown) > tuning().highwayTolerance()) {
             HunterNode end = new HunterNode(dimension, HunterCell.x(lastKnown), HunterCell.z(lastKnown), HunterNode.Kind.END,
-                HunterNode.Square.NONE, 0, ChunkEra.OLD_112, segment == null ? List.of() : List.of(segment.id()), System.currentTimeMillis());
+                HunterNode.Square.NONE, 0, era(), segment == null ? List.of() : List.of(segment.id()), System.currentTimeMillis());
             grid.putNode(end);
         }
         if (confirmed && segment != null && grid != null) {

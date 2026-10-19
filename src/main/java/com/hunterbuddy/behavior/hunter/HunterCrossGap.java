@@ -27,7 +27,7 @@ public final class HunterCrossGap extends Action {
             long probe = route.navigation.ahead(route.gapOrigin, route.heading, Math.min(tolerance + 1, route.gap + route.vd()));
             HunterGrid grid = route.runtime.regions().grid();
             Long next = grid == null ? null : route.navigation.center(grid, route.dimension(), HunterCell.x(probe), HunterCell.z(probe),
-                route.heading, route.vd(), route.tuning());
+                route.heading, route.vd(), route.tuning(), route.era());
             if (next != null) {
                 route.aim(next, ctx);
                 if (route.distance(next) <= 2) {

@@ -29,7 +29,7 @@ public final class HunterSearchContinuation extends Action {
             for (int forward = 1; forward <= 2 * vd; forward++) {
                 long probe = route.navigation.ahead(base, route.heading, forward);
                 Long continuation = route.navigation.center(grid, route.dimension(), HunterCell.x(probe), HunterCell.z(probe),
-                    route.heading, vd, route.tuning());
+                    route.heading, vd, route.tuning(), route.era());
                 if (continuation != null) {
                     route.aim(continuation, ctx);
                     if (route.distance(continuation) <= 2) {

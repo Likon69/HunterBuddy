@@ -40,7 +40,7 @@ public final class HunterAcquireTrail extends Action {
                 route.nothingToAcquire = true;
                 route.retryFrontierRead();
                 route.waiting("no private trail in sight (highway excluded)", ctx.tick());
-                return new Running("waiting for an observed private old segment");
+                return new Running("waiting for an observed private trail segment");
             }
             route.frontier = route.next;
             route.frontierExhausted = false;

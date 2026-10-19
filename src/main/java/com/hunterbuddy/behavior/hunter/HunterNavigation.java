@@ -3,14 +3,24 @@ package com.hunterbuddy.behavior.hunter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.function.Predicate;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterNavigation {
     private final HunterHighways highways = new HunterHighways();
 
     public HunterSegment nearest(HunterGrid grid, HunterDimension dimension, int x, int z, double heading, HunterTuning tuning) {
+        return nearest(grid, dimension, x, z, heading, tuning, ChunkEra::trail);
+    }
+
+    public HunterSegment nearest(HunterGrid grid, HunterDimension dimension, int x, int z, double heading, HunterTuning tuning, ChunkEra era) {
+        return nearest(grid, dimension, x, z, heading, tuning, candidate -> candidate == era);
+    }
+
+    private HunterSegment nearest(HunterGrid grid, HunterDimension dimension, int x, int z, double heading, HunterTuning tuning,
+                                  Predicate<ChunkEra> eras) {
         return grid.segmentIndex.query(x - 16, z - 16, x + 16, z + 16).stream()
-            .filter(segment -> segment.era() == ChunkEra.OLD_112 && !grid.traversed.contains(segment.id())
+            .filter(segment -> eras.test(segment.era()) && !grid.traversed.contains(segment.id())
                 && !highways.follows(dimension, segment, tuning))
             .filter(segment -> Math.abs(Math.IEEEremainder(segment.heading() - heading, Math.PI)) < Math.toRadians(tuning.crossingAngle()))
             .filter(segment -> segment.centerline().stream().anyMatch(key -> Math.hypot(HunterCell.x(key) - x, HunterCell.z(key) - z) <= 8))
@@ -18,14 +28,15 @@ public final class HunterNavigation {
                 .mapToDouble(key -> Math.hypot(HunterCell.x(key) - x, HunterCell.z(key) - z)).min().orElse(Double.MAX_VALUE))).orElse(null);
     }
 
-    public Long center(HunterGrid grid, HunterDimension dimension, double x, double z, double heading, int lateral, HunterTuning tuning) {
+    public Long center(HunterGrid grid, HunterDimension dimension, double x, double z, double heading, int lateral, HunterTuning tuning,
+                       ChunkEra era) {
         List<List<Long>> bands = new ArrayList<>();
         List<Long> band = new ArrayList<>();
         for (int offset = -lateral; offset <= lateral; offset++) {
             int cx = (int) Math.round(x - Math.sin(heading) * offset);
             int cz = (int) Math.round(z + Math.cos(heading) * offset);
             HunterCell cell = grid.cell(cx, cz);
-            if (cell != null && cell.era() == ChunkEra.OLD_112
+            if (cell != null && cell.era() == era
                 && highways.distance(dimension, cx * 16.0 + 8, cz * 16.0 + 8) > tuning.highwayTolerance()) band.add(HunterCell.key(cx, cz));
             else if (!band.isEmpty()) { bands.add(band); band = new ArrayList<>(); }
         }
@@ -51,11 +62,11 @@ public final class HunterNavigation {
         return publicSamples / 17.0 >= tuning.highwayFollowRatio();
     }
 
-    public boolean oldInView(HunterGrid grid, int x, int z, int radius) {
+    public boolean trailInView(HunterGrid grid, int x, int z, int radius, ChunkEra era) {
         for (int dx = -radius; dx <= radius; dx++) for (int dz = -radius; dz <= radius; dz++) {
             if (dx * dx + dz * dz > radius * radius) continue;
             HunterCell cell = grid.cell(x + dx, z + dz);
-            if (cell != null && cell.era() == ChunkEra.OLD_112) return true;
+            if (cell != null && cell.era() == era) return true;
         }
         return false;
     }
