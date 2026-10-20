@@ -109,7 +109,7 @@ public final class TreeJava extends Module {
     private final Setting<Boolean> hud = general.add(new BoolSetting.Builder()
         .name("hud").description("Show the registered TreeJava behavior HUD.").defaultValue(true).build());
     private final Setting<Boolean> fullTraceLog = general.add(new BoolSetting.Builder()
-        .name("lab-full-trace-log").description("Write every LabBot trace event to the game log during laboratory tests.")
+        .name("lab-full-trace-log").description("Write every trace event to the game log and JSONL file during laboratory tests.")
         .defaultValue(false).build());
     private final Setting<Integer> rocketReserve = general.add(new IntSetting.Builder()
         .name("rocket-reserve").description("Minimum rockets kept by the consumable policy.")
@@ -117,7 +117,7 @@ public final class TreeJava extends Module {
     private final BehaviorMessages messages = new BehaviorMessages(text -> info("%s", text), HunterBuddyAddon.LOG::info,
         () -> mc.world != null);
     private final AlertPlugin alerts = new AlertPlugin(messages::alert, messages::stopped);
-    private final JsonlSink jsonl = new JsonlSink(MeteorClient.FOLDER.toPath().resolve("hunterbuddy/bt"));
+    private final JsonlSink jsonl = new JsonlSink(MeteorClient.FOLDER.toPath().resolve("hunterbuddy/bt"), fullTraceLog::get);
     private final BehaviorEngine engine = new BehaviorEngine(new Clock(), alerts::stopped,
         alerts::notify, new LogSink(HunterBuddyAddon.LOG::info, fullTraceLog::get), jsonl);
     private final Setting<String> selectedBot = general.add(new ProvidedStringSetting.Builder()

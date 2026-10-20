@@ -13,19 +13,22 @@ import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BooleanSupplier;
 
 public final class JsonlSink implements TraceSink {
     private static final long MAX_FILE_BYTES = 64L * 1024 * 1024;
     private static final long MAX_AGE_DAYS = 7;
     private final Path directory;
+    private final BooleanSupplier fullTrace;
     private final ArrayBlockingQueue<Entry> queue = new ArrayBlockingQueue<>(4_096);
     private final AtomicLong dropped = new AtomicLong();
     private final AtomicLong written = new AtomicLong();
     private volatile String error;
     private String bot = "lab";
 
-    public JsonlSink(Path directory) {
+    public JsonlSink(Path directory, BooleanSupplier fullTrace) {
         this.directory = Objects.requireNonNull(directory);
+        this.fullTrace = Objects.requireNonNull(fullTrace);
         Thread worker = new Thread(this::write, "TreeJava JSONL");
         worker.setDaemon(true);
         worker.start();
@@ -38,7 +41,9 @@ public final class JsonlSink implements TraceSink {
 
     @Override
     public void accept(TraceEvent event) {
-        if (!queue.offer(new Entry(bot, Objects.requireNonNull(event)))) dropped.incrementAndGet();
+        Objects.requireNonNull(event);
+        if (!fullTrace.getAsBoolean() && !LogSink.important(event)) return;
+        if (!queue.offer(new Entry(bot, event))) dropped.incrementAndGet();
     }
 
     public String status() {

@@ -26,7 +26,7 @@ public final class LogSink implements TraceSink {
             + " reason=" + event.reason() + " detail=" + event.detail());
     }
 
-    private boolean important(TraceEvent event) {
+    static boolean important(TraceEvent event) {
         return switch (event.kind()) {
             case FAULT, MONITOR, RECOVERY, BOT -> true;
             case HOOK -> event.reason().equals(TraceReasons.REFUSED);
