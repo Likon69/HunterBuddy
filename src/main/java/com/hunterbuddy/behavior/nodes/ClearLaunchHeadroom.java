@@ -21,13 +21,19 @@ import net.minecraft.util.math.BlockPos;
 public final class ClearLaunchHeadroom extends Action {
     private static final Key<BlockPos> BLOCK = new Key<>("launch-headroom-block", BlockPos.class, Scope.OWNER, false);
     private final FlightPlan plan;
+    private final boolean through;
     private final Node mining;
     private BlockPos base;
     private int height;
 
     public ClearLaunchHeadroom(FlightPlan plan) {
-        super("clear-authorized-launch-column-with-jump-reach");
+        this(plan, false);
+    }
+
+    public ClearLaunchHeadroom(FlightPlan plan, boolean through) {
+        super(through ? "clear-next-through-pillar-block" : "clear-authorized-launch-column-with-jump-reach");
         this.plan = plan;
+        this.through = through;
         mining = new Timeout(300, new BreakBlock(BLOCK, true, plan.world, plan.outputs));
         limit(2400);
     }
@@ -50,16 +56,21 @@ public final class ClearLaunchHeadroom extends Action {
         if (plan.world.feet().getX() != base.getX() || plan.world.feet().getZ() != base.getZ()
             || !MineGeometry.clear(plan.world, base) || !MineGeometry.clear(plan.world, base.up())
             || !FlightTerrain.launchSupport(plan.world, base.down())) return fail(FailureCode.UNREACHABLE, "launch support changed");
-        while (height <= 6 && plan.world.state(base.up(height)).isAir()) {
+        int top = through ? 2 : 6;
+        if (through && (!plan.world.inBounds(base.up(2)) || !plan.world.loaded(base.up(2))
+            || !plan.world.state(base).getFluidState().isEmpty() || !plan.world.state(base.up()).getFluidState().isEmpty())) {
+            return fail(FailureCode.REFUSED, "through-pillar headroom is unavailable or flooded");
+        }
+        while (height <= top && plan.world.state(base.up(height)).isAir()) {
             mining.halt(ctx, ExitReason.COMPLETED);
             mining.resetMemory();
             height++;
         }
-        if (height > 6) return ctx.sensors().onGround() ? Success.INSTANCE
+        if (height > top) return ctx.sensors().onGround() ? Success.INSTANCE
             : new Running("waiting to land on launch support after clearing");
         BlockPos point = base.up(height);
         var rule = plan.outputs.mining().breakRule();
-        if (rule == null || !rule.test(base) || !rule.test(point)
+        if (through ? !FindLaunchPreparation.canClearThrough(plan, base, point) : rule == null || !rule.test(base) || !rule.test(point)
             || MineGeometry.lavaAdjacent(plan.world, point) || MineGeometry.fallingAbove(plan.world, point)
             || plan.outputs.mining().protectedBlock(point) || plan.world.client().world.getBlockEntity(point) != null) {
             return fail(FailureCode.REFUSED, "launch air cannot be safely cleared inside the zone");

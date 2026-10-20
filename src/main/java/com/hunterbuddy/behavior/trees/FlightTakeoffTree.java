@@ -47,7 +47,7 @@ public final class FlightTakeoffTree {
     private static final Key<BlockScan> POINTS = new Key<>("flight-launch-points", BlockScan.class, Scope.OWNER, false);
     private static final Key<BlockPos> CHOSEN = new Key<>("flight-launch-chosen", BlockPos.class, Scope.OWNER, false);
     private static final Key<Integer> ROCKET = new Key<>("redeploy-rocket", Integer.class, Scope.OWNER, false);
-    private static final Key<Float> YAW = new Key<>("flight-launch-yaw", Float.class, Scope.OWNER, false);
+    static final Key<Float> YAW = new Key<>("flight-launch-yaw", Float.class, Scope.OWNER, false);
     private FlightTakeoffTree() {}
 
     public static Node build(FlightPlan plan) {
@@ -119,7 +119,7 @@ public final class FlightTakeoffTree {
         });
     }
 
-    private static Node launchCondition(FlightPlan plan) {
+    static Node launchCondition(FlightPlan plan) {
         return new InventoryMilestone("choose-clear-launch-direction", ctx -> {
             ctx.bb().remove(ctx.owner(), YAW);
             if (!ctx.sensors().onGround()) throw new OperationFailure(FailureCode.CONDITION_FALSE, "launch needs ground support");
