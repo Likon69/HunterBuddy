@@ -74,7 +74,8 @@ public final class HunterRegear {
     boolean paused() { return now < retryAt; }
     boolean standing() { return started && !done && (service.placed || spare.placed) || shulkerStanding(); }
     boolean finished() { return (done || failure != null) && !box.known(); }
-    boolean exitDue() { return (done || failure != null) && box.known(); }
+    boolean exitDue() { return (done || failure != null) && box.known() && !standing(); }
+    boolean recoverDue() { return (done || failure != null) && box.known() && standing(); }
     boolean boxMissed() { return box.forgetReason != null || offFloorTicks >= BOX_MISSED_TICKS; }
     boolean boxUncentered() { return box.known() && !box.built && !box.centered; }
     boolean done() { return done; }
@@ -211,6 +212,17 @@ public final class HunterRegear {
         if (failures >= MAX_FAILURES) route.end = new HunterRouteEnd(HunterRouteEnd.Kind.NO_RESOURCES, "regear failed: " + reason);
         if (!standing()) forgetSite();
         save(ctx, "failed");
+    }
+
+    void forgetItems(TickContext ctx) {
+        service.clear();
+        spare.clear();
+        shulker = null;
+        shulkerPos = null;
+        suppliesTaken = false;
+        stored = false;
+        shortage = null;
+        save(ctx, "items-forgotten");
     }
 
     void releaseBox(TickContext ctx) {

@@ -41,6 +41,7 @@ public final class HunterRegearTree {
             new Guard(new Condition("away-from-regear-site", sensors -> regear.awayFromSite()), step(route, "RETURN_SITE",
                 new Deferred("return-to-regear-site", () -> HunterTravelTree.build(route, regear::site))))
                 .stayWhile(new Condition("until-regear-site-reached", sensors -> true)),
+            guard("recover-before-exit", regear::recoverDue, step(route, "RECOVER_ITEMS", new Deferred("recover-items", () -> HunterRecoverItemsTree.build(route)))),
             guard("exit-due", regear::exitDue, step(route, "EXIT", HunterBoxTree.exit(route))),
             guard("regear-impossible", regear::impossible, step(route, "EXHAUSTED", new HunterMarkResourcesExhausted(route, regear::impossibleReason))),
             guard("spare-conversion-due", regear::spareConversionDue, step(route, "SPARE", convertOneSpareChest(route))),
@@ -126,7 +127,7 @@ public final class HunterRegearTree {
             new HunterNoteShulkerTaken(route), ContainerTree.close(route.outputs));
     }
 
-    private static Node storeShulker(HunterRoute route) {
+    static Node storeShulker(HunterRoute route) {
         return new Timeout(240, new WithLease(Set.of(Resource.INVENTORY), LeasePolicy.WAIT,
             new TransferItems(route.outputs.inventory(), route.regear::storeShulkerTransaction, null, route.journal,
                 "store supply shulker", null, route.regear::noteStored)));
@@ -155,7 +156,7 @@ public final class HunterRegearTree {
         return new Delay(route.settings.integer("regear-place-delay"));
     }
 
-    private static Node openDelay(HunterRoute route) {
+    static Node openDelay(HunterRoute route) {
         return new Delay(route.settings.integer("regear-open-delay"));
     }
 
