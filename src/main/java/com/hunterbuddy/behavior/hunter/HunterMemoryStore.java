@@ -15,6 +15,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
+import meteordevelopment.meteorclient.MeteorClient;
 
 public final class HunterMemoryStore implements AutoCloseable {
     private final Gson gson = new Gson();
@@ -27,6 +28,10 @@ public final class HunterMemoryStore implements AutoCloseable {
     });
 
     public HunterMemoryStore(Path path, Consumer<String> log) { this.path = path; this.log = log; }
+
+    public static HunterMemoryStore open(Consumer<String> log) {
+        return new HunterMemoryStore(MeteorClient.FOLDER.toPath().resolve("hunterbuddy/hunter-memory.json"), log);
+    }
 
     public CompletableFuture<HunterMemory> load() {
         return CompletableFuture.supplyAsync(() -> {

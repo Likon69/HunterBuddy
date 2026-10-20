@@ -21,6 +21,8 @@ public final class HunterSettings {
     private Setting<Boolean> announcements;
     private Setting<Boolean> autopilot;
     private Setting<Boolean> portalCheck;
+    private Setting<Boolean> resetRoute;
+    private boolean running;
     private Setting<HunterEndAction> endAction;
     private Setting<String> squareSides;
     private Setting<String> passageSides;
@@ -35,6 +37,9 @@ public final class HunterSettings {
             .defaultValue(false).onChanged(value -> modeChanged.run()).build());
         portalCheck = group.add(new BoolSetting.Builder().name("hunter-portal-check")
             .description("Perform selected Nether to Overworld portal checks while autopilot is active.").defaultValue(false).build());
+        resetRoute = group.add(new BoolSetting.Builder().name("hunter-reset-route")
+            .description("Forget the saved route state (branches, attempts, deferred frontiers) while HunterBot is stopped; chunk memory, found sites, skips and portal crossings are kept. Turns itself off.")
+            .defaultValue(false).onChanged(value -> { if (value) HunterRouteReset.request(this); }).build());
         endAction = group.add(new EnumSetting.Builder<HunterEndAction>().name("hunter-end-action")
             .description("Disconnect or stay connected after an explained HunterBot end.").defaultValue(HunterEndAction.DISCONNECT).build());
         decimal(group, "native-path-distance", 400, 100, 2000, "M: projected native elytra target distance along the trail heading.");
@@ -112,6 +117,7 @@ public final class HunterSettings {
         integer(group, "lost-seconds", 10, 1, 120, "M: seconds without any old chunk in view before returning to the last known trail point.");
         integer(group, "acquire-seconds", 60, 5, 600, "M: timeout for acquiring a private old trail or a saved frontier.");
         integer(group, "acquire-band-chunks", 3, 1, 16, "M: chunks a trail band must continue ahead of the player in the look direction to start on it.");
+        integer(group, "unseen-wait-seconds", 20, 1, 300, "M: seconds to wait for chunks ahead that the server has not sent yet before a missing trail opens a gap or an unconfirmed scan end is retried.");
         integer(group, "transition-seconds", 180, 10, 3600, "M: maximum time for a branch transfer, continuation search or recovery.");
         integer(group, "branch-attempts", 3, 1, 10, "M: maximum visits to an inaccessible frontier before deferring it.");
         integer(group, "memory-delay-ms", 100, 0, 30000, "M: maximum arrival delay for a memory timing estimate.");
@@ -186,6 +192,12 @@ public final class HunterSettings {
     public boolean portalCheck() { return autopilot() && portalCheck != null && portalCheck.get(); }
 
     public HunterEndAction endAction() { return endAction.get(); }
+
+    public boolean running() { return running; }
+
+    public void running(boolean value) { running = value; }
+
+    public void routeResetDone() { resetRoute.set(false); }
 
     public void modeChanged(Runnable changed) {
         modeChanged = changed;

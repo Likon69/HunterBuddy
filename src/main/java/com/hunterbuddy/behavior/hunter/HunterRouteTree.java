@@ -27,6 +27,8 @@ public final class HunterRouteTree {
                 return new Timeout(budget, new HunterTransitToFrontier(route, budget));
             }), new HunterDeferFrontier(route))),
             guard("search-proved-end", route::searchProvedEnd, fallback("ROUTE", new HunterEndBranch(route, "no old continuation in fully observed bounded scan", true), new HunterNoteRouteFailure(route, "ROUTE"))),
+            guard("search-exhausted-first", route::searchRetryDue, fallback("SEARCH_RETRY",
+                new Timeout(route.settings.integer("unseen-wait-seconds") * 20, new HunterAwaitUnseenCells(route)), new HunterRetrySearch(route))),
             guard("search-exhausted", route::searchExhausted, fallback("ROUTE", new HunterEndBranch(route, "bounded scan exhausted with unseen cells; endpoint unconfirmed", false), new HunterNoteRouteFailure(route, "ROUTE"))),
             guard("searching", route::searching, fallback("SEARCH", new Timeout(transition, new HunterSearchContinuation(route)), new HunterEndBranchAfterStage(route, "SEARCH"))),
             guard("in-gap", route::inGap, fallback("GAP", new Timeout(transition, new HunterCrossGap(route)), new HunterEndBranchAfterStage(route, "GAP"))),

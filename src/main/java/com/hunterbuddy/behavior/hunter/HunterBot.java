@@ -75,11 +75,13 @@ public class HunterBot implements Bot {
         requireContext(context);
         runtime = new HunterRuntime(settings, HunterBuddyAddon.LOG::info, message -> ChatUtils.info("%s", message));
         runtime.start();
+        settings.running(true);
     }
 
     @Override
     public void onStop(StopReport report) {
         Objects.requireNonNull(report);
+        settings.running(false);
         if (runtime != null) runtime.log("STOP reason=" + report.reason() + " detail=" + report.detail());
         if (runtime != null) runtime.close();
     }

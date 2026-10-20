@@ -24,9 +24,12 @@ public final class HunterWorldSession {
         if (nextWorld == worldId && nextConnection == connectionId) {
             return new Binding(State.UNCHANGED, server, server, dimension, worldId, connectionId, false);
         }
-        String nextServer = client.getCurrentServerEntry() != null ? client.getCurrentServerEntry().address
+        return new Binding(State.CHANGED, server, serverOf(client), next, nextWorld, nextConnection, nextConnection != connectionId);
+    }
+
+    static String serverOf(MinecraftClient client) {
+        return client.getCurrentServerEntry() != null ? client.getCurrentServerEntry().address
             : client.getServer() == null ? "local" : client.getServer().getSavePath(WorldSavePath.ROOT).toAbsolutePath().normalize().toString();
-        return new Binding(State.CHANGED, server, nextServer, next, nextWorld, nextConnection, nextConnection != connectionId);
     }
 
     public void apply(Binding binding) {

@@ -12,8 +12,10 @@ import com.hunterbuddy.behavior.mc.WorldReader;
 import com.hunterbuddy.behavior.resource.Outputs;
 import com.hunterbuddy.util.GliderSwap;
 import com.hunterbuddy.util.Rockets;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.Deque;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -28,6 +30,9 @@ import net.minecraft.util.math.BlockPos;
 public final class HunterRoute {
     public static final Key<String> FAILURE = new Key<>("hunter-route-failure", String.class, Scope.OWNER, false);
     private static final long WAITING_TICKS = 40;
+    private static final int BAND_TRACE = 8;
+    private static final double MIN_TURN_CHUNKS = 3;
+    private static final double MAX_TURN_DEGREES = 60;
     final HunterRuntime runtime;
     final HunterSettings settings;
     final WorldReader world;
@@ -70,6 +75,9 @@ public final class HunterRoute {
     int gap;
     int searchIndex = -1;
     boolean searchAllObserved;
+    boolean searchRetried;
+    long unseenSince = -1;
+    private final Deque<Long> bandTrace = new ArrayDeque<>();
     Long recoverTo;
     boolean recoveryPointEmpty;
     int recoveries;
@@ -139,6 +147,7 @@ public final class HunterRoute {
     boolean frontierChosen() { return frontier != null; }
     boolean searchProvedEnd() { return searching() && searchAllObserved; }
     boolean searchExhausted() { return searching() && searchIndex >= 5; }
+    boolean searchRetryDue() { return searchExhausted() && !searchRetried; }
     boolean searching() { return searchIndex >= 0; }
     boolean inGap() { return gapOrigin != null; }
     boolean branchOnHighway() { return following() && segment != null && highways.follows(dimension, segment, tuning()); }
@@ -252,6 +261,7 @@ public final class HunterRoute {
         recoverTo = null;
         recoveryPointEmpty = false;
         recoveries = 0;
+        forgetBandFacts();
         frontier = null;
         saved = null;
         next = null;
@@ -282,6 +292,7 @@ public final class HunterRoute {
         heading = chosen.heading();
         if (Math.cos(heading - direction) < 0) heading += Math.PI;
         lastKnown = chosen.centerline().stream().min(Comparator.comparingDouble(this::distance)).orElseThrow();
+        forgetBandFacts();
         gap = 0;
         gapOrigin = null;
         searchIndex = -1;
@@ -296,6 +307,7 @@ public final class HunterRoute {
         segment = null;
         heading = direction;
         lastKnown = center;
+        forgetBandFacts();
         gap = 0;
         gapOrigin = null;
         searchIndex = -1;
@@ -305,6 +317,27 @@ public final class HunterRoute {
         frontierExhausted = false;
         runtime.log("ACQUIRE_BAND era=" + era() + " center=" + HunterCell.x(center) + "," + HunterCell.z(center)
             + " heading=" + Math.toDegrees(heading));
+    }
+
+    private void forgetBandFacts() {
+        bandTrace.clear();
+        searchRetried = false;
+        unseenSince = -1;
+    }
+
+    void traceBand(long center) {
+        if (bandTrace.isEmpty() || bandTrace.getLast() != center) bandTrace.addLast(center);
+        while (bandTrace.size() > BAND_TRACE) bandTrace.removeFirst();
+    }
+
+    void turnTowardBand(long center) {
+        long oldest = bandTrace.getFirst();
+        double dx = HunterCell.x(center) - HunterCell.x(oldest);
+        double dz = HunterCell.z(center) - HunterCell.z(oldest);
+        if (Math.hypot(dx, dz) < MIN_TURN_CHUNKS) return;
+        double direction = Math.atan2(dz, dx);
+        if (Math.abs(Math.IEEEremainder(direction - heading, 2 * Math.PI)) > Math.toRadians(MAX_TURN_DEGREES)) return;
+        heading = direction;
     }
 
     void aim(long key, TickContext ctx) {

@@ -32,15 +32,17 @@ public final class HunterFollowTrail extends Action {
                 route.vd(), route.tuning(), route.era());
             if (next != null) {
                 route.aim(next, ctx);
+                route.traceBand(next);
                 HunterSegment continuation = route.navigation.nearest(grid, route.dimension(), HunterCell.x(next), HunterCell.z(next), route.heading, route.tuning(), route.era());
                 if (continuation != null) {
                     route.segment = continuation;
                     double direction = continuation.heading();
                     if (Math.cos(direction - route.heading) < 0) direction += Math.PI;
                     route.heading = direction;
-                }
+                } else route.turnTowardBand(next);
                 return new Running("following old band without turning at junctions");
             }
+            if (waitingForChunks(grid, projected, ctx.tick())) return new Running("waiting for chunks ahead to load");
             route.gapOrigin = route.lastKnown;
             for (int step = 1; step < route.vd(); step++) {
                 long probe = route.navigation.ahead(route.lastKnown, route.heading, step);
@@ -55,5 +57,16 @@ public final class HunterFollowTrail extends Action {
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
+    }
+
+    private boolean waitingForChunks(HunterGrid grid, long projected, long tick) {
+        if (!route.navigation.unloaded(grid, HunterCell.x(projected), HunterCell.z(projected), route.heading, route.vd())) {
+            route.unseenSince = -1;
+            return false;
+        }
+        if (route.unseenSince < 0) route.unseenSince = tick;
+        if (tick - route.unseenSince < route.settings.integer("unseen-wait-seconds") * 20L) return true;
+        route.unseenSince = -1;
+        return false;
     }
 }

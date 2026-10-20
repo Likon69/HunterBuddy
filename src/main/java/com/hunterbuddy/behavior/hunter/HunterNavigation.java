@@ -45,6 +45,14 @@ public final class HunterNavigation {
             .min(Comparator.comparingDouble(key -> Math.hypot(HunterCell.x(key) - x, HunterCell.z(key) - z))).orElse(null);
     }
 
+    public boolean unloaded(HunterGrid grid, double x, double z, double heading, int lateral) {
+        int missing = 0;
+        for (int offset = -lateral; offset <= lateral; offset++) {
+            if (grid.cell((int) Math.round(x - Math.sin(heading) * offset), (int) Math.round(z + Math.cos(heading) * offset)) == null) missing++;
+        }
+        return missing * 2 > 2 * lateral + 1;
+    }
+
     public long ahead(long origin, double heading, double distance) {
         return HunterCell.key((int) Math.round(HunterCell.x(origin) + Math.cos(heading) * distance),
             (int) Math.round(HunterCell.z(origin) + Math.sin(heading) * distance));

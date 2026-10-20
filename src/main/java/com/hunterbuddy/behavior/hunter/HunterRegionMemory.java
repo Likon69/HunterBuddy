@@ -3,7 +3,6 @@ package com.hunterbuddy.behavior.hunter;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
-import meteordevelopment.meteorclient.MeteorClient;
 import net.minecraft.client.MinecraftClient;
 
 public final class HunterRegionMemory implements AutoCloseable {
@@ -23,7 +22,7 @@ public final class HunterRegionMemory implements AutoCloseable {
         this.settings = settings;
         this.log = log;
         this.world = world;
-        store = new HunterMemoryStore(MeteorClient.FOLDER.toPath().resolve("hunterbuddy/hunter-memory.json"), log);
+        store = HunterMemoryStore.open(log);
         loading = store.load();
         cache = new HunterRegionCache(store, settings, log);
     }
