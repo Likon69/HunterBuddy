@@ -18,10 +18,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Predicate;
 import meteordevelopment.meteorclient.events.packets.PacketEvent;
 import meteordevelopment.meteorclient.utils.player.FindItemResult;
+import meteordevelopment.meteorclient.utils.player.InvUtils;
 import meteordevelopment.orbit.EventHandler;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
+import net.minecraft.block.ShapeContext;
 import net.minecraft.item.BlockItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
@@ -69,7 +71,7 @@ public final class PlacementBridge {
         if (!world.inBounds(pos) || !world.loaded(pos)) return new Failure(FailureCode.UNREACHABLE, "placement outside loaded world");
         int slot = world.findSlot(stack -> filter.test(stack) && (ignoreReserve || consumables.placement(stack)));
         if (slot < 0) return new Failure(FailureCode.MISSING_ITEM, "No hotbar block outside reserves; reserve=25 enderChestsMin=2");
-        if (!PlacementUtils.canPlace(pos, strict)) return new Running("waiting for free placement space");
+        if (!canPlace(pos, strict)) return new Running("waiting for free placement space");
         var hit = PlacementUtils.resolvePlaceHit(pos, PlacementUtils.DEFAULT_REACH);
         if (hit == null || world.client().player.getEyePos().squaredDistanceTo(hit.getPos()) > PlacementUtils.DEFAULT_REACH * PlacementUtils.DEFAULT_REACH) {
             return new Failure(FailureCode.UNREACHABLE, "placement is out of reach");
@@ -85,7 +87,10 @@ public final class PlacementBridge {
         if (!filter.test(stack) || !ignoreReserve && !consumables.placement(stack)) return new Failure(FailureCode.MISSING_ITEM, "reserve=25");
         emittedAt = outputs.nativeTick();
         receipt = new Receipt(world.identity(), pos.toImmutable(), ((BlockItem) stack.getItem()).getBlock());
-        return PlacementUtils.placeBlock(pos, new FindItemResult(slot, stack.getCount()), false, true, strict)
+        FindItemResult block = new FindItemResult(slot, stack.getCount());
+        if (block.getHand() == null && !InvUtils.swap(block.slot(), false)) return new Running("placement not emitted");
+        Hand hand = block.getHand() != null ? block.getHand() : Hand.MAIN_HAND;
+        return PlacementUtils.placeHit(hit, hand, true)
             ? Success.INSTANCE : new Running("placement not emitted");
     }
 
@@ -110,7 +115,7 @@ public final class PlacementBridge {
         if (!world.inBounds(pos) || !world.loaded(pos)) return new Failure(FailureCode.UNREACHABLE, "placement outside loaded world");
         int slot = world.findSlot(stack -> filter.test(stack) && (ignoreReserve || consumables.placement(stack)));
         if (slot < 0) return new Failure(FailureCode.MISSING_ITEM, "No hotbar block outside reserves; reserve=25 enderChestsMin=2");
-        if (!PlacementUtils.canPlace(pos, false)) return new Running("waiting for free placement space");
+        if (!canPlace(pos, false)) return new Running("waiting for free placement space");
         BlockHitResult hit = new BlockHitResult(Vec3d.ofCenter(pos), Direction.UP, pos, false);
         if (world.client().player.getEyePos().squaredDistanceTo(hit.getPos()) > PlacementUtils.DEFAULT_REACH * PlacementUtils.DEFAULT_REACH) {
             return new Failure(FailureCode.UNREACHABLE, "placement is out of reach");
@@ -128,6 +133,12 @@ public final class PlacementBridge {
         receipt = new Receipt(world.identity(), pos.toImmutable(), ((BlockItem) stack.getItem()).getBlock());
         PlacementUtils.grimPlace(hit);
         return Success.INSTANCE;
+    }
+
+    private boolean canPlace(BlockPos pos, boolean strict) {
+        return world.client().world != null && world.client().player != null && world.state(pos).isReplaceable()
+            && world.client().world.canPlace(Blocks.OBSIDIAN.getDefaultState(), pos, ShapeContext.absent())
+            && (!strict || PlacementUtils.getPlaceSide(pos) != null);
     }
 
     public NodeResult ignite(TickContext ctx, BlockPos support, Direction face) {
