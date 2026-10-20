@@ -1,7 +1,10 @@
 package com.hunterbuddy.behavior.hunter;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Deque;
+import java.util.List;
 import java.util.function.BiConsumer;
 import meteordevelopment.meteorclient.events.world.ChunkDataEvent;
 import meteordevelopment.orbit.EventHandler;
@@ -26,11 +29,20 @@ public final class HunterChunkSource {
     public void bootstrap() {
         bootstrap.clear();
         if (client.world == null || client.player == null) return;
+        int playerX = client.player.getBlockX() >> 4;
+        int playerZ = client.player.getBlockZ() >> 4;
+        List<Long> keys = new ArrayList<>();
         var chunks = client.world.getChunkManager().chunks.chunks;
         for (int i = 0; i < chunks.length(); i++) {
             WorldChunk chunk = chunks.get(i);
-            if (chunk != null) bootstrap.add(HunterCell.key(chunk.getPos().x, chunk.getPos().z));
+            if (chunk != null) keys.add(HunterCell.key(chunk.getPos().x, chunk.getPos().z));
         }
+        keys.sort(Comparator.comparingLong(key -> {
+            long dx = HunterCell.x(key) - playerX;
+            long dz = HunterCell.z(key) - playerZ;
+            return dx * dx + dz * dz;
+        }));
+        bootstrap.addAll(keys);
     }
 
     public void poll() {

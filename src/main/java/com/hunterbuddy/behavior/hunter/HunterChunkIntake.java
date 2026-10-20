@@ -92,7 +92,9 @@ public final class HunterChunkIntake implements AutoCloseable {
             return;
         }
         HunterCell previous = grid.cell(cell.x(), cell.z());
-        if (!observation.received() && previous != null) {
+        boolean reclassified = previous != null && previous.era() == ChunkEra.MODERN_UNCERTAIN
+            && previous.palette() == PaletteState.LINEAR && cell.era() != previous.era();
+        if (!observation.received() && previous != null && !reclassified) {
             grid.region(cell.x(), cell.z()).lockFirstReceipt(cell);
             return;
         }

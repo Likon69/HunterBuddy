@@ -7,8 +7,10 @@ import com.hunterbuddy.behavior.core.OperationFailure;
 import com.hunterbuddy.behavior.core.Running;
 import com.hunterbuddy.behavior.core.Success;
 import com.hunterbuddy.behavior.core.TickContext;
+import java.util.List;
 
 public final class HunterAcquireTrail extends Action {
+    private static final List<ChunkEra> BAND_ERAS = List.of(ChunkEra.OLD_112, ChunkEra.MODERN_STORED);
     private final HunterRoute route;
 
     public HunterAcquireTrail(HunterRoute route) {
@@ -35,12 +37,20 @@ public final class HunterAcquireTrail extends Action {
                 route.waiting(null, ctx.tick());
                 return Success.INSTANCE;
             }
+            Long band = band(grid, heading);
+            if (band != null) {
+                route.selectBand(band, heading);
+                route.aim(route.lastKnown, ctx);
+                route.acquired = true;
+                route.waiting(null, ctx.tick());
+                return Success.INSTANCE;
+            }
             if (!route.frontierReady()) return waiting(ctx, "waiting for saved private frontier");
             if (route.next == null) {
                 route.nothingToAcquire = true;
                 route.retryFrontierRead();
                 route.waiting("no private trail in sight (highway excluded)", ctx.tick());
-                return new Running("waiting for an observed private trail segment");
+                return new Running("no private trail band under the player in the look direction");
             }
             route.frontier = route.next;
             route.frontierExhausted = false;
@@ -50,6 +60,23 @@ public final class HunterAcquireTrail extends Action {
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
+    }
+
+    private Long band(HunterGrid grid, double heading) {
+        int vd = route.vd();
+        int ahead = route.settings.integer("acquire-band-chunks");
+        for (ChunkEra era : BAND_ERAS) {
+            Long center = route.navigation.center(grid, route.dimension(), route.x(), route.z(), heading, vd, route.tuning(), era);
+            if (center == null || route.distance(center) > vd) continue;
+            boolean continues = true;
+            for (int step = 1; step <= ahead && continues; step++) {
+                long probe = route.navigation.ahead(center, heading, step);
+                continues = route.navigation.center(grid, route.dimension(), HunterCell.x(probe), HunterCell.z(probe), heading, vd,
+                    route.tuning(), era) != null;
+            }
+            if (continues) return center;
+        }
+        return null;
     }
 
     private NodeResult waiting(TickContext ctx, String reason) {

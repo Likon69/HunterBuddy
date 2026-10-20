@@ -111,6 +111,7 @@ public final class HunterSettings {
         integer(group, "node-budget", 64, 8, 512, "Maximum changed or nearby nodes evaluated per update.");
         integer(group, "lost-seconds", 10, 1, 120, "M: seconds without any old chunk in view before returning to the last known trail point.");
         integer(group, "acquire-seconds", 60, 5, 600, "M: timeout for acquiring a private old trail or a saved frontier.");
+        integer(group, "acquire-band-chunks", 3, 1, 16, "M: chunks a trail band must continue ahead of the player in the look direction to start on it.");
         integer(group, "transition-seconds", 180, 10, 3600, "M: maximum time for a branch transfer, continuation search or recovery.");
         integer(group, "branch-attempts", 3, 1, 10, "M: maximum visits to an inaccessible frontier before deferring it.");
         integer(group, "memory-delay-ms", 100, 0, 30000, "M: maximum arrival delay for a memory timing estimate.");

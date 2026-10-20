@@ -292,6 +292,21 @@ public final class HunterRoute {
         runtime.log("FOLLOW segment=" + segment.id() + " heading=" + heading + " vd=" + vd());
     }
 
+    void selectBand(long center, double direction) {
+        segment = null;
+        heading = direction;
+        lastKnown = center;
+        gap = 0;
+        gapOrigin = null;
+        searchIndex = -1;
+        searchAllObserved = false;
+        recoverTo = null;
+        recoveryPointEmpty = false;
+        frontierExhausted = false;
+        runtime.log("ACQUIRE_BAND era=" + era() + " center=" + HunterCell.x(center) + "," + HunterCell.z(center)
+            + " heading=" + Math.toDegrees(heading));
+    }
+
     void aim(long key, TickContext ctx) {
         BlockPos destination = navigation.point(key, world.feet().getY());
         if (navigation.publicLeg(dimension, world.feet(), destination, tuning())) {

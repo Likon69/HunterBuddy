@@ -75,7 +75,7 @@ public final class HunterChunkClassifier {
             : ghosts ? PaletteState.GHOSTS : nonLinear ? PaletteState.NON_LINEAR : readable ? PaletteState.LINEAR : PaletteState.UNKNOWN;
         boolean conversion = positive >= minSections;
         boolean fresh = chunk.received() && (plains || conversion);
-        ChunkEra era = !modern ? ChunkEra.OLD_112 : !chunk.received() ? ChunkEra.MODERN_UNCERTAIN
+        ChunkEra era = !modern ? ChunkEra.OLD_112
             : fresh && chunk.timing().origin() == HunterArrivalTracker.Origin.SELF_ESTIMATE ? ChunkEra.MODERN_FRESH_MINE
             : fresh && chunk.timing().origin() == HunterArrivalTracker.Origin.OTHER_ESTIMATE ? ChunkEra.MODERN_FRESH_OTHER
             : !fresh && palette == PaletteState.LINEAR ? ChunkEra.MODERN_STORED : ChunkEra.MODERN_UNCERTAIN;
