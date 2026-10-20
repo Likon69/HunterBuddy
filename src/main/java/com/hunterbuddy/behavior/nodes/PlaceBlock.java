@@ -19,27 +19,38 @@ public final class PlaceBlock extends Action {
     private final Predicate<ItemStack> filter;
     private final boolean strict;
     private final boolean againstAir;
+    private final boolean box;
     private final WorldReader world;
     private final Outputs outputs;
     private Stage stage;
 
     public PlaceBlock(Key<BlockPos> posKey, Predicate<ItemStack> filter, boolean strict, WorldReader world, Outputs outputs) {
-        this(posKey, filter, strict, world, outputs, false);
+        this(posKey, filter, strict, world, outputs, false, false);
     }
 
-    private PlaceBlock(Key<BlockPos> posKey, Predicate<ItemStack> filter, boolean strict, WorldReader world, Outputs outputs, boolean againstAir) {
+    private PlaceBlock(Key<BlockPos> posKey, Predicate<ItemStack> filter, boolean strict, WorldReader world, Outputs outputs,
+                       boolean againstAir, boolean box) {
         super("place-block");
         this.posKey = Objects.requireNonNull(posKey);
         this.filter = Objects.requireNonNull(filter);
         this.strict = strict;
         this.againstAir = againstAir;
+        this.box = box;
         this.world = Objects.requireNonNull(world);
         this.outputs = Objects.requireNonNull(outputs);
         limit(100);
     }
 
     public static PlaceBlock againstAir(Key<BlockPos> posKey, Predicate<ItemStack> filter, WorldReader world, Outputs outputs) {
-        return new PlaceBlock(posKey, filter, false, world, outputs, true);
+        return new PlaceBlock(posKey, filter, false, world, outputs, true, false);
+    }
+
+    public static PlaceBlock box(Key<BlockPos> posKey, Predicate<ItemStack> filter, boolean strict, WorldReader world, Outputs outputs) {
+        return new PlaceBlock(posKey, filter, strict, world, outputs, false, true);
+    }
+
+    public static PlaceBlock boxAgainstAir(Key<BlockPos> posKey, Predicate<ItemStack> filter, WorldReader world, Outputs outputs) {
+        return new PlaceBlock(posKey, filter, false, world, outputs, true, true);
     }
 
     @Override
@@ -62,9 +73,16 @@ public final class PlaceBlock extends Action {
             if (filter.test(new ItemStack(world.state(pos).getBlock().asItem()))) return Success.INSTANCE;
             return fail(FailureCode.REFUSED, "placement is occupied by another block");
         }
-        NodeResult result = againstAir ? outputs.placement().placeAgainstAir(ctx, pos, filter) : outputs.placement().place(ctx, pos, filter, strict);
+        NodeResult result = emit(ctx, pos);
         if (result instanceof Success) stage = Stage.CONFIRMING;
         return result instanceof Success ? new Running("waiting for placed block at Pre") : result;
+    }
+
+    private NodeResult emit(TickContext ctx, BlockPos pos) {
+        if (againstAir) {
+            return box ? outputs.placement().placeBoxAgainstAir(ctx, pos, filter) : outputs.placement().placeAgainstAir(ctx, pos, filter);
+        }
+        return box ? outputs.placement().placeBox(ctx, pos, filter, strict) : outputs.placement().place(ctx, pos, filter, strict);
     }
 
     private enum Stage {

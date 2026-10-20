@@ -56,14 +56,18 @@ public final class PlacementBridge {
             || ShulkerSignature.isShulker(stack)), true, true);
     }
 
-    private NodeResult place(TickContext ctx, BlockPos pos, Predicate<ItemStack> filter, boolean strict, boolean temporary) {
+    public NodeResult placeBox(TickContext ctx, BlockPos pos, Predicate<ItemStack> filter, boolean strict) {
+        return place(ctx, pos, stack -> filter.test(stack) && stack.isOf(Items.OBSIDIAN), strict, true);
+    }
+
+    private NodeResult place(TickContext ctx, BlockPos pos, Predicate<ItemStack> filter, boolean strict, boolean ignoreReserve) {
         for (Resource resource : new Resource[]{Resource.SLOT, Resource.LOOK, Resource.INTERACT}) {
             if (ctx.leases().holder(resource).filter(lease -> lease.state() == LeaseState.GRANTED && lease.owner().equals(ctx.owner())).isEmpty()) {
                 throw new IllegalStateException("placement without " + resource + " lease");
             }
         }
         if (!world.inBounds(pos) || !world.loaded(pos)) return new Failure(FailureCode.UNREACHABLE, "placement outside loaded world");
-        int slot = world.findSlot(stack -> filter.test(stack) && (temporary || consumables.placement(stack)));
+        int slot = world.findSlot(stack -> filter.test(stack) && (ignoreReserve || consumables.placement(stack)));
         if (slot < 0) return new Failure(FailureCode.MISSING_ITEM, "No hotbar block outside reserves; reserve=25 enderChestsMin=2");
         if (!PlacementUtils.canPlace(pos, strict)) return new Running("waiting for free placement space");
         var hit = PlacementUtils.resolvePlaceHit(pos, PlacementUtils.DEFAULT_REACH);
@@ -78,7 +82,7 @@ public final class PlacementBridge {
             || !outputs.slotSettled(slot)) return new Running("aligning visible placement look and slot");
         if (outputs.nativeTick() - emittedAt < 4) return new Running("placement cadence=4");
         ItemStack stack = world.client().player.getInventory().getStack(slot);
-        if (!filter.test(stack) || !temporary && !consumables.placement(stack)) return new Failure(FailureCode.MISSING_ITEM, "reserve=25");
+        if (!filter.test(stack) || !ignoreReserve && !consumables.placement(stack)) return new Failure(FailureCode.MISSING_ITEM, "reserve=25");
         emittedAt = outputs.nativeTick();
         receipt = new Receipt(world.identity(), pos.toImmutable(), ((BlockItem) stack.getItem()).getBlock());
         return PlacementUtils.placeBlock(pos, new FindItemResult(slot, stack.getCount()), false, true, strict)
@@ -90,13 +94,21 @@ public final class PlacementBridge {
     }
 
     public NodeResult placeAgainstAir(TickContext ctx, BlockPos pos, Predicate<ItemStack> filter) {
+        return placeAgainstAir(ctx, pos, filter, false);
+    }
+
+    public NodeResult placeBoxAgainstAir(TickContext ctx, BlockPos pos, Predicate<ItemStack> filter) {
+        return placeAgainstAir(ctx, pos, stack -> filter.test(stack) && stack.isOf(Items.OBSIDIAN), true);
+    }
+
+    private NodeResult placeAgainstAir(TickContext ctx, BlockPos pos, Predicate<ItemStack> filter, boolean ignoreReserve) {
         for (Resource resource : new Resource[]{Resource.SLOT, Resource.LOOK, Resource.INTERACT}) {
             if (ctx.leases().holder(resource).filter(lease -> lease.state() == LeaseState.GRANTED && lease.owner().equals(ctx.owner())).isEmpty()) {
                 throw new IllegalStateException("placement without " + resource + " lease");
             }
         }
         if (!world.inBounds(pos) || !world.loaded(pos)) return new Failure(FailureCode.UNREACHABLE, "placement outside loaded world");
-        int slot = world.findSlot(stack -> filter.test(stack) && consumables.placement(stack));
+        int slot = world.findSlot(stack -> filter.test(stack) && (ignoreReserve || consumables.placement(stack)));
         if (slot < 0) return new Failure(FailureCode.MISSING_ITEM, "No hotbar block outside reserves; reserve=25 enderChestsMin=2");
         if (!PlacementUtils.canPlace(pos, false)) return new Running("waiting for free placement space");
         BlockHitResult hit = new BlockHitResult(Vec3d.ofCenter(pos), Direction.UP, pos, false);
@@ -111,7 +123,7 @@ public final class PlacementBridge {
             || !outputs.slotSettled(slot)) return new Running("aligning visible placement look and slot");
         if (outputs.nativeTick() - emittedAt < 1) return new Running("placement cadence=1");
         ItemStack stack = world.client().player.getInventory().getStack(slot);
-        if (!filter.test(stack) || !consumables.placement(stack)) return new Failure(FailureCode.MISSING_ITEM, "reserve=25");
+        if (!filter.test(stack) || !ignoreReserve && !consumables.placement(stack)) return new Failure(FailureCode.MISSING_ITEM, "reserve=25");
         emittedAt = outputs.nativeTick();
         receipt = new Receipt(world.identity(), pos.toImmutable(), ((BlockItem) stack.getItem()).getBlock());
         PlacementUtils.grimPlace(hit);
