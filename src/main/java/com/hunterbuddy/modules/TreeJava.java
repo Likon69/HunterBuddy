@@ -1,7 +1,6 @@
 package com.hunterbuddy.modules;
 
 import com.hunterbuddy.HunterBuddyAddon;
-import com.hunterbuddy.behavior.bot.BotAction;
 import com.hunterbuddy.behavior.bot.LiveWorldBot;
 import com.hunterbuddy.behavior.core.BehaviorEngine;
 import com.hunterbuddy.behavior.core.Clock;
@@ -81,10 +80,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import meteordevelopment.meteorclient.MeteorClient;
-import meteordevelopment.meteorclient.gui.GuiTheme;
-import meteordevelopment.meteorclient.gui.widgets.WWidget;
-import meteordevelopment.meteorclient.gui.widgets.containers.WVerticalList;
-import meteordevelopment.meteorclient.gui.widgets.pressable.WButton;
 import meteordevelopment.meteorclient.settings.BoolSetting;
 import meteordevelopment.meteorclient.settings.EnumSetting;
 import meteordevelopment.meteorclient.settings.IntSetting;
@@ -158,7 +153,8 @@ public final class TreeJava extends Module {
         com.hunterbuddy.behavior.hunter.HunterSettings hunterSettings = new com.hunterbuddy.behavior.hunter.HunterSettings();
         engine.bots().register("hunterbot", () -> hunterSettings.autopilot()
             ? new com.hunterbuddy.behavior.hunter.HunterPilotBot(hunterSettings, world, baritone, engine.outputs())
-            : new com.hunterbuddy.behavior.hunter.HunterBot(hunterSettings), hunterSettings::actions);
+            : new com.hunterbuddy.behavior.hunter.HunterBot(hunterSettings));
+        hunterSettings.actionRunner(this::runBotAction);
         hunterSettings.modeChanged(() -> mc.execute(() -> {
             if (isActive() && selectedBot.get().equals("hunterbot")) switchBot("hunterbot");
         }));
@@ -232,26 +228,12 @@ public final class TreeJava extends Module {
         engine.stopBot(ExitReason.STOPPED, "TreeJava disabled");
     }
 
-    @Override
-    public WWidget getWidget(GuiTheme theme) {
-        Map<String, List<BotAction>> actions = engine.bots().actions();
-        if (actions.isEmpty()) return null;
-        WVerticalList list = theme.verticalList();
-        for (Map.Entry<String, List<BotAction>> bot : actions.entrySet()) {
-            for (BotAction action : bot.getValue()) {
-                WButton button = list.add(theme.button(action.name() + " (" + bot.getKey() + ")")).widget();
-                button.action = () -> runBotAction(action);
-            }
-        }
-        return list;
-    }
-
-    private void runBotAction(BotAction action) {
+    private void runBotAction(Runnable action) {
         if (isActive() && engine.snapshot().state() != RootState.STOPPED) {
             info("stop TreeJava first");
             return;
         }
-        action.run().run();
+        action.run();
     }
 
     public void startLab() {
