@@ -182,7 +182,7 @@ public final class HunterExploration {
         grid.putFrontier(new HunterFrontier(id, node == null ? "" : node.id, segment.id(), target, heading, priority, now));
     }
 
-    private boolean visited(HunterGrid grid, long key) {
+    public static boolean visited(HunterGrid grid, long key) {
         for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) {
             if (grid.visited(HunterCell.key(HunterCell.x(key) + x, HunterCell.z(key) + z))) return true;
         }

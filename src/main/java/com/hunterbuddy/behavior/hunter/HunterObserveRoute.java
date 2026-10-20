@@ -29,7 +29,7 @@ public final class HunterObserveRoute extends Action {
         try {
             route.refresh(ctx.tick());
             route.noteTrailProgress(ctx);
-            route.observeModernTrail(ctx);
+            route.observeVisibleTrail(ctx);
             HunterGrid grid = route.runtime.regions().grid();
             if (grid != null && !route.recovering() && (route.following() || route.inGap() || route.searching())) {
                 int radius = route.world.client().options.getClampedViewDistance();

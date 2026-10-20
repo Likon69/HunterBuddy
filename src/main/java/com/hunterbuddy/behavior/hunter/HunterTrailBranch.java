@@ -1,0 +1,4 @@
+package com.hunterbuddy.behavior.hunter;
+
+public record HunterTrailBranch(long cell, double heading) {
+}

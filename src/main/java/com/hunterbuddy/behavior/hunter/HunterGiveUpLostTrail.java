@@ -18,7 +18,7 @@ public final class HunterGiveUpLostTrail extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            route.endBranch("old trail lost; branch recovery limit reached", false, ctx);
+            route.endBranch(route.modernTrail == null ? "old trail lost; branch recovery limit reached" : "modern trail without progress", false, ctx);
             route.recoveries = 0;
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }

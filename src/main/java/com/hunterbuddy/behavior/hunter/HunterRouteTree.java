@@ -36,6 +36,8 @@ public final class HunterRouteTree {
             new Guard(new Condition("stop-point-due", sensors -> route.stopPointDue()), fallback("INSPECT",
                 new Timeout(transition, new HunterInspectStopPoint(route)), new HunterNoteStopFailure(route)))
                 .stayWhile(new Condition("until-inspection-finished", sensors -> true)),
+            guard("modern-zone", route::modernZoneDue, fallback("ZONE", new Timeout(Integer.MAX_VALUE, new HunterSurveyZone(route)), new HunterEndBranchAfterStage(route, "ZONE"))),
+            guard("modern-lost", route::modernLost, fallback("SCAN", new Timeout(Integer.MAX_VALUE, new HunterScanForTrail(route)), new HunterEndBranchAfterStage(route, "SCAN"))),
             guard("following", route::following, fallback("FOLLOW", new Timeout(Integer.MAX_VALUE, new HunterFollowTrail(route)), new HunterEndBranchAfterStage(route, "FOLLOW"))),
             guard("frontiers-exhausted & skip-to-explore", () -> route.frontiersExhausted() && route.skipToExplore(),
                 fallback("CROSSING", new HunterChooseSkip(route), new HunterNoteRouteFailure(route, "CROSSING"))),

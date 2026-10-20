@@ -21,8 +21,13 @@ public final class HunterFollowTrail extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             if (route.modernTrail != null) {
-                route.aimModern(ctx);
-                return new Running("following received trail chunks on the weighted modern heading");
+                HunterVisibleTrail view = route.modernTrail.view();
+                if (view == null || view.lost()) return new Running("waiting for a visible modern trail target");
+                route.aim(view.target(), ctx);
+                route.heading = route.modernTrail.turnToward(view.target(), ctx.sensors());
+                route.lastKnown = view.anchor();
+                if (route.distance(view.anchor()) < 1) route.modernTrail.reachedTarget();
+                return new Running("following the center of the visible connected trail");
             }
             HunterGrid grid = route.runtime.regions().grid();
             HunterBand center = route.navigation.center(grid, route.dimension(), route.x(), route.z(), route.heading, route.vd(), route.tuning(), route.era());

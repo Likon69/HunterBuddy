@@ -26,12 +26,12 @@ public final class HunterAcquireTrail extends Action {
         try {
             HunterGrid grid = route.runtime.regions().grid();
             if (grid == null || !route.memoryLoaded()) return waiting(ctx, "waiting for regional memory and perception");
-            double heading = Math.toRadians(ctx.sensors().yaw() + 90);
+            double heading = route.acquisitionHeading();
             HunterSegment segment = route.navigation.nearest(grid, route.dimension(), route.x(), route.z(), heading, route.tuning(), ChunkEra.OLD_112);
             if (segment != null) {
                 route.select(segment, heading);
                 route.aim(route.lastKnown, ctx);
-                route.acquired = true;
+                route.markAcquired();
                 route.waiting(null, ctx.tick());
                 return Success.INSTANCE;
             }
@@ -39,7 +39,7 @@ public final class HunterAcquireTrail extends Action {
             if (band != null) {
                 route.selectBand(band.center(), heading);
                 route.aim(band.center(), ctx);
-                route.acquired = true;
+                route.markAcquired();
                 route.waiting(null, ctx.tick());
                 return Success.INSTANCE;
             }
@@ -47,8 +47,11 @@ public final class HunterAcquireTrail extends Action {
                 route.world.client().options.getClampedViewDistance(), route.tuning());
             if (modern != null) {
                 route.selectBand(modern, heading);
-                route.aimModern(ctx);
-                route.acquired = true;
+                route.observeVisibleTrail(ctx);
+                HunterVisibleTrail view = route.modernTrail == null ? null : route.modernTrail.view();
+                Long target = view == null ? null : view.target();
+                route.aim(target == null ? modern : target, ctx);
+                route.markAcquired();
                 route.waiting(null, ctx.tick());
                 return Success.INSTANCE;
             }
@@ -62,7 +65,7 @@ public final class HunterAcquireTrail extends Action {
             route.frontier = route.next;
             route.frontierExhausted = false;
             route.aim(route.frontier.target(), ctx);
-            route.acquired = true;
+            route.markAcquired();
             route.waiting(null, ctx.tick());
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }

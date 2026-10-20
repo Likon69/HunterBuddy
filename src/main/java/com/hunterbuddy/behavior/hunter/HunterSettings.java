@@ -43,12 +43,15 @@ public final class HunterSettings {
         endAction = group.add(new EnumSetting.Builder<HunterEndAction>().name("hunter-end-action")
             .description("Disconnect or stay connected after an explained HunterBot end.").defaultValue(HunterEndAction.DISCONNECT).build());
         decimal(group, "native-path-distance", 400, 100, 2000, "M: projected native elytra target distance along the trail heading.");
-        integer(group, "modern-trail-length", 20, 1, 256, "M: maximum received chunk centers retained for modern trail steering.");
-        decimal(group, "modern-forward-weight-strength", .6, 0, 1, "M: forward and distance weighting of received modern trail chunks.");
-        decimal(group, "modern-start-direction-weight", .7, 0, 1, "M: initial look direction weight, decaying over twice the modern trail length.");
         decimal(group, "modern-heading-turn-limit", 45, 1, 180, "M: maximum modern trail heading change in degrees per second.");
         decimal(group, "modern-path-distance", 400, 100, 2000, "M: projected modern trail flight target distance in blocks.");
-        integer(group, "modern-chunk-found-timeout-ms", 8000, 1000, 120000, "M: airborne following time without a new ahead trail chunk before recovery.");
+        integer(group, "modern-follow-chunks", 6, 2, 32, "M: target distance in neighbor steps along the visible trail.");
+        decimal(group, "modern-weave-width", 35, 0, 90, "M: initial modern trail search weave width in degrees.");
+        decimal(group, "modern-scan-degrees-per-tick", 2, .1, 20, "M: modern trail search weave phase advance per tick.");
+        integer(group, "modern-trail-timeout-ms", 30000, 1000, 120000, "M: maximum time since modern trail loss until an actual target is reached.");
+        integer(group, "modern-zone-ring-chunks", 8, 1, 32, "M: square spiral ring step and surveyed zone margin in chunks.");
+        integer(group, "modern-zone-max-radius-chunks", 48, 8, 256, "M: maximum modern zone survey radius in chunks.");
+        integer(group, "modern-zone-max-seconds", 600, 30, 3600, "M: modern zone survey duration checked at each reached point.");
         decimal(group, "native-advance-distance", 160, 64, 350, "M: remaining target distance that advances a continuous native trail flight before landing.");
         decimal(group, "native-turn-angle", 20, 1, 90, "M: heading change in degrees that permits a new native flight target.");
         decimal(group, "native-arrival-distance", 96, 64, 160, "M: finite flight handoff distance before Baritone selects an internal landing destination.");
