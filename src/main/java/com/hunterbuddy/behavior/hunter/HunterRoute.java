@@ -21,7 +21,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.entity.EquipmentSlot;
@@ -33,6 +32,7 @@ public final class HunterRoute {
     private static final int BAND_TRACE = 8;
     private static final double MIN_TURN_CHUNKS = 3;
     private static final double MAX_TURN_DEGREES = 60;
+    private static final long TRAIL_PROGRESS_TICKS = 60 * 20L;
     final HunterRuntime runtime;
     final HunterSettings settings;
     final WorldReader world;
@@ -91,6 +91,12 @@ public final class HunterRoute {
     long consideredAt = -20;
     double transitBestDistance;
     private long routeTick;
+    private double trailStartX = Double.NaN;
+    private double trailStartZ = Double.NaN;
+    private double trailMaximum;
+    private double trailProven;
+    private long trailGainAt = -1;
+    private long trailObservedAt = -1;
     CompletableFuture<HunterFrontier> saved;
     private HunterTuning measuredTuning;
     private long savedReadAt = Long.MIN_VALUE;
@@ -138,8 +144,9 @@ public final class HunterRoute {
     boolean publicLegRefused() { return legRefused; }
     boolean trailMemoryMissing() { return runtime.regions().grid() == null && (following() || searching()); }
     boolean traceLost() {
-        return !recovering() && (following() || inGap() || searching()) && noOldSince >= 0
-            && routeTick - noOldSince >= settings.integer("lost-seconds") * 20L;
+        return !recovering() && (following() || inGap() || searching())
+            && (noOldSince >= 0 && routeTick - noOldSince >= settings.integer("lost-seconds") * 20L
+                || trailGainAt >= 0 && routeTick - trailGainAt >= TRAIL_PROGRESS_TICKS);
     }
     boolean lostAtRecoveryLimit() { return traceLost() && (lastKnown == null || recoveries >= settings.integer("branch-attempts")); }
     boolean recoveryPointEmpty() { return recoveryPointEmpty; }
@@ -268,6 +275,7 @@ public final class HunterRoute {
         target = null;
         legRefused = false;
         noOldSince = -1;
+        resetTrailProgress();
         transitBestDistance = Double.POSITIVE_INFINITY;
     }
 
@@ -287,11 +295,15 @@ public final class HunterRoute {
     }
     double distance(long key) { return Math.hypot(HunterCell.x(key) - x(), HunterCell.z(key) - z()); }
 
-    void select(HunterSegment chosen, double direction) {
+    HunterBand select(HunterSegment chosen, double direction) {
+        HunterBand band = chosen.era() == ChunkEra.MODERN_STORED
+            ? navigation.center(runtime.regions().grid(), dimension, x(), z(), direction, vd(), tuning(), chosen.era()) : null;
         segment = chosen;
         heading = chosen.heading();
         if (Math.cos(heading - direction) < 0) heading += Math.PI;
+        if (band != null && !band.twoEdges()) heading = direction;
         lastKnown = chosen.centerline().stream().min(Comparator.comparingDouble(this::distance)).orElseThrow();
+        resetTrailProgress();
         forgetBandFacts();
         gap = 0;
         gapOrigin = null;
@@ -301,12 +313,14 @@ public final class HunterRoute {
         recoveryPointEmpty = false;
         frontierExhausted = false;
         runtime.log("FOLLOW segment=" + segment.id() + " heading=" + heading + " vd=" + vd());
+        return band;
     }
 
     void selectBand(long center, double direction) {
         segment = null;
         heading = direction;
         lastKnown = center;
+        resetTrailProgress();
         forgetBandFacts();
         gap = 0;
         gapOrigin = null;
@@ -463,9 +477,27 @@ public final class HunterRoute {
         runtime.log("STAGE_FAILED stage=" + label + " code=" + code + " reason=" + reason);
     }
 
-    boolean reachedTrail(long key) {
-        boolean changed = !Objects.equals(lastKnown, key);
-        lastKnown = key;
-        return changed;
+    void resetTrailProgress() {
+        trailStartX = Double.NaN;
+        trailStartZ = Double.NaN;
+        trailMaximum = 0;
+        trailProven = 0;
+        trailGainAt = -1;
+        trailObservedAt = -1;
+    }
+
+    void noteTrailProgress(TickContext ctx) {
+        if (lastKnown == null || frontierChosen()) return;
+        if (trailGainAt < 0 || trailObservedAt >= 0 && ctx.tick() - trailObservedAt > 40) trailGainAt = ctx.tick();
+        trailObservedAt = ctx.tick();
+        if (Double.isNaN(trailStartX)) {
+            trailStartX = ctx.sensors().x();
+            trailStartZ = ctx.sensors().z();
+        }
+        trailMaximum = Math.max(trailMaximum, Math.hypot(ctx.sensors().x() - trailStartX, ctx.sensors().z() - trailStartZ) / 16);
+        if (trailMaximum - trailProven < 1) return;
+        trailProven = trailMaximum;
+        trailGainAt = ctx.tick();
+        ctx.progress("hunter trail advance=" + trailMaximum + " chunks");
     }
 }

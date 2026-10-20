@@ -28,21 +28,32 @@ public final class HunterNavigation {
                 .mapToDouble(key -> Math.hypot(HunterCell.x(key) - x, HunterCell.z(key) - z)).min().orElse(Double.MAX_VALUE))).orElse(null);
     }
 
-    public Long center(HunterGrid grid, HunterDimension dimension, double x, double z, double heading, int lateral, HunterTuning tuning,
-                       ChunkEra era) {
-        List<List<Long>> bands = new ArrayList<>();
+    public HunterBand center(HunterGrid grid, HunterDimension dimension, double x, double z, double heading, int lateral, HunterTuning tuning,
+                             ChunkEra era) {
+        boolean modern = era == ChunkEra.MODERN_STORED;
+        int radius = modern ? 16 : lateral;
+        List<HunterBand> bands = new ArrayList<>();
         List<Long> band = new ArrayList<>();
-        for (int offset = -lateral; offset <= lateral; offset++) {
+        boolean leftEdge = false;
+        boolean previousObserved = false;
+        for (int offset = -radius; offset <= radius; offset++) {
             int cx = (int) Math.round(x - Math.sin(heading) * offset);
             int cz = (int) Math.round(z + Math.cos(heading) * offset);
             HunterCell cell = grid.cell(cx, cz);
+            boolean observed = cell != null && cell.era() != ChunkEra.UNSEEN;
             if (cell != null && cell.era() == era
-                && highways.distance(dimension, cx * 16.0 + 8, cz * 16.0 + 8) > tuning.highwayTolerance()) band.add(HunterCell.key(cx, cz));
-            else if (!band.isEmpty()) { bands.add(band); band = new ArrayList<>(); }
+                && highways.distance(dimension, cx * 16.0 + 8, cz * 16.0 + 8) > tuning.highwayTolerance()) {
+                if (band.isEmpty()) leftEdge = previousObserved;
+                band.add(HunterCell.key(cx, cz));
+            } else if (!band.isEmpty()) {
+                bands.add(new HunterBand(band.get(band.size() / 2), !modern || leftEdge && observed));
+                band = new ArrayList<>();
+            }
+            previousObserved = observed;
         }
-        if (!band.isEmpty()) bands.add(band);
-        return bands.stream().map(values -> values.get(values.size() / 2))
-            .min(Comparator.comparingDouble(key -> Math.hypot(HunterCell.x(key) - x, HunterCell.z(key) - z))).orElse(null);
+        if (!band.isEmpty()) bands.add(new HunterBand(band.get(band.size() / 2), !modern));
+        return bands.stream().min(Comparator.comparingDouble(value ->
+            Math.hypot(HunterCell.x(value.center()) - x, HunterCell.z(value.center()) - z))).orElse(null);
     }
 
     public boolean unloaded(HunterGrid grid, double x, double z, double heading, int lateral) {

@@ -31,16 +31,17 @@ public final class HunterAcquireTrail extends Action {
             double heading = Math.toRadians(route.world.client().player.getYaw() + 90);
             HunterSegment segment = route.navigation.nearest(grid, route.dimension(), route.x(), route.z(), heading, route.tuning());
             if (segment != null) {
-                route.select(segment, heading);
-                route.aim(route.lastKnown, ctx);
+                HunterBand band = route.select(segment, heading);
+                route.aim(band != null && !band.twoEdges()
+                    ? route.navigation.ahead(HunterCell.key(route.x(), route.z()), heading, route.vd()) : route.lastKnown, ctx);
                 route.acquired = true;
                 route.waiting(null, ctx.tick());
                 return Success.INSTANCE;
             }
-            Long band = band(grid, heading);
+            HunterBand band = band(grid, heading);
             if (band != null) {
-                route.selectBand(band, heading);
-                route.aim(route.lastKnown, ctx);
+                route.selectBand(band.center(), heading);
+                route.aim(band.target(route.navigation.ahead(HunterCell.key(route.x(), route.z()), heading, route.vd())), ctx);
                 route.acquired = true;
                 route.waiting(null, ctx.tick());
                 return Success.INSTANCE;
@@ -62,15 +63,15 @@ public final class HunterAcquireTrail extends Action {
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
     }
 
-    private Long band(HunterGrid grid, double heading) {
+    private HunterBand band(HunterGrid grid, double heading) {
         int vd = route.vd();
         int ahead = route.settings.integer("acquire-band-chunks");
         for (ChunkEra era : BAND_ERAS) {
-            Long center = route.navigation.center(grid, route.dimension(), route.x(), route.z(), heading, vd, route.tuning(), era);
-            if (center == null || route.distance(center) > vd) continue;
+            HunterBand center = route.navigation.center(grid, route.dimension(), route.x(), route.z(), heading, vd, route.tuning(), era);
+            if (center == null || center.twoEdges() && route.distance(center.center()) > vd) continue;
             boolean continues = true;
             for (int step = 1; step <= ahead && continues; step++) {
-                long probe = route.navigation.ahead(center, heading, step);
+                long probe = route.navigation.ahead(center.target(HunterCell.key(route.x(), route.z())), heading, step);
                 continues = route.navigation.center(grid, route.dimension(), HunterCell.x(probe), HunterCell.z(probe), heading, vd,
                     route.tuning(), era) != null;
             }

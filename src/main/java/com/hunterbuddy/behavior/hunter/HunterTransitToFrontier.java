@@ -36,10 +36,7 @@ public final class HunterTransitToFrontier extends Action {
             HunterSegment segment = grid.segments.get(route.frontier.segment());
             if (segment == null) segment = route.navigation.nearest(grid, route.dimension(), x, z, route.frontier.heading(), route.tuning());
             if (segment != null) route.select(segment, route.frontier.heading());
-            else {
-                route.heading = route.frontier.heading();
-                route.lastKnown = route.frontier.target();
-            }
+            else route.selectBand(route.frontier.target(), route.frontier.heading());
             route.noOldSince = -1;
             ctx.progress("hunter frontier reached=" + route.frontier.id());
             route.frontier = null;

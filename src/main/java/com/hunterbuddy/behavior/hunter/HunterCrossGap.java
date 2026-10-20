@@ -26,12 +26,13 @@ public final class HunterCrossGap extends Action {
                 + (route.z() - HunterCell.z(route.gapOrigin)) * Math.sin(route.heading)));
             long probe = route.navigation.ahead(route.gapOrigin, route.heading, Math.min(tolerance + 1, route.gap + route.vd()));
             HunterGrid grid = route.runtime.regions().grid();
-            Long next = grid == null ? null : route.navigation.center(grid, route.dimension(), HunterCell.x(probe), HunterCell.z(probe),
+            HunterBand next = grid == null ? null : route.navigation.center(grid, route.dimension(), HunterCell.x(probe), HunterCell.z(probe),
                 route.heading, route.vd(), route.tuning(), route.era());
             if (next != null) {
-                route.aim(next, ctx);
-                if (route.distance(next) <= 2) {
-                    if (route.reachedTrail(next)) ctx.progress("hunter trail reached=" + next);
+                long target = next.target(probe);
+                route.aim(target, ctx);
+                if (route.distance(target) <= 2) {
+                    route.lastKnown = next.center();
                     route.gapOrigin = null;
                     route.gap = 0;
                     return Success.INSTANCE;

@@ -21,35 +21,40 @@ public final class HunterFollowTrail extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             HunterGrid grid = route.runtime.regions().grid();
-            Long center = route.navigation.center(grid, route.dimension(), route.x(), route.z(), route.heading, route.vd(), route.tuning(), route.era());
+            HunterBand center = route.navigation.center(grid, route.dimension(), route.x(), route.z(), route.heading, route.vd(), route.tuning(), route.era());
             if (center != null) {
-                double forward = (HunterCell.x(center) - HunterCell.x(route.lastKnown)) * Math.cos(route.heading)
-                    + (HunterCell.z(center) - HunterCell.z(route.lastKnown)) * Math.sin(route.heading);
-                if (forward >= -1 && route.reachedTrail(center)) ctx.progress("hunter trail reached=" + center);
+                double forward = (HunterCell.x(center.center()) - HunterCell.x(route.lastKnown)) * Math.cos(route.heading)
+                    + (HunterCell.z(center.center()) - HunterCell.z(route.lastKnown)) * Math.sin(route.heading);
+                if (forward >= -1) route.lastKnown = center.center();
             }
-            long projected = route.navigation.ahead(route.lastKnown, route.heading, route.vd());
-            Long next = route.navigation.center(grid, route.dimension(), HunterCell.x(projected), HunterCell.z(projected), route.heading,
+            long origin = center != null && !center.twoEdges() ? HunterCell.key(route.x(), route.z()) : route.lastKnown;
+            long projected = route.navigation.ahead(origin, route.heading, route.vd());
+            HunterBand next = route.navigation.center(grid, route.dimension(), HunterCell.x(projected), HunterCell.z(projected), route.heading,
                 route.vd(), route.tuning(), route.era());
             if (next != null) {
-                route.aim(next, ctx);
-                route.traceBand(next);
-                HunterSegment continuation = route.navigation.nearest(grid, route.dimension(), HunterCell.x(next), HunterCell.z(next), route.heading, route.tuning(), route.era());
+                if (!next.twoEdges() || center != null && !center.twoEdges()) {
+                    route.aim(projected, ctx);
+                    return new Running("following borderless band on unchanged heading");
+                }
+                route.aim(next.center(), ctx);
+                route.traceBand(next.center());
+                HunterSegment continuation = route.navigation.nearest(grid, route.dimension(), HunterCell.x(next.center()), HunterCell.z(next.center()), route.heading, route.tuning(), route.era());
                 if (continuation != null) {
                     route.segment = continuation;
                     double direction = continuation.heading();
                     if (Math.cos(direction - route.heading) < 0) direction += Math.PI;
                     route.heading = direction;
-                } else route.turnTowardBand(next);
+                } else route.turnTowardBand(next.center());
                 return new Running("following old band without turning at junctions");
             }
             if (waitingForChunks(grid, projected, ctx.tick())) return new Running("waiting for chunks ahead to load");
             route.gapOrigin = route.lastKnown;
             for (int step = 1; step < route.vd(); step++) {
                 long probe = route.navigation.ahead(route.lastKnown, route.heading, step);
-                Long edge = route.navigation.center(grid, route.dimension(), HunterCell.x(probe), HunterCell.z(probe),
+                HunterBand edge = route.navigation.center(grid, route.dimension(), HunterCell.x(probe), HunterCell.z(probe),
                     route.heading, route.vd(), route.tuning(), route.era());
                 if (edge == null) break;
-                route.gapOrigin = edge;
+                route.gapOrigin = edge.center();
             }
             route.lastKnown = route.gapOrigin;
             route.gap = 0;

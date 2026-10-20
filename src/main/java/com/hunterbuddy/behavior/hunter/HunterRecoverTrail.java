@@ -28,7 +28,8 @@ public final class HunterRecoverTrail extends Action {
             else {
                 route.noOldSince = -1;
                 route.gap = 0;
-                if (route.reachedTrail(route.recoverTo)) ctx.progress("hunter trail reached=" + route.recoverTo);
+                route.lastKnown = route.recoverTo;
+                route.resetTrailProgress();
                 route.recoverTo = null;
                 route.gapOrigin = null;
                 route.searchIndex = -1;

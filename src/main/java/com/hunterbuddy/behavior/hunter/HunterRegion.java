@@ -66,7 +66,8 @@ public final class HunterRegion {
             if (old.has(HunterCell.FIRST_RECEIPT)) flags = flags & ~(HunterCell.VIRGIN | HunterCell.OLD_FIRST_LOAD_OTHER)
                 | old.flags() & (HunterCell.FIRST_RECEIPT | HunterCell.VIRGIN | HunterCell.OLD_FIRST_LOAD_OTHER);
         }
-        states[index] = (short) (cell.era().ordinal() + 1 | cell.palette().ordinal() << 3 | cell.arrival().ordinal() << 6 | flags << 8);
+        ChunkEra era = old != null && old.era() == ChunkEra.MODERN_FRESH_MINE ? old.era() : cell.era();
+        states[index] = (short) (era.ordinal() + 1 | cell.palette().ordinal() << 3 | cell.arrival().ordinal() << 6 | flags << 8);
         firstSeen[index] = old == null ? cell.firstSeenAt() : old.firstSeenAt();
         lastSeen[index] = cell.seenAt();
         arrivalMs[index] = cell.arrivalMs();
