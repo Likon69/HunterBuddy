@@ -10,12 +10,7 @@ import net.minecraft.client.MinecraftClient;
 final class HunterRouteReset {
     private HunterRouteReset() {}
 
-    static void request(HunterSettings settings) {
-        settings.routeResetDone();
-        if (settings.running()) {
-            report("ROUTE_RESET refused: stop HunterBot before resetting the route");
-            return;
-        }
+    static void request() {
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.world == null || client.getNetworkHandler() == null) {
             report("ROUTE_RESET refused: join a world before resetting the route");

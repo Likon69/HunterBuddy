@@ -1,9 +1,11 @@
 package com.hunterbuddy.behavior.hunter;
 
+import com.hunterbuddy.behavior.bot.BotAction;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import meteordevelopment.meteorclient.settings.BoolSetting;
@@ -21,8 +23,6 @@ public final class HunterSettings {
     private Setting<Boolean> announcements;
     private Setting<Boolean> autopilot;
     private Setting<Boolean> portalCheck;
-    private Setting<Boolean> resetRoute;
-    private boolean running;
     private Setting<HunterEndAction> endAction;
     private Setting<String> squareSides;
     private Setting<String> passageSides;
@@ -37,9 +37,6 @@ public final class HunterSettings {
             .defaultValue(false).onChanged(value -> modeChanged.run()).build());
         portalCheck = group.add(new BoolSetting.Builder().name("hunter-portal-check")
             .description("Perform selected Nether to Overworld portal checks while autopilot is active.").defaultValue(false).build());
-        resetRoute = group.add(new BoolSetting.Builder().name("hunter-reset-route")
-            .description("Forget the saved route state (branches, attempts, deferred frontiers) while HunterBot is stopped; chunk memory, found sites, skips and portal crossings are kept. Turns itself off.")
-            .defaultValue(false).onChanged(value -> { if (value) HunterRouteReset.request(this); }).build());
         endAction = group.add(new EnumSetting.Builder<HunterEndAction>().name("hunter-end-action")
             .description("Disconnect or stay connected after an explained HunterBot end.").defaultValue(HunterEndAction.DISCONNECT).build());
         decimal(group, "native-path-distance", 400, 100, 2000, "M: projected native elytra target distance along the trail heading.");
@@ -193,11 +190,7 @@ public final class HunterSettings {
 
     public HunterEndAction endAction() { return endAction.get(); }
 
-    public boolean running() { return running; }
-
-    public void running(boolean value) { running = value; }
-
-    public void routeResetDone() { resetRoute.set(false); }
+    public List<BotAction> actions() { return List.of(new BotAction("Reset route", HunterRouteReset::request)); }
 
     public void modeChanged(Runnable changed) {
         modeChanged = changed;
