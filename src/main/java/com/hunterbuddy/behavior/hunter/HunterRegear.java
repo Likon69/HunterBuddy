@@ -153,6 +153,7 @@ public final class HunterRegear {
     }
 
     void begin() {
+        if (done && box.known()) return;
         if (done) clearProgress();
         dimension = route.world.identity().dimensionKey();
         done = false;
@@ -209,7 +210,7 @@ public final class HunterRegear {
         failures++;
         retryAt = ctx.tick() + route.settings.integer("regear-retry-seconds") * 20L;
         route.runtime.log("REGEAR_FAILED count=" + failures + "/" + MAX_FAILURES + " reason=" + reason);
-        if (failures >= MAX_FAILURES) route.end = new HunterRouteEnd(HunterRouteEnd.Kind.NO_RESOURCES, "regear failed: " + reason);
+        if (failures >= MAX_FAILURES && route.end == null) route.end = new HunterRouteEnd(HunterRouteEnd.Kind.NO_RESOURCES, "regear failed: " + reason);
         if (!standing()) forgetSite();
         save(ctx, "failed");
     }
@@ -354,10 +355,7 @@ public final class HunterRegear {
     }
 
     private void forgetSite() {
-        if (!box.built) {
-            box.release(route.outputs.mining());
-            box.clear();
-        }
+        if (!box.built && box.known()) box.requestForget("regear failed: " + failure);
         platformFailures = 0;
         if (!service.placed) service.pos = null;
         if (shulker == null) shulkerPos = null;

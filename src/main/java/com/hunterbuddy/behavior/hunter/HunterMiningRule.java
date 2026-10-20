@@ -1,0 +1,26 @@
+package com.hunterbuddy.behavior.hunter;
+
+import com.hunterbuddy.behavior.mc.WorldReader;
+import net.minecraft.util.math.BlockPos;
+
+public final class HunterMiningRule {
+    private final HunterRoute route;
+
+    HunterMiningRule(HunterRoute route) { this.route = route; }
+
+    boolean allows(BlockPos pos) {
+        if (pos == null || !route.world.available()) return false;
+        if (supportsPlayer(route.world, pos)) return false;
+        HunterRegear regear = route.regear;
+        if (!regear.inCurrentDimension()) return true;
+        if (regear.box.floor().contains(pos)) return false;
+        if (regear.service.placed && pos.equals(regear.service.pos) && regear.service.present(route.world)) return false;
+        if (regear.spare.placed && pos.equals(regear.spare.pos) && regear.spare.present(route.world)) return false;
+        return regear.shulker == null || !pos.equals(regear.shulker.pos()) || !regear.shulkerStanding();
+    }
+
+    static boolean supportsPlayer(WorldReader world, BlockPos pos) {
+        return world.available() && pos.equals(BlockPos.ofFloored(world.client().player.getX(),
+            Math.nextDown(world.client().player.getY()), world.client().player.getZ()));
+    }
+}

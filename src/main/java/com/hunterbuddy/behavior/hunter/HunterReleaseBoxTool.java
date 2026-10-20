@@ -6,6 +6,7 @@ import com.hunterbuddy.behavior.core.NodeResult;
 import com.hunterbuddy.behavior.core.OperationFailure;
 import com.hunterbuddy.behavior.core.Success;
 import com.hunterbuddy.behavior.core.TickContext;
+import net.minecraft.block.Blocks;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterReleaseBoxTool extends Action {
@@ -23,8 +24,9 @@ public final class HunterReleaseBoxTool extends Action {
         try {
             route.regear.releaseTool();
             route.outputs.mining().forgetTemporaryBlock(pos);
-            route.regear.box.placed.remove(pos);
-            route.regear.save(ctx, "box-block-broken");
+            boolean broken = route.world.loaded(pos) && !route.world.state(pos).isOf(Blocks.OBSIDIAN);
+            if (broken) route.regear.box.placed.remove(pos);
+            route.regear.save(ctx, broken ? "box-block-broken" : "box-block-left");
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }

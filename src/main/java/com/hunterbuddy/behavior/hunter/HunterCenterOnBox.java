@@ -79,7 +79,7 @@ public final class HunterCenterOnBox extends Action {
     private NodeResult settle(TickContext ctx, HunterRegearBox box, Sensors sensors, boolean atLevel) {
         BlockPos beneath = route.world.feet().down();
         if (!box.wallsStarted() && sensors.onGround() && !sensors.inWater() && !sensors.inLava() && beneath.getY() < box.center.getY()
-            && HunterRegearBox.closed(route.world, beneath) && !HunterRegearBox.lavaNear(route.world, beneath, 0, 3)) {
+            && HunterRegearBox.floorFilled(route.world, beneath) && !HunterRegearBox.lavaNear(route.world, beneath, 0, 3)) {
             route.runtime.log("REGEAR_BOX_REANCHORED from=" + box.center.toShortString() + " to=" + beneath.toShortString());
             box.center = beneath.toImmutable();
             route.regear.save(ctx, "box-reanchored");

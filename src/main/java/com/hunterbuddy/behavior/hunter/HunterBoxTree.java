@@ -27,6 +27,7 @@ import com.hunterbuddy.behavior.nodes.While;
 import com.hunterbuddy.behavior.nodes.WithLease;
 import com.hunterbuddy.behavior.resource.LeasePolicy;
 import com.hunterbuddy.behavior.resource.Resource;
+import com.hunterbuddy.behavior.trees.ContainerTree;
 import com.hunterbuddy.behavior.trees.EquipmentTree;
 import com.hunterbuddy.behavior.trees.FlightEquipmentTree;
 import com.hunterbuddy.behavior.trees.FlightTakeoffTree;
@@ -34,6 +35,7 @@ import com.hunterbuddy.behavior.trees.GroundTravel;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import net.minecraft.block.Blocks;
 import net.minecraft.item.Items;
 import net.minecraft.util.math.BlockPos;
 
@@ -120,7 +122,7 @@ public final class HunterBoxTree {
         Key<BlockPos> key = new Key<>("hunter-box-above-chest", BlockPos.class, Scope.OWNER, false);
         return new Selector("clear-above-service-chest", new Condition("nothing-above-the-chest", sensors -> !HunterRegearBox.obstruction(route.world, above)),
             new Sequence("break-above-the-chest", new SetValue<>(key, ctx -> above),
-                new Timeout(ABOVE_CHEST_TICKS, new WithLease(Set.of(Resource.MINING, Resource.SLOT, Resource.LOOK), LeasePolicy.WAIT, new BreakBlock(key, false, route.world, route.outputs))))).propagateFailures();
+                new Timeout(ABOVE_CHEST_TICKS, new WithLease(Set.of(Resource.MINING, Resource.SLOT, Resource.LOOK), LeasePolicy.WAIT, mineCell(route, above, key))))).propagateFailures();
     }
 
     static Node walkTo(HunterRoute route, BlockPos stand) {
@@ -151,6 +153,30 @@ public final class HunterBoxTree {
         });
     }
 
+    static Node forget(HunterRoute route) {
+        return new Deferred("dismantle-missed-box-before-forgetting", () -> {
+            HunterRegearBox box = route.regear.box;
+            BlockPos origin = route.world.feet().toImmutable();
+            Key<BlockPos> key = new Key<>("hunter-missed-box-break", BlockPos.class, Scope.OWNER, false);
+            List<Node> cleanup = new ArrayList<>();
+            cleanup.add(bestEffort("close-before-box-cleanup", ContainerTree.close(route.outputs)));
+            if (box.placed.stream().anyMatch(pos -> !HunterMiningRule.supportsPlayer(route.world, pos))) {
+                cleanup.add(bestEffort("prepare-box-cleanup-pickaxe", EquipmentTree.prepareHeld(new InventoryLayout(route.world),
+                    HunterRegear::obsidianPickaxe, PICKAXE_SLOT, route.outputs, route.journal)));
+            }
+            for (BlockPos pos : List.copyOf(box.placed)) cleanup.add(breakPlacedCell(route, pos, key));
+            cleanup.add(new Delay(5));
+            cleanup.add(bestEffort("collect-missed-box-obsidian", new RepeatUntil("nearby-box-obsidian-collected",
+                () -> !HunterRegearBox.dropsNear(route.world, origin), Math.max(24, box.placed.size()),
+                new Sequence("pick-up-missed-box-obsidian", new HunterBoxPickupBaseline(route),
+                    new Timeout(500, new PickupItem(origin, stack -> stack.isOf(Items.OBSIDIAN), () -> box.baseline,
+                        "missed-box-obsidian", route.world, route.baritone, route.outputs, route.journal,
+                        pos -> pos.getSquaredDistance(origin) <= 64))))));
+            cleanup.add(new HunterForgetMissedBox(route));
+            return new Timeout(Integer.MAX_VALUE, new Sequence("dismantle-and-forget-box", cleanup.toArray(Node[]::new)));
+        });
+    }
+
     private static Node takeoff(HunterRoute route) {
         return new Deferred("takeoff-for-platform", () -> {
             FlightPlan plan = new FlightPlan(route.world::feet, route.world::feet, false, route.world, route.baritone, route.outputs);
@@ -166,11 +192,13 @@ public final class HunterBoxTree {
 
     private static Node cell(HunterRoute route, BlockPos pos, Key<BlockPos> key) {
         int delay = route.settings.integer("regear-place-delay");
-        return new Selector("box-cell-" + pos.toShortString(), new Condition("cell-closed", sensors -> HunterRegearBox.closed(route.world, pos)),
+        boolean floor = route.regear.box.floor().contains(pos);
+        return new Selector("box-cell-" + pos.toShortString(), new Condition("cell-closed", sensors -> floor
+            ? HunterRegearBox.floorFilled(route.world, pos) : HunterRegearBox.closed(route.world, pos)),
             new Sequence("place-box-cell", obsidianReady(route),
                 new Selector("cell-within-reach", new Condition("cell-near-the-eyes", sensors -> eyeDistance(route, pos) <= WALL_REACH),
                     recenter(route, HunterCenterOnBox.DONE_DISTANCE)),
-                clearCell(route, pos, key),
+                floor ? new Condition("floor-needs-obsidian", sensors -> !HunterRegearBox.floorFilled(route.world, pos)) : clearWall(route, pos, key),
                 new SetValue<>(key, ctx -> pos),
                 new Retry(CELL_ATTEMPTS, 0, new Sequence("step-aside-delay-and-place", stepAside(route, pos), new Delay(delay),
                     new Timeout(100, new WithLease(Set.of(Resource.SLOT, Resource.LOOK, Resource.INTERACT), LeasePolicy.WAIT,
@@ -181,9 +209,24 @@ public final class HunterBoxTree {
 
     private static Node clearCell(HunterRoute route, BlockPos pos, Key<BlockPos> key) {
         return new Selector("clear-" + pos.toShortString(), new Condition("nothing-in-the-way", sensors -> !HunterRegearBox.obstruction(route.world, pos)),
-            new Sequence("break-in-the-way", new SetValue<>(key, ctx -> pos),
-                new Retry(CLEAR_ATTEMPTS, 0, new Timeout(CLEAR_TICKS, new WithLease(Set.of(Resource.MINING, Resource.SLOT, Resource.LOOK), LeasePolicy.WAIT,
-                    new BreakBlock(key, false, route.world, route.outputs)))))).propagateFailures();
+            clearObstruction(route, pos, key)).propagateFailures();
+    }
+
+    private static Node clearWall(HunterRoute route, BlockPos pos, Key<BlockPos> key) {
+        return new Selector("clear-wall-" + pos.toShortString(),
+            new Condition("wall-replaceable", sensors -> !HunterRegearBox.floorFilled(route.world, pos)),
+            clearObstruction(route, pos, key)).propagateFailures();
+    }
+
+    private static Node clearObstruction(HunterRoute route, BlockPos pos, Key<BlockPos> key) {
+        return new Sequence("break-in-the-way", new SetValue<>(key, ctx -> pos),
+            new Retry(CLEAR_ATTEMPTS, 0, new Timeout(CLEAR_TICKS, new WithLease(Set.of(Resource.MINING, Resource.SLOT, Resource.LOOK), LeasePolicy.WAIT,
+                mineCell(route, pos, key)))));
+    }
+
+    private static Node mineCell(HunterRoute route, BlockPos pos, Key<BlockPos> key) {
+        return new While(new Condition("not-player-support", sensors -> !HunterMiningRule.supportsPlayer(route.world, pos)),
+            new BreakBlock(key, false, route.world, route.outputs));
     }
 
     private static Node stepAside(HunterRoute route, BlockPos pos) {
@@ -204,9 +247,21 @@ public final class HunterBoxTree {
             new Condition("nothing-to-break", sensors -> !HunterRegearBox.breakable(route.world, pos)),
             new Sequence("break-box-block", new SetValue<>(key, ctx -> pos),
                 new Retry(3, 0, new Timeout(400, new WithLease(Set.of(Resource.MINING, Resource.SLOT, Resource.LOOK), LeasePolicy.WAIT,
-                    new Sequence("mine-box-cell", new HunterHoldBoxTool(route, pos), new BreakBlock(key, false, route.world, route.outputs),
+                    new Sequence("mine-box-cell", new HunterHoldBoxTool(route, pos), mineCell(route, pos, key),
                         new HunterReleaseBoxTool(route, pos)))))),
             new Succeed());
+    }
+
+    private static Node breakPlacedCell(HunterRoute route, BlockPos pos, Key<BlockPos> key) {
+        return new Sequence("release-missed-box-cell-" + pos.toShortString(),
+            bestEffort("break-owned-box-obsidian", new Sequence("break-owned-box-cell", new SetValue<>(key, ctx -> pos),
+                new Retry(3, 0, new Timeout(400, new WithLease(Set.of(Resource.MINING, Resource.SLOT, Resource.LOOK), LeasePolicy.WAIT,
+                    new While(new Condition("own-obsidian-without-player-support", sensors -> route.regear.box.placed.contains(pos)
+                        && route.world.inBounds(pos) && route.world.loaded(pos)
+                        && (route.world.state(pos).isOf(Blocks.OBSIDIAN) || route.world.cleared(pos))
+                        && !HunterMiningRule.supportsPlayer(route.world, pos)),
+                        new Sequence("mine-owned-box-cell", new HunterHoldBoxTool(route, pos), mineCell(route, pos, key)))))))),
+            new WithLease(Set.of(Resource.MINING), LeasePolicy.WAIT, new HunterReleaseBoxTool(route, pos)));
     }
 
     private static Node obsidianReady(HunterRoute route) {

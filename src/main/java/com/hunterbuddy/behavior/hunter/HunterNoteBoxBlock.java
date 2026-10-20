@@ -32,7 +32,8 @@ public final class HunterNoteBoxBlock extends Action {
             BlockPos block = pos.toImmutable();
             if (!box.known()) box.center = block;
             box.placed.add(block);
-            route.outputs.mining().trackTemporaryBlock(block);
+            if (box.floor().contains(block)) route.outputs.mining().forgetTemporaryBlock(block);
+            else route.outputs.mining().trackTemporaryBlock(block);
             route.regear.save(ctx, "box-block");
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }

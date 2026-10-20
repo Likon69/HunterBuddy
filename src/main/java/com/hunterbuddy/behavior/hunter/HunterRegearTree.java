@@ -63,7 +63,7 @@ public final class HunterRegearTree {
                     new Condition("no-supply-shulker", sensors -> regear.noSupplyShulker()), takeShulkerOut(route))))),
             guard("service-chest-placed", regear::serviceChestPlaced, step(route, "OPEN_SERVICE", openService(route))),
             guard("box-built", regear::boxBuilt, step(route, "PLACE_SERVICE", placeServiceChest(route))),
-            guard("box-missed", regear::boxMissed, step(route, "BOX_MISSED", new HunterForgetMissedBox(route))),
+            guard("box-missed", regear::boxMissed, step(route, "BOX_MISSED", HunterBoxTree.forget(route))),
             guard("box-uncentered", regear::boxUncentered, step(route, "CENTER_BOX", HunterBoxTree.center(route))),
             guard("box-known", regear::boxKnown, step(route, "BUILD_BOX", HunterBoxTree.build(route))),
             new Guard(new Condition("gliding", sensors -> sensors.gliding()), step(route, "PLATFORM", HunterBoxTree.platformOrLand(route))),

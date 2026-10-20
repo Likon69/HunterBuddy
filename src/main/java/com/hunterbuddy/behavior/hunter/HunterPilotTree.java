@@ -33,6 +33,9 @@ public final class HunterPilotTree {
         hold.equipmentJournal = route.journal;
         int acquire = route.settings.integer("acquire-seconds") * 20;
         Node decision = new ReactiveSelector("hunter-pilot-decision",
+            new Guard(new Condition("missed-box-cleanup-first", sensors -> route.regear.boxMissed()),
+                HunterRouteTree.fallback("BOX_MISSED", HunterBoxTree.forget(route), new HunterNoteRegearFailure(route, "note-box-cleanup-failure", "BOX_MISSED")))
+                .stayWhile(new Condition("until-missed-box-forgotten", sensors -> true)),
             guard("nether-roof-unsupported", route::netherRoofUnsupported, HunterRouteTree.fallback("REFUSE_PILOT", new Sequence("refuse-pilot-and-stop",
                 new Selector("finish-refusal-report",
                     HunterRouteTree.fallback("REFUSE", new HunterRefusePilot(route, "Nether under-roof autopilot requires the native Baritone elytra process"), new HunterNoteRouteFailure(route, "REFUSE")), new Succeed()),

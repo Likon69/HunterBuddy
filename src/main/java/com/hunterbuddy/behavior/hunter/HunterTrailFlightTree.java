@@ -43,7 +43,11 @@ public final class HunterTrailFlightTree {
                     HunterRouteTree.fallback("PICK_CHECK", new HunterPickCheckCandidate(route), new HunterNoteRouteFailure(route, "PICK_CHECK")),
                     HunterRouteTree.fallback("STEER", new HunterSteerFlight(route, plan), new HunterNoteRouteFailure(route, "STEER"))));
             }), new Sequence("flight-failed", new HunterNoteFlightFailure(route),
-                new Selector("flight-failure-reaction", new Sequence("flight-inventory-full",
+                new Selector("flight-failure-reaction", new Sequence("flight-cannot-take-off",
+                    new Condition("still-on-ground-without-gliding", sensors -> sensors.onGround() && !sensors.gliding()
+                        && route.flightFailure != null && route.flightFailure.contains("recover-glide-or-launch")),
+                    new HunterMarkTakeoffFailed(route)),
+                    new Sequence("flight-inventory-full",
                     new Condition("no-free-inventory-slot", sensors -> route.noFreeInventorySlot()),
                     new HunterMarkResourcesExhausted(route, () -> "no free inventory slot")),
                     new Sequence("flight-resources-exhausted",

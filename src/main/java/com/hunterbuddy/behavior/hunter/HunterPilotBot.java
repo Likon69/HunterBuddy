@@ -49,15 +49,21 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
         identity = world.identity();
         passage.clear();
         route = new HunterRoute(runtime, settings, world, baritone, outputs, passage);
+        outputs.mining().breakRule(new HunterMiningRule(route)::allows);
         runtime.display().route(route);
         outputs.flight().claim(context.owner(), () -> outputs.flight().minimumRockets());
     }
 
     @Override
-    public void onResume(BotContext context) { requireContext(context); identity = world.identity(); }
+    public void onResume(BotContext context) {
+        requireContext(context);
+        identity = world.identity();
+        outputs.mining().breakRule(new HunterMiningRule(route)::allows);
+    }
 
     @Override
     public void onStop(StopReport report) {
+        outputs.mining().breakRule(null);
         if (route != null && route.stateRestored) {
             try {
                 runtime.regions().savePilotState(route.pilotState()).exceptionally(ex -> {

@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.ShulkerBoxBlock;
@@ -111,7 +112,9 @@ public final class HunterRegearBox {
 
     int missing(WorldReader world) {
         int count = 0;
-        for (BlockPos pos : cells()) if (!closed(world, pos)) count++;
+        for (BlockPos pos : floor()) if (!floorFilled(world, pos)) count++;
+        for (BlockPos pos : walls()) if (!closed(world, pos)) count++;
+        for (BlockPos pos : roof()) if (!closed(world, pos)) count++;
         return count;
     }
 
@@ -123,6 +126,12 @@ public final class HunterRegearBox {
     boolean dropsNear(WorldReader world) {
         return known() && !world.client().world.getEntitiesByClass(ItemEntity.class, new Box(center).expand(8),
             entity -> entity.isAlive() && entity.getStack().isOf(Items.OBSIDIAN) && ownDrop(entity.getBlockPos())).isEmpty();
+    }
+
+    static boolean dropsNear(WorldReader world, BlockPos origin) {
+        return !world.client().world.getEntitiesByClass(ItemEntity.class, new Box(origin).expand(8),
+            entity -> entity.isAlive() && entity.getStack().isOf(Items.OBSIDIAN)
+                && entity.getBlockPos().getSquaredDistance(origin) <= 64).isEmpty();
     }
 
     void release(MiningBridge mining) {
@@ -165,7 +174,11 @@ public final class HunterRegearBox {
     static boolean closed(WorldReader world, BlockPos pos) {
         if (!world.inBounds(pos) || !world.loaded(pos)) return true;
         BlockState state = world.state(pos);
-        return !state.isReplaceable() && !state.isAir() && state.isSolidBlock(world.client().world, pos);
+        return !state.isReplaceable() && !state.isAir() && Block.isShapeFullCube(state.getCollisionShape(world.client().world, pos));
+    }
+
+    static boolean floorFilled(WorldReader world, BlockPos pos) {
+        return world.inBounds(pos) && world.loaded(pos) && !world.state(pos).isAir() && !world.state(pos).isReplaceable();
     }
 
     static boolean obstruction(WorldReader world, BlockPos pos) {
@@ -192,7 +205,7 @@ public final class HunterRegearBox {
         probe.center = center;
         for (BlockPos pos : probe.cells()) if (!world.inBounds(pos) || !world.loaded(pos)) return false;
         for (BlockPos pos : probe.interior()) if (!world.inBounds(pos) || !world.loaded(pos)) return false;
-        for (BlockPos pos : probe.floor()) if (!HunterPortalSite.solid(world, pos) && !empty(world, pos)) return false;
+        for (BlockPos pos : probe.floor()) if (!floorFilled(world, pos) && !empty(world, pos)) return false;
         return !lavaNear(world, center, 0, 3);
     }
 
