@@ -25,7 +25,7 @@ public final class HunterSteerFlight extends Action {
             if (route.target != null && !route.target.equals(plan.destination)) {
                 plan.destination = route.target;
                 plan.landing = null;
-                plan.bestDistance = Double.POSITIVE_INFINITY;
+                plan.bestDistance = plan.distance(plan.destination);
                 plan.improvedAt = ctx.tick();
             }
             return new Running("steering toward the route target");
