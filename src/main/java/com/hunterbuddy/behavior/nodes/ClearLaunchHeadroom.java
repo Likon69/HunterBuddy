@@ -12,6 +12,7 @@ import com.hunterbuddy.behavior.core.Scope;
 import com.hunterbuddy.behavior.core.Success;
 import com.hunterbuddy.behavior.core.TickContext;
 import com.hunterbuddy.behavior.mc.FlightPlan;
+import com.hunterbuddy.behavior.mc.FlightTerrain;
 import com.hunterbuddy.behavior.mc.MineGeometry;
 import com.hunterbuddy.behavior.resource.MovementIntent;
 import java.util.List;
@@ -47,7 +48,8 @@ public final class ClearLaunchHeadroom extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         if (plan.nativeMovement()) return new Running("waiting for native movement before clearing launch air");
         if (plan.world.feet().getX() != base.getX() || plan.world.feet().getZ() != base.getZ()
-            || !MineGeometry.floor(plan.world, base.down())) return fail(FailureCode.UNREACHABLE, "launch support changed");
+            || !MineGeometry.clear(plan.world, base) || !MineGeometry.clear(plan.world, base.up())
+            || !FlightTerrain.launchSupport(plan.world, base.down())) return fail(FailureCode.UNREACHABLE, "launch support changed");
         while (height <= 6 && plan.world.state(base.up(height)).isAir()) {
             mining.halt(ctx, ExitReason.COMPLETED);
             mining.resetMemory();

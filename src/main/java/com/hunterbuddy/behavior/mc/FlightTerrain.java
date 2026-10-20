@@ -6,8 +6,11 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
+import net.minecraft.block.FallingBlock;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.Heightmap;
 
@@ -34,6 +37,12 @@ public final class FlightTerrain {
 
     public static boolean launch(BlockPos point, WorldReader world) {
         return point != null && launch(new Vec3d(point.getX() + 0.5, point.getY(), point.getZ() + 0.5), world);
+    }
+
+    public static boolean launchSupport(WorldReader world, BlockPos floor) {
+        if (!world.inBounds(floor) || !world.loaded(floor)) return false;
+        return MineGeometry.floor(world, floor) || !(world.state(floor).getBlock() instanceof FallingBlock)
+            && Block.isFaceFullSquare(world.state(floor).getCollisionShape(world.client().world, floor), Direction.UP);
     }
 
     public static boolean launch(Vec3d feet, WorldReader world) {

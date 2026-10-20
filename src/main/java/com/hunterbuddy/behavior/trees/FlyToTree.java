@@ -51,6 +51,7 @@ public final class FlyToTree {
     private static Node flight(FlightPlan plan) {
         return new Sequence("prepare-takeoff-cruise-land",
             new InventoryMilestone("new-flight-attempt", ctx -> {
+                plan.takeoffFailure = null;
                 plan.improvedAt = ctx.tick();
                 plan.bestDistance = Double.POSITIVE_INFINITY;
             }),

@@ -45,7 +45,7 @@ public final class HunterTrailFlightTree {
             }), new Sequence("flight-failed", new HunterNoteFlightFailure(route),
                 new Selector("flight-failure-reaction", new Sequence("flight-cannot-take-off",
                     new Condition("still-on-ground-without-gliding", sensors -> sensors.onGround() && !sensors.gliding()
-                        && route.flightFailure != null && route.flightFailure.contains("recover-glide-or-launch")),
+                        && route.flightPlan != null && route.flightPlan.takeoffFailure != null),
                     new HunterMarkTakeoffFailed(route)),
                     new Sequence("flight-inventory-full",
                     new Condition("no-free-inventory-slot", sensors -> route.noFreeInventorySlot()),

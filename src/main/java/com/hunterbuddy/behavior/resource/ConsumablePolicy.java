@@ -27,9 +27,12 @@ public final class ConsumablePolicy {
     }
 
     public boolean mayConsume(Item item) {
-        int reserve = item == Items.OBSIDIAN ? OBSIDIAN_RESERVE : item == Items.ENDER_CHEST ? ENDER_CHESTS_MIN
-            : item == Items.FIREWORK_ROCKET ? rocketReserve() : 0;
+        int reserve = item == Items.FIREWORK_ROCKET ? rocketReserve() : placementReserve(item);
         return world.count(item) > reserve;
+    }
+
+    private static int placementReserve(Item item) {
+        return item == Items.OBSIDIAN ? OBSIDIAN_RESERVE : item == Items.ENDER_CHEST ? ENDER_CHESTS_MIN : 0;
     }
 
     public boolean placement(ItemStack stack) {
@@ -59,7 +62,14 @@ public final class ConsumablePolicy {
     }
 
     public boolean pillar(ItemStack stack) {
-        return placement(stack) && baritone.settings().acceptableThrowawayItems.value.contains(stack.getItem());
+        return placement(stack) && (stack.isOf(Items.OBSIDIAN) || baritone.settings().acceptableThrowawayItems.value.contains(stack.getItem()));
+    }
+
+    public static int pillarBlocks(WorldReader world, BaritoneBridge baritone) {
+        return Math.max(0, world.count(Items.OBSIDIAN) - OBSIDIAN_RESERVE)
+            + baritone.settings().acceptableThrowawayItems.value.stream()
+                .filter(item -> item instanceof BlockItem && item != Items.OBSIDIAN).distinct()
+                .mapToInt(item -> Math.max(0, world.count(item) - placementReserve(item))).sum();
     }
 
     public List<Item> throwawayItems(List<Item> items) {

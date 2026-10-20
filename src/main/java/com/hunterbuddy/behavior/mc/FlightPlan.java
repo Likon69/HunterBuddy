@@ -30,6 +30,7 @@ public final class FlightPlan {
     public boolean oneWay;
     public FlightPerformance performance;
     public FlightBudget budget;
+    public FailureCode takeoffFailure;
     public BlockPos destination;
     public BlockPos home;
     public BlockPos landing;
