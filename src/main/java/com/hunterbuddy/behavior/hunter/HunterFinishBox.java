@@ -20,6 +20,7 @@ public final class HunterFinishBox extends Action {
         try {
             HunterRegearBox box = route.regear.box;
             box.built = true;
+            route.regear.forgottenBoxes = 0;
             route.runtime.log("REGEAR_BOX_BUILT center=" + box.center.toShortString() + " placed=" + box.placed.size() + " missing=" + box.missing(route.world));
             route.regear.save(ctx, "box-built");
             return Success.INSTANCE;

@@ -61,6 +61,8 @@ public final class HunterSettings {
         integer(group, "regear-food", 16, 0, 2304, "M: food items below which HunterBot regears and up to which it takes food.");
         integer(group, "regear-ender-chests", 2, 2, 27, "M: ender chests a regear keeps; the service and spare ender chests are consumed only while more than this many are carried, and the core keeps at least 2.");
         integer(group, "regear-seconds", 600, 60, 3600, "M: timeout of one regear unit, from landing to the stored supply shulker and the collected obsidian.");
+        integer(group, "regear-place-delay", 8, 0, 40, "M: ticks between two block placements of a regear: box blocks, the service ender chest and the supply shulker.");
+        integer(group, "regear-open-delay", 10, 0, 40, "M: ticks between a confirmed container screen and its first click, and between a placed supply shulker and its opening.");
         integer(group, "regear-retry-seconds", 30, 1, 3600, "M: seconds the regear stays off after a noted failure while no ender chest or supply shulker stands; the bot keeps doing what it was doing.");
         integer(group, "found-radius", 128, 16, 512, "M: radius in blocks of the evidence considered for a base or stash.");
         integer(group, "found-stash-storage", 3, 1, 256, "M: storage evidence required for a stash.");

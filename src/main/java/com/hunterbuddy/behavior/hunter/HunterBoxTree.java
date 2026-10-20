@@ -4,11 +4,13 @@ import com.hunterbuddy.behavior.core.FailureCode;
 import com.hunterbuddy.behavior.core.Key;
 import com.hunterbuddy.behavior.core.Node;
 import com.hunterbuddy.behavior.core.Scope;
+import com.hunterbuddy.behavior.core.TargetPoint;
 import com.hunterbuddy.behavior.mc.FlightPlan;
 import com.hunterbuddy.behavior.mc.InventoryLayout;
 import com.hunterbuddy.behavior.nodes.BreakBlock;
 import com.hunterbuddy.behavior.nodes.Condition;
 import com.hunterbuddy.behavior.nodes.Deferred;
+import com.hunterbuddy.behavior.nodes.Delay;
 import com.hunterbuddy.behavior.nodes.Fail;
 import com.hunterbuddy.behavior.nodes.FlightScope;
 import com.hunterbuddy.behavior.nodes.PickupItem;
@@ -37,7 +39,20 @@ import net.minecraft.util.math.BlockPos;
 
 public final class HunterBoxTree {
     static final int PICKAXE_SLOT = 5;
+    static final double RECENTER_WITHIN = 0.5;
     private static final int OBSIDIAN_SLOT = 6;
+    private static final int CELL_ATTEMPTS = 10;
+    private static final int CLEAR_ATTEMPTS = 3;
+    private static final int CLEAR_TICKS = 100;
+    private static final int ABOVE_CHEST_TICKS = 400;
+    private static final int ROUNDS = 32;
+    private static final int RECENTER_TICKS = 170;
+    private static final int CENTER_WAIT_TICKS = 300;
+    private static final int INITIAL_CENTER_TICKS = 300;
+    private static final int STEP_ASIDE_TICKS = 80;
+    private static final int STAND_WALK_TICKS = 40;
+    private static final double STAND_DISTANCE = 0.3;
+    private static final double WALL_REACH = 4.0;
 
     private HunterBoxTree() {}
 
@@ -71,22 +86,48 @@ public final class HunterBoxTree {
             new Fail(FailureCode.UNREACHABLE, "no 2x2 box placement holds here and the platform in the air failed"));
     }
 
+    static Node center(HunterRoute route) {
+        return new Timeout(CENTER_WAIT_TICKS + INITIAL_CENTER_TICKS + 100, new Sequence("center-box",
+            new WaitUntil(new Condition("on-box-floor", route.regear.box::onFloor), CENTER_WAIT_TICKS),
+            new Timeout(INITIAL_CENTER_TICKS, new WithLease(Set.of(Resource.BARITONE, Resource.MOVEMENT, Resource.LOOK), LeasePolicy.WAIT, HunterCenterOnBox.initial(route)))));
+    }
+
+    static Node recenter(HunterRoute route, double within) {
+        return new Timeout(RECENTER_TICKS, new WithLease(Set.of(Resource.BARITONE, Resource.MOVEMENT, Resource.LOOK), LeasePolicy.WAIT, HunterCenterOnBox.recenter(route, within)));
+    }
+
     static Node build(HunterRoute route) {
         return new Deferred("build-box", () -> {
             HunterRegearBox box = route.regear.box;
             Key<BlockPos> key = new Key<>("hunter-box-block", BlockPos.class, Scope.OWNER, false);
             return new Timeout(route.settings.integer("regear-seconds") * 20, new Sequence("build-box",
-                new WaitUntil(new Condition("on-box-floor", box::onFloor), 300),
-                new Selector("center-in-cell", new Condition("centered", box::centered),
-                    new Deferred("walk-to-cell-center", () -> GroundTravel.withoutBreaking(route.world.feet(), route.baritone, route.outputs)),
-                    new Succeed()),
-                cells(route, "floor", box.floor(), key),
-                cells(route, "walls", box.walls(), key),
-                cells(route, "roof", box.roof(), key),
-                new Selector("verify-box", new RepeatUntil("box-complete", () -> box.missing(route.world) == 0, 3,
-                    cells(route, "verify", box.cells(), key)), new Succeed()),
+                new RepeatUntil("box-closed", () -> box.missing(route.world) == 0, ROUNDS, new Sequence("box-round",
+                    cells(route, "floor", box.floor(), key),
+                    new Sequence("walls-from-the-center", recenter(route, RECENTER_WITHIN), cells(route, "walls", box.walls(), key)),
+                    cells(route, "roof", box.roof(), key),
+                    new HunterNoteBoxRound(route))),
                 new HunterFinishBox(route)));
         });
+    }
+
+    static Node clearInterior(HunterRoute route) {
+        Key<BlockPos> key = new Key<>("hunter-box-clear", BlockPos.class, Scope.OWNER, false);
+        return new Sequence("clear-box-interior", route.regear.box.interior().stream()
+            .map(pos -> new Selector("leave-" + pos.toShortString(), clearCell(route, pos, key), new Succeed())).toArray(Node[]::new));
+    }
+
+    static Node breakAbove(HunterRoute route, BlockPos above) {
+        Key<BlockPos> key = new Key<>("hunter-box-above-chest", BlockPos.class, Scope.OWNER, false);
+        return new Selector("clear-above-service-chest", new Condition("nothing-above-the-chest", sensors -> !HunterRegearBox.obstruction(route.world, above)),
+            new Sequence("break-above-the-chest", new SetValue<>(key, ctx -> above),
+                new Timeout(ABOVE_CHEST_TICKS, new WithLease(Set.of(Resource.MINING, Resource.SLOT, Resource.LOOK), LeasePolicy.WAIT, new BreakBlock(key, false, route.world, route.outputs))))).propagateFailures();
+    }
+
+    static Node walkTo(HunterRoute route, BlockPos stand) {
+        return new Selector("walk-to-" + stand.toShortString(),
+            new Condition("already-at-the-stand", sensors -> Math.hypot(sensors.x() - (stand.getX() + 0.5), sensors.z() - (stand.getZ() + 0.5)) <= STAND_DISTANCE
+                && sensors.feetY() == stand.getY()),
+            new Selector("walk-or-continue", new Timeout(STAND_WALK_TICKS, GroundTravel.withoutBreaking(stand, route.baritone, route.outputs)), new Succeed()));
     }
 
     static Node exit(HunterRoute route) {
@@ -124,18 +165,44 @@ public final class HunterBoxTree {
     }
 
     private static Node cell(HunterRoute route, BlockPos pos, Key<BlockPos> key) {
-        return new Selector("box-cell-" + pos.toShortString(), new Condition("cell-filled", sensors -> HunterRegearBox.filled(route.world, pos)),
-            new Sequence("place-box-cell", obsidianReady(route), new SetValue<>(key, ctx -> pos),
-                new Retry(3, 0, new Sequence("place-and-note", new Timeout(100, new WithLease(Set.of(Resource.SLOT, Resource.LOOK, Resource.INTERACT),
-                    LeasePolicy.WAIT, PlaceBlock.box(key, stack -> stack.isOf(Items.OBSIDIAN), false, route.world, route.outputs))),
+        int delay = route.settings.integer("regear-place-delay");
+        return new Selector("box-cell-" + pos.toShortString(), new Condition("cell-closed", sensors -> HunterRegearBox.closed(route.world, pos)),
+            new Sequence("place-box-cell", obsidianReady(route),
+                new Selector("cell-within-reach", new Condition("cell-near-the-eyes", sensors -> eyeDistance(route, pos) <= WALL_REACH),
+                    recenter(route, HunterCenterOnBox.DONE_DISTANCE)),
+                clearCell(route, pos, key),
+                new SetValue<>(key, ctx -> pos),
+                new Retry(CELL_ATTEMPTS, 0, new Sequence("step-aside-delay-and-place", stepAside(route, pos), new Delay(delay),
+                    new Timeout(100, new WithLease(Set.of(Resource.SLOT, Resource.LOOK, Resource.INTERACT), LeasePolicy.WAIT,
+                        PlaceBlock.box(key, stack -> stack.isOf(Items.OBSIDIAN), false, route.world, route.outputs))),
                     new HunterNoteBoxBlock(route, key)))),
             new Succeed());
     }
 
+    private static Node clearCell(HunterRoute route, BlockPos pos, Key<BlockPos> key) {
+        return new Selector("clear-" + pos.toShortString(), new Condition("nothing-in-the-way", sensors -> !HunterRegearBox.obstruction(route.world, pos)),
+            new Sequence("break-in-the-way", new SetValue<>(key, ctx -> pos),
+                new Retry(CLEAR_ATTEMPTS, 0, new Timeout(CLEAR_TICKS, new WithLease(Set.of(Resource.MINING, Resource.SLOT, Resource.LOOK), LeasePolicy.WAIT,
+                    new BreakBlock(key, false, route.world, route.outputs)))))).propagateFailures();
+    }
+
+    private static Node stepAside(HunterRoute route, BlockPos pos) {
+        return new Selector("step-aside-if-in-the-way", new Condition("player-clear-of-cell", sensors -> !HunterRegearBox.occupies(route.world, pos)),
+            new Timeout(STEP_ASIDE_TICKS, new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK), LeasePolicy.WAIT, new HunterStepAside(route, pos))));
+    }
+
+    private static double eyeDistance(HunterRoute route, BlockPos pos) {
+        TargetPoint eyes = route.world.eyes();
+        double dx = pos.getX() + 0.5 - eyes.x();
+        double dy = pos.getY() + 0.5 - eyes.y();
+        double dz = pos.getZ() + 0.5 - eyes.z();
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
     private static Node breakCell(HunterRoute route, BlockPos pos, Key<BlockPos> key) {
         return new Selector("break-box-cell-" + pos.toShortString(),
-            new Condition("not-our-obsidian", sensors -> !route.regear.box.ours(route.world, pos)),
-            new Sequence("break-our-obsidian", new SetValue<>(key, ctx -> pos),
+            new Condition("nothing-to-break", sensors -> !HunterRegearBox.breakable(route.world, pos)),
+            new Sequence("break-box-block", new SetValue<>(key, ctx -> pos),
                 new Retry(3, 0, new Timeout(400, new WithLease(Set.of(Resource.MINING, Resource.SLOT, Resource.LOOK), LeasePolicy.WAIT,
                     new Sequence("mine-box-cell", new HunterHoldBoxTool(route, pos), new BreakBlock(key, false, route.world, route.outputs),
                         new HunterReleaseBoxTool(route, pos)))))),

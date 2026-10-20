@@ -23,7 +23,7 @@ public final class HunterChooseBox extends Action {
             for (int dx = 0; dx <= 1; dx++) {
                 for (int dz = 0; dz <= 1; dz++) {
                     BlockPos candidate = ground.add(-dx, 0, -dz);
-                    if (!HunterRegearBox.fits(route.world, candidate)) continue;
+                    if (route.regear.rejectedBoxes.contains(candidate) || !HunterRegearBox.fits(route.world, candidate)) continue;
                     route.regear.box.center = candidate.toImmutable();
                     route.runtime.log("REGEAR_BOX_SITE center=" + candidate.toShortString());
                     route.regear.save(ctx, "box-site");

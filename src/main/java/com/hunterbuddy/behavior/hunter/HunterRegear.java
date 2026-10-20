@@ -8,8 +8,10 @@ import com.hunterbuddy.behavior.mc.InventoryLayout;
 import com.hunterbuddy.behavior.mc.InventoryTransaction;
 import com.hunterbuddy.behavior.mc.TemporaryEquipment;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import net.minecraft.block.Blocks;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
@@ -19,6 +21,8 @@ import net.minecraft.util.math.BlockPos;
 public final class HunterRegear {
     static final int MAX_FAILURES = 3;
     static final int PLATFORM_ATTEMPTS = 2;
+    static final int MAX_FORGOTTEN_BOXES = 3;
+    static final int MAX_SHULKER_RETURNS = 3;
     private static final int BOX_MISSED_TICKS = 100;
     private static final String BOX_SHORTAGE = "not enough obsidian for the box";
     private static final String JOURNAL = "regear";
@@ -39,6 +43,9 @@ public final class HunterRegear {
     private long retryAt;
     int failures;
     int platformFailures;
+    int forgottenBoxes;
+    int shulkerReturns;
+    final Set<BlockPos> rejectedBoxes = new HashSet<>();
     private int offFloorTicks;
     boolean started;
     boolean done;
@@ -68,7 +75,8 @@ public final class HunterRegear {
     boolean standing() { return started && !done && (service.placed || spare.placed) || shulkerStanding(); }
     boolean finished() { return (done || failure != null) && !box.known(); }
     boolean exitDue() { return (done || failure != null) && box.known(); }
-    boolean boxMissed() { return offFloorTicks >= BOX_MISSED_TICKS; }
+    boolean boxMissed() { return box.forgetReason != null || offFloorTicks >= BOX_MISSED_TICKS; }
+    boolean boxUncentered() { return box.known() && !box.built && !box.centered; }
     boolean done() { return done; }
     boolean spareChestAvailable() { return needs.enderChests() > needs.enderChestFloor(); }
     boolean impossible() { return impossibleReason() != null; }
@@ -139,7 +147,8 @@ public final class HunterRegear {
         if (serviceChestOpen()) return "TAKE_SHULKER";
         if (serviceChestPlaced()) return "OPEN_SERVICE";
         if (boxBuilt()) return "PLACE_SERVICE";
-        return box.known() ? "BUILD_BOX" : "BOX_SITE";
+        if (!box.known()) return "BOX_SITE";
+        return box.centered ? "BUILD_BOX" : "CENTER_BOX";
     }
 
     void begin() {
@@ -149,6 +158,9 @@ public final class HunterRegear {
         failure = null;
         impossible = null;
         platformFailures = 0;
+        forgottenBoxes = 0;
+        shulkerReturns = 0;
+        rejectedBoxes.clear();
         started = true;
         route.runtime.log("REGEAR_START needs=" + needs.triggerSummary() + " requested=" + (route.regearRequested ? Objects.toString(requestReason, "unknown") : "none"));
     }
@@ -159,11 +171,20 @@ public final class HunterRegear {
     }
 
     void forgetMissedBox(TickContext ctx) {
-        platformFailures++;
+        String reason = box.forgetReason;
+        if (reason == null) {
+            platformFailures++;
+            reason = "off the box floor for " + BOX_MISSED_TICKS + " ticks";
+        }
+        forgottenBoxes++;
+        route.runtime.log("REGEAR_BOX_FORGOTTEN center=" + (box.known() ? box.center.toShortString() : "none") + " forgotten=" + forgottenBoxes
+            + "/" + MAX_FORGOTTEN_BOXES + " platformFailures=" + platformFailures + " reason=" + reason);
+        if (box.known()) rejectedBoxes.add(box.center);
         box.release(route.outputs.mining());
         box.clear();
         offFloorTicks = 0;
         save(ctx, "box-missed");
+        if (forgottenBoxes >= MAX_FORGOTTEN_BOXES) fail(ctx, "box forgotten " + forgottenBoxes + " times in a row, last: " + reason);
     }
 
     void complete(TickContext ctx) {
@@ -338,6 +359,9 @@ public final class HunterRegear {
         shulkerPos = null;
         box.clear();
         platformFailures = 0;
+        forgottenBoxes = 0;
+        shulkerReturns = 0;
+        rejectedBoxes.clear();
         shortage = null;
         suppliesTaken = false;
         stored = false;

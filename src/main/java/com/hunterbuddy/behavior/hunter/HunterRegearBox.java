@@ -9,7 +9,9 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
+import net.minecraft.block.ShulkerBoxBlock;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.item.Items;
 import net.minecraft.registry.tag.FluidTags;
@@ -22,9 +24,17 @@ public final class HunterRegearBox {
     final Set<BlockPos> placed = new LinkedHashSet<>();
     BlockPos center;
     boolean built;
+    boolean centered;
     int baseline;
+    int lastMissing = Integer.MAX_VALUE;
+    int stalledRounds;
+    String forgetReason;
 
     boolean known() { return center != null; }
+
+    void requestForget(String reason) {
+        if (forgetReason == null) forgetReason = reason;
+    }
 
     List<BlockPos> floor() {
         return known() ? List.of(center, center.add(1, 0, 0), center.add(0, 0, 1), center.add(1, 0, 1)) : List.of();
@@ -57,6 +67,7 @@ public final class HunterRegearBox {
         List<BlockPos> cells = new ArrayList<>(roof());
         cells.addAll(ring(2));
         cells.addAll(ring(1));
+        cells.addAll(standingCells());
         return cells;
     }
 
@@ -70,24 +81,38 @@ public final class HunterRegearBox {
         return cells;
     }
 
+    BlockPos serviceCell() { return center.add(1, 1, 1); }
+
+    BlockPos shulkerCell() { return center.add(1, 1, 0); }
+
+    BlockPos farthestFloor(BlockPos from) {
+        BlockPos best = center;
+        double distance = -1;
+        for (BlockPos cell : floor()) {
+            double dx = cell.getX() - from.getX();
+            double dz = cell.getZ() - from.getZ();
+            if (dx * dx + dz * dz > distance) {
+                distance = dx * dx + dz * dz;
+                best = cell;
+            }
+        }
+        return best;
+    }
+
+    boolean wallsStarted() {
+        return walls().stream().anyMatch(placed::contains);
+    }
+
     boolean onFloor(Sensors sensors) {
         return known() && sensors.onGround() && sensors.feetY() == center.getY() + 1
             && sensors.feetX() >= center.getX() && sensors.feetX() <= center.getX() + 1
             && sensors.feetZ() >= center.getZ() && sensors.feetZ() <= center.getZ() + 1;
     }
 
-    boolean centered(Sensors sensors) {
-        return Math.abs(sensors.x() - (sensors.feetX() + 0.5)) <= 0.25 && Math.abs(sensors.z() - (sensors.feetZ() + 0.5)) <= 0.25;
-    }
-
     int missing(WorldReader world) {
         int count = 0;
-        for (BlockPos pos : cells()) if (!filled(world, pos)) count++;
+        for (BlockPos pos : cells()) if (!closed(world, pos)) count++;
         return count;
-    }
-
-    boolean ours(WorldReader world, BlockPos pos) {
-        return placed.contains(pos) && world.loaded(pos) && world.state(pos).isOf(Blocks.OBSIDIAN);
     }
 
     boolean ownDrop(BlockPos pos) {
@@ -107,7 +132,11 @@ public final class HunterRegearBox {
     void clear() {
         center = null;
         built = false;
+        centered = false;
         baseline = 0;
+        lastMissing = Integer.MAX_VALUE;
+        stalledRounds = 0;
+        forgetReason = null;
         placed.clear();
     }
 
@@ -133,6 +162,26 @@ public final class HunterRegearBox {
         return !world.inBounds(pos) || !world.loaded(pos) || !world.state(pos).isReplaceable();
     }
 
+    static boolean closed(WorldReader world, BlockPos pos) {
+        if (!world.inBounds(pos) || !world.loaded(pos)) return true;
+        BlockState state = world.state(pos);
+        return !state.isReplaceable() && !state.isAir() && state.isSolidBlock(world.client().world, pos);
+    }
+
+    static boolean obstruction(WorldReader world, BlockPos pos) {
+        if (!world.inBounds(pos) || !world.loaded(pos)) return false;
+        BlockState state = world.state(pos);
+        return !state.isAir() && !state.isReplaceable() && !state.isOf(Blocks.ENDER_CHEST);
+    }
+
+    static boolean breakable(WorldReader world, BlockPos pos) {
+        return obstruction(world, pos) && !(world.state(pos).getBlock() instanceof ShulkerBoxBlock);
+    }
+
+    static boolean occupies(WorldReader world, BlockPos pos) {
+        return world.client().player.getBoundingBox().intersects(new Box(pos));
+    }
+
     static boolean empty(WorldReader world, BlockPos pos) {
         return world.inBounds(pos) && world.loaded(pos)
             && (world.state(pos).isAir() || world.state(pos).isReplaceable() && world.state(pos).getFluidState().isEmpty());
@@ -142,8 +191,8 @@ public final class HunterRegearBox {
         HunterRegearBox probe = new HunterRegearBox();
         probe.center = center;
         for (BlockPos pos : probe.cells()) if (!world.inBounds(pos) || !world.loaded(pos)) return false;
+        for (BlockPos pos : probe.interior()) if (!world.inBounds(pos) || !world.loaded(pos)) return false;
         for (BlockPos pos : probe.floor()) if (!HunterPortalSite.solid(world, pos) && !empty(world, pos)) return false;
-        for (BlockPos pos : probe.interior()) if (!empty(world, pos)) return false;
         return !lavaNear(world, center, 0, 3);
     }
 

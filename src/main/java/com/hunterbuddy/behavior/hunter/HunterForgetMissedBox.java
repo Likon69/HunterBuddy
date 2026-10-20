@@ -18,7 +18,6 @@ public final class HunterForgetMissedBox extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            route.runtime.log("REGEAR_BOX_MISSED center=" + route.regear.box.center.toShortString() + " platformFailures=" + (route.regear.platformFailures + 1));
             route.regear.forgetMissedBox(ctx);
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
