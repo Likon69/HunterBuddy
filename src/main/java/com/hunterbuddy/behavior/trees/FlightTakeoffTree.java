@@ -78,7 +78,7 @@ public final class FlightTakeoffTree {
             new Sequence("find-another-launch-point",
                 new SetValue<>(HERE, ctx -> plan.world.feet()),
                 new Timeout(2400, new FindTakeoffPoints(HERE, POINTS, plan.world,
-                    pos -> FlightTerrain.launch(pos, plan.world) && !plan.failedTakeoffs.contains(pos))),
+                    pos -> FlightTerrain.launch(pos, plan.world) && !plan.failedTakeoffs.contains(pos), 0)),
                 chooseLaunch(plan),
                 new Deferred("travel-or-prepare-a-supported-launch", () -> new Selector("loaded-or-prepared-launch",
                     new Sequence("travel-to-loaded-launch", new TravelToFlightLaunch(plan, CHOSEN),

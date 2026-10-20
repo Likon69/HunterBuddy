@@ -34,10 +34,10 @@ public final class FindTakeoffPoints extends Action {
 
     public FindTakeoffPoints(Key<BlockPos> originKey, Key<BlockScan> resultKey, WorldReader world,
                              Predicate<BlockPos> accepted) {
-        this(originKey, resultKey, world, accepted, 0);
+        this(originKey, resultKey, world, accepted, 6);
     }
 
-    private FindTakeoffPoints(Key<BlockPos> originKey, Key<BlockScan> resultKey, WorldReader world,
+    public FindTakeoffPoints(Key<BlockPos> originKey, Key<BlockScan> resultKey, WorldReader world,
                               Predicate<BlockPos> accepted, int headroom) {
         super("find-takeoff-points"); this.originKey = originKey; this.resultKey = resultKey; this.world = world;
         this.accepted = accepted;
