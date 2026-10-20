@@ -17,15 +17,15 @@ import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 import meteordevelopment.meteorclient.MeteorClient;
 
-public final class HunterMemoryStore implements AutoCloseable {
-    private final Gson gson = new Gson();
-    private final Path path;
-    private final Consumer<String> log;
-    private final ExecutorService worker = Executors.newSingleThreadExecutor(task -> {
+public final class HunterMemoryStore {
+    private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(task -> {
         Thread thread = new Thread(task, "hunter-memory");
         thread.setDaemon(true);
         return thread;
     });
+    private final Gson gson = new Gson();
+    private final Path path;
+    private final Consumer<String> log;
 
     public HunterMemoryStore(Path path, Consumer<String> log) { this.path = path; this.log = log; }
 
@@ -43,27 +43,27 @@ public final class HunterMemoryStore implements AutoCloseable {
             } catch (IOException | RuntimeException ex) {
                 throw new IllegalStateException("Cannot load hunter memory " + path, ex);
             }
-        }, worker);
+        }, WORKER);
     }
 
     public CompletableFuture<HunterRegionSnapshot> load(String server, HunterDimension dimension, long key) {
-        return CompletableFuture.supplyAsync(() -> read(regionPath(server, dimension, key)), worker);
+        return CompletableFuture.supplyAsync(() -> read(regionPath(server, dimension, key)), WORKER);
     }
 
     public CompletableFuture<Void> save(String server, HunterDimension dimension, long key, HunterRegionSnapshot snapshot) {
-        return CompletableFuture.runAsync(() -> write(regionPath(server, dimension, key), snapshot), worker);
+        return CompletableFuture.runAsync(() -> write(regionPath(server, dimension, key), snapshot), WORKER);
     }
 
     public CompletableFuture<Void> save(HunterMemory snapshot) {
-        return CompletableFuture.runAsync(() -> write(path, snapshot), worker);
+        return CompletableFuture.runAsync(() -> write(path, snapshot), WORKER);
     }
 
     public CompletableFuture<HunterPilotState> loadPilotState(String server) {
-        return CompletableFuture.supplyAsync(() -> readPilotState(directory(server).resolve("pilot-state.json")), worker);
+        return CompletableFuture.supplyAsync(() -> readPilotState(directory(server).resolve("pilot-state.json")), WORKER);
     }
 
     public CompletableFuture<Void> savePilotState(String server, HunterPilotState snapshot) {
-        return CompletableFuture.runAsync(() -> write(directory(server).resolve("pilot-state.json"), snapshot), worker);
+        return CompletableFuture.runAsync(() -> write(directory(server).resolve("pilot-state.json"), snapshot), WORKER);
     }
 
     private HunterPilotState readPilotState(Path file) {
@@ -101,7 +101,7 @@ public final class HunterMemoryStore implements AutoCloseable {
                     snapshot.portals(), snapshot.states(), snapshot.firstSeen(), snapshot.lastSeen(), snapshot.arrivalMs(), snapshot.widths(),
                     snapshot.signals(), snapshot.signalKinds(), snapshot.checks()));
             }
-        }, worker);
+        }, WORKER);
     }
 
     public CompletableFuture<HunterFrontier> frontier(String server, HunterDimension dimension, double x, double z, Set<String> excluded) {
@@ -131,7 +131,7 @@ public final class HunterMemoryStore implements AutoCloseable {
                 }
             } catch (IOException ex) { throw new IllegalStateException("Cannot inspect saved hunter frontier", ex); }
             return best;
-        }, worker);
+        }, WORKER);
     }
 
     HunterRegionSnapshot read(Path file) {
@@ -236,6 +236,4 @@ public final class HunterMemoryStore implements AutoCloseable {
         }
         throw new IOException("Missing hunter memory version");
     }
-    @Override
-    public void close() { worker.shutdown(); }
 }

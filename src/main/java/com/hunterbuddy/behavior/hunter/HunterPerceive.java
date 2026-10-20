@@ -23,7 +23,7 @@ public final class HunterPerceive extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             route.runtime.tick(ctx.tick());
-            route.regear.tick(ctx.tick());
+            route.regear.tick(ctx.tick(), ctx.sensors());
             route.regear.refreshSupplies(ctx);
             route.flightDistance.observe(route.runtime.world().dimension(), ctx.sensors().x(), ctx.sensors().z());
             ctx.bb().set(ctx.owner(), ROUTE, route);

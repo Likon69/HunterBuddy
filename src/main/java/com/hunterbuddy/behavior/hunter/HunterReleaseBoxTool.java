@@ -6,22 +6,25 @@ import com.hunterbuddy.behavior.core.NodeResult;
 import com.hunterbuddy.behavior.core.OperationFailure;
 import com.hunterbuddy.behavior.core.Success;
 import com.hunterbuddy.behavior.core.TickContext;
+import net.minecraft.util.math.BlockPos;
 
-public final class HunterExcludeRegearSite extends Action {
+public final class HunterReleaseBoxTool extends Action {
     private final HunterRoute route;
+    private final BlockPos pos;
 
-    public HunterExcludeRegearSite(HunterRoute route) {
-        super("exclude-regear-site");
+    public HunterReleaseBoxTool(HunterRoute route, BlockPos pos) {
+        super("release-box-tool");
         this.route = route;
+        this.pos = pos.toImmutable();
     }
 
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            HunterRegear regear = route.regear;
-            if (regear.walkTarget != null) regear.excludedSites.add(regear.walkTarget);
-            route.runtime.log("REGEAR_SITE_EXCLUDED site=" + (regear.walkTarget == null ? "none" : regear.walkTarget.toShortString())
-                + " excluded=" + regear.excludedSites.size() + "/" + HunterRegear.MAX_SITES + " reason=" + route.failure(ctx));
+            route.regear.releaseTool();
+            route.outputs.mining().forgetTemporaryBlock(pos);
+            route.regear.box.placed.remove(pos);
+            route.regear.save(ctx, "box-block-broken");
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }

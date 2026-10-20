@@ -1,18 +1,15 @@
 package com.hunterbuddy.behavior.hunter;
 
-import com.hunterbuddy.behavior.core.FailureCode;
 import com.hunterbuddy.behavior.core.Node;
 import com.hunterbuddy.behavior.mc.InventoryLayout;
 import com.hunterbuddy.behavior.nodes.Condition;
 import com.hunterbuddy.behavior.nodes.Deferred;
-import com.hunterbuddy.behavior.nodes.Fail;
 import com.hunterbuddy.behavior.nodes.Guard;
 import com.hunterbuddy.behavior.nodes.KeepFlying;
 import com.hunterbuddy.behavior.nodes.ReactiveSelector;
 import com.hunterbuddy.behavior.nodes.RepeatUntil;
 import com.hunterbuddy.behavior.nodes.Selector;
 import com.hunterbuddy.behavior.nodes.Sequence;
-import com.hunterbuddy.behavior.nodes.Succeed;
 import com.hunterbuddy.behavior.nodes.Timeout;
 import com.hunterbuddy.behavior.nodes.TransferItems;
 import com.hunterbuddy.behavior.nodes.WithLease;
@@ -20,7 +17,6 @@ import com.hunterbuddy.behavior.resource.LeasePolicy;
 import com.hunterbuddy.behavior.resource.Resource;
 import com.hunterbuddy.behavior.trees.ContainerTree;
 import com.hunterbuddy.behavior.trees.EquipmentTree;
-import com.hunterbuddy.behavior.trees.GroundTravel;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 
@@ -34,16 +30,13 @@ public final class HunterRegearTree {
             new Guard(new Condition("away-from-regear-site", sensors -> regear.awayFromSite()), step(route, "RETURN_SITE",
                 new Deferred("return-to-regear-site", () -> HunterTravelTree.build(route, regear::site))))
                 .stayWhile(new Condition("until-regear-site-reached", sensors -> true)),
+            guard("exit-due", regear::exitDue, step(route, "EXIT", HunterBoxTree.exit(route))),
             guard("regear-impossible", regear::impossible, step(route, "EXHAUSTED", new HunterMarkResourcesExhausted(route, regear::impossibleReason))),
-            guard("regear-done", regear::done, step(route, "DONE", new Succeed())),
             guard("spare-conversion-due", regear::spareConversionDue, step(route, "SPARE", convertOneSpareChest(route))),
             guard("service-chest-broken", regear::serviceChestBroken, step(route, "COLLECT", new Sequence("collect-service-obsidian",
                 collectObsidian(route, regear.service), finishUnlessConversionDue(route)))),
             guard("shulker-stored", regear::shulkerStored, step(route, "BREAK", new Sequence("close-and-break-service-chest",
                 ContainerTree.close(route.outputs), HunterConsumedChestTree.breakChest(route, regear.service)))),
-            new Guard(new Condition("away-from-site", sensors -> !sensors.gliding() && regear.awayFromContainer()), step(route, "WALK_TO_SITE",
-                new Deferred("walk-to-container", () -> GroundTravel.build(regear.service.pos, 2, route.baritone, route.outputs))))
-                .stayWhile(new Condition("until-container-reached", sensors -> true)),
             guard("shulker-recovered", regear::shulkerRecovered, step(route, "STORE", new Sequence("open-chest-and-store-shulker",
                 openServiceChest(route), storeShulker(route)))),
             guard("supplies-taken", regear::suppliesTaken, step(route, "RECOVER", new Sequence("close-and-recover-shulker",
@@ -56,9 +49,14 @@ public final class HunterRegearTree {
                 new HunterChooseSupplyShulker(route), new Selector("take-chosen-supply-shulker",
                     new Condition("no-supply-shulker", sensors -> regear.noSupplyShulker()), takeShulkerOut(route))))),
             guard("service-chest-placed", regear::serviceChestPlaced, step(route, "OPEN_SERVICE", openServiceChest(route))),
-            guard("on-safe-floor", regear::onSafeFloor, step(route, "PLACE_SERVICE", new Sequence("choose-site-and-place-service-chest",
+            guard("box-built", regear::boxBuilt, step(route, "PLACE_SERVICE", new Sequence("choose-site-and-place-service-chest",
                 new HunterChooseRegearSite(route), HunterConsumedChestTree.place(route, regear.service)))),
-            guard("otherwise", () -> true, step(route, "LAND", landOnSafeFloor(route))));
+            guard("box-missed", regear::boxMissed, step(route, "BOX_MISSED", new HunterForgetMissedBox(route))),
+            guard("box-known", regear::boxKnown, step(route, "BUILD_BOX", HunterBoxTree.build(route))),
+            new Guard(new Condition("gliding", sensors -> sensors.gliding()), step(route, "PLATFORM", HunterBoxTree.platformOrLand(route))),
+            new Guard(new Condition("on-dry-ground", sensors -> sensors.onGround() && !sensors.inWater() && !sensors.submerged()),
+                step(route, "BOX_SITE", HunterBoxTree.onGround(route))),
+            guard("otherwise", () -> true, step(route, "TAKEOFF", HunterBoxTree.gatedTakeoff(route))));
         return new Timeout(route.settings.integer("regear-seconds") * 20,
             new RepeatUntil("regear-finished", regear::finished, 32, decision));
     }
@@ -116,19 +114,6 @@ public final class HunterRegearTree {
                 new HunterMarkResourcesExhausted(route, () -> route.regear.shortage)),
             new Condition("regear-already-finished", sensors -> route.regear.done()),
             new Condition("spare-conversion-due", sensors -> route.regear.spareConversionDue()), new HunterMarkRegearDone(route)).propagateFailures();
-    }
-
-    private static Node landOnSafeFloor(HunterRoute route) {
-        return new Selector("land-on-safe-floor",
-            new Sequence("land-when-gliding", new Condition("gliding", sensors -> sensors.gliding()),
-                new Deferred("land-in-place", () -> landInPlace(route))),
-            new Sequence("walk-to-safe-regear-site", new Condition("on-ground", sensors -> sensors.onGround()),
-                new Selector("regear-sites-left", new Condition("sites-left", sensors -> route.regear.sitesLeft()),
-                    new Fail(FailureCode.UNREACHABLE, HunterRegear.MAX_SITES + " regear sites unreachable")).propagateFailures(),
-                new HunterFindRegearSite(route),
-                HunterRouteTree.fallback("REGEAR_SITE_WALK", new Deferred("walk-to-regear-site", () -> GroundTravel.build(route.regear.walkTarget, 0, route.baritone, route.outputs)),
-                    new HunterExcludeRegearSite(route))),
-            new Succeed()).propagateFailures();
     }
 
     private static Node step(HunterRoute route, String label, Node branch) {

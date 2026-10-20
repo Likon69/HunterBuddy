@@ -1,0 +1,161 @@
+package com.hunterbuddy.behavior.hunter;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.hunterbuddy.behavior.core.Sensors;
+import com.hunterbuddy.behavior.mc.MiningBridge;
+import com.hunterbuddy.behavior.mc.WorldReader;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import net.minecraft.block.Blocks;
+import net.minecraft.entity.ItemEntity;
+import net.minecraft.item.Items;
+import net.minecraft.registry.tag.FluidTags;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
+
+public final class HunterRegearBox {
+    private static final int[][] RING = {{0, 2}, {1, 2}, {-1, 0}, {-1, 1}, {0, -1}, {1, -1}, {2, 0}, {2, 1}};
+    private static final int LAVA_RADIUS = 5;
+    final Set<BlockPos> placed = new LinkedHashSet<>();
+    BlockPos center;
+    boolean built;
+    int baseline;
+
+    boolean known() { return center != null; }
+
+    List<BlockPos> floor() {
+        return known() ? List.of(center, center.add(1, 0, 0), center.add(0, 0, 1), center.add(1, 0, 1)) : List.of();
+    }
+
+    List<BlockPos> ring(int height) {
+        List<BlockPos> cells = new ArrayList<>();
+        if (known()) for (int[] offset : RING) cells.add(center.add(offset[0], height, offset[1]));
+        return cells;
+    }
+
+    List<BlockPos> roof() {
+        return known() ? List.of(center.add(0, 3, 0), center.add(1, 3, 0), center.add(0, 3, 1), center.add(1, 3, 1)) : List.of();
+    }
+
+    List<BlockPos> walls() {
+        List<BlockPos> cells = ring(1);
+        cells.addAll(ring(2));
+        return cells;
+    }
+
+    List<BlockPos> cells() {
+        List<BlockPos> cells = new ArrayList<>(floor());
+        cells.addAll(walls());
+        cells.addAll(roof());
+        return cells;
+    }
+
+    List<BlockPos> exitOrder() {
+        List<BlockPos> cells = new ArrayList<>(roof());
+        cells.addAll(ring(2));
+        cells.addAll(ring(1));
+        return cells;
+    }
+
+    List<BlockPos> standingCells() {
+        return known() ? List.of(center.add(0, 1, 0), center.add(1, 1, 0), center.add(0, 1, 1), center.add(1, 1, 1)) : List.of();
+    }
+
+    List<BlockPos> interior() {
+        List<BlockPos> cells = new ArrayList<>(standingCells());
+        for (BlockPos cell : standingCells()) cells.add(cell.up());
+        return cells;
+    }
+
+    boolean onFloor(Sensors sensors) {
+        return known() && sensors.onGround() && sensors.feetY() == center.getY() + 1
+            && sensors.feetX() >= center.getX() && sensors.feetX() <= center.getX() + 1
+            && sensors.feetZ() >= center.getZ() && sensors.feetZ() <= center.getZ() + 1;
+    }
+
+    boolean centered(Sensors sensors) {
+        return Math.abs(sensors.x() - (sensors.feetX() + 0.5)) <= 0.25 && Math.abs(sensors.z() - (sensors.feetZ() + 0.5)) <= 0.25;
+    }
+
+    int missing(WorldReader world) {
+        int count = 0;
+        for (BlockPos pos : cells()) if (!filled(world, pos)) count++;
+        return count;
+    }
+
+    boolean ours(WorldReader world, BlockPos pos) {
+        return placed.contains(pos) && world.loaded(pos) && world.state(pos).isOf(Blocks.OBSIDIAN);
+    }
+
+    boolean ownDrop(BlockPos pos) {
+        return known() && pos.getY() > center.getY() && pos.getX() >= center.getX() - 1 && pos.getX() <= center.getX() + 2
+            && pos.getZ() >= center.getZ() - 1 && pos.getZ() <= center.getZ() + 2;
+    }
+
+    boolean dropsNear(WorldReader world) {
+        return known() && !world.client().world.getEntitiesByClass(ItemEntity.class, new Box(center).expand(8),
+            entity -> entity.isAlive() && entity.getStack().isOf(Items.OBSIDIAN) && ownDrop(entity.getBlockPos())).isEmpty();
+    }
+
+    void release(MiningBridge mining) {
+        placed.forEach(mining::forgetTemporaryBlock);
+    }
+
+    void clear() {
+        center = null;
+        built = false;
+        baseline = 0;
+        placed.clear();
+    }
+
+    JsonObject json() {
+        JsonObject state = new JsonObject();
+        if (known()) state.add("center", HunterRegearChest.position(center));
+        state.addProperty("built", built);
+        JsonArray positions = new JsonArray();
+        placed.forEach(pos -> positions.add(HunterRegearChest.position(pos)));
+        state.add("placed", positions);
+        return state;
+    }
+
+    void read(JsonObject state) {
+        clear();
+        if (state == null) return;
+        center = state.has("center") ? HunterRegearChest.position(state.getAsJsonObject("center")) : null;
+        built = state.get("built").getAsBoolean();
+        state.getAsJsonArray("placed").forEach(entry -> placed.add(HunterRegearChest.position(entry.getAsJsonObject())));
+    }
+
+    static boolean filled(WorldReader world, BlockPos pos) {
+        return !world.inBounds(pos) || !world.loaded(pos) || !world.state(pos).isReplaceable();
+    }
+
+    static boolean empty(WorldReader world, BlockPos pos) {
+        return world.inBounds(pos) && world.loaded(pos)
+            && (world.state(pos).isAir() || world.state(pos).isReplaceable() && world.state(pos).getFluidState().isEmpty());
+    }
+
+    static boolean fits(WorldReader world, BlockPos center) {
+        HunterRegearBox probe = new HunterRegearBox();
+        probe.center = center;
+        for (BlockPos pos : probe.cells()) if (!world.inBounds(pos) || !world.loaded(pos)) return false;
+        for (BlockPos pos : probe.floor()) if (!HunterPortalSite.solid(world, pos) && !empty(world, pos)) return false;
+        for (BlockPos pos : probe.interior()) if (!empty(world, pos)) return false;
+        return !lavaNear(world, center, 0, 3);
+    }
+
+    static boolean lavaNear(WorldReader world, BlockPos origin, int from, int to) {
+        for (int dx = -LAVA_RADIUS; dx <= LAVA_RADIUS; dx++) {
+            for (int dz = -LAVA_RADIUS; dz <= LAVA_RADIUS; dz++) {
+                for (int dy = from; dy <= to; dy++) {
+                    BlockPos pos = origin.add(dx, dy, dz);
+                    if (world.inBounds(pos) && world.loaded(pos) && world.state(pos).getFluidState().isIn(FluidTags.LAVA)) return true;
+                }
+            }
+        }
+        return false;
+    }
+}

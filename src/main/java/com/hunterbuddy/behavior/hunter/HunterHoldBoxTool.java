@@ -8,26 +8,21 @@ import com.hunterbuddy.behavior.core.Success;
 import com.hunterbuddy.behavior.core.TickContext;
 import net.minecraft.util.math.BlockPos;
 
-public final class HunterFindRegearSite extends Action {
+public final class HunterHoldBoxTool extends Action {
     private final HunterRoute route;
+    private final BlockPos pos;
 
-    public HunterFindRegearSite(HunterRoute route) {
-        super("find-regear-site");
+    public HunterHoldBoxTool(HunterRoute route, BlockPos pos) {
+        super("hold-box-tool");
         this.route = route;
+        this.pos = pos.toImmutable();
     }
 
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            HunterRegear regear = route.regear;
-            regear.walkTarget = null;
-            BlockPos origin = route.world.feet();
-            for (BlockPos point : BlockPos.iterateOutwards(origin, 16, 16, 16)) {
-                if (point.getSquaredDistance(origin) > 256 || regear.excludedSites.contains(point) || HunterRegearSite.find(route.world, point) == null) continue;
-                regear.walkTarget = point.toImmutable();
-                return Success.INSTANCE;
-            }
-            return fail(FailureCode.UNREACHABLE, "no safe regear site");
+            route.regear.holdTool(pos, HunterBoxTree.PICKAXE_SLOT);
+            return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
     }

@@ -20,9 +20,8 @@ final class HunterRouteReset {
         HunterMemoryStore store = HunterMemoryStore.open(HunterBuddyAddon.LOG::info);
         store.loadPilotState(server)
             .thenCompose(state -> store.savePilotState(server,
-                new HunterPilotState(1, Map.of(), Set.of(), Map.of(), state.reportedSites(), state.skips(), state.crossings())))
+                new HunterPilotState(1, Map.of(), Set.of(), Map.of(), state.reportedSites(), state.skips(), state.crossings(), true)))
             .whenComplete((done, ex) -> {
-                store.close();
                 client.execute(() -> report(ex == null ? "ROUTE_RESET"
                     : "ROUTE_RESET failed: " + Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())));
             });

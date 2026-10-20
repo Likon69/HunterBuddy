@@ -106,6 +106,5 @@ public final class HunterRegionMemory implements AutoCloseable {
             if (!world.server().isEmpty()) memory.server(world.server()).forEach((dim, grid) -> cache.finish(world.server(), dim, grid));
             store.save(memory.snapshot());
         }
-        store.close();
     }
 }

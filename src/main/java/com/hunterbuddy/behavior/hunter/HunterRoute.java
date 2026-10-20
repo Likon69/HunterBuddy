@@ -191,7 +191,7 @@ public final class HunterRoute {
     HunterPilotState pilotState() {
         Map<HunterDimension, HunterBranchState> snapshot = new EnumMap<>(branches);
         if (dimension != null) snapshot.put(dimension, branchState());
-        return new HunterPilotState(1, attempts, deferred, snapshot, runtime.found().reported(), skips.stream().map(HunterSkip::at).toList(), crossings);
+        return new HunterPilotState(1, attempts, deferred, snapshot, runtime.found().reported(), skips.stream().map(HunterSkip::at).toList(), crossings, false);
     }
 
     void restore(HunterPilotState state) {

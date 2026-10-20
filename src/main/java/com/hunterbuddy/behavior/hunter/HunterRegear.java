@@ -2,13 +2,14 @@ package com.hunterbuddy.behavior.hunter;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.hunterbuddy.behavior.core.Sensors;
 import com.hunterbuddy.behavior.core.TickContext;
 import com.hunterbuddy.behavior.mc.InventoryLayout;
 import com.hunterbuddy.behavior.mc.InventoryTransaction;
 import com.hunterbuddy.behavior.mc.TemporaryEquipment;
-import java.util.HashSet;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 import net.minecraft.block.Blocks;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
@@ -17,17 +18,18 @@ import net.minecraft.util.math.BlockPos;
 
 public final class HunterRegear {
     static final int MAX_FAILURES = 3;
-    static final int MAX_SITES = 5;
+    static final int PLATFORM_ATTEMPTS = 2;
+    private static final int BOX_MISSED_TICKS = 100;
+    private static final String BOX_SHORTAGE = "not enough obsidian for the box";
     private static final String JOURNAL = "regear";
     private static final String SHULKER = "regear-shulker";
     final HunterRoute route;
     final HunterRegearNeeds needs;
     final HunterRegearChest service = new HunterRegearChest("service");
     final HunterRegearChest spare = new HunterRegearChest("spare");
-    final Set<BlockPos> excludedSites = new HashSet<>();
+    final HunterRegearBox box = new HunterRegearBox();
     TemporaryEquipment shulker;
     BlockPos shulkerPos;
-    BlockPos walkTarget;
     String impossible;
     String shortage;
     String failure;
@@ -36,6 +38,8 @@ public final class HunterRegear {
     private long now;
     private long retryAt;
     int failures;
+    int platformFailures;
+    private int offFloorTicks;
     boolean started;
     boolean done;
     boolean suppliesTaken;
@@ -48,18 +52,23 @@ public final class HunterRegear {
         needs = new HunterRegearNeeds(route);
     }
 
+    static boolean obsidianPickaxe(ItemStack stack) {
+        return !stack.isEmpty() && stack.isIn(ItemTags.PICKAXES) && stack.isSuitableFor(Blocks.OBSIDIAN.getDefaultState())
+            && stack.getMaxDamage() - stack.getDamage() > 10;
+    }
+
     static boolean breakPickaxe(ItemStack stack) {
         return !stack.isEmpty() && stack.isIn(ItemTags.PICKAXES) && stack.getMaxDamage() - stack.getDamage() > 10
             && !InventoryLayout.silkPickaxe(stack) && stack.isSuitableFor(Blocks.ENDER_CHEST.getDefaultState());
     }
 
     boolean wanted() { return route.regearRequested || needs.triggered(); }
-    boolean incomplete() { return started && !done && service.pos != null; }
-    boolean needed() { return paused() ? standing() : wanted() || cleanupNeeded(); }
+    boolean needed() { return box.known() || (paused() ? standing() : wanted() || cleanupNeeded()); }
     boolean paused() { return now < retryAt; }
-    boolean sitesLeft() { return excludedSites.size() < MAX_SITES; }
-    boolean standing() { return incomplete() && (service.placed || spare.placed) || shulkerStanding(); }
-    boolean finished() { return done || failure != null; }
+    boolean standing() { return started && !done && (service.placed || spare.placed) || shulkerStanding(); }
+    boolean finished() { return (done || failure != null) && !box.known(); }
+    boolean exitDue() { return (done || failure != null) && box.known(); }
+    boolean boxMissed() { return offFloorTicks >= BOX_MISSED_TICKS; }
     boolean done() { return done; }
     boolean spareChestAvailable() { return needs.enderChests() > needs.enderChestFloor(); }
     boolean impossible() { return impossibleReason() != null; }
@@ -72,8 +81,11 @@ public final class HunterRegear {
     boolean serviceChestPlaced() { return service.placed && service.present(route.world); }
     boolean serviceChestOpen() { return service.pos != null && route.outputs.inventory().at(service.pos); }
     boolean shulkerOpen() { return shulker != null && route.outputs.inventory().at(shulker.pos()); }
-    boolean onSafeFloor() { return HunterRegearSite.find(route.world) != null; }
-    boolean cleanupNeeded() { return incomplete() || shulkerStanding(); }
+    boolean cleanupNeeded() { return standing(); }
+    boolean boxKnown() { return box.known(); }
+    boolean boxBuilt() { return box.known() && box.built; }
+    boolean boxShort() { return box.known() && !box.built && route.world.count(Items.OBSIDIAN) < box.missing(route.world); }
+    boolean platformAttemptsLeft() { return platformFailures < PLATFORM_ATTEMPTS; }
     BlockPos site() { return service.pos == null ? shulkerPos : service.pos; }
     boolean inCurrentDimension() { return dimension != null && dimension.equals(route.world.identity().dimensionKey()); }
 
@@ -101,6 +113,7 @@ public final class HunterRegear {
 
     String impossibleReason() {
         if (impossible != null) return impossible;
+        if (boxShort()) return BOX_SHORTAGE;
         if (service.placed || service.present(route.world)) return null;
         if (!spareChestAvailable()) return "no spare ender chest";
         if (!breakPickaxeAvailable()) return "no pickaxe without silk touch";
@@ -118,7 +131,6 @@ public final class HunterRegear {
         if (spareConversionDue()) return "SPARE";
         if (serviceChestBroken()) return "COLLECT";
         if (shulkerStored()) return "BREAK";
-        if (!route.world.client().player.isGliding() && awayFromContainer()) return "WALK_TO_SITE";
         if (shulkerRecovered()) return "STORE";
         if (suppliesTaken()) return "RECOVER";
         if (shulkerOpen()) return "TAKE";
@@ -126,15 +138,8 @@ public final class HunterRegear {
         if (shulkerInInventory()) return "PLACE_SHULKER";
         if (serviceChestOpen()) return "TAKE_SHULKER";
         if (serviceChestPlaced()) return "OPEN_SERVICE";
-        return onSafeFloor() ? "PLACE_SERVICE" : "LAND";
-    }
-
-    boolean awayFromContainer() {
-        return service.pos != null && service.pos.getSquaredDistance(route.world.feet()) > 16;
-    }
-
-    boolean near(BlockPos pos) {
-        return pos.getSquaredDistance(route.world.feet()) <= 9;
+        if (boxBuilt()) return "PLACE_SERVICE";
+        return box.known() ? "BUILD_BOX" : "BOX_SITE";
     }
 
     void begin() {
@@ -143,16 +148,25 @@ public final class HunterRegear {
         done = false;
         failure = null;
         impossible = null;
+        platformFailures = 0;
         started = true;
         route.runtime.log("REGEAR_START needs=" + needs.triggerSummary() + " requested=" + (route.regearRequested ? Objects.toString(requestReason, "unknown") : "none"));
     }
 
-    void tick(long tick) {
+    void tick(long tick, Sensors sensors) {
         now = tick;
+        offFloorTicks = box.known() && !box.built && !box.onFloor(sensors) ? offFloorTicks + 1 : 0;
+    }
+
+    void forgetMissedBox(TickContext ctx) {
+        platformFailures++;
+        box.release(route.outputs.mining());
+        box.clear();
+        offFloorTicks = 0;
+        save(ctx, "box-missed");
     }
 
     void complete(TickContext ctx) {
-        excludedSites.clear();
         done = true;
         failures = 0;
         route.regearRequested = false;
@@ -168,14 +182,21 @@ public final class HunterRegear {
 
     void fail(TickContext ctx, String reason) {
         releaseTool();
-        excludedSites.clear();
-        if (impossible != null || failure != null) return;
+        if (done || impossible != null || failure != null) return;
         failure = reason;
         failures++;
         retryAt = ctx.tick() + route.settings.integer("regear-retry-seconds") * 20L;
         route.runtime.log("REGEAR_FAILED count=" + failures + "/" + MAX_FAILURES + " reason=" + reason);
         if (failures >= MAX_FAILURES) route.end = new HunterRouteEnd(HunterRouteEnd.Kind.NO_RESOURCES, "regear failed: " + reason);
+        if (!standing()) forgetSite();
         save(ctx, "failed");
+    }
+
+    void releaseBox(TickContext ctx) {
+        releaseTool();
+        box.release(route.outputs.mining());
+        box.clear();
+        save(ctx, "box-released");
     }
 
     void request(TickContext ctx, String reason) {
@@ -238,7 +259,7 @@ public final class HunterRegear {
         route.journal.milestone(ctx, "regear " + event);
     }
 
-    void restore(TickContext ctx) {
+    void restore(TickContext ctx, boolean resetRequested) {
         String saved = route.journal.equipment(ctx, JOURNAL);
         if (saved.isEmpty()) return;
         try {
@@ -260,10 +281,17 @@ public final class HunterRegear {
             shulkerPos = state.has("shulkerPos") ? HunterRegearChest.position(state.getAsJsonObject("shulkerPos")) : null;
             service.read(state.getAsJsonObject("service"));
             spare.read(state.getAsJsonObject("spare"));
+            box.read(state.has("box") ? state.getAsJsonObject("box") : null);
             if (state.get("shulkerChosen").getAsBoolean()) {
                 shulker = new TemporaryEquipment(SHULKER, shulkerPos, false, route.world, route.journal);
                 shulker.restore(ctx);
                 shulker.signature();
+            }
+            if (resetRequested) {
+                if (standing()) route.runtime.log("REGEAR_FORGOTTEN left=" + String.join(", ", standingItems()));
+                reset();
+                save(ctx, "reset");
+                return;
             }
             route.runtime.log("REGEAR_STATE_RESTORED started=" + started + " done=" + done + " failures=" + failures
                 + " service=" + (service.pos == null ? "none" : service.pos.toShortString()) + " shulker=" + (shulker != null));
@@ -284,13 +312,32 @@ public final class HunterRegear {
         if (shulker == null) throw new IllegalStateException("no supply shulker chosen");
     }
 
+    private List<String> standingItems() {
+        List<String> items = new ArrayList<>();
+        if (service.placed && service.pos != null) items.add("ender-chest@" + service.pos.toShortString());
+        if (spare.placed && spare.pos != null) items.add("ender-chest@" + spare.pos.toShortString());
+        if (shulkerStanding()) items.add("shulker@" + shulker.pos().toShortString());
+        return items;
+    }
+
+    private void forgetSite() {
+        if (!box.built) {
+            box.release(route.outputs.mining());
+            box.clear();
+        }
+        platformFailures = 0;
+        if (!service.placed) service.pos = null;
+        if (shulker == null) shulkerPos = null;
+    }
+
     private void clearProgress() {
         dimension = null;
         service.clear();
         spare.clear();
         shulker = null;
         shulkerPos = null;
-        walkTarget = null;
+        box.clear();
+        platformFailures = 0;
         shortage = null;
         suppliesTaken = false;
         stored = false;
@@ -323,6 +370,7 @@ public final class HunterRegear {
         if (shulkerPos != null) state.add("shulkerPos", HunterRegearChest.position(shulkerPos));
         state.add("service", service.json());
         state.add("spare", spare.json());
+        state.add("box", box.json());
         return state;
     }
 }

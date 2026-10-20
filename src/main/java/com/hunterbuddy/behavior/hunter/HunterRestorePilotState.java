@@ -38,7 +38,7 @@ public final class HunterRestorePilotState extends Action {
                 state = new HunterPilotState();
             }
             route.restore(state);
-            route.regear.restore(ctx);
+            route.regear.restore(ctx, state.regearReset());
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
