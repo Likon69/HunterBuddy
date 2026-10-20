@@ -18,6 +18,7 @@ public final class FindTakeoffPoints extends Action {
     private final Key<BlockScan> resultKey;
     private final WorldReader world;
     private final Predicate<BlockPos> accepted;
+    private final int headroom;
     private final List<BlockPos> points = new ArrayList<>();
     private BlockPos origin;
     private BlockPos candidate;
@@ -28,13 +29,19 @@ public final class FindTakeoffPoints extends Action {
     private int head;
 
     public FindTakeoffPoints(Key<BlockPos> originKey, Key<BlockScan> resultKey, WorldReader world) {
-        this(originKey, resultKey, world, point -> true);
+        this(originKey, resultKey, world, point -> true, 6);
     }
 
     public FindTakeoffPoints(Key<BlockPos> originKey, Key<BlockScan> resultKey, WorldReader world,
                              Predicate<BlockPos> accepted) {
+        this(originKey, resultKey, world, accepted, 0);
+    }
+
+    private FindTakeoffPoints(Key<BlockPos> originKey, Key<BlockScan> resultKey, WorldReader world,
+                              Predicate<BlockPos> accepted, int headroom) {
         super("find-takeoff-points"); this.originKey = originKey; this.resultKey = resultKey; this.world = world;
         this.accepted = accepted;
+        this.headroom = headroom;
         limit(2_400);
     }
 
@@ -58,9 +65,11 @@ public final class FindTakeoffPoints extends Action {
         }
         for (int work = 0; work < 64; work++) {
             if (candidate != null) {
-                BlockPos pos = candidate.up(++head);
-                if (!world.inBounds(pos) || !world.loaded(pos) || !world.state(pos).isAir()) candidate = null;
-                else if (head == 6) { if (accepted.test(candidate)) points.add(candidate); candidate = null; }
+                if (head < headroom) {
+                    BlockPos pos = candidate.up(++head);
+                    if (!world.inBounds(pos) || !world.loaded(pos) || !world.state(pos).isAir()) candidate = null;
+                }
+                if (candidate != null && head == headroom) { if (accepted.test(candidate)) points.add(candidate); candidate = null; }
                 continue;
             }
             int width = radius / 2 + 1;

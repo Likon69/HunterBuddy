@@ -3,8 +3,13 @@ package com.hunterbuddy.behavior.trees;
 import com.hunterbuddy.behavior.core.FailureCode;
 import com.hunterbuddy.behavior.core.Key;
 import com.hunterbuddy.behavior.core.Node;
+import com.hunterbuddy.behavior.core.NodeResult;
 import com.hunterbuddy.behavior.core.OperationFailure;
+import com.hunterbuddy.behavior.core.Running;
 import com.hunterbuddy.behavior.core.Scope;
+import com.hunterbuddy.behavior.core.Sensors;
+import com.hunterbuddy.behavior.core.Success;
+import com.hunterbuddy.behavior.core.TickContext;
 import com.hunterbuddy.behavior.mc.FlightPlan;
 import com.hunterbuddy.behavior.mc.FlightTerrain;
 import com.hunterbuddy.behavior.nodes.AfterEating;
@@ -31,14 +36,17 @@ import com.hunterbuddy.behavior.resource.LeasePolicy;
 import com.hunterbuddy.behavior.resource.Resource;
 import com.hunterbuddy.util.Rockets;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Set;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
 
 public final class FlightTakeoffTree {
     private static final Key<BlockPos> HERE = new Key<>("flight-launch-origin", BlockPos.class, Scope.OWNER, false);
     private static final Key<BlockScan> POINTS = new Key<>("flight-launch-points", BlockScan.class, Scope.OWNER, false);
     private static final Key<BlockPos> CHOSEN = new Key<>("flight-launch-chosen", BlockPos.class, Scope.OWNER, false);
     private static final Key<Integer> ROCKET = new Key<>("redeploy-rocket", Integer.class, Scope.OWNER, false);
+    private static final Key<Float> YAW = new Key<>("flight-launch-yaw", Float.class, Scope.OWNER, false);
     private FlightTakeoffTree() {}
 
     public static Node build(FlightPlan plan) {
@@ -63,25 +71,69 @@ public final class FlightTakeoffTree {
             new If(new Condition("water escape", sensors -> sensors.inWater() || sensors.submerged()),
                 ExitWaterTree.build(plan.world, plan.baritone, plan.outputs)),
             new If(new Condition("clear dry launch", sensors -> sensors.onGround()
-                && !plan.failedTakeoffs.contains(plan.world.feet()) && FlightTerrain.launch(plan.world.feet(), plan.world)),
-                new RecordFailedTakeoff(plan, TakeoffTree.build(plan.world, plan.outputs))),
+                && !plan.failedTakeoffs.contains(plan.world.feet())
+                && FlightTerrain.launch(new Vec3d(sensors.x(), sensors.y(), sensors.z()), plan.world)),
+                new RecordFailedTakeoff(plan, TakeoffTree.build(plan.world, plan.outputs, YAW, launchCondition(plan)))),
             new If(new Condition("supported launch search", sensors -> sensors.onGround()),
             new Sequence("find-another-launch-point",
                 new SetValue<>(HERE, ctx -> plan.world.feet()),
                 new Timeout(2400, new FindTakeoffPoints(HERE, POINTS, plan.world,
                     pos -> FlightTerrain.launch(pos, plan.world) && !plan.failedTakeoffs.contains(pos))),
-                new InventoryMilestone("choose-dry-launch", ctx -> {
-                    BlockPos chosen = ctx.bb().get(ctx.owner(), POINTS).orElseThrow().blocks().stream()
-                        .filter(pos -> FlightTerrain.launch(pos, plan.world) && !plan.failedTakeoffs.contains(pos))
-                        .min(Comparator.comparingDouble(plan::distance)).orElse(null);
-                    if (chosen == null) ctx.bb().remove(ctx.owner(), CHOSEN);
-                    else ctx.bb().set(ctx.owner(), CHOSEN, chosen);
-                }),
+                chooseLaunch(plan),
                 new Deferred("travel-or-prepare-a-supported-launch", () -> new Selector("loaded-or-prepared-launch",
                     new Sequence("travel-to-loaded-launch", new TravelToFlightLaunch(plan, CHOSEN),
                         new WaitUntil(new Condition("Baritone finished before takeoff", sensors -> !plan.nativeMovement()), 100),
-                        new RecordFailedTakeoff(plan, TakeoffTree.build(plan.world, plan.outputs))),
+                        new RecordFailedTakeoff(plan, TakeoffTree.build(plan.world, plan.outputs, YAW, launchCondition(plan)))),
                     FlightLaunchPreparationTree.build(plan)))))));
+    }
+
+    private static Node chooseLaunch(FlightPlan plan) {
+        return new Timeout(2400, new Node("choose-dry-launch") {
+            private List<BlockPos> candidates;
+            private int index;
+
+            @Override
+            protected void onStart(TickContext ctx) {
+                ctx.bb().remove(ctx.owner(), CHOSEN);
+                candidates = ctx.bb().get(ctx.owner(), POINTS).orElseThrow().blocks().stream()
+                    .filter(pos -> FlightTerrain.launch(pos, plan.world) && !plan.failedTakeoffs.contains(pos))
+                    .sorted(Comparator.comparing((BlockPos pos) -> pos.getY() < ctx.sensors().y())
+                        .thenComparingDouble(pos -> distanceSquared(pos, ctx.sensors())))
+                    .toList();
+                index = 0;
+            }
+
+            @Override
+            protected NodeResult onTick(TickContext ctx) {
+                if (index >= candidates.size()) return Success.INSTANCE;
+                BlockPos point = candidates.get(index++);
+                if (!plan.failedTakeoffs.contains(point)
+                    && FlightTerrain.launchYaw(new Vec3d(point.getX() + 0.5, point.getY(), point.getZ() + 0.5),
+                        plan.world, plan.destination, ctx.sensors().yaw()).isPresent()) {
+                    ctx.bb().set(ctx.owner(), CHOSEN, point);
+                    return Success.INSTANCE;
+                }
+                return new Running("checking launch point " + index + "/" + candidates.size());
+            }
+        });
+    }
+
+    private static Node launchCondition(FlightPlan plan) {
+        return new InventoryMilestone("choose-clear-launch-direction", ctx -> {
+            ctx.bb().remove(ctx.owner(), YAW);
+            if (!ctx.sensors().onGround()) throw new OperationFailure(FailureCode.CONDITION_FALSE, "launch needs ground support");
+            float yaw = FlightTerrain.launchYaw(new Vec3d(ctx.sensors().x(), ctx.sensors().y(), ctx.sensors().z()),
+                plan.world, plan.destination, ctx.sensors().yaw())
+                .orElseThrow(() -> new OperationFailure(FailureCode.CONDITION_FALSE, "no clear dry launch direction"));
+            ctx.bb().set(ctx.owner(), YAW, yaw);
+        });
+    }
+
+    private static double distanceSquared(BlockPos point, Sensors sensors) {
+        double dx = point.getX() + 0.5 - sensors.x();
+        double dy = point.getY() - sensors.y();
+        double dz = point.getZ() + 0.5 - sensors.z();
+        return dx * dx + dy * dy + dz * dz;
     }
 
     private static Node boost(FlightPlan plan) {

@@ -2,11 +2,20 @@ package com.hunterbuddy.behavior.mc;
 
 import com.hunterbuddy.behavior.core.Sensors;
 import com.hunterbuddy.behavior.resource.LookIntent;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Optional;
 import net.minecraft.block.Blocks;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.Heightmap;
 
 public final class FlightTerrain {
+    private static final double BODY_WIDTH = 0.6;
+    private static final double LAUNCH_HALF_WIDTH = BODY_WIDTH / 2 + 0.2;
+    private static final double ENVELOPE_STEP = 0.25;
+
     private FlightTerrain() {}
 
     public static boolean landing(BlockPos point, WorldReader world) {
@@ -24,10 +33,74 @@ public final class FlightTerrain {
     }
 
     public static boolean launch(BlockPos point, WorldReader world) {
-        if (!landing(point, world)) return false;
-        for (int y = 1; y <= 6; y++) {
-            BlockPos head = point.up(y);
-            if (!world.inBounds(head) || !world.loaded(head) || !world.state(head).isAir()) return false;
+        return point != null && launch(new Vec3d(point.getX() + 0.5, point.getY(), point.getZ() + 0.5), world);
+    }
+
+    public static boolean launch(Vec3d feet, WorldReader world) {
+        if (feet == null || !world.available()) return false;
+        BlockPos floor = BlockPos.ofFloored(feet.x, Math.nextDown(feet.y), feet.z);
+        BlockPos point = BlockPos.ofFloored(feet.x, feet.y, feet.z);
+        if (!world.inBounds(floor) || !world.loaded(floor) || !world.inBounds(point) || !world.loaded(point)
+            || world.state(floor).getCollisionShape(world.client().world, floor).isEmpty()
+            || !world.state(floor).getFluidState().isEmpty() || world.state(floor).isOf(Blocks.MAGMA_BLOCK)
+            || !world.state(point).getFluidState().isEmpty()
+            || !clearBox(world, feet.x, feet.y, feet.z, 1.8)) return false;
+        return world.client().world.getDimension().hasCeiling() && feet.y < 128 || openSky(feet, world);
+    }
+
+    public static Optional<Float> launchYaw(Vec3d feet, WorldReader world, BlockPos destination, float lookYaw) {
+        if (!launch(feet, world)) return Optional.empty();
+        float desired = destination == null ? lookYaw
+            : (float) Math.toDegrees(Math.atan2(-(destination.getX() + 0.5 - feet.x), destination.getZ() + 0.5 - feet.z));
+        List<Float> directions = new ArrayList<>(16);
+        for (int i = 0; i < 16; i++) directions.add(i * 22.5f);
+        directions.sort(Comparator.comparingDouble(yaw -> Math.abs(Conditions.wrap(yaw - desired))));
+        for (float yaw : directions) if (launchEnvelope(feet, world, yaw)) return Optional.of(yaw);
+        return Optional.empty();
+    }
+
+    private static boolean openSky(Vec3d feet, WorldReader world) {
+        double halfWidth = BODY_WIDTH / 2;
+        for (int x = (int) Math.floor(feet.x - halfWidth); x < Math.ceil(feet.x + halfWidth); x++) {
+            for (int z = (int) Math.floor(feet.z - halfWidth); z < Math.ceil(feet.z + halfWidth); z++) {
+                if (!world.loaded(new BlockPos(x, (int) Math.floor(feet.y), z))) return false;
+                if (world.client().world.getTopY(Heightmap.Type.MOTION_BLOCKING, x, z) > (int) Math.floor(feet.y + 1.8)) return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean launchEnvelope(Vec3d feet, WorldReader world, float yaw) {
+        double jumpHorizontal = (3 - 1.25) / Math.tan(Math.toRadians(60));
+        double angle = Math.toRadians(yaw);
+        Vec3d jumpTop = new Vec3d(feet.x, feet.y + 1.25, feet.z);
+        Vec3d glideStart = new Vec3d(feet.x - Math.sin(angle) * jumpHorizontal, feet.y + 3,
+            feet.z + Math.cos(angle) * jumpHorizontal);
+        return clearLeg(feet, world, yaw, 0, 1.25, 1.8)
+            && clearLeg(jumpTop, world, yaw, jumpHorizontal, 3 - 1.25, 1.8)
+            && clearLeg(glideStart, world, yaw, 16, 16 * Math.tan(Math.toRadians(20)), 0.6);
+    }
+
+    private static boolean clearLeg(Vec3d start, WorldReader world, float yaw, double horizontal, double rise, double height) {
+        int steps = (int) Math.ceil(Math.hypot(horizontal, rise) / ENVELOPE_STEP);
+        double angle = Math.toRadians(yaw);
+        for (int i = 0; i <= steps; i++) {
+            double fraction = (double) i / steps;
+            if (!clearBox(world, start.x - Math.sin(angle) * horizontal * fraction, start.y + rise * fraction,
+                start.z + Math.cos(angle) * horizontal * fraction, height)) return false;
+        }
+        return true;
+    }
+
+    private static boolean clearBox(WorldReader world, double x, double y, double z, double height) {
+        for (int bx = (int) Math.floor(x - LAUNCH_HALF_WIDTH); bx < Math.ceil(x + LAUNCH_HALF_WIDTH); bx++) {
+            for (int bz = (int) Math.floor(z - LAUNCH_HALF_WIDTH); bz < Math.ceil(z + LAUNCH_HALF_WIDTH); bz++) {
+                for (int by = (int) Math.floor(y); by < Math.ceil(y + height); by++) {
+                    BlockPos pos = new BlockPos(bx, by, bz);
+                    if (!world.inBounds(pos) || !world.loaded(pos) || !world.state(pos).getFluidState().isEmpty()
+                        || !world.state(pos).getCollisionShape(world.client().world, pos).isEmpty()) return false;
+                }
+            }
         }
         return true;
     }

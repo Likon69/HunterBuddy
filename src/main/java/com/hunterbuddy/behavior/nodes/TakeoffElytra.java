@@ -20,12 +20,18 @@ import com.hunterbuddy.util.Rockets;
 
 public final class TakeoffElytra extends RocketAction implements PostTickable {
     private final Key<Integer> slotKey;
+    private final Key<Float> yawKey;
     private final WorldReader world;
     private final Outputs outputs;
     private Stage stage;
 
     public TakeoffElytra(Key<Integer> slotKey, WorldReader world, Outputs outputs) {
+        this(slotKey, null, world, outputs);
+    }
+
+    public TakeoffElytra(Key<Integer> slotKey, Key<Float> yawKey, WorldReader world, Outputs outputs) {
         super("takeoff-elytra"); this.slotKey = slotKey; this.world = world; this.outputs = outputs;
+        this.yawKey = yawKey;
     }
 
     @Override
@@ -46,7 +52,8 @@ public final class TakeoffElytra extends RocketAction implements PostTickable {
             return ctx.progress(new ProgressEvidence(EvidenceKind.MILESTONE, 1, "native takeoff confirmed")) ? Success.INSTANCE : new Running("takeoff confirmation rejected=setback");
         }
         if (outputs.flight().failure() != null) return fail(FailureCode.NOT_CONFIRMED, outputs.flight().failure());
-        outputs.look(ctx.owner(), new LookIntent(ctx.sensors().yaw(), ctx.sensors().gliding() ? -20 : -60));
+        float yaw = yawKey == null ? ctx.sensors().yaw() : ctx.bb().get(ctx.owner(), yawKey).orElse(ctx.sensors().yaw());
+        outputs.look(ctx.owner(), new LookIntent(yaw, ctx.sensors().gliding() ? -20 : -60));
         outputs.flight().pre(ctx);
         outputs.movement(ctx.owner(), new MovementIntent(false, false, false, false, outputs.flight().jumpPressed(), false, false));
         return new Running("native ElytraTakeoff Pre/Post");
