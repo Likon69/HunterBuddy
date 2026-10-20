@@ -3,27 +3,19 @@ package com.hunterbuddy.behavior.hunter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.function.Predicate;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterNavigation {
     private final HunterHighways highways = new HunterHighways();
-
-    public HunterSegment nearest(HunterGrid grid, HunterDimension dimension, int x, int z, double heading, HunterTuning tuning) {
-        return nearest(grid, dimension, x, z, heading, tuning, ChunkEra::trail);
-    }
+    private final HunterTrailChunks chunks = new HunterTrailChunks();
 
     public HunterSegment nearest(HunterGrid grid, HunterDimension dimension, int x, int z, double heading, HunterTuning tuning, ChunkEra era) {
-        return nearest(grid, dimension, x, z, heading, tuning, candidate -> candidate == era);
-    }
-
-    private HunterSegment nearest(HunterGrid grid, HunterDimension dimension, int x, int z, double heading, HunterTuning tuning,
-                                  Predicate<ChunkEra> eras) {
         return grid.segmentIndex.query(x - 16, z - 16, x + 16, z + 16).stream()
-            .filter(segment -> eras.test(segment.era()) && !grid.traversed.contains(segment.id())
+            .filter(segment -> segment.era() == era && !grid.traversed.contains(segment.id())
                 && !highways.follows(dimension, segment, tuning))
             .filter(segment -> Math.abs(Math.IEEEremainder(segment.heading() - heading, Math.PI)) < Math.toRadians(tuning.crossingAngle()))
-            .filter(segment -> segment.centerline().stream().anyMatch(key -> Math.hypot(HunterCell.x(key) - x, HunterCell.z(key) - z) <= 8))
+            .filter(segment -> segment.centerline().stream().anyMatch(key -> Math.hypot(HunterCell.x(key) - x, HunterCell.z(key) - z) <= 8
+                && chunks.era(grid, dimension, HunterCell.x(key), HunterCell.z(key)) == era))
             .min(Comparator.comparingDouble(segment -> segment.centerline().stream()
                 .mapToDouble(key -> Math.hypot(HunterCell.x(key) - x, HunterCell.z(key) - z)).min().orElse(Double.MAX_VALUE))).orElse(null);
     }
@@ -39,9 +31,9 @@ public final class HunterNavigation {
         for (int offset = -radius; offset <= radius; offset++) {
             int cx = (int) Math.round(x - Math.sin(heading) * offset);
             int cz = (int) Math.round(z + Math.cos(heading) * offset);
-            HunterCell cell = grid.cell(cx, cz);
-            boolean observed = cell != null && cell.era() != ChunkEra.UNSEEN;
-            if (cell != null && cell.era() == era
+            ChunkEra current = chunks.era(grid, dimension, cx, cz);
+            boolean observed = current != ChunkEra.UNSEEN;
+            if (current == era
                 && highways.distance(dimension, cx * 16.0 + 8, cz * 16.0 + 8) > tuning.highwayTolerance()) {
                 if (band.isEmpty()) leftEdge = previousObserved;
                 band.add(HunterCell.key(cx, cz));
@@ -81,11 +73,26 @@ public final class HunterNavigation {
         return publicSamples / 17.0 >= tuning.highwayFollowRatio();
     }
 
-    public boolean trailInView(HunterGrid grid, int x, int z, int radius, ChunkEra era) {
+    public ChunkEra era(HunterGrid grid, HunterDimension dimension, int x, int z) { return chunks.era(grid, dimension, x, z); }
+
+    public Long modernTrail(HunterGrid grid, HunterDimension dimension, int x, int z, int radius, HunterTuning tuning) {
+        Long nearest = null;
+        double best = Double.POSITIVE_INFINITY;
+        for (int dx = -radius; dx <= radius; dx++) for (int dz = -radius; dz <= radius; dz++) {
+            double distance = Math.hypot(dx, dz);
+            if (distance > radius || distance >= best) continue;
+            if (chunks.era(grid, dimension, x + dx, z + dz) != ChunkEra.MODERN_STORED
+                || highways.distance(dimension, (x + dx) * 16.0 + 8, (z + dz) * 16.0 + 8) <= tuning.highwayTolerance()) continue;
+            nearest = HunterCell.key(x + dx, z + dz);
+            best = distance;
+        }
+        return nearest;
+    }
+
+    public boolean trailInView(HunterGrid grid, HunterDimension dimension, int x, int z, int radius, ChunkEra era) {
         for (int dx = -radius; dx <= radius; dx++) for (int dz = -radius; dz <= radius; dz++) {
             if (dx * dx + dz * dz > radius * radius) continue;
-            HunterCell cell = grid.cell(x + dx, z + dz);
-            if (cell != null && cell.era() == era) return true;
+            if (chunks.era(grid, dimension, x + dx, z + dz) == era) return true;
         }
         return false;
     }

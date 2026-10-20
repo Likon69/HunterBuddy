@@ -33,10 +33,15 @@ public final class HunterTransitToFrontier extends Action {
             int z = HunterCell.z(route.frontier.target());
             if (!route.runtime.regions().loadAt(x, z)) return new Running("loading frontier region");
             HunterGrid grid = route.runtime.regions().grid();
-            HunterSegment segment = grid.segments.get(route.frontier.segment());
-            if (segment == null) segment = route.navigation.nearest(grid, route.dimension(), x, z, route.frontier.heading(), route.tuning());
-            if (segment != null) route.select(segment, route.frontier.heading());
-            else route.selectBand(route.frontier.target(), route.frontier.heading());
+            if (route.navigation.era(grid, route.dimension(), x, z) == ChunkEra.MODERN_STORED) {
+                route.selectBand(route.frontier.target(), route.frontier.heading());
+            } else {
+                HunterSegment segment = grid.segments.get(route.frontier.segment());
+                if (segment != null && segment.era() != ChunkEra.OLD_112) segment = null;
+                if (segment == null) segment = route.navigation.nearest(grid, route.dimension(), x, z, route.frontier.heading(), route.tuning(), ChunkEra.OLD_112);
+                if (segment != null) route.select(segment, route.frontier.heading());
+                else route.selectBand(route.frontier.target(), route.frontier.heading());
+            }
             route.noOldSince = -1;
             ctx.progress("hunter frontier reached=" + route.frontier.id());
             route.frontier = null;

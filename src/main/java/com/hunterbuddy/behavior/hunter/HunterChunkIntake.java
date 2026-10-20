@@ -24,6 +24,7 @@ public final class HunterChunkIntake implements AutoCloseable {
     private final HunterPerception perception = new HunterPerception();
     private final HunterArrivalTracker arrivals = new HunterArrivalTracker();
     private final HunterChunkSource source;
+    private BiConsumer<HunterDimension, Long> trailReceiver = (dimension, key) -> {};
     private final Deque<Pending> waiting = new ArrayDeque<>();
     private long observed;
     private long dropped;
@@ -41,10 +42,11 @@ public final class HunterChunkIntake implements AutoCloseable {
         this.closed = closed;
         this.bind = bind;
         this.readPortal = readPortal;
-        source = new HunterChunkSource(client, this::receive);
+        source = new HunterChunkSource(client, this::receive, this::receiveTrail);
     }
 
     public HunterChunkSource source() { return source; }
+    public void trailReceiver(BiConsumer<HunterDimension, Long> receiver) { trailReceiver = receiver; }
     public void poll() { source.poll(); }
     public void bootstrap() { source.bootstrap(); }
     public void clear() { source.clear(); }
@@ -61,6 +63,11 @@ public final class HunterChunkIntake implements AutoCloseable {
             Pending pending = waiting.removeFirst();
             merge(pending.observation(), pending.passes());
         }
+    }
+
+    private void receiveTrail(WorldChunk chunk) {
+        if (closed.getAsBoolean() || chunk.getWorld() != client.world || world.dimension() == null) return;
+        trailReceiver.accept(world.dimension(), HunterCell.key(chunk.getPos().x, chunk.getPos().z));
     }
 
     private void receive(WorldChunk chunk, boolean received) {

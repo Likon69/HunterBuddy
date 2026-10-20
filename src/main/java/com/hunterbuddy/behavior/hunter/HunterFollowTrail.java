@@ -20,6 +20,10 @@ public final class HunterFollowTrail extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
+            if (route.modernTrail != null) {
+                route.aimModern(ctx);
+                return new Running("following received trail chunks on the weighted modern heading");
+            }
             HunterGrid grid = route.runtime.regions().grid();
             HunterBand center = route.navigation.center(grid, route.dimension(), route.x(), route.z(), route.heading, route.vd(), route.tuning(), route.era());
             if (center != null) {
@@ -27,15 +31,10 @@ public final class HunterFollowTrail extends Action {
                     + (HunterCell.z(center.center()) - HunterCell.z(route.lastKnown)) * Math.sin(route.heading);
                 if (forward >= -1) route.lastKnown = center.center();
             }
-            long origin = center != null && !center.twoEdges() ? HunterCell.key(route.x(), route.z()) : route.lastKnown;
-            long projected = route.navigation.ahead(origin, route.heading, route.vd());
+            long projected = route.navigation.ahead(route.lastKnown, route.heading, route.vd());
             HunterBand next = route.navigation.center(grid, route.dimension(), HunterCell.x(projected), HunterCell.z(projected), route.heading,
                 route.vd(), route.tuning(), route.era());
             if (next != null) {
-                if (!next.twoEdges() || center != null && !center.twoEdges()) {
-                    route.aim(projected, ctx);
-                    return new Running("following borderless band on unchanged heading");
-                }
                 route.aim(next.center(), ctx);
                 route.traceBand(next.center());
                 HunterSegment continuation = route.navigation.nearest(grid, route.dimension(), HunterCell.x(next.center()), HunterCell.z(next.center()), route.heading, route.tuning(), route.era());

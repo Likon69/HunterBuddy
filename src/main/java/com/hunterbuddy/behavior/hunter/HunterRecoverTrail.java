@@ -24,7 +24,7 @@ public final class HunterRecoverTrail extends Action {
             if (route.legRefused) return Success.INSTANCE;
             if (route.distance(route.recoverTo) > 2) return new Running("returning to last known old band");
             HunterGrid grid = route.runtime.regions().grid();
-            if (grid == null || !route.navigation.trailInView(grid, route.x(), route.z(), route.vd(), route.era())) route.recoveryPointEmpty = true;
+            if (grid == null || !route.navigation.trailInView(grid, route.dimension(), route.x(), route.z(), route.vd(), route.era())) route.recoveryPointEmpty = true;
             else {
                 route.noOldSince = -1;
                 route.gap = 0;

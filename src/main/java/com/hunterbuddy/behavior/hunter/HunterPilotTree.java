@@ -36,6 +36,11 @@ public final class HunterPilotTree {
             new Guard(new Condition("missed-box-cleanup-first", sensors -> route.regear.boxMissed()),
                 HunterRouteTree.fallback("BOX_MISSED", HunterBoxTree.forget(route), new HunterNoteRegearFailure(route, "note-box-cleanup-failure", "BOX_MISSED")))
                 .stayWhile(new Condition("until-missed-box-forgotten", sensors -> true)),
+            guard("palette-new-chunks-disabled", route::paletteChunksDisabled, HunterRouteTree.fallback("REFUSE_XAERO", new Sequence("refuse-xaero-and-stop",
+                new Selector("finish-xaero-refusal-report",
+                    HunterRouteTree.fallback("REFUSE_XAERO_REPORT", new HunterRefusePilot(route, "XaeroPlus Palette New Chunks must be enabled and saved to disk"),
+                        new HunterNoteRouteFailure(route, "REFUSE_XAERO_REPORT")), new Succeed()),
+                StopBot.withReason(ExitReason.STOPPED, ctx -> route.result)), new HunterNoteRouteFailure(route, "REFUSE_XAERO"))),
             guard("nether-roof-unsupported", route::netherRoofUnsupported, HunterRouteTree.fallback("REFUSE_PILOT", new Sequence("refuse-pilot-and-stop",
                 new Selector("finish-refusal-report",
                     HunterRouteTree.fallback("REFUSE", new HunterRefusePilot(route, "Nether under-roof autopilot requires the native Baritone elytra process"), new HunterNoteRouteFailure(route, "REFUSE")), new Succeed()),
