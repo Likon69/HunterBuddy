@@ -36,6 +36,7 @@ public final class FlightPlan {
     public BlockPos landing;
     public String worldKey;
     public double altitude;
+    public int minimumCruiseY = 96;
     public double bestDistance = Double.POSITIVE_INFINITY;
     public long improvedAt;
     public boolean cruiseThrough;
@@ -67,7 +68,7 @@ public final class FlightPlan {
         failedTakeoffs.clear();
         bestDistance = Double.POSITIVE_INFINITY;
         improvedAt = ctx.tick();
-        altitude = Math.max(world.feet().getY() + 24, 96);
+        altitude = Math.max(world.feet().getY() + 24, minimumCruiseY);
         if (world.client().world.getDimension().hasCeiling() && world.feet().getY() < 128) {
             altitude = Math.min(112, world.feet().getY() + 16);
         }

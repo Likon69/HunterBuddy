@@ -30,6 +30,7 @@ public final class HunterTrailFlightTree {
                     route.world::feet, false, route.world, route.baritone, route.outputs);
                 plan.equipmentJournal = route.journal;
                 plan.oneWay = true;
+                if (route.dimension() == HunterDimension.OVERWORLD) plan.minimumCruiseY = route.settings.integer("overworld-cruise-y");
                 route.flightPlan = plan;
                 plan.cruiseThrough = true;
                 plan.cruiseRounds = Integer.MAX_VALUE;

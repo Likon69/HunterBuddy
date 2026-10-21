@@ -75,6 +75,20 @@ public final class HunterNavigation {
 
     public ChunkEra era(HunterGrid grid, HunterDimension dimension, int x, int z) { return chunks.era(grid, dimension, x, z); }
 
+    public boolean knownLine(HunterGrid grid, HunterDimension dimension, double fromX, double fromZ, long to) {
+        double dx = HunterCell.x(to) + .5 - fromX;
+        double dz = HunterCell.z(to) + .5 - fromZ;
+        int x = (int) Math.floor(fromX);
+        int z = (int) Math.floor(fromZ);
+        int samples = Math.max(1, (int) Math.ceil(Math.hypot(dx, dz) * 2));
+        for (int i = 1; i <= samples; i++) {
+            int cx = (int) Math.floor(fromX + dx * i / samples);
+            int cz = (int) Math.floor(fromZ + dz * i / samples);
+            if ((cx != x || cz != z) && era(grid, dimension, cx, cz) == ChunkEra.UNSEEN) return false;
+        }
+        return true;
+    }
+
     public Long modernTrail(HunterGrid grid, HunterDimension dimension, int x, int z, int radius, HunterTuning tuning) {
         Long nearest = null;
         double best = Double.POSITIVE_INFINITY;

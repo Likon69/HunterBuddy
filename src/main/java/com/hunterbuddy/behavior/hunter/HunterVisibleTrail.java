@@ -27,12 +27,11 @@ public final class HunterVisibleTrail {
     private final double heading;
     private final Long anchor;
     private final Long target;
-    private final boolean zone;
     private final List<HunterTrailBranch> branches;
     private final HunterTrailBranch chosen;
 
     public HunterVisibleTrail(HunterGrid grid, HunterDimension dimension, HunterNavigation navigation,
-                              double playerX, double playerZ, double heading, int radius, HunterTuning tuning, int follow) {
+                              double playerX, double playerZ, double heading, int radius, HunterTuning tuning, int follow, int memory) {
         this.grid = grid;
         this.dimension = dimension;
         this.navigation = navigation;
@@ -45,30 +44,26 @@ public final class HunterVisibleTrail {
         this.tuning = tuning;
         anchor = findAnchor();
         if (anchor == null) {
-            target = null;
-            zone = false;
+            target = findMemoryTarget(memory);
             branches = List.of();
             chosen = null;
             return;
         }
-        Map<Long, Integer> ahead = walk(true);
-        double dx = HunterCell.x(anchor) + .5 - this.playerX;
-        double dz = HunterCell.z(anchor) + .5 - this.playerZ;
-        if (dx * Math.cos(heading) + dz * Math.sin(heading) < -1e-9) ahead.remove(anchor);
+        Map<Long, Integer> ahead = walk();
+        if (!forward(anchor)) ahead.remove(anchor);
         branches = findBranches(ahead);
         chosen = branches.stream().min(Comparator.comparingDouble(branch ->
             Math.abs(Math.IEEEremainder(branch.heading() - heading, 2 * Math.PI)))).orElse(null);
-        Long reference = chosen == null ? ahead.keySet().stream().filter(key -> !visited(key))
-            .max(Comparator.comparingInt(key -> ahead.get(key))).orElse(null) : chosen.cell();
+        Long reference = chosen != null ? Long.valueOf(chosen.cell()) : ahead.keySet().stream().filter(key -> !visited(key))
+            .max(Comparator.comparingInt(key -> ahead.get(key))).orElse(null);
         if (chosen == null && reference != null && distance(reference) < 2) reference = null;
-        target = reference == null ? null : findTarget(reference, ahead, follow);
-        zone = surrounds(walk(false).keySet());
+        if (reference == null) target = findMemoryTarget(memory);
+        else target = findTarget(reference, ahead, follow);
     }
 
     public Long anchor() { return anchor; }
     public Long target() { return target; }
-    public boolean zone() { return zone; }
-    public boolean lost() { return anchor == null || target == null; }
+    public boolean lost() { return target == null; }
     public List<HunterTrailBranch> otherBranches() { return branches.stream().filter(branch -> !branch.equals(chosen)).toList(); }
 
     private Long findAnchor() {
@@ -87,7 +82,24 @@ public final class HunterVisibleTrail {
         return nearest;
     }
 
-    private Map<Long, Integer> walk(boolean forward) {
+    private Long findMemoryTarget(int memory) {
+        List<Long> candidates = new ArrayList<>();
+        for (int dx = -memory; dx <= memory; dx++) for (int dz = -memory; dz <= memory; dz++) {
+            long cell = HunterCell.key(x + dx, z + dz);
+            double distance = distance(cell);
+            if (distance >= 2 && distance <= memory && forward(cell) && !visited(cell) && trail(cell)) candidates.add(cell);
+        }
+        return candidates.stream().sorted(Comparator.comparingDouble(this::distance))
+            .filter(cell -> navigation.knownLine(grid, dimension, playerX, playerZ, cell)).findFirst().orElse(null);
+    }
+
+    private boolean forward(long cell) {
+        double dx = HunterCell.x(cell) + .5 - playerX;
+        double dz = HunterCell.z(cell) + .5 - playerZ;
+        return dx * Math.cos(heading) + dz * Math.sin(heading) >= -1e-9;
+    }
+
+    private Map<Long, Integer> walk() {
         Map<Long, Integer> depths = new LinkedHashMap<>();
         ArrayDeque<Long> pending = new ArrayDeque<>();
         depths.put(anchor, 0);
@@ -96,11 +108,9 @@ public final class HunterVisibleTrail {
             long cell = pending.removeFirst();
             for (long neighbor : neighbors(cell)) {
                 if (depths.containsKey(neighbor) || !inView(neighbor) || !trail(neighbor)) continue;
-                double dx = HunterCell.x(neighbor) + .5 - playerX;
-                double dz = HunterCell.z(neighbor) + .5 - playerZ;
-                if (forward && dx * Math.cos(heading) + dz * Math.sin(heading) < -1e-9) continue;
+                if (!forward(neighbor)) continue;
                 depths.put(neighbor, depths.get(cell) + 1);
-                if (forward) parents.put(neighbor, cell);
+                parents.put(neighbor, cell);
                 pending.addLast(neighbor);
             }
         }
@@ -112,7 +122,7 @@ public final class HunterVisibleTrail {
         for (long cell : depths.keySet()) if (border(cell) && !visited(cell)) edge.add(cell);
         List<HunterTrailBranch> result = new ArrayList<>();
         for (Set<Long> group : groups(edge)) {
-            long cell = group.stream().max(Comparator.comparingInt(key -> depths.get(key))).orElseThrow();
+            long cell = middle(group);
             result.add(new HunterTrailBranch(cell, direction(cell)));
         }
         return List.copyOf(result);
@@ -141,17 +151,6 @@ public final class HunterVisibleTrail {
             if ((cx != x || cz != z) && !trail(HunterCell.key(cx, cz))) return false;
         }
         return true;
-    }
-
-    private boolean surrounds(Set<Long> connected) {
-        int sectors = 0;
-        for (long cell : connected) {
-            if (!border(cell)) continue;
-            double angle = direction(cell);
-            int sector = (int) Math.floor((angle + 2 * Math.PI) / (Math.PI / 4)) & 7;
-            sectors |= 1 << sector;
-        }
-        return sectors == 255;
     }
 
     private boolean border(long cell) {
