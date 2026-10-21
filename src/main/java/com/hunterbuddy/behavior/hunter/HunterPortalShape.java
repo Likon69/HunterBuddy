@@ -33,6 +33,14 @@ public record HunterPortalShape(BlockPos base, Direction along, int width, int h
         return new HunterPortalShape(base, along, width, height, corners);
     }
 
+    public static HunterPortalShape nearby(WorldReader world, BlockPos point) {
+        HunterPortalShape portal = read(world, point);
+        for (int x = -3; portal == null && x <= 3; x++) for (int y = -2; portal == null && y <= 2; y++) for (int z = -3; portal == null && z <= 3; z++) {
+            portal = read(world, point.add(x, y, z));
+        }
+        return portal;
+    }
+
     public static boolean portal(WorldReader world, BlockPos pos) { return world.inBounds(pos) && world.loaded(pos) && world.state(pos).isOf(Blocks.NETHER_PORTAL); }
     static boolean obsidian(WorldReader world, BlockPos pos) { return world.inBounds(pos) && world.loaded(pos) && world.state(pos).isOf(Blocks.OBSIDIAN); }
 }

@@ -18,6 +18,9 @@ public final class HunterSwitchRouteDimension extends Action {
             HunterDimension current = HunterDimension.from(check.route.world.identity().dimensionKey());
             if (current != check.targetDimension) return fail(FailureCode.NOT_CONFIRMED, "crossing destination dimension changed before route switch");
             if (current != check.route.dimension()) check.route.switchDimension(current);
+            check.route.clearBranch();
+            check.route.acquired = false;
+            check.route.arrival = true;
             check.route.runtime.log("SKIP_CROSSED from=" + check.originDimension + " to=" + current + " node=" + check.node
                 + " result=" + (check.result == HunterCheckRecord.Result.LINKED_EXISTING_PORTAL ? "LINKED" : "CREATED"));
             ctx.progress("hunter skip crossed=" + check.node);

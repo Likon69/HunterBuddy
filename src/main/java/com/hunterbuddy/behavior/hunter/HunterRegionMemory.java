@@ -70,19 +70,6 @@ public final class HunterRegionMemory implements AutoCloseable {
 
     public HunterGrid grid(HunterDimension dim) { return memory == null ? null : memory.server(world.server()).get(dim); }
 
-    public boolean checkAreaReady(HunterCheckPoint point) {
-        boolean ready = true;
-        for (HunterDimension dim : HunterDimension.values()) {
-            double scale = dim == HunterDimension.OVERWORLD ? 8 : 1;
-            int radius = dim == HunterDimension.OVERWORLD ? 128 : 32;
-            for (int dx : new int[] {-radius, radius}) for (int dz : new int[] {-radius, radius}) {
-                ready &= cache.ready(world.server(), dim, grid(dim), (int) Math.floor((point.x() * scale + dx) / 16),
-                    (int) Math.floor((point.z() * scale + dz) / 16));
-            }
-        }
-        return ready;
-    }
-
     public boolean regionReady(HunterDimension dim, double x, double z) {
         return cache.ready(world.server(), dim, grid(dim), (int) Math.floor(x / 16), (int) Math.floor(z / 16));
     }

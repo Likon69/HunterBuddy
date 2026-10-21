@@ -75,11 +75,6 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
         if (runtime != null) runtime.log("PILOT_TREE_STOP reason=" + report.reason() + " detail=" + report.detail());
         try {
             if (route != null) route.regear.releaseTool();
-            if (route != null && route.check != null) {
-                route.check.releaseTool();
-                route.check.placed.forEach(outputs.mining()::forgetTemporaryBlock);
-                route.check.saveInterrupted(report.reason());
-            }
             if (route != null && route.skip != null) {
                 route.skip.releaseTool();
                 route.skip.placed.forEach(outputs.mining()::forgetTemporaryBlock);

@@ -22,30 +22,23 @@ public final class HunterWaypoints {
     private final Consumer<String> log;
     private final java.util.Set<HunterDimension> initialized = java.util.EnumSet.noneOf(HunterDimension.class);
     private String lastError = "";
-    private final Map<String, HunterCheckPoint> marks = new HashMap<>();
     private final Map<String, HunterNodeWaypoints.Pin> pins = new HashMap<>();
     private final HunterNodeWaypoints nodePins = new HunterNodeWaypoints();
 
     public HunterWaypoints(Consumer<String> log) { this.log = log; }
-
-    public void hit(String id, HunterCheckPoint point) { marks.put("PORTAL_HIT " + id, point); }
-
-    public void seen(String id, HunterCheckPoint point) { marks.put("PORTAL_SEEN " + id, point); }
 
     public void pin(String name, HunterDimension dimension, int x, int z) {
         pins.put(name, new HunterNodeWaypoints.Pin(dimension, name, x, z, "FS"));
     }
 
     public void sync(HunterDimension dimension, HunterGrid grid) {
-        if (initialized.contains(dimension) && grid.waypointChanges.isEmpty() && grid.waypointRemoved.isEmpty() && pins.isEmpty()
-            && (dimension != HunterDimension.OVERWORLD || marks.isEmpty())) return;
+        if (initialized.contains(dimension) && grid.waypointChanges.isEmpty() && grid.waypointRemoved.isEmpty() && pins.isEmpty()) return;
         try {
             MinimapSession session = (MinimapSession) BuiltInHudModules.MINIMAP.getCurrentSession();
             Map<HunterDimension, Book> books = new EnumMap<>(HunterDimension.class);
             Book current = book(books, dimension);
             if (current == null || session == null) return;
             current.dropObsolete();
-            if (dimension == HunterDimension.OVERWORLD) marks.forEach(current::mark);
             for (String id : grid.waypointRemoved) {
                 current.remove(id);
                 current.remove("ARRIVAL " + id);
@@ -62,7 +55,6 @@ public final class HunterWaypoints {
             }
             pins.values().removeIf(pin -> put(books, pin));
             for (Book book : books.values()) if (book != null && book.changed) session.getWorldManagerIO().saveWorld(book.world);
-            if (dimension == HunterDimension.OVERWORLD) marks.clear();
             grid.waypointChanges.clear();
             grid.waypointChanges.addAll(unplaced);
             grid.waypointRemoved.clear();
@@ -115,17 +107,6 @@ public final class HunterWaypoints {
             obsolete.forEach(set::remove);
             changed |= !obsolete.isEmpty();
             obsolete.clear();
-        }
-
-        private void mark(String id, HunterCheckPoint point) {
-            if (managed.containsKey(id)) return;
-            var block = point.block();
-            Waypoint waypoint = new Waypoint(block.getX(), block.getY(), block.getZ(), PREFIX + id,
-                id.startsWith("PORTAL_HIT ") ? "PH" : "PS", WaypointColor.BLUE, WaypointPurpose.NORMAL, false);
-            waypoint.setYIncluded(true);
-            set.add(waypoint);
-            managed.put(id, waypoint);
-            changed = true;
         }
 
         private void put(HunterNodeWaypoints.Pin pin) {

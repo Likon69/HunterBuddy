@@ -7,6 +7,7 @@ import com.hunterbuddy.behavior.core.OperationFailure;
 import com.hunterbuddy.behavior.core.Running;
 import com.hunterbuddy.behavior.core.Success;
 import com.hunterbuddy.behavior.core.TickContext;
+import java.util.Comparator;
 
 public final class HunterAcquireTrail extends Action {
     private final HunterRoute route;
@@ -27,16 +28,19 @@ public final class HunterAcquireTrail extends Action {
             HunterGrid grid = route.runtime.regions().grid();
             if (grid == null || !route.memoryLoaded()) return waiting(ctx, "waiting for regional memory and perception");
             double heading = route.acquisitionHeading();
-            HunterSegment segment = route.navigation.nearest(grid, route.dimension(), route.x(), route.z(), heading, route.tuning(), ChunkEra.OLD_112);
+            HunterSegment segment = route.navigation.nearest(grid, route.dimension(), route.x(), route.z(), heading, route.tuning(), ChunkEra.OLD_112, route.arrival);
             if (segment != null) {
+                if (route.arrival) heading = direction(segment.centerline().stream()
+                    .max(Comparator.comparingDouble(cell -> distance(cell, ctx))).orElseThrow(), ctx);
                 route.select(segment, heading);
                 route.aim(route.lastKnown, ctx);
                 route.markAcquired();
                 route.waiting(null, ctx.tick());
                 return Success.INSTANCE;
             }
-            HunterBand band = band(grid, heading);
+            HunterBand band = route.arrival ? arrivalBand(grid) : band(grid, heading);
             if (band != null) {
+                if (route.arrival) heading = direction(band.center(), ctx);
                 route.selectBand(band.center(), heading);
                 route.aim(band.center(), ctx);
                 route.markAcquired();
@@ -46,13 +50,21 @@ public final class HunterAcquireTrail extends Action {
             Long modern = route.navigation.modernTrail(grid, route.dimension(), route.x(), route.z(),
                 route.world.client().options.getClampedViewDistance(), route.tuning());
             if (modern != null) {
-                route.selectBand(modern, heading);
+                route.selectBand(modern, route.arrival ? 0 : heading);
                 route.observeVisibleTrail(ctx);
+                if (route.modernTrail != null) route.heading = route.modernTrail.steadyHeading();
                 HunterVisibleTrail view = route.modernTrail == null ? null : route.modernTrail.view();
                 Long target = view == null ? null : view.target();
                 route.aim(target == null ? modern : target, ctx);
                 route.markAcquired();
                 route.waiting(null, ctx.tick());
+                return Success.INSTANCE;
+            }
+            HunterCrossing crossing = route.openCrossing();
+            if (crossing != null) {
+                route.markAcquired();
+                route.waiting(null, ctx.tick());
+                route.runtime.log("CROSSING_EMPTY crossing=" + crossing.id());
                 return Success.INSTANCE;
             }
             if (!route.frontierReady()) return waiting(ctx, "waiting for saved private frontier");
@@ -83,6 +95,23 @@ public final class HunterAcquireTrail extends Action {
                 route.tuning(), ChunkEra.OLD_112) == null) return null;
         }
         return center;
+    }
+
+    private HunterBand arrivalBand(HunterGrid grid) {
+        HunterBand nearest = null;
+        for (int step = 0; step < 16; step++) {
+            HunterBand candidate = band(grid, step * Math.PI / 8);
+            if (candidate != null && (nearest == null || route.distance(candidate.center()) < route.distance(nearest.center()))) nearest = candidate;
+        }
+        return nearest;
+    }
+
+    private double direction(long cell, TickContext ctx) {
+        return Math.atan2(HunterCell.z(cell) * 16.0 + 8 - ctx.sensors().z(), HunterCell.x(cell) * 16.0 + 8 - ctx.sensors().x());
+    }
+
+    private double distance(long cell, TickContext ctx) {
+        return Math.hypot(HunterCell.x(cell) * 16.0 + 8 - ctx.sensors().x(), HunterCell.z(cell) * 16.0 + 8 - ctx.sensors().z());
     }
 
     private NodeResult waiting(TickContext ctx, String reason) {

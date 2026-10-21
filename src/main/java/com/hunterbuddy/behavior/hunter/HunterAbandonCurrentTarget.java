@@ -21,7 +21,7 @@ public final class HunterAbandonCurrentTarget extends Action {
             if (route.frontier != null) {
                 route.deferred.add(route.frontier.id());
                 route.clearBranch();
-            } else route.endBranch("flight failed: " + route.flightFailure, false, ctx);
+            } else route.endBranch("flight failed: " + route.flightFailure, false, false, ctx);
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }

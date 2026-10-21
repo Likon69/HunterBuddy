@@ -1,6 +1,7 @@
 package com.hunterbuddy.behavior.hunter;
 
 import com.hunterbuddy.HunterBuddyAddon;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -20,7 +21,8 @@ final class HunterRouteReset {
         HunterMemoryStore store = HunterMemoryStore.open(HunterBuddyAddon.LOG::info);
         store.loadPilotState(server)
             .thenCompose(state -> store.savePilotState(server,
-                new HunterPilotState(1, Map.of(), Set.of(), Map.of(), state.reportedSites(), state.skips(), state.crossings(), true)))
+                new HunterPilotState(1, Map.of(), Set.of(), Map.of(), state.reportedSites(), state.skips().stream()
+                    .filter(skip -> skip.status() == HunterNode.Skip.EXPLORED || skip.status() == HunterNode.Skip.FAILED).toList(), List.of(), true, "")))
             .thenCompose(done -> store.clearVisited(server))
             .whenComplete((regions, ex) -> {
                 client.execute(() -> report(ex == null ? "ROUTE_RESET visited cleared regions=" + regions

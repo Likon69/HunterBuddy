@@ -17,7 +17,8 @@ public final class HunterPushCrossing extends Action {
         try {
             if (check.route.crossings.stream().noneMatch(crossing -> crossing.id().equals(check.id))) {
                 check.route.crossings.add(new HunterCrossing(check.id, check.originDimension, check.targetDimension,
-                    HunterCheckPoint.at(check.sourcePortal.base()), check.destination));
+                    HunterCheckPoint.at(check.sourcePortal.base()), check.destination, check.skipNode.id,
+                    check.placed.stream().map(HunterCheckPoint::at).toList(), 0));
             }
             check.flags.add("SOURCE_FRAME_REMAINS");
             return Success.INSTANCE;

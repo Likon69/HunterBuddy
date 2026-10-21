@@ -22,7 +22,6 @@ public final class HunterSettings {
     private Setting<Boolean> waypoints;
     private Setting<Boolean> announcements;
     private Setting<Boolean> autopilot;
-    private Setting<Boolean> portalCheck;
     private Setting<HunterEndAction> endAction;
     private Setting<String> squareSides;
     private Setting<String> passageSides;
@@ -36,8 +35,6 @@ public final class HunterSettings {
         autopilot = group.add(new BoolSetting.Builder().name("hunter-autopilot")
             .description("Follow old trails with the behavior flight stack. Changing mode restarts HunterBot and releases its previous controls.")
             .defaultValue(false).onChanged(value -> modeChanged.run()).build());
-        portalCheck = group.add(new BoolSetting.Builder().name("hunter-portal-check")
-            .description("Perform selected Nether to Overworld portal checks while autopilot is active.").defaultValue(false).build());
         group.add(new ButtonSetting("hunter-reset-route", "Forget the current and recent trail routes, saved regear and visited trace in every saved region of this server while HunterBot is stopped.",
             "Reset route", () -> actionRunner.accept(HunterRouteReset::request)));
         endAction = group.add(new EnumSetting.Builder<HunterEndAction>().name("hunter-end-action")
@@ -56,12 +53,7 @@ public final class HunterSettings {
         integer(group, "portal-stage-seconds", 120, 10, 600, "M: timeout for each portal check stage.");
         integer(group, "portal-cleanup-seconds", 300, 30, 1200, "M: timeout for frame mining and collection.");
         integer(group, "portal-obsidian-reserve", 25, 25, 256, "M: obsidian retained beyond the fourteen-block portal budget; the frame uses ten blocks and the core requires at least 25 in reserve.");
-        decimal(group, "portal-trail-blocks", 2000, 32, 100000, "M: followed trail blocks per additional check after the initial check.");
-        decimal(group, "portal-cost-alpha", .2, .01, 1, "M: exponential smoothing factor for completed check duration.");
-        decimal(group, "portal-cost-reference-seconds", 120, 1, 3600, "M: measured check duration in seconds that costs exactly check-cost.");
-        integer(group, "portal-candidate-range", 256, 32, 2048, "M: maximum Nether distance to a portal check candidate.");
         integer(group, "portal-scan-budget", 4096, 256, 16384, "M: world blocks inspected per portal search tick.");
-        integer(group, "portal-survey-seconds", 10, 1, 60, "M: maximum wait for chunks around the arrival portal before the old portal survey ends.");
         integer(group, "fallback-reads", 2, 1, 16, "M: seen portals read per tick for the fallback platform signature.");
         integer(group, "fallback-retry-seconds", 30, 1, 600, "M: seconds a seen portal waits for its neighbouring chunks and classification before the fallback read is dropped.");
         integer(group, "fallback-pending", 64, 8, 1024, "Maximum seen portals waiting for the fallback platform read.");
@@ -199,8 +191,6 @@ public final class HunterSettings {
         return autopilot != null && autopilot.get();
     }
 
-    public boolean portalCheck() { return autopilot() && portalCheck != null && portalCheck.get(); }
-
     public HunterEndAction endAction() { return endAction.get(); }
 
     public void actionRunner(Consumer<Runnable> runner) { actionRunner = runner; }
@@ -215,7 +205,7 @@ public final class HunterSettings {
             decimal("max-residual"), integer("min-width-samples"), integer("min-gap"), decimal("gap-multiplier"),
             decimal("isolation"), integer("hub-segments"), decimal("crossing-angle"), integer("remote-blocks"),
             decimal("thin-width"), decimal("continuity"), decimal("high-probability"), decimal("medium-probability"),
-            decimal("low-probability"), decimal("gain"), decimal("check-cost"), decimal("portal-cost-reference-seconds"), decimal("move-cost"),
+            decimal("low-probability"), decimal("gain"), decimal("check-cost"), decimal("move-cost"),
             decimal("public-multiplier"), decimal("min-check-score"), integer("fresh-weight"), integer("square-weight"),
             integer("end-weight"), integer("geometry-weight"), integer("portal-weight"),
             integer("fresh-max-age-seconds") * 1000L, integer("hub-radius"), decimal("width-axis-angle"),

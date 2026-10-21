@@ -17,7 +17,7 @@ public final class HunterRegearNeeds {
     }
 
     List<HunterSupplyNeed> all(boolean withEnderChests) {
-        boolean check = route.crossingRefused ? HunterPortalMaterials.toolsRefusal(route) == null : route.settings.portalCheck();
+        boolean check = route.settings.autopilot();
         List<HunterSupplyNeed> needs = new ArrayList<>();
         int rockets = route.settings.integer("regear-rockets");
         needs.add(need(HunterSupplyKind.ROCKETS, rockets, Integer.MAX_VALUE));

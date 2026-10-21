@@ -19,6 +19,7 @@ public final class HunterAbortCheck extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             check.route.passage.clear();
+            if (check.returning() && !check.returned) check.result = HunterCheckRecord.Result.FAILED_RETURN;
             if (check.toolHeld) { check.route.outputs.mining().releaseTool(); check.toolHeld = false; }
             if (!check.placed.isEmpty() && !check.flags.contains("FRAME_RECOVERED")) check.flags.add("SOURCE_FRAME_REMAINS");
             check.route.runtime.log("PORTAL_ABORT_PERSIST check=" + check.id + " reason=" + check.detail + " flags=" + check.flags);

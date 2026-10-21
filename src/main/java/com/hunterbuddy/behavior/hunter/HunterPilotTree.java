@@ -9,7 +9,6 @@ import com.hunterbuddy.behavior.nodes.Guard;
 import com.hunterbuddy.behavior.nodes.Parallel;
 import com.hunterbuddy.behavior.nodes.ParallelPolicy;
 import com.hunterbuddy.behavior.nodes.ReactiveSelector;
-import com.hunterbuddy.behavior.nodes.RecordFailure;
 import com.hunterbuddy.behavior.nodes.RestartPolicy;
 import com.hunterbuddy.behavior.nodes.Selector;
 import com.hunterbuddy.behavior.nodes.Sequence;
@@ -69,12 +68,9 @@ public final class HunterPilotTree {
                     new Condition("end-action-disconnect", sensors -> route.endActionDisconnect()),
                     StopBot.disconnecting(ExitReason.COMPLETED, ctx -> route.end.reason())),
                     StopBot.withReason(ExitReason.COMPLETED, ctx -> route.end.reason()))), new HunterNoteRouteFailure(route, "END_ACTION"))),
-            guard("check-selected", route::checkSelected, new Selector("finish-selected-check",
-                new RecordFailure(HunterRoute.FAILURE, new Sequence("check-and-end",
-                    new Deferred("portal-check", () -> HunterPortalCheckTree.build(route.check)), new HunterEndCheck(route))),
-                new Sequence("note-check-failure-and-end", new HunterNoteRouteFailure(route, "CHECK"), new HunterEndCheck(route)))),
             guard("skip-selected", route::skipSelected, HunterRouteTree.fallback("CROSSING",
-                new Sequence("crossing-and-end", new Deferred("skip-crossing", () -> HunterSkipCrossingTree.build(route.skip)), new HunterEndCrossing(route)),
+                new Sequence("crossing-and-end", new Deferred("skip-crossing", () -> route.skip.returning()
+                    ? HunterReturnCrossingTree.build(route.skip) : HunterSkipCrossingTree.build(route.skip)), new HunterEndCrossing(route)),
                 new HunterEndCrossing(route))),
             new Guard(new Condition("regear-needed", sensors -> route.regear.needed()), HunterRouteTree.fallback("REGEAR",
                 new Deferred("regear", () -> HunterRegearTree.build(route)), new HunterNoteRegearFailure(route, "note-regear-failure", "REGEAR")))

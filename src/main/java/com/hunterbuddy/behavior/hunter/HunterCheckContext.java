@@ -19,10 +19,10 @@ public final class HunterCheckContext {
     public static final Key<String> CHECK_FAILURE = new Key<>("hunter-check-failure", String.class, Scope.OWNER, false);
     final HunterRoute route;
     final String node;
-    final boolean crossing;
     final HunterDimension originDimension;
     final HunterDimension targetDimension;
     final HunterNode skipNode;
+    final HunterCrossing returnCrossing;
     final String id = UUID.randomUUID().toString();
     final long startedAt = System.currentTimeMillis();
     final Map<String, Long> stages = new HashMap<>();
@@ -30,7 +30,6 @@ public final class HunterCheckContext {
     final List<BlockPos> placed = new ArrayList<>();
     final Map<Long, ChunkEra> eras = new HashMap<>();
     final Map<HunterSignal.Kind, Long> signals = new EnumMap<>(HunterSignal.Kind.class);
-    final List<HunterPortalSighting> sightings = new ArrayList<>();
     HunterCheckPoint nether;
     HunterCheckPoint source;
     HunterCheckPoint expected;
@@ -53,31 +52,35 @@ public final class HunterCheckContext {
     boolean atArea;
     boolean portalsScanned;
     boolean siteReached;
-    String entryRefusal;
-    boolean destinationLoaded;
-    boolean surveyed;
     boolean returned;
     BlockPos exit;
     BlockPos dropTarget;
     boolean persistFailed;
     boolean obsidianCounted;
+    boolean returnPortalSearched;
     private boolean interruptedSaved;
 
-    public HunterCheckContext(HunterRoute route, HunterNode node, HunterCheckPoint point) {
-        this(route, node, point, false);
+    HunterCheckContext(HunterRoute route, HunterNode node, HunterCheckPoint point) {
+        this(route, node, point, null);
     }
 
-    HunterCheckContext(HunterRoute route, HunterNode node, HunterCheckPoint point, boolean crossing) {
+    HunterCheckContext(HunterRoute route, HunterCrossing crossing) {
+        this(route, route.skips.stream().filter(node -> node.dimension == crossing.from() && node.id.equals(crossing.candidate()))
+            .findFirst().orElse(null), crossing.destination(), crossing);
+    }
+
+    private HunterCheckContext(HunterRoute route, HunterNode node, HunterCheckPoint point, HunterCrossing returnCrossing) {
         this.route = route;
-        this.node = node.dimension + ":" + node.id;
-        this.crossing = crossing;
-        originDimension = crossing ? route.dimension() : HunterDimension.NETHER;
-        targetDimension = originDimension.opposite();
-        skipNode = crossing ? node : null;
+        this.node = route.dimension() + ":" + (node == null ? "return:" + returnCrossing.id() : node.id);
+        this.returnCrossing = returnCrossing;
+        originDimension = route.dimension();
+        targetDimension = returnCrossing == null ? originDimension.opposite() : returnCrossing.from();
+        skipNode = node;
         source = point;
         nether = originDimension == HunterDimension.NETHER ? point : projected(point);
         expected = projected(point);
-        if (crossing) flags.add("SKIP_CROSSING");
+        flags.add("SKIP_CROSSING");
+        if (returnCrossing != null) flags.add("RETURN_CROSSING");
     }
 
     HunterCheckPoint projected(HunterCheckPoint point) {
@@ -104,7 +107,7 @@ public final class HunterCheckContext {
         if (started()) {
             if (!placed.isEmpty() && !flags.contains("FRAME_RECOVERED")) flags.add("SOURCE_FRAME_REMAINS");
             if (!flags.contains("PERSIST_FAILED")) abort("check interrupted: " + reason,
-                reason == ExitReason.WORLD_CHANGED && surveyed && !returned
+                returning() && !returned
                     ? HunterCheckRecord.Result.FAILED_RETURN : HunterCheckRecord.Result.ABORTED);
             finishStage();
             route.runtime.checks().persistCheck(this, true).exceptionally(ex -> {
@@ -131,11 +134,11 @@ public final class HunterCheckContext {
     public boolean started() { return !stage.equals("Candidate"); }
     public boolean finished() { return persisted || persistFailed; }
     public boolean failed() { return failedStage != null; }
-    public boolean readyToPersist() { return returned && (placed.isEmpty() || flags.contains("FRAME_RECOVERED")); }
-    public boolean ownFrameToRecover() { return returned && !placed.isEmpty(); }
-    public boolean surveyDone() { return surveyed; }
-    public boolean arrivalClassified() { return destinationPortal != null; }
-    public boolean destinationLoaded() { return destinationLoaded; }
+    public boolean readyToPersist() { return returned && !ownFrameToRecover(); }
+    public boolean ownFrameToRecover() {
+        return returned && !flags.contains("FRAME_RECOVERED") && (returnCrossing == null ? !placed.isEmpty() : !returnCrossing.placed().isEmpty());
+    }
+    public boolean returning() { return returnCrossing != null; }
     public boolean inDestination() { return arrivedAt > 0; }
     public boolean sourcePortalLit() { return sourcePortal != null; }
     public boolean frameComplete() { return site != null && placed.containsAll(site.frame()); }
@@ -144,8 +147,6 @@ public final class HunterCheckContext {
     public boolean siteReady() { return sourcePortal != null || siteReached; }
     public boolean frameSiteChosen() { return site != null; }
     public boolean portalsScanned() { return portalsScanned; }
-    public boolean noNearbyPlayer() { return !route.runtime.presence().playerCooldown(); }
-    public boolean entryAllowed() { return entryRefusal == null; }
     public boolean ownFrameBlockUnchanged(BlockPos pos) { return route.world.loaded(pos) && (route.world.state(pos).isAir() || route.world.state(pos).isOf(Blocks.OBSIDIAN)); }
     public boolean obsidianRestored() {
         return route.world.count(Items.OBSIDIAN) >= obsidianBeforeBuild
@@ -166,6 +167,6 @@ public final class HunterCheckContext {
         Map<String,Long> durations = new HashMap<>(stages);
         durations.merge(stage, Math.max(0, System.currentTimeMillis() - stageAt), Long::sum);
         return new HunterCheckRecord(id, node, nether, expected, destination, startedAt, System.currentTimeMillis() - startedAt,
-            durations, result, flags, HunterCheckRecord.Coverage.around(nether), eras, signals, detail, sightings);
+            durations, result, flags, HunterCheckRecord.Coverage.around(nether), eras, signals, detail, List.of());
     }
 }

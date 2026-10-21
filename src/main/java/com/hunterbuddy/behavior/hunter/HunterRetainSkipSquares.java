@@ -26,7 +26,7 @@ public final class HunterRetainSkipSquares extends Action {
                 since = System.currentTimeMillis();
                 lastTick = ctx.tick();
             }
-            return new Running("observing portal skip squares while following");
+            return new Running("observing portal squares and stop points while following");
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
     }

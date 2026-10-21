@@ -41,7 +41,7 @@ public final class HunterRuntime implements AutoCloseable {
         display = new HunterDisplay(settings, log, world, regions, chunks, signals, evaluation);
         fallbacks = new HunterFallbackReader(regions, (dim, portal) -> checks().rememberPortal(dim, portal),
             pin -> display.pin(pin.name(), pin.dimension(), pin.x(), pin.z()), this::log, settings, new WorldReader(client));
-        checks = new HunterCheckRegistry(settings, world, regions, display, fallbacks, this::log, announce);
+        checks = new HunterCheckRegistry(world, regions, fallbacks, this::log);
         found = new HunterFoundWatch(settings, world, regions, this::log, announce,
             site -> display.pin(site.waypoint(), site.dimension(), (int) Math.round(site.x()), (int) Math.round(site.z())));
     }
@@ -51,7 +51,7 @@ public final class HunterRuntime implements AutoCloseable {
         bind();
         MeteorClient.EVENT_BUS.subscribe(chunks.source());
         MeteorClient.EVENT_BUS.subscribe(signals.source());
-        log.accept("HunterBot mode=" + (settings.autopilot() ? "PILOT" : "SHADOW") + "; thresholds marked M are estimates; portalCheck=" + settings.portalCheck());
+        log.accept("HunterBot mode=" + (settings.autopilot() ? "PILOT" : "SHADOW") + "; thresholds marked M are estimates");
     }
 
     private boolean bind() {

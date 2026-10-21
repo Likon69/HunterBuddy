@@ -60,8 +60,7 @@ public final class HunterDecision {
             currentZ = playerDimension.project(playerZ);
         }
         double move = Math.hypot(node.x() - currentX, node.z() - currentZ) * tuning.moveCost();
-        double measured = grids.get(HunterDimension.NETHER).checkStats.meanSeconds;
-        double cost = measured > 0 ? tuning.checkCost() * measured / tuning.costReferenceSeconds() : tuning.checkCost();
+        double cost = tuning.checkCost();
         double utility = probability * tuning.gain() - cost - move;
         node.reasons.add(String.format(Locale.ROOT, "M_UTILITY=%.3f p=%.3f gain=%.2f cost=%.2f move=%.3f", utility,
             probability, tuning.gain(), cost, move));

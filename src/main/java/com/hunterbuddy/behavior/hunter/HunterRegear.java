@@ -120,7 +120,7 @@ public final class HunterRegear {
     boolean breakPickaxeAvailable() { return route.world.countMatching(HunterRegear::breakPickaxe) > 0; }
 
     boolean spareConversionDue() {
-        return !hasShortage() && (spare.running || (service.confirmed && (route.settings.portalCheck() || route.crossingRefused)
+        return !hasShortage() && (spare.running || (service.confirmed && route.settings.autopilot()
             && route.world.count(Items.OBSIDIAN) < needs.obsidianTarget()
             && needs.enderChests() > needs.enderChestFloor() + 1 && breakPickaxeAvailable()));
     }

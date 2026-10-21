@@ -27,6 +27,7 @@ public final class HunterVisibleTrail {
     private final int radius;
     private final double heading;
     private final double highwayDistance;
+    private final boolean arrival;
     private final Long anchor;
     private final HunterTrailTarget target;
     private final List<HunterTrailBranch> branches;
@@ -37,7 +38,7 @@ public final class HunterVisibleTrail {
     private boolean highwayContinuation;
 
     public HunterVisibleTrail(HunterGrid grid, HunterDimension dimension, HunterNavigation navigation,
-                              double playerX, double playerZ, double heading, int radius, HunterTuning tuning, int follow, int memory) {
+                              double playerX, double playerZ, double heading, int radius, HunterTuning tuning, int follow, int memory, boolean arrival) {
         this.grid = grid;
         this.dimension = dimension;
         this.navigation = navigation;
@@ -48,10 +49,11 @@ public final class HunterVisibleTrail {
         this.heading = heading;
         this.radius = radius;
         this.tuning = tuning;
+        this.arrival = arrival;
         highwayDistance = highways.distance(dimension, playerX, playerZ);
         anchor = findAnchor();
         if (anchor == null) {
-            target = findMemoryTarget(memory);
+            target = arrival ? null : findMemoryTarget(memory);
             branches = List.of();
             chosen = null;
             cause = target == null ? "none" : "memory";
@@ -62,8 +64,17 @@ public final class HunterVisibleTrail {
         Map<Long, Integer> ahead = walk();
         if (!forward(anchor)) ahead.remove(anchor);
         branches = findBranches(ahead);
-        chosen = branches.stream().filter(branch -> !branch.towardHighway()).min(Comparator.comparingDouble(branch ->
-            Math.abs(Math.IEEEremainder(branch.heading() - heading, 2 * Math.PI)))).orElse(null);
+        Comparator<HunterTrailBranch> preference = arrival
+            ? Comparator.comparingInt((HunterTrailBranch branch) -> ahead.get(branch.cell())).reversed()
+            : Comparator.comparingDouble(branch -> Math.abs(Math.IEEEremainder(branch.heading() - heading, 2 * Math.PI)));
+        chosen = branches.stream().filter(branch -> !branch.towardHighway()).min(preference).orElse(null);
+        if (arrival && chosen == null) {
+            target = null;
+            cause = "none";
+            referenceHeading = Double.NaN;
+            averageHeading = Double.NaN;
+            return;
+        }
         Long reference = chosen != null ? Long.valueOf(chosen.cell()) : findReference(ahead);
         if (chosen == null && reference != null && distance(reference) < 2) reference = null;
         if (reference == null) {
@@ -162,6 +173,7 @@ public final class HunterVisibleTrail {
     }
 
     private boolean forward(long cell) {
+        if (arrival) return true;
         double dx = HunterCell.x(cell) + .5 - playerX;
         double dz = HunterCell.z(cell) + .5 - playerZ;
         return dx * Math.cos(heading) + dz * Math.sin(heading) >= -1e-9;

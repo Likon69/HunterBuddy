@@ -41,7 +41,6 @@ public final class HunterTrailFlightTree {
                     HunterRouteTree.fallback("OBSERVE_ROUTE", new HunterObserveRoute(route), new HunterNoteRouteFailure(route, "OBSERVE_ROUTE")),
                     HunterRouteTree.fallback("RETAIN_SKIPS", new HunterRetainSkipSquares(route), new HunterNoteRouteFailure(route, "RETAIN_SKIPS")),
                     HunterRouteTree.build(route),
-                    HunterRouteTree.fallback("PICK_CHECK", new HunterPickCheckCandidate(route), new HunterNoteRouteFailure(route, "PICK_CHECK")),
                     HunterRouteTree.fallback("STEER", new HunterSteerFlight(route, plan), new HunterNoteRouteFailure(route, "STEER"))));
             }), new Sequence("flight-failed", new HunterNoteFlightFailure(route),
                 new Selector("flight-failure-reaction", new Sequence("flight-cannot-take-off",

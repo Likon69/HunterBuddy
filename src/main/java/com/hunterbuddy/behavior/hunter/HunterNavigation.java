@@ -10,10 +10,14 @@ public final class HunterNavigation {
     private final HunterTrailChunks chunks = new HunterTrailChunks();
 
     public HunterSegment nearest(HunterGrid grid, HunterDimension dimension, int x, int z, double heading, HunterTuning tuning, ChunkEra era) {
+        return nearest(grid, dimension, x, z, heading, tuning, era, false);
+    }
+
+    public HunterSegment nearest(HunterGrid grid, HunterDimension dimension, int x, int z, double heading, HunterTuning tuning, ChunkEra era, boolean anyHeading) {
         return grid.segmentIndex.query(x - 16, z - 16, x + 16, z + 16).stream()
             .filter(segment -> segment.era() == era && !grid.traversed.contains(segment.id())
                 && !highways.follows(dimension, segment, tuning))
-            .filter(segment -> Math.abs(Math.IEEEremainder(segment.heading() - heading, Math.PI)) < Math.toRadians(tuning.crossingAngle()))
+            .filter(segment -> anyHeading || Math.abs(Math.IEEEremainder(segment.heading() - heading, Math.PI)) < Math.toRadians(tuning.crossingAngle()))
             .filter(segment -> segment.centerline().stream().anyMatch(key -> Math.hypot(HunterCell.x(key) - x, HunterCell.z(key) - z) <= 8
                 && chunks.era(grid, dimension, HunterCell.x(key), HunterCell.z(key)) == era))
             .min(Comparator.comparingDouble(segment -> segment.centerline().stream()

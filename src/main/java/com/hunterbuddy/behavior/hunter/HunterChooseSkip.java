@@ -27,8 +27,8 @@ public final class HunterChooseSkip extends Action {
                 return Success.INSTANCE;
             }
             HunterCheckPoint point = new HunterCheckPoint(node.x(), route.world.feet().getY(), node.z());
-            route.skip = new HunterCheckContext(route, node, point, true);
-            route.runtime.log("SKIP_SELECTED node=" + node.id + " dim=" + node.dimension
+            route.skip = new HunterCheckContext(route, node, point);
+            route.runtime.log("SKIP_SELECTED kind=" + node.kind + " node=" + node.id + " dim=" + node.dimension
                 + " distance=" + route.distance(HunterCell.key(node.chunkX, node.chunkZ)));
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }

@@ -48,7 +48,6 @@ public final class HunterRoute {
     private final Map<HunterDimension, HunterBranchState> branches = new EnumMap<>(HunterDimension.class);
     final HunterPassage passage;
     final HunterFlightDistance flightDistance = new HunterFlightDistance();
-    final HunterCheckCandidates candidates;
     final HunterRegear regear;
     final Map<String, Integer> attempts = new HashMap<>();
     final Set<String> deferred = new HashSet<>();
@@ -56,6 +55,8 @@ public final class HunterRoute {
     final List<HunterNode> skips = new ArrayList<>();
     final List<HunterCrossing> crossings = new ArrayList<>();
     final HunterSkipMemory skipMemory = new HunterSkipMemory(this);
+    String endCandidate = "";
+    boolean arrival;
     HunterCheckContext skip;
     boolean crossingRefused;
     String crossingRefusal;
@@ -63,7 +64,6 @@ public final class HunterRoute {
     boolean acquired;
     boolean nothingToAcquire;
     boolean stateRestored;
-    HunterCheckContext check;
     HunterRouteEnd end;
     HunterFoundSite found;
     HunterNode stopPoint;
@@ -92,7 +92,6 @@ public final class HunterRoute {
     private String waiting;
     private long waitingTick;
     FlightPlan flightPlan;
-    long consideredAt = -20;
     double transitBestDistance;
     private long routeTick;
     private double trailStartX = Double.NaN;
@@ -115,7 +114,6 @@ public final class HunterRoute {
         startingHeading = world.client().player == null ? null : Math.toRadians(world.client().player.getYaw() + 90);
         heading = startingHeading == null ? 0 : startingHeading;
         paletteChunksEnabled = HunterTrailChunks.enabled();
-        candidates = new HunterCheckCandidates(this);
         regear = new HunterRegear(this);
         switchDimension(HunterDimension.from(world.identity().dimensionKey()));
     }
@@ -127,15 +125,20 @@ public final class HunterRoute {
     boolean endReached() { return end != null; }
     boolean foundEnd() { return end != null && end.kind() == HunterRouteEnd.Kind.FOUND; }
     boolean endActionDisconnect() { return settings.endAction() == HunterEndAction.DISCONNECT; }
-    boolean checkSelected() { return check != null; }
     boolean skipSelected() { return skip != null; }
-    boolean skipToExplore() { return skipMemory.best() != null; }
+    boolean portalCandidateDue() { return noCurrentBranch() && skipMemory.best() != null; }
+    boolean returnCrossingDue() { return !crossingRefused && noCurrentBranch() && skipMemory.best() == null && frontierExhausted && openCrossing() != null; }
+    HunterCrossing openCrossing() {
+        if (crossings.isEmpty()) return null;
+        HunterCrossing crossing = crossings.getLast();
+        return crossing.to() == dimension ? crossing : null;
+    }
     boolean pilotStatePending() { return !stateRestored; }
     boolean trailNotRestored() { return !acquired; }
     boolean trailAcquired() { return acquired; }
     boolean noTrailYet() { return true; }
     double acquisitionHeading() { return startingHeading == null ? heading : startingHeading; }
-    void markAcquired() { acquired = true; startingHeading = null; }
+    void markAcquired() { acquired = true; startingHeading = null; arrival = false; }
     boolean memoryLoaded() { return runtime.regions().memory() != null; }
     boolean acquisitionExpired() { return acquireFailure != null && acquireFailure.startsWith("TIMEOUT"); }
     boolean nativeMode() { return HunterTravelTree.nativeMode(this); }
@@ -209,10 +212,17 @@ public final class HunterRoute {
         if (stateRestored) logRestored(applyBranch());
     }
 
+    void completeReturn(HunterCrossing crossing) {
+        if (dimension != crossing.from()) switchDimension(crossing.from());
+        arrival = false;
+        markAcquired();
+        if (crossings.removeIf(known -> known.id().equals(crossing.id()))) runtime.log("CROSSING_RETURNED crossing=" + crossing.id());
+    }
+
     HunterPilotState pilotState() {
         Map<HunterDimension, HunterBranchState> snapshot = new EnumMap<>(branches);
         if (dimension != null) snapshot.put(dimension, branchState());
-        return new HunterPilotState(1, attempts, deferred, snapshot, runtime.found().reported(), skips.stream().map(HunterSkip::at).toList(), crossings, false);
+        return new HunterPilotState(1, attempts, deferred, snapshot, runtime.found().reported(), skips.stream().map(HunterSkip::at).toList(), crossings, false, endCandidate);
     }
 
     void restore(HunterPilotState state) {
@@ -227,6 +237,8 @@ public final class HunterRoute {
         state.skips().stream().map(HunterSkip::node).forEach(skips::add);
         crossings.clear();
         crossings.addAll(state.crossings());
+        endCandidate = state.endCandidate();
+        arrival = false;
         clearBranch();
         acquired = false;
         frontierExhausted = false;
@@ -347,7 +359,7 @@ public final class HunterRoute {
         lastKnown = center;
         modernTrail = (frontier != null && frontier.segment().isEmpty()
             || navigation.era(runtime.regions().grid(), dimension, HunterCell.x(center), HunterCell.z(center)) == ChunkEra.MODERN_STORED)
-            ? new HunterModernTrail(settings, direction) : null;
+            ? new HunterModernTrail(settings, direction, arrival) : null;
         resetTrailProgress();
         forgetBandFacts();
         gap = 0;
@@ -464,14 +476,11 @@ public final class HunterRoute {
             >= settings.integer("frontier-read-seconds") * 1000L) saved = null;
     }
 
-    void endBranch(String reason, boolean confirmed, TickContext ctx) {
+    void endBranch(String reason, boolean confirmed, boolean trailEnd, TickContext ctx) {
         boolean hadBranch = segment != null || lastKnown != null || inGap() || searching() || recovering();
         HunterGrid grid = runtime.regions().grid();
-        if (confirmed && lastKnown != null && grid != null && highways.distance(dimension, lastKnown) > tuning().highwayTolerance()) {
-            HunterNode end = new HunterNode(dimension, HunterCell.x(lastKnown), HunterCell.z(lastKnown), HunterNode.Kind.END,
-                HunterNode.Square.NONE, 0, era(), segment == null ? List.of() : List.of(segment.id()), System.currentTimeMillis());
-            grid.putNode(end);
-        }
+        if (trailEnd && lastKnown != null && highways.distance(dimension, lastKnown) > tuning().highwayTolerance())
+            skipMemory.retainEnd(lastKnown, era(), segment == null ? List.of() : List.of(segment.id()));
         if (confirmed && segment != null && grid != null) {
             grid.traversed.add(segment.id());
             grid.removeFrontier(segment.id() + ":A");

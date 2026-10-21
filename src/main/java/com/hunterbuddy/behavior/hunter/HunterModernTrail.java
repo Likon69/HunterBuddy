@@ -9,12 +9,18 @@ public final class HunterModernTrail {
     private final HunterProbeDistance straightProbe = new HunterProbeDistance();
     private final HunterProbeDistance awayProbe = new HunterProbeDistance();
     private boolean highwayProbe;
+    private boolean arrival;
     private HunterVisibleTrail view;
     private Long observedCell;
     private long observedTick = -20;
 
     public HunterModernTrail(HunterSettings settings, double direction) {
+        this(settings, direction, false);
+    }
+
+    public HunterModernTrail(HunterSettings settings, double direction, boolean arrival) {
         this.settings = settings;
+        this.arrival = arrival;
         trailHeading.reset(Math.toDegrees(direction) - 90);
     }
 
@@ -23,7 +29,11 @@ public final class HunterModernTrail {
         long cell = HunterCell.key(ctx.sensors().feetX() >> 4, ctx.sensors().feetZ() >> 4);
         if (view != null && observedCell != null && observedCell == cell && ctx.tick() - observedTick < 20) return false;
         view = new HunterVisibleTrail(grid, dimension, navigation, ctx.sensors().x(), ctx.sensors().z(),
-            steadyHeading(), radius, tuning, settings.integer("modern-follow-chunks"), settings.integer("modern-memory-chunks"));
+            steadyHeading(), radius, tuning, settings.integer("modern-follow-chunks"), settings.integer("modern-memory-chunks"), arrival);
+        if (arrival && view.chosen() != null) {
+            trailHeading.reset(Math.toDegrees(view.chosen().heading()) - 90);
+            arrival = false;
+        }
         double wanted = view.averageHeading();
         if (Double.isFinite(wanted)) setWanted(wanted);
         if (!view.lost()) {

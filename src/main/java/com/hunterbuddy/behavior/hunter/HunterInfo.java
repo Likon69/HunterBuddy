@@ -50,7 +50,6 @@ final class HunterInfo {
     private String doing(HunterRoute route, List<String> checkLines) {
         if (!route.stateRestored) return "restoring the saved pilot state";
         if (route.end != null) return "ending: " + route.end.kind();
-        if (route.checkSelected()) return checkLines.isEmpty() ? "portal check" : checkLines.get(0);
         if (route.skipSelected()) return checkLines.isEmpty() ? "portal crossing" : checkLines.get(0);
         if (route.regearRequested || route.regear.started && !route.regear.finished()) return "regear: " + route.regear.step();
         if (!route.acquired) return "acquiring a trail";

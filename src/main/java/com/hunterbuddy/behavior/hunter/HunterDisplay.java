@@ -37,8 +37,6 @@ public final class HunterDisplay {
     public void route(HunterRoute route) { this.route = route; }
     public void checkLines(List<String> lines) { checkLines = List.copyOf(lines); }
     public void pin(String name, HunterDimension dim, int x, int z) { waypoints.pin(name, dim, x, z); }
-    public void hit(String id, HunterCheckPoint point) { waypoints.hit(id, point); }
-    public void seen(String id, HunterCheckPoint point) { waypoints.seen(id, point); }
 
     public void syncWaypoints() {
         if (settings.waypoints()) {

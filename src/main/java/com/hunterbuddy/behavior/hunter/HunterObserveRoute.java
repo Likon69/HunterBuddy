@@ -9,19 +9,11 @@ import com.hunterbuddy.behavior.core.TickContext;
 
 public final class HunterObserveRoute extends Action {
     private final HunterRoute route;
-    private double previousX;
-    private double previousZ;
 
     public HunterObserveRoute(HunterRoute route) {
         super("observe-route");
         this.route = route;
         limit(Integer.MAX_VALUE);
-    }
-
-    @Override
-    protected void onActionStart(TickContext ctx) {
-        previousX = ctx.sensors().x();
-        previousZ = ctx.sensors().z();
     }
 
     @Override
@@ -35,13 +27,6 @@ public final class HunterObserveRoute extends Action {
                 int radius = route.world.client().options.getClampedViewDistance();
                 if (route.navigation.trailInView(grid, route.dimension(), route.x(), route.z(), radius, route.era())) route.noOldSince = -1;
                 else if (route.noOldSince < 0) route.noOldSince = ctx.tick();
-            }
-            double distance = Math.hypot(ctx.sensors().x() - previousX, ctx.sensors().z() - previousZ);
-            previousX = ctx.sensors().x();
-            previousZ = ctx.sensors().z();
-            if (route.following() && route.runtime.world().dimension() == HunterDimension.NETHER && distance < 64) {
-                HunterGrid nether = route.runtime.regions().grid(HunterDimension.NETHER);
-                if (nether != null) nether.checkStats.trailBlocks += distance;
             }
             return new Running("hunter route " + route.stage());
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
