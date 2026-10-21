@@ -45,6 +45,10 @@ public final class HunterRegear {
     int platformFailures;
     int forgottenBoxes;
     int shulkerReturns;
+    HunterSupplyKind roundKind;
+    int rounds;
+    int rocketRounds;
+    boolean roundsDone;
     final Set<BlockPos> rejectedBoxes = new HashSet<>();
     private int offFloorTicks;
     boolean started;
@@ -84,6 +88,7 @@ public final class HunterRegear {
     boolean suppliesTaken() { return suppliesTaken || hasShortage() && shulker != null; }
     boolean noSupplyShulker() { return shulker == null && (hasShortage() || stored); }
     boolean hasShortage() { return shortage != null; }
+    boolean nextRoundDue() { return stored && !hasShortage() && !roundsDone; }
     boolean shulkerStored() { return stored || noSupplyShulker(); }
     boolean shulkerRecovered() { return shulker != null && shulker.pickedUpConfirmed(); }
     boolean serviceChestBroken() { return service.broken(route.world); }
@@ -139,6 +144,7 @@ public final class HunterRegear {
         if (impossible()) return "EXHAUSTED: " + impossibleReason();
         if (spareConversionDue()) return "SPARE";
         if (serviceChestBroken()) return "COLLECT";
+        if (nextRoundDue()) return "NEXT_ROUND";
         if (shulkerStored()) return "BREAK";
         if (shulkerRecovered()) return "STORE";
         if (suppliesTaken()) return "RECOVER";
@@ -309,6 +315,10 @@ public final class HunterRegear {
             route.regearRequested = state.get("requested").getAsBoolean();
             suppliesTaken = state.get("suppliesTaken").getAsBoolean();
             stored = state.get("stored").getAsBoolean();
+            roundKind = state.has("roundKind") ? HunterSupplyKind.valueOf(state.get("roundKind").getAsString()) : null;
+            rounds = state.has("rounds") ? state.get("rounds").getAsInt() : 0;
+            rocketRounds = state.has("rocketRounds") ? state.get("rocketRounds").getAsInt() : 0;
+            roundsDone = state.has("roundsDone") && state.get("roundsDone").getAsBoolean();
             requestReason = state.has("requestReason") ? state.get("requestReason").getAsString() : null;
             obsidianExhausted = state.has("obsidianExhausted") && state.get("obsidianExhausted").getAsBoolean();
             shortage = state.has("shortage") ? state.get("shortage").getAsString() : null;
@@ -371,6 +381,10 @@ public final class HunterRegear {
         platformFailures = 0;
         forgottenBoxes = 0;
         shulkerReturns = 0;
+        roundKind = null;
+        rounds = 0;
+        rocketRounds = 0;
+        roundsDone = false;
         rejectedBoxes.clear();
         shortage = null;
         suppliesTaken = false;
@@ -398,6 +412,10 @@ public final class HunterRegear {
         if (requestReason != null) state.addProperty("requestReason", requestReason);
         state.addProperty("suppliesTaken", suppliesTaken);
         state.addProperty("stored", stored);
+        if (roundKind != null) state.addProperty("roundKind", roundKind.name());
+        state.addProperty("rounds", rounds);
+        state.addProperty("rocketRounds", rocketRounds);
+        state.addProperty("roundsDone", roundsDone);
         state.addProperty("obsidianExhausted", obsidianExhausted);
         if (shortage != null) state.addProperty("shortage", shortage);
         state.addProperty("shulkerChosen", shulker != null);

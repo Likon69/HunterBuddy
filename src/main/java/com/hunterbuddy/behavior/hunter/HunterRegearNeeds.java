@@ -4,9 +4,7 @@ import com.hunterbuddy.behavior.mc.InventoryLayout;
 import com.hunterbuddy.behavior.resource.ConsumablePolicy;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.EnumMap;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import net.minecraft.item.ItemStack;
@@ -22,7 +20,7 @@ public final class HunterRegearNeeds {
         boolean check = route.crossingRefused ? HunterPortalMaterials.toolsRefusal(route) == null : route.settings.portalCheck();
         List<HunterSupplyNeed> needs = new ArrayList<>();
         int rockets = route.settings.integer("regear-rockets");
-        needs.add(need(HunterSupplyKind.ROCKETS, rockets, rockets * 2));
+        needs.add(need(HunterSupplyKind.ROCKETS, rockets, Integer.MAX_VALUE));
         int elytras = route.settings.integer("regear-elytras");
         needs.add(need(HunterSupplyKind.ELYTRAS, elytras, elytras));
         int food = route.settings.integer("regear-food");
@@ -73,36 +71,30 @@ public final class HunterRegearNeeds {
         return 2 + (obsidian == 0 ? 1 : 0);
     }
 
-    static List<HunterSupplyTake> plan(List<HunterSupplyNeed> needs, List<ItemStack> contents, int freeSlots, int obsidian) {
+    static List<HunterSupplyNeed> nonRocketTargets(List<HunterSupplyNeed> needs) {
+        return List.of(HunterSupplyKind.ELYTRAS, HunterSupplyKind.CHESTPLATE, HunterSupplyKind.FOOD,
+            HunterSupplyKind.LIGHTER, HunterSupplyKind.ENDER_CHESTS, HunterSupplyKind.OBSIDIAN).stream()
+            .flatMap(kind -> needs.stream().filter(need -> need.kind() == kind && need.missing() > 0)).toList();
+    }
+
+    static List<HunterSupplyTake> plan(List<HunterSupplyNeed> needs, List<ItemStack> contents, int freeSlots, int obsidian,
+                                      HunterSupplyKind roundKind) {
         List<HunterSupplyTake> takes = new ArrayList<>();
-        List<ItemStack> stock = contents.stream().map(ItemStack::copy).toList();
-        Map<HunterSupplyKind, Integer> taken = new EnumMap<>(HunterSupplyKind.class);
         int free = Math.max(0, freeSlots - reservedSlots(obsidian));
-        for (int pass = 0; pass < 2; pass++) {
-            for (HunterSupplyNeed need : needs) {
-                int remaining = Math.max(0, (pass == 0 ? need.shortfall() : need.missing()) - taken.getOrDefault(need.kind(), 0));
-                for (int slot : slots(need.kind(), stock)) {
-                    if (remaining <= 0 || free <= 0) break;
-                    ItemStack stack = stock.get(slot);
-                    int count = Math.min(stack.getCount(), remaining);
-                    takes.add(new HunterSupplyTake(need.kind(), slot, stack.copy(), count));
-                    stack.decrement(count);
-                    taken.merge(need.kind(), count, Integer::sum);
-                    remaining -= count;
-                    free--;
-                }
+        List<HunterSupplyNeed> targets = roundKind == HunterSupplyKind.ROCKETS
+            ? needs.stream().filter(need -> need.kind() == HunterSupplyKind.ROCKETS).toList() : nonRocketTargets(needs);
+        for (HunterSupplyNeed need : targets) {
+            int remaining = need.missing();
+            for (int slot : slots(need.kind(), contents)) {
+                if (remaining <= 0 || free <= 0) break;
+                ItemStack stack = contents.get(slot);
+                int count = Math.min(stack.getCount(), remaining);
+                takes.add(new HunterSupplyTake(need.kind(), slot, stack.copy(), count));
+                remaining -= count;
+                free--;
             }
         }
         return takes;
-    }
-
-    static long coverage(List<HunterSupplyNeed> unmet, List<ItemStack> contents) {
-        long score = 0;
-        for (HunterSupplyNeed need : unmet) {
-            int available = contents.stream().filter(need.kind().filter).mapToInt(ItemStack::getCount).sum();
-            score += Math.min(available, need.shortfall()) + (available >= need.shortfall() ? 1_000_000L : 0);
-        }
-        return score;
     }
 
     private HunterSupplyNeed need(HunterSupplyKind kind, int minimum, int target) {

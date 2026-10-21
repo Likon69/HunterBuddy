@@ -24,7 +24,7 @@ import java.util.function.BooleanSupplier;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterRegearTree {
-    private static final int DECISIONS = 48;
+    private static final int DECISIONS = 96;
     private static final int SERVICE_CHEST_ATTEMPTS = 15;
     static final int SHULKER_ATTEMPTS = 15;
     private static final int SHULKER_ATTEMPT_TICKS = 40;
@@ -47,6 +47,7 @@ public final class HunterRegearTree {
             guard("spare-conversion-due", regear::spareConversionDue, step(route, "SPARE", convertOneSpareChest(route))),
             guard("service-chest-broken", regear::serviceChestBroken, step(route, "COLLECT", new Sequence("collect-service-obsidian",
                 collectObsidian(route, regear.service), finishUnlessConversionDue(route)))),
+            guard("next-regear-round", regear::nextRoundDue, step(route, "NEXT_ROUND", new HunterNextRegearRound(route))),
             guard("shulker-stored", regear::shulkerStored, step(route, "BREAK", new Sequence("close-and-break-service-chest",
                 ContainerTree.close(route.outputs), HunterConsumedChestTree.breakChest(route, regear.service)))),
             guard("shulker-recovered", regear::shulkerRecovered, step(route, "STORE", new Sequence("open-chest-and-store-shulker",

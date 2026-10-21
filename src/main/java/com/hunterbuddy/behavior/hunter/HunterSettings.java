@@ -64,7 +64,9 @@ public final class HunterSettings {
         integer(group, "fallback-reads", 2, 1, 16, "M: seen portals read per tick for the fallback platform signature.");
         integer(group, "fallback-retry-seconds", 30, 1, 600, "M: seconds a seen portal waits for its neighbouring chunks and classification before the fallback read is dropped.");
         integer(group, "fallback-pending", 64, 8, 1024, "Maximum seen portals waiting for the fallback platform read.");
-        integer(group, "regear-rockets", 128, 0, 4096, "M: plain firework rockets below which HunterBot regears from its supply shulker; the regear takes rockets up to twice this value.");
+        integer(group, "regear-rockets", 128, 0, 4096, "M: plain firework rocket trigger threshold; regear fills rockets until the free inventory slot reserve is reached.");
+        integer(group, "regear-rocket-shulkers", 3, 0, 8, "M: maximum rocket supply shulker rounds in one regear.");
+        integer(group, "regear-max-shulkers", 8, 1, 8, "M: maximum supply shulker rounds in one regear.");
         integer(group, "regear-elytras", 2, 0, 36, "M: usable elytras (more than 64 durability left) below which HunterBot regears and up to which it takes elytras.");
         integer(group, "regear-food", 16, 0, 2304, "M: food items below which HunterBot regears and up to which it takes food.");
         integer(group, "regear-ender-chests", 2, 2, 27, "M: ender chests a regear keeps; the service and spare ender chests are consumed only while more than this many are carried, and the core keeps at least 2.");

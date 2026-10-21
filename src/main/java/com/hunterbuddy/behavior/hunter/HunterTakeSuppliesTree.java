@@ -19,7 +19,7 @@ public final class HunterTakeSuppliesTree {
     static Node build(HunterRoute route) {
         InventoryBridge inventory = route.outputs.inventory();
         List<HunterSupplyTake> takes = HunterRegearNeeds.plan(route.regear.needs.all(true), inventory.containerContents(),
-            route.regear.needs.freeSlots(), route.world.count(Items.OBSIDIAN));
+            route.regear.needs.freeSlots(), route.world.count(Items.OBSIDIAN), route.regear.roundKind);
         List<Node> steps = new ArrayList<>();
         int budget = 100;
         for (HunterSupplyTake take : takes) {
