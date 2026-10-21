@@ -38,13 +38,13 @@ public final class HunterSettings {
             .defaultValue(false).onChanged(value -> modeChanged.run()).build());
         portalCheck = group.add(new BoolSetting.Builder().name("hunter-portal-check")
             .description("Perform selected Nether to Overworld portal checks while autopilot is active.").defaultValue(false).build());
-        group.add(new ButtonSetting("hunter-reset-route", "Forget the current and recent trail routes and the saved regear while HunterBot is stopped.",
+        group.add(new ButtonSetting("hunter-reset-route", "Forget the current and recent trail routes, saved regear and visited trace in every saved region of this server while HunterBot is stopped.",
             "Reset route", () -> actionRunner.accept(HunterRouteReset::request)));
         endAction = group.add(new EnumSetting.Builder<HunterEndAction>().name("hunter-end-action")
             .description("Disconnect or stay connected after an explained HunterBot end.").defaultValue(HunterEndAction.DISCONNECT).build());
         decimal(group, "native-path-distance", 400, 100, 2000, "M: projected native elytra target distance along the trail heading.");
         decimal(group, "modern-heading-turn-limit", 45, 1, 180, "M: maximum modern trail heading change in degrees per second.");
-        integer(group, "modern-trail-heading-step", 10, 1, 90, "M: maximum trail direction change in degrees per new visible trail view.");
+        integer(group, "modern-probe-chunks", 32, 1, 256, "M: maximum distance in chunks of each straight and away probe when the only modern trail continuation returns toward the highway.");
         decimal(group, "modern-path-distance", 400, 100, 2000, "M: projected modern trail flight target distance in blocks.");
         integer(group, "modern-follow-chunks", 6, 2, 32, "M: target distance in neighbor steps along the visible trail.");
         integer(group, "modern-memory-chunks", 64, 2, 256, "M: maximum distance in chunks to a forward trail continuation reachable through known terrain.");

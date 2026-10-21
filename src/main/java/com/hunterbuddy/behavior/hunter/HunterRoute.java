@@ -160,6 +160,9 @@ public final class HunterRoute {
     }
     boolean lostAtRecoveryLimit() { return traceLost() && (modernTrail != null || lastKnown == null || recoveries >= settings.integer("branch-attempts")); }
     boolean modernLost() { return modernTrail != null && following() && (modernTrail.view() == null || modernTrail.view().lost()); }
+    boolean modernProbeStraight() { return modernTrail != null && following() && modernTrail.straightDue(); }
+    boolean modernProbeAway() { return modernTrail != null && following() && modernTrail.awayDue(); }
+    boolean modernProbesExhausted() { return modernTrail != null && following() && modernTrail.probesExhausted(); }
     boolean recoveryPointEmpty() { return recoveryPointEmpty; }
     boolean recovering() { return recoverTo != null; }
     boolean frontierChosen() { return frontier != null; }
@@ -383,6 +386,12 @@ public final class HunterRoute {
         aim(navigation.point(key, world.feet().getY()), ctx);
     }
 
+    void aimProbe(TickContext ctx) {
+        double ahead = settings.decimal("modern-path-distance");
+        aim(new BlockPos((int) Math.floor(ctx.sensors().x() + Math.cos(heading) * ahead), ctx.sensors().feetY(),
+            (int) Math.floor(ctx.sensors().z() + Math.sin(heading) * ahead)), ctx);
+    }
+
     private void aim(BlockPos destination, TickContext ctx) {
         if (navigation.publicLeg(dimension, world.feet(), destination, tuning())) {
             result = "public highway leg refused";
@@ -501,7 +510,9 @@ public final class HunterRoute {
     void observeVisibleTrail(TickContext ctx) {
         if (modernTrail == null || !following()) return;
         int radius = world.client().options.getClampedViewDistance();
+        boolean probing = modernTrail.probing();
         if (modernTrail.observe(ctx, runtime.regions().grid(), dimension, navigation, radius, tuning())) {
+            if (probing && !modernTrail.probing()) runtime.log("PROBE_FOUND");
             runtime.trace(HunterViewTrace.format(modernTrail.view(), modernTrail.steadyHeading()));
             addModernFrontiers(modernTrail.view().otherBranches());
         }
@@ -512,7 +523,7 @@ public final class HunterRoute {
         if (grid == null) return;
         int radius = world.client().options.getClampedViewDistance();
         for (HunterTrailBranch branch : branches) {
-            if (HunterExploration.visited(grid, branch.cell())) continue;
+            if (branch.towardHighway() || HunterExploration.visited(grid, branch.cell())) continue;
             boolean known = grid.frontier.values().stream().anyMatch(frontier -> frontier.segment().isEmpty()
                 && Math.hypot(HunterCell.x(frontier.target()) - HunterCell.x(branch.cell()), HunterCell.z(frontier.target()) - HunterCell.z(branch.cell())) < radius);
             if (known) continue;

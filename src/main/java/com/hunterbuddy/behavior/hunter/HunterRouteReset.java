@@ -21,8 +21,9 @@ final class HunterRouteReset {
         store.loadPilotState(server)
             .thenCompose(state -> store.savePilotState(server,
                 new HunterPilotState(1, Map.of(), Set.of(), Map.of(), state.reportedSites(), state.skips(), state.crossings(), true)))
-            .whenComplete((done, ex) -> {
-                client.execute(() -> report(ex == null ? "ROUTE_RESET"
+            .thenCompose(done -> store.clearVisited(server))
+            .whenComplete((regions, ex) -> {
+                client.execute(() -> report(ex == null ? "ROUTE_RESET visited cleared regions=" + regions
                     : "ROUTE_RESET failed: " + Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())));
             });
     }

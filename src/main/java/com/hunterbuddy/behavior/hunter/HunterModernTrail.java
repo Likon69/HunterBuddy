@@ -1,21 +1,21 @@
 package com.hunterbuddy.behavior.hunter;
 
-import com.hunterbuddy.behavior.core.Sensors;
 import com.hunterbuddy.behavior.core.TickContext;
 import com.hunterbuddy.util.TrailHeading;
 
 public final class HunterModernTrail {
     private final HunterSettings settings;
-    private final TrailHeading heading = new TrailHeading();
-    private double trailHeading;
+    private final TrailHeading trailHeading = new TrailHeading();
+    private final HunterProbeDistance straightProbe = new HunterProbeDistance();
+    private final HunterProbeDistance awayProbe = new HunterProbeDistance();
+    private boolean highwayProbe;
     private HunterVisibleTrail view;
     private Long observedCell;
     private long observedTick = -20;
 
     public HunterModernTrail(HunterSettings settings, double direction) {
         this.settings = settings;
-        trailHeading = direction;
-        heading.reset(Math.toDegrees(direction) - 90);
+        trailHeading.reset(Math.toDegrees(direction) - 90);
     }
 
     public boolean observe(TickContext ctx, HunterGrid grid, HunterDimension dimension, HunterNavigation navigation,
@@ -23,12 +23,13 @@ public final class HunterModernTrail {
         long cell = HunterCell.key(ctx.sensors().feetX() >> 4, ctx.sensors().feetZ() >> 4);
         if (view != null && observedCell != null && observedCell == cell && ctx.tick() - observedTick < 20) return false;
         view = new HunterVisibleTrail(grid, dimension, navigation, ctx.sensors().x(), ctx.sensors().z(),
-            trailHeading, radius, tuning, settings.integer("modern-follow-chunks"), settings.integer("modern-memory-chunks"));
-        double wanted = view.referenceHeading();
-        if (!view.lost() && Double.isFinite(wanted)) {
-            double step = Math.toRadians(settings.integer("modern-trail-heading-step"));
-            double change = Math.IEEEremainder(wanted - trailHeading, 2 * Math.PI);
-            trailHeading = Math.IEEEremainder(trailHeading + Math.clamp(change, -step, step), 2 * Math.PI);
+            steadyHeading(), radius, tuning, settings.integer("modern-follow-chunks"), settings.integer("modern-memory-chunks"));
+        double wanted = view.averageHeading();
+        if (Double.isFinite(wanted)) setWanted(wanted);
+        if (!view.lost()) {
+            highwayProbe = false;
+            straightProbe.reset();
+            awayProbe.reset();
         }
         observedCell = cell;
         observedTick = ctx.tick();
@@ -36,11 +37,31 @@ public final class HunterModernTrail {
     }
 
     public HunterVisibleTrail view() { return view; }
-    public double steadyHeading() { return Math.toRadians(heading.steady() + 90); }
+    public double steadyHeading() { return Math.toRadians(trailHeading.steady() + 90); }
+    public boolean probing() { return highwayProbe; }
+    public boolean straightStarted() { return straightProbe.started(); }
+    public boolean awayStarted() { return awayProbe.started(); }
+    public boolean straightDue() { return onlyTowardHighway() && straightProbe.distance() < probeLimit(); }
+    public boolean awayDue() { return onlyTowardHighway() && straightProbe.distance() >= probeLimit() && awayProbe.distance() < probeLimit(); }
+    public boolean probesExhausted() { return straightProbe.distance() >= probeLimit() && awayProbe.distance() >= probeLimit(); }
 
-    public double turnToward(long cell, Sensors sensors) {
-        double wanted = Math.toDegrees(Math.atan2(HunterCell.z(cell) * 16.0 + 8 - sensors.z(), HunterCell.x(cell) * 16.0 + 8 - sensors.x())) - 90;
-        heading.setWanted(wanted);
-        return Math.toRadians(heading.turn(settings.decimal("modern-heading-turn-limit") / 20.0) + 90);
+    public void noteStraightProbe(TickContext ctx) {
+        highwayProbe = true;
+        straightProbe.observe(ctx);
     }
+
+    public void noteAwayProbe(TickContext ctx) {
+        highwayProbe = true;
+        awayProbe.observe(ctx);
+        if (probesExhausted()) highwayProbe = false;
+    }
+
+    public void setWanted(double direction) { trailHeading.setWanted(Math.toDegrees(direction) - 90); }
+
+    public double turn() {
+        return Math.toRadians(trailHeading.turn(settings.decimal("modern-heading-turn-limit") / 20.0) + 90);
+    }
+
+    private boolean onlyTowardHighway() { return !probesExhausted() && (highwayProbe || view != null && view.onlyTowardHighway()); }
+    private double probeLimit() { return settings.integer("modern-probe-chunks") * 16.0; }
 }
