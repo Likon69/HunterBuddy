@@ -44,6 +44,7 @@ public final class HunterSettings {
             .description("Disconnect or stay connected after an explained HunterBot end.").defaultValue(HunterEndAction.DISCONNECT).build());
         decimal(group, "native-path-distance", 400, 100, 2000, "M: projected native elytra target distance along the trail heading.");
         decimal(group, "modern-heading-turn-limit", 45, 1, 180, "M: maximum modern trail heading change in degrees per second.");
+        integer(group, "modern-trail-heading-step", 10, 1, 90, "M: maximum trail direction change in degrees per new visible trail view.");
         decimal(group, "modern-path-distance", 400, 100, 2000, "M: projected modern trail flight target distance in blocks.");
         integer(group, "modern-follow-chunks", 6, 2, 32, "M: target distance in neighbor steps along the visible trail.");
         integer(group, "modern-memory-chunks", 64, 2, 256, "M: maximum distance in chunks to a forward trail continuation reachable through known terrain.");

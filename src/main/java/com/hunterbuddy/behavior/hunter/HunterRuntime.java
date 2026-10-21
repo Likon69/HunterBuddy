@@ -8,6 +8,7 @@ import net.minecraft.client.MinecraftClient;
 public final class HunterRuntime implements AutoCloseable {
     private final MinecraftClient client = MinecraftClient.getInstance();
     private final HunterSettings settings;
+    private final Consumer<String> traceSink;
     private final Consumer<String> log;
     private final HunterWorldSession world;
     private final HunterRegionMemory regions;
@@ -24,6 +25,7 @@ public final class HunterRuntime implements AutoCloseable {
 
     public HunterRuntime(HunterSettings settings, Consumer<String> sink, Consumer<String> announce) {
         this.settings = settings;
+        traceSink = sink;
         this.log = line -> {
             sink.accept(line);
             HunterJournal.get().add(line);
@@ -117,6 +119,7 @@ public final class HunterRuntime implements AutoCloseable {
 
     public String status() { return (settings.autopilot() ? "pilot: " : "shadow: ") + evaluation.latest(); }
     public void log(String message) { log.accept("HunterBot " + message); }
+    public void trace(String message) { traceSink.accept("HunterBot " + message); }
     public HunterWorldSession world() { return world; }
     public HunterRegionMemory regions() { return regions; }
     public HunterChunkIntake chunks() { return chunks; }

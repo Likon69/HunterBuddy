@@ -255,7 +255,7 @@ public final class HunterRoute {
         frontier = branch.frontier();
         if (lastKnown != null && (segment != null && segment.era() == ChunkEra.MODERN_STORED
             || navigation.era(runtime.regions().grid(), dimension, HunterCell.x(lastKnown), HunterCell.z(lastKnown)) == ChunkEra.MODERN_STORED)) {
-            modernTrail = new HunterModernTrail(settings, Math.toDegrees(heading) - 90);
+            modernTrail = new HunterModernTrail(settings, heading);
             segment = null;
             gapOrigin = null;
             gap = 0;
@@ -344,7 +344,7 @@ public final class HunterRoute {
         lastKnown = center;
         modernTrail = (frontier != null && frontier.segment().isEmpty()
             || navigation.era(runtime.regions().grid(), dimension, HunterCell.x(center), HunterCell.z(center)) == ChunkEra.MODERN_STORED)
-            ? new HunterModernTrail(settings, Math.toDegrees(direction) - 90) : null;
+            ? new HunterModernTrail(settings, direction) : null;
         resetTrailProgress();
         forgetBandFacts();
         gap = 0;
@@ -501,7 +501,10 @@ public final class HunterRoute {
     void observeVisibleTrail(TickContext ctx) {
         if (modernTrail == null || !following()) return;
         int radius = world.client().options.getClampedViewDistance();
-        if (modernTrail.observe(ctx, runtime.regions().grid(), dimension, navigation, radius, tuning())) addModernFrontiers(modernTrail.view().otherBranches());
+        if (modernTrail.observe(ctx, runtime.regions().grid(), dimension, navigation, radius, tuning())) {
+            runtime.trace(HunterViewTrace.format(modernTrail.view(), modernTrail.steadyHeading()));
+            addModernFrontiers(modernTrail.view().otherBranches());
+        }
     }
 
     void addModernFrontiers(List<HunterTrailBranch> branches) {

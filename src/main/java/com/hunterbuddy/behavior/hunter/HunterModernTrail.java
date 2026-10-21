@@ -7,13 +7,15 @@ import com.hunterbuddy.util.TrailHeading;
 public final class HunterModernTrail {
     private final HunterSettings settings;
     private final TrailHeading heading = new TrailHeading();
+    private double trailHeading;
     private HunterVisibleTrail view;
     private Long observedCell;
     private long observedTick = -20;
 
-    public HunterModernTrail(HunterSettings settings, double yaw) {
+    public HunterModernTrail(HunterSettings settings, double direction) {
         this.settings = settings;
-        heading.reset(yaw);
+        trailHeading = direction;
+        heading.reset(Math.toDegrees(direction) - 90);
     }
 
     public boolean observe(TickContext ctx, HunterGrid grid, HunterDimension dimension, HunterNavigation navigation,
@@ -21,13 +23,20 @@ public final class HunterModernTrail {
         long cell = HunterCell.key(ctx.sensors().feetX() >> 4, ctx.sensors().feetZ() >> 4);
         if (view != null && observedCell != null && observedCell == cell && ctx.tick() - observedTick < 20) return false;
         view = new HunterVisibleTrail(grid, dimension, navigation, ctx.sensors().x(), ctx.sensors().z(),
-            Math.toRadians(heading.steady() + 90), radius, tuning, settings.integer("modern-follow-chunks"), settings.integer("modern-memory-chunks"));
+            trailHeading, radius, tuning, settings.integer("modern-follow-chunks"), settings.integer("modern-memory-chunks"));
+        double wanted = view.referenceHeading();
+        if (!view.lost() && Double.isFinite(wanted)) {
+            double step = Math.toRadians(settings.integer("modern-trail-heading-step"));
+            double change = Math.IEEEremainder(wanted - trailHeading, 2 * Math.PI);
+            trailHeading = Math.IEEEremainder(trailHeading + Math.clamp(change, -step, step), 2 * Math.PI);
+        }
         observedCell = cell;
         observedTick = ctx.tick();
         return true;
     }
 
     public HunterVisibleTrail view() { return view; }
+    public double steadyHeading() { return Math.toRadians(heading.steady() + 90); }
 
     public double turnToward(long cell, Sensors sensors) {
         double wanted = Math.toDegrees(Math.atan2(HunterCell.z(cell) * 16.0 + 8 - sensors.z(), HunterCell.x(cell) * 16.0 + 8 - sensors.x())) - 90;

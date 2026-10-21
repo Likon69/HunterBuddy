@@ -26,9 +26,11 @@ public final class HunterVisibleTrail {
     private final int radius;
     private final double heading;
     private final Long anchor;
-    private final Long target;
+    private final HunterTrailTarget target;
     private final List<HunterTrailBranch> branches;
     private final HunterTrailBranch chosen;
+    private final String cause;
+    private final double referenceHeading;
 
     public HunterVisibleTrail(HunterGrid grid, HunterDimension dimension, HunterNavigation navigation,
                               double playerX, double playerZ, double heading, int radius, HunterTuning tuning, int follow, int memory) {
@@ -47,6 +49,8 @@ public final class HunterVisibleTrail {
             target = findMemoryTarget(memory);
             branches = List.of();
             chosen = null;
+            cause = target == null ? "none" : "memory";
+            referenceHeading = Double.NaN;
             return;
         }
         Map<Long, Integer> ahead = walk();
@@ -57,13 +61,30 @@ public final class HunterVisibleTrail {
         Long reference = chosen != null ? Long.valueOf(chosen.cell()) : ahead.keySet().stream().filter(key -> !visited(key))
             .max(Comparator.comparingInt(key -> ahead.get(key))).orElse(null);
         if (chosen == null && reference != null && distance(reference) < 2) reference = null;
-        if (reference == null) target = findMemoryTarget(memory);
-        else target = findTarget(reference, ahead, follow);
+        if (reference == null) {
+            target = findMemoryTarget(memory);
+            cause = target == null ? "none" : "memory";
+            referenceHeading = Double.NaN;
+        } else {
+            referenceHeading = chosen == null ? direction(reference) : chosen.heading();
+            target = findTarget(reference, ahead, follow);
+            cause = chosen == null ? "deepest" : "branch";
+        }
     }
 
     public Long anchor() { return anchor; }
-    public Long target() { return target; }
+    public Long target() { return target == null ? null : Long.valueOf(target.cell()); }
     public boolean lost() { return target == null; }
+    public int chunkX() { return x; }
+    public int chunkZ() { return z; }
+    public double trailHeading() { return heading; }
+    public double referenceHeading() { return referenceHeading; }
+    public List<HunterTrailBranch> branches() { return branches; }
+    public HunterTrailBranch chosen() { return chosen; }
+    public String cause() { return cause; }
+    public int depth() { return target == null ? -1 : target.depth(); }
+    public boolean straight() { return target != null && target.straight(); }
+    public double targetHeading() { return target == null ? Double.NaN : target.heading(); }
     public List<HunterTrailBranch> otherBranches() { return branches.stream().filter(branch -> !branch.equals(chosen)).toList(); }
 
     private Long findAnchor() {
@@ -82,15 +103,16 @@ public final class HunterVisibleTrail {
         return nearest;
     }
 
-    private Long findMemoryTarget(int memory) {
+    private HunterTrailTarget findMemoryTarget(int memory) {
         List<Long> candidates = new ArrayList<>();
         for (int dx = -memory; dx <= memory; dx++) for (int dz = -memory; dz <= memory; dz++) {
             long cell = HunterCell.key(x + dx, z + dz);
             double distance = distance(cell);
             if (distance >= 2 && distance <= memory && forward(cell) && !visited(cell) && trail(cell)) candidates.add(cell);
         }
-        return candidates.stream().sorted(Comparator.comparingDouble(this::distance))
+        Long selected = candidates.stream().sorted(Comparator.comparingDouble(this::distance))
             .filter(cell -> navigation.knownLine(grid, dimension, playerX, playerZ, cell)).findFirst().orElse(null);
+        return selected == null ? null : new HunterTrailTarget(selected, -1, false, direction(selected));
     }
 
     private boolean forward(long cell) {
@@ -123,20 +145,23 @@ public final class HunterVisibleTrail {
         List<HunterTrailBranch> result = new ArrayList<>();
         for (Set<Long> group : groups(edge)) {
             long cell = middle(group);
-            result.add(new HunterTrailBranch(cell, direction(cell)));
+            result.add(new HunterTrailBranch(cell, direction(cell), group.size()));
         }
         return List.copyOf(result);
     }
 
-    private long findTarget(long reference, Map<Long, Integer> depths, int follow) {
+    private HunterTrailTarget findTarget(long reference, Map<Long, Integer> depths, int follow) {
         long point = reference;
         while (depths.get(point) > follow) point = parents.get(point);
+        int originalDepth = depths.get(point);
         while (true) {
             int depth = depths.get(point);
             Set<Long> level = new LinkedHashSet<>();
             for (long cell : depths.keySet()) if (depths.get(cell) == depth) level.add(cell);
             long center = middle(component(point, level));
-            if (reachable(center) || depth <= 1) return center;
+            boolean clear = reachable(center);
+            if (clear || depth <= 1) return new HunterTrailTarget(center, depth, clear && depth == originalDepth,
+                center == reference ? referenceHeading : direction(center));
             point = parents.get(point);
         }
     }
