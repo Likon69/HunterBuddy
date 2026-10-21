@@ -15,7 +15,10 @@ public record HunterFoundSite(Kind kind, HunterDimension dimension, double x, do
     public enum Kind { STASH, BASE }
 
     public String center() { return Math.round(x) + "," + Math.round(z); }
-    public String waypoint() { return "FOUND_" + kind + " " + Math.round(x) + "_" + Math.round(z); }
+    public String waypoint() {
+        String id = String.format("%06x", Objects.hash(Math.round(x), Math.round(z)) & 0xffffff);
+        return "FOUND_" + kind + " " + id;
+    }
     public String evidenceText() {
         return evidence.entrySet().stream().sorted(Map.Entry.comparingByKey())
             .map(entry -> entry.getKey() + " x" + entry.getValue()).collect(Collectors.joining(" "));

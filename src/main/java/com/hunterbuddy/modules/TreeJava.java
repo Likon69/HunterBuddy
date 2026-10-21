@@ -1,6 +1,7 @@
 package com.hunterbuddy.modules;
 
 import com.hunterbuddy.HunterBuddyAddon;
+import com.hunterbuddy.behavior.bot.CoordinateCensor;
 import com.hunterbuddy.behavior.bot.LiveWorldBot;
 import com.hunterbuddy.behavior.core.BehaviorEngine;
 import com.hunterbuddy.behavior.core.Clock;
@@ -106,6 +107,9 @@ public final class TreeJava extends Module {
     private final FarmerCatalog farmerCatalog = FarmerCatalog.load();
     private final XaeroWaypoints farmerWaypoints = new XaeroWaypoints(world);
     private final FarmerZoneLookup farmerZoneLookup = new FarmerZoneLookup(farmerWaypoints, farmerSettings::zone);
+    private final Setting<Boolean> censorCoords = general.add(new BoolSetting.Builder()
+        .name("censor-coords").description("Hide coordinates on screen (TreeJava HUD, HunterBot journal HUD and chat messages) while streaming; log files keep them.")
+        .defaultValue(false).build());
     private final Setting<Boolean> hud = general.add(new BoolSetting.Builder()
         .name("hud").description("Show the registered TreeJava behavior HUD.").defaultValue(true).build());
     private final Setting<Boolean> fullTraceLog = general.add(new BoolSetting.Builder()
@@ -114,7 +118,7 @@ public final class TreeJava extends Module {
     private final Setting<Integer> rocketReserve = general.add(new IntSetting.Builder()
         .name("rocket-reserve").description("Minimum rockets kept by the consumable policy.")
         .defaultValue(1).min(0).build());
-    private final BehaviorMessages messages = new BehaviorMessages(text -> info("%s", text), HunterBuddyAddon.LOG::info,
+    private final BehaviorMessages messages = new BehaviorMessages(text -> info("%s", CoordinateCensor.apply(text)), HunterBuddyAddon.LOG::info,
         () -> mc.world != null);
     private final AlertPlugin alerts = new AlertPlugin(messages::alert, messages::stopped);
     private final JsonlSink jsonl = new JsonlSink(MeteorClient.FOLDER.toPath().resolve("hunterbuddy/bt"), fullTraceLog::get);
@@ -146,6 +150,7 @@ public final class TreeJava extends Module {
 
     public TreeJava() {
         super(HunterBuddyAddon.HUNT_CATEGORY, "TreeJava", "Behavior tree laboratory: live movement, mining, placement and simulated scenarios.");
+        CoordinateCensor.source(censorCoords::get);
         runInMainMenu = true;
         autoSubscribe = false;
         engine.bots().register("lab", () -> new LabBot(labSettings));
@@ -517,7 +522,7 @@ public final class TreeJava extends Module {
         mc.send(() -> {
             if (!world.available()) return;
             mc.disconnect(Text.literal(report.detail()));
-            mc.setScreen(new NoticeScreen(() -> mc.setScreen(new TitleScreen()), Text.literal("TreeJava stopped"), Text.literal(report.detail())));
+            mc.setScreen(new NoticeScreen(() -> mc.setScreen(new TitleScreen()), Text.literal("TreeJava stopped"), Text.literal(CoordinateCensor.apply(report.detail()))));
         });
     }
 
@@ -586,6 +591,10 @@ public final class TreeJava extends Module {
         if (world.legacyRegear()) { flight.cancel(); return; }
         engine.tickPost();
         finishStopped();
+    }
+
+    public boolean censorCoordsEnabled() {
+        return censorCoords.get();
     }
 
     public boolean hudEnabled() {

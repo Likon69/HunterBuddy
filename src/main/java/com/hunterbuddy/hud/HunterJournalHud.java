@@ -1,10 +1,12 @@
 package com.hunterbuddy.hud;
 
 import com.hunterbuddy.HunterBuddyAddon;
+import com.hunterbuddy.behavior.bot.CoordinateCensor;
 import com.hunterbuddy.behavior.hunter.HunterInfoRow;
 import com.hunterbuddy.behavior.hunter.HunterJournal;
 import com.hunterbuddy.behavior.hunter.HunterJournalEntry;
 import com.hunterbuddy.behavior.hunter.HunterJournalTab;
+import com.hunterbuddy.modules.TreeJava;
 import com.hunterbuddy.modules.messenger.ui.Painter;
 import com.hunterbuddy.modules.messenger.ui.Pointer;
 import java.util.ArrayList;
@@ -22,6 +24,7 @@ import meteordevelopment.meteorclient.systems.hud.Hud;
 import meteordevelopment.meteorclient.systems.hud.HudElement;
 import meteordevelopment.meteorclient.systems.hud.HudElementInfo;
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
+import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 import net.minecraft.client.gui.screen.ChatScreen;
@@ -110,6 +113,7 @@ public class HunterJournalHud extends HudElement {
     private double measuredScale = Double.NaN;
     private double measuredWidth = Double.NaN;
     private boolean measuredShadow;
+    private boolean censoredCoords;
     private int generation;
     private double lineH;
     private double rowH;
@@ -178,6 +182,13 @@ public class HunterJournalHud extends HudElement {
         if (!journal.running() && !isInEditor()) {
             setSize(0.0, 0.0);
             return;
+        }
+
+        TreeJava module = Modules.get().get(TreeJava.class);
+        boolean censor = module != null && module.censorCoordsEnabled();
+        if (censor != censoredCoords) {
+            censoredCoords = censor;
+            generation++;
         }
 
         double w = width.get();
@@ -370,6 +381,7 @@ public class HunterJournalHud extends HudElement {
     }
 
     private String fit(String text, double max) {
+        text = CoordinateCensor.apply(text);
         double full = painter.width(text);
         if (full <= max) return text;
 

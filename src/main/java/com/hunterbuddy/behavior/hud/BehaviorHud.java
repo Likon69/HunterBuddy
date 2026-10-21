@@ -1,6 +1,7 @@
 package com.hunterbuddy.behavior.hud;
 
 import com.hunterbuddy.HunterBuddyAddon;
+import com.hunterbuddy.behavior.bot.CoordinateCensor;
 import com.hunterbuddy.behavior.core.BehaviorStatus;
 import com.hunterbuddy.behavior.core.EngineSnapshot;
 import com.hunterbuddy.behavior.core.RootState;
@@ -35,8 +36,9 @@ public final class BehaviorHud extends HudElement {
         double height = renderer.textHeight(true) + 2;
         double width = 0;
         for (int i = 0; i < lines.size(); i++) {
-            width = Math.max(width, renderer.textWidth(lines.get(i), true));
-            renderer.text(lines.get(i), x, y + i * height, color, true);
+            String line = CoordinateCensor.apply(lines.get(i));
+            width = Math.max(width, renderer.textWidth(line, true));
+            renderer.text(line, x, y + i * height, color, true);
         }
         setSize(width, lines.size() * height);
     }

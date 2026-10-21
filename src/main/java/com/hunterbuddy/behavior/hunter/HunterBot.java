@@ -5,6 +5,7 @@ import com.hunterbuddy.behavior.bot.Bot;
 import com.hunterbuddy.behavior.bot.BotConfig;
 import com.hunterbuddy.behavior.bot.BotContext;
 import com.hunterbuddy.behavior.bot.BotStatus;
+import com.hunterbuddy.behavior.bot.CoordinateCensor;
 import com.hunterbuddy.behavior.core.EvidenceKind;
 import com.hunterbuddy.behavior.core.Node;
 import com.hunterbuddy.behavior.core.ProgressPolicy;
@@ -73,7 +74,7 @@ public class HunterBot implements Bot {
     @Override
     public void onStart(BotContext context) {
         requireContext(context);
-        runtime = new HunterRuntime(settings, HunterBuddyAddon.LOG::info, message -> ChatUtils.info("%s", message));
+        runtime = new HunterRuntime(settings, HunterBuddyAddon.LOG::info, message -> ChatUtils.info("%s", CoordinateCensor.apply(message)));
         runtime.start();
     }
 
