@@ -42,6 +42,11 @@ public final class HunterSettings {
         decimal(group, "native-path-distance", 400, 100, 2000, "M: projected native elytra target distance along the trail heading.");
         decimal(group, "modern-heading-turn-limit", 45, 1, 180, "M: maximum modern trail heading change in degrees per second.");
         integer(group, "modern-probe-chunks", 32, 1, 256, "M: maximum distance in chunks of each straight and away probe when the only modern trail continuation returns toward the highway.");
+        integer(group, "modern-approach-chunks", 32, 1, 256, "M: regular approach distance toward the highway before returning to the approach start.");
+        integer(group, "modern-visited-chunks", 3, 1, 8, "M: Chebyshev radius in chunks treated as visited while following a modern trail.");
+        integer(group, "modern-highway-corridor", 192, 16, 1024, "M: modern trail cells within this block distance of a highway are excluded.");
+        integer(group, "modern-end-min-chunks", 16, 1, 256, "M: minimum followed distance in chunks for a first-rank modern trail end.");
+        decimal(group, "modern-heading-smoothing", 0.5, 0.05, 1, "M: fraction of the angular difference toward the modern trail average applied at each view.");
         decimal(group, "modern-path-distance", 400, 100, 2000, "M: projected modern trail flight target distance in blocks.");
         integer(group, "modern-follow-chunks", 6, 2, 32, "M: target distance in neighbor steps along the visible trail.");
         integer(group, "modern-memory-chunks", 64, 2, 256, "M: maximum distance in chunks to a forward trail continuation reachable through known terrain.");

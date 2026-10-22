@@ -33,43 +33,71 @@ public final class HunterSkipMemory {
         }
     }
 
-    void retainEnd(long cell, ChunkEra era, List<String> segments) {
+    void retainEnd(long cell, ChunkEra era, List<String> segments, boolean late) {
         HunterCrossing crossing = route.openCrossing();
         if (crossing != null && Math.hypot(HunterCell.x(cell) + .5 - crossing.destination().x() / 16,
             HunterCell.z(cell) + .5 - crossing.destination().z() / 16) < route.vd()) return;
         HunterNode known = route.skips.stream().filter(node -> node.dimension == route.dimension() && node.kind == HunterNode.Kind.END
             && Math.hypot(node.chunkX - HunterCell.x(cell), node.chunkZ - HunterCell.z(cell)) < route.vd()).findFirst().orElse(null);
         if (known != null) {
-            if (known.skip == null) route.endCandidate = key(known);
+            if (known.late && !late) {
+                known.late = false;
+                HunterGrid grid = route.runtime.regions().grid(known.dimension);
+                HunterNode current = grid == null ? null : grid.nodes.get(known.id);
+                if (current != null) {
+                    current.late = false;
+                    grid.touch(current.chunkX, current.chunkZ);
+                }
+            }
+            if (known.skip == null && !known.late) route.endCandidate = key(known);
+            else if (key(known).equals(route.endCandidate)) route.endCandidate = "";
+            route.runtime.log("SKIP_RETAINED kind=END late=" + known.late + " node=" + known.id + " dim=" + known.dimension);
             return;
         }
         HunterNode node = new HunterNode(route.dimension(), HunterCell.x(cell), HunterCell.z(cell), HunterNode.Kind.END,
             HunterNode.Square.NONE, 0, era, segments, System.currentTimeMillis());
+        node.late = late;
         HunterGrid grid = route.runtime.regions().grid();
         if (grid != null) grid.putNode(node);
         route.skips.add(node.snapshot());
-        route.endCandidate = key(node);
-        route.runtime.log("SKIP_RETAINED kind=END node=" + node.id + " dim=" + node.dimension);
+        if (!late) route.endCandidate = key(node);
+        route.runtime.log("SKIP_RETAINED kind=END late=" + late + " node=" + node.id + " dim=" + node.dimension);
     }
 
     HunterNode best() {
+        synchronizeStatuses();
+        if (route.crossingRefused) return null;
+        HunterNode end = route.skips.stream().filter(node -> node.dimension == route.dimension() && node.skip == null && !node.late
+            && key(node).equals(route.endCandidate)).findFirst().orElse(null);
+        if (end != null) return end;
+        return route.skips.stream().filter(node -> node.dimension == route.dimension() && node.skip == null && !node.late && knownPath(node))
+            .min(Comparator.comparingDouble((HunterNode node) -> route.distance(HunterCell.key(node.chunkX, node.chunkZ)))
+                .thenComparing(node -> node.id)).orElse(null);
+    }
+
+    HunterNode lateBest() {
+        synchronizeStatuses();
+        if (route.crossingRefused) return null;
+        return route.skips.stream().filter(node -> node.dimension == route.dimension() && node.kind == HunterNode.Kind.END
+                && node.skip == null && node.late && knownPath(node))
+            .min(Comparator.comparingDouble((HunterNode node) -> route.distance(HunterCell.key(node.chunkX, node.chunkZ)))
+                .thenComparing(node -> node.id)).orElse(null);
+    }
+
+    private void synchronizeStatuses() {
         for (HunterNode node : route.skips) {
             HunterGrid grid = route.runtime.regions().grid(node.dimension);
             HunterNode current = grid == null ? null : grid.nodes.get(node.id);
-            if (current != null && current.skip != null) node.skip = current.skip;
+            if (current != null) {
+                if (current.skip != null) node.skip = current.skip;
+                node.late = current.late;
+            }
             if (node.skip == null && oppositeCrossing(node)) {
                 node.skip = HunterNode.Skip.EXPLORED;
                 if (current != null) { current.skip = node.skip; grid.touch(node.chunkX, node.chunkZ); }
             }
-            if (node.skip != null && key(node).equals(route.endCandidate)) route.endCandidate = "";
         }
-        if (route.crossingRefused) return null;
-        HunterNode end = route.skips.stream().filter(node -> node.dimension == route.dimension() && node.skip == null
-            && key(node).equals(route.endCandidate)).findFirst().orElse(null);
-        if (end != null) return end;
-        return route.skips.stream().filter(node -> node.dimension == route.dimension() && node.skip == null && knownPath(node))
-            .min(Comparator.comparingDouble((HunterNode node) -> route.distance(HunterCell.key(node.chunkX, node.chunkZ)))
-                .thenComparing(node -> node.id)).orElse(null);
+        if (route.skips.stream().noneMatch(node -> node.skip == null && !node.late && key(node).equals(route.endCandidate))) route.endCandidate = "";
     }
 
     private boolean knownPath(HunterNode node) {
@@ -102,6 +130,7 @@ public final class HunterSkipMemory {
         if (node.skip != null) known.skip = node.skip;
         else if (known.skip != null) node.skip = known.skip;
         known.score = node.score;
+        known.late = node.late;
     }
 
     private boolean oppositeCrossing(HunterNode node) {

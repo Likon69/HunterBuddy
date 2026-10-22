@@ -29,6 +29,7 @@ public final class HunterNode {
     public HunterArrival arrival;
     public boolean noPlayerTrace;
     public boolean inspected;
+    public boolean late;
     public Skip skip;
     public transient long evaluatedAt;
 
@@ -77,6 +78,7 @@ public final class HunterNode {
         copy.arrival = arrival;
         copy.noPlayerTrace = noPlayerTrace;
         copy.inspected = inspected;
+        copy.late = late;
         copy.skip = skip;
         return copy;
     }

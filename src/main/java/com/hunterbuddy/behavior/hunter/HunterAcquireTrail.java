@@ -48,7 +48,7 @@ public final class HunterAcquireTrail extends Action {
                 return Success.INSTANCE;
             }
             Long modern = route.navigation.modernTrail(grid, route.dimension(), route.x(), route.z(),
-                route.world.client().options.getClampedViewDistance(), route.tuning());
+                route.world.client().options.getClampedViewDistance(), route.tuning(), route.settings.integer("modern-highway-corridor"));
             if (modern != null) {
                 route.selectBand(modern, route.arrival ? 0 : heading);
                 route.observeVisibleTrail(ctx);

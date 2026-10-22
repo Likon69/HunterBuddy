@@ -183,7 +183,11 @@ public final class HunterExploration {
     }
 
     public static boolean visited(HunterGrid grid, long key) {
-        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) {
+        return visitedWithin(grid, key, 1);
+    }
+
+    public static boolean visitedWithin(HunterGrid grid, long key, int chunks) {
+        for (int x = -chunks; x <= chunks; x++) for (int z = -chunks; z <= chunks; z++) {
             if (grid.visited(HunterCell.key(HunterCell.x(key) + x, HunterCell.z(key) + z))) return true;
         }
         return false;

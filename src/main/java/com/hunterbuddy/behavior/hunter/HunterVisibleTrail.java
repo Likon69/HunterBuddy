@@ -12,10 +12,17 @@ import java.util.Map;
 import java.util.Set;
 
 public final class HunterVisibleTrail {
+    private static final double BRANCH_TIE = Math.toRadians(15);
+    private static final double HYSTERESIS_WINDOW = Math.toRadians(25);
+    private static final double HYSTERESIS_ALLOWANCE = Math.toRadians(20);
+    private static final double AVERAGE_CONE = Math.toRadians(45);
+    private static final double APPROACH_RATIO = 0.5;
+    private static final int ROOT_RADIUS = 2;
     private final HunterGrid grid;
     private final HunterDimension dimension;
     private final HunterNavigation navigation;
     private final HunterTuning tuning;
+    private final HunterViewRules rules;
     private final HunterHighways highways = new HunterHighways();
     private final Map<Long, ChunkEra> eras = new HashMap<>();
     private final Map<Long, Boolean> trails = new HashMap<>();
@@ -35,10 +42,12 @@ public final class HunterVisibleTrail {
     private final String cause;
     private final double referenceHeading;
     private final double averageHeading;
+    private final boolean relaxed;
     private boolean highwayContinuation;
 
     public HunterVisibleTrail(HunterGrid grid, HunterDimension dimension, HunterNavigation navigation,
-                              double playerX, double playerZ, double heading, int radius, HunterTuning tuning, int follow, int memory, boolean arrival) {
+                              double playerX, double playerZ, double heading, int radius, HunterTuning tuning,
+                              int follow, int memory, boolean arrival, HunterViewRules rules) {
         this.grid = grid;
         this.dimension = dimension;
         this.navigation = navigation;
@@ -50,24 +59,33 @@ public final class HunterVisibleTrail {
         this.radius = radius;
         this.tuning = tuning;
         this.arrival = arrival;
+        this.rules = rules;
         highwayDistance = highways.distance(dimension, playerX, playerZ);
         anchor = findAnchor();
         if (anchor == null) {
-            target = arrival ? null : findMemoryTarget(memory);
+            relaxed = false;
+            target = arrival || rules.around() ? null : findMemoryTarget(memory);
             branches = List.of();
             chosen = null;
-            cause = target == null ? "none" : "memory";
+            cause = rules.around() ? "around" : target == null ? "none" : "memory";
             referenceHeading = Double.NaN;
             averageHeading = Double.NaN;
             return;
         }
         Map<Long, Integer> ahead = walk();
-        if (!forward(anchor)) ahead.remove(anchor);
         branches = findBranches(ahead);
-        Comparator<HunterTrailBranch> preference = arrival
-            ? Comparator.comparingInt((HunterTrailBranch branch) -> ahead.get(branch.cell())).reversed()
-            : Comparator.comparingDouble(branch -> Math.abs(Math.IEEEremainder(branch.heading() - heading, 2 * Math.PI)));
-        chosen = branches.stream().filter(branch -> !branch.towardHighway()).min(preference).orElse(null);
+        if (arrival) {
+            relaxed = false;
+            chosen = branches.stream().filter(branch -> !branch.towardHighway())
+                .max(Comparator.comparingInt(branch -> ahead.getOrDefault(branch.cell(), 0))).orElse(null);
+        } else if (rules.strict()) {
+            relaxed = false;
+            chosen = choose(branches.stream().filter(branch -> !branch.towardHighway()).toList());
+        } else {
+            List<HunterTrailBranch> ok = branches.stream().filter(branch -> !branch.towardHighway()).toList();
+            relaxed = ok.isEmpty();
+            chosen = choose(relaxed ? branches : ok);
+        }
         if (arrival && chosen == null) {
             target = null;
             cause = "none";
@@ -75,10 +93,24 @@ public final class HunterVisibleTrail {
             averageHeading = Double.NaN;
             return;
         }
+        if (rules.around()) {
+            if (chosen == null) {
+                target = null;
+                cause = "around";
+                referenceHeading = Double.NaN;
+                averageHeading = Double.NaN;
+            } else {
+                referenceHeading = chosen.heading();
+                target = findTarget(chosen.cell(), ahead, follow);
+                cause = "around";
+                averageHeading = averageHeading(ahead.keySet(), chosen.heading());
+            }
+            return;
+        }
         Long reference = chosen != null ? Long.valueOf(chosen.cell()) : findReference(ahead);
         if (chosen == null && reference != null && distance(reference) < 2) reference = null;
         if (reference == null) {
-            target = findMemoryTarget(memory);
+            target = arrival ? null : findMemoryTarget(memory);
             cause = target == null ? "none" : "memory";
             referenceHeading = Double.NaN;
             averageHeading = Double.NaN;
@@ -86,7 +118,8 @@ public final class HunterVisibleTrail {
             referenceHeading = chosen == null ? direction(reference) : chosen.heading();
             target = findTarget(reference, ahead, follow);
             cause = chosen == null ? "deepest" : "branch";
-            averageHeading = averageHeading(ahead.keySet());
+            double coneHeading = chosen == null ? heading : referenceHeading;
+            averageHeading = averageHeading(ahead.keySet(), coneHeading);
         }
     }
 
@@ -105,6 +138,9 @@ public final class HunterVisibleTrail {
     public int depth() { return target == null ? -1 : target.depth(); }
     public boolean straight() { return target != null && target.straight(); }
     public double targetHeading() { return target == null ? Double.NaN : target.heading(); }
+    public boolean around() { return rules.around(); }
+    public boolean strict() { return rules.strict(); }
+    public boolean relaxed() { return relaxed; }
     public List<HunterTrailBranch> otherBranches() { return branches.stream().filter(branch -> !branch.equals(chosen)).toList(); }
 
     private Long findAnchor() {
@@ -133,7 +169,10 @@ public final class HunterVisibleTrail {
         candidates.sort(Comparator.comparingDouble(this::distance));
         for (long cell : candidates) {
             if (!navigation.knownLine(grid, dimension, playerX, playerZ, cell)) continue;
-            if (approachesHighway(cell)) { highwayContinuation = true; continue; }
+            if (approachesHighway(cell) && (rules.strict() || !relaxed)) {
+                highwayContinuation = true;
+                continue;
+            }
             return new HunterTrailTarget(cell, -1, false, direction(cell));
         }
         return null;
@@ -143,7 +182,7 @@ public final class HunterVisibleTrail {
         Long reference = null;
         for (long cell : depths.keySet()) {
             if (visited(cell)) continue;
-            if (approachesHighway(cell)) {
+            if (approachesHighway(cell) && (rules.strict() || !relaxed)) {
                 if (distance(cell) >= 2) highwayContinuation = true;
                 continue;
             }
@@ -152,14 +191,14 @@ public final class HunterVisibleTrail {
         return reference;
     }
 
-    private double averageHeading(Set<Long> cells) {
+    private double averageHeading(Set<Long> cells, double centerHeading) {
         double total = 0;
         double sumX = 0;
         double sumZ = 0;
         for (long cell : cells) {
-            if (visited(cell) || approachesHighway(cell)) continue;
-            double deviation = Math.abs(Math.IEEEremainder(direction(cell) - referenceHeading, 2 * Math.PI));
-            if (deviation > Math.PI / 4) continue;
+            if (visited(cell) || approachesHighway(cell) && (rules.strict() || !relaxed)) continue;
+            double deviation = Math.abs(Math.IEEEremainder(direction(cell) - centerHeading, 2 * Math.PI));
+            if (deviation > AVERAGE_CONE) continue;
             double weight = TrailHeading.weight(Math.toDegrees(deviation), .6, distance(cell) * 16);
             total += weight;
             sumX += (HunterCell.x(cell) + .5) * weight;
@@ -168,12 +207,32 @@ public final class HunterVisibleTrail {
         return total == 0 ? Double.NaN : Math.atan2(sumZ / total - playerZ, sumX / total - playerX);
     }
 
+    private HunterTrailBranch choose(List<HunterTrailBranch> candidates) {
+        if (candidates.isEmpty()) return null;
+        double bestAlignment = candidates.stream().mapToDouble(branch -> alignment(branch.heading())).min().orElseThrow();
+        HunterTrailBranch best = candidates.stream().filter(branch -> alignment(branch.heading()) <= bestAlignment + BRANCH_TIE)
+            .max(Comparator.comparingInt(HunterTrailBranch::size)
+                .thenComparingDouble(branch -> -alignment(branch.heading()))
+                .thenComparingLong(branch -> -branch.cell())).orElseThrow();
+        if (!Double.isFinite(rules.previousChoice())) return best;
+        HunterTrailBranch previous = candidates.stream()
+            .filter(branch -> Math.abs(wrap(branch.heading() - rules.previousChoice())) <= HYSTERESIS_WINDOW)
+            .min(Comparator.comparingDouble((HunterTrailBranch branch) -> Math.abs(wrap(branch.heading() - rules.previousChoice())))
+                .thenComparing(Comparator.comparingInt(HunterTrailBranch::size).reversed())
+                .thenComparingLong(HunterTrailBranch::cell)).orElse(null);
+        return previous != null && alignment(previous.heading()) <= alignment(best.heading()) + HYSTERESIS_ALLOWANCE
+            ? previous : best;
+    }
+
+    private double alignment(double direction) { return Math.abs(wrap(direction - heading)); }
+    private static double wrap(double radians) { return Math.IEEEremainder(radians, 2 * Math.PI); }
+
     private boolean approachesHighway(long cell) {
-        return highways.distance(dimension, cell) < highwayDistance - .5 * distance(cell) * 16;
+        return highways.distance(dimension, cell) < highwayDistance - APPROACH_RATIO * distance(cell) * 16;
     }
 
     private boolean forward(long cell) {
-        if (arrival) return true;
+        if (arrival || rules.around()) return true;
         double dx = HunterCell.x(cell) + .5 - playerX;
         double dz = HunterCell.z(cell) + .5 - playerZ;
         return dx * Math.cos(heading) + dz * Math.sin(heading) >= -1e-9;
@@ -182,8 +241,16 @@ public final class HunterVisibleTrail {
     private Map<Long, Integer> walk() {
         Map<Long, Integer> depths = new LinkedHashMap<>();
         ArrayDeque<Long> pending = new ArrayDeque<>();
-        depths.put(anchor, 0);
-        pending.add(anchor);
+        Set<Long> roots = new LinkedHashSet<>();
+        for (int dx = -ROOT_RADIUS; dx <= ROOT_RADIUS; dx++) for (int dz = -ROOT_RADIUS; dz <= ROOT_RADIUS; dz++) {
+            long cell = HunterCell.key(x + dx, z + dz);
+            if (Math.max(Math.abs(dx), Math.abs(dz)) <= ROOT_RADIUS && trail(cell)) roots.add(cell);
+        }
+        if (roots.isEmpty() && anchor != null) roots.add(anchor);
+        for (long root : roots) {
+            depths.put(root, 0);
+            pending.addLast(root);
+        }
         while (!pending.isEmpty()) {
             long cell = pending.removeFirst();
             for (long neighbor : neighbors(cell)) {
@@ -194,6 +261,7 @@ public final class HunterVisibleTrail {
                 pending.addLast(neighbor);
             }
         }
+        roots.stream().filter(root -> !forward(root)).forEach(depths::remove);
         return depths;
     }
 
@@ -204,15 +272,21 @@ public final class HunterVisibleTrail {
         for (Set<Long> group : groups(edge)) {
             long cell = middle(group);
             boolean towardHighway = approachesHighway(cell);
-            highwayContinuation |= towardHighway;
+            if (rules.strict()) highwayContinuation |= towardHighway;
             result.add(new HunterTrailBranch(cell, direction(cell), group.size(), towardHighway));
         }
         return List.copyOf(result);
     }
 
     private HunterTrailTarget findTarget(long reference, Map<Long, Integer> depths, int follow) {
+        Integer referenceDepth = depths.get(reference);
+        if (referenceDepth == null) return new HunterTrailTarget(reference, 0, false, direction(reference));
         long point = reference;
-        while (depths.get(point) > follow) point = parents.get(point);
+        while (depths.get(point) > follow) {
+            Long parent = parents.get(point);
+            if (parent == null || !depths.containsKey(parent)) break;
+            point = parent;
+        }
         int originalDepth = depths.get(point);
         while (true) {
             int depth = depths.get(point);
@@ -222,7 +296,9 @@ public final class HunterVisibleTrail {
             boolean clear = reachable(center);
             if (clear || depth <= 1) return new HunterTrailTarget(center, depth, clear && depth == originalDepth,
                 center == reference ? referenceHeading : direction(center));
-            point = parents.get(point);
+            Long parent = parents.get(point);
+            if (parent == null || !depths.containsKey(parent)) return new HunterTrailTarget(center, depth, false, direction(center));
+            point = parent;
         }
     }
 
@@ -244,13 +320,13 @@ public final class HunterVisibleTrail {
     }
 
     private boolean inView(long cell) { return Math.hypot(HunterCell.x(cell) - x, HunterCell.z(cell) - z) <= radius; }
-    private boolean visited(long cell) { return grid != null && HunterExploration.visited(grid, cell); }
+    private boolean visited(long cell) { return grid != null && HunterExploration.visitedWithin(grid, cell, rules.visitedChunks()); }
     private double distance(long cell) { return Math.hypot(HunterCell.x(cell) + .5 - playerX, HunterCell.z(cell) + .5 - playerZ); }
     private double direction(long cell) { return Math.atan2(HunterCell.z(cell) + .5 - playerZ, HunterCell.x(cell) + .5 - playerX); }
     private ChunkEra era(long cell) { return eras.computeIfAbsent(cell, key -> navigation.era(grid, dimension, HunterCell.x(key), HunterCell.z(key))); }
     private boolean trail(long cell) {
         return trails.computeIfAbsent(cell, key -> era(key).trail()
-            && highways.distance(dimension, key) > tuning.highwayTolerance());
+            && highways.distance(dimension, key) > rules.corridor());
     }
 
     private static long middle(Set<Long> cells) {

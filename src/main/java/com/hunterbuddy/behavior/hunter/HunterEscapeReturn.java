@@ -1,0 +1,50 @@
+package com.hunterbuddy.behavior.hunter;
+
+import com.hunterbuddy.behavior.core.Action;
+import com.hunterbuddy.behavior.core.FailureCode;
+import com.hunterbuddy.behavior.core.NodeResult;
+import com.hunterbuddy.behavior.core.OperationFailure;
+import com.hunterbuddy.behavior.core.Running;
+import com.hunterbuddy.behavior.core.Success;
+import com.hunterbuddy.behavior.core.TickContext;
+
+public final class HunterEscapeReturn extends Action {
+    private final HunterRoute route;
+
+    public HunterEscapeReturn(HunterRoute route) {
+        super("return-to-modern-approach-start");
+        this.route = route;
+        limit(Integer.MAX_VALUE);
+    }
+
+    @Override
+    protected void onActionStart(TickContext ctx) {
+        HunterModernTrail modern = route.modernTrail;
+        modern.beginReturn();
+        route.resetTrailProgress();
+        double x = ctx.sensors().x();
+        double z = ctx.sensors().z();
+        route.runtime.log("ESCAPE_START n=" + modern.escapes() + " x=" + Math.round(x) + " z=" + Math.round(z)
+            + " hw=" + Math.round(route.highways.distance(route.dimension(), x, z)));
+    }
+
+    @Override
+    protected NodeResult onActionTick(TickContext ctx) {
+        try {
+            HunterModernTrail modern = route.modernTrail;
+            HunterModernTrail.ApproachStart start = modern.approachStart();
+            if (start == null) return fail(FailureCode.NO_OPTION, "modern approach return point disappeared");
+            route.aim(start.position(), ctx);
+            double distance = Math.hypot(ctx.sensors().x() - start.position().getX(), ctx.sensors().z() - start.position().getZ());
+            if (distance <= 16) {
+                modern.finishReturn(start.position());
+                route.heading = modern.steadyHeading();
+                route.resetTrailProgress();
+                route.runtime.log("ESCAPE_DONE n=" + modern.escapes());
+                return Success.INSTANCE;
+            }
+            return new Running("returning to the start of a regular highway approach");
+        } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
+        catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
+    }
+}

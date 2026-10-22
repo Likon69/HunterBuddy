@@ -16,6 +16,7 @@ public final class HunterChooseSkip extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             HunterNode node = route.skipMemory.best();
+            if (node == null) node = route.skipMemory.lateBest();
             if (node == null) return fail(FailureCode.NO_OPTION, "no unexplored portal skip in the current dimension");
             String tools = HunterPortalMaterials.toolsRefusal(route);
             String refusal = tools == null ? HunterPortalMaterials.refusal(route) : tools;
@@ -29,7 +30,7 @@ public final class HunterChooseSkip extends Action {
             HunterCheckPoint point = new HunterCheckPoint(node.x(), route.world.feet().getY(), node.z());
             route.skip = new HunterCheckContext(route, node, point);
             route.runtime.log("SKIP_SELECTED kind=" + node.kind + " node=" + node.id + " dim=" + node.dimension
-                + " distance=" + route.distance(HunterCell.key(node.chunkX, node.chunkZ)));
+                + " distance=" + route.distance(HunterCell.key(node.chunkX, node.chunkZ)) + " late=" + node.late);
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
