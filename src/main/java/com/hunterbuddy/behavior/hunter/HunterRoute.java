@@ -41,7 +41,7 @@ public final class HunterRoute {
     final BaritoneBridge baritone;
     final Outputs outputs;
     final EquipmentJournal journal = new BlackboardEquipmentJournal("hunter", null);
-    final HunterNavigation navigation = new HunterNavigation();
+    final HunterNavigation navigation;
     final HunterHighways highways = new HunterHighways();
     private final boolean paletteChunksEnabled;
     private Double startingHeading;
@@ -107,7 +107,7 @@ public final class HunterRoute {
     private HunterTuning measuredTuning;
     private long savedReadAt = Long.MIN_VALUE;
 
-    public HunterRoute(HunterRouteRuntime runtime, HunterSettings settings, WorldReader world, BaritoneBridge baritone, Outputs outputs, HunterPassage passage, HunterPlayerView player) {
+    public HunterRoute(HunterRouteRuntime runtime, HunterSettings settings, WorldReader world, BaritoneBridge baritone, Outputs outputs, HunterPassage passage, HunterPlayerView player, HunterNavigation navigation) {
         this.runtime = runtime;
         this.settings = settings;
         this.world = world;
@@ -115,6 +115,7 @@ public final class HunterRoute {
         this.outputs = outputs;
         this.passage = passage;
         this.player = Objects.requireNonNull(player);
+        this.navigation = Objects.requireNonNull(navigation);
         startingHeading = !player.present() ? null : Math.toRadians(player.yaw() + 90);
         heading = startingHeading == null ? 0 : startingHeading;
         paletteChunksEnabled = player.paletteChunksEnabled();
