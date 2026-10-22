@@ -33,6 +33,37 @@ public final class HunterHighways {
         return best;
     }
 
+    public boolean near(HunterDimension dimension, long cell, double tolerance) {
+        double x = HunterCell.x(cell) * 16.0 + 8;
+        double z = HunterCell.z(cell) * 16.0 + 8;
+        double reach = tolerance + 1;
+        if (Math.min(Math.min(Math.abs(x), Math.abs(z)), Math.min(Math.abs(x - z), Math.abs(x + z)) / Math.sqrt(2)) <= tolerance) return true;
+        if (dimension != HunterDimension.NETHER) return false;
+        double ax = Math.abs(x);
+        double az = Math.abs(z);
+        double outer = Math.max(ax, az);
+        for (int radius : RINGS) {
+            if (Math.abs(radius - outer) > reach) continue;
+            double ring = ax <= radius && az <= radius ? Math.min(radius - ax, radius - az)
+                : Math.hypot(Math.max(0, ax - radius), Math.max(0, az - radius));
+            if (ring <= tolerance) return true;
+        }
+        for (int radius : DIAMONDS) {
+            if (Math.abs(ax + az - radius) / Math.sqrt(2) > reach) continue;
+            if (segment(ax, az, radius, 0, 0, radius) <= tolerance) return true;
+        }
+        for (int coordinate = -50000; coordinate < 50000; coordinate += 5000) {
+            if (coordinate == 0) continue;
+            if (Math.abs(x - coordinate) <= reach && segment(x, z, coordinate, -50000, coordinate, 50000) <= tolerance) return true;
+            if (Math.abs(z - coordinate) <= reach && segment(x, z, -50000, coordinate, 50000, coordinate) <= tolerance) return true;
+        }
+        for (int side : new int[]{-1, 1}) for (int direction : new int[]{-1, 1}) {
+            if (segment(x, z, 50000 * direction, 50000 * side, 125000 * direction, 50000 * side) <= tolerance) return true;
+            if (segment(x, z, 50000 * side, 50000 * direction, 50000 * side, 125000 * direction) <= tolerance) return true;
+        }
+        return false;
+    }
+
     private double segment(double x, double z, double x1, double z1, double x2, double z2) {
         double dx = x2 - x1;
         double dz = z2 - z1;

@@ -6,9 +6,7 @@ import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.List;
-import java.util.PriorityQueue;
 import java.util.function.Consumer;
 import java.util.function.DoubleSupplier;
 import net.minecraft.util.math.BlockPos;
@@ -28,7 +26,7 @@ final class HunterKnownPaths {
     private final Long2LongOpenHashMap parents = new Long2LongOpenHashMap();
     private final Long2ByteOpenHashMap kinds = new Long2ByteOpenHashMap();
     private final LongOpenHashSet settled = new LongOpenHashSet();
-    private final PriorityQueue<Step> open = new PriorityQueue<>(Comparator.comparingDouble(Step::cost));
+    private final HunterCostHeap open = new HunterCostHeap();
     private HunterGrid grid;
     private HunterDimension dimension;
     private long start;
@@ -107,7 +105,10 @@ final class HunterKnownPaths {
         if (this.grid != grid || this.dimension != dimension || start != from || costs.isEmpty()) restart(grid, dimension, from);
         if (settled.contains(target) || open.isEmpty() || settled.size() >= FIELD_CELLS) return;
         long began = System.nanoTime();
-        while (!settled.contains(target) && !open.isEmpty() && settled.size() < FIELD_CELLS) expand(open.poll());
+        while (!settled.contains(target) && !open.isEmpty() && settled.size() < FIELD_CELLS) {
+            open.poll();
+            expand(open.polledCell(), open.polledCost());
+        }
         log.accept("KNOWN_FIELD cells=" + settled.size() + " settled=" + settled.contains(target)
             + " ms=" + Math.round((System.nanoTime() - began) / 100_000.0) / 10.0);
     }
@@ -122,24 +123,24 @@ final class HunterKnownPaths {
         settled.clear();
         open.clear();
         costs.put(from, 0.0);
-        open.add(new Step(from, 0));
+        open.add(from, 0);
     }
 
-    private void expand(Step step) {
-        if (!settled.add(step.cell)) return;
-        int x = HunterCell.x(step.cell);
-        int z = HunterCell.z(step.cell);
+    private void expand(long cell, double reached) {
+        if (!settled.add(cell)) return;
+        int x = HunterCell.x(cell);
+        int z = HunterCell.z(cell);
         for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
             if (dx == 0 && dz == 0) continue;
             long next = HunterCell.key(x + dx, z + dz);
             if (settled.contains(next)) continue;
             byte kind = kind(next);
             if (kind == UNSEEN) continue;
-            double cost = step.cost + (dx != 0 && dz != 0 ? DIAGONAL : 1) * (kind == NEAR_HIGHWAY ? HIGHWAY_COST : 1);
+            double cost = reached + (dx != 0 && dz != 0 ? DIAGONAL : 1) * (kind == NEAR_HIGHWAY ? HIGHWAY_COST : 1);
             if (cost >= costs.get(next)) continue;
             costs.put(next, cost);
-            parents.put(next, step.cell);
-            open.add(new Step(next, cost));
+            parents.put(next, cell);
+            open.add(next, cost);
         }
     }
 
@@ -147,12 +148,10 @@ final class HunterKnownPaths {
         byte known = kinds.get(cell);
         if (known != 0) return known;
         byte kind = navigation.era(grid, dimension, HunterCell.x(cell), HunterCell.z(cell)) == ChunkEra.UNSEEN ? UNSEEN
-            : highways.distance(dimension, cell) <= highwayTolerance.getAsDouble() ? NEAR_HIGHWAY : OPEN;
+            : highways.near(dimension, cell, highwayTolerance.getAsDouble()) ? NEAR_HIGHWAY : OPEN;
         kinds.put(cell, kind);
         return kind;
     }
-
-    private record Step(long cell, double cost) {}
 
     static final class Travel {
         final long target;
