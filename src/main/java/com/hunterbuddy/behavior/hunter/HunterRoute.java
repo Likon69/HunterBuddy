@@ -30,9 +30,6 @@ import net.minecraft.util.math.BlockPos;
 public final class HunterRoute {
     public static final Key<String> FAILURE = new Key<>("hunter-route-failure", String.class, Scope.OWNER, false);
     private static final long WAITING_TICKS = 40;
-    private static final int BAND_TRACE = 8;
-    private static final double MIN_TURN_CHUNKS = 3;
-    private static final double MAX_TURN_DEGREES = 60;
     private static final long TRAIL_PROGRESS_TICKS = 60 * 20L;
     final HunterRouteRuntime runtime;
     final HunterSettings settings;
@@ -47,6 +44,8 @@ public final class HunterRoute {
     private final boolean paletteChunksEnabled;
     private Double startingHeading;
     HunterModernTrail modernTrail;
+    final Deque<Long> eraAnchors = new ArrayDeque<>();
+    Long anchorReturn;
     private HunterDimension dimension;
     private final Map<HunterDimension, HunterBranchState> branches = new EnumMap<>(HunterDimension.class);
     final HunterPassage passage;
@@ -85,20 +84,7 @@ public final class HunterRoute {
     boolean legRefused;
     BlockPos target;
     Long lastKnown;
-    Long gapOrigin;
     double heading;
-    int gap;
-    int searchIndex = -1;
-    boolean searchAllObserved;
-    boolean searchRetried;
-    long unseenSince = -1;
-    private final Deque<Long> bandTrace = new ArrayDeque<>();
-    private final Deque<Long> recentTrace = new ArrayDeque<>();
-    private Long refusedTurn;
-    Long recoverTo;
-    boolean recoveryPointEmpty;
-    int recoveries;
-    long noOldSince = -1;
     String result = "no private old trail available";
     String flightFailure;
     String acquireFailure;
@@ -269,13 +255,10 @@ public final class HunterRoute {
     boolean noFreeInventorySlot() { return new InventoryLayout(world).freeSlot() < 0; }
     boolean flightResourcesExhausted() { return flightReserveReached() || noChestplate(); }
     boolean publicLegRefused() { return legRefused; }
-    boolean trailMemoryMissing() { return runtime.regions().grid() == null && (following() || searching()); }
+    boolean trailMemoryMissing() { return runtime.regions().grid() == null && following(); }
     boolean traceLost() {
-        return !recovering() && (following() || inGap() || searching())
-            && (modernTrail == null && noOldSince >= 0 && routeTick - noOldSince >= settings.integer("lost-seconds") * 20L
-                || trailGainAt >= 0 && routeTick - trailGainAt >= TRAIL_PROGRESS_TICKS);
+        return following() && trailGainAt >= 0 && routeTick - trailGainAt >= TRAIL_PROGRESS_TICKS;
     }
-    boolean lostAtRecoveryLimit() { return traceLost() && (modernTrail != null || lastKnown == null || recoveries >= settings.integer("branch-attempts")); }
     boolean modernLost() { return modernTrail != null && following() && (modernTrail.view() == null || modernTrail.view().lost())
         && (modernTrail.arrival() || modernTrail.endProbeDistance() >= settings.integer("modern-probe-chunks") * 16.0); }
     boolean modernProbeStraight() { return modernTrail != null && following() && modernTrail.straightDue(); }
@@ -288,16 +271,10 @@ public final class HunterRoute {
     boolean modernApproachExhausted() { return modernTrail != null && following()
         && modernTrail.approach() > settings.integer("modern-approach-chunks") * 16.0 && !modernTrail.returning()
         && (modernTrail.approachStart() == null || !modernTrail.escapeAvailable()); }
-    boolean recoveryPointEmpty() { return recoveryPointEmpty; }
-    boolean recovering() { return recoverTo != null; }
+    boolean returningToAnchor() { return anchorReturn != null; }
     boolean frontierChosen() { return frontier != null; }
-    boolean searchProvedEnd() { return searching() && searchAllObserved; }
-    boolean searchExhausted() { return searching() && searchIndex >= 5; }
-    boolean searchRetryDue() { return searchExhausted() && !searchRetried; }
-    boolean searching() { return searchIndex >= 0; }
-    boolean inGap() { return gapOrigin != null; }
     boolean branchOnHighway() { return following() && segment != null && highways.follows(dimension, segment, tuning()); }
-    boolean following() { return lastKnown != null && !inGap() && !searching() && !recovering() && !frontierChosen(); }
+    boolean following() { return lastKnown != null && anchorReturn == null && !frontierChosen(); }
     boolean stopPointDue() {
         if (!following()) return false;
         HunterGrid grid = runtime.regions().grid();
@@ -309,17 +286,15 @@ public final class HunterRoute {
     }
     boolean frontiersExhausted() { return noCurrentBranch() && frontierExhausted; }
     boolean noBranch() { return true; }
-    private boolean noCurrentBranch() { return lastKnown == null && !inGap() && !searching() && !recovering() && !frontierChosen(); }
+    private boolean noCurrentBranch() { return lastKnown == null && !frontierChosen(); }
 
     void refresh(long tick) { routeTick = tick; measuredTuning = settings.tuning(); }
     void waiting(String reason, long tick) { waiting = reason; waitingTick = tick; }
     String waiting(long tick) { return waiting != null && tick - waitingTick <= WAITING_TICKS ? waiting : null; }
 
     String stage() {
-        if (recovering()) return "RECOVER";
+        if (returningToAnchor()) return "RETURN";
         if (frontierChosen()) return "TRANSIT";
-        if (searching()) return "SEARCH";
-        if (inGap()) return "GAP";
         return following() ? "FOLLOW" : "SELECT";
     }
 
@@ -371,8 +346,7 @@ public final class HunterRoute {
     }
 
     private HunterBranchState branchState() {
-        return new HunterBranchState(acquired, segment, heading, lastKnown, gapOrigin, gap, searchIndex, searchAllObserved,
-            recoverTo, recoveryPointEmpty, recoveries, frontier, modernTrail == null ? 0 : modernTrail.followed());
+        return new HunterBranchState(acquired, segment, heading, lastKnown, frontier, modernTrail == null ? 0 : modernTrail.followed());
     }
 
     private String applyBranch() {
@@ -383,34 +357,22 @@ public final class HunterRoute {
         segment = branch.segment();
         heading = branch.heading();
         lastKnown = branch.lastKnown();
-        gapOrigin = branch.gapOrigin();
-        gap = branch.gap();
-        searchIndex = branch.searchIndex();
-        searchAllObserved = branch.searchAllObserved();
-        recoverTo = branch.recoverTo();
-        recoveryPointEmpty = branch.recoveryPointEmpty();
-        recoveries = branch.recoveries();
         frontier = branch.frontier();
-        if (lastKnown != null && (segment != null && segment.era() == ChunkEra.MODERN_STORED
-            || navigation.era(runtime.regions().grid(), dimension, HunterCell.x(lastKnown), HunterCell.z(lastKnown)) == ChunkEra.MODERN_STORED)) {
+        eraAnchors.clear();
+        if (lastKnown != null) {
+            eraAnchors.addLast(lastKnown);
             modernTrail = new HunterModernTrail(settings, heading);
             modernTrail.restoreFollowed(branch.followed());
-            segment = null;
-            gapOrigin = null;
-            gap = 0;
-            searchIndex = -1;
-            searchAllObserved = false;
-            recoverTo = null;
-            recoveryPointEmpty = false;
+            if (segment != null && segment.era() != ChunkEra.OLD_112) segment = null;
         }
         if (lastKnown == null && frontier == null) {
             clearBranch();
             acquired = false;
             return "ACQUIRE";
         }
-        if (modernTrail == null && lastKnown != null && distance(lastKnown) > vd() + 2 && !recovering()) {
-            recoverTo = lastKnown;
-            return "RECOVER";
+        if (lastKnown != null && distance(lastKnown) > vd() + 2) {
+            anchorReturn = lastKnown;
+            return "RETURN";
         }
         return "CONTINUE";
     }
@@ -423,29 +385,28 @@ public final class HunterRoute {
         stopPoint = null;
         segment = null;
         modernTrail = null;
+        eraAnchors.clear();
+        anchorReturn = null;
         lastKnown = null;
-        gapOrigin = null;
-        gap = 0;
-        searchIndex = -1;
-        searchAllObserved = false;
-        recoverTo = null;
-        recoveryPointEmpty = false;
-        recoveries = 0;
-        forgetBandFacts();
         frontier = null;
         saved = null;
         next = null;
         target = null;
         legRefused = false;
-        noOldSince = -1;
         resetTrailProgress();
         transitBestDistance = Double.POSITIVE_INFINITY;
     }
 
     ChunkEra era() {
-        if (modernTrail != null) return ChunkEra.MODERN_STORED;
-        if (segment != null) return segment.era();
         HunterGrid grid = runtime.regions().grid();
+        int old = 0;
+        int modern = 0;
+        for (long anchor : eraAnchors) {
+            ChunkEra era = navigation.era(grid, dimension, HunterCell.x(anchor), HunterCell.z(anchor));
+            if (era == ChunkEra.OLD_112) old++;
+            if (era == ChunkEra.MODERN_STORED) modern++;
+        }
+        if (old != modern) return old > modern ? ChunkEra.OLD_112 : ChunkEra.MODERN_STORED;
         return lastKnown != null && navigation.era(grid, dimension, HunterCell.x(lastKnown), HunterCell.z(lastKnown)) == ChunkEra.MODERN_STORED
             ? ChunkEra.MODERN_STORED : ChunkEra.OLD_112;
     }
@@ -461,19 +422,14 @@ public final class HunterRoute {
 
     void select(HunterSegment chosen, double direction) {
         segment = chosen;
-        modernTrail = null;
         unknownFrontiers.clear();
         heading = chosen.heading();
         if (Math.cos(heading - direction) < 0) heading += Math.PI;
         lastKnown = chosen.centerline().stream().min(Comparator.comparingDouble(this::distance)).orElseThrow();
+        modernTrail = new HunterModernTrail(settings, heading, arrival);
+        eraAnchors.clear();
+        eraAnchors.addLast(lastKnown);
         resetTrailProgress();
-        forgetBandFacts();
-        gap = 0;
-        gapOrigin = null;
-        searchIndex = -1;
-        searchAllObserved = false;
-        recoverTo = null;
-        recoveryPointEmpty = false;
         frontierExhausted = false;
         runtime.log("FOLLOW segment=" + segment.id() + " heading=" + heading + " vd=" + vd());
     }
@@ -483,64 +439,13 @@ public final class HunterRoute {
         unknownFrontiers.clear();
         heading = direction;
         lastKnown = center;
-        modernTrail = (frontier != null && frontier.segment().isEmpty()
-            || navigation.era(runtime.regions().grid(), dimension, HunterCell.x(center), HunterCell.z(center)) == ChunkEra.MODERN_STORED)
-            ? new HunterModernTrail(settings, direction, arrival) : null;
+        modernTrail = new HunterModernTrail(settings, direction, arrival);
+        eraAnchors.clear();
+        eraAnchors.addLast(lastKnown);
         resetTrailProgress();
-        forgetBandFacts();
-        gap = 0;
-        gapOrigin = null;
-        searchIndex = -1;
-        searchAllObserved = false;
-        recoverTo = null;
-        recoveryPointEmpty = false;
         frontierExhausted = false;
         runtime.log("ACQUIRE_BAND era=" + era() + " center=" + HunterCell.x(center) + "," + HunterCell.z(center)
             + " heading=" + Math.toDegrees(heading));
-    }
-
-    private void forgetBandFacts() {
-        recentTrace.clear();
-        refusedTurn = null;
-        bandTrace.clear();
-        searchRetried = false;
-        unseenSince = -1;
-    }
-
-    void traceBand(long center) {
-        if (bandTrace.isEmpty() || bandTrace.getLast() != center) bandTrace.addLast(center);
-        while (bandTrace.size() > BAND_TRACE) bandTrace.removeFirst();
-    }
-
-    void noteRecent(long cell) {
-        if (recentTrace.isEmpty() || recentTrace.getLast() != cell) recentTrace.addLast(cell);
-        while (recentTrace.size() > vd() + 2) recentTrace.removeFirst();
-    }
-
-    boolean flownBefore(long cell) {
-        HunterGrid grid = runtime.regions().grid();
-        if (grid == null) return false;
-        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
-            long key = HunterCell.key(HunterCell.x(cell) + dx, HunterCell.z(cell) + dz);
-            if (grid.visited(key) && !recentTrace.contains(key)) return true;
-        }
-        return false;
-    }
-
-    void turnTowardBand(long center) {
-        long oldest = bandTrace.getFirst();
-        double dx = HunterCell.x(center) - HunterCell.x(oldest);
-        double dz = HunterCell.z(center) - HunterCell.z(oldest);
-        if (Math.hypot(dx, dz) < MIN_TURN_CHUNKS) return;
-        double direction = Math.atan2(dz, dx);
-        if (Math.abs(Math.IEEEremainder(direction - heading, 2 * Math.PI)) > Math.toRadians(MAX_TURN_DEGREES)) return;
-        long ahead = navigation.ahead(center, direction, vd());
-        if (flownBefore(ahead)) {
-            if (refusedTurn == null || refusedTurn != ahead) runtime.log("BAND_TURN_REFUSED visited=" + HunterCell.x(ahead) + "," + HunterCell.z(ahead));
-            refusedTurn = ahead;
-            return;
-        }
-        heading = direction;
     }
 
     void aim(long key, TickContext ctx) {
@@ -669,10 +574,11 @@ public final class HunterRoute {
     }
 
     void endBranch(String reason, boolean confirmed, boolean trailEnd, TickContext ctx) {
-        boolean hadBranch = segment != null || lastKnown != null || inGap() || searching() || recovering();
+        boolean hadBranch = segment != null || lastKnown != null;
         HunterGrid grid = runtime.regions().grid();
-        double endCorridor = modernTrail == null ? tuning().highwayTolerance() : settings.integer("modern-highway-corridor");
-        boolean late = modernTrail != null && modernTrail.followed() < settings.integer("modern-end-min-chunks") * 16.0;
+        boolean modern = era() == ChunkEra.MODERN_STORED;
+        double endCorridor = modern ? settings.integer("modern-highway-corridor") : tuning().highwayTolerance();
+        boolean late = modern && modernTrail != null && modernTrail.followed() < settings.integer("modern-end-min-chunks") * 16.0;
         if (trailEnd && lastKnown != null && highways.distance(dimension, lastKnown) > endCorridor)
             skipMemory.retainEnd(lastKnown, era(), segment == null ? List.of() : List.of(segment.id()), late);
         if (confirmed && segment != null && grid != null) {
@@ -716,7 +622,7 @@ public final class HunterRoute {
 
     BlockPos projectedTarget(FlightPlan plan) {
         boolean alongTrail = !(modernTrail != null && modernTrail.returning())
-            && stopPoint == null && (following() || inGap() && !searching() && !recovering());
+            && stopPoint == null && following();
         double ahead = settings.decimal(modernTrail != null && following() ? "modern-path-distance" : "native-path-distance");
         double x = player.x();
         double z = player.z();

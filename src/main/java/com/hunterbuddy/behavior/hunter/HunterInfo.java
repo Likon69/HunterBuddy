@@ -54,11 +54,9 @@ final class HunterInfo {
         if (route.regearRequested || route.regear.started && !route.regear.finished()) return "regear: " + route.regear.step();
         if (!route.acquired) return "acquiring a trail";
         return switch (route.stage()) {
-            case "RECOVER" -> "returning to the last known old band";
+            case "RETURN" -> "returning to the last trail anchor";
             case "TRANSIT" -> "transit to the next frontier";
-            case "SEARCH" -> "bounded lateral search for a continuation";
-            case "GAP" -> "crossing a gap on the measured heading";
-            case "FOLLOW" -> "following the old band";
+            case "FOLLOW" -> "following the trail";
             default -> "choosing the next branch";
         };
     }

@@ -57,14 +57,6 @@ public final class HunterNavigation {
             Math.hypot(HunterCell.x(value.center()) - x, HunterCell.z(value.center()) - z))).orElse(null);
     }
 
-    public boolean unloaded(HunterGrid grid, double x, double z, double heading, int lateral) {
-        int missing = 0;
-        for (int offset = -lateral; offset <= lateral; offset++) {
-            if (grid.cell((int) Math.round(x - Math.sin(heading) * offset), (int) Math.round(z + Math.cos(heading) * offset)) == null) missing++;
-        }
-        return missing * 2 > 2 * lateral + 1;
-    }
-
     public long ahead(long origin, double heading, double distance) {
         return HunterCell.key((int) Math.round(HunterCell.x(origin) + Math.cos(heading) * distance),
             (int) Math.round(HunterCell.z(origin) + Math.sin(heading) * distance));
@@ -110,13 +102,5 @@ public final class HunterNavigation {
             best = distance;
         }
         return nearest;
-    }
-
-    public boolean trailInView(HunterGrid grid, HunterDimension dimension, int x, int z, int radius, ChunkEra era) {
-        for (int dx = -radius; dx <= radius; dx++) for (int dz = -radius; dz <= radius; dz++) {
-            if (dx * dx + dz * dz > radius * radius) continue;
-            if (chunks.era(grid, dimension, x + dx, z + dz) == era) return true;
-        }
-        return false;
     }
 }

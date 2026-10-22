@@ -22,12 +22,6 @@ public final class HunterObserveRoute extends Action {
             route.refresh(ctx.tick());
             route.noteTrailProgress(ctx);
             route.observeVisibleTrail(ctx);
-            HunterGrid grid = route.runtime.regions().grid();
-            if (grid != null && !route.recovering() && (route.following() || route.inGap() || route.searching())) {
-                int radius = route.player.viewDistance();
-                if (route.navigation.trailInView(grid, route.dimension(), route.x(), route.z(), radius, route.era())) route.noOldSince = -1;
-                else if (route.noOldSince < 0) route.noOldSince = ctx.tick();
-            }
             return new Running("hunter route " + route.stage());
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }

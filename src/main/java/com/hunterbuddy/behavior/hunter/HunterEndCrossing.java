@@ -95,7 +95,6 @@ public final class HunterEndCrossing extends Action {
         check.placed.forEach(route.outputs.mining()::forgetTemporaryBlock);
         route.runtime.display().checkLines(List.of("Portal crossing=idle last=" + check.result + ": " + check.detail));
         route.skip = null;
-        route.noOldSince = -1;
         route.runtime.regions().savePilotState(route.pilotState()).exceptionally(ex -> {
             route.runtime.log("PILOT_STATE_SAVE_FAILED reason=" + ex.getMessage());
             return null;

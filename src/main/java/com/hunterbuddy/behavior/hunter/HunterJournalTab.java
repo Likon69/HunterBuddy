@@ -31,7 +31,7 @@ public enum HunterJournalTab {
         if (key.startsWith("END") || key.equals("STOP") || key.equals("PILOT_TREE_STOP") || key.startsWith("PILOT_STATE_")
             || key.contains("REFUS") || key.contains("FAILED")) return ERRORS;
         if (startsWithAny(key, "NATIVE_", "FLIGHT", "LANDING", "TAKEOFF")) return FLIGHT;
-        if (key.equals("FOLLOW") || startsWithAny(key, "ROUTE_", "BRANCH_", "FRONTIER_", "GAP", "SEARCH", "RECOVER", "SKIP_",
+        if (key.equals("FOLLOW") || startsWithAny(key, "ROUTE_", "BRANCH_", "FRONTIER_", "ANCHOR_", "SKIP_",
             "STOP_POINT", "INSPECT")) return ROUTE;
         if (key.startsWith("REGEAR_")) return REGEAR;
         if (startsWithAny(key, "PORTAL_", "CHECK", "PASSAGE")) return PORTAL;

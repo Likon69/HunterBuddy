@@ -46,7 +46,6 @@ public final class HunterTransitToFrontier extends Action {
                 if (segment != null) route.select(segment, route.frontier.heading());
                 else route.selectBand(route.frontier.target(), route.frontier.heading());
             }
-            route.noOldSince = -1;
             ctx.progress("hunter frontier reached=" + route.frontier.id());
             route.frontier = null;
             return Success.INSTANCE;

@@ -18,20 +18,12 @@ public final class HunterRouteTree {
         return new Timeout(Integer.MAX_VALUE, new ReactiveSelector("route-decision",
             guard("public-leg-refused", route::publicLegRefused, fallback("ROUTE", new HunterDropRefusedLeg(route), new HunterNoteRouteFailure(route, "ROUTE"))),
             guard("trail-memory-missing", route::trailMemoryMissing, fallback("ROUTE", new HunterEndBranch(route, "current trail unavailable", false, false), new HunterNoteRouteFailure(route, "ROUTE"))),
-            guard("trace-lost & recovery-limit", route::lostAtRecoveryLimit, fallback("ROUTE", new HunterGiveUpLostTrail(route), new HunterNoteRouteFailure(route, "ROUTE"))),
-            guard("trace-lost", route::traceLost, fallback("ROUTE", new HunterStartRecovery(route), new HunterNoteRouteFailure(route, "ROUTE"))),
-            guard("recovery-point-empty", route::recoveryPointEmpty, fallback("ROUTE", new HunterEndBranch(route, "old trail absent at recovery point", false, false), new HunterNoteRouteFailure(route, "ROUTE"))),
-            guard("recovering", route::recovering, fallback("RECOVER", new Timeout(transition, new HunterRecoverTrail(route)), new HunterEndBranchAfterStage(route, "RECOVER"))),
+            guard("trace-lost", route::traceLost, fallback("ROUTE", new HunterGiveUpLostTrail(route), new HunterNoteRouteFailure(route, "ROUTE"))),
+            guard("anchor-return", route::returningToAnchor, fallback("RETURN", new Timeout(transition, new HunterReturnToAnchor(route)), new HunterEndBranchAfterStage(route, "RETURN"))),
             guard("frontier-chosen", route::frontierChosen, fallback("TRANSIT", new Deferred("frontier-transit", () -> {
                 int budget = route.transitBudgetTicks();
                 return new Timeout(budget, new HunterTransitToFrontier(route, budget));
             }), new HunterDeferFrontier(route))),
-            guard("search-proved-end", route::searchProvedEnd, fallback("ROUTE", new HunterEndBranch(route, "no old continuation in fully observed bounded scan", true, true), new HunterNoteRouteFailure(route, "ROUTE"))),
-            guard("search-exhausted-first", route::searchRetryDue, fallback("SEARCH_RETRY",
-                new Timeout(route.settings.integer("unseen-wait-seconds") * 20, new HunterAwaitUnseenCells(route)), new HunterRetrySearch(route))),
-            guard("search-exhausted", route::searchExhausted, fallback("ROUTE", new HunterEndBranch(route, "bounded scan exhausted with unseen cells; endpoint unconfirmed", false, true), new HunterNoteRouteFailure(route, "ROUTE"))),
-            guard("searching", route::searching, fallback("SEARCH", new Timeout(transition, new HunterSearchContinuation(route)), new HunterEndBranchAfterStage(route, "SEARCH"))),
-            guard("in-gap", route::inGap, fallback("GAP", new Timeout(transition, new HunterCrossGap(route)), new HunterEndBranchAfterStage(route, "GAP"))),
             guard("branch-on-highway", route::branchOnHighway, fallback("ROUTE", new HunterDropHighwayBranch(route), new HunterNoteRouteFailure(route, "ROUTE"))),
             new Guard(new Condition("stop-point-due", sensors -> route.stopPointDue()), fallback("INSPECT",
                 new Timeout(transition, new HunterInspectStopPoint(route)), new HunterNoteStopFailure(route)))
