@@ -10,6 +10,7 @@ import com.hunterbuddy.behavior.core.TickContext;
 
 public final class HunterFollowTrail extends Action {
     private final HunterRoute route;
+    private Long skipped;
 
     public HunterFollowTrail(HunterRoute route) {
         super("follow-trail");
@@ -30,6 +31,7 @@ public final class HunterFollowTrail extends Action {
                 return new Running("following the center of the visible connected trail");
             }
             HunterGrid grid = route.runtime.regions().grid();
+            route.noteRecent(HunterCell.key(route.x(), route.z()));
             HunterBand center = route.navigation.center(grid, route.dimension(), route.x(), route.z(), route.heading, route.vd(), route.tuning(), route.era());
             if (center != null) {
                 double forward = (HunterCell.x(center.center()) - HunterCell.x(route.lastKnown)) * Math.cos(route.heading)
@@ -39,6 +41,11 @@ public final class HunterFollowTrail extends Action {
             long projected = route.navigation.ahead(route.lastKnown, route.heading, route.vd());
             HunterBand next = route.navigation.center(grid, route.dimension(), HunterCell.x(projected), HunterCell.z(projected), route.heading,
                 route.vd(), route.tuning(), route.era());
+            if (next != null && route.flownBefore(next.center())) {
+                if (skipped == null || skipped != next.center()) route.runtime.log("BAND_SKIPPED_VISITED center=" + HunterCell.x(next.center()) + "," + HunterCell.z(next.center()));
+                skipped = next.center();
+                next = null;
+            }
             if (next != null) {
                 route.aim(next.center(), ctx);
                 route.traceBand(next.center());

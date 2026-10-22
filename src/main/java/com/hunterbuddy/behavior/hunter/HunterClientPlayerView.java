@@ -46,6 +46,12 @@ public final class HunterClientPlayerView implements HunterPlayerView {
     public int usableFlintAndSteel() { return world.countMatching(stack -> stack.isOf(Items.FLINT_AND_STEEL) && !stack.willBreakNextUse()); }
 
     @Override
+    public long nowMs() { return System.nanoTime() / 1_000_000; }
+
+    @Override
+    public long epochMs() { return System.currentTimeMillis(); }
+
+    @Override
     public int obsidianPickaxes() {
         return world.countMatching(stack -> stack.isIn(ItemTags.PICKAXES) && stack.getMaxDamage() - stack.getDamage() > 10 && stack.isSuitableFor(Blocks.OBSIDIAN.getDefaultState()));
     }

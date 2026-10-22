@@ -56,6 +56,11 @@ public final class HunterRoute {
     final Set<String> deferred = new HashSet<>();
     final Map<Long, Integer> approachFailures = new HashMap<>();
     Long approachKey;
+    private HunterNode approachNode;
+    private HunterCrossing approachCrossing;
+    private BlockPos approachPoint;
+    long clockTick;
+    boolean fieldPending;
     private final Set<String> unknownFrontiers = new HashSet<>();
     private final Set<String> visitedFrontiers = new HashSet<>();
     final List<HunterNode> skips = new ArrayList<>();
@@ -88,6 +93,8 @@ public final class HunterRoute {
     boolean searchRetried;
     long unseenSince = -1;
     private final Deque<Long> bandTrace = new ArrayDeque<>();
+    private final Deque<Long> recentTrace = new ArrayDeque<>();
+    private Long refusedTurn;
     Long recoverTo;
     boolean recoveryPointEmpty;
     int recoveries;
@@ -119,7 +126,8 @@ public final class HunterRoute {
         this.passage = passage;
         this.player = Objects.requireNonNull(player);
         this.navigation = Objects.requireNonNull(navigation);
-        paths = new HunterKnownPaths(navigation, () -> tuning().highwayTolerance(), runtime::log);
+        paths = new HunterKnownPaths(navigation, () -> tuning().highwayTolerance(), player::viewDistance,
+            () -> settings.integer("analysis-ticks"), this::clockTick, runtime::log);
         startingHeading = !player.present() ? null : Math.toRadians(player.yaw() + 90);
         heading = startingHeading == null ? 0 : startingHeading;
         paletteChunksEnabled = player.paletteChunksEnabled();
@@ -128,6 +136,7 @@ public final class HunterRoute {
     }
 
     HunterDimension dimension() { return dimension; }
+    long clockTick() { return clockTick; }
     boolean paletteChunksDisabled() { return !paletteChunksEnabled; }
     boolean netherRoofUnsupported() { return !stateRestored && nativeMode() && !baritone.elytraAvailable(); }
     boolean glidingWithoutChestplate() { return !stateRestored && world.client().player.isGliding() && noChestplate(); }
@@ -139,23 +148,99 @@ public final class HunterRoute {
     boolean lateEndDue() { return !crossingRefused && noCurrentBranch() && skipMemory.best() == null && frontierExhausted && skipMemory.lateBest() != null; }
     boolean returnCrossingDue() { return !crossingRefused && noCurrentBranch() && skipMemory.best() == null && frontierExhausted && openCrossing() != null; }
     boolean crossingApproachDue() {
+        if (approachKey != null) return true;
         BlockPos point = crossingApproachPoint();
         if (point == null) return false;
         long key = HunterCell.key(point.getX() >> 4, point.getZ() >> 4);
         if (approachExhausted(key)) return false;
         HunterGrid grid = runtime.regions().grid();
         if (!Double.isFinite(travelDistance(grid, player.x() / 16, player.z() / 16, key))) return false;
+        return !approachReached(point, key);
+    }
+    boolean approachReached(BlockPos point, long key) {
         double safe = settings.integer("portal-stage-seconds") * settings.decimal("transit-min-speed") / 2;
-        return Math.hypot(point.getX() - player.x(), point.getZ() - player.z()) > safe
-            || !paths.straight(grid, dimension, player.x() / 16, player.z() / 16, key);
+        return Math.hypot(point.getX() - player.x(), point.getZ() - player.z()) <= safe
+            && paths.straight(runtime.regions().grid(), dimension, player.x() / 16, player.z() / 16, key);
     }
     BlockPos crossingApproachPoint() {
         if (!noCurrentBranch()) return null;
-        HunterNode node = skipMemory.best();
-        if (node == null && !crossingRefused && frontierExhausted) node = skipMemory.lateBest();
-        if (node != null) return new BlockPos((int) Math.floor(node.x()), player.feet().getY(), (int) Math.floor(node.z()));
+        if (approachKey != null) return lockedApproachPoint();
+        HunterNode node = crossingApproachNode();
+        if (node != null) return approachPoint(node);
         HunterCrossing crossing = !crossingRefused && frontierExhausted ? openCrossing() : null;
         return crossing == null ? null : crossing.destination().block();
+    }
+
+    private HunterNode crossingApproachNode() {
+        HunterNode node = skipMemory.best();
+        return node == null && !crossingRefused && frontierExhausted ? skipMemory.lateBest() : node;
+    }
+
+    private BlockPos approachPoint(HunterNode node) {
+        return new BlockPos((int) Math.floor(node.x()), player.feet().getY(), (int) Math.floor(node.z()));
+    }
+
+    void startApproach() {
+        approachNode = crossingApproachNode();
+        approachCrossing = approachNode == null && !crossingRefused && frontierExhausted ? openCrossing() : null;
+        approachPoint = approachNode != null ? approachPoint(approachNode) : approachCrossing == null ? null : approachCrossing.destination().block();
+        approachKey = approachPoint == null ? null : HunterCell.key(approachPoint.getX() >> 4, approachPoint.getZ() >> 4);
+    }
+
+    void finishApproach() {
+        approachKey = null;
+        approachNode = null;
+        approachCrossing = null;
+        approachPoint = null;
+    }
+
+    private BlockPos lockedApproachPoint() {
+        if (crossingRefused || approachPoint == null) return null;
+        if (approachNode != null && (approachNode.skip != null || approachNode.dimension != dimension || approachNode.late && !frontierExhausted)) return null;
+        if (approachCrossing != null && !approachCrossing.equals(openCrossing())) return null;
+        HunterKnownPaths.Travel travel = paths.current();
+        if (travel == null || travel.target != approachKey || travel.dimension != dimension || !endCandidate.isEmpty()) return approachPoint;
+        double x = player.x() / 16;
+        double z = player.z() / 16;
+        double remaining = travel.remaining(x, z);
+        HunterNode replacement = skips.stream().filter(node -> node.dimension == dimension && node.skip == null && !node.late)
+            .filter(node -> approachNode == null || !node.id.equals(approachNode.id))
+            .filter(node -> Math.hypot(node.x() / 16 - x, node.z() / 16 - z) < remaining)
+            .filter(node -> navigation.knownLine(runtime.regions().grid(), dimension, x, z, HunterCell.key(node.chunkX, node.chunkZ)))
+            .min(Comparator.comparingDouble(node -> Math.hypot(node.x() / 16 - x, node.z() / 16 - z))).orElse(null);
+        if (replacement != null) {
+            long previous = approachKey;
+            approachNode = replacement;
+            approachCrossing = null;
+            approachPoint = approachPoint(replacement);
+            approachKey = HunterCell.key(replacement.chunkX, replacement.chunkZ);
+            double straight = Math.hypot(replacement.x() / 16 - x, replacement.z() / 16 - z);
+            runtime.log("APPROACH_SWITCH from=" + HunterCell.x(previous) + "," + HunterCell.z(previous)
+                + " to=" + replacement.chunkX + "," + replacement.chunkZ + " remaining=" + remaining + " straight=" + straight);
+            travelWaypoint(approachKey, "CROSSING_PATH x=" + approachPoint.getX() + " z=" + approachPoint.getZ(), true);
+        }
+        return approachPoint;
+    }
+
+    boolean knownFieldPending() {
+        if (!noCurrentBranch() || approachKey != null) return false;
+        fieldPending = false;
+        HunterNode node = skipMemory.best();
+        if (fieldPending || node != null && Double.isNaN(nodeDistance(node))) return true;
+        if (node != null) return false;
+        if (!crossingRefused && frontierExhausted) {
+            fieldPending = false;
+            node = skipMemory.lateBest();
+            if (fieldPending || node != null && Double.isNaN(nodeDistance(node))) return true;
+            if (node != null) return false;
+        }
+        fieldPending = false;
+        best();
+        return fieldPending;
+    }
+    private double nodeDistance(HunterNode node) {
+        return travelDistance(runtime.regions().grid(node.dimension), player.feet().getX() / 16.0, player.feet().getZ() / 16.0,
+            HunterCell.key(node.chunkX, node.chunkZ));
     }
     HunterCrossing openCrossing() {
         if (crossings.isEmpty()) return null;
@@ -415,6 +500,8 @@ public final class HunterRoute {
     }
 
     private void forgetBandFacts() {
+        recentTrace.clear();
+        refusedTurn = null;
         bandTrace.clear();
         searchRetried = false;
         unseenSince = -1;
@@ -425,6 +512,21 @@ public final class HunterRoute {
         while (bandTrace.size() > BAND_TRACE) bandTrace.removeFirst();
     }
 
+    void noteRecent(long cell) {
+        if (recentTrace.isEmpty() || recentTrace.getLast() != cell) recentTrace.addLast(cell);
+        while (recentTrace.size() > vd() + 2) recentTrace.removeFirst();
+    }
+
+    boolean flownBefore(long cell) {
+        HunterGrid grid = runtime.regions().grid();
+        if (grid == null) return false;
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+            long key = HunterCell.key(HunterCell.x(cell) + dx, HunterCell.z(cell) + dz);
+            if (grid.visited(key) && !recentTrace.contains(key)) return true;
+        }
+        return false;
+    }
+
     void turnTowardBand(long center) {
         long oldest = bandTrace.getFirst();
         double dx = HunterCell.x(center) - HunterCell.x(oldest);
@@ -432,6 +534,12 @@ public final class HunterRoute {
         if (Math.hypot(dx, dz) < MIN_TURN_CHUNKS) return;
         double direction = Math.atan2(dz, dx);
         if (Math.abs(Math.IEEEremainder(direction - heading, 2 * Math.PI)) > Math.toRadians(MAX_TURN_DEGREES)) return;
+        long ahead = navigation.ahead(center, direction, vd());
+        if (flownBefore(ahead)) {
+            if (refusedTurn == null || refusedTurn != ahead) runtime.log("BAND_TURN_REFUSED visited=" + HunterCell.x(ahead) + "," + HunterCell.z(ahead));
+            refusedTurn = ahead;
+            return;
+        }
         heading = direction;
     }
 
@@ -473,7 +581,9 @@ public final class HunterRoute {
     }
 
     private boolean knownFrontierPath(HunterGrid grid, HunterFrontier branch) {
-        if (Double.isFinite(travelDistance(grid, player.x() / 16, player.z() / 16, branch.target()))) return true;
+        double length = travelDistance(grid, player.x() / 16, player.z() / 16, branch.target());
+        if (Double.isNaN(length)) { fieldPending = true; return false; }
+        if (Double.isFinite(length)) return true;
         if (unknownFrontiers.add(branch.id())) runtime.log("FRONTIER_SKIPPED_UNKNOWN_PATH id=" + branch.id() + " distance=" + distance(branch.target())
             + " reason=" + unreachableReason(branch.target()));
         return false;
@@ -488,24 +598,30 @@ public final class HunterRoute {
 
     String unreachableReason(long key) { return approachExhausted(key) ? "approach" : paths.blocked(); }
 
-    long travelWaypoint(long key, String label, boolean choose) {
+    Long travelWaypoint(long key, String label, boolean choose) {
         if (choose) paths.forget();
         HunterGrid grid = runtime.regions().grid();
         double x = player.x() / 16;
         double z = player.z() / 16;
         HunterKnownPaths.Travel previous = paths.current();
         HunterKnownPaths.Travel travel = paths.travel(grid, dimension, x, z, key);
-        if (travel == null) return key;
+        if (travel == null) {
+            if (Double.isNaN(travelDistance(grid, x, z, key))) return null;
+            runtime.log("TRAVEL_UNREACHABLE key=" + HunterCell.x(key) + "," + HunterCell.z(key));
+            return key;
+        }
         if (travel != previous) runtime.log(label + " length=" + Math.round(travel.length * 10) / 10.0 + " straight=" + travel.straight
             + " waypoints=" + travel.segments + " highway=" + Math.round(paths.highwayClearance(travel)));
         return paths.waypoint(grid, x, z, player.feet(), tuning());
     }
 
     boolean frontierReady() {
+        fieldPending = false;
         next = best();
+        if (fieldPending) { next = null; return false; }
         if (next != null) return true;
         if (saved == null) {
-            long now = System.nanoTime() / 1_000_000;
+            long now = player.nowMs();
             if (savedReadAt != Long.MIN_VALUE && now - savedReadAt < settings.integer("frontier-read-seconds") * 1000L) return false;
             Set<String> excluded = new HashSet<>(deferred);
             excluded.addAll(unknownFrontiers);
@@ -538,6 +654,7 @@ public final class HunterRoute {
             }
         }
         if (next != null && !knownFrontierPath(runtime.regions().grid(), next)) {
+            if (fieldPending) { next = null; return false; }
             next = null;
             saved = null;
             savedReadAt = Long.MIN_VALUE;
@@ -547,7 +664,7 @@ public final class HunterRoute {
     }
 
     void retryFrontierRead() {
-        if (saved != null && saved.isDone() && System.nanoTime() / 1_000_000 - savedReadAt
+        if (saved != null && saved.isDone() && player.nowMs() - savedReadAt
             >= settings.integer("frontier-read-seconds") * 1000L) saved = null;
     }
 
@@ -633,7 +750,7 @@ public final class HunterRoute {
             if (known) continue;
             int x = HunterCell.x(branch.cell());
             int z = HunterCell.z(branch.cell());
-            grid.putFrontier(new HunterFrontier("modern:" + x + "," + z, "", "", branch.cell(), branch.heading(), 1, System.currentTimeMillis()));
+            grid.putFrontier(new HunterFrontier("modern:" + x + "," + z, "", "", branch.cell(), branch.heading(), 1, player.epochMs()));
         }
     }
 

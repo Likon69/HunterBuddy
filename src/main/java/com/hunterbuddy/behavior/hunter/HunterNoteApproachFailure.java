@@ -20,7 +20,7 @@ public final class HunterNoteApproachFailure extends Action {
         try {
             route.noteFailure(ctx, "APPROACH");
             if (route.approachKey != null) route.approachFailures.merge(route.approachKey, 1, Integer::sum);
-            route.approachKey = null;
+            route.finishApproach();
             route.target = null;
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }

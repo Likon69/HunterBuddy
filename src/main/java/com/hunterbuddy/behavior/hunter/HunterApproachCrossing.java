@@ -22,8 +22,7 @@ public final class HunterApproachCrossing extends Action {
 
     @Override
     protected void onActionStart(TickContext ctx) {
-        BlockPos point = route.crossingApproachPoint();
-        route.approachKey = point == null ? null : HunterCell.key(point.getX() >> 4, point.getZ() >> 4);
+        route.startApproach();
     }
 
     @Override
@@ -32,7 +31,9 @@ public final class HunterApproachCrossing extends Action {
             BlockPos point = route.crossingApproachPoint();
             if (point == null) return Success.INSTANCE;
             long key = HunterCell.key(point.getX() >> 4, point.getZ() >> 4);
-            route.aim(route.travelWaypoint(key, "CROSSING_PATH x=" + point.getX() + " z=" + point.getZ(), !started), ctx);
+            if (route.approachReached(point, key)) return Success.INSTANCE;
+            Long waypoint = route.travelWaypoint(key, "CROSSING_PATH x=" + point.getX() + " z=" + point.getZ(), !started);
+            if (waypoint != null) route.aim(waypoint, ctx);
             started = true;
             return new Running("approaching the crossing point over known terrain");
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
@@ -41,6 +42,6 @@ public final class HunterApproachCrossing extends Action {
 
     @Override
     protected void onActionStop(TickContext ctx, ExitReason reason) {
-        if (reason != ExitReason.ABORTED && reason != ExitReason.FAILED) route.approachKey = null;
+        if (reason != ExitReason.ABORTED && reason != ExitReason.FAILED) route.finishApproach();
     }
 }

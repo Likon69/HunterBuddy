@@ -9,12 +9,13 @@ import com.hunterbuddy.behavior.core.TickContext;
 
 public final class HunterRetainSkipSquares extends Action {
     private final HunterRoute route;
-    private long since = System.currentTimeMillis();
+    private long since;
     private long lastTick = -20;
 
     public HunterRetainSkipSquares(HunterRoute route) {
         super("retain-skip-squares");
         this.route = route;
+        since = route.player.epochMs();
         limit(Integer.MAX_VALUE);
     }
 
@@ -23,7 +24,7 @@ public final class HunterRetainSkipSquares extends Action {
         try {
             if (ctx.tick() - lastTick >= 20) {
                 route.skipMemory.retain(since);
-                since = System.currentTimeMillis();
+                since = route.player.epochMs();
                 lastTick = ctx.tick();
             }
             return new Running("observing portal squares and stop points while following");

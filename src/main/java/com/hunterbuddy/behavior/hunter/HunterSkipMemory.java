@@ -55,7 +55,7 @@ public final class HunterSkipMemory {
             return;
         }
         HunterNode node = new HunterNode(route.dimension(), HunterCell.x(cell), HunterCell.z(cell), HunterNode.Kind.END,
-            HunterNode.Square.NONE, 0, era, segments, System.currentTimeMillis());
+            HunterNode.Square.NONE, 0, era, segments, route.player.epochMs());
         node.late = late;
         HunterGrid grid = route.runtime.regions().grid();
         if (grid != null) grid.putNode(node);
@@ -101,7 +101,9 @@ public final class HunterSkipMemory {
     }
 
     private boolean knownPath(HunterNode node) {
-        if (Double.isFinite(travelDistance(node))) return true;
+        double length = travelDistance(node);
+        if (Double.isNaN(length)) { route.fieldPending = true; return false; }
+        if (Double.isFinite(length)) return true;
         if (unknownPaths.add(key(node))) route.runtime.log("SKIP_SKIPPED_UNKNOWN_PATH node=" + node.id + " reason=" + route.unreachableReason(HunterCell.key(node.chunkX, node.chunkZ)));
         return false;
     }

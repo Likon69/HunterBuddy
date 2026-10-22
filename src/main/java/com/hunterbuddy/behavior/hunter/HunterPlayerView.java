@@ -15,4 +15,6 @@ public interface HunterPlayerView {
     int obsidian();
     int usableFlintAndSteel();
     int obsidianPickaxes();
+    long nowMs();
+    long epochMs();
 }

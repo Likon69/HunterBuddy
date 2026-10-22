@@ -9,10 +9,13 @@ import java.util.Collections;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.DoubleSupplier;
+import java.util.function.IntSupplier;
+import java.util.function.LongSupplier;
 import net.minecraft.util.math.BlockPos;
 
 final class HunterKnownPaths {
     private static final int FIELD_CELLS = 65_536;
+    private static final int TICK_CELLS = 2048;
     private static final double DIAGONAL = Math.sqrt(2);
     private static final double HIGHWAY_COST = 8;
     private static final byte UNSEEN = 1;
@@ -21,6 +24,9 @@ final class HunterKnownPaths {
     private final HunterNavigation navigation;
     private final HunterHighways highways = new HunterHighways();
     private final DoubleSupplier highwayTolerance;
+    private final IntSupplier radius;
+    private final IntSupplier fieldAge;
+    private final LongSupplier clockTick;
     private final Consumer<String> log;
     private final Long2DoubleOpenHashMap costs = new Long2DoubleOpenHashMap();
     private final Long2LongOpenHashMap parents = new Long2LongOpenHashMap();
@@ -30,11 +36,18 @@ final class HunterKnownPaths {
     private HunterGrid grid;
     private HunterDimension dimension;
     private long start;
+    private long startedTick;
+    private long budgetTick = Long.MIN_VALUE;
+    private int spent;
     private Travel travel;
 
-    HunterKnownPaths(HunterNavigation navigation, DoubleSupplier highwayTolerance, Consumer<String> log) {
+    HunterKnownPaths(HunterNavigation navigation, DoubleSupplier highwayTolerance, IntSupplier radius,
+                     IntSupplier fieldAge, LongSupplier clockTick, Consumer<String> log) {
         this.navigation = navigation;
         this.highwayTolerance = highwayTolerance;
+        this.radius = radius;
+        this.fieldAge = fieldAge;
+        this.clockTick = clockTick;
         this.log = log;
         costs.defaultReturnValue(Double.POSITIVE_INFINITY);
     }
@@ -45,25 +58,34 @@ final class HunterKnownPaths {
 
     double fieldLength(HunterGrid grid, HunterDimension dimension, double x, double z, long target) {
         if (grid == null) return Double.POSITIVE_INFINITY;
-        reach(grid, dimension, HunterCell.key((int) Math.floor(x), (int) Math.floor(z)), target);
-        return settled.contains(target) ? costs.get(target) : Double.POSITIVE_INFINITY;
+        reach(grid, dimension, x, z, target);
+        if (settled.contains(target)) return costs.get(target);
+        return !finished() && spent >= TICK_CELLS ? Double.NaN : Double.POSITIVE_INFINITY;
     }
 
     Travel travel(HunterGrid grid, HunterDimension dimension, double x, double z, long target) {
         if (travel != null && travel.target == target && travel.dimension == dimension) return travel;
+        travel = null;
         if (straight(grid, dimension, x, z, target)) {
-            travel = new Travel(target, dimension, List.of(target), Math.hypot(HunterCell.x(target) + .5 - x, HunterCell.z(target) + .5 - z), true, 1);
+            travel = new Travel(target, dimension, List.of(target), Math.hypot(HunterCell.x(target) + .5 - x, HunterCell.z(target) + .5 - z), true, 1, 0);
             return travel;
         }
         double length = fieldLength(grid, dimension, x, z, target);
-        if (!Double.isFinite(length)) {
-            travel = null;
-            return null;
-        }
+        if (!Double.isFinite(length)) return null;
         List<Long> cells = new ArrayList<>();
-        for (long cell = target; cell != start; cell = parents.get(cell)) cells.add(cell);
+        for (long cell = target;; cell = parents.get(cell)) {
+            cells.add(cell);
+            if (cell == start) break;
+        }
         Collections.reverse(cells);
-        travel = new Travel(target, dimension, List.copyOf(cells), length, false, segments(grid, dimension, x, z, cells));
+        int index = 0;
+        double closest = Double.POSITIVE_INFINITY;
+        for (int i = 0; i < cells.size(); i++) {
+            double distance = Math.hypot(HunterCell.x(cells.get(i)) + .5 - x, HunterCell.z(cells.get(i)) + .5 - z);
+            if (distance < closest) { closest = distance; index = i; }
+        }
+        travel = new Travel(target, dimension, List.copyOf(cells), length, false,
+            segments(grid, dimension, x, z, cells.subList(index, cells.size())), index);
         return travel;
     }
 
@@ -101,22 +123,37 @@ final class HunterKnownPaths {
         return count;
     }
 
-    private void reach(HunterGrid grid, HunterDimension dimension, long from, long target) {
-        if (this.grid != grid || this.dimension != dimension || start != from || costs.isEmpty()) restart(grid, dimension, from);
-        if (settled.contains(target) || open.isEmpty() || settled.size() >= FIELD_CELLS) return;
+    private boolean finished() { return open.isEmpty() || settled.size() >= FIELD_CELLS; }
+
+    private void reach(HunterGrid grid, HunterDimension dimension, double x, double z, long target) {
+        long tick = clockTick.getAsLong();
+        if (budgetTick != tick) { budgetTick = tick; spent = 0; }
         long began = System.nanoTime();
-        while (!settled.contains(target) && !open.isEmpty() && settled.size() < FIELD_CELLS) {
+        if (this.grid != grid || this.dimension != dimension || costs.isEmpty()
+            || Math.hypot(HunterCell.x(start) + .5 - x, HunterCell.z(start) + .5 - z) > radius.getAsInt()
+            || finished() && tick - startedTick > Math.max(fieldAge.getAsInt(), FIELD_CELLS / TICK_CELLS + 1)) {
+            restart(grid, dimension, HunterCell.key((int) Math.floor(x), (int) Math.floor(z)), tick);
+        }
+        if (settled.contains(target) || finished() || spent >= TICK_CELLS) return;
+        while (!settled.contains(target) && !finished() && spent < TICK_CELLS) {
             open.poll();
+            if (settled.contains(open.polledCell())) continue;
+            spent++;
             expand(open.polledCell(), open.polledCost());
         }
         log.accept("KNOWN_FIELD cells=" + settled.size() + " settled=" + settled.contains(target)
-            + " ms=" + Math.round((System.nanoTime() - began) / 100_000.0) / 10.0);
+            + " ms=" + Math.round((System.nanoTime() - began) / 100_000.0) / 10.0 + " ticks=" + (tick - startedTick + 1) + " tickCells=" + spent);
+        if (!settled.contains(target) && finished() && tick - startedTick > Math.max(fieldAge.getAsInt(), FIELD_CELLS / TICK_CELLS + 1)) {
+            restart(grid, dimension, HunterCell.key((int) Math.floor(x), (int) Math.floor(z)), tick);
+            reach(grid, dimension, x, z, target);
+        }
     }
 
-    private void restart(HunterGrid grid, HunterDimension dimension, long from) {
+    private void restart(HunterGrid grid, HunterDimension dimension, long from, long tick) {
         this.grid = grid;
         this.dimension = dimension;
         start = from;
+        startedTick = tick;
         costs.clear();
         parents.clear();
         kinds.clear();
@@ -160,15 +197,24 @@ final class HunterKnownPaths {
         final double length;
         final boolean straight;
         final int segments;
+        private final double[] remaining;
         private int index;
 
-        private Travel(long target, HunterDimension dimension, List<Long> cells, double length, boolean straight, int segments) {
+        private Travel(long target, HunterDimension dimension, List<Long> cells, double length, boolean straight, int segments, int index) {
             this.target = target;
             this.dimension = dimension;
             this.cells = cells;
             this.length = length;
             this.straight = straight;
             this.segments = segments;
+            this.index = index;
+            remaining = new double[cells.size()];
+            for (int i = cells.size() - 2; i >= 0; i--) remaining[i] = remaining[i + 1]
+                + Math.hypot(HunterCell.x(cells.get(i + 1)) - HunterCell.x(cells.get(i)), HunterCell.z(cells.get(i + 1)) - HunterCell.z(cells.get(i)));
+        }
+
+        double remaining(double x, double z) {
+            return Math.hypot(HunterCell.x(cells.get(index)) + .5 - x, HunterCell.z(cells.get(index)) + .5 - z) + remaining[index];
         }
     }
 }

@@ -46,6 +46,7 @@ public final class HunterRouteTree {
             guard("modern-probe-end", route::modernProbeEnd, fallback("FOLLOW", new Timeout(Integer.MAX_VALUE, new HunterProbeEnd(route)), new HunterEndBranchAfterStage(route, "FOLLOW"))),
             guard("modern-lost", route::modernLost, fallback("ROUTE", new HunterEndBranch(route, "modern trail ends; no known continuation", false, true), new HunterNoteRouteFailure(route, "ROUTE"))),
             guard("following", route::following, fallback("FOLLOW", new Timeout(Integer.MAX_VALUE, new HunterFollowTrail(route)), new HunterEndBranchAfterStage(route, "FOLLOW"))),
+            guard("known-field-pending", route::knownFieldPending, fallback("ROUTE", new HunterAwaitKnownField(route), new HunterNoteRouteFailure(route, "ROUTE"))),
             guard("crossing-approach-due", route::crossingApproachDue, fallback("CROSSING", new Deferred("crossing-approach", () ->
                 new Timeout(route.approachBudgetTicks(), new HunterApproachCrossing(route))), new HunterNoteApproachFailure(route))),
             guard("portal-candidate-due", route::portalCandidateDue,
