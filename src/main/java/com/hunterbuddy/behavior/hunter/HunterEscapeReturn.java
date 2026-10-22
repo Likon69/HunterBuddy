@@ -10,6 +10,7 @@ import com.hunterbuddy.behavior.core.TickContext;
 
 public final class HunterEscapeReturn extends Action {
     private final HunterRoute route;
+    private double closest;
 
     public HunterEscapeReturn(HunterRoute route) {
         super("return-to-modern-approach-start");
@@ -19,6 +20,7 @@ public final class HunterEscapeReturn extends Action {
 
     @Override
     protected void onActionStart(TickContext ctx) {
+        closest = Double.POSITIVE_INFINITY;
         HunterModernTrail modern = route.modernTrail;
         modern.beginReturn();
         route.resetTrailProgress();
@@ -36,11 +38,12 @@ public final class HunterEscapeReturn extends Action {
             if (start == null) return fail(FailureCode.NO_OPTION, "modern approach return point disappeared");
             route.aim(start.position(), ctx);
             double distance = Math.hypot(ctx.sensors().x() - start.position().getX(), ctx.sensors().z() - start.position().getZ());
-            if (distance <= 16) {
+            closest = Math.min(closest, distance);
+            if (distance <= 16 || closest <= 64 && distance > closest + 16) {
                 modern.finishReturn(start.position());
                 route.heading = modern.steadyHeading();
                 route.resetTrailProgress();
-                route.runtime.log("ESCAPE_DONE n=" + modern.escapes());
+                route.runtime.log("ESCAPE_DONE n=" + modern.escapes() + " closest=" + Math.round(closest));
                 return Success.INSTANCE;
             }
             return new Running("returning to the start of a regular highway approach");

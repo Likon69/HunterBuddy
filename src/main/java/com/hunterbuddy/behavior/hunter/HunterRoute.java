@@ -535,11 +535,14 @@ public final class HunterRoute {
     }
 
     BlockPos projectedTarget(FlightPlan plan) {
+        boolean alongTrail = !(modernTrail != null && modernTrail.returning())
+            && stopPoint == null && (following() || inGap() && !searching() && !recovering());
         double ahead = settings.decimal(modernTrail != null && following() ? "modern-path-distance" : "native-path-distance");
-        double direction = stopPoint == null && (following() || inGap() && !searching() && !recovering()) ? heading
-            : Math.atan2(plan.destination.getZ() - world.client().player.getZ(), plan.destination.getX() - world.client().player.getX());
-        return new BlockPos((int) Math.floor(world.client().player.getX() + Math.cos(direction) * ahead),
-            Math.clamp(world.feet().getY(), 16, 120), (int) Math.floor(world.client().player.getZ() + Math.sin(direction) * ahead));
+        double x = player.x();
+        double z = player.z();
+        double direction = alongTrail ? heading : Math.atan2(plan.destination.getZ() - z, plan.destination.getX() - x);
+        return new BlockPos((int) Math.floor(x + Math.cos(direction) * ahead),
+            Math.clamp(player.feet().getY(), 16, 120), (int) Math.floor(z + Math.sin(direction) * ahead));
     }
 
     String failure(TickContext ctx) { return ctx.bb().get(ctx.owner(), FAILURE).orElse("UNKNOWN: no recorded failure"); }
