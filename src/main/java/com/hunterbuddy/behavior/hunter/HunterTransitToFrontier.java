@@ -20,7 +20,7 @@ public final class HunterTransitToFrontier extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            route.aim(route.frontier.target(), ctx);
+            route.aim(route.travelWaypoint(route.frontier.target(), "FRONTIER_PATH id=" + route.frontier.id(), false), ctx);
             if (route.legRefused) return Success.INSTANCE;
             double distance = route.distance(route.frontier.target());
             if (!Double.isFinite(route.transitBestDistance)) route.transitBestDistance = distance;

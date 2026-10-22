@@ -28,10 +28,11 @@ public final class HunterChooseFrontier extends Action {
             route.frontierExhausted = false;
             route.transitBestDistance = Double.POSITIVE_INFINITY;
             route.saved = null;
-            route.aim(route.next.target(), ctx);
+            route.aim(route.travelWaypoint(route.next.target(), "FRONTIER_PATH id=" + route.next.id(), true), ctx);
             if (route.legRefused) route.deferred.add(route.next.id());
             route.runtime.log("FRONTIER_SELECTED id=" + route.next.id() + " priority=" + route.next.priority()
-                + " travelCost=" + (1 + route.distance(route.next.target())) + " attempt=" + count);
+                + " travelCost=" + (1 + route.travelDistance(route.runtime.regions().grid(), route.player.x() / 16, route.player.z() / 16, route.next.target()))
+                + " attempt=" + count);
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }

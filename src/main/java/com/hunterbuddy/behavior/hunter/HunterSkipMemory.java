@@ -71,7 +71,7 @@ public final class HunterSkipMemory {
             && key(node).equals(route.endCandidate)).findFirst().orElse(null);
         if (end != null) return end;
         return route.skips.stream().filter(node -> node.dimension == route.dimension() && node.skip == null && !node.late && knownPath(node))
-            .min(Comparator.comparingDouble((HunterNode node) -> route.distance(HunterCell.key(node.chunkX, node.chunkZ)))
+            .min(Comparator.comparingDouble(this::travelDistance)
                 .thenComparing(node -> node.id)).orElse(null);
     }
 
@@ -80,7 +80,7 @@ public final class HunterSkipMemory {
         if (route.crossingRefused) return null;
         return route.skips.stream().filter(node -> node.dimension == route.dimension() && node.kind == HunterNode.Kind.END
                 && node.skip == null && node.late && knownPath(node))
-            .min(Comparator.comparingDouble((HunterNode node) -> route.distance(HunterCell.key(node.chunkX, node.chunkZ)))
+            .min(Comparator.comparingDouble(this::travelDistance)
                 .thenComparing(node -> node.id)).orElse(null);
     }
 
@@ -101,10 +101,14 @@ public final class HunterSkipMemory {
     }
 
     private boolean knownPath(HunterNode node) {
-        if (route.navigation.knownLine(route.runtime.regions().grid(node.dimension), node.dimension,
-            route.player.feet().getX() / 16.0, route.player.feet().getZ() / 16.0, HunterCell.key(node.chunkX, node.chunkZ))) return true;
-        if (unknownPaths.add(key(node))) route.runtime.log("SKIP_SKIPPED_UNKNOWN_PATH node=" + node.id);
+        if (Double.isFinite(travelDistance(node))) return true;
+        if (unknownPaths.add(key(node))) route.runtime.log("SKIP_SKIPPED_UNKNOWN_PATH node=" + node.id + " reason=" + route.unreachableReason(HunterCell.key(node.chunkX, node.chunkZ)));
         return false;
+    }
+
+    private double travelDistance(HunterNode node) {
+        return route.travelDistance(route.runtime.regions().grid(node.dimension), route.player.feet().getX() / 16.0, route.player.feet().getZ() / 16.0,
+            HunterCell.key(node.chunkX, node.chunkZ));
     }
 
     CompletableFuture<Void> mark(HunterNode node, HunterNode.Skip status) {

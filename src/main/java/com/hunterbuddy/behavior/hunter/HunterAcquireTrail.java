@@ -76,7 +76,7 @@ public final class HunterAcquireTrail extends Action {
             }
             route.frontier = route.next;
             route.frontierExhausted = false;
-            route.aim(route.frontier.target(), ctx);
+            route.aim(route.travelWaypoint(route.frontier.target(), "FRONTIER_PATH id=" + route.frontier.id(), true), ctx);
             route.markAcquired();
             route.waiting(null, ctx.tick());
             return Success.INSTANCE;
