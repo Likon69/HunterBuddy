@@ -67,7 +67,7 @@ final class HunterKnownPaths {
         if (travel != null && travel.target == target && travel.dimension == dimension) return travel;
         travel = null;
         if (straight(grid, dimension, x, z, target)) {
-            travel = new Travel(target, dimension, List.of(target), Math.hypot(HunterCell.x(target) + .5 - x, HunterCell.z(target) + .5 - z), true, 1, 0);
+            travel = new Travel(target, dimension, line(x, z, target), Math.hypot(HunterCell.x(target) + .5 - x, HunterCell.z(target) + .5 - z), true, 1, 0);
             return travel;
         }
         double length = fieldLength(grid, dimension, x, z, target);
@@ -87,6 +87,19 @@ final class HunterKnownPaths {
         travel = new Travel(target, dimension, List.copyOf(cells), length, false,
             segments(grid, dimension, x, z, cells.subList(index, cells.size())), index);
         return travel;
+    }
+
+    private static List<Long> line(double fromX, double fromZ, long to) {
+        double dx = HunterCell.x(to) + .5 - fromX;
+        double dz = HunterCell.z(to) + .5 - fromZ;
+        int samples = Math.max(1, (int) Math.ceil(Math.hypot(dx, dz) * 2));
+        List<Long> cells = new ArrayList<>();
+        cells.add(HunterCell.key((int) Math.floor(fromX), (int) Math.floor(fromZ)));
+        for (int i = 1; i <= samples; i++) {
+            long cell = HunterCell.key((int) Math.floor(fromX + dx * i / samples), (int) Math.floor(fromZ + dz * i / samples));
+            if (cell != cells.get(cells.size() - 1)) cells.add(cell);
+        }
+        return List.copyOf(cells);
     }
 
     Travel current() { return travel; }
