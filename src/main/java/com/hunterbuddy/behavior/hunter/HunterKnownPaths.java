@@ -1,14 +1,14 @@
 package com.hunterbuddy.behavior.hunter;
 
+import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.PriorityQueue;
-import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.DoubleSupplier;
 import net.minecraft.util.math.BlockPos;
@@ -17,14 +17,17 @@ final class HunterKnownPaths {
     private static final int FIELD_CELLS = 65_536;
     private static final double DIAGONAL = Math.sqrt(2);
     private static final double HIGHWAY_COST = 8;
+    private static final byte UNSEEN = 1;
+    private static final byte OPEN = 2;
+    private static final byte NEAR_HIGHWAY = 3;
     private final HunterNavigation navigation;
     private final HunterHighways highways = new HunterHighways();
     private final DoubleSupplier highwayTolerance;
     private final Consumer<String> log;
-    private final Map<Long, Double> costs = new HashMap<>();
-    private final Map<Long, Long> parents = new HashMap<>();
-    private final Map<Long, ChunkEra> eras = new HashMap<>();
-    private final Set<Long> settled = new HashSet<>();
+    private final Long2DoubleOpenHashMap costs = new Long2DoubleOpenHashMap();
+    private final Long2LongOpenHashMap parents = new Long2LongOpenHashMap();
+    private final Long2ByteOpenHashMap kinds = new Long2ByteOpenHashMap();
+    private final LongOpenHashSet settled = new LongOpenHashSet();
     private final PriorityQueue<Step> open = new PriorityQueue<>(Comparator.comparingDouble(Step::cost));
     private HunterGrid grid;
     private HunterDimension dimension;
@@ -35,6 +38,7 @@ final class HunterKnownPaths {
         this.navigation = navigation;
         this.highwayTolerance = highwayTolerance;
         this.log = log;
+        costs.defaultReturnValue(Double.POSITIVE_INFINITY);
     }
 
     boolean straight(HunterGrid grid, HunterDimension dimension, double x, double z, long target) {
@@ -59,7 +63,7 @@ final class HunterKnownPaths {
             return null;
         }
         List<Long> cells = new ArrayList<>();
-        for (Long cell = target; cell != null && cell != start; cell = parents.get(cell)) cells.add(cell);
+        for (long cell = target; cell != start; cell = parents.get(cell)) cells.add(cell);
         Collections.reverse(cells);
         travel = new Travel(target, dimension, List.copyOf(cells), length, false, segments(grid, dimension, x, z, cells));
         return travel;
@@ -114,7 +118,7 @@ final class HunterKnownPaths {
         start = from;
         costs.clear();
         parents.clear();
-        eras.clear();
+        kinds.clear();
         settled.clear();
         open.clear();
         costs.put(from, 0.0);
@@ -128,18 +132,24 @@ final class HunterKnownPaths {
         for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
             if (dx == 0 && dz == 0) continue;
             long next = HunterCell.key(x + dx, z + dz);
-            if (settled.contains(next) || era(next) == ChunkEra.UNSEEN) continue;
-            double cost = step.cost + (dx != 0 && dz != 0 ? DIAGONAL : 1)
-                * (highways.distance(dimension, next) <= highwayTolerance.getAsDouble() ? HIGHWAY_COST : 1);
-            if (cost >= costs.getOrDefault(next, Double.POSITIVE_INFINITY)) continue;
+            if (settled.contains(next)) continue;
+            byte kind = kind(next);
+            if (kind == UNSEEN) continue;
+            double cost = step.cost + (dx != 0 && dz != 0 ? DIAGONAL : 1) * (kind == NEAR_HIGHWAY ? HIGHWAY_COST : 1);
+            if (cost >= costs.get(next)) continue;
             costs.put(next, cost);
             parents.put(next, step.cell);
             open.add(new Step(next, cost));
         }
     }
 
-    private ChunkEra era(long cell) {
-        return eras.computeIfAbsent(cell, key -> navigation.era(grid, dimension, HunterCell.x(key), HunterCell.z(key)));
+    private byte kind(long cell) {
+        byte known = kinds.get(cell);
+        if (known != 0) return known;
+        byte kind = navigation.era(grid, dimension, HunterCell.x(cell), HunterCell.z(cell)) == ChunkEra.UNSEEN ? UNSEEN
+            : highways.distance(dimension, cell) <= highwayTolerance.getAsDouble() ? NEAR_HIGHWAY : OPEN;
+        kinds.put(cell, kind);
+        return kind;
     }
 
     private record Step(long cell, double cost) {}
