@@ -91,7 +91,6 @@ public final class HunterEndCrossing extends Action {
             route.arrival = true;
         }
         route.passage.clear();
-        check.releaseTool();
         check.placed.forEach(route.outputs.mining()::forgetTemporaryBlock);
         route.runtime.display().checkLines(List.of("Portal crossing=idle last=" + check.result + ": " + check.detail));
         route.skip = null;

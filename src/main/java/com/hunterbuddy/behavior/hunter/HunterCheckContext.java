@@ -11,8 +11,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import net.minecraft.block.Blocks;
-import net.minecraft.item.Items;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterCheckContext {
@@ -46,17 +44,13 @@ public final class HunterCheckContext {
     boolean fatal;
     boolean persisted;
     boolean committed;
-    boolean toolHeld;
-    int obsidianBeforeBuild;
     String failedStage;
     boolean atArea;
     boolean portalsScanned;
     boolean siteReached;
     boolean returned;
     BlockPos exit;
-    BlockPos dropTarget;
     boolean persistFailed;
-    boolean obsidianCounted;
     boolean returnPortalSearched;
     private boolean interruptedSaved;
 
@@ -95,17 +89,10 @@ public final class HunterCheckContext {
 
     void finishStage() { stages.merge(stage, Math.max(0, System.currentTimeMillis() - stageAt), Long::sum); stageAt = System.currentTimeMillis(); }
 
-    void releaseTool() {
-        if (toolHeld) {
-            route.outputs.mining().releaseTool();
-            toolHeld = false;
-        }
-    }
-
     void saveInterrupted(ExitReason reason) {
         if (persisted || interruptedSaved) return;
         if (started()) {
-            if (!placed.isEmpty() && !flags.contains("FRAME_RECOVERED")) flags.add("SOURCE_FRAME_REMAINS");
+            if (!placed.isEmpty()) flags.add("SOURCE_FRAME_REMAINS");
             if (!flags.contains("PERSIST_FAILED")) abort("check interrupted: " + reason,
                 returning() && !returned
                     ? HunterCheckRecord.Result.FAILED_RETURN : HunterCheckRecord.Result.ABORTED);
@@ -134,10 +121,7 @@ public final class HunterCheckContext {
     public boolean started() { return !stage.equals("Candidate"); }
     public boolean finished() { return persisted || persistFailed; }
     public boolean failed() { return failedStage != null; }
-    public boolean readyToPersist() { return returned && !ownFrameToRecover(); }
-    public boolean ownFrameToRecover() {
-        return returned && !flags.contains("FRAME_RECOVERED") && (returnCrossing == null ? !placed.isEmpty() : !returnCrossing.placed().isEmpty());
-    }
+    public boolean readyToPersist() { return returned; }
     public boolean returning() { return returnCrossing != null; }
     public boolean inDestination() { return arrivedAt > 0; }
     public boolean sourcePortalLit() { return sourcePortal != null; }
@@ -147,11 +131,6 @@ public final class HunterCheckContext {
     public boolean siteReady() { return sourcePortal != null || siteReached; }
     public boolean frameSiteChosen() { return site != null; }
     public boolean portalsScanned() { return portalsScanned; }
-    public boolean ownFrameBlockUnchanged(BlockPos pos) { return route.world.loaded(pos) && (route.world.state(pos).isAir() || route.world.state(pos).isOf(Blocks.OBSIDIAN)); }
-    public boolean obsidianRestored() {
-        return route.world.count(Items.OBSIDIAN) >= obsidianBeforeBuild
-            && route.outputs.inventory().confirmedCount(stack -> stack.isOf(Items.OBSIDIAN)) >= obsidianBeforeBuild;
-    }
     public HunterPortalShape portal(HunterDimension target) { return target == targetDimension ? sourcePortal : destinationPortal; }
     public boolean passageConfirmed(HunterDimension target) { return target == targetDimension ? arrivedAt > 0 : returned; }
     public boolean passageArrived() { return route.passage.arrived(); }

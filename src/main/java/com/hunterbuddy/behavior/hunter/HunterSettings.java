@@ -69,7 +69,6 @@ public final class HunterSettings {
         decimal(group, "native-arrival-distance", 96, 64, 160, "M: finite flight handoff distance before Baritone selects an internal landing destination.");
         integer(group, "portal-passage-seconds", 30, 5, 120, "M: maximum armed dimension passage duration.");
         integer(group, "portal-stage-seconds", 120, 10, 600, "M: timeout for each portal check stage.");
-        integer(group, "portal-cleanup-seconds", 300, 30, 1200, "M: timeout for frame mining and collection.");
         integer(group, "portal-obsidian-reserve", 25, 25, 256, "M: obsidian retained beyond the fourteen-block portal budget; the frame uses ten blocks and the core requires at least 25 in reserve.");
         integer(group, "portal-scan-budget", 4096, 256, 16384, "M: world blocks inspected per portal search tick.");
         integer(group, "fallback-reads", 2, 1, 16, "M: seen portals read per tick for the fallback platform signature.");

@@ -76,7 +76,6 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
         try {
             if (route != null) route.regear.releaseTool();
             if (route != null && route.skip != null) {
-                route.skip.releaseTool();
                 route.skip.placed.forEach(outputs.mining()::forgetTemporaryBlock);
                 route.skip.saveInterrupted(report.reason());
             }

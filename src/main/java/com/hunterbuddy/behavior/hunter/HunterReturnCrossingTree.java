@@ -7,7 +7,6 @@ import com.hunterbuddy.behavior.nodes.Guard;
 import com.hunterbuddy.behavior.nodes.ReactiveSelector;
 import com.hunterbuddy.behavior.nodes.RepeatUntil;
 import com.hunterbuddy.behavior.nodes.Sequence;
-import com.hunterbuddy.behavior.nodes.Succeed;
 import com.hunterbuddy.behavior.nodes.Timeout;
 import java.util.function.BooleanSupplier;
 
@@ -16,8 +15,7 @@ public final class HunterReturnCrossingTree {
 
     public static Node build(HunterCheckContext check) {
         int step = check.route.settings.integer("portal-stage-seconds") * 20;
-        int cleanup = check.route.settings.integer("portal-cleanup-seconds") * 20;
-        return new Timeout(10 * step + cleanup, new RepeatUntil("return-crossing-finished", check::finished, 64,
+        return new Timeout(10 * step, new RepeatUntil("return-crossing-finished", check::finished, 64,
             new ReactiveSelector("return-crossing",
                 guard("return-failed", check::failed, HunterPortalCheckTree.fallback("ABORT",
                     new Sequence("abort-return", new HunterBeginStage(check, "ABORT"), new HunterAbortCheck(check),
@@ -25,15 +23,6 @@ public final class HunterReturnCrossingTree {
                 guard("return-ready-to-persist", check::readyToPersist, HunterPortalCheckTree.fallback("PERSIST",
                     new Sequence("persist-return", new HunterBeginStage(check, "PERSIST"), new Timeout(step, new HunterPersistCheck(check))),
                     new HunterMarkPersistFailed(check))),
-                guard("return-frame-to-recover", check::ownFrameToRecover, HunterPortalCheckTree.fallback("CLEANUP",
-                    new Sequence("recover-original-frame", new HunterBeginStage(check, "CLEANUP"), new Timeout(cleanup,
-                        new Sequence("prepare-and-clean-original-frame",
-                            new Deferred("original-frame-area", () -> check.returnCrossing.placed().stream()
-                                .allMatch(point -> check.route.world.loaded(point.block())) ? new Succeed()
-                                : HunterTravelTree.build(check.route, () -> check.returnCrossing.source().block())),
-                            new HunterPrepareReturnCleanup(check),
-                            new Deferred("original-frame-cleanup", () -> check.placed.isEmpty() ? new HunterForgetSourcePortal(check) : HunterPortalCheckTree.cleanup(check))))),
-                    new HunterMarkCheckFailed(check, "CLEANUP", HunterCheckRecord.Result.ABORTED))),
                 guard("return-crossed", check::inDestination, HunterPortalCheckTree.fallback("CROSSED",
                     new Sequence("complete-return", new HunterBeginStage(check, "CROSSED"), new Timeout(step, new HunterCompleteReturn(check))),
                     new HunterMarkCheckFailed(check, "CROSSED", HunterCheckRecord.Result.FAILED_RETURN))),

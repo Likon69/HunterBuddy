@@ -4,7 +4,6 @@ import com.hunterbuddy.behavior.core.Key;
 import com.hunterbuddy.behavior.core.Node;
 import com.hunterbuddy.behavior.core.Scope;
 import com.hunterbuddy.behavior.mc.InventoryLayout;
-import com.hunterbuddy.behavior.nodes.BreakBlock;
 import com.hunterbuddy.behavior.nodes.Condition;
 import com.hunterbuddy.behavior.nodes.Deferred;
 import com.hunterbuddy.behavior.nodes.Guard;
@@ -22,12 +21,9 @@ import com.hunterbuddy.behavior.resource.Resource;
 import com.hunterbuddy.behavior.trees.EquipmentTree;
 import com.hunterbuddy.behavior.trees.GroundTravel;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
-import net.minecraft.block.Blocks;
 import net.minecraft.item.Items;
-import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterPortalCheckTree {
@@ -59,7 +55,6 @@ public final class HunterPortalCheckTree {
         var route = check.route;
         Key<BlockPos> key = new Key<>("hunter-frame-block", BlockPos.class, Scope.OWNER, false);
         var actions = new ArrayList<Node>();
-        actions.add(new HunterCountObsidian(check));
         actions.add(EquipmentTree.prepareHeld(new InventoryLayout(route.world), stack -> stack.isOf(Items.OBSIDIAN), 6, route.outputs, route.journal));
         for (BlockPos pos : check.site.frame()) {
             if (check.placed.contains(pos)) continue;
@@ -77,25 +72,4 @@ public final class HunterPortalCheckTree {
             new WithLease(Set.of(Resource.SLOT, Resource.LOOK, Resource.INTERACT), LeasePolicy.WAIT, new HunterIgniteFrame(check)));
     }
 
-    static Node cleanup(HunterCheckContext check) {
-        var route = check.route;
-        var actions = new ArrayList<Node>();
-        actions.add(GroundTravel.withoutBreaking(check.site.stand(), route.baritone, route.outputs));
-        actions.add(EquipmentTree.prepareHeld(new InventoryLayout(route.world), stack -> stack.isIn(ItemTags.PICKAXES)
-            && stack.isSuitableFor(Blocks.OBSIDIAN.getDefaultState()) && stack.getMaxDamage() - stack.getDamage() > 10, 5, route.outputs, route.journal));
-        Key<BlockPos> key = new Key<>("hunter-own-frame-break", BlockPos.class, Scope.OWNER, false);
-        var blocks = new ArrayList<>(check.placed);
-        Collections.reverse(blocks);
-        for (BlockPos pos : blocks) {
-            actions.add(new Condition("own-frame-block-unchanged", sensors -> check.ownFrameBlockUnchanged(pos)));
-            actions.add(new SetValue<>(key, ctx -> pos));
-            actions.add(new Timeout(300, new WithLease(Set.of(Resource.MINING, Resource.SLOT, Resource.LOOK), LeasePolicy.WAIT,
-                new Sequence("mine-frame-block", new HunterHoldFrameTool(check, pos), new BreakBlock(key, false, route.world, route.outputs), new HunterReleaseFrameTool(check)))));
-            actions.add(new HunterForgetFrameBlock(check, pos));
-        }
-        actions.add(new RepeatUntil("obsidian-restored", check::obsidianRestored, 64, new Sequence("collect-obsidian",
-            new HunterFindObsidianDrop(check), new Deferred("obsidian-drop", () -> GroundTravel.withoutBreaking(check.dropTarget, route.baritone, route.outputs)))));
-        actions.add(new HunterForgetSourcePortal(check));
-        return new Sequence("cleanup", actions.toArray(Node[]::new));
-    }
 }
