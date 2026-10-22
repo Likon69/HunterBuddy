@@ -8,6 +8,9 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.DoubleSupplier;
+import java.util.function.IntSupplier;
+import java.util.function.Supplier;
 import meteordevelopment.meteorclient.settings.BoolSetting;
 import meteordevelopment.meteorclient.settings.DoubleSetting;
 import meteordevelopment.meteorclient.settings.EnumSetting;
@@ -17,16 +20,22 @@ import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.settings.StringSetting;
 
 public final class HunterSettings {
-    private final Map<String, Setting<Integer>> integers = new HashMap<>();
-    private final Map<String, Setting<Double>> decimals = new HashMap<>();
+    private final Map<String, IntSupplier> integers = new HashMap<>();
+    private final Map<String, DoubleSupplier> decimals = new HashMap<>();
     private Setting<Boolean> waypoints;
     private Setting<Boolean> announcements;
     private Setting<Boolean> autopilot;
     private Setting<HunterEndAction> endAction;
-    private Setting<String> squareSides;
-    private Setting<String> passageSides;
+    private Supplier<String> squareSides;
+    private Supplier<String> passageSides;
     private Runnable modeChanged = () -> {};
     private Consumer<Runnable> actionRunner = Runnable::run;
+
+    public static HunterSettings defaults() {
+        HunterSettings settings = new HunterSettings();
+        settings.declare(null);
+        return settings;
+    }
 
     public void register(SettingGroup group) {
         if (waypoints != null) return;
@@ -39,6 +48,10 @@ public final class HunterSettings {
             "Reset route", () -> actionRunner.accept(HunterRouteReset::request)));
         endAction = group.add(new EnumSetting.Builder<HunterEndAction>().name("hunter-end-action")
             .description("Disconnect or stay connected after an explained HunterBot end.").defaultValue(HunterEndAction.DISCONNECT).build());
+        declare(group);
+    }
+
+    private void declare(SettingGroup group) {
         decimal(group, "native-path-distance", 400, 100, 2000, "M: projected native elytra target distance along the trail heading.");
         decimal(group, "modern-heading-turn-limit", 45, 1, 180, "M: maximum modern trail heading change in degrees per second.");
         integer(group, "modern-probe-chunks", 32, 1, 256, "M: maximum distance in chunks of each straight and away probe when the only modern trail continuation returns toward the highway.");
@@ -82,12 +95,8 @@ public final class HunterSettings {
         decimal(group, "stop-width-factor", 2.0, 1, 8, "M: width relative to the segment median required for a stop point.");
         integer(group, "stop-max-length", 12, 1, 128, "M: maximum widened run length in chunks for a stop point.");
         integer(group, "stop-approach", 16, 1, 64, "M: distance in chunks at which an uninspected stop point is approached.");
-        squareSides = group.add(new StringSetting.Builder().name("hunter-portal-sides")
-            .description("Candidate historical portal square sides, comma separated values from 3 to 31, odd or even; an even side can also come from an odd square whose fringe is still old, which biases the radius estimate; M1 is measured per dimension.")
-            .defaultValue("13,15,17").build());
-        passageSides = group.add(new StringSetting.Builder().name("hunter-passage-sides")
-            .description("M: side range in chunks, written min-max, of reloaded old chunk blocks read as modern portal passages; the exact preload sides are 21 in the Overworld and 7 in the Nether.")
-            .defaultValue("7-41").build());
+        squareSides = text(group, "hunter-portal-sides", "13,15,17", "Candidate historical portal square sides, comma separated values from 3 to 31, odd or even; an even side can also come from an odd square whose fringe is still old, which biases the radius estimate; M1 is measured per dimension.");
+        passageSides = text(group, "hunter-passage-sides", "7-41", "M: side range in chunks, written min-max, of reloaded old chunk blocks read as modern portal passages; the exact preload sides are 21 in the Overworld and 7 in the Nether.");
         decimal(group, "passage-reloaded", 0.9, 0.5, 1, "M: minimum reloaded share of the known old cells inside a passage block.");
         decimal(group, "passage-virgin", 0.7, 0.5, 1, "M: minimum virgin share of the known old cells on the ring around a passage block.");
         integer(group, "passage-min-cells", 16, 1, 1024, "M: minimum known old cells inside a passage block and on its ring.");
@@ -167,21 +176,37 @@ public final class HunterSettings {
     }
 
     private void integer(SettingGroup group, String name, int value, int min, int max, String description) {
-        integers.put(name, group.add(new IntSetting.Builder().name("hunter-" + name).description(description)
-            .defaultValue(value).min(min).max(max).sliderRange(min, max).build()));
+        if (group == null) {
+            integers.put(name, () -> value);
+            return;
+        }
+        Setting<Integer> setting = group.add(new IntSetting.Builder().name("hunter-" + name).description(description)
+            .defaultValue(value).min(min).max(max).sliderRange(min, max).build());
+        integers.put(name, setting::get);
     }
 
     private void decimal(SettingGroup group, String name, double value, double min, double max, String description) {
-        decimals.put(name, group.add(new DoubleSetting.Builder().name("hunter-" + name).description(description)
-            .defaultValue(value).min(min).max(max).sliderRange(min, max).build()));
+        if (group == null) {
+            decimals.put(name, () -> value);
+            return;
+        }
+        Setting<Double> setting = group.add(new DoubleSetting.Builder().name("hunter-" + name).description(description)
+            .defaultValue(value).min(min).max(max).sliderRange(min, max).build());
+        decimals.put(name, setting::get);
+    }
+
+    private Supplier<String> text(SettingGroup group, String name, String value, String description) {
+        if (group == null) return () -> value;
+        Setting<String> setting = group.add(new StringSetting.Builder().name(name).description(description).defaultValue(value).build());
+        return setting::get;
     }
 
     public int integer(String name) {
-        return integers.get(name).get();
+        return integers.get(name).getAsInt();
     }
 
     public double decimal(String name) {
-        return decimals.get(name).get();
+        return decimals.get(name).getAsDouble();
     }
 
     public boolean waypoints() {
