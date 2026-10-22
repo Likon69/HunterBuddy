@@ -3,11 +3,16 @@ package com.hunterbuddy.behavior.hunter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterNavigation {
     private final HunterHighways highways = new HunterHighways();
-    private final HunterTrailChunks chunks = new HunterTrailChunks();
+    private final HunterTrailChunks chunks;
+
+    public HunterNavigation() { this(new HunterTrailChunks()); }
+
+    public HunterNavigation(HunterTrailChunks chunks) { this.chunks = Objects.requireNonNull(chunks); }
 
     public HunterSegment nearest(HunterGrid grid, HunterDimension dimension, int x, int z, double heading, HunterTuning tuning, ChunkEra era) {
         return nearest(grid, dimension, x, z, heading, tuning, era, false);
