@@ -21,6 +21,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.entity.EquipmentSlot;
@@ -33,9 +34,10 @@ public final class HunterRoute {
     private static final double MIN_TURN_CHUNKS = 3;
     private static final double MAX_TURN_DEGREES = 60;
     private static final long TRAIL_PROGRESS_TICKS = 60 * 20L;
-    final HunterRuntime runtime;
+    final HunterRouteRuntime runtime;
     final HunterSettings settings;
     final WorldReader world;
+    final HunterPlayerView player;
     final BaritoneBridge baritone;
     final Outputs outputs;
     final EquipmentJournal journal = new BlackboardEquipmentJournal("hunter", null);
@@ -105,18 +107,19 @@ public final class HunterRoute {
     private HunterTuning measuredTuning;
     private long savedReadAt = Long.MIN_VALUE;
 
-    public HunterRoute(HunterRuntime runtime, HunterSettings settings, WorldReader world, BaritoneBridge baritone, Outputs outputs, HunterPassage passage) {
+    public HunterRoute(HunterRouteRuntime runtime, HunterSettings settings, WorldReader world, BaritoneBridge baritone, Outputs outputs, HunterPassage passage, HunterPlayerView player) {
         this.runtime = runtime;
         this.settings = settings;
         this.world = world;
         this.baritone = baritone;
         this.outputs = outputs;
         this.passage = passage;
-        startingHeading = world.client().player == null ? null : Math.toRadians(world.client().player.getYaw() + 90);
+        this.player = Objects.requireNonNull(player);
+        startingHeading = !player.present() ? null : Math.toRadians(player.yaw() + 90);
         heading = startingHeading == null ? 0 : startingHeading;
-        paletteChunksEnabled = HunterTrailChunks.enabled();
+        paletteChunksEnabled = player.paletteChunksEnabled();
         regear = new HunterRegear(this);
-        switchDimension(HunterDimension.from(world.identity().dimensionKey()));
+        switchDimension(HunterDimension.from(player.dimensionKey()));
     }
 
     HunterDimension dimension() { return dimension; }
@@ -338,8 +341,8 @@ public final class HunterRoute {
     }
 
     int vd() { HunterGrid grid = runtime.regions().grid(); return grid == null || grid.measuredVd == 0 ? 4 : grid.measuredVd; }
-    int x() { return world.feet().getX() >> 4; }
-    int z() { return world.feet().getZ() >> 4; }
+    int x() { return player.feet().getX() >> 4; }
+    int z() { return player.feet().getZ() >> 4; }
     HunterTuning tuning() {
         if (measuredTuning == null) measuredTuning = settings.tuning();
         return measuredTuning;
@@ -406,7 +409,7 @@ public final class HunterRoute {
     }
 
     void aim(long key, TickContext ctx) {
-        aim(navigation.point(key, world.feet().getY()), ctx);
+        aim(navigation.point(key, player.feet().getY()), ctx);
     }
 
     void aimProbe(TickContext ctx) {
@@ -416,7 +419,7 @@ public final class HunterRoute {
     }
 
     void aim(BlockPos destination, TickContext ctx) {
-        if (navigation.publicLeg(dimension, world.feet(), destination, tuning())) {
+        if (navigation.publicLeg(dimension, player.feet(), destination, tuning())) {
             result = "public highway leg refused";
             legRefused = true;
             target = null;
@@ -443,7 +446,7 @@ public final class HunterRoute {
     }
 
     private boolean knownFrontierPath(HunterGrid grid, HunterFrontier branch) {
-        if (navigation.knownLine(grid, dimension, world.client().player.getX() / 16, world.client().player.getZ() / 16, branch.target())) return true;
+        if (navigation.knownLine(grid, dimension, player.x() / 16, player.z() / 16, branch.target())) return true;
         if (unknownFrontiers.add(branch.id())) runtime.log("FRONTIER_SKIPPED_UNKNOWN_PATH id=" + branch.id() + " distance=" + distance(branch.target()));
         return false;
     }
@@ -463,7 +466,7 @@ public final class HunterRoute {
             if (grid != null) for (HunterFrontier branch : grid.frontier.values()) {
                 if (branch.segment().isEmpty() && HunterExploration.visitedWithin(grid, branch.target(), settings.integer("modern-visited-chunks"))) excluded.add(branch.id());
             }
-            saved = runtime.regions().savedFrontier(world.feet().getX(), world.feet().getZ(), excluded);
+            saved = runtime.regions().savedFrontier(player.feet().getX(), player.feet().getZ(), excluded);
             savedReadAt = now;
             return false;
         }
@@ -542,7 +545,7 @@ public final class HunterRoute {
 
     void observeVisibleTrail(TickContext ctx) {
         if (modernTrail == null || !following()) return;
-        int radius = world.client().options.getClampedViewDistance();
+        int radius = player.viewDistance();
         boolean probing = modernTrail.probing();
         if (modernTrail.observe(ctx, runtime.regions().grid(), dimension, navigation, radius, tuning())) {
             if (probing && !modernTrail.probing()) runtime.log("PROBE_FOUND");
@@ -554,7 +557,7 @@ public final class HunterRoute {
     void addModernFrontiers(HunterVisibleTrail view) {
         HunterGrid grid = runtime.regions().grid();
         if (grid == null) return;
-        int radius = world.client().options.getClampedViewDistance();
+        int radius = player.viewDistance();
         for (HunterTrailBranch branch : view.otherBranches()) {
             if (branch.towardHighway() || HunterExploration.visitedWithin(grid, branch.cell(), settings.integer("modern-visited-chunks"))) continue;
             if (view.chosen() != null && Math.abs(Math.IEEEremainder(branch.heading() - view.chosen().heading(), 2 * Math.PI)) < Math.toRadians(45)) continue;
@@ -570,7 +573,7 @@ public final class HunterRoute {
     int escapeBudgetTicks() {
         if (modernTrail == null || modernTrail.approachStart() == null) return settings.integer("transition-seconds") * 20;
         BlockPos start = modernTrail.approachStart().position();
-        double distance = Math.hypot(start.getX() - world.feet().getX(), start.getZ() - world.feet().getZ());
+        double distance = Math.hypot(start.getX() - player.feet().getX(), start.getZ() - player.feet().getZ());
         long ticks = Math.max(1, (long) Math.ceil(20 * (distance / settings.decimal("transit-min-speed")
             + settings.integer("transit-margin-seconds"))));
         return (int) Math.min(Integer.MAX_VALUE, ticks);

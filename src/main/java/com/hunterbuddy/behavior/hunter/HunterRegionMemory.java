@@ -5,7 +5,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import net.minecraft.client.MinecraftClient;
 
-public final class HunterRegionMemory implements AutoCloseable {
+public final class HunterRegionMemory implements AutoCloseable, HunterRouteRegions {
     private final MinecraftClient client;
     private final HunterSettings settings;
     private final Consumer<String> log;

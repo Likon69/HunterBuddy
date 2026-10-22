@@ -1,0 +1,17 @@
+package com.hunterbuddy.behavior.hunter;
+
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+
+public interface HunterRouteRegions {
+    HunterGrid grid();
+    HunterGrid grid(HunterDimension dim);
+    HunterMemory memory();
+    CompletableFuture<Void> savePilotState(HunterPilotState snapshot);
+    CompletableFuture<Void> savePilotState(String server, HunterPilotState snapshot);
+    CompletableFuture<Void> save(HunterDimension dimension, long key);
+    boolean regionReady(HunterDimension dim, double x, double z);
+    boolean loadAt(int x, int z);
+    CompletableFuture<HunterFrontier> savedFrontier(double x, double z, Set<String> excluded);
+    void complete(HunterSegment segment);
+}

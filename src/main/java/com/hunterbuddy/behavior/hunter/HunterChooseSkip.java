@@ -27,7 +27,7 @@ public final class HunterChooseSkip extends Action {
                 route.runtime.log("SKIP_REFUSED node=" + node.id + " dim=" + node.dimension + " reason=" + refusal);
                 return Success.INSTANCE;
             }
-            HunterCheckPoint point = new HunterCheckPoint(node.x(), route.world.feet().getY(), node.z());
+            HunterCheckPoint point = new HunterCheckPoint(node.x(), route.player.feet().getY(), node.z());
             route.skip = new HunterCheckContext(route, node, point);
             route.runtime.log("SKIP_SELECTED kind=" + node.kind + " node=" + node.id + " dim=" + node.dimension
                 + " distance=" + route.distance(HunterCell.key(node.chunkX, node.chunkZ)) + " late=" + node.late);

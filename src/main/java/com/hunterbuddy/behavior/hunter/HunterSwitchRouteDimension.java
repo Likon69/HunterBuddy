@@ -15,7 +15,7 @@ public final class HunterSwitchRouteDimension extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            HunterDimension current = HunterDimension.from(check.route.world.identity().dimensionKey());
+            HunterDimension current = HunterDimension.from(check.route.player.dimensionKey());
             if (current != check.targetDimension) return fail(FailureCode.NOT_CONFIRMED, "crossing destination dimension changed before route switch");
             if (current != check.route.dimension()) check.route.switchDimension(current);
             check.route.clearBranch();

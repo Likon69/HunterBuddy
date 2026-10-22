@@ -30,7 +30,7 @@ public final class HunterEndCrossing extends Action {
         if (check == null) return Success.INSTANCE;
         try {
             if (check.returning()) {
-                if (!check.returned && HunterDimension.from(route.world.identity().dimensionKey()) == check.returnCrossing.from()) {
+                if (!check.returned && HunterDimension.from(route.player.dimensionKey()) == check.returnCrossing.from()) {
                     route.completeReturn(check.returnCrossing);
                     check.returned = true;
                 }
@@ -73,12 +73,12 @@ public final class HunterEndCrossing extends Action {
     }
 
     private void finish(HunterCheckContext check, TickContext ctx) {
-        HunterDimension current = HunterDimension.from(route.world.identity().dimensionKey());
+        HunterDimension current = HunterDimension.from(route.player.dimensionKey());
         if (check.returning() && !check.returned) failReturn(check);
         if (!check.returning() && current != check.originDimension && check.sourcePortal != null
             && route.crossings.stream().noneMatch(crossing -> crossing.id().equals(check.id))) {
             route.crossings.add(new HunterCrossing(check.id, check.originDimension, current, HunterCheckPoint.at(check.sourcePortal.base()),
-                check.destination == null ? HunterCheckPoint.at(route.world.feet()) : check.destination, check.skipNode.id,
+                check.destination == null ? HunterCheckPoint.at(route.player.feet()) : check.destination, check.skipNode.id,
                 check.placed.stream().map(HunterCheckPoint::at).toList(), 0));
         }
         if (current != route.dimension()) {

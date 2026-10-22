@@ -22,10 +22,10 @@ public final class HunterCompleteReturn extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             HunterRoute route = check.route;
-            if (HunterDimension.from(route.world.identity().dimensionKey()) != check.returnCrossing.from())
+            if (HunterDimension.from(route.player.dimensionKey()) != check.returnCrossing.from())
                 return fail(FailureCode.NOT_CONFIRMED, "return crossing reached an unexpected dimension");
-            if (!route.world.loadedRadiusOne()) return new Running("waiting for the return arrival to load");
-            check.destination = HunterCheckPoint.at(route.world.feet());
+            if (!route.player.loadedRadiusOne()) return new Running("waiting for the return arrival to load");
+            check.destination = HunterCheckPoint.at(route.player.feet());
             check.destinationPortal = HunterPortalShape.nearby(route.world, check.returnCrossing.source().block());
             route.completeReturn(check.returnCrossing);
             if (check.skipNode != null) {

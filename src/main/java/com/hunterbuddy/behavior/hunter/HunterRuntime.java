@@ -5,7 +5,7 @@ import java.util.function.Consumer;
 import meteordevelopment.meteorclient.MeteorClient;
 import net.minecraft.client.MinecraftClient;
 
-public final class HunterRuntime implements AutoCloseable {
+public final class HunterRuntime implements AutoCloseable, HunterRouteRuntime {
     private final MinecraftClient client = MinecraftClient.getInstance();
     private final HunterSettings settings;
     private final Consumer<String> traceSink;

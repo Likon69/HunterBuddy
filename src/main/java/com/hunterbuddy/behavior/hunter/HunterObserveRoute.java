@@ -24,7 +24,7 @@ public final class HunterObserveRoute extends Action {
             route.observeVisibleTrail(ctx);
             HunterGrid grid = route.runtime.regions().grid();
             if (grid != null && !route.recovering() && (route.following() || route.inGap() || route.searching())) {
-                int radius = route.world.client().options.getClampedViewDistance();
+                int radius = route.player.viewDistance();
                 if (route.navigation.trailInView(grid, route.dimension(), route.x(), route.z(), radius, route.era())) route.noOldSince = -1;
                 else if (route.noOldSince < 0) route.noOldSince = ctx.tick();
             }

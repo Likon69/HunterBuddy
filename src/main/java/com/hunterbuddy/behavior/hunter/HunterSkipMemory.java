@@ -102,7 +102,7 @@ public final class HunterSkipMemory {
 
     private boolean knownPath(HunterNode node) {
         if (route.navigation.knownLine(route.runtime.regions().grid(node.dimension), node.dimension,
-            route.world.feet().getX() / 16.0, route.world.feet().getZ() / 16.0, HunterCell.key(node.chunkX, node.chunkZ))) return true;
+            route.player.feet().getX() / 16.0, route.player.feet().getZ() / 16.0, HunterCell.key(node.chunkX, node.chunkZ))) return true;
         if (unknownPaths.add(key(node))) route.runtime.log("SKIP_SKIPPED_UNKNOWN_PATH node=" + node.id);
         return false;
     }
