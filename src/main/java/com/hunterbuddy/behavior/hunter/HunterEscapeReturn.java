@@ -22,11 +22,12 @@ public final class HunterEscapeReturn extends Action {
     protected void onActionStart(TickContext ctx) {
         closest = Double.POSITIVE_INFINITY;
         HunterModernTrail modern = route.modernTrail;
+        boolean resumed = modern.returning();
         modern.beginReturn();
         route.resetTrailProgress();
         double x = ctx.sensors().x();
         double z = ctx.sensors().z();
-        route.runtime.log("ESCAPE_START n=" + modern.escapes() + " x=" + Math.round(x) + " z=" + Math.round(z)
+        route.runtime.log((resumed ? "ESCAPE_RESUME" : "ESCAPE_START") + " n=" + modern.escapes() + " x=" + Math.round(x) + " z=" + Math.round(z)
             + " hw=" + Math.round(route.highways.distance(route.dimension(), x, z)));
     }
 

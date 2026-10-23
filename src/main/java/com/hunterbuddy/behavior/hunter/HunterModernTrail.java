@@ -21,6 +21,7 @@ public final class HunterModernTrail {
     private boolean returning;
     private boolean escaping;
     private HunterVisibleTrail view;
+    private HunterViewInput viewInput;
     private HunterModernTrail.ApproachStart approachStart;
     private BlockPos spent;
     private Long observedCell;
@@ -49,17 +50,19 @@ public final class HunterModernTrail {
         forgetSpentIfFar(ctx, radius);
         long cell = HunterCell.key(ctx.sensors().feetX() >> 4, ctx.sensors().feetZ() >> 4);
         if (view != null && observedCell != null && observedCell == cell && ctx.tick() - observedTick < 20) return false;
-        int corridor = settings.integer("modern-highway-corridor");
-        int visitedChunks = settings.integer("modern-visited-chunks");
-        HunterVisibleTrail forward = new HunterVisibleTrail(grid, dimension, navigation, ctx.sensors().x(), ctx.sensors().z(),
-            steadyHeading(), radius, tuning, settings.integer("modern-follow-chunks"), settings.integer("modern-memory-chunks"),
-            arrival, new HunterViewRules(escaping || spent != null, false, previousChoice, corridor, visitedChunks));
+        HunterViewInput input = new HunterViewInput(ctx.sensors().x(), ctx.sensors().z(), steadyHeading(), radius, arrival,
+            escaping || spent != null, false, Double.isNaN(previousChoice) ? null : previousChoice);
+        HunterVisibleTrail forward = view(grid, dimension, navigation, tuning, input);
         view = forward;
+        viewInput = input;
         if (forward.lost() && !arrival) {
-            HunterVisibleTrail around = new HunterVisibleTrail(grid, dimension, navigation, ctx.sensors().x(), ctx.sensors().z(),
-                steadyHeading(), radius, tuning, settings.integer("modern-follow-chunks"), settings.integer("modern-memory-chunks"),
-                false, new HunterViewRules(escaping || spent != null, true, previousChoice, corridor, visitedChunks));
-            if (!around.lost()) view = around;
+            HunterViewInput aroundInput = new HunterViewInput(input.x(), input.z(), input.heading(), radius, false, input.strict(), true,
+                input.previousChoice());
+            HunterVisibleTrail around = view(grid, dimension, navigation, tuning, aroundInput);
+            if (!around.lost()) {
+                view = around;
+                viewInput = aroundInput;
+            }
         }
         if (view.chosen() != null) previousChoice = view.chosen().heading();
         if (arrival && view.chosen() != null) {
@@ -84,6 +87,14 @@ public final class HunterModernTrail {
         observedCell = cell;
         observedTick = ctx.tick();
         return true;
+    }
+
+    private HunterVisibleTrail view(HunterGrid grid, HunterDimension dimension, HunterNavigation navigation, HunterTuning tuning,
+                                    HunterViewInput input) {
+        return new HunterVisibleTrail(grid, dimension, navigation, input.x(), input.z(), input.heading(), input.radius(), tuning,
+            settings.integer("modern-follow-chunks"), settings.integer("modern-memory-chunks"), input.arrival(),
+            new HunterViewRules(input.strict(), input.around(), input.previousChoice() == null ? Double.NaN : input.previousChoice(),
+                settings.integer("modern-highway-corridor"), settings.integer("modern-visited-chunks")));
     }
 
     public void noteFollow(TickContext ctx, HunterHighways highways, HunterDimension dimension) {
@@ -160,22 +171,22 @@ public final class HunterModernTrail {
         followed = blocks;
     }
 
-    public HunterFollowerState snapshot() {
+    public HunterFollowerState snapshot(long now) {
         return new HunterFollowerState(trailHeading.steady(), trailHeading.wanted(), List.copyOf(headingHistory),
             straightProbe.snapshot(), awayProbe.snapshot(), endProbe.snapshot(), highwayProbe, arrival, returning, escaping,
             escapes, approach, approachStart == null ? null : HunterCheckPoint.at(approachStart.position()),
             approachStart == null ? null : approachStart.heading(), spent == null ? null : HunterCheckPoint.at(spent),
             Double.isNaN(previousChoice) ? null : previousChoice, Double.isNaN(followX) ? null : followX,
-            Double.isNaN(followZ) ? null : followZ, followTick);
+            Double.isNaN(followZ) ? null : followZ, followTick, now, viewInput, observedCell, observedTick);
     }
 
-    public static HunterModernTrail restore(HunterSettings settings, HunterFollowerState state, double followed) {
+    public static HunterModernTrail restore(HunterSettings settings, HunterFollowerState state, double followed, long shift) {
         HunterModernTrail trail = new HunterModernTrail(settings, 0, state.arrival());
         trail.trailHeading.restore(state.steady(), state.wanted());
         trail.headingHistory.addAll(state.headingHistory());
-        trail.straightProbe.restore(state.straight());
-        trail.awayProbe.restore(state.away());
-        trail.endProbe.restore(state.end());
+        trail.straightProbe.restore(state.straight(), shift);
+        trail.awayProbe.restore(state.away(), shift);
+        trail.endProbe.restore(state.end(), shift);
         trail.highwayProbe = state.highwayProbe();
         trail.returning = state.returning();
         trail.escaping = state.escaping();
@@ -186,9 +197,18 @@ public final class HunterModernTrail {
         trail.previousChoice = state.previousChoice() == null ? Double.NaN : state.previousChoice();
         trail.followX = state.followX() == null ? Double.NaN : state.followX();
         trail.followZ = state.followZ() == null ? Double.NaN : state.followZ();
-        trail.followTick = state.followTick();
+        trail.followTick = state.followTick() < 0 ? -1 : Math.max(0, state.followTick() + shift);
         trail.restoreFollowed(followed);
         return trail;
+    }
+
+    void resumeView(HunterFollowerState state, long shift, HunterGrid grid, HunterDimension dimension, HunterNavigation navigation,
+                    HunterTuning tuning) {
+        if (state.view() == null || state.observedCell() == null) return;
+        view = view(grid, dimension, navigation, tuning, state.view());
+        viewInput = state.view();
+        observedCell = state.observedCell();
+        observedTick = state.observedTick() + shift;
     }
 
     void beginReturn() {
@@ -210,6 +230,7 @@ public final class HunterModernTrail {
         previousChoice = Double.NaN;
         spent = position;
         view = null;
+        viewInput = null;
         observedCell = null;
         observedTick = -20;
         headingHistory.clear();

@@ -6,7 +6,8 @@ public record HunterFollowerState(double steady, double wanted, List<Double> hea
                                   HunterProbeState straight, HunterProbeState away, HunterProbeState end,
                                   boolean highwayProbe, boolean arrival, boolean returning, boolean escaping,
                                   int escapes, double approach, HunterCheckPoint approachStart, Double approachHeading,
-                                  HunterCheckPoint spent, Double previousChoice, Double followX, Double followZ, long followTick) {
+                                  HunterCheckPoint spent, Double previousChoice, Double followX, Double followZ, long followTick,
+                                  long clock, HunterViewInput view, Long observedCell, long observedTick) {
     public boolean valid() {
         return Double.isFinite(steady) && steady >= 0 && steady < 360 && Double.isFinite(wanted) && wanted >= 0 && wanted < 360
             && headingHistory != null && headingHistory.size() <= 40
@@ -14,7 +15,8 @@ public record HunterFollowerState(double steady, double wanted, List<Double> hea
             && straight != null && straight.valid() && away != null && away.valid() && end != null && end.valid()
             && escapes >= 0 && escapes <= 3 && Double.isFinite(approach) && approach >= 0
             && (approachStart == null) == (approachHeading == null) && pointValid(approachStart) && pointValid(spent)
-            && finiteOrNull(approachHeading) && finiteOrNull(previousChoice) && finiteOrNull(followX) && finiteOrNull(followZ);
+            && finiteOrNull(approachHeading) && finiteOrNull(previousChoice) && finiteOrNull(followX) && finiteOrNull(followZ)
+            && (view == null || view.valid());
     }
 
     private static boolean finiteOrNull(Double value) { return value == null || Double.isFinite(value); }

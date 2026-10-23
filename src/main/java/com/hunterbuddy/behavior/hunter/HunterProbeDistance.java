@@ -13,11 +13,11 @@ final class HunterProbeDistance {
 
     HunterProbeState snapshot() { return new HunterProbeState(distance, x, z, tick); }
 
-    void restore(HunterProbeState state) {
+    void restore(HunterProbeState state, long shift) {
         distance = state.distance();
         x = state.x();
         z = state.z();
-        tick = state.tick();
+        tick = state.tick() < 0 ? -1 : Math.max(0, state.tick() + shift);
     }
 
     void observe(TickContext ctx) {

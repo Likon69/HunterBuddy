@@ -347,7 +347,26 @@ public final class HunterRoute {
 
     private HunterBranchState branchState() {
         return new HunterBranchState(acquired, segment, heading, lastKnown, frontier, modernTrail == null ? 0 : modernTrail.followed(),
-            modernTrail == null ? null : modernTrail.snapshot());
+            modernTrail == null ? null : modernTrail.snapshot(clockTick), savedAt(), trailProgress());
+    }
+
+    private HunterTrailProgress trailProgress() {
+        return new HunterTrailProgress(Double.isNaN(trailStartX) ? null : trailStartX, Double.isNaN(trailStartZ) ? null : trailStartZ,
+            trailMaximum, trailProven, trailGainAt < 0 ? null : clockTick - trailGainAt, trailObservedAt < 0 ? null : clockTick - trailObservedAt);
+    }
+
+    private void restoreTrailProgress(HunterTrailProgress progress) {
+        trailStartX = progress.startX() == null ? Double.NaN : progress.startX();
+        trailStartZ = progress.startZ() == null ? Double.NaN : progress.startZ();
+        trailMaximum = progress.maximum();
+        trailProven = progress.proven();
+        trailGainAt = progress.gainAge() == null ? -1 : clockTick - progress.gainAge();
+        trailObservedAt = progress.observedAge() == null ? -1 : clockTick - progress.observedAge();
+    }
+
+    private Long savedAt() {
+        if (!following() || skip != null || !player.present() || HunterDimension.from(player.dimensionKey()) != dimension) return null;
+        return HunterCell.key(x(), z());
     }
 
     private String applyBranch() {
@@ -360,10 +379,15 @@ public final class HunterRoute {
         lastKnown = branch.lastKnown();
         frontier = branch.frontier();
         eraAnchors.clear();
+        boolean resumed = false;
         if (lastKnown != null) {
             eraAnchors.addLast(lastKnown);
             if (branch.follower() != null && branch.follower().valid()) {
-                modernTrail = HunterModernTrail.restore(settings, branch.follower(), branch.followed());
+                resumed = branch.at() != null && distance(branch.at()) <= vd() + 2;
+                long shift = resumed ? clockTick - branch.follower().clock() : 0;
+                modernTrail = HunterModernTrail.restore(settings, branch.follower(), branch.followed(), shift);
+                if (resumed) modernTrail.resumeView(branch.follower(), shift, runtime.regions().grid(), dimension, navigation, tuning());
+                if (resumed && branch.progress() != null && branch.progress().valid()) restoreTrailProgress(branch.progress());
             } else {
                 if (branch.follower() != null) runtime.log("PILOT_STATE_FOLLOWER_DROPPED dimension=" + dimension);
                 modernTrail = new HunterModernTrail(settings, heading);
@@ -376,7 +400,7 @@ public final class HunterRoute {
             acquired = false;
             return "ACQUIRE";
         }
-        if (lastKnown != null && distance(lastKnown) > vd() + 2) {
+        if (lastKnown != null && !resumed && distance(lastKnown) > vd() + 2) {
             anchorReturn = lastKnown;
             return "RETURN";
         }
@@ -384,7 +408,10 @@ public final class HunterRoute {
     }
 
     private void logRestored(String restored) {
-        runtime.log("PILOT_STATE_RESTORED dimension=" + dimension + " case=" + restored + " stage=" + stage() + " lastKnown=" + lastKnown);
+        HunterBranchState branch = branches.get(dimension);
+        Long at = branch == null ? null : branch.at();
+        runtime.log("PILOT_STATE_RESTORED dimension=" + dimension + " case=" + restored + " stage=" + stage() + " lastKnown=" + lastKnown
+            + " at=" + (at == null ? "null" : Math.round(distance(at))));
     }
 
     void clearBranch() {
