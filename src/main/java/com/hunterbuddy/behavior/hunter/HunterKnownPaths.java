@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter;
 
+import it.unimi.dsi.fastutil.longs.Long2ByteMap;
 import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
@@ -17,6 +18,7 @@ final class HunterKnownPaths {
     private static final int FIELD_CELLS = 65_536;
     private static final int TICK_CELLS = 2048;
     private static final double DIAGONAL = Math.sqrt(2);
+    private static final double REACH = Math.sqrt(2) / 2;
     private static final double HIGHWAY_COST = 8;
     private static final byte UNSEEN = 1;
     private static final byte OPEN = 2;
@@ -56,6 +58,10 @@ final class HunterKnownPaths {
         return navigation.knownLine(grid, dimension, x, z, target);
     }
 
+    boolean straight(HunterGrid grid, HunterDimension dimension, double x, double z, long target, Long2ByteMap cells) {
+        return navigation.knownLine(grid, dimension, x, z, target, cells);
+    }
+
     double fieldLength(HunterGrid grid, HunterDimension dimension, double x, double z, long target) {
         if (grid == null) return Double.POSITIVE_INFINITY;
         reach(grid, dimension, x, z, target);
@@ -67,7 +73,7 @@ final class HunterKnownPaths {
         if (travel != null && travel.target == target && travel.dimension == dimension) return travel;
         travel = null;
         if (straight(grid, dimension, x, z, target)) {
-            travel = new Travel(target, dimension, line(x, z, target), Math.hypot(HunterCell.x(target) + .5 - x, HunterCell.z(target) + .5 - z), true, 1, 0);
+            travel = new Travel(target, dimension, line(x, z, target), Math.hypot(HunterCell.x(target) + .5 - x, HunterCell.z(target) + .5 - z), true, 1, 0, grid, x, z);
             return travel;
         }
         double length = fieldLength(grid, dimension, x, z, target);
@@ -85,7 +91,7 @@ final class HunterKnownPaths {
             if (distance < closest) { closest = distance; index = i; }
         }
         travel = new Travel(target, dimension, List.copyOf(cells), length, false,
-            segments(grid, dimension, x, z, cells.subList(index, cells.size())), index);
+            segments(grid, dimension, x, z, cells.subList(index, cells.size())), index, grid, x, z);
         return travel;
     }
 
@@ -102,6 +108,8 @@ final class HunterKnownPaths {
         return List.copyOf(cells);
     }
 
+    int radius() { return radius.getAsInt(); }
+
     Travel current() { return travel; }
 
     void forget() { travel = null; }
@@ -110,10 +118,50 @@ final class HunterKnownPaths {
 
     long waypoint(HunterGrid grid, double x, double z, BlockPos feet, HunterTuning tuning) {
         Travel current = travel;
-        while (current.index + 1 < current.cells.size() && navigation.knownLine(grid, current.dimension, x, z, current.cells.get(current.index + 1))
+        boolean clear = applies(grid, current, x, z) && clear(grid, current, x, z);
+        Long2ByteOpenHashMap cells = new Long2ByteOpenHashMap();
+        while (current.index + 1 < current.cells.size() && (clear || navigation.knownLine(grid, current.dimension, x, z, current.cells.get(current.index + 1), cells))
             && !navigation.publicLeg(current.dimension, feet, navigation.point(current.cells.get(current.index + 1), feet.getY()), tuning)) current.index++;
-        while (current.index > 0 && !navigation.knownLine(grid, current.dimension, x, z, current.cells.get(current.index))) current.index--;
+        while (!clear && current.index > 0 && !navigation.knownLine(grid, current.dimension, x, z, current.cells.get(current.index), cells)) current.index--;
         return current.cells.get(current.index);
+    }
+
+    private static boolean applies(HunterGrid grid, Travel current, double x, double z) {
+        return current.straight && x == current.originX && z == current.originZ && grid == current.grid;
+    }
+
+    private boolean clear(HunterGrid grid, Travel current, double x, double z) {
+        double toX = HunterCell.x(current.target) + .5;
+        double toZ = HunterCell.z(current.target) + .5;
+        double dx = toX - x;
+        double dz = toZ - z;
+        int originCellX = (int) Math.floor(x);
+        int originCellZ = (int) Math.floor(z);
+        double reach = REACH + 1e-6;
+        int from = (int) Math.floor(Math.min(x, toX) - reach);
+        int to = (int) Math.floor(Math.max(x, toX) + reach);
+        for (int cx = from; cx <= to; cx++) {
+            double low = 0;
+            double high = 1;
+            if (dx == 0) {
+                if (x < cx - reach || x > cx + 1 + reach) continue;
+            } else {
+                double a = (cx - reach - x) / dx;
+                double b = (cx + 1 + reach - x) / dx;
+                low = Math.max(0, Math.min(a, b));
+                high = Math.min(1, Math.max(a, b));
+                if (low > high) continue;
+            }
+            double zLow = z + dz * low;
+            double zHigh = z + dz * high;
+            int first = (int) Math.ceil(Math.min(zLow, zHigh) - reach) - 1;
+            int last = (int) Math.floor(Math.max(zLow, zHigh) + reach);
+            for (int cz = first; cz <= last; cz++) {
+                if (cx == originCellX && cz == originCellZ) continue;
+                if (navigation.era(grid, current.dimension, cx, cz) == ChunkEra.UNSEEN) return false;
+            }
+        }
+        return true;
     }
 
     double highwayClearance(Travel current) {
@@ -121,13 +169,14 @@ final class HunterKnownPaths {
     }
 
     private int segments(HunterGrid grid, HunterDimension dimension, double x, double z, List<Long> cells) {
+        Long2ByteOpenHashMap known = new Long2ByteOpenHashMap();
         int count = 0;
         int index = -1;
         double fromX = x;
         double fromZ = z;
         while (index + 1 < cells.size()) {
             int next = index + 1;
-            while (next + 1 < cells.size() && navigation.knownLine(grid, dimension, fromX, fromZ, cells.get(next + 1))) next++;
+            while (next + 1 < cells.size() && navigation.knownLine(grid, dimension, fromX, fromZ, cells.get(next + 1), known)) next++;
             count++;
             index = next;
             fromX = HunterCell.x(cells.get(index)) + .5;
@@ -211,9 +260,16 @@ final class HunterKnownPaths {
         final boolean straight;
         final int segments;
         private final double[] remaining;
+        private final HunterGrid grid;
+        private final double originX;
+        private final double originZ;
         private int index;
 
-        private Travel(long target, HunterDimension dimension, List<Long> cells, double length, boolean straight, int segments, int index) {
+        private Travel(long target, HunterDimension dimension, List<Long> cells, double length, boolean straight, int segments, int index,
+                       HunterGrid grid, double originX, double originZ) {
+            this.grid = grid;
+            this.originX = originX;
+            this.originZ = originZ;
             this.target = target;
             this.dimension = dimension;
             this.cells = cells;

@@ -1,5 +1,7 @@
 package com.hunterbuddy.behavior.hunter;
 
+import it.unimi.dsi.fastutil.longs.Long2ByteMap;
+import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -71,17 +73,19 @@ public final class HunterSkipMemory {
         HunterNode end = route.skips.stream().filter(node -> node.dimension == route.dimension() && node.skip == null && !node.late
             && key(node).equals(route.endCandidate)).findFirst().orElse(null);
         if (end != null) return end;
-        return route.skips.stream().filter(node -> node.dimension == route.dimension() && node.skip == null && !node.late && knownPath(node))
-            .min(Comparator.comparingDouble(this::travelDistance)
+        Long2ByteOpenHashMap cells = new Long2ByteOpenHashMap();
+        return route.skips.stream().filter(node -> node.dimension == route.dimension() && node.skip == null && !node.late && knownPath(node, cells))
+            .min(Comparator.comparingDouble((HunterNode node) -> travelDistance(node, cells))
                 .thenComparing(node -> node.id)).orElse(null);
     }
 
     HunterNode lateBest() {
         synchronizeStatuses();
         if (route.crossingRefused) return null;
+        Long2ByteOpenHashMap cells = new Long2ByteOpenHashMap();
         return route.skips.stream().filter(node -> node.dimension == route.dimension() && node.kind == HunterNode.Kind.END
-                && node.skip == null && node.late && knownPath(node))
-            .min(Comparator.comparingDouble(this::travelDistance)
+                && node.skip == null && node.late && knownPath(node, cells))
+            .min(Comparator.comparingDouble((HunterNode node) -> travelDistance(node, cells))
                 .thenComparing(node -> node.id)).orElse(null);
     }
 
@@ -101,17 +105,17 @@ public final class HunterSkipMemory {
         if (route.skips.stream().noneMatch(node -> node.skip == null && !node.late && key(node).equals(route.endCandidate))) route.endCandidate = "";
     }
 
-    private boolean knownPath(HunterNode node) {
-        double length = travelDistance(node);
+    private boolean knownPath(HunterNode node, Long2ByteMap cells) {
+        double length = travelDistance(node, cells);
         if (Double.isNaN(length)) { route.fieldPending = true; return false; }
         if (Double.isFinite(length)) return true;
         if (unknownPaths.add(key(node))) route.runtime.log("SKIP_SKIPPED_UNKNOWN_PATH node=" + node.id + " reason=" + route.unreachableReason(HunterCell.key(node.chunkX, node.chunkZ)));
         return false;
     }
 
-    private double travelDistance(HunterNode node) {
+    private double travelDistance(HunterNode node, Long2ByteMap cells) {
         return route.travelDistance(route.runtime.regions().grid(node.dimension), route.player.feet().getX() / 16.0, route.player.feet().getZ() / 16.0,
-            HunterCell.key(node.chunkX, node.chunkZ));
+            HunterCell.key(node.chunkX, node.chunkZ), cells);
     }
 
     CompletableFuture<Void> mark(HunterNode node, HunterNode.Skip status) {

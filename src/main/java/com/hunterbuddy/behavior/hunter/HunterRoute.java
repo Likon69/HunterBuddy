@@ -12,6 +12,8 @@ import com.hunterbuddy.behavior.mc.WorldReader;
 import com.hunterbuddy.behavior.resource.Outputs;
 import com.hunterbuddy.util.GliderSwap;
 import com.hunterbuddy.util.Rockets;
+import it.unimi.dsi.fastutil.longs.Long2ByteMap;
+import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -511,23 +513,45 @@ public final class HunterRoute {
     HunterFrontier best() {
         HunterGrid grid = runtime.regions().grid();
         if (grid == null) return null;
-        return grid.frontier.values().stream().filter(branch -> !deferred.contains(branch.id()))
-            .filter(branch -> !branch.segment().isEmpty() || !HunterExploration.visitedWithin(grid, branch.target(), settings.integer("modern-visited-chunks")))
-            .filter(branch -> attempts.getOrDefault(branch.id(), 0) < settings.integer("branch-attempts"))
-            .filter(branch -> highways.distance(dimension, branch.target()) > tuning().highwayTolerance())
-            .filter(branch -> {
-                HunterSegment candidate = grid.segments.get(branch.segment());
-                return candidate == null || !grid.traversed.contains(candidate.id()) && !follows(grid, candidate);
-            })
-            .map(branch -> new FrontierLength(branch, travelDistance(grid, player.x() / 16, player.z() / 16, branch.target())))
-            .filter(candidate -> knownFrontierPath(grid, candidate.branch(), candidate.length()))
-            .max(Comparator.comparingDouble(candidate -> candidate.branch().priority() / (1 + candidate.length())))
-            .map(FrontierLength::branch).orElse(null);
+        int radius = paths.radius();
+        Long2ByteOpenHashMap cells = new Long2ByteOpenHashMap();
+        List<FrontierCandidate> candidates = new ArrayList<>();
+        int rank = 0;
+        for (HunterFrontier branch : grid.frontier.values()) {
+            int originalRank = rank++;
+            if (deferred.contains(branch.id())) continue;
+            if (branch.segment().isEmpty() && HunterExploration.visitedWithin(grid, branch.target(), settings.integer("modern-visited-chunks"))) continue;
+            if (attempts.getOrDefault(branch.id(), 0) >= settings.integer("branch-attempts")) continue;
+            if (!(highways.distance(dimension, branch.target()) > tuning().highwayTolerance())) continue;
+            HunterSegment candidate = grid.segments.get(branch.segment());
+            if (candidate != null && (grid.traversed.contains(candidate.id()) || follows(grid, candidate))) continue;
+            double lower = Math.max(0, distance(branch.target()) - radius - 1);
+            double bound = branch.priority() > 0 ? branch.priority() / (1 + lower) : Double.POSITIVE_INFINITY;
+            candidates.add(new FrontierCandidate(branch, bound, originalRank));
+        }
+        candidates.sort(Comparator.comparingDouble(FrontierCandidate::bound).reversed().thenComparingInt(FrontierCandidate::rank));
+        HunterFrontier best = null;
+        double bestScore = Double.NEGATIVE_INFINITY;
+        int bestRank = Integer.MAX_VALUE;
+        for (FrontierCandidate candidate : candidates) {
+            if (best != null && candidate.bound() < bestScore) break;
+            HunterFrontier branch = candidate.branch();
+            double length = travelDistance(grid, player.x() / 16, player.z() / 16, branch.target(), cells);
+            if (!knownFrontierPath(grid, branch, length)) continue;
+            double score = branch.priority() / (1 + length);
+            int order = Double.compare(score, bestScore);
+            if (best == null || order > 0 || order == 0 && candidate.rank() < bestRank) {
+                best = branch;
+                bestScore = score;
+                bestRank = candidate.rank();
+            }
+        }
+        return best;
     }
 
     private record SegmentFollow(HunterSegment segment, boolean follows) {}
 
-    private record FrontierLength(HunterFrontier branch, double length) {}
+    private record FrontierCandidate(HunterFrontier branch, double bound, int rank) {}
 
     private boolean follows(HunterGrid grid, HunterSegment candidate) {
         HunterTuning tuning = tuning();
@@ -561,6 +585,11 @@ public final class HunterRoute {
 
     double travelDistance(HunterGrid grid, double x, double z, long key) {
         if (paths.straight(grid, dimension, x, z, key)) return distance(key);
+        return approachExhausted(key) ? Double.POSITIVE_INFINITY : paths.fieldLength(grid, dimension, x, z, key);
+    }
+
+    double travelDistance(HunterGrid grid, double x, double z, long key, Long2ByteMap cells) {
+        if (paths.straight(grid, dimension, x, z, key, cells)) return distance(key);
         return approachExhausted(key) ? Double.POSITIVE_INFINITY : paths.fieldLength(grid, dimension, x, z, key);
     }
 

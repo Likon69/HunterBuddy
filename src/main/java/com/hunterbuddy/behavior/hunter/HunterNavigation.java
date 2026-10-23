@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter;
 
+import it.unimi.dsi.fastutil.longs.Long2ByteMap;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -86,6 +87,27 @@ public final class HunterNavigation {
             int cx = (int) Math.floor(fromX + dx * i / samples);
             int cz = (int) Math.floor(fromZ + dz * i / samples);
             if ((cx != x || cz != z) && era(grid, dimension, cx, cz) == ChunkEra.UNSEEN) return false;
+        }
+        return true;
+    }
+
+    public boolean knownLine(HunterGrid grid, HunterDimension dimension, double fromX, double fromZ, long to, Long2ByteMap cells) {
+        double dx = HunterCell.x(to) + .5 - fromX;
+        double dz = HunterCell.z(to) + .5 - fromZ;
+        int x = (int) Math.floor(fromX);
+        int z = (int) Math.floor(fromZ);
+        int samples = Math.max(1, (int) Math.ceil(Math.hypot(dx, dz) * 2));
+        for (int i = 1; i <= samples; i++) {
+            int cx = (int) Math.floor(fromX + dx * i / samples);
+            int cz = (int) Math.floor(fromZ + dz * i / samples);
+            if (cx == x && cz == z) continue;
+            long cell = HunterCell.key(cx, cz);
+            byte known = cells.get(cell);
+            if (known == 0) {
+                known = era(grid, dimension, cx, cz) == ChunkEra.UNSEEN ? (byte) 1 : (byte) 2;
+                cells.put(cell, known);
+            }
+            if (known == 1) return false;
         }
         return true;
     }
