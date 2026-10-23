@@ -11,6 +11,15 @@ final class HunterProbeDistance {
     boolean started() { return tick >= 0; }
     double distance() { return distance; }
 
+    HunterProbeState snapshot() { return new HunterProbeState(distance, x, z, tick); }
+
+    void restore(HunterProbeState state) {
+        distance = state.distance();
+        x = state.x();
+        z = state.z();
+        tick = state.tick();
+    }
+
     void observe(TickContext ctx) {
         double nextX = ctx.sensors().x();
         double nextZ = ctx.sensors().z();

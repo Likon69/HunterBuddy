@@ -1,7 +1,7 @@
 package com.hunterbuddy.behavior.hunter;
 
 public record HunterBranchState(boolean acquired, HunterSegment segment, double heading, Long lastKnown,
-                                HunterFrontier frontier, double followed) {
+                                HunterFrontier frontier, double followed, HunterFollowerState follower) {
     public HunterBranchState {
         if (!Double.isFinite(heading) || !Double.isFinite(followed) || followed < 0) {
             throw new IllegalArgumentException("Invalid hunter branch facts");

@@ -4,6 +4,7 @@ import com.hunterbuddy.behavior.core.TickContext;
 import com.hunterbuddy.util.TrailHeading;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.List;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterModernTrail {
@@ -157,6 +158,37 @@ public final class HunterModernTrail {
     public void restoreFollowed(double blocks) {
         if (!Double.isFinite(blocks) || blocks < 0) throw new IllegalArgumentException("Invalid followed distance");
         followed = blocks;
+    }
+
+    public HunterFollowerState snapshot() {
+        return new HunterFollowerState(trailHeading.steady(), trailHeading.wanted(), List.copyOf(headingHistory),
+            straightProbe.snapshot(), awayProbe.snapshot(), endProbe.snapshot(), highwayProbe, arrival, returning, escaping,
+            escapes, approach, approachStart == null ? null : HunterCheckPoint.at(approachStart.position()),
+            approachStart == null ? null : approachStart.heading(), spent == null ? null : HunterCheckPoint.at(spent),
+            Double.isNaN(previousChoice) ? null : previousChoice, Double.isNaN(followX) ? null : followX,
+            Double.isNaN(followZ) ? null : followZ, followTick);
+    }
+
+    public static HunterModernTrail restore(HunterSettings settings, HunterFollowerState state, double followed) {
+        HunterModernTrail trail = new HunterModernTrail(settings, 0, state.arrival());
+        trail.trailHeading.restore(state.steady(), state.wanted());
+        trail.headingHistory.addAll(state.headingHistory());
+        trail.straightProbe.restore(state.straight());
+        trail.awayProbe.restore(state.away());
+        trail.endProbe.restore(state.end());
+        trail.highwayProbe = state.highwayProbe();
+        trail.returning = state.returning();
+        trail.escaping = state.escaping();
+        trail.escapes = state.escapes();
+        trail.approach = state.approach();
+        trail.approachStart = state.approachStart() == null ? null : new ApproachStart(state.approachStart().block(), state.approachHeading());
+        trail.spent = state.spent() == null ? null : state.spent().block();
+        trail.previousChoice = state.previousChoice() == null ? Double.NaN : state.previousChoice();
+        trail.followX = state.followX() == null ? Double.NaN : state.followX();
+        trail.followZ = state.followZ() == null ? Double.NaN : state.followZ();
+        trail.followTick = state.followTick();
+        trail.restoreFollowed(followed);
+        return trail;
     }
 
     void beginReturn() {

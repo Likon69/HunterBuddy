@@ -21,6 +21,11 @@ public final class TrailHeading {
         wanted = wrap(yaw);
     }
 
+    public void restore(double steady, double wanted) {
+        this.steady = steady;
+        this.wanted = wanted;
+    }
+
     public double steady() {
         return steady;
     }

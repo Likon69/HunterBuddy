@@ -346,7 +346,8 @@ public final class HunterRoute {
     }
 
     private HunterBranchState branchState() {
-        return new HunterBranchState(acquired, segment, heading, lastKnown, frontier, modernTrail == null ? 0 : modernTrail.followed());
+        return new HunterBranchState(acquired, segment, heading, lastKnown, frontier, modernTrail == null ? 0 : modernTrail.followed(),
+            modernTrail == null ? null : modernTrail.snapshot());
     }
 
     private String applyBranch() {
@@ -361,8 +362,13 @@ public final class HunterRoute {
         eraAnchors.clear();
         if (lastKnown != null) {
             eraAnchors.addLast(lastKnown);
-            modernTrail = new HunterModernTrail(settings, heading);
-            modernTrail.restoreFollowed(branch.followed());
+            if (branch.follower() != null && branch.follower().valid()) {
+                modernTrail = HunterModernTrail.restore(settings, branch.follower(), branch.followed());
+            } else {
+                if (branch.follower() != null) runtime.log("PILOT_STATE_FOLLOWER_DROPPED dimension=" + dimension);
+                modernTrail = new HunterModernTrail(settings, heading);
+                modernTrail.restoreFollowed(branch.followed());
+            }
             if (segment != null && segment.era() != ChunkEra.OLD_112) segment = null;
         }
         if (lastKnown == null && frontier == null) {
