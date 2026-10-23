@@ -15,20 +15,31 @@ public final class HunterHighways {
         if (!dimension.equals("minecraft:the_nether")) return best;
         double ax = Math.abs(x);
         double az = Math.abs(z);
+        double outer = Math.max(ax, az);
         for (int radius : RINGS) {
+            if (Math.abs(outer - radius) > best + 1e-6) continue;
             double ring = ax <= radius && az <= radius ? Math.min(radius - ax, radius - az)
                 : Math.hypot(Math.max(0, ax - radius), Math.max(0, az - radius));
             best = Math.min(best, ring);
         }
-        for (int radius : DIAMONDS) best = Math.min(best, segment(ax, az, radius, 0, 0, radius));
+        for (int radius : DIAMONDS) {
+            if (Math.abs(ax + az - radius) / Math.sqrt(2) > best + 1e-6) continue;
+            best = Math.min(best, segment(ax, az, radius, 0, 0, radius));
+        }
         for (int coordinate = -50000; coordinate < 50000; coordinate += 5000) {
             if (coordinate == 0) continue;
-            best = Math.min(best, segment(x, z, coordinate, -50000, coordinate, 50000));
-            best = Math.min(best, segment(x, z, -50000, coordinate, 50000, coordinate));
+            if (!(Math.max(Math.abs(x - coordinate), Math.max(0, az - 50000)) > best + 1e-6))
+                best = Math.min(best, segment(x, z, coordinate, -50000, coordinate, 50000));
+            if (!(Math.max(Math.abs(z - coordinate), Math.max(0, ax - 50000)) > best + 1e-6))
+                best = Math.min(best, segment(x, z, -50000, coordinate, 50000, coordinate));
         }
         for (int side : new int[]{-1, 1}) for (int direction : new int[]{-1, 1}) {
-            best = Math.min(best, segment(x, z, 50000 * direction, 50000 * side, 125000 * direction, 50000 * side));
-            best = Math.min(best, segment(x, z, 50000 * side, 50000 * direction, 50000 * side, 125000 * direction));
+            double low = direction > 0 ? 50000 : -125000;
+            double high = direction > 0 ? 125000 : -50000;
+            if (!(Math.max(Math.max(0, Math.max(low - x, x - high)), Math.abs(z - 50000 * side)) > best + 1e-6))
+                best = Math.min(best, segment(x, z, 50000 * direction, 50000 * side, 125000 * direction, 50000 * side));
+            if (!(Math.max(Math.max(0, Math.max(low - z, z - high)), Math.abs(x - 50000 * side)) > best + 1e-6))
+                best = Math.min(best, segment(x, z, 50000 * side, 50000 * direction, 50000 * side, 125000 * direction));
         }
         return best;
     }
