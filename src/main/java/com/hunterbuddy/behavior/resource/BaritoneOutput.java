@@ -24,6 +24,7 @@ public final class BaritoneOutput {
     private Saved saved;
     private List<Item> appliedItems;
     private List<Block> appliedProtected;
+    private List<Block> extra = List.of();
     private Consumer<Signal> events;
     private Stage stage = Stage.IDLE;
     private long revokingAt;
@@ -38,7 +39,7 @@ public final class BaritoneOutput {
         this.ticks = Objects.requireNonNull(ticks);
     }
 
-    public void apply(BaritoneIntent desired, Lease current, Consumer<Signal> events) {
+    public void apply(BaritoneIntent desired, Lease current, Consumer<Signal> events, List<Block> extra) {
         if (desired == null) {
             if (stage == Stage.RUNNING && lease != null && lease.state() != LeaseState.GRANTED) stop(lease);
             return;
@@ -49,6 +50,7 @@ public final class BaritoneOutput {
         intent = desired;
         if (desired.goal() instanceof IGoalRenderPos goal) lastGoal = goal.getGoalPos();
         this.events = Objects.requireNonNull(events);
+        this.extra = List.copyOf(extra);
         settings = bridge.settings();
         saved = new Saved(settings.allowBreak.value, settings.allowPlace.value,
             List.copyOf(settings.acceptableThrowawayItems.value), List.copyOf(settings.blocksToDisallowBreaking.value));
@@ -56,7 +58,7 @@ public final class BaritoneOutput {
         settings.allowBreak.value = desired.allowBreak();
         settings.allowPlace.value = desired.allowPlace();
         appliedItems = new ArrayList<>(consumables.throwawayItems(saved.items()));
-        appliedProtected = new ArrayList<>(saved.protectedBlocks());
+        appliedProtected = protectedBlocks();
         settings.acceptableThrowawayItems.value = appliedItems;
         settings.blocksToDisallowBreaking.value = appliedProtected;
         bridge.start(desired.goal());
@@ -169,7 +171,7 @@ public final class BaritoneOutput {
             settings.allowBreak.value = intent.allowBreak();
             settings.allowPlace.value = intent.allowPlace();
             appliedItems = new ArrayList<>(consumables.throwawayItems(saved.items()));
-            appliedProtected = new ArrayList<>(saved.protectedBlocks());
+            appliedProtected = protectedBlocks();
             settings.acceptableThrowawayItems.value = appliedItems;
             settings.blocksToDisallowBreaking.value = appliedProtected;
         }
@@ -220,6 +222,12 @@ public final class BaritoneOutput {
     }
 
     public BlockPos lastGoal() { return lastGoal; }
+
+    private List<Block> protectedBlocks() {
+        List<Block> blocks = new ArrayList<>(saved.protectedBlocks());
+        for (Block block : extra) if (!blocks.contains(block)) blocks.add(block);
+        return blocks;
+    }
 
     private void restoreSettings() {
         if (Objects.equals(settings.allowBreak.value, intent.allowBreak())) settings.allowBreak.value = saved.allowBreak();

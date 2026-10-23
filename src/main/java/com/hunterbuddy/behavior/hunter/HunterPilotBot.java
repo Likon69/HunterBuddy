@@ -15,8 +15,10 @@ import com.hunterbuddy.behavior.nodes.Deferred;
 import com.hunterbuddy.behavior.nodes.Guard;
 import com.hunterbuddy.behavior.resource.Outputs;
 import com.hunterbuddy.behavior.resource.Resource;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import net.minecraft.block.Blocks;
 
 public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
     private final WorldReader world;
@@ -50,6 +52,7 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
         passage.clear();
         route = new HunterRoute(runtime, settings, world, baritone, outputs, passage, new HunterClientPlayerView(world), new HunterNavigation());
         outputs.mining().breakRule(new HunterMiningRule(route)::allows);
+        outputs.mining().protectFromBaritone(List.of(Blocks.OBSIDIAN));
         runtime.display().route(route);
         outputs.flight().claim(context.owner(), () -> outputs.flight().minimumRockets());
     }
@@ -59,11 +62,13 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
         requireContext(context);
         identity = world.identity();
         outputs.mining().breakRule(new HunterMiningRule(route)::allows);
+        outputs.mining().protectFromBaritone(List.of(Blocks.OBSIDIAN));
     }
 
     @Override
     public void onStop(StopReport report) {
         outputs.mining().breakRule(null);
+        outputs.mining().protectFromBaritone(List.of());
         if (route != null && route.stateRestored) {
             try {
                 runtime.regions().savePilotState(route.pilotState()).exceptionally(ex -> {

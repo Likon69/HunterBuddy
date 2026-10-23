@@ -32,16 +32,6 @@ public final class HunterCheckRegistry {
 
     public void readFrame(HunterDimension dim, String id, BlockPos at, boolean lit) { fallbacks.request(dim, world.session(), id, at, lit); }
 
-    public void forgetSourcePortal(HunterCheckContext check) {
-        HunterGrid grid = regions.grid(check.returning() ? check.targetDimension : check.originDimension);
-        HunterPortalShape frame = check.returning() ? check.destinationPortal : check.sourcePortal;
-        grid.portals.values().stream().filter(portal -> {
-            BlockPos position = new HunterCheckPoint(portal.x(), portal.y(), portal.z()).block();
-            return frame != null && frame.contains(position) || check.returning() && position.equals(check.returnCrossing.source().block());
-        })
-            .map(HunterPortal::id).toList().forEach(grid::removePortal);
-    }
-
     public CompletableFuture<Void> persistCheck(HunterCheckContext check, boolean complete) {
         HunterGrid grid = regions.grid(HunterDimension.NETHER);
         HunterCheckRecord record = check.record();

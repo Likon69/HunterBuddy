@@ -199,7 +199,7 @@ public final class Outputs {
             movementOutput.apply(movement, tick);
             lookOutput.apply(look);
             slotOutput.apply(slot, slotLease, tick);
-            if (baritoneOutput != null) baritoneOutput.apply(baritone, baritoneLease, baritoneEvents);
+            if (baritoneOutput != null) baritoneOutput.apply(baritone, baritoneLease, baritoneEvents, mining == null ? List.of() : mining.baritoneProtected());
         } catch (RuntimeException ex) {
             try {
                 release(tick);

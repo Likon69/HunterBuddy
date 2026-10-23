@@ -1,6 +1,7 @@
 package com.hunterbuddy.behavior.hunter;
 
 import com.hunterbuddy.behavior.mc.WorldReader;
+import net.minecraft.block.Blocks;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterMiningRule {
@@ -11,6 +12,7 @@ public final class HunterMiningRule {
     boolean allows(BlockPos pos) {
         if (pos == null || !route.world.available()) return false;
         if (supportsPlayer(route.world, pos)) return false;
+        if (route.world.state(pos).isOf(Blocks.OBSIDIAN)) return false;
         HunterRegear regear = route.regear;
         if (!regear.inCurrentDimension()) return true;
         if (regear.box.floor().contains(pos)) return false;

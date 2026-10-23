@@ -16,6 +16,7 @@ import meteordevelopment.meteorclient.events.packets.PacketEvent;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.orbit.EventHandler;
+import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.FluidBlock;
 import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket;
@@ -38,9 +39,12 @@ public final class MiningBridge {
     private final java.util.Map<BlockPos, WorldIdentity> shelters = new java.util.HashMap<>();
     private BlockPos exit;
     private Predicate<BlockPos> breakRule;
+    private List<Block> baritoneProtected = List.of();
     private final java.util.Map<BlockPos, WorldIdentity> temporaryBlocks = new java.util.HashMap<>();
 
     public void breakRule(Predicate<BlockPos> rule) { breakRule = rule; }
+    public void protectFromBaritone(List<Block> blocks) { baritoneProtected = List.copyOf(blocks); }
+    public List<Block> baritoneProtected() { return baritoneProtected; }
 
     public Predicate<BlockPos> breakRule() {
         return breakRule;
@@ -123,7 +127,13 @@ public final class MiningBridge {
     }
 
     public boolean protectedBlock(BlockPos pos) {
-        return outsideBreakRule(pos) || protectedPosition(pos) || baritone.settings().blocksToDisallowBreaking.value.contains(world.state(pos).getBlock());
+        return outsideBreakRule(pos) || protectedPosition(pos) || typeProtected(pos);
+    }
+
+    private boolean typeProtected(BlockPos pos) {
+        Block block = world.state(pos).getBlock();
+        return baritone.settings().blocksToDisallowBreaking.value.contains(block)
+            && !(baritoneProtected.contains(block) && world.identity().equals(temporaryBlocks.get(pos)));
     }
 
     public boolean vanilla(BlockPos pos) {
@@ -194,6 +204,7 @@ public final class MiningBridge {
         shelters.clear();
         exit = null;
         breakRule = null;
+        baritoneProtected = List.of();
         temporaryBlocks.clear();
         releaseClick();
         job = null;
