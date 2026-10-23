@@ -204,7 +204,7 @@ public final class HunterModernTrail {
 
     void resumeView(HunterFollowerState state, long shift, HunterGrid grid, HunterDimension dimension, HunterNavigation navigation,
                     HunterTuning tuning) {
-        if (state.view() == null || state.observedCell() == null) return;
+        if (grid == null || state.view() == null || state.observedCell() == null) return;
         view = view(grid, dimension, navigation, tuning, state.view());
         viewInput = state.view();
         observedCell = state.observedCell();
