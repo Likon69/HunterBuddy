@@ -101,6 +101,11 @@ public final class HunterRoute {
     private long trailObservedAt = -1;
     CompletableFuture<HunterFrontier> saved;
     private HunterTuning measuredTuning;
+    private HunterGrid followsGrid;
+    private HunterDimension followsDimension;
+    private double followsTolerance;
+    private double followsRatio;
+    private final Map<String, SegmentFollow> segmentFollows = new HashMap<>();
     private long savedReadAt = Long.MIN_VALUE;
 
     public HunterRoute(HunterRouteRuntime runtime, HunterSettings settings, WorldReader world, BaritoneBridge baritone, Outputs outputs, HunterPassage passage, HunterPlayerView player, HunterNavigation navigation) {
@@ -512,14 +517,41 @@ public final class HunterRoute {
             .filter(branch -> highways.distance(dimension, branch.target()) > tuning().highwayTolerance())
             .filter(branch -> {
                 HunterSegment candidate = grid.segments.get(branch.segment());
-                return candidate == null || !grid.traversed.contains(candidate.id()) && !highways.follows(dimension, candidate, tuning());
+                return candidate == null || !grid.traversed.contains(candidate.id()) && !follows(grid, candidate);
             })
-            .filter(branch -> knownFrontierPath(grid, branch))
-            .max(Comparator.comparingDouble(branch -> branch.priority() / (1 + travelDistance(grid, player.x() / 16, player.z() / 16, branch.target())))).orElse(null);
+            .map(branch -> new FrontierLength(branch, travelDistance(grid, player.x() / 16, player.z() / 16, branch.target())))
+            .filter(candidate -> knownFrontierPath(grid, candidate.branch(), candidate.length()))
+            .max(Comparator.comparingDouble(candidate -> candidate.branch().priority() / (1 + candidate.length())))
+            .map(FrontierLength::branch).orElse(null);
+    }
+
+    private record SegmentFollow(HunterSegment segment, boolean follows) {}
+
+    private record FrontierLength(HunterFrontier branch, double length) {}
+
+    private boolean follows(HunterGrid grid, HunterSegment candidate) {
+        HunterTuning tuning = tuning();
+        if (followsGrid != grid || followsDimension != dimension
+            || followsTolerance != tuning.highwayTolerance() || followsRatio != tuning.highwayFollowRatio()) {
+            segmentFollows.clear();
+            followsGrid = grid;
+            followsDimension = dimension;
+            followsTolerance = tuning.highwayTolerance();
+            followsRatio = tuning.highwayFollowRatio();
+        }
+        SegmentFollow known = segmentFollows.get(candidate.id());
+        if (known == null || known.segment() != candidate) {
+            known = new SegmentFollow(candidate, highways.follows(dimension, candidate, tuning));
+            segmentFollows.put(candidate.id(), known);
+        }
+        return known.follows();
     }
 
     private boolean knownFrontierPath(HunterGrid grid, HunterFrontier branch) {
-        double length = travelDistance(grid, player.x() / 16, player.z() / 16, branch.target());
+        return knownFrontierPath(grid, branch, travelDistance(grid, player.x() / 16, player.z() / 16, branch.target()));
+    }
+
+    private boolean knownFrontierPath(HunterGrid grid, HunterFrontier branch, double length) {
         if (Double.isNaN(length)) { fieldPending = true; return false; }
         if (Double.isFinite(length)) return true;
         if (unknownFrontiers.add(branch.id())) runtime.log("FRONTIER_SKIPPED_UNKNOWN_PATH id=" + branch.id() + " distance=" + distance(branch.target())
