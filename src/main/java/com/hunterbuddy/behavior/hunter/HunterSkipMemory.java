@@ -33,10 +33,10 @@ public final class HunterSkipMemory {
         }
     }
 
-    void retainEnd(long cell, ChunkEra era, List<String> segments, boolean late) {
+    boolean retainEnd(long cell, ChunkEra era, List<String> segments, boolean late, String endReason) {
         HunterCrossing crossing = route.openCrossing();
         if (crossing != null && Math.hypot(HunterCell.x(cell) + .5 - crossing.destination().x() / 16,
-            HunterCell.z(cell) + .5 - crossing.destination().z() / 16) < route.vd()) return;
+            HunterCell.z(cell) + .5 - crossing.destination().z() / 16) < route.vd()) return false;
         HunterNode known = route.skips.stream().filter(node -> node.dimension == route.dimension() && node.kind == HunterNode.Kind.END
             && Math.hypot(node.chunkX - HunterCell.x(cell), node.chunkZ - HunterCell.z(cell)) < route.vd()).findFirst().orElse(null);
         if (known != null) {
@@ -51,8 +51,8 @@ public final class HunterSkipMemory {
             }
             if (known.skip == null && !known.late) route.endCandidate = key(known);
             else if (key(known).equals(route.endCandidate)) route.endCandidate = "";
-            route.runtime.log("SKIP_RETAINED kind=END late=" + known.late + " node=" + known.id + " dim=" + known.dimension);
-            return;
+            route.runtime.log("SKIP_RETAINED kind=END late=" + known.late + " node=" + known.id + " dim=" + known.dimension + " end=" + endReason);
+            return true;
         }
         HunterNode node = new HunterNode(route.dimension(), HunterCell.x(cell), HunterCell.z(cell), HunterNode.Kind.END,
             HunterNode.Square.NONE, 0, era, segments, route.player.epochMs());
@@ -61,7 +61,8 @@ public final class HunterSkipMemory {
         if (grid != null) grid.putNode(node);
         route.skips.add(node.snapshot());
         if (!late) route.endCandidate = key(node);
-        route.runtime.log("SKIP_RETAINED kind=END late=" + late + " node=" + node.id + " dim=" + node.dimension);
+        route.runtime.log("SKIP_RETAINED kind=END late=" + late + " node=" + node.id + " dim=" + node.dimension + " end=" + endReason);
+        return true;
     }
 
     HunterNode best() {

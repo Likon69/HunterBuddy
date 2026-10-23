@@ -11,19 +11,19 @@ public final class HunterEndBranch extends Action {
     private final HunterRoute route;
     private final String reason;
     private final boolean confirmed;
-    private final boolean trailEnd;
+    private final HunterEndPlace endPlace;
 
-    public HunterEndBranch(HunterRoute route, String reason, boolean confirmed, boolean trailEnd) {
+    public HunterEndBranch(HunterRoute route, String reason, boolean confirmed, HunterEndPlace endPlace) {
         super("end-branch(" + confirmed + ", " + reason + ")");
         this.route = route;
         this.reason = reason; this.confirmed = confirmed;
-        this.trailEnd = trailEnd;
+        this.endPlace = endPlace;
     }
 
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            route.endBranch(reason, confirmed, trailEnd, ctx);
+            route.endBranch(reason, confirmed, endPlace, ctx);
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }

@@ -24,6 +24,7 @@ public final class HunterModernTrail {
     private HunterViewInput viewInput;
     private HunterModernTrail.ApproachStart approachStart;
     private BlockPos spent;
+    private BlockPos turn;
     private Long observedCell;
     private long observedTick = -20;
     private double previousChoice = Double.NaN;
@@ -132,6 +133,7 @@ public final class HunterModernTrail {
     public boolean escaping() { return escaping; }
     public boolean arrival() { return arrival; }
     public BlockPos spent() { return spent; }
+    public BlockPos turnPoint() { return turn; }
     public double previousChoice() { return previousChoice; }
     public boolean probing() { return highwayProbe || endProbe.started(); }
     public boolean straightStarted() { return straightProbe.started(); }
@@ -177,7 +179,8 @@ public final class HunterModernTrail {
             escapes, approach, approachStart == null ? null : HunterCheckPoint.at(approachStart.position()),
             approachStart == null ? null : approachStart.heading(), spent == null ? null : HunterCheckPoint.at(spent),
             Double.isNaN(previousChoice) ? null : previousChoice, Double.isNaN(followX) ? null : followX,
-            Double.isNaN(followZ) ? null : followZ, followTick, now, viewInput, observedCell, observedTick);
+            Double.isNaN(followZ) ? null : followZ, followTick, now, viewInput, observedCell, observedTick,
+            turn == null ? null : HunterCheckPoint.at(turn));
     }
 
     public static HunterModernTrail restore(HunterSettings settings, HunterFollowerState state, double followed, long shift) {
@@ -194,6 +197,7 @@ public final class HunterModernTrail {
         trail.approach = state.approach();
         trail.approachStart = state.approachStart() == null ? null : new ApproachStart(state.approachStart().block(), state.approachHeading());
         trail.spent = state.spent() == null ? null : state.spent().block();
+        trail.turn = state.turn() == null ? null : state.turn().block();
         trail.previousChoice = state.previousChoice() == null ? Double.NaN : state.previousChoice();
         trail.followX = state.followX() == null ? Double.NaN : state.followX();
         trail.followZ = state.followZ() == null ? Double.NaN : state.followZ();
@@ -229,6 +233,7 @@ public final class HunterModernTrail {
         endProbe.reset();
         previousChoice = Double.NaN;
         spent = position;
+        turn = position;
         view = null;
         viewInput = null;
         observedCell = null;

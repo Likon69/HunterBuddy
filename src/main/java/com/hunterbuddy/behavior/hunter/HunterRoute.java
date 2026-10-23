@@ -606,14 +606,33 @@ public final class HunterRoute {
             >= settings.integer("frontier-read-seconds") * 1000L) saved = null;
     }
 
-    void endBranch(String reason, boolean confirmed, boolean trailEnd, TickContext ctx) {
+    boolean turnValid() {
+        if (modernTrail == null || modernTrail.turnPoint() == null || lastKnown == null) return false;
+        long turn = cellOf(modernTrail.turnPoint());
+        double distance = Math.hypot((HunterCell.x(turn) - HunterCell.x(lastKnown)) * 16.0,
+            (HunterCell.z(turn) - HunterCell.z(lastKnown)) * 16.0);
+        return highways.distance(dimension, turn) - highways.distance(dimension, lastKnown) > 0.5 * distance;
+    }
+
+    private static long cellOf(BlockPos point) { return HunterCell.key(point.getX() >> 4, point.getZ() >> 4); }
+
+    void endBranch(String reason, boolean confirmed, HunterEndPlace endPlace, TickContext ctx) {
         boolean hadBranch = segment != null || lastKnown != null;
         HunterGrid grid = runtime.regions().grid();
         boolean modern = era() == ChunkEra.MODERN_STORED;
         double endCorridor = modern ? settings.integer("modern-highway-corridor") : tuning().highwayTolerance();
         boolean late = modern && modernTrail != null && modernTrail.followed() < settings.integer("modern-end-min-chunks") * 16.0;
-        if (trailEnd && lastKnown != null && highways.distance(dimension, lastKnown) > endCorridor)
-            skipMemory.retainEnd(lastKnown, era(), segment == null ? List.of() : List.of(segment.id()), late);
+        Long endCell = endPlace == HunterEndPlace.NONE ? null : lastKnown;
+        String endReason = "lastKnown";
+        if (endPlace == HunterEndPlace.TOWARD_HIGHWAY && modernTrail != null && modernTrail.approachStart() != null) {
+            endCell = cellOf(modernTrail.approachStart().position());
+            endReason = "approach";
+        } else if (endPlace != HunterEndPlace.NONE && turnValid()) {
+            endCell = cellOf(modernTrail.turnPoint());
+            endReason = "turn";
+        }
+        boolean retained = endCell != null && highways.distance(dimension, endCell) > endCorridor
+            && skipMemory.retainEnd(endCell, era(), segment == null ? List.of() : List.of(segment.id()), late, endReason);
         if (confirmed && segment != null && grid != null) {
             grid.traversed.add(segment.id());
             grid.removeFrontier(segment.id() + ":A");
@@ -626,7 +645,7 @@ public final class HunterRoute {
             deferred.add(segment.id() + ":A");
             deferred.add(segment.id() + ":B");
         }
-        runtime.log("BRANCH_FINISHED confirmedEnd=" + confirmed + " reason=" + reason);
+        runtime.log("BRANCH_FINISHED confirmedEnd=" + confirmed + " reason=" + reason + " end=" + (retained ? endReason : "none"));
         clearBranch();
         if (hadBranch) ctx.progress("hunter branch finished: " + reason);
     }
