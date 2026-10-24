@@ -5,10 +5,11 @@ import com.hunterbuddy.behavior.core.Node;
 import com.hunterbuddy.behavior.core.Scope;
 import com.hunterbuddy.behavior.nodes.Condition;
 import com.hunterbuddy.behavior.nodes.If;
-import com.hunterbuddy.behavior.nodes.PlaceBlock;
+import com.hunterbuddy.behavior.nodes.Parallel;
+import com.hunterbuddy.behavior.nodes.ParallelPolicy;
 import com.hunterbuddy.behavior.nodes.Retry;
 import com.hunterbuddy.behavior.nodes.Selector;
-import com.hunterbuddy.behavior.nodes.SetValue;
+import com.hunterbuddy.behavior.nodes.RestartPolicy;
 import com.hunterbuddy.behavior.nodes.Sequence;
 import com.hunterbuddy.behavior.nodes.Timeout;
 import com.hunterbuddy.behavior.nodes.While;
@@ -16,7 +17,6 @@ import com.hunterbuddy.behavior.nodes.WithLease;
 import com.hunterbuddy.behavior.resource.LeasePolicy;
 import com.hunterbuddy.behavior.resource.Resource;
 import java.util.Set;
-import net.minecraft.item.Items;
 import net.minecraft.util.math.BlockPos;
 
 final class HunterAirAnchorTree {
@@ -51,17 +51,23 @@ final class HunterAirAnchorTree {
     private static Node placeAnchor(HunterRoute route, HunterDropSite site) {
         Key<BlockPos> anchor = new Key<>("hunter-box-anchor", BlockPos.class, Scope.OWNER, false);
         return new Sequence("air-anchor-at-drift-threshold",
-            new Timeout(SUPPORT_TICKS, new WithLease(Set.of(Resource.MOVEMENT), LeasePolicy.WAIT, new HunterAwaitAnchor(route))),
+            awaitWithPlacementReady(route),
             HunterBoxTree.obsidianReady(route),
             new Retry(PLACE_ATTEMPTS, 0, placeOnce(route, site, anchor)));
     }
 
+    private static Node awaitWithPlacementReady(HunterRoute route) {
+        return new Timeout(SUPPORT_TICKS, new Parallel("await-anchor-with-placement-ready", ParallelPolicy.MAIN, RestartPolicy.ONCE,
+            new WithLease(Set.of(Resource.MOVEMENT), LeasePolicy.WAIT, new HunterAwaitAnchor(route)),
+            new WithLease(Set.of(Resource.LOOK, Resource.SLOT), LeasePolicy.WAIT, new HunterHoldPlacementReady(route))));
+    }
+
     private static Node placeOnce(HunterRoute route, HunterDropSite site, Key<BlockPos> anchor) {
-        return new Sequence("place-anchor", new SetValue<>(anchor, ctx -> HunterAwaitAnchor.dropCell(ctx.sensors())),
+        return new Sequence("place-anchor",
             new Condition("anchor-column-allowed", site::dropColumnAllowed),
             new Condition("no-lava-near-anchor", sensors -> noLavaBelow(route)),
             new Timeout(PLACE_TICKS, new WithLease(Set.of(Resource.SLOT, Resource.LOOK, Resource.INTERACT), LeasePolicy.WAIT,
-                PlaceBlock.boxAgainstAir(anchor, stack -> stack.isOf(Items.OBSIDIAN), route.world, route.outputs))),
+                new HunterPlaceUnderFall(route, anchor))),
             site.noteAnchor().apply(anchor));
     }
 

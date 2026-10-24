@@ -30,7 +30,7 @@ public final class HunterPlaceUnderFall extends Action {
         try {
             Sensors sensors = ctx.sensors();
             if (route.lava.standingDry(sensors)) return standOnGround(ctx, sensors);
-            holdLookDownAndSlotReady(ctx);
+            holdReady(route, ctx);
             BlockPos cell = HunterFallCatch.catchCell(HunterDropPhysics.Motion.of(sensors));
             if (!placeable(cell)) return new Running("no catch cell within reach");
             ctx.bb().set(ctx.owner(), block, cell);
@@ -47,7 +47,7 @@ public final class HunterPlaceUnderFall extends Action {
         return Success.INSTANCE;
     }
 
-    private void holdLookDownAndSlotReady(TickContext ctx) {
+    static void holdReady(HunterRoute route, TickContext ctx) {
         route.outputs.look(ctx.owner(), new LookIntent(ctx.sensors().yaw(), STRAIGHT_DOWN));
         int slot = route.world.findSlot(stack -> stack.isOf(Items.OBSIDIAN));
         if (slot >= 0) route.outputs.slot(ctx.owner(), new SlotIntent(slot, true));

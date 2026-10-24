@@ -14,6 +14,8 @@ import net.minecraft.util.math.MathHelper;
 public final class HunterAwaitAnchor extends Action {
     private static final double MAX_DRIFT_PER_BLOCK = 0.45;
     private static final int BUILD_LIMIT_MARGIN = 10;
+    private static final int LAVA_SCAN_FROM = -4;
+    private static final int LAVA_SCAN_TO = -1;
     private final HunterRoute route;
 
     public HunterAwaitAnchor(HunterRoute route) {
@@ -26,13 +28,20 @@ public final class HunterAwaitAnchor extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             Sensors sensors = ctx.sensors();
-            if (sensors.onGround() || sensors.inWater() || sensors.submerged()) return fail(FailureCode.CONDITION_FALSE, "touched down before the anchor was placed");
+            if (sensors.inWater() || sensors.submerged()) return fail(FailureCode.CONDITION_FALSE, "touched down before the anchor was placed");
+            if (sensors.onGround()) return standingOnDrySolid() ? Success.INSTANCE : fail(FailureCode.CONDITION_FALSE, "touched down before the anchor was placed");
             if (!HunterGroundBelow.safeDuringFall(route.world, sensors, route.settings.integer("lava-anchor-margin"))) return fail(FailureCode.REFUSED, "lava under the falling anchor");
             if (moment(HunterDropPhysics.Motion.of(sensors), HunterDimension.hasCeiling(route.world), route.world.topY(),
                 !HunterRegearBox.filled(route.world, route.world.feet().down()), !HunterRegearBox.filled(route.world, route.world.feet().down(2)))) return Success.INSTANCE;
             return new Running("falling to the anchor moment");
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
+    }
+
+    private boolean standingOnDrySolid() {
+        BlockPos feet = route.world.feet();
+        HunterGroundBelow.Floor floor = HunterGroundBelow.scan(route.world, feet);
+        return floor != null && floor.solid() && floor.cell().equals(feet.down()) && !HunterRegearBox.lavaNear(route.world, feet, LAVA_SCAN_FROM, LAVA_SCAN_TO);
     }
 
     static BlockPos dropCell(Sensors sensors) { return dropCell(HunterDropPhysics.Motion.of(sensors)); }
