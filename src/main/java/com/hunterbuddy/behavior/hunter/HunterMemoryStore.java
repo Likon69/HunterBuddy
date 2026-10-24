@@ -172,9 +172,8 @@ public final class HunterMemoryStore {
         }, WORKER);
     }
 
-    public CompletableFuture<HunterGroupCandidates> groupCandidates(String server, HunterGroupQuery query) {
-        return CompletableFuture.supplyAsync(() -> savedSegments(server, query.dimension()), WORKER)
-            .thenCombine(HunterXaeroTrailWindow.candidates(query), HunterGroupCandidates::merge);
+    public CompletableFuture<HunterGroupCandidates> savedGroupCandidates(String server, HunterDimension dimension) {
+        return CompletableFuture.supplyAsync(() -> savedSegments(server, dimension), WORKER);
     }
 
     private HunterGroupCandidates savedSegments(String server, HunterDimension dimension) {

@@ -5,9 +5,9 @@ import xaero.map.MapProcessor;
 import xaero.map.WorldMap;
 import xaero.map.WorldMapSession;
 
-record HunterXaeroWindow(Path folder, int chunks, int busyMillis) {
-    static HunterXaeroWindow locate(int chunks, int busyMillis) {
-        return new HunterXaeroWindow(worldFolder(), chunks, busyMillis);
+record HunterXaeroWindow(Path folder) {
+    static HunterXaeroWindow locate() {
+        return new HunterXaeroWindow(worldFolder());
     }
 
     private static Path worldFolder() {

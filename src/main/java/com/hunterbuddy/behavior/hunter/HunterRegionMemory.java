@@ -81,7 +81,9 @@ public final class HunterRegionMemory implements AutoCloseable, HunterRouteRegio
     }
 
     @Override
-    public CompletableFuture<HunterGroupCandidates> groupCandidates(HunterGroupQuery query) { return store.groupCandidates(world.server(), query); }
+    public CompletableFuture<HunterGroupCandidates> groupCandidates(HunterGroupQuery query) {
+        return store.savedGroupCandidates(world.server(), query.dimension()).thenCombine(HunterXaeroTrailWindow.fromGameMap(query), HunterGroupCandidates::merge);
+    }
 
     public void complete(HunterSegment segment) {
         store.complete(world.server(), world.dimension(), segment).exceptionally(ex -> {

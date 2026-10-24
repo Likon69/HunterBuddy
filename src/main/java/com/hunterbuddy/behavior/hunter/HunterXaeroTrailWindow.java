@@ -33,10 +33,24 @@ final class HunterXaeroTrailWindow {
         Unavailable(String reason, Throwable cause) { super(reason, cause); }
     }
 
-    static CompletableFuture<HunterGroupCandidates> candidates(HunterGroupQuery query) {
+    private final HunterXaeroWindow window;
+
+    private HunterXaeroTrailWindow(HunterXaeroWindow window) {
+        this.window = window;
+    }
+
+    static CompletableFuture<HunterGroupCandidates> fromGameMap(HunterGroupQuery query) {
+        try {
+            return candidates(query, HunterXaeroWindow.locate());
+        } catch (RuntimeException | LinkageError ex) {
+            return CompletableFuture.completedFuture(HunterGroupCandidates.EMPTY.withXaeroUnavailable(ex.getClass().getSimpleName() + ":" + ex.getMessage()));
+        }
+    }
+
+    static CompletableFuture<HunterGroupCandidates> candidates(HunterGroupQuery query, HunterXaeroWindow window) {
         return CompletableFuture.supplyAsync(() -> {
             try {
-                return new HunterXaeroTrailWindow().read(query);
+                return new HunterXaeroTrailWindow(window).read(query);
             } catch (Unavailable ex) {
                 return HunterGroupCandidates.EMPTY.withXaeroUnavailable(ex.getMessage());
             } catch (RuntimeException ex) {
@@ -55,7 +69,6 @@ final class HunterXaeroTrailWindow {
     }
 
     private Map<Long, HunterCell> cells(HunterGroupQuery query) throws Unavailable {
-        HunterXaeroWindow window = query.xaero();
         if (window.folder() == null) throw new Unavailable("no-world-map-folder");
         Path old = window.folder().resolve(OLD_DATABASE);
         Path stored = window.folder().resolve(STORED_DATABASE);
@@ -73,16 +86,15 @@ final class HunterXaeroTrailWindow {
 
     private void read(Path database, ChunkEra era, HunterGroupQuery query, Map<Long, HunterCell> cells) throws SQLException {
         if (!Files.isRegularFile(database)) return;
-        HunterXaeroWindow window = query.xaero();
         SQLiteConfig config = new SQLiteConfig();
         config.setReadOnly(true);
-        config.setBusyTimeout(window.busyMillis());
+        config.setBusyTimeout(query.xaeroBusyMillis());
         String sql = "SELECT x, z FROM \"" + query.dimension().key() + "\" WHERE x BETWEEN ? AND ? AND z BETWEEN ? AND ?";
         try (Connection connection = config.createConnection(URL_PREFIX + database); PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setInt(1, query.chunkX() - window.chunks());
-            statement.setInt(2, query.chunkX() + window.chunks());
-            statement.setInt(3, query.chunkZ() - window.chunks());
-            statement.setInt(4, query.chunkZ() + window.chunks());
+            statement.setInt(1, query.chunkX() - query.xaeroChunks());
+            statement.setInt(2, query.chunkX() + query.xaeroChunks());
+            statement.setInt(3, query.chunkZ() - query.xaeroChunks());
+            statement.setInt(4, query.chunkZ() + query.xaeroChunks());
             try (ResultSet rows = statement.executeQuery()) {
                 while (rows.next()) {
                     int x = rows.getInt(1);
