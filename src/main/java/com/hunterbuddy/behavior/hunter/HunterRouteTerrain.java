@@ -18,6 +18,11 @@ final class HunterRouteTerrain implements HunterTrailCarrot.Terrain {
     }
 
     @Override
+    public boolean seen(int cellX, int cellZ) {
+        return route.navigation.era(route.runtime.regions().grid(), route.dimension(), cellX, cellZ) != ChunkEra.UNSEEN;
+    }
+
+    @Override
     public List<HunterGroundPoint> pathTo(HunterGroundPoint from, HunterGroundPoint goal) {
         long target = HunterCell.key((int) Math.floor(goal.x() / CELL_BLOCKS), (int) Math.floor(goal.z() / CELL_BLOCKS));
         return route.paths.cellsAhead(route.runtime.regions().grid(), route.dimension(), from.x() / CELL_BLOCKS, from.z() / CELL_BLOCKS, target)
