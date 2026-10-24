@@ -101,7 +101,10 @@ public final class HunterChunkIntake implements AutoCloseable {
         grid.put(cell);
         signals.chunks(world.session(), world.dimension(), observation.signals(), settings.signalPolicy());
         HunterCell stored = grid.cell(cell.x(), cell.z());
-        if (observation.received()) observed++;
+        if (observation.received()) {
+            observed++;
+            grid.census.noteTrailCell(stored.era());
+        }
         grid.measurements.sample(cell.era(), observation.measurement());
         if (cell.era() == ChunkEra.OLD_112 && stored.has(HunterCell.OLD_FIRST_LOAD_OTHER)
             && (previous == null || !previous.has(HunterCell.FIRST_RECEIPT))) {

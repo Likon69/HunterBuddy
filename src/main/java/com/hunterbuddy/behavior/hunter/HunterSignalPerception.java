@@ -37,7 +37,7 @@ public final class HunterSignalPerception implements AutoCloseable {
             if (actions.suppress(capture, policy)) { actions.remember(capture.entity()); return; }
             Set<UUID> ids = capture.entity() == null ? Set.of() : Set.of(capture.entity());
             publish(new Batch(capture.session(), capture.dimension(), List.of(new HunterSignal(capture.kind(), capture.x(), capture.y(),
-                capture.z(), capture.seenAt(), ChunkEra.UNSEEN, 1, ids))));
+                capture.z(), capture.seenAt(), ChunkEra.UNSEEN, 1, ids, capture.note()))));
         });
     }
 

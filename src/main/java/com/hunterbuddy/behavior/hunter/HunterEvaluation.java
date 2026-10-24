@@ -15,25 +15,32 @@ public final class HunterEvaluation {
     private final Consumer<String> announce;
     private final HunterWorldSession world;
     private final HunterRegionMemory regions;
-    private final HunterPresence presence;
     private final HunterShadows shadows;
     private final HunterScorer scorer = new HunterScorer();
-    private final HunterDecision decision = new HunterDecision();
+    private final HunterDecision decision;
+    private HunterRoute route;
     private final HunterRadiusEstimate estimates = new HunterRadiusEstimate();
     private long lastDecision;
     private String latest = "OBSERVE: waiting for topology";
     private List<HunterRadiusEstimate.Estimate> radiusEstimates = List.of();
 
     public HunterEvaluation(MinecraftClient client, HunterSettings settings, Consumer<String> log, Consumer<String> announce,
-                            HunterWorldSession world, HunterRegionMemory regions, HunterPresence presence) {
+                            HunterWorldSession world, HunterRegionMemory regions) {
         this.client = client;
         this.settings = settings;
         this.log = log;
         this.announce = announce;
         this.world = world;
         this.regions = regions;
-        this.presence = presence;
         shadows = new HunterShadows(log);
+        HunterHighways highways = new HunterHighways();
+        decision = new HunterDecision(highways, new HunterPortalExclusion());
+    }
+
+    public void route(HunterRoute route) { this.route = route; }
+
+    private HunterNode retained(HunterNode node) {
+        return route == null ? null : route.skipMemory.retained(node);
     }
 
     public boolean due(long tick) { return tick - lastDecision >= 20; }
@@ -64,11 +71,7 @@ public final class HunterEvaluation {
                 node.evaluatedAt = now;
                 shadows.update(node, grids);
                 scorer.score(node, grids, tuning, settings.signalPolicy(), now);
-                decision.decide(node, grids, client.player.getX(), client.player.getZ(), world.dimension(), tuning, settings.signalPolicy(), now);
-                if (node.decision.equals("WOULD_CHECK") && presence.blocksCheck(now)) {
-                    node.decision = "OBSERVE";
-                    node.reasons.add("NEARBY_PLAYER_COOLDOWN_NO_CHECK");
-                }
+                decision.decide(node, grids, tuning, retained(node));
                 if (node.dimension == world.dimension() && (displayed == null || node.score > displayed.score)) displayed = node;
                 String signature = node.decisionSignature();
                 if (node.announced.equals(signature)) continue;

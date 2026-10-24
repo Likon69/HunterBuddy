@@ -109,6 +109,7 @@ public final class HunterEndCrossing extends Action {
             else route.crossings.set(index, failed);
             check.result = HunterCheckRecord.Result.FAILED_RETURN;
             route.runtime.log("CROSSING_RETURN_FAILED crossing=" + crossing.id() + " reason=" + check.detail);
+            route.nothingFoundAfterCrossing();
             return;
         }
     }

@@ -19,6 +19,7 @@ public final class HunterDisplay {
     private List<String> checkLines = List.of();
     private boolean waypointEnabled;
     private long lastMetrics;
+    private long lastCensus;
     private long lastInfo;
 
     public HunterDisplay(HunterSettings settings, Consumer<String> log, HunterWorldSession world, HunterRegionMemory regions,
@@ -34,7 +35,10 @@ public final class HunterDisplay {
         info = new HunterInfo(settings, world, regions, evaluation);
     }
 
-    public void route(HunterRoute route) { this.route = route; }
+    public void route(HunterRoute route) {
+        this.route = route;
+        evaluation.route(route);
+    }
     public void checkLines(List<String> lines) { checkLines = List.copyOf(lines); }
     public void pin(String name, HunterDimension dim, int x, int z) { waypoints.pin(name, dim, x, z); }
 
@@ -49,6 +53,7 @@ public final class HunterDisplay {
     }
 
     public void metricsIfDue(long tick) {
+        censusIfDue(tick);
         if (tick - lastMetrics >= 200) {
             lastMetrics = tick;
             log.accept("HunterBot TIMING dim=" + world.dimension() + " " + regions.grid().measurements.timing() + " dropped=" + (chunks.dropped() + signals.dropped()));
@@ -56,6 +61,15 @@ public final class HunterDisplay {
             log.accept("HunterBot SIGNAL_TOTALS dim=" + world.dimension() + " counts=" + regions.grid().signalCounts.snapshot()
                 + " dropped=" + signals.captureDropped());
             evaluation.radiusEstimates().forEach(estimate -> log.accept("HunterBot " + estimate.describe(world.dimension())));
+        }
+    }
+
+    private void censusIfDue(long tick) {
+        if (tick - lastCensus < settings.integer("census-log-seconds") * 20L) return;
+        lastCensus = tick;
+        HunterTrailCensus census = regions.grid().census;
+        for (HunterSignal.Kind kind : HunterSignal.Kind.values()) {
+            if (census.carrying(kind) > 0) log.accept("HunterBot TRAIL_CENSUS dim=" + world.dimension() + " " + census.describe(kind));
         }
     }
 

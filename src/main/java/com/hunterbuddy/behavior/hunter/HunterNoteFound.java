@@ -22,6 +22,7 @@ public final class HunterNoteFound extends Action {
             HunterFoundSite found = route.runtime.found().latest();
             if (route.stateRestored && !route.foundEnd() && found != null && found != route.found && found.dimension() == route.runtime.world().dimension()) {
                 route.found = found;
+                route.trailFoundAfterCrossing();
                 route.end = new HunterRouteEnd(HunterRouteEnd.Kind.FOUND, "found " + found.kind() + " at " + found.center());
             }
             return new Running("observing found sites");

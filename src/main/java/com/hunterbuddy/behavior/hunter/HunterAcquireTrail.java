@@ -34,6 +34,7 @@ public final class HunterAcquireTrail extends Action {
                     .max(Comparator.comparingDouble(cell -> distance(cell, ctx))).orElseThrow(), ctx);
                 route.select(segment, heading);
                 route.aim(route.lastKnown, ctx);
+                noteTrailAfterCrossing();
                 route.markAcquired();
                 route.waiting(null, ctx.tick());
                 return Success.INSTANCE;
@@ -43,6 +44,7 @@ public final class HunterAcquireTrail extends Action {
                 if (route.arrival) heading = direction(band.center(), ctx);
                 route.selectBand(band.center(), heading);
                 route.aim(band.center(), ctx);
+                noteTrailAfterCrossing();
                 route.markAcquired();
                 route.waiting(null, ctx.tick());
                 return Success.INSTANCE;
@@ -56,12 +58,14 @@ public final class HunterAcquireTrail extends Action {
                 HunterVisibleTrail view = route.modernTrail == null ? null : route.modernTrail.view();
                 Long target = view == null ? null : view.target();
                 route.aim(target == null ? modern : target, ctx);
+                noteTrailAfterCrossing();
                 route.markAcquired();
                 route.waiting(null, ctx.tick());
                 return Success.INSTANCE;
             }
             HunterCrossing crossing = route.openCrossing();
             if (crossing != null) {
+                route.nothingFoundAfterCrossing();
                 route.markAcquired();
                 route.waiting(null, ctx.tick());
                 route.runtime.log("CROSSING_EMPTY crossing=" + crossing.id());
@@ -77,6 +81,7 @@ public final class HunterAcquireTrail extends Action {
             route.choice.selectNext();
             route.frontier = route.choice.next();
             route.frontierExhausted = false;
+            if (route.arrival) route.nothingFoundAfterCrossing();
             Long waypoint = route.travelWaypoint(route.frontier.target(), "FRONTIER_PATH id=" + route.frontier.id(), true);
             if (waypoint != null) route.aim(waypoint, ctx);
             route.markAcquired();
@@ -84,6 +89,10 @@ public final class HunterAcquireTrail extends Action {
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
+    }
+
+    private void noteTrailAfterCrossing() {
+        if (route.arrival) route.trailFoundAfterCrossing();
     }
 
     private HunterBand band(HunterGrid grid, double heading) {

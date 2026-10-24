@@ -19,6 +19,7 @@ public final class HunterMemory {
                 grid.squareCounts.putAll(summary.squareCounts());
                 grid.measurements.restore(summary.measurements());
                 grid.signalCounts.restore(summary.signals());
+                grid.census.restore(summary.census());
             }
             return grid;
         });
@@ -35,7 +36,7 @@ public final class HunterMemory {
         servers.forEach((server, dimensions) -> {
             Map<HunterDimension, Summary> values = copy.summaries.computeIfAbsent(server, ignored -> new EnumMap<>(HunterDimension.class));
             dimensions.forEach((dimension, grid) -> values.put(dimension, new Summary(grid.measuredVd,
-                Map.copyOf(grid.squareCounts), grid.measurements.snapshot(), grid.signalCounts.snapshot())));
+                Map.copyOf(grid.squareCounts), grid.measurements.snapshot(), grid.signalCounts.snapshot(), grid.census.snapshot())));
         });
         return copy;
     }
@@ -45,11 +46,11 @@ public final class HunterMemory {
         if (grids == null) return;
         Map<HunterDimension, Summary> values = new EnumMap<>(HunterDimension.class);
         grids.forEach((dimension, grid) -> values.put(dimension, new Summary(grid.measuredVd,
-            Map.copyOf(grid.squareCounts), grid.measurements.snapshot(), grid.signalCounts.snapshot())));
+            Map.copyOf(grid.squareCounts), grid.measurements.snapshot(), grid.signalCounts.snapshot(), grid.census.snapshot())));
         summaries.put(server, values);
     }
 
     public record Summary(int measuredVd, Map<Integer, Long> squareCounts, Map<ChunkEra, HunterMeasurements.Totals> measurements,
-                          Map<HunterSignal.Kind, Map<ChunkEra, Long>> signals) {
+                          Map<HunterSignal.Kind, Map<ChunkEra, Long>> signals, HunterTrailCensus.Saved census) {
     }
 }

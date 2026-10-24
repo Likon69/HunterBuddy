@@ -18,5 +18,5 @@ public final class HunterPresence {
 
     public void reset() { lastNearbyPlayer = 0; }
     public boolean playerCooldown() { return System.currentTimeMillis() - lastNearbyPlayer < settings.integer("player-cooldown-seconds") * 1000L; }
-    public boolean blocksCheck(long now) { return now - lastNearbyPlayer <= settings.integer("player-cooldown-seconds") * 1000L; }
+    public long millisLeft(long now) { return Math.max(0, settings.integer("player-cooldown-seconds") * 1000L - (now - lastNearbyPlayer)); }
 }

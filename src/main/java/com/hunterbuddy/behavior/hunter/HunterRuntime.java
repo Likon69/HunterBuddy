@@ -35,7 +35,7 @@ public final class HunterRuntime implements AutoCloseable, HunterRouteRuntime {
         analysis = new HunterAnalysis(settings, log, world, regions);
         presence = new HunterPresence(client, settings);
         signals = new HunterSignalIntake(client, settings, log, world, regions);
-        evaluation = new HunterEvaluation(client, settings, log, announce, world, regions, presence);
+        evaluation = new HunterEvaluation(client, settings, log, announce, world, regions);
         chunks = new HunterChunkIntake(client, settings, log, world, regions, signals, analysis, () -> closed, this::bind,
             (id, pos) -> checks().readFrame(world.dimension(), id, pos, true));
         display = new HunterDisplay(settings, log, world, regions, chunks, signals, evaluation);
@@ -116,6 +116,9 @@ public final class HunterRuntime implements AutoCloseable, HunterRouteRuntime {
         if (available && regions.memory() != null) display.metricsIfDue(tick);
         display.infoIfDue(tick);
     }
+
+    @Override
+    public long nearbyPlayerMillisLeft(long now) { return presence.millisLeft(now); }
 
     public String status() { return (settings.autopilot() ? "pilot: " : "shadow: ") + evaluation.latest(); }
     public void log(String message) { log.accept("HunterBot " + message); }

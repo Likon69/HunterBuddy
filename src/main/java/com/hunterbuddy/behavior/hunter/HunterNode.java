@@ -32,6 +32,7 @@ public final class HunterNode {
     public boolean late;
     public Skip skip;
     public transient long evaluatedAt;
+    public transient double crossingRatio;
     transient HunterStopWidth stopWidth;
 
     public HunterNode(HunterDimension dimension, int chunkX, int chunkZ, Kind kind, Square square,
@@ -82,10 +83,11 @@ public final class HunterNode {
         copy.inspected = inspected;
         copy.late = late;
         copy.skip = skip;
+        copy.crossingRatio = crossingRatio;
         return copy;
     }
 
     public enum Kind { FORK, CROSSING, END, SQUARE, HUB, STOP }
-    public enum Square { NONE, SQUARE_PORTAL_112, SQUARE_PORTAL_MODERN, SQUARE_PASSAGE_MODERN, SEEN_PORTAL, OWN_PORTAL }
+    public enum Square { NONE, SQUARE_PORTAL_112, SQUARE_PORTAL_MODERN, SQUARE_PASSAGE_MODERN, SEEN_PORTAL, OWN_PORTAL, SIGNAL_MOTIF }
     public enum Skip { EXPLORED, FAILED }
 }

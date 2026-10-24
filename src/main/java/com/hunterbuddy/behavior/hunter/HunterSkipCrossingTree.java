@@ -33,11 +33,15 @@ public final class HunterSkipCrossingTree {
     }
 
     private static Node finishCrossed(HunterCheckContext check, int step) {
-        return guard("crossed", check::inDestination, checkFallback("CROSSED",
-            new Sequence("crossed", new HunterBeginStage(check, "CROSSED"), new Timeout(step, new HunterClassifyArrival(check)),
-                new Timeout(step, new HunterMarkSkip(check, HunterNode.Skip.EXPLORED)), new HunterPushCrossing(check),
-                new HunterSwitchRouteDimension(check), persist(check, step)),
+        return guard("crossed", check::inDestination, checkFallback("CROSSED", crossedSteps(check, step),
             HunterCrossingFailures.persistFailed(check)));
+    }
+
+    private static Node crossedSteps(HunterCheckContext check, int step) {
+        return new Sequence("crossed", new HunterBeginStage(check, "CROSSED"), new Timeout(step, new HunterClassifyArrival(check)),
+            new Timeout(step, new HunterMarkSkip(check, HunterNode.Skip.EXPLORED)), new HunterPushCrossing(check),
+            new HunterNoteCrossingLaunched(check), new HunterNoteCrossingCost(check),
+            new HunterSwitchRouteDimension(check), persist(check, step));
     }
 
     private static Node persist(HunterCheckContext check, int step) {

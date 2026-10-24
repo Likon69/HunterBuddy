@@ -14,6 +14,7 @@ public final class HunterSignalIntake implements AutoCloseable {
     private final HunterRegionMemory regions;
     private final HunterSignalPerception signalPerception;
     private final HunterSignalSource signalSource;
+    private final HunterOwnChunks ownChunks = new HunterOwnChunks();
     private final Deque<PendingSignals> waitingSignals = new ArrayDeque<>();
     private long dropped;
 
@@ -23,7 +24,7 @@ public final class HunterSignalIntake implements AutoCloseable {
         this.world = world;
         this.regions = regions;
         signalPerception = new HunterSignalPerception(settings.integer("pending-signals"), log);
-        signalSource = new HunterSignalSource(client, signalPerception, settings);
+        signalSource = new HunterSignalSource(client, signalPerception, settings, log);
     }
 
     public HunterSignalSource source() { return signalSource; }
@@ -54,16 +55,21 @@ public final class HunterSignalIntake implements AutoCloseable {
             if (!regions.ready(world.dimension(), grid, signal.chunkX(), signal.chunkZ())) { blocked.add(signal); continue; }
             HunterCell cell = grid.cell(signal.chunkX(), signal.chunkZ());
             HunterSignal current = signal.era() == ChunkEra.UNSEEN && cell != null ? signal.withEra(cell.era()) : signal;
-            if (grid.putSignal(current, policy.regionLimit())) log.accept("HunterBot SIGNAL_NEW kind=" + current.kind()
-                + " dim=" + world.dimension() + " chunk=" + current.chunkX() + "," + current.chunkZ() + " count=" + current.count()
-                + " example=" + current.x() + "," + current.y() + "," + current.z() + " era=" + current.era()
-                + " weight=" + policy.weight(current.kind()) + " mode=" + (current.kind().live ? "LIVE" : "DURABLE"));
+            if (ownChunks.excludes(current, world.dimension(), grid)) continue;
+            if (grid.putSignal(current, policy.regionLimit())) log.accept(newSignalLine(current, policy));
         }
         if (!blocked.isEmpty()) {
             if (passes < settings.integer("waiting-passes") && waitingSignals.size() < settings.integer("pending-signals")) {
                 waitingSignals.addLast(new PendingSignals(new HunterSignalPerception.Batch(batch.session(), batch.dimension(), List.copyOf(blocked)), passes + 1));
             } else dropped += blocked.size();
         }
+    }
+
+    private String newSignalLine(HunterSignal current, HunterSignalPolicy policy) {
+        return "HunterBot SIGNAL_NEW kind=" + current.kind() + " dim=" + world.dimension() + " chunk=" + current.chunkX() + "," + current.chunkZ()
+            + " count=" + current.count() + " example=" + current.x() + "," + current.y() + "," + current.z() + " era=" + current.era()
+            + " weight=" + policy.weight(current.kind()) + " mode=" + (current.kind().live ? "LIVE" : "DURABLE")
+            + (current.note().isEmpty() ? "" : " " + current.note());
     }
 
     @Override

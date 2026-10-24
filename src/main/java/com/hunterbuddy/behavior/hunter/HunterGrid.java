@@ -26,7 +26,9 @@ public final class HunterGrid {
     public final Map<Integer, Long> squareCounts = new HashMap<>();
     public final HunterMeasurements measurements = new HunterMeasurements();
     public final HunterSignalCounts signalCounts = new HunterSignalCounts();
-    private final Map<UUID, HunterSignal.Key> entitySignals = new HashMap<>();
+    public final HunterTrailCensus census = new HunterTrailCensus();
+    private final Map<EntityKind, HunterSignal.Key> entitySignals = new HashMap<>();
+    public volatile List<HunterPassageZone> passageZones = List.of();
     public int measuredVd;
     public int measuredWidthSamples;
 
@@ -47,6 +49,7 @@ public final class HunterGrid {
             HunterSignal current = signal.withEra(cell.era());
             region.signals.put(current.key(), current);
             signalCounts.reclassify(signal, current);
+            census.noteSignal(current.kind(), current.era(), 0, current.count());
         }
     }
 
@@ -54,10 +57,9 @@ public final class HunterGrid {
         HunterRegion region = regions.get(HunterRegion.key(signal.chunkX(), signal.chunkZ()));
         if (region == null) throw new IllegalStateException("Signal region is not loaded");
         if (!signal.entities().isEmpty()) {
-            Set<UUID> fresh = new HashSet<>(signal.entities());
-            fresh.removeAll(entitySignals.keySet());
+            Set<UUID> fresh = unseenEntities(signal);
             if (fresh.isEmpty()) return false;
-            signal = new HunterSignal(signal.kind(), signal.x(), signal.y(), signal.z(), signal.seenAt(), signal.era(), fresh.size(), fresh);
+            signal = new HunterSignal(signal.kind(), signal.x(), signal.y(), signal.z(), signal.seenAt(), signal.era(), fresh.size(), fresh, signal.note());
         }
         HunterSignal old = region.signals.get(signal.key());
         if (old != null) signal = old.merge(signal);
@@ -66,17 +68,25 @@ public final class HunterGrid {
                 region.signals.values().stream().sorted(java.util.Comparator.comparingLong(HunterSignal::seenAt))
                     .limit(region.signals.size() - limit + 1).toList().forEach(oldest -> {
                         region.signals.remove(oldest.key());
-                        oldest.entities().forEach(entitySignals::remove);
+                        oldest.entities().forEach(id -> entitySignals.remove(new EntityKind(id, oldest.kind())));
                     });
             }
             signalCounts.add(signal);
         } else if (old.count() != signal.count() || old.era() != signal.era()) signalCounts.reclassify(old, signal);
+        census.noteSignal(signal.kind(), signal.era(), old == null ? 0 : old.count(), signal.count());
         region.signals.put(signal.key(), signal);
         HunterSignal.Key key = signal.key();
-        signal.entities().forEach(id -> entitySignals.put(id, key));
+        HunterSignal.Kind kind = signal.kind();
+        signal.entities().forEach(id -> entitySignals.put(new EntityKind(id, kind), key));
         region.revision++;
         for (HunterNode node : nodeIndex.query(signal.chunkX() - 8, signal.chunkZ() - 8, signal.chunkX() + 8, signal.chunkZ() + 8)) changedNodes.add(node.id);
         return region.firstSignal(signal);
+    }
+
+    private Set<UUID> unseenEntities(HunterSignal signal) {
+        Set<UUID> fresh = new HashSet<>(signal.entities());
+        fresh.removeIf(id -> entitySignals.containsKey(new EntityKind(id, signal.kind())));
+        return fresh;
     }
 
     public List<HunterSignal> signals(double x, double z, int radius, long now, HunterSignalPolicy policy) {
@@ -248,7 +258,7 @@ public final class HunterGrid {
         for (HunterSignal signal : snapshot.signals()) {
             region.signals.put(signal.key(), signal);
             region.firstSignal(signal);
-            signal.entities().forEach(id -> entitySignals.putIfAbsent(id, signal.key()));
+            signal.entities().forEach(id -> entitySignals.putIfAbsent(new EntityKind(id, signal.kind()), signal.key()));
         }
         region.savedRevision = region.revision;
     }
@@ -268,8 +278,9 @@ public final class HunterGrid {
             portals.remove(id);
             portalIndex.remove(id);
         }
-        region.signals.values().forEach(signal -> signal.entities().forEach(id -> entitySignals.remove(id, signal.key())));
+        region.signals.values().forEach(signal -> signal.entities().forEach(id -> entitySignals.remove(new EntityKind(id, signal.kind()), signal.key())));
         regions.remove(key);
     }
 
+    private record EntityKind(UUID id, HunterSignal.Kind kind) {}
 }

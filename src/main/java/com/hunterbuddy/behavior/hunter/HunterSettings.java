@@ -5,7 +5,6 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
-import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.DoubleSupplier;
@@ -127,7 +126,7 @@ public final class HunterSettings {
         decimal(group, "own-action-radius", 8, 1, 64, "M: blocks around recent own actions excluded from signals.");
         for (HunterSignal.Kind kind : HunterSignal.Kind.values()) {
             if (kind == HunterSignal.Kind.OVERWORLD_FIRE) continue;
-            integer(group, "signal-" + kind.name().toLowerCase(Locale.ROOT).replace('_', '-') + "-weight", kind.defaultWeight,
+            integer(group, "signal-" + kind.slug() + "-weight", kind.defaultWeight,
                 0, 100, "M: passive " + kind.name() + " signal weight.");
         }
         integer(group, "resident-regions", 32, 9, 128, "Maximum resident 32 by 32 chunk regions per dimension; remote data is saved and unloaded.");
@@ -168,16 +167,30 @@ public final class HunterSettings {
         decimal(group, "departure-priority", 8, 0, 100, "M: frontier priority bonus for the end leading away from a highway.");
         decimal(group, "crossing-angle", 30, 5, 90, "M: minimum distinct branch angle in degrees.");
         decimal(group, "width-axis-angle", 1, 0, 10, "M: maximum angle from an axis for historical view distance calibration.");
-        decimal(group, "thin-width", 13, 1, 65, "M: maximum width for a lone traveler endpoint candidate.");
-        decimal(group, "continuity", 0.8, 0, 1, "M: minimum observed segment continuity for endpoint checks.");
-        decimal(group, "high-probability", 0.8, 0, 1, "M: initial linked-square portal probability estimate.");
-        decimal(group, "medium-probability", 0.4, 0, 1, "M: initial remote old endpoint probability estimate.");
-        decimal(group, "low-probability", 0.1, 0, 1, "M: initial unlinked candidate probability estimate.");
-        decimal(group, "gain", 10, 0, 10000, "M: value assigned to a useful portal check.");
-        decimal(group, "check-cost", 3, 0, 10000, "M: estimated time and risk cost of a portal check.");
-        decimal(group, "move-cost", 0.001, 0, 1, "M: detour cost per block.");
-        decimal(group, "public-multiplier", 0.3, 0, 1, "M: score multiplier for axes and hubs.");
-        decimal(group, "min-check-score", 3, 0, 1000, "M: minimum anomaly score for a shadow portal check.");
+        decimal(group, "high-probability", 0.8, 0, 1, "M: prior probability of a linked-square portal class.");
+        decimal(group, "low-probability", 0.1, 0, 1, "M: prior probability of an unlinked square portal class.");
+        decimal(group, "crossing-gain-seconds", 1000, 0, 10000, "M: value of a successful portal crossing, in seconds of trail following.");
+        decimal(group, "crossing-cost-seconds", 300, 0, 10000, "M: starting cost of a portal crossing, in seconds, until measured crossings replace it.");
+        decimal(group, "crossing-move-seconds-per-block", 0.03, 0, 1, "M: detour cost in seconds per block.");
+        decimal(group, "public-multiplier", 0.3, 0, 1, "M: score and crossing probability multiplier for axes and hubs.");
+        decimal(group, "prior-strength", 4, 1, 100, "M: pseudo-observations behind each crossing class prior.");
+        decimal(group, "learning-optimism", 1, 0, 4, "M: standard deviations added to the learned crossing class mean.");
+        integer(group, "cost-min-samples", 3, 1, 100, "M: measured crossings required before their median replaces the starting cost.");
+        integer(group, "cost-window", 15, 1, 100, "M: latest measured crossings used for the median cost.");
+        integer(group, "census-log-seconds", 300, 10, 86400, "M: seconds between two trail census log lines.");
+        integer(group, "simulation-chunks", 8, 2, 32, "M: chunk radius around the bot in which entities are simulated by the server.");
+        integer(group, "enderman-pickup-seconds", 5, 1, 600, "M: seconds near an enderman before its carried block may have been taken during our presence.");
+        integer(group, "motif-window-chunks", 1, 1, 4, "M: chunk radius of the window that groups player signals into one motif.");
+        integer(group, "motif-max-chunks", 3, 1, 9, "M: chunks of a motif window that may carry a concentrated signal.");
+        decimal(group, "motif-concentration-factor", 4, 1, 100, "M: times the trail median per chunk required for a concentrated signal.");
+        integer(group, "census-min-chunks", 16, 1, 10000, "M: trail chunks carrying a signal kind outside the motif window required before the trail median replaces the absolute minimum.");
+        integer(group, "motif-mob-mass-min-total", 8, 1, 1000, "M: monsters required in a motif window for a concentrated mob mass.");
+        integer(group, "motif-lava-flow-min-total", 12, 1, 1000, "M: flowing lava positions required in a motif window for a concentrated lava flow.");
+        integer(group, "motif-cumul-threshold", 5, 1, 100, "M: summed signal weights required from at least two cumulated signal types.");
+        integer(group, "motif-min-separation-blocks", 32, 1, 1024, "M: Nether blocks required between a motif and an earlier crossing, scaled by eight in the Overworld.");
+        for (Map.Entry<String, Double> prior : HunterPriors.DEFAULTS.entrySet()) {
+            decimal(group, "prior-" + prior.getKey(), prior.getValue(), 0, 1, "M: prior probability of the " + prior.getKey() + " crossing class.");
+        }
         integer(group, "fresh-weight", 5, 0, 100, "M: weight for estimated fresh chunks of another observer.");
         integer(group, "square-weight", 4, 0, 100, "M: weight for an isolated historical portal square.");
         integer(group, "end-weight", 3, 0, 100, "M: weight for a confirmed remote endpoint.");
@@ -244,9 +257,7 @@ public final class HunterSettings {
         return new HunterTuning(integer("analysis-radius"), integer("min-hits"), integer("min-span"),
             decimal("max-residual"), integer("min-width-samples"), integer("min-gap"), decimal("gap-multiplier"),
             decimal("isolation"), integer("hub-segments"), decimal("crossing-angle"), integer("remote-blocks"),
-            decimal("thin-width"), decimal("continuity"), decimal("high-probability"), decimal("medium-probability"),
-            decimal("low-probability"), decimal("gain"), decimal("check-cost"), decimal("move-cost"),
-            decimal("public-multiplier"), decimal("min-check-score"), integer("fresh-weight"), integer("square-weight"),
+            decimal("public-multiplier"), integer("fresh-weight"), integer("square-weight"),
             integer("end-weight"), integer("geometry-weight"), integer("portal-weight"),
             integer("fresh-max-age-seconds") * 1000L, integer("hub-radius"), decimal("width-axis-angle"),
             portalSides(),
@@ -260,7 +271,7 @@ public final class HunterSettings {
     public HunterSignalPolicy signalPolicy() {
         Map<HunterSignal.Kind, Integer> weights = new EnumMap<>(HunterSignal.Kind.class);
         for (HunterSignal.Kind kind : HunterSignal.Kind.values()) weights.put(kind, kind == HunterSignal.Kind.OVERWORLD_FIRE ? 0
-            : integer("signal-" + kind.name().toLowerCase(Locale.ROOT).replace('_', '-') + "-weight"));
+            : integer("signal-" + kind.slug() + "-weight"));
         return new HunterSignalPolicy(weights, integer("live-signal-seconds") * 1000L, integer("signals-per-region"),
             integer("own-action-seconds") * 1000L, decimal("own-action-radius"));
     }

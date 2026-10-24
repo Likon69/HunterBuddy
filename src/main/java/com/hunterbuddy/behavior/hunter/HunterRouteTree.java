@@ -29,6 +29,7 @@ public final class HunterRouteTree {
 
     private static List<Node> refusedOrMissing(HunterRoute route) {
         return List.of(
+            guard("crossing-result-known", route::crossingResultKnown, fallback("LEARN", new HunterNoteCrossingResult(route), noteRouteFailure(route, "LEARN"))),
             guard("public-leg-refused", route::publicLegRefused, fallback("ROUTE", new HunterDropRefusedLeg(route), noteRouteFailure(route, "ROUTE"))),
             guard("trail-memory-missing", route::trailMemoryMissing, fallback("ROUTE", endBranch(route, "current trail unavailable", HunterEndPlace.NONE), noteRouteFailure(route, "ROUTE"))),
             guard("trace-lost", route::traceLost, fallback("ROUTE", new HunterGiveUpLostTrail(route), noteRouteFailure(route, "ROUTE"))));
@@ -64,6 +65,7 @@ public final class HunterRouteTree {
             guard("portal-candidate-due", route::portalCandidateDue, fallback("CROSSING", new HunterChooseSkip(route), noteRouteFailure(route, "CROSSING"))),
             guard("late-end-due", route::lateEndDue, fallback("CROSSING", new HunterChooseSkip(route), noteRouteFailure(route, "CROSSING"))),
             guard("return-crossing-due", route::returnCrossingDue, fallback("RETURN_CROSSING", new HunterChooseReturn(route), noteRouteFailure(route, "RETURN_CROSSING"))),
+            guard("crossing-postponed-while-player-near", route::crossingWaitsForPlayerToLeave, fallback("ROUTE", new HunterAwaitPlayerLeft(), noteRouteFailure(route, "ROUTE"))),
             guard("other-dimension-branches-open", route::otherDimensionBranchesOpen, fallback("CROSSING", new HunterQueueOwnPortal(route), noteRouteFailure(route, "CROSSING"))),
             guard("frontiers-exhausted", route::frontiersExhausted, fallback("ROUTE", new HunterNoteNothingLeft(route), noteRouteFailure(route, "ROUTE"))),
             guard("no-branch", route::noBranch, fallback("SELECT", new Timeout(route.settings.integer("acquire-seconds") * 20, new HunterChooseFrontier(route)), noteRouteFailure(route, "SELECT"))));

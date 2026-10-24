@@ -1,13 +1,20 @@
 package com.hunterbuddy.behavior.hunter;
 
+import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
 import meteordevelopment.meteorclient.events.entity.EntityAddedEvent;
 import meteordevelopment.meteorclient.events.packets.PacketEvent;
 import meteordevelopment.orbit.EventHandler;
 import net.minecraft.block.BarrelBlock;
+import net.minecraft.block.BlockState;
 import net.minecraft.block.ChestBlock;
 import net.minecraft.block.EnderChestBlock;
 import net.minecraft.block.ShulkerBoxBlock;
@@ -16,11 +23,13 @@ import net.minecraft.client.gui.screen.ingame.HandledScreen;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.ExperienceOrbEntity;
 import net.minecraft.entity.ItemEntity;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.decoration.ArmorStandEntity;
 import net.minecraft.entity.decoration.ItemFrameEntity;
 import net.minecraft.entity.mob.ZombifiedPiglinEntity;
 import net.minecraft.entity.passive.AbstractHorseEntity;
 import net.minecraft.entity.passive.TameableEntity;
+import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.projectile.ArrowEntity;
 import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.entity.projectile.SpectralArrowEntity;
@@ -33,15 +42,28 @@ import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket;
 import net.minecraft.network.packet.c2s.play.PlayerInteractBlockC2SPacket;
 import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket;
 import net.minecraft.network.packet.c2s.play.PlayerInteractItemC2SPacket;
+import net.minecraft.fluid.Fluids;
 import net.minecraft.network.packet.s2c.play.BlockEventS2CPacket;
+import net.minecraft.network.packet.s2c.play.BlockUpdateS2CPacket;
+import net.minecraft.network.packet.s2c.play.ChunkDeltaUpdateS2CPacket;
+import net.minecraft.network.packet.s2c.play.EntityEquipmentUpdateS2CPacket;
 import net.minecraft.network.packet.s2c.play.EntityTrackerUpdateS2CPacket;
 import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterSignalSource {
+    private static final int REPORTED_LIMIT = 4096;
     private final MinecraftClient client;
     private final HunterSignalPerception processor;
     private final HunterSettings settings;
+    private final Consumer<String> log;
+    private final HunterFlowTally lava = new HunterFlowTally();
+    private final HunterBotTrack track;
+    private final HunterEndermanWatch watch;
+    private final HunterMobView view;
+    private final HunterMobReader reader = new HunterMobReader(new HunterNaturalEquipment(), new HunterNaturalCarriedBlocks(), new HunterNaturalSpecies());
+    private final Map<UUID, EnumSet<HunterSignal.Kind>> reported = new HashMap<>();
+    private final Set<UUID> excludedLogged = new HashSet<>();
     private final ArrayBlockingQueue<HunterSignalCapture> actions;
     private final ArrayBlockingQueue<Tracked> entities;
     private final ArrayBlockingQueue<HunterSignalCapture> containers;
@@ -50,10 +72,14 @@ public final class HunterSignalSource {
     private volatile Frame frame;
     private HunterSignalCapture opened;
 
-    public HunterSignalSource(MinecraftClient client, HunterSignalPerception processor, HunterSettings settings) {
+    public HunterSignalSource(MinecraftClient client, HunterSignalPerception processor, HunterSettings settings, Consumer<String> log) {
         this.client = client;
         this.processor = processor;
         this.settings = settings;
+        this.log = log;
+        track = new HunterBotTrack(settings.integer("enderman-pickup-seconds") * 1000L);
+        watch = new HunterEndermanWatch(track, settings.integer("simulation-chunks"), settings.integer("enderman-pickup-seconds"));
+        view = new HunterMobView(watch);
         int capacity = settings.integer("pending-signals");
         actions = new ArrayBlockingQueue<>(capacity);
         entities = new ArrayBlockingQueue<>(capacity);
@@ -65,6 +91,7 @@ public final class HunterSignalSource {
         entities.clear();
         containers.clear();
         ownProjectiles.clear();
+        forgetMobs();
         opened = null;
         frame = new Frame(session, dimension, System.identityHashCode(client.getNetworkHandler().getConnection()),
             client.player.getBlockX(), client.player.getBlockY(), client.player.getBlockZ());
@@ -75,6 +102,9 @@ public final class HunterSignalSource {
         Frame current = frame;
         if (current == null || event.isCancelled() || current.connection() != System.identityHashCode(event.connection)) return;
         if (event.packet instanceof EntityTrackerUpdateS2CPacket packet) track(current, packet.id());
+        if (event.packet instanceof EntityEquipmentUpdateS2CPacket packet) track(current, packet.getEntityId());
+        if (event.packet instanceof BlockUpdateS2CPacket packet) noteFlow(packet.getPos(), packet.getState());
+        if (event.packet instanceof ChunkDeltaUpdateS2CPacket packet) packet.visitUpdates(this::noteFlow);
         if (event.packet instanceof BlockEventS2CPacket packet && packet.getType() == 1 && packet.getData() > 0
             && (packet.getBlock() instanceof ChestBlock || packet.getBlock() instanceof EnderChestBlock
                 || packet.getBlock() instanceof ShulkerBoxBlock || packet.getBlock() instanceof BarrelBlock)) {
@@ -117,6 +147,16 @@ public final class HunterSignalSource {
             pos == null ? frame.x() : pos.getX(), pos == null ? frame.y() : pos.getY(), pos == null ? frame.z() : pos.getZ(), null, false));
     }
 
+    private void observeLavaAndPresence(Frame current, HunterSignalPolicy policy) {
+        long now = System.currentTimeMillis();
+        track.note(now, client.player.getX(), client.player.getZ());
+        processor.chunks(current.session(), current.dimension(), lava.drain(now), policy);
+    }
+
+    private void noteFlow(BlockPos pos, BlockState state) {
+        if (state.getFluidState().isOf(Fluids.FLOWING_LAVA)) lava.add(pos.getX(), pos.getY(), pos.getZ());
+    }
+
     private void track(Frame frame, int id) { offer(entities, new Tracked(frame.session(), id, 0)); }
 
     private <T> void offer(ArrayBlockingQueue<T> queue, T value) { if (!queue.offer(value)) dropped.incrementAndGet(); }
@@ -126,6 +166,7 @@ public final class HunterSignalSource {
         if (current == null || client.player == null || client.world == null) return;
         frame = new Frame(current.session(), current.dimension(), current.connection(), client.player.getBlockX(), client.player.getBlockY(), client.player.getBlockZ());
         HunterSignalPolicy policy = settings.signalPolicy();
+        observeLavaAndPresence(current, policy);
         for (int i = 0; i < 64; i++) {
             HunterSignalCapture action = actions.poll();
             if (action == null) break;
@@ -166,6 +207,58 @@ public final class HunterSignalSource {
     }
 
     private boolean capture(Entity entity, Frame frame, HunterSignalPolicy policy) {
+        boolean mob = entity instanceof LivingEntity living && captureMob(living, frame, policy);
+        return captureKind(entity, frame, policy) || mob;
+    }
+
+    private boolean captureMob(LivingEntity entity, Frame frame, HunterSignalPolicy policy) {
+        if (entity instanceof PlayerEntity || entity == client.player.getVehicle()) return false;
+        HunterMobFacts facts = view.facts(entity, System.currentTimeMillis());
+        logExcludedCarry(entity, facts);
+        boolean emitted = false;
+        for (HunterSignal.Kind kind : reader.kinds(facts, frame.dimension())) {
+            if (!firstReport(entity, kind)) continue;
+            processor.capture(mobCapture(entity, kind, facts, frame), policy);
+            emitted = true;
+        }
+        return emitted;
+    }
+
+    private boolean firstReport(LivingEntity entity, HunterSignal.Kind kind) {
+        if (reported.size() >= REPORTED_LIMIT) reported.clear();
+        return reported.computeIfAbsent(entity.getUuid(), ignored -> EnumSet.noneOf(HunterSignal.Kind.class)).add(kind);
+    }
+
+    private HunterSignalCapture mobCapture(LivingEntity entity, HunterSignal.Kind kind, HunterMobFacts facts, Frame frame) {
+        return new HunterSignalCapture(frame.session(), frame.dimension(), System.currentTimeMillis(), kind, null,
+            entity.getBlockX(), entity.getBlockY(), entity.getBlockZ(), entity.getUuid(), false, note(kind, facts));
+    }
+
+    private String note(HunterSignal.Kind kind, HunterMobFacts facts) {
+        return switch (kind) {
+            case MOB_MASS -> "";
+            case ENDERMAN_BLOCK, ENDERMAN_CARRY -> "species=" + facts.species() + " block=" + facts.carry().block().id()
+                + " presence=" + facts.carry().presence().name().toLowerCase(Locale.ROOT);
+            default -> "species=" + facts.species();
+        };
+    }
+
+    private void logExcludedCarry(LivingEntity entity, HunterMobFacts facts) {
+        if (!facts.carry().carrying() || !facts.carry().excluded() || !excludedLogged.add(entity.getUuid())) return;
+        if (excludedLogged.size() >= REPORTED_LIMIT) excludedLogged.clear();
+        log.accept("HunterBot ENDERMAN_CARRY_EXCLUDED reason=" + facts.carry().presence() + " block=" + facts.carry().block().id()
+            + " pos=" + entity.getBlockX() + "," + entity.getBlockY() + "," + entity.getBlockZ());
+    }
+
+    private void forgetMobs() {
+        lava.clear();
+        track.clear();
+        watch.clear();
+        reported.clear();
+        excludedLogged.clear();
+    }
+
+    private boolean captureKind(Entity entity, Frame frame, HunterSignalPolicy policy) {
         HunterSignal.Kind kind = null;
         boolean own = entity == client.player.getVehicle();
         if (entity instanceof ProjectileEntity projectile) {
@@ -196,7 +289,7 @@ public final class HunterSignalSource {
     }
 
     public long dropped() { return dropped.get(); }
-    public void clear() { frame = null; actions.clear(); entities.clear(); containers.clear(); ownProjectiles.clear(); }
+    public void clear() { frame = null; actions.clear(); entities.clear(); containers.clear(); ownProjectiles.clear(); forgetMobs(); }
     private record Frame(int session, HunterDimension dimension, int connection, int x, int y, int z) {}
     private record Tracked(int session, int id, int attempts) {}
 }

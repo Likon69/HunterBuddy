@@ -12,6 +12,7 @@ final class HunterPassageZones {
     boolean refresh(HunterNavigation navigation, HunterDimension dimension, int radius, List<HunterCrossing> crossings, HunterGrid grid,
                     Consumer<String> log) {
         List<HunterPassageZone> next = around(dimension, radius, crossings, grid);
+        if (grid != null) grid.passageZones = next;
         if (next.equals(current)) return false;
         current = next;
         navigation.passageZones(next, log);

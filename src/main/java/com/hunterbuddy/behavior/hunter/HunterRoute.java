@@ -71,7 +71,10 @@ public final class HunterRoute {
     long clockTick;
     final List<HunterNode> skips = new ArrayList<>();
     final List<HunterCrossing> crossings = new ArrayList<>();
-    final HunterSkipMemory skipMemory = new HunterSkipMemory(this);
+    final HunterSkipMemory skipMemory;
+    final HunterKnowledge knowledge;
+    final HunterCrossingValue crossingValue;
+    final HunterPendingResult pending = new HunterPendingResult();
     String endCandidate = "";
     boolean arrival;
     HunterCheckContext skip;
@@ -116,6 +119,9 @@ public final class HunterRoute {
         this.passage = passage;
         this.player = Objects.requireNonNull(player);
         this.navigation = Objects.requireNonNull(navigation);
+        skipMemory = new HunterSkipMemory(this);
+        knowledge = new HunterKnowledge(new HunterSignalLearning(settings), new HunterCrossingCost(settings), new HunterCrossingGain(settings));
+        crossingValue = new HunterCrossingValue(settings);
         paths = new HunterKnownPaths(navigation, () -> tuning().highwayTolerance(), player::viewDistance,
             () -> settings.integer("analysis-ticks"), this::clockTick, runtime::log);
         startingHeading = !player.present() ? null : Math.toRadians(player.yaw() + 90);
@@ -134,9 +140,13 @@ public final class HunterRoute {
     boolean foundEnd() { return end != null && end.kind() == HunterRouteEnd.Kind.FOUND; }
     boolean endActionDisconnect() { return settings.endAction() == HunterEndAction.DISCONNECT; }
     boolean skipSelected() { return skip != null; }
-    boolean portalCandidateDue() { return noCurrentBranch() && skipMemory.best() != null; }
-    boolean lateEndDue() { return !crossingRefused && noCurrentBranch() && skipMemory.best() == null && frontierExhausted && skipMemory.lateBest() != null; }
-    boolean returnCrossingDue() { return !crossingRefused && noCurrentBranch() && skipMemory.best() == null && frontierExhausted && openCrossing() != null; }
+    boolean portalCandidateDue() { return noCurrentBranch() && !skipMemory.crossingPostponed() && skipMemory.best() != null; }
+    boolean lateEndDue() { return !crossingRefused && noCurrentBranch() && !skipMemory.crossingPostponed() && skipMemory.best() == null && frontierExhausted && skipMemory.lateBest() != null; }
+    boolean returnCrossingDue() { return !crossingRefused && noCurrentBranch() && !skipMemory.crossingPostponed() && skipMemory.best() == null && frontierExhausted && openCrossing() != null; }
+    boolean crossingWaitsForPlayerToLeave() {
+        return !crossingRefused && noCurrentBranch() && frontierExhausted && skipMemory.crossingPostponed()
+            && (skipMemory.best() != null || skipMemory.lateBest() != null || openCrossing() != null);
+    }
     boolean crossingApproachDue() {
         if (approachKey != null) return true;
         BlockPos point = crossingApproachPoint();
@@ -154,6 +164,7 @@ public final class HunterRoute {
     BlockPos crossingApproachPoint() {
         if (!noCurrentBranch()) return null;
         if (approachKey != null) return lockedApproachPoint();
+        if (skipMemory.crossingPostponed()) return null;
         HunterNode node = crossingApproachNode();
         if (node != null) return approachPoint(node);
         HunterCrossing crossing = !crossingRefused && frontierExhausted ? openCrossing() : null;
@@ -339,10 +350,21 @@ public final class HunterRoute {
     HunterPilotState pilotState() {
         Map<HunterDimension, HunterBranchState> snapshot = new EnumMap<>(branches);
         if (dimension != null) snapshot.put(dimension, branchState());
-        return new HunterPilotState(1, choice.attempts(), ledger.deferrals(clockTick), snapshot, runtime.found().reported(), skips.stream().map(HunterSkip::at).toList(), crossings, false, endCandidate, ledger.ends());
+        return new HunterPilotState(1, choice.attempts(), ledger.deferrals(clockTick), snapshot, runtime.found().reported(), skips.stream().map(HunterSkip::at).toList(), crossings, false, endCandidate, ledger.ends(), learningState());
     }
 
+    private HunterLearningState learningState() {
+        return new HunterLearningState(knowledge.learning().snapshot(), knowledge.cost().snapshot(), pending.node(), pending.classes());
+    }
+
+    boolean crossingResultKnown() { return pending.resolved(); }
+    void trailFoundAfterCrossing() { pending.succeed(); }
+    void nothingFoundAfterCrossing() { pending.fail(); }
+
     void restore(HunterPilotState state) {
+        knowledge.learning().restore(state.learning().betas());
+        knowledge.cost().restore(state.learning().durations());
+        pending.restore(state.learning().pendingNode(), state.learning().pendingClasses());
         runtime.found().restore(state.reportedSites());
         choice.restoreAttempts(state.attempts());
         ledger.restore(state.deferrals(), state.ends(), clockTick);

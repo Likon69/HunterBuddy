@@ -8,6 +8,7 @@ public interface HunterRouteRuntime {
     HunterCheckRegistry checks();
     HunterFoundWatch found();
     HunterDisplay display();
+    default long nearbyPlayerMillisLeft(long now) { return 0; }
     void tick(long tick);
     String status();
 }
