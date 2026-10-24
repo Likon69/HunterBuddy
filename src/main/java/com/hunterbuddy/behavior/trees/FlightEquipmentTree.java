@@ -21,16 +21,9 @@ import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.item.ItemStack;
 
 public final class FlightEquipmentTree {
-    private static final int CHESTPLATE_SLOT = 7;
-
     private FlightEquipmentTree() {}
 
     public static Node wear(FlightPlan plan, boolean glider) {
-        Node worn = wearItem(plan, glider);
-        return glider && plan.pilotClaimHeld ? new Sequence("wear-glider-and-hold-chestplate", worn, holdChestplate(plan)) : worn;
-    }
-
-    private static Node wearItem(FlightPlan plan, boolean glider) {
         return LogisticsOperations.unless(glider ? "elytra budget equipped" : "chestplate held after landing",
             () -> glider ? !plan.renewalNeeded()
                 : GliderSwap.isChestPiece(plan.world.client().player.getEquippedStack(EquipmentSlot.CHEST)),
@@ -49,18 +42,6 @@ public final class FlightEquipmentTree {
                 return steady(plan, exchange);
             }));
     }
-
-    private static Node holdChestplate(FlightPlan plan) {
-        return LogisticsOperations.unless("chestplate held or none carried", () -> chestplateReady(plan),
-            new Deferred("hold-spare-chestplate", () -> steady(plan,
-                EquipmentTree.prepareHeld(new InventoryLayout(plan.world), FlightEquipmentTree::wearableChestplate, CHESTPLATE_SLOT, plan.outputs, plan.equipmentJournal))));
-    }
-
-    private static boolean chestplateReady(FlightPlan plan) {
-        return wearableChestplate(plan.world.client().player.getInventory().getStack(CHESTPLATE_SLOT)) || plan.world.countMatching(FlightEquipmentTree::wearableChestplate) == 0;
-    }
-
-    private static boolean wearableChestplate(ItemStack stack) { return GliderSwap.isChestPiece(stack) && !stack.willBreakNextUse(); }
 
     public static Node rockets(FlightPlan plan) {
         return LogisticsOperations.unless("plain rocket hotbar ready", () -> plan.world.findSlot(Rockets::isPlain) >= 0

@@ -103,6 +103,11 @@ final class HunterTrailCarrot {
 
     private List<HunterGroundPoint> reaching(List<HunterGroundPoint> path, HunterGroundPoint from, Reach reach) {
         double total = HunterCarrotPath.length(path);
+        List<HunterGroundPoint> beyond = firstBeyond(path, from, reach, total);
+        return beyond.isEmpty() ? farthestWithin(path, from, reach, total) : beyond;
+    }
+
+    private List<HunterGroundPoint> firstBeyond(List<HunterGroundPoint> path, HunterGroundPoint from, Reach reach, double total) {
         for (double length = reach.distance(); length <= total; length += SAMPLE_STEP) {
             List<HunterGroundPoint> carrot = HunterCarrotPath.upTo(path, length);
             if (!carrot.isEmpty() && valid(from, carrot.getLast(), reach.open())) return carrot;
@@ -110,10 +115,22 @@ final class HunterTrailCarrot {
         return List.of();
     }
 
+    private List<HunterGroundPoint> farthestWithin(List<HunterGroundPoint> path, HunterGroundPoint from, Reach reach, double total) {
+        for (double length = Math.min(total, reach.distance()); length > 0; length -= SAMPLE_STEP) {
+            List<HunterGroundPoint> carrot = HunterCarrotPath.upTo(path, length);
+            if (!carrot.isEmpty() && valid(from, carrot.getLast(), reach.open())) return carrot;
+        }
+        return List.of();
+    }
+
     private List<HunterGroundPoint> lastOrStraight(HunterGroundPoint from, double heading, Reach reach) {
-        boolean reusable = !lastValid.isEmpty() && valid(from, lastValid.getLast(), reach.open());
+        boolean reusable = !lastValid.isEmpty() && ahead(from, lastValid.getLast(), heading) && valid(from, lastValid.getLast(), reach.open());
         unchecked = !reusable;
         return reusable ? lastValid : HunterCarrotPath.straight(from, heading, reach.distance());
+    }
+
+    private static boolean ahead(HunterGroundPoint from, HunterGroundPoint point, double heading) {
+        return (point.x() - from.x()) * Math.cos(heading) + (point.z() - from.z()) * Math.sin(heading) > 0;
     }
 
     private boolean valid(HunterGroundPoint from, HunterGroundPoint carrot, Predicate<HunterGroundPoint> open) {
