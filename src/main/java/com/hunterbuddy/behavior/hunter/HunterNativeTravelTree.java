@@ -27,7 +27,6 @@ import com.hunterbuddy.behavior.nodes.WithLease;
 import com.hunterbuddy.behavior.resource.LeasePolicy;
 import com.hunterbuddy.behavior.resource.Resource;
 import com.hunterbuddy.behavior.trees.FlightEquipmentTree;
-import com.hunterbuddy.behavior.trees.FlightTakeoffTree;
 import com.hunterbuddy.behavior.trees.GroundTravel;
 import java.util.Set;
 import java.util.function.Function;
@@ -100,7 +99,7 @@ public final class HunterNativeTravelTree {
         FlightPlan plan = course.plan;
         return held(new Condition("needs-preparation", sensors -> course.needsPreparation()), fallback(course,
             new Sequence("prepare-native-flight", FlightEquipmentTree.wear(plan, true), FlightEquipmentTree.rockets(plan),
-                FlightTakeoffTree.build(plan), new HunterMarkPrepared(course))));
+                new HunterMarkPrepared(course))));
     }
 
     private static Node flyPreparedPath(HunterNativeCourse course, Function<HunterNativeCourse, Node> flyPath) {

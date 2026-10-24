@@ -30,6 +30,7 @@ import net.minecraft.util.math.BlockPos;
 public final class HunterRoute {
     public static final Key<String> FAILURE = new Key<>("hunter-route-failure", String.class, Scope.OWNER, false);
     private static final long WAITING_TICKS = 40;
+    private static final long INVENTORY_FULL_LOG_TICKS = 60 * 20L;
     private static final long TRAIL_PROGRESS_TICKS = 60 * 20L;
     private static final int NEAREST_TRAIL_REACH = 64;
     private static final long NOT_BLOCKED = -1;
@@ -69,6 +70,7 @@ public final class HunterRoute {
     private HunterCrossing approachCrossing;
     private BlockPos approachPoint;
     long clockTick;
+    private long inventoryFullLoggedAt = Long.MIN_VALUE / 2;
     private long blockedAheadSince = NOT_BLOCKED;
     final List<HunterNode> skips = new ArrayList<>();
     final List<HunterCrossing> crossings = new ArrayList<>();
@@ -306,6 +308,12 @@ public final class HunterRoute {
             && world.countMatching(GliderSwap::isChestPiece) == 0;
     }
     boolean noFreeInventorySlot() { return new InventoryLayout(world).freeSlot() < 0; }
+
+    void noteInventoryFull() {
+        if (clockTick - inventoryFullLoggedAt < INVENTORY_FULL_LOG_TICKS || !noFreeInventorySlot()) return;
+        inventoryFullLoggedAt = clockTick;
+        runtime.log("INVENTORY_FULL");
+    }
     boolean flightResourcesExhausted() { return flightReserveReached() || noChestplate(); }
     boolean publicLegRefused() { return legRefused; }
     boolean trailMemoryMissing() { return runtime.regions().grid() == null && following(); }

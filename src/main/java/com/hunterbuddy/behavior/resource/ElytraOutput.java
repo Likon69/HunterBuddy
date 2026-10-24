@@ -18,12 +18,13 @@ public final class ElytraOutput {
     private int starting;
     private Saved saved;
     private boolean rockets;
+    private ElytraTakeoff takeoff = ElytraTakeoff.OURS;
     private Settings.Setting<Boolean> holdSetting;
     private Settings.Setting<Boolean> standingSetting;
 
     public ElytraOutput(BaritoneBridge bridge, WorldReader world) { this.bridge = bridge; this.world = world; }
 
-    public String apply(Lease lease, BlockPos destination, boolean rockets) {
+    public String apply(Lease lease, BlockPos destination, boolean rockets, ElytraTakeoff takeoff) {
         if (this.lease == lease && mode == Mode.ACTIVE) {
             if (!this.destination.equals(destination)) launch(destination);
             return null;
@@ -37,6 +38,7 @@ public final class ElytraOutput {
         boolean adopt = flying && redirected();
         this.lease = lease;
         this.rockets = rockets;
+        this.takeoff = takeoff;
         saveSettings();
         mode = Mode.ACTIVE;
         if (adopt) this.destination = destination.toImmutable();
@@ -66,11 +68,11 @@ public final class ElytraOutput {
     private void saveSettings() {
         var settings = bridge.settings();
         holdSetting = booleanSetting("elytraholdfireworks");
-        standingSetting = booleanSetting("elytrastandingtakeoff");
+        standingSetting = takeoff == ElytraTakeoff.OURS ? booleanSetting("elytrastandingtakeoff") : null;
         saved = new Saved(holdSetting == null ? false : holdSetting.value, settings.elytraAutoJump.value,
             standingSetting == null ? false : standingSetting.value, settings.elytraAutoSwap.value, settings.allowInventory.value);
         if (holdSetting != null) holdSetting.value = !rockets;
-        settings.elytraAutoJump.value = false;
+        if (takeoff == ElytraTakeoff.OURS) settings.elytraAutoJump.value = false;
         if (standingSetting != null) standingSetting.value = false;
         settings.elytraAutoSwap.value = false;
         settings.allowInventory.value = false;

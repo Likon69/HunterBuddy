@@ -18,6 +18,7 @@ final class HunterFlightCarrot {
     private BlockPos approachPoint;
     private BlockPos desired;
     private long trailLoggedAt = -TRAIL_LOG_TICKS;
+    private long raisedLoggedAt = -TRAIL_LOG_TICKS;
 
     HunterFlightCarrot(HunterRoute route) {
         this(route, new HunterTrailCarrot(new HunterRouteTerrain(route), () -> route.settings.decimal("native-min-carrot")));
@@ -34,7 +35,7 @@ final class HunterFlightCarrot {
     void observe(Sensors sensors, FlightPlan plan) {
         long started = System.nanoTime();
         try {
-            desired = chosenCarrot(sensors, plan);
+            desired = outOfBlocks(chosenCarrot(sensors, plan));
         } catch (OperationFailure ex) {
             throw ex;
         } catch (RuntimeException ex) {
@@ -84,6 +85,22 @@ final class HunterFlightCarrot {
         approachPoint = point;
         approach.aim(sensors);
         return approach.destination();
+    }
+
+    private BlockPos outOfBlocks(BlockPos carrot) {
+        if (!route.world.loaded(carrot) || open(carrot)) return carrot;
+        BlockPos raised = carrot;
+        while (raised.getY() < HIGHEST_GOAL_Y && !(open(raised) && open(raised.up()))) raised = raised.up();
+        logRaised(carrot, raised);
+        return raised;
+    }
+
+    private boolean open(BlockPos pos) { return route.world.state(pos).isAir(); }
+
+    private void logRaised(BlockPos from, BlockPos to) {
+        if (route.clockTick - raisedLoggedAt < TRAIL_LOG_TICKS) return;
+        raisedLoggedAt = route.clockTick;
+        route.runtime.log("GOAL_RAISED from=" + from.toShortString() + " to=" + to.toShortString());
     }
 
     private BlockPos routePoint(FlightPlan plan) { return route.target != null ? route.target : plan.destination; }

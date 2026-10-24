@@ -64,12 +64,7 @@ public final class HunterTrailFlightTree {
 
     static Node failureReaction(HunterRoute route, Node lastResort) {
         return new Sequence("flight-failed", new HunterNoteFlightFailure(route),
-            new Selector("flight-failure-reaction", inventoryFull(route), resourcesExhausted(route), lastResort));
-    }
-
-    private static Node inventoryFull(HunterRoute route) {
-        return new Sequence("flight-inventory-full", new Condition("no-free-inventory-slot", sensors -> route.noFreeInventorySlot()),
-            new HunterMarkResourcesExhausted(route, () -> "no free inventory slot"));
+            new Selector("flight-failure-reaction", resourcesExhausted(route), lastResort));
     }
 
     private static Node resourcesExhausted(HunterRoute route) {

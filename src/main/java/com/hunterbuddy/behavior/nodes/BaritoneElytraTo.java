@@ -8,6 +8,7 @@ import com.hunterbuddy.behavior.core.Running;
 import com.hunterbuddy.behavior.core.Success;
 import com.hunterbuddy.behavior.core.TickContext;
 import com.hunterbuddy.behavior.mc.BaritoneBridge;
+import com.hunterbuddy.behavior.resource.ElytraTakeoff;
 import com.hunterbuddy.behavior.resource.Outputs;
 import net.minecraft.util.math.BlockPos;
 
@@ -36,7 +37,7 @@ public final class BaritoneElytraTo extends RocketAction {
             if (away <= ARRIVAL_RANGE) return Success.INSTANCE;
             return fail(FailureCode.UNREACHABLE, "elytra landed " + Math.round(away) + " blocks from the destination " + pos.toShortString() + ", limit " + Math.round(ARRIVAL_RANGE));
         }
-        String refusal = outputs.elytra(ctx.owner(), pos, true);
+        String refusal = outputs.elytra(ctx.owner(), pos, true, ElytraTakeoff.BARITONE);
         if (refusal != null) return fail(FailureCode.REFUSED, refusal);
         if (ctx.sensors().gliding() && outputs.ownElytra()) flew = true;
         if (++waiting > 20 && !outputs.ownElytra()) return fail(FailureCode.UNREACHABLE, "elytra process ended before arrival");

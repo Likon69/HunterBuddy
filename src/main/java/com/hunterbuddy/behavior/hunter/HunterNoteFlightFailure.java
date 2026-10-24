@@ -20,6 +20,7 @@ public final class HunterNoteFlightFailure extends Action {
         try {
             route.flightFailure = route.failure(ctx);
             route.noteFailure(ctx, "FLIGHT");
+            route.noteInventoryFull();
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
