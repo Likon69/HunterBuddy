@@ -34,13 +34,13 @@ final class HunterLavaEscapeTree {
     private static Node shoreExit(HunterRoute route) {
         Key<BlockPos> stand = new Key<>("hunter-lava-shore", BlockPos.class, Scope.OWNER, false);
         return new Sequence("exit-by-shore", new Timeout(FIND_TICKS, new HunterFindLavaShore(route, stand)),
-            new HunterNoteLavaExit(route, HunterLavaExit.SHORE), new Timeout(WALK_TICKS, new HunterWalkToShore(route, stand)));
+            new HunterNoteLavaExit(route, HunterLavaExit.SHORE), new Timeout(WALK_TICKS, aimedMove(new HunterWalkToShore(route, stand))));
     }
 
     private static Node surfaceExit(HunterRoute route) {
         Key<BlockPos> block = new Key<>("hunter-lava-surface-block", BlockPos.class, Scope.OWNER, false);
         return new Sequence("exit-by-surface", new HunterNoteLavaExit(route, HunterLavaExit.SURFACE),
-            new Timeout(SWIM_TICKS, new HunterSwimToLavaSurface(route)), HunterBoxTree.obsidianReady(route),
+            new Timeout(SWIM_TICKS, new WithLease(Set.of(Resource.MOVEMENT), LeasePolicy.WAIT, new HunterSwimToLavaSurface(route))), HunterBoxTree.obsidianReady(route),
             placeAndClimb(route, block, "first-surface-block"),
             new Selector("two-air-cells-or-second-surface-block", new Condition("two-air-cells-at-feet",
                 sensors -> HunterLavaTerrain.twoAirCellsAtFeet(route.world, sensors)), placeAndClimb(route, block, "second-surface-block")),
@@ -51,6 +51,10 @@ final class HunterLavaEscapeTree {
         return new Sequence(name, new HunterChooseSurfaceBlock(route, block),
             new Retry(PLACE_ATTEMPTS, 0, new Timeout(PLACE_TICKS, new WithLease(Set.of(Resource.SLOT, Resource.LOOK, Resource.INTERACT), LeasePolicy.WAIT,
                 PlaceBlock.boxAgainstAir(block, stack -> stack.isOf(Items.OBSIDIAN), route.world, route.outputs)))),
-            new Timeout(WALK_TICKS, new HunterClimbOntoBlock(route, block)));
+            new Timeout(WALK_TICKS, aimedMove(new HunterClimbOntoBlock(route, block))));
+    }
+
+    private static Node aimedMove(Node move) {
+        return new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK), LeasePolicy.WAIT, move);
     }
 }
