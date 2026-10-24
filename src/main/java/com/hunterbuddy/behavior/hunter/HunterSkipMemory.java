@@ -185,11 +185,29 @@ public final class HunterSkipMemory {
         if (end != null) return end;
         Long2ByteOpenHashMap cells = new Long2ByteOpenHashMap();
         return route.skips.stream().filter(node -> node.dimension == route.dimension() && node.skip == null && !node.late && crossable(node) && knownPath(node, cells))
-            .min(Comparator.comparingInt(HunterSkipMemory::crossingClass)
-                .thenComparingInt(route::approachFailures)
-                .thenComparing(Comparator.comparingDouble((HunterNode node) -> node.crossingRatio).reversed())
-                .thenComparingDouble(node -> travelDistance(node, cells))
-                .thenComparing(node -> node.id)).orElse(null);
+            .min(preference(cells)).orElse(null);
+    }
+
+    HunterNode nowBest() {
+        synchronizeStatuses();
+        if (route.crossingRefused) return null;
+        refreshValuesWhenStale();
+        Long2ByteOpenHashMap cells = new Long2ByteOpenHashMap();
+        return route.skips.stream().filter(this::dueNow).filter(node -> knownPath(node, cells)).min(preference(cells)).orElse(null);
+    }
+
+    private boolean dueNow(HunterNode node) {
+        boolean decided = node.square == HunterNode.Square.SEEN_PORTAL || HunterCrossingValue.CROSS.equals(node.decision);
+        return node.dimension == route.dimension() && node.skip == null && !node.late && node.kind != HunterNode.Kind.END && decided
+            && route.distance(HunterCell.key(node.chunkX, node.chunkZ)) <= route.settings.integer("crossing-now-chunks");
+    }
+
+    private Comparator<HunterNode> preference(Long2ByteMap cells) {
+        return Comparator.comparingInt(HunterSkipMemory::crossingClass)
+            .thenComparingInt(route::approachFailures)
+            .thenComparing(Comparator.comparingDouble((HunterNode node) -> node.crossingRatio).reversed())
+            .thenComparingDouble(node -> travelDistance(node, cells))
+            .thenComparing(node -> node.id);
     }
 
     private static boolean crossable(HunterNode node) {

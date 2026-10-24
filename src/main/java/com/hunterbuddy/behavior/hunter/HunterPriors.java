@@ -22,7 +22,7 @@ public final class HunterPriors {
         priors.put(slug(HunterSignal.Kind.MOB_GEAR.name()), 0.30);
         priors.put(slug(HunterSignal.Kind.PERSISTENT_MOB.name()), 0.30);
         priors.put(slug(HunterSignal.Kind.ENDERMAN_BLOCK.name()), 0.30);
-        priors.put(slug(HunterSignal.Kind.ENDERMAN_CARRY.name()), 0.15);
+        priors.put(slug(HunterSignal.Kind.ENDERMAN_CARRY.name()), 0.05);
         priors.put(slug(HunterSignal.Kind.MOB_OUT_OF_PLACE.name()), 0.30);
         priors.put(slug(HunterSignal.Kind.XP.name()), 0.10);
         priors.put(slug(HunterSignal.Kind.MOB_MASS.name()), 0.08);

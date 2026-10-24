@@ -14,6 +14,7 @@ final class HunterBranchLedger {
     static final String JUNCTION = "JUNCTION";
     static final String HIGHWAY = "HIGHWAY";
     static final String UNREACHABLE = "UNREACHABLE";
+    static final String CROSSING_NOW = "CROSSING_NOW";
     private final Map<String, Parked> parked = new HashMap<>();
     private final Map<String, String> ends = new HashMap<>();
 
@@ -61,6 +62,12 @@ final class HunterBranchLedger {
     Map<String, String> ends() { return Map.copyOf(ends); }
 
     Set<String> parkedIds() { return Set.copyOf(parked.keySet()); }
+
+    Set<String> parkedFor(HunterDimension dimension, String reason) {
+        Set<String> ids = new HashSet<>();
+        parked.forEach((id, known) -> { if (known.dimension() == dimension && known.reason().equals(reason)) ids.add(id); });
+        return ids;
+    }
 
     Set<String> endedIds(HunterDimension dimension) {
         String prefix = dimension + "|";

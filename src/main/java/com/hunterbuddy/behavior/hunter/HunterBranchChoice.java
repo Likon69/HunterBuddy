@@ -60,7 +60,19 @@ final class HunterBranchChoice {
         next = null;
     }
 
-    HunterFrontier best() { return resuming ? bestResumable() : bestFresh(); }
+    HunterFrontier best() {
+        HunterFrontier waiting = branchParkedForCrossing();
+        if (waiting != null) return waiting;
+        return resuming ? bestResumable() : bestFresh();
+    }
+
+    private HunterFrontier branchParkedForCrossing() {
+        HunterGrid grid = route.runtime.regions().grid();
+        if (grid == null || route.skip != null) return null;
+        Set<String> waiting = route.ledger.parkedFor(route.dimension(), HunterBranchLedger.CROSSING_NOW);
+        return grid.frontier.values().stream().filter(branch -> waiting.contains(branch.id()) && !route.ledger.ended(route.dimension(), branch.id()))
+            .filter(branch -> knownFrontierPath(grid, branch)).min(Comparator.comparing(HunterFrontier::id)).orElse(null);
+    }
 
     int selectNext() {
         int count = attempts.merge(next.id(), 1, Integer::sum);
@@ -80,9 +92,11 @@ final class HunterBranchChoice {
         return true;
     }
 
-    void park(String id, String reason, Long branchTarget) {
+    void park(String id, String reason, Long branchTarget) { park(id, reason, branchTarget, ""); }
+
+    void park(String id, String reason, Long branchTarget, String detail) {
         route.ledger.park(route.dimension(), id, reason, route.clockTick(), branchTarget, branchTarget == null ? 0 : countTrail(branchTarget));
-        route.runtime.log("BRANCH_PARKED id=" + id + " dim=" + route.dimension() + " reason=" + reason + " resumes=" + route.ledger.resumes(id));
+        route.runtime.log("BRANCH_PARKED id=" + id + " dim=" + route.dimension() + " reason=" + reason + " resumes=" + route.ledger.resumes(id) + detail);
     }
 
     boolean frontierReady() {

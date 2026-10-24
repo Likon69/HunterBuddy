@@ -131,8 +131,12 @@ public final class HunterRoute {
         paletteChunksEnabled = player.paletteChunksEnabled();
         regear = new HunterRegear(this);
         userPortals = new HunterUserPortals(settings, runtime::log, () -> runtime.world().arrival(), startOf(player));
+        runtime.world().ignoreArrivalsWhile(this::botCrossing);
         switchDimension(HunterDimension.from(player.dimensionKey()));
     }
+
+    private boolean botCrossing() { return skip != null || passage.armed(); }
+
 
     private static HunterUserPortals.Start startOf(HunterPlayerView player) {
         return player.present() ? new HunterUserPortals.Start(HunterDimension.from(player.dimensionKey()), player.x(), player.z()) : null;
@@ -677,15 +681,17 @@ public final class HunterRoute {
         branchIds().forEach(id -> choice.settle(id, kind));
     }
 
-    void postpone(String reason) {
+    void postpone(String reason) { postpone(reason, ""); }
+
+    private void postpone(String reason, String detail) {
         HunterGrid grid = runtime.regions().grid();
         if (segment == null && lastKnown != null && grid != null) {
             HunterFrontier requeued = requeuedBand();
             grid.putFrontier(requeued);
-            choice.park(requeued.id(), reason, requeued.target());
+            choice.park(requeued.id(), reason, requeued.target(), detail);
             return;
         }
-        for (String id : branchIds()) choice.park(id, reason, lastKnown);
+        for (String id : branchIds()) choice.park(id, reason, lastKnown, detail);
     }
 
     private List<String> branchIds() {
@@ -730,6 +736,18 @@ public final class HunterRoute {
     double onwardHeading() { return frontierChosen() ? frontier.heading() : heading; }
 
     boolean crossingApproachActive() { return approachKey != null; }
+
+    boolean crossingDueNow() {
+        return following() && !crossingRefused && skip == null && approachKey == null && openCrossing() == null
+            && !skipMemory.crossingPostponed() && skipMemory.nowBest() != null;
+    }
+
+    boolean crossingNotSelected() { return skip == null; }
+
+    void parkForCrossing(HunterNode node) {
+        postpone(HunterBranchLedger.CROSSING_NOW, " node=" + node.id);
+        clearBranch();
+    }
 
     void noteCarrotTime(long nanos) {
         HunterGrid grid = runtime.regions().grid();

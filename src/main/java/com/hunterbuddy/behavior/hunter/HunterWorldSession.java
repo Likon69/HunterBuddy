@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter;
 
+import java.util.function.BooleanSupplier;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.util.WorldSavePath;
 
@@ -10,8 +11,7 @@ public final class HunterWorldSession {
     private int worldId;
     private int connectionId;
     private int session;
-    private HunterDimension lastDimension;
-    private Landing arrival;
+    private final HunterArrivals arrivals = new HunterArrivals();
 
     public HunterWorldSession(MinecraftClient client) { this.client = client; }
 
@@ -49,12 +49,12 @@ public final class HunterWorldSession {
     }
 
     private void noteArrival(Binding binding) {
-        boolean crossed = lastDimension != null && lastDimension != binding.dimension() && !binding.connectionChanged();
-        arrival = crossed && client.player != null ? new Landing(binding.dimension(), client.player.getX(), client.player.getZ()) : null;
-        lastDimension = binding.dimension();
+        if (client.player != null) arrivals.note(binding.dimension(), binding.connectionChanged(), client.player.getX(), client.player.getZ());
     }
 
-    public Landing arrival() { return arrival; }
+    public void ignoreArrivalsWhile(BooleanSupplier crossing) { arrivals.ignoreWhile(crossing); }
+
+    public Landing arrival() { return arrivals.arrival(); }
     public String server() { return server; }
     public HunterDimension dimension() { return dimension; }
     public int session() { return session; }

@@ -44,6 +44,7 @@ final class HunterUserPortals {
         return portals.stream().filter(portal -> portal.source() == HunterPortal.Source.OWN && !isUser(dimension, portal)).toList();
     }
 
+
     List<String> snapshot() { return List.copyOf(marked); }
 
     void restore(List<String> saved) {

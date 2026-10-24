@@ -10,8 +10,9 @@ import java.util.Set;
 
 public final class HunterMotifRules {
     private static final Set<HunterSignal.Kind> STRONG = EnumSet.of(HunterSignal.Kind.MOB_GEAR, HunterSignal.Kind.PERSISTENT_MOB,
-        HunterSignal.Kind.ENDERMAN_BLOCK, HunterSignal.Kind.ENDERMAN_CARRY, HunterSignal.Kind.MOB_OUT_OF_PLACE);
-    private static final Set<HunterSignal.Kind> CONCENTRATED = EnumSet.of(HunterSignal.Kind.LAVA_FLOW, HunterSignal.Kind.MOB_MASS);
+        HunterSignal.Kind.ENDERMAN_BLOCK, HunterSignal.Kind.MOB_OUT_OF_PLACE);
+    private static final Set<HunterSignal.Kind> CONCENTRATED = EnumSet.of(HunterSignal.Kind.LAVA_FLOW, HunterSignal.Kind.MOB_MASS,
+        HunterSignal.Kind.ENDERMAN_CARRY);
     private static final Set<HunterSignal.Kind> PLAIN = EnumSet.of(HunterSignal.Kind.XP, HunterSignal.Kind.MOB_EQUIPPED);
     private static final double BLOCKS_PER_CHUNK = 16;
     private static final double CHUNK_CENTER = 8;
@@ -77,7 +78,14 @@ public final class HunterMotifRules {
     }
 
     private double required(HunterSignal.Kind kind, double median, int chunks) {
-        double floor = settings.integer(kind == HunterSignal.Kind.MOB_MASS ? "motif-mob-mass-min-total" : "motif-lava-flow-min-total");
-        return Math.max(floor, settings.decimal("motif-concentration-factor") * median * chunks);
+        return Math.max(settings.integer(floorSetting(kind)), settings.decimal("motif-concentration-factor") * median * chunks);
+    }
+
+    private static String floorSetting(HunterSignal.Kind kind) {
+        return switch (kind) {
+            case MOB_MASS -> "motif-mob-mass-min-total";
+            case ENDERMAN_CARRY -> "motif-enderman-carry-min-total";
+            default -> "motif-lava-flow-min-total";
+        };
     }
 }

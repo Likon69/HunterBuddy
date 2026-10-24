@@ -67,6 +67,7 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
 
     @Override
     public void onStop(StopReport report) {
+        if (runtime != null) runtime.world().ignoreArrivalsWhile(() -> false);
         outputs.mining().breakRule(null);
         outputs.mining().protectFromBaritone(List.of());
         if (route != null && route.stateRestored) {

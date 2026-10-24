@@ -8,6 +8,7 @@ import com.hunterbuddy.behavior.nodes.Condition;
 import com.hunterbuddy.behavior.nodes.Deferred;
 import com.hunterbuddy.behavior.nodes.Guard;
 import com.hunterbuddy.behavior.nodes.ReactiveSelector;
+import com.hunterbuddy.behavior.nodes.Sequence;
 import com.hunterbuddy.behavior.nodes.Timeout;
 import java.util.ArrayList;
 import java.util.List;
@@ -37,6 +38,7 @@ public final class HunterRouteTree {
 
     private static List<Node> relocating(HunterRoute route) {
         return List.of(
+            crossingDueNow(route),
             guard("anchor-return", route::returningToAnchor, fallback("RETURN", new Timeout(transitionTicks(route), new HunterReturnToAnchor(route)), endBranchAfterStage(route, "RETURN"))),
             guard("frontier-chosen", route::frontierChosen, fallback("TRANSIT", new Deferred("frontier-transit", () -> transitToFrontier(route)), new HunterDeferFrontier(route))),
             guard("branch-on-highway", route::branchOnHighway, fallback("ROUTE", new HunterDropHighwayBranch(route), noteRouteFailure(route, "ROUTE"))),
@@ -69,6 +71,15 @@ public final class HunterRouteTree {
             guard("other-dimension-branches-open", route::otherDimensionBranchesOpen, fallback("CROSSING", new HunterQueueOwnPortal(route), noteRouteFailure(route, "CROSSING"))),
             guard("frontiers-exhausted", route::frontiersExhausted, fallback("ROUTE", new HunterBeginGroupSearch(route, HunterSearchRequest.Reason.EXHAUSTED), noteRouteFailure(route, "ROUTE"))),
             guard("no-branch", route::noBranch, fallback("SELECT", new Timeout(route.settings.integer("acquire-seconds") * 20, new HunterChooseFrontier(route)), noteRouteFailure(route, "SELECT"))));
+    }
+
+    private static Node crossingDueNow(HunterRoute route) {
+        return new Guard(new Condition("crossing-due-now", sensors -> route.crossingDueNow()), fallback("CROSSING_NOW", parkThenCross(route),
+            noteRouteFailure(route, "CROSSING_NOW"))).stayWhile(new Condition("crossing-not-yet-selected", sensors -> route.crossingNotSelected()));
+    }
+
+    private static Node parkThenCross(HunterRoute route) {
+        return new Sequence("park-branch-then-cross", new HunterParkBranchForCrossing(route), new HunterChooseNowSkip(route));
     }
 
     private static Node inspectStopPoint(HunterRoute route) {
