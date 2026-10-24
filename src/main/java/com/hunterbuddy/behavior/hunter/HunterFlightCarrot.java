@@ -87,8 +87,13 @@ final class HunterFlightCarrot {
     private BlockPos routePoint(FlightPlan plan) { return route.target != null ? route.target : plan.destination; }
 
     private void logTrailCarrot(double distance, BlockPos carrot) {
-        if (trail.straight() || route.clockTick - trailLoggedAt < TRAIL_LOG_TICKS) return;
+        if (route.clockTick - trailLoggedAt < TRAIL_LOG_TICKS) return;
+        if (trail.unchecked()) logCarrot("CARROT_UNCHECKED", distance, carrot);
+        else if (!trail.straight()) logCarrot("CARROT_ON_TRAIL", distance, carrot);
+    }
+
+    private void logCarrot(String label, double distance, BlockPos carrot) {
         trailLoggedAt = route.clockTick;
-        route.runtime.log("CARROT_ON_TRAIL distance=" + Math.round(distance) + " carrot=" + carrot.toShortString());
+        route.runtime.log(label + " distance=" + Math.round(distance) + " carrot=" + carrot.toShortString());
     }
 }

@@ -19,6 +19,7 @@ final class HunterTrailCarrot {
     private final DoubleSupplier minimum;
     private List<HunterGroundPoint> lastValid = List.of();
     private boolean straight;
+    private boolean unchecked;
 
     HunterTrailCarrot(Terrain terrain, DoubleSupplier minimum) {
         this.terrain = terrain;
@@ -27,18 +28,20 @@ final class HunterTrailCarrot {
 
     boolean straight() { return straight; }
 
+    boolean unchecked() { return unchecked; }
+
     List<HunterGroundPoint> carrot(HunterGroundPoint from, double direction, double distance, HunterGroundPoint goal) {
+        unchecked = false;
         straight = permittedStraight(from, direction, distance);
         if (straight) return remember(HunterCarrotPath.straight(from, direction, distance));
-        List<HunterGroundPoint> path = HunterCarrotPath.upTo(pathFrom(from, goal), distance);
-        if (!path.isEmpty()) return remember(path);
-        return lastValid.isEmpty() ? HunterCarrotPath.straight(from, direction, distance) : lastValid;
+        return toward(from, new Goal(goal, direction), distance);
     }
 
     List<HunterGroundPoint> toward(HunterGroundPoint from, Goal goal, double distance) {
+        unchecked = false;
         List<HunterGroundPoint> arrival = arrival(from, goal.point());
-        if (arrival.isEmpty()) return lastOrStraight(from, goal.heading(), distance);
-        List<HunterGroundPoint> through = joined(arrival, permittedRun(goal.point(), goal.heading(), distance));
+        HunterGroundPoint point = arrival.isEmpty() ? from : goal.point();
+        List<HunterGroundPoint> through = joined(arrival.isEmpty() ? List.of(from) : arrival, permittedRun(point, goal.heading(), distance));
         List<HunterGroundPoint> carrot = reaching(through, from, distance);
         if (carrot.isEmpty()) carrot = reaching(withReturn(through, from, goal.heading(), distance), from, distance);
         return carrot.isEmpty() ? lastOrStraight(from, goal.heading(), distance) : remember(carrot);
@@ -80,6 +83,7 @@ final class HunterTrailCarrot {
 
     private List<HunterGroundPoint> lastOrStraight(HunterGroundPoint from, double heading, double distance) {
         boolean reusable = !lastValid.isEmpty() && valid(from, lastValid.getLast());
+        unchecked = !reusable;
         return reusable ? lastValid : HunterCarrotPath.straight(from, heading, distance);
     }
 
