@@ -43,7 +43,7 @@ public final class HunterSignalLearning {
     private double prior(String crossingClass) {
         return switch (crossingClass) {
             case HunterPriors.SQUARE_LINKED -> settings.decimal("high-probability");
-            case HunterPriors.SQUARE_112, HunterPriors.SQUARE_MODERN, HunterPriors.SQUARE_PASSAGE -> settings.decimal("low-probability");
+            case HunterPriors.SQUARE_112, HunterPriors.SQUARE_MODERN, HunterPriors.SQUARE_PASSAGE -> settings.decimal("unlinked-square-probability");
             default -> settings.decimal("prior-" + HunterPriors.slug(crossingClass));
         };
     }

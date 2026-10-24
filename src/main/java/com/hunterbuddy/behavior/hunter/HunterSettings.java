@@ -168,7 +168,7 @@ public final class HunterSettings {
         decimal(group, "crossing-angle", 30, 5, 90, "M: minimum distinct branch angle in degrees.");
         decimal(group, "width-axis-angle", 1, 0, 10, "M: maximum angle from an axis for historical view distance calibration.");
         decimal(group, "high-probability", 0.8, 0, 1, "M: prior probability of a linked-square portal class.");
-        decimal(group, "low-probability", 0.1, 0, 1, "M: prior probability of an unlinked square portal class.");
+        decimal(group, "unlinked-square-probability", 0.35, 0, 1, "M: prior probability of an unlinked square portal class.");
         decimal(group, "crossing-gain-seconds", 1000, 0, 10000, "M: value of a successful portal crossing, in seconds of trail following.");
         decimal(group, "crossing-cost-seconds", 300, 0, 10000, "M: starting cost of a portal crossing, in seconds, until measured crossings replace it.");
         decimal(group, "crossing-move-seconds-per-block", 0.03, 0, 1, "M: detour cost in seconds per block.");
