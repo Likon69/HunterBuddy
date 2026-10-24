@@ -67,7 +67,7 @@ public final class HunterRouteTree {
             guard("return-crossing-due", route::returnCrossingDue, fallback("RETURN_CROSSING", new HunterChooseReturn(route), noteRouteFailure(route, "RETURN_CROSSING"))),
             guard("crossing-postponed-while-player-near", route::crossingWaitsForPlayerToLeave, fallback("ROUTE", new HunterAwaitPlayerLeft(), noteRouteFailure(route, "ROUTE"))),
             guard("other-dimension-branches-open", route::otherDimensionBranchesOpen, fallback("CROSSING", new HunterQueueOwnPortal(route), noteRouteFailure(route, "CROSSING"))),
-            guard("frontiers-exhausted", route::frontiersExhausted, fallback("ROUTE", new HunterNoteNothingLeft(route), noteRouteFailure(route, "ROUTE"))),
+            guard("frontiers-exhausted", route::frontiersExhausted, fallback("ROUTE", new HunterBeginGroupSearch(route, HunterSearchRequest.Reason.EXHAUSTED), noteRouteFailure(route, "ROUTE"))),
             guard("no-branch", route::noBranch, fallback("SELECT", new Timeout(route.settings.integer("acquire-seconds") * 20, new HunterChooseFrontier(route)), noteRouteFailure(route, "SELECT"))));
     }
 

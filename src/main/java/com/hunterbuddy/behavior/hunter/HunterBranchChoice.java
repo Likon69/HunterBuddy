@@ -229,6 +229,7 @@ final class HunterBranchChoice {
             return;
         }
         settle(branch.id(), HunterBranchLedger.UNREACHABLE);
+        route.search.noteIsland(route.dimension(), branch.id(), branch.target());
         route.runtime.log("BRANCH_UNREACHABLE id=" + branch.id() + " dim=" + route.dimension() + " resumes=" + route.ledger.resumes(branch.id()));
     }
 

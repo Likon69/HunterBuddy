@@ -11,6 +11,8 @@ public enum HunterDimension {
         this.key = key;
     }
 
+    public String key() { return key; }
+
     public HunterDimension opposite() {
         return this == OVERWORLD ? NETHER : OVERWORLD;
     }

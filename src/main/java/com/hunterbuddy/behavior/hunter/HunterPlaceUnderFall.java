@@ -34,7 +34,10 @@ public final class HunterPlaceUnderFall extends Action {
             BlockPos cell = HunterFallCatch.catchCell(HunterDropPhysics.Motion.of(sensors));
             if (!placeable(cell)) return new Running("no catch cell within reach");
             ctx.bb().set(ctx.owner(), block, cell);
-            return route.outputs.placement().placeBoxAgainstAir(ctx, cell, stack -> stack.isOf(Items.OBSIDIAN));
+            route.lava.noteCellChosen(ctx.tick());
+            NodeResult placed = route.outputs.placement().placeBoxAgainstAir(ctx, cell, stack -> stack.isOf(Items.OBSIDIAN));
+            if (placed instanceof Success) route.lava.noteSent(ctx.tick());
+            return placed;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
     }

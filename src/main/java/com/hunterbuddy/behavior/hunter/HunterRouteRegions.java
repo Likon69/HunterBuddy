@@ -13,5 +13,6 @@ public interface HunterRouteRegions {
     boolean regionReady(HunterDimension dim, double x, double z);
     boolean loadAt(int x, int z);
     CompletableFuture<HunterFrontier> savedFrontier(double x, double z, Set<String> excluded);
+    default CompletableFuture<HunterGroupCandidates> groupCandidates(HunterGroupQuery query) { return CompletableFuture.completedFuture(HunterGroupCandidates.EMPTY); }
     void complete(HunterSegment segment);
 }

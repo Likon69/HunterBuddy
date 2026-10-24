@@ -59,6 +59,7 @@ public final class HunterRoute {
     final HunterBranchChoice choice = new HunterBranchChoice(this);
     final HunterOwnPortals ownPortals = new HunterOwnPortals(this);
     final HunterLavaHazard lava = new HunterLavaHazard(this);
+    final HunterSearchSlots search;
     private final HunterPassageZones passageZones = new HunterPassageZones();
     HunterFrontier branchFrontier;
     private long offTrailLoggedAt = Long.MIN_VALUE;
@@ -112,6 +113,7 @@ public final class HunterRoute {
 
     public HunterRoute(HunterRouteRuntime runtime, HunterSettings settings, WorldReader world, BaritoneBridge baritone, Outputs outputs, HunterPassage passage, HunterPlayerView player, HunterNavigation navigation) {
         this.runtime = runtime;
+        search = new HunterSearchSlots(runtime::log);
         this.settings = settings;
         this.world = world;
         this.baritone = baritone;
@@ -133,6 +135,7 @@ public final class HunterRoute {
 
     HunterDimension dimension() { return dimension; }
     long clockTick() { return clockTick; }
+    boolean trailAllowed(HunterGrid grid, int x, int z) { return search.active() || navigation.allowed(grid, dimension, x, z); }
     boolean paletteChunksDisabled() { return !paletteChunksEnabled; }
     boolean netherRoofUnsupported() { return !stateRestored && nativeMode() && !baritone.elytraAvailable(); }
     boolean glidingWithoutChestplate() { return !stateRestored && world.client().player.isGliding() && noChestplate(); }
@@ -260,6 +263,21 @@ public final class HunterRoute {
     boolean pilotStatePending() { return !stateRestored; }
     boolean trailNotRestored() { return !acquired; }
     boolean trailAcquired() { return acquired; }
+    void beginArrivalAcquisition(double direction) {
+        clearBranch();
+        acquired = false;
+        nothingToAcquire = false;
+        acquireFailure = null;
+        startingHeading = direction;
+        arrival = true;
+        frontierExhausted = false;
+    }
+    void reopenIsland(HunterSearchTarget island) {
+        if (ledger.reopen(dimension, island.id())) runtime.log("BRANCH_REOPENED id=" + island.id() + " dim=" + dimension + " was=" + HunterBranchLedger.UNREACHABLE);
+        search.forgetIsland(dimension, island.id());
+        choice.forgetUnknownFrontiers();
+        frontierExhausted = false;
+    }
     boolean noTrailYet() { return true; }
     double acquisitionHeading() { return startingHeading == null ? heading : startingHeading; }
     void markAcquired() { acquired = true; startingHeading = null; arrival = false; }
@@ -350,7 +368,7 @@ public final class HunterRoute {
     HunterPilotState pilotState() {
         Map<HunterDimension, HunterBranchState> snapshot = new EnumMap<>(branches);
         if (dimension != null) snapshot.put(dimension, branchState());
-        return new HunterPilotState(1, choice.attempts(), ledger.deferrals(clockTick), snapshot, runtime.found().reported(), skips.stream().map(HunterSkip::at).toList(), crossings, false, endCandidate, ledger.ends(), learningState());
+        return new HunterPilotState(1, choice.attempts(), ledger.deferrals(clockTick), snapshot, runtime.found().reported(), skips.stream().map(HunterSkip::at).toList(), crossings, false, endCandidate, ledger.ends(), learningState(), search.state());
     }
 
     private HunterLearningState learningState() {
@@ -375,6 +393,7 @@ public final class HunterRoute {
         crossings.clear();
         crossings.addAll(state.crossings());
         endCandidate = state.endCandidate();
+        search.restore(state.search());
         arrival = false;
         clearBranch();
         acquired = false;
@@ -526,7 +545,7 @@ public final class HunterRoute {
 
     void aim(BlockPos destination, TickContext ctx) {
         HunterGrid grid = runtime.regions().grid();
-        if (!navigation.allowed(grid, dimension, destination.getX() >> 4, destination.getZ() >> 4)) {
+        if (!trailAllowed(grid, destination.getX() >> 4, destination.getZ() >> 4)) {
             refuseOffTrail(grid, destination);
             return;
         }
@@ -725,7 +744,7 @@ public final class HunterRoute {
         for (double step = SAMPLE_STEP; step <= ahead; step += SAMPLE_STEP) {
             int cx = (int) Math.floor((x + Math.cos(direction) * step) / 16);
             int cz = (int) Math.floor((z + Math.sin(direction) * step) / 16);
-            if (!navigation.allowed(grid, dimension, cx, cz)) return reach;
+            if (!trailAllowed(grid, cx, cz)) return reach;
             navigation.noteZoneUse(grid, dimension, cx, cz);
             reach = step;
         }

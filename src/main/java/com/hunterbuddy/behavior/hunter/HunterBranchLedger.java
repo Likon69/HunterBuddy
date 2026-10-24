@@ -23,6 +23,9 @@ final class HunterBranchLedger {
     int resumes(String id) { Parked known = parked.get(id); return known == null ? 0 : known.resumes(); }
     String reason(String id) { Parked known = parked.get(id); return known == null ? "" : known.reason(); }
     boolean ended(HunterDimension dimension, String id) { return ends.containsKey(key(dimension, id)); }
+    boolean endedAs(HunterDimension dimension, String id, String kind) { return kind.equals(ends.get(key(dimension, id))); }
+
+    boolean reopen(HunterDimension dimension, String id) { return ends.remove(key(dimension, id)) != null; }
 
     void park(HunterDimension dimension, String id, String reason, long tick, Long target, int cells) {
         Parked known = parked.get(id);

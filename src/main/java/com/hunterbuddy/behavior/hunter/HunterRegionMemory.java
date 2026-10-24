@@ -80,6 +80,9 @@ public final class HunterRegionMemory implements AutoCloseable, HunterRouteRegio
         return store.frontier(world.server(), world.dimension(), x, z, Set.copyOf(excluded));
     }
 
+    @Override
+    public CompletableFuture<HunterGroupCandidates> groupCandidates(HunterGroupQuery query) { return store.groupCandidates(world.server(), query); }
+
     public void complete(HunterSegment segment) {
         store.complete(world.server(), world.dimension(), segment).exceptionally(ex -> {
             log.accept("HunterBot BRANCH_SAVE_FAILED reason=" + ex.getMessage());

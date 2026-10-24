@@ -196,6 +196,20 @@ public final class HunterSettings {
         integer(group, "end-weight", 3, 0, 100, "M: weight for a confirmed remote endpoint.");
         integer(group, "geometry-weight", 1, 0, 100, "M: weight for a geometric junction.");
         integer(group, "portal-weight", 4, 0, 100, "M: weight for an observed active portal.");
+        decimal(group, "group-heading-degrees", 20, 1, 90, "M: largest heading difference in degrees between two trails of a parallel group.");
+        decimal(group, "group-distance-blocks", 1500, 100, 100000, "M: largest distance in blocks between two parallel trails, and between a convergence point and each trail of its group.");
+        integer(group, "group-min-segments", 2, 2, 64, "M: unfollowed segments required to form a group.");
+        integer(group, "group-segment-cap", 400, 10, 4000, "M: nearest unfollowed segments compared pairwise when looking for groups.");
+        integer(group, "group-separation-chunks", 4, 1, 32, "M: chunks two segments must stay apart to count as distinct trails of a group.");
+        integer(group, "group-xaero-chunks", 256, 16, 2048, "M: chunk radius around the bot of the XaeroPlus window read for groups.");
+        integer(group, "xaero-busy-millis", 200, 0, 5000, "M: milliseconds the read-only XaeroPlus database read waits for a lock before giving up.");
+        integer(group, "group-plan-seconds", 60, 5, 600, "M: timeout for reading saved segments and the XaeroPlus window and choosing a group.");
+        integer(group, "group-flight-seconds", 1800, 60, 7200, "M: timeout of the flight toward a chosen island or group.");
+        integer(group, "survey-max-blocks", 30000, 1000, 1000000, "M: length in blocks of one straight survey flight.");
+        integer(group, "survey-probe-blocks", 256, 16, 4096, "M: distance in blocks at which candidate survey headings are compared for their clearance from the highways.");
+        decimal(group, "survey-turn-degrees", 45, 0, 180, "M: heading change in degrees between two survey rounds.");
+        integer(group, "survey-scan-ticks", 20, 1, 1200, "M: ticks between two looks for groups and trails during a survey flight.");
+        integer(group, "survey-seconds", 1800, 60, 7200, "M: timeout of one survey flight.");
     }
 
     private void integer(SettingGroup group, String name, int value, int min, int max, String description) {

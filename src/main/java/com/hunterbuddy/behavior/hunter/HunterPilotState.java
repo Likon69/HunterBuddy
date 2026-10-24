@@ -6,7 +6,7 @@ import java.util.Map;
 public record HunterPilotState(int version, Map<String, Integer> attempts, Map<String, HunterDeferral> deferrals,
                                Map<HunterDimension, HunterBranchState> branches, List<HunterFoundSite> reportedSites,
                                List<HunterSkip> skips, List<HunterCrossing> crossings, boolean regearReset, String endCandidate,
-                               Map<String, String> ends, HunterLearningState learning) {
+                               Map<String, String> ends, HunterLearningState learning, HunterSearchState search) {
     public HunterPilotState {
         if (version != 1) throw new IllegalArgumentException("Unsupported hunter pilot state version " + version + "; expected 1");
         attempts = Map.copyOf(attempts);
@@ -18,8 +18,9 @@ public record HunterPilotState(int version, Map<String, Integer> attempts, Map<S
         crossings = crossings == null ? List.of() : List.copyOf(crossings);
         endCandidate = endCandidate == null ? "" : endCandidate;
         learning = learning == null ? new HunterLearningState() : learning;
+        search = search == null ? HunterSearchState.NONE : search;
         if (attempts.values().stream().anyMatch(value -> value < 0)) throw new IllegalArgumentException("Invalid hunter frontier attempts");
     }
 
-    public HunterPilotState() { this(1, Map.of(), Map.of(), Map.of(), List.of(), List.of(), List.of(), false, "", Map.of(), new HunterLearningState()); }
+    public HunterPilotState() { this(1, Map.of(), Map.of(), Map.of(), List.of(), List.of(), List.of(), false, "", Map.of(), new HunterLearningState(), HunterSearchState.NONE); }
 }

@@ -1,11 +1,17 @@
 package com.hunterbuddy.behavior.hunter;
 
 import com.hunterbuddy.behavior.core.Node;
+import com.hunterbuddy.behavior.mc.FlightPlan;
 import com.hunterbuddy.behavior.nodes.Condition;
 import com.hunterbuddy.behavior.nodes.Guard;
 import com.hunterbuddy.behavior.nodes.RecordFailure;
 import com.hunterbuddy.behavior.nodes.Selector;
 import com.hunterbuddy.behavior.nodes.Sequence;
+import com.hunterbuddy.behavior.nodes.SteadyFlight;
+import com.hunterbuddy.behavior.nodes.WithLease;
+import com.hunterbuddy.behavior.resource.LeasePolicy;
+import com.hunterbuddy.behavior.resource.Resource;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 
 final class HunterTreeKit {
@@ -29,6 +35,12 @@ final class HunterTreeKit {
 
     static Node checkFallback(String stage, Node branch, Node leaf) {
         return new Selector("fallback(" + stage + ")", new RecordFailure(HunterCheckContext.CHECK_FAILURE, branch), leaf);
+    }
+
+    static Node steadyFlight(HunterRoute route, Node waiting) {
+        FlightPlan hold = new FlightPlan(route.world::feet, route.world::feet, false, route.world, route.baritone, route.outputs);
+        hold.equipmentJournal = route.journal;
+        return new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK), LeasePolicy.WAIT, new SteadyFlight(hold, waiting));
     }
 
     static Node recoverThen(String name, Node recovery, Node next) {

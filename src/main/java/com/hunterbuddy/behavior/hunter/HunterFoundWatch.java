@@ -98,7 +98,7 @@ public final class HunterFoundWatch {
     }
 
     private HunterPilotState snapshot() {
-        return new HunterPilotState(restored.version(), restored.attempts(), restored.deferrals(), restored.branches(), reported(), restored.skips(), restored.crossings(), restored.regearReset(), restored.endCandidate(), restored.ends(), restored.learning());
+        return new HunterPilotState(restored.version(), restored.attempts(), restored.deferrals(), restored.branches(), reported(), restored.skips(), restored.crossings(), restored.regearReset(), restored.endCandidate(), restored.ends(), restored.learning(), restored.search());
     }
 
     private void saveShadow(long tick) {

@@ -8,8 +8,11 @@ import net.minecraft.util.math.BlockPos;
 
 final class HunterLavaHazard {
     static final String ESCAPE_FAILED_REASON = "lava escape failed";
+    private static final long NONE = -1;
     private final HunterRoute route;
     private int lavaSurfaceY;
+    private long cellChosenAt = NONE;
+    private long sendDelay = NONE;
     private int failedRounds;
     private long lowFlightQuietUntil;
     private BlockPos escapeStart;
@@ -48,10 +51,16 @@ final class HunterLavaHazard {
     void noteFall(Sensors sensors) {
         OptionalDouble gap = HunterGroundBelow.lavaGap(route.world, sensors);
         if (gap.isPresent()) lavaSurfaceY = (int) Math.round(sensors.y() - gap.getAsDouble());
+        cellChosenAt = NONE;
+        sendDelay = NONE;
     }
 
+    void noteCellChosen(long tick) { if (cellChosenAt == NONE) cellChosenAt = tick; }
+
+    void noteSent(long tick) { if (cellChosenAt != NONE) sendDelay = tick - cellChosenAt; }
+
     void noteCaught(HunterCatchMethod method, Sensors sensors) {
-        route.runtime.log(String.format(Locale.ROOT, "LAVA_FALL_CAUGHT method=%s y=%d lavaY=%d", method, sensors.feetY(), lavaSurfaceY));
+        route.runtime.log(String.format(Locale.ROOT, "LAVA_FALL_CAUGHT method=%s y=%d lavaY=%d sendDelay=%d", method, sensors.feetY(), lavaSurfaceY, sendDelay));
     }
 
     void noteEscapeStart(Sensors sensors) {

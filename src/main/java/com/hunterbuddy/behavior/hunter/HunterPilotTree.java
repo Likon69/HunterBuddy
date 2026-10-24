@@ -4,7 +4,6 @@ import static com.hunterbuddy.behavior.hunter.HunterTreeKit.guard;
 
 import com.hunterbuddy.behavior.core.ExitReason;
 import com.hunterbuddy.behavior.core.Node;
-import com.hunterbuddy.behavior.mc.FlightPlan;
 import com.hunterbuddy.behavior.nodes.Condition;
 import com.hunterbuddy.behavior.nodes.Deferred;
 import com.hunterbuddy.behavior.nodes.Guard;
@@ -14,14 +13,9 @@ import com.hunterbuddy.behavior.nodes.ReactiveSelector;
 import com.hunterbuddy.behavior.nodes.RestartPolicy;
 import com.hunterbuddy.behavior.nodes.Selector;
 import com.hunterbuddy.behavior.nodes.Sequence;
-import com.hunterbuddy.behavior.nodes.SteadyFlight;
 import com.hunterbuddy.behavior.nodes.StopBot;
 import com.hunterbuddy.behavior.nodes.Succeed;
 import com.hunterbuddy.behavior.nodes.Timeout;
-import com.hunterbuddy.behavior.nodes.WithLease;
-import com.hunterbuddy.behavior.resource.LeasePolicy;
-import com.hunterbuddy.behavior.resource.Resource;
-import java.util.Set;
 import java.util.function.BooleanSupplier;
 
 public final class HunterPilotTree {
@@ -59,6 +53,7 @@ public final class HunterPilotTree {
             endRun(route),
             crossAndEnd(route),
             regear(route),
+            searchForGroups(route),
             flyTrail(route),
             acquireTrail(route));
     }
@@ -142,6 +137,11 @@ public final class HunterPilotTree {
             .stayWhile(new Condition("until-finished", sensors -> true));
     }
 
+    private static Node searchForGroups(HunterRoute route) {
+        return guard("group-search-active", route.search::active,
+            HunterTreeKit.fallback("SEARCH", HunterSearchTree.build(route), new HunterNoteRouteFailure(route, "SEARCH")));
+    }
+
     private static Node flyTrail(HunterRoute route) {
         return guard("trail-acquired", route::trailAcquired,
             HunterTreeKit.fallback("FLIGHT", HunterTrailFlightTree.build(route), new HunterNoteRouteFailure(route, "FLIGHT")));
@@ -152,12 +152,9 @@ public final class HunterPilotTree {
     }
 
     private static Node acquireAndRelease(HunterRoute route) {
-        FlightPlan hold = new FlightPlan(route.world::feet, route.world::feet, false, route.world, route.baritone, route.outputs);
-        hold.equipmentJournal = route.journal;
         int acquire = HunterTreeKit.ticks(route.settings.integer("acquire-seconds"));
         return new Sequence("acquire-and-release",
-            new Timeout(acquire, new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK), LeasePolicy.WAIT,
-                new SteadyFlight(hold, new HunterAcquireTrail(route)))), new HunterReleasePilotClaim(route));
+            new Timeout(acquire, HunterTreeKit.steadyFlight(route, new HunterAcquireTrail(route))), new HunterReleasePilotClaim(route));
     }
 
     private static Node noTrailAtStart(HunterRoute route) {
@@ -165,7 +162,7 @@ public final class HunterPilotTree {
             new HunterNoteAcquisitionFailure(route),
             new Condition("memory-loaded", sensors -> route.memoryLoaded()),
             new Condition("acquisition-expired", sensors -> route.acquisitionExpired()),
-            new Condition("nothing-to-acquire", sensors -> route.nothingToAcquire), new HunterMarkNoTrailAtStart(route)),
+            new Condition("nothing-to-acquire", sensors -> route.nothingToAcquire), new HunterBeginGroupSearch(route, HunterSearchRequest.Reason.NO_TRAIL_AT_START)),
             new HunterNoteRouteFailure(route, "ACQUIRE"));
     }
 }
