@@ -24,7 +24,7 @@ public final class HunterTrailFlightTree {
     }
 
     private static Node branch(HunterRoute route, boolean nativeMode) {
-        return HunterRouteTree.fallback(nativeMode ? "native-mode" : "classic-mode",
+        return HunterTreeKit.fallback(nativeMode ? "native-mode" : "classic-mode",
             new Deferred(nativeMode ? "native-trail-flight" : "classic-trail-flight", () -> {
                 FlightPlan plan = new FlightPlan(route.world::feet,
                     route.world::feet, false, route.world, route.baritone, route.outputs);
@@ -38,10 +38,10 @@ public final class HunterTrailFlightTree {
                     : FlyToTree.build(plan);
                 return new Timeout(Integer.MAX_VALUE, new Parallel("follow-flight", ParallelPolicy.MAIN, RestartPolicy.restart(Integer.MAX_VALUE),
                     flight,
-                    HunterRouteTree.fallback("OBSERVE_ROUTE", new HunterObserveRoute(route), new HunterNoteRouteFailure(route, "OBSERVE_ROUTE")),
-                    HunterRouteTree.fallback("RETAIN_SKIPS", new HunterRetainSkipSquares(route), new HunterNoteRouteFailure(route, "RETAIN_SKIPS")),
+                    HunterTreeKit.fallback("OBSERVE_ROUTE", new HunterObserveRoute(route), new HunterNoteRouteFailure(route, "OBSERVE_ROUTE")),
+                    HunterTreeKit.fallback("RETAIN_SKIPS", new HunterRetainSkipSquares(route), new HunterNoteRouteFailure(route, "RETAIN_SKIPS")),
                     HunterRouteTree.build(route),
-                    HunterRouteTree.fallback("STEER", new HunterSteerFlight(route, plan), new HunterNoteRouteFailure(route, "STEER"))));
+                    HunterTreeKit.fallback("STEER", new HunterSteerFlight(route, plan), new HunterNoteRouteFailure(route, "STEER"))));
             }), new Sequence("flight-failed", new HunterNoteFlightFailure(route),
                 new Selector("flight-failure-reaction", new Sequence("flight-cannot-take-off",
                     new Condition("still-on-ground-without-gliding", sensors -> sensors.onGround() && !sensors.gliding()

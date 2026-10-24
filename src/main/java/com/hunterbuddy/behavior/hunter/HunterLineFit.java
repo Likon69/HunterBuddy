@@ -4,8 +4,12 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.function.LongFunction;
+import java.util.function.LongPredicate;
 
 public final class HunterLineFit {
+    public record SpanQuery(LongFunction<ChunkEra> eras, ChunkEra era, LongPredicate filled, int gap, int limit) {}
+
     public HunterSegment fit(List<Long> line, Map<Long, HunterCell> cells, ChunkEra era, HunterTuning tuning, long now) {
         if (line.size() < tuning.minHits()) return null;
         double mx = line.stream().mapToInt(HunterCell::x).average().orElse(0);
@@ -73,6 +77,34 @@ public final class HunterLineFit {
                     break;
                 }
                 total++;
+            }
+            if (!bounded) return 0;
+        }
+        return total;
+    }
+
+    public static double span(long key, double heading, SpanQuery query) {
+        double nx = -Math.sin(heading);
+        double nz = Math.cos(heading);
+        double total = 1;
+        for (int direction : new int[]{-1, 1}) {
+            boolean bounded = false;
+            int hollow = 0;
+            long previous = key;
+            for (int step = 1; step <= query.limit(); step++) {
+                long next = HunterCell.key((int) Math.round(HunterCell.x(key) + nx * step * direction),
+                    (int) Math.round(HunterCell.z(key) + nz * step * direction));
+                if (next == previous) continue;
+                previous = next;
+                ChunkEra found = query.eras().apply(next);
+                if (found == ChunkEra.UNSEEN) return 0;
+                if (found == query.era() || query.filled().test(next)) {
+                    total += hollow + 1;
+                    hollow = 0;
+                } else if (++hollow > query.gap()) {
+                    bounded = true;
+                    break;
+                }
             }
             if (!bounded) return 0;
         }

@@ -22,15 +22,13 @@ public final class HunterChooseFrontier extends Action {
         try {
             if (!route.frontierReady()) return new Running("reading saved frontier without loading remote cells");
             if (route.next == null) { route.frontierExhausted = true; return Success.INSTANCE; }
-            int count = route.attempts.merge(route.next.id(), 1, Integer::sum);
-            if (count >= route.settings.integer("branch-attempts")) route.deferred.add(route.next.id());
+            int count = route.selectNext();
             route.frontier = route.next;
             route.frontierExhausted = false;
             route.transitBestDistance = Double.POSITIVE_INFINITY;
             route.saved = null;
             Long waypoint = route.travelWaypoint(route.next.target(), "FRONTIER_PATH id=" + route.next.id(), true);
             if (waypoint != null) route.aim(waypoint, ctx);
-            if (route.legRefused) route.deferred.add(route.next.id());
             route.runtime.log("FRONTIER_SELECTED id=" + route.next.id() + " priority=" + route.next.priority()
                 + " travelCost=" + (1 + route.travelDistance(route.runtime.regions().grid(), route.player.x() / 16, route.player.z() / 16, route.next.target()))
                 + " attempt=" + count);

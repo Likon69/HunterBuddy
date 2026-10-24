@@ -74,6 +74,7 @@ public final class HunterAcquireTrail extends Action {
                 route.waiting("no private trail in sight (highway excluded)", ctx.tick());
                 return new Running("no private trail band under the player in the look direction");
             }
+            route.selectNext();
             route.frontier = route.next;
             route.frontierExhausted = false;
             Long waypoint = route.travelWaypoint(route.frontier.target(), "FRONTIER_PATH id=" + route.frontier.id(), true);

@@ -29,7 +29,7 @@ import net.minecraft.util.math.Direction;
 final class HunterAirCrossing {
     static final int AIR_DISTANCE = 16;
     static final int CROSSING_ATTEMPTS = 3;
-    static final int REUSE_CHUNKS = 16;
+    static final int REUSE_CHUNKS = 4;
 
     private HunterAirCrossing() {}
 
@@ -172,7 +172,7 @@ final class HunterAirCrossing {
             .filter(portal -> portal.source() == HunterPortal.Source.OBSERVED || portal.source() == HunterPortal.Source.OWN)
             .filter(portal -> !failed.contains(portalKey(dimension, portal)))
             .filter(portal -> portalDistance(source, portal) <= REUSE_CHUNKS)
-            .filter(portal -> trailDistance(grid, dimension, portal, trail) <= 2)
+            .filter(portal -> trail.allowed(grid, dimension, (int) Math.floor(portal.x() / 16), (int) Math.floor(portal.z() / 16)))
             .min(Comparator.comparingDouble((HunterPortal portal) -> portalDistance(source, portal))
                 .thenComparing(Comparator.comparingLong(HunterPortal::seenAt).reversed()).thenComparing(HunterPortal::id)).orElse(null);
     }
@@ -182,13 +182,7 @@ final class HunterAirCrossing {
     }
 
     static double trailDistance(HunterGrid grid, HunterDimension dimension, HunterPortal portal, HunterTrailChunks trail) {
-        int cx = (int) Math.floor(portal.x() / 16);
-        int cz = (int) Math.floor(portal.z() / 16);
-        double distance = Double.POSITIVE_INFINITY;
-        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
-            if (Math.hypot(dx, dz) <= 2 && trail.era(grid, dimension, cx + dx, cz + dz).trail()) distance = Math.min(distance, Math.hypot(dx, dz));
-        }
-        return distance;
+        return trail.distance(grid, dimension, (int) Math.floor(portal.x() / 16), (int) Math.floor(portal.z() / 16), HunterTrailChunks.ALLOWED_REACH);
     }
 
     static BlockPos shiftTarget(HunterGrid grid, HunterDimension dimension, BlockPos source, List<BlockPos> tried,

@@ -18,7 +18,7 @@ public final class HunterChooseCrossingTarget extends Action {
         try {
             var route = check.route;
             HunterGrid grid = route.runtime.regions().grid(check.originDimension);
-            HunterTrailChunks trail = new HunterTrailChunks();
+            HunterTrailChunks trail = route.navigation.trailChunks();
             if (check.triedTargets.isEmpty()) {
                 check.flightY = check.originDimension == HunterDimension.NETHER ? Math.clamp(ctx.sensors().feetY(), 40, 116) : ctx.sensors().feetY();
                 check.arrivalHeading = Math.hypot(ctx.sensors().velocityX(), ctx.sensors().velocityZ()) > 0.05
@@ -41,7 +41,9 @@ public final class HunterChooseCrossingTarget extends Action {
             } else {
                 int y = check.flightY;
                 if (check.originDimension == HunterDimension.NETHER) y = Math.max(40, y);
-                check.target = check.attempt == 0 ? new BlockPos(check.source.block().getX(), y, check.source.block().getZ())
+                boolean sourceOnTrail = check.attempt == 0
+                    && trail.allowed(grid, check.originDimension, check.source.block().getX() >> 4, check.source.block().getZ() >> 4);
+                check.target = sourceOnTrail ? new BlockPos(check.source.block().getX(), y, check.source.block().getZ())
                     : HunterAirCrossing.shiftTarget(grid, check.originDimension, check.source.block(), check.triedTargets, check.arrivalHeading, y, trail);
                 if (check.target == null) return fail(FailureCode.UNREACHABLE, "no untried crossing cell on the trail");
             }

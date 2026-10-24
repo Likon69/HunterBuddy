@@ -12,11 +12,7 @@ public final class HunterModernTrail {
     private static final int MAX_ESCAPES = 3;
     private final HunterSettings settings;
     private final TrailHeading trailHeading = new TrailHeading();
-    private final HunterProbeDistance straightProbe = new HunterProbeDistance();
-    private final HunterProbeDistance awayProbe = new HunterProbeDistance();
-    private final HunterProbeDistance endProbe = new HunterProbeDistance();
     private final Deque<Double> headingHistory = new ArrayDeque<>();
-    private boolean highwayProbe;
     private boolean arrival;
     private boolean returning;
     private boolean escaping;
@@ -34,6 +30,7 @@ public final class HunterModernTrail {
     private double followZ = Double.NaN;
     private long followTick = -1;
     private int escapes;
+    private int reach;
 
     public HunterModernTrail(HunterSettings settings, double direction) {
         this(settings, direction, false);
@@ -51,6 +48,7 @@ public final class HunterModernTrail {
         forgetSpentIfFar(ctx, radius);
         long cell = HunterCell.key(ctx.sensors().feetX() >> 4, ctx.sensors().feetZ() >> 4);
         if (view != null && observedCell != null && observedCell == cell && ctx.tick() - observedTick < 20) return false;
+        reach = corridorReach(grid, dimension, navigation, cell);
         HunterViewInput input = new HunterViewInput(ctx.sensors().x(), ctx.sensors().z(), steadyHeading(), radius, arrival,
             escaping || spent != null, false, Double.isNaN(previousChoice) ? null : previousChoice);
         HunterVisibleTrail forward = view(grid, dimension, navigation, tuning, input);
@@ -71,10 +69,6 @@ public final class HunterModernTrail {
             arrival = false;
         }
         if (!view.lost()) {
-            straightProbe.reset();
-            awayProbe.reset();
-            endProbe.reset();
-            highwayProbe = false;
             escaping = false;
             if (view.around()) {
                 double wanted = Double.isFinite(view.averageHeading()) ? view.averageHeading() : view.chosen().heading();
@@ -95,7 +89,16 @@ public final class HunterModernTrail {
         return new HunterVisibleTrail(grid, dimension, navigation, input.x(), input.z(), input.heading(), input.radius(), tuning,
             settings.integer("modern-follow-chunks"), settings.integer("modern-memory-chunks"), input.arrival(),
             new HunterViewRules(input.strict(), input.around(), input.previousChoice() == null ? Double.NaN : input.previousChoice(),
-                settings.integer("modern-highway-corridor"), settings.integer("modern-visited-chunks")));
+                settings.integer("modern-highway-corridor"), Math.max(settings.integer("modern-visited-chunks"), reach)));
+    }
+
+    private int corridorReach(HunterGrid grid, HunterDimension dimension, HunterNavigation navigation, long cell) {
+        ChunkEra era = navigation.era(grid, dimension, HunterCell.x(cell), HunterCell.z(cell));
+        int maxReach = settings.integer("modern-corridor-reach");
+        if (!era.trail()) return 0;
+        double width = HunterLineFit.span(cell, steadyHeading(), new HunterLineFit.SpanQuery(
+            key -> navigation.era(grid, dimension, HunterCell.x(key), HunterCell.z(key)), era, key -> false, settings.integer("stop-max-length"), maxReach * 2));
+        return width == 0 ? 0 : Math.min(maxReach, (int) Math.ceil(width / 2) + 1);
     }
 
     public void noteFollow(TickContext ctx, HunterHighways highways, HunterDimension dimension) {
@@ -135,32 +138,10 @@ public final class HunterModernTrail {
     public BlockPos spent() { return spent; }
     public BlockPos turnPoint() { return turn; }
     public double previousChoice() { return previousChoice; }
-    public boolean probing() { return highwayProbe || endProbe.started(); }
-    public boolean straightStarted() { return straightProbe.started(); }
-    public boolean awayStarted() { return awayProbe.started(); }
-    public boolean endProbeStarted() { return endProbe.started(); }
-    public double endProbeDistance() { return endProbe.distance(); }
-    public boolean straightDue() { return onlyTowardHighway() && straightProbe.distance() < probeLimit(); }
-    public boolean awayDue() { return onlyTowardHighway() && straightProbe.distance() >= probeLimit() && awayProbe.distance() < probeLimit(); }
-    public boolean probesExhausted() { return straightProbe.distance() >= probeLimit() && awayProbe.distance() >= probeLimit(); }
-    public boolean endProbeDue() { return !arrival && view != null && view.lost() && !onlyTowardHighway() && endProbe.distance() < probeLimit(); }
     public boolean onlyTowardHighway() {
-        return !probesExhausted() && (highwayProbe || view != null && (view.onlyTowardHighway()
-            || !arrival && view.lost() && view.highwayDistance() <= settings.integer("modern-highway-corridor")));
+        return view != null && (view.onlyTowardHighway()
+            || !arrival && view.lost() && view.highwayDistance() <= settings.integer("modern-highway-corridor"));
     }
-
-    public void noteStraightProbe(TickContext ctx) {
-        highwayProbe = true;
-        straightProbe.observe(ctx);
-    }
-
-    public void noteAwayProbe(TickContext ctx) {
-        highwayProbe = true;
-        awayProbe.observe(ctx);
-        if (probesExhausted()) highwayProbe = false;
-    }
-
-    public void noteEndProbe(TickContext ctx) { endProbe.observe(ctx); }
 
     public void setWanted(double direction) { trailHeading.setWanted(Math.toDegrees(direction) - 90); }
 
@@ -175,7 +156,7 @@ public final class HunterModernTrail {
 
     public HunterFollowerState snapshot(long now) {
         return new HunterFollowerState(trailHeading.steady(), trailHeading.wanted(), List.copyOf(headingHistory),
-            straightProbe.snapshot(), awayProbe.snapshot(), endProbe.snapshot(), highwayProbe, arrival, returning, escaping,
+            arrival, returning, escaping,
             escapes, approach, approachStart == null ? null : HunterCheckPoint.at(approachStart.position()),
             approachStart == null ? null : approachStart.heading(), spent == null ? null : HunterCheckPoint.at(spent),
             Double.isNaN(previousChoice) ? null : previousChoice, Double.isNaN(followX) ? null : followX,
@@ -187,10 +168,6 @@ public final class HunterModernTrail {
         HunterModernTrail trail = new HunterModernTrail(settings, 0, state.arrival());
         trail.trailHeading.restore(state.steady(), state.wanted());
         trail.headingHistory.addAll(state.headingHistory());
-        trail.straightProbe.restore(state.straight(), shift);
-        trail.awayProbe.restore(state.away(), shift);
-        trail.endProbe.restore(state.end(), shift);
-        trail.highwayProbe = state.highwayProbe();
         trail.returning = state.returning();
         trail.escaping = state.escaping();
         trail.escapes = state.escapes();
@@ -227,10 +204,6 @@ public final class HunterModernTrail {
         approachStart = null;
         returning = false;
         escaping = true;
-        highwayProbe = true;
-        straightProbe.reset();
-        awayProbe.reset();
-        endProbe.reset();
         previousChoice = Double.NaN;
         spent = position;
         turn = position;
@@ -252,8 +225,6 @@ public final class HunterModernTrail {
         double distance = Math.hypot(ctx.sensors().x() - spent.getX(), ctx.sensors().z() - spent.getZ());
         if (distance > settings.integer("modern-probe-chunks") * 16.0 + radius * 16.0) spent = null;
     }
-
-    private double probeLimit() { return settings.integer("modern-probe-chunks") * 16.0; }
 
     public record ApproachStart(BlockPos position, double heading) {
         public ApproachStart {

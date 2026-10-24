@@ -4,26 +4,21 @@ import com.hunterbuddy.behavior.core.Action;
 import com.hunterbuddy.behavior.core.FailureCode;
 import com.hunterbuddy.behavior.core.NodeResult;
 import com.hunterbuddy.behavior.core.OperationFailure;
-import com.hunterbuddy.behavior.core.Running;
+import com.hunterbuddy.behavior.core.Success;
 import com.hunterbuddy.behavior.core.TickContext;
 
-public final class HunterProbeEnd extends Action {
+public final class HunterQueueOwnPortal extends Action {
     private final HunterRoute route;
 
-    public HunterProbeEnd(HunterRoute route) {
-        super("probe-modern-trail-end");
-        this.route = route;
-        limit(Integer.MAX_VALUE);
-    }
+    public HunterQueueOwnPortal(HunterRoute route) { super("queue-own-portal"); this.route = route; }
 
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            if (!route.modernTrail.endProbeStarted()) route.runtime.log("PROBE_END start");
-            route.modernTrail.noteEndProbe(ctx);
-            route.heading = route.modernTrail.steadyHeading();
-            route.aimProbe(ctx);
-            return new Running("probing straight ahead before recording a modern trail end");
+            HunterPortal portal = route.ownPortals.nearestUnused();
+            if (portal == null) return fail(FailureCode.NO_OPTION, "no reachable own portal for the other-dimension branches");
+            route.ownPortals.queue(portal);
+            return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
     }

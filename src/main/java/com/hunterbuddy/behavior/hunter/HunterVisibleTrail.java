@@ -44,6 +44,7 @@ public final class HunterVisibleTrail {
     private final double averageHeading;
     private final boolean relaxed;
     private boolean highwayContinuation;
+    private Long cap;
 
     public HunterVisibleTrail(HunterGrid grid, HunterDimension dimension, HunterNavigation navigation,
                               double playerX, double playerZ, double heading, int radius, HunterTuning tuning,
@@ -73,6 +74,7 @@ public final class HunterVisibleTrail {
             return;
         }
         Map<Long, Integer> ahead = walk();
+        cap = deepest(ahead);
         branches = findBranches(ahead);
         if (arrival) {
             relaxed = false;
@@ -124,6 +126,7 @@ public final class HunterVisibleTrail {
     }
 
     public Long anchor() { return anchor; }
+    public Long cap() { return cap; }
     public Long target() { return target == null ? null : Long.valueOf(target.cell()); }
     public boolean lost() { return target == null; }
     public int chunkX() { return x; }
@@ -142,6 +145,18 @@ public final class HunterVisibleTrail {
     public boolean strict() { return rules.strict(); }
     public boolean relaxed() { return relaxed; }
     public List<HunterTrailBranch> otherBranches() { return branches.stream().filter(branch -> !branch.equals(chosen)).toList(); }
+
+    private Long deepest(Map<Long, Integer> depths) {
+        Comparator<Long> deepestFirst = Comparator.comparingInt(depths::get);
+        return depths.keySet().stream().max(deepestFirst
+            .thenComparingDouble((Long cell) -> -axisOffset(cell)).thenComparingLong((Long cell) -> -cell)).orElse(null);
+    }
+
+    private double axisOffset(long cell) {
+        double dx = HunterCell.x(cell) + .5 - playerX;
+        double dz = HunterCell.z(cell) + .5 - playerZ;
+        return Math.abs(-dx * Math.sin(heading) + dz * Math.cos(heading));
+    }
 
     private Long findAnchor() {
         Long nearest = null;

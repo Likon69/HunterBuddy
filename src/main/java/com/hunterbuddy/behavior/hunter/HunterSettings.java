@@ -54,9 +54,10 @@ public final class HunterSettings {
     private void declare(SettingGroup group) {
         decimal(group, "native-path-distance", 400, 100, 2000, "M: projected native elytra target distance along the trail heading.");
         decimal(group, "modern-heading-turn-limit", 45, 1, 180, "M: maximum modern trail heading change in degrees per second.");
-        integer(group, "modern-probe-chunks", 32, 1, 256, "M: maximum distance in chunks of each straight and away probe when the only modern trail continuation returns toward the highway.");
+        integer(group, "modern-probe-chunks", 32, 1, 256, "M: distance in chunks from a spent escape point beyond which the point is forgotten.");
         integer(group, "modern-approach-chunks", 32, 1, 256, "M: regular approach distance toward the highway before returning to the approach start.");
         integer(group, "modern-visited-chunks", 3, 1, 8, "M: Chebyshev radius in chunks treated as visited while following a modern trail.");
+        integer(group, "modern-corridor-reach", 8, 1, 32, "M: maximum chunk radius around the flown trace treated as visited when the trail corridor is wide.");
         integer(group, "modern-highway-corridor", 192, 16, 1024, "M: modern trail cells within this block distance of a highway are excluded.");
         integer(group, "modern-end-min-chunks", 16, 1, 256, "M: minimum followed distance in chunks for a first-rank modern trail end.");
         decimal(group, "modern-heading-smoothing", 0.5, 0.05, 1, "M: fraction of the angular difference toward the modern trail average applied at each view.");
@@ -91,7 +92,7 @@ public final class HunterSettings {
         integer(group, "found-base-support", 1, 1, 256, "M: storage or construction evidence required alongside life or decoration.");
         integer(group, "found-construction-chunks", 4, 1, 64, "M: chunks with player blocks outside the followed trail band required as construction evidence.");
         integer(group, "found-retreat", 256, 128, 2048, "M: distance in blocks from a found site for retreating toward the arrival side before stopping.");
-        decimal(group, "stop-width-factor", 2.0, 1, 8, "M: width relative to the segment median required for a stop point.");
+        decimal(group, "stop-width-factor", 1.9, 1, 8, "M: width relative to the per-era median segment width required for a stop point.");
         integer(group, "stop-max-length", 12, 1, 128, "M: maximum widened run length in chunks for a stop point.");
         integer(group, "stop-approach", 16, 1, 64, "M: distance in chunks at which an uninspected stop point is approached.");
         squareSides = text(group, "hunter-portal-sides", "13,15,17", "Candidate historical portal square sides, comma separated values from 3 to 31, odd or even; an even side can also come from an odd square whose fringe is still old, which biases the radius estimate; M1 is measured per dimension.");
@@ -132,7 +133,7 @@ public final class HunterSettings {
         integer(group, "acquire-seconds", 60, 5, 600, "M: timeout for acquiring a private old trail or a saved frontier.");
         integer(group, "acquire-band-chunks", 3, 1, 16, "M: chunks a trail band must continue ahead of the player in the look direction to start on it.");
         integer(group, "transition-seconds", 180, 10, 3600, "M: maximum time for a branch transfer, continuation search or recovery.");
-        integer(group, "branch-attempts", 3, 1, 10, "M: maximum visits to an inaccessible frontier before deferring it.");
+        integer(group, "branch-attempts", 3, 1, 10, "M: visits to a branch that order its resumption; fewer visits resume first and no count ever excludes a branch.");
         integer(group, "memory-delay-ms", 100, 0, 30000, "M: maximum arrival delay for a memory timing estimate.");
         integer(group, "generation-delay-ms", 750, 1, 60000, "M: minimum arrival delay for a generation timing estimate.");
         integer(group, "min-hits", 5, 3, 128, "M: minimum centerline hits per segment.");

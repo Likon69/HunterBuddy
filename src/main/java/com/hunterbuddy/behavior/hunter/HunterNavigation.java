@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Consumer;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterNavigation {
@@ -75,7 +76,21 @@ public final class HunterNavigation {
         return publicSamples / 17.0 >= tuning.highwayFollowRatio();
     }
 
+    public HunterTrailChunks trailChunks() { return chunks; }
+
+    void passageZones(List<HunterPassageZone> zones, Consumer<String> log) { chunks.passageZones(zones, log); }
+
     public ChunkEra era(HunterGrid grid, HunterDimension dimension, int x, int z) { return chunks.era(grid, dimension, x, z); }
+
+    public boolean allowed(HunterGrid grid, HunterDimension dimension, int x, int z) { return chunks.allowed(grid, dimension, x, z); }
+
+    public double trailDistance(HunterGrid grid, HunterDimension dimension, int x, int z, int reach) {
+        return chunks.distance(grid, dimension, x, z, reach);
+    }
+
+    public boolean blocked(HunterGrid grid, HunterDimension dimension, int x, int z) {
+        return era(grid, dimension, x, z) == ChunkEra.UNSEEN || !allowed(grid, dimension, x, z);
+    }
 
     public boolean knownLine(HunterGrid grid, HunterDimension dimension, double fromX, double fromZ, long to) {
         double dx = HunterCell.x(to) + .5 - fromX;
@@ -86,7 +101,7 @@ public final class HunterNavigation {
         for (int i = 1; i <= samples; i++) {
             int cx = (int) Math.floor(fromX + dx * i / samples);
             int cz = (int) Math.floor(fromZ + dz * i / samples);
-            if ((cx != x || cz != z) && era(grid, dimension, cx, cz) == ChunkEra.UNSEEN) return false;
+            if ((cx != x || cz != z) && blocked(grid, dimension, cx, cz)) return false;
         }
         return true;
     }
@@ -104,7 +119,7 @@ public final class HunterNavigation {
             long cell = HunterCell.key(cx, cz);
             byte known = cells.get(cell);
             if (known == 0) {
-                known = era(grid, dimension, cx, cz) == ChunkEra.UNSEEN ? (byte) 1 : (byte) 2;
+                known = blocked(grid, dimension, cx, cz) ? (byte) 1 : (byte) 2;
                 cells.put(cell, known);
             }
             if (known == 1) return false;

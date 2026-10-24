@@ -71,7 +71,7 @@ public final class HunterBoxTree {
     static Node platformInFlight(HunterRoute route) {
         return new Timeout(route.settings.integer("regear-seconds") * 20,
             new RepeatUntil("regear-air-anchor-ready", route.regear::boxKnown, HunterRegear.PLATFORM_ATTEMPTS,
-                HunterRouteTree.fallback("PLATFORM_AIR", new Sequence("find-safe-air-anchor",
+                HunterTreeKit.fallback("PLATFORM_AIR", new Sequence("find-safe-air-anchor",
                     new Condition("platform-attempts-left", sensors -> route.regear.platformAttemptsLeft()),
                     new Selector("safe-drop-here-or-fly-on", new Condition("safe-trail-column", sensors -> route.regear.platformFailures == 0 && safeRegearDrop(route, sensors)),
                         flyToNextRegearCell(route)),
@@ -105,13 +105,13 @@ public final class HunterBoxTree {
             new ReactiveSelector("regear-safe-column-flight",
                 new Guard(new Condition("safe-next-column", sensors -> safeRegearDrop(route, sensors)
                     && Math.hypot(sensors.x() - route.regear.airTarget.getX() - 0.5, sensors.z() - route.regear.airTarget.getZ() - 0.5) <= HunterAirCrossing.AIR_DISTANCE),
-                    HunterRouteTree.fallback("SAFE_DROP", new Succeed(), new Fail(FailureCode.REFUSED, "safe drop column rejected"))),
+                    HunterTreeKit.fallback("SAFE_DROP", new Succeed(), new Fail(FailureCode.REFUSED, "safe drop column rejected"))),
                 new Guard(new Condition("regear-target-without-cut", sensors -> !safeRegearDrop(route, sensors)
                     && HunterAirCrossing.missedCut(approach, sensors, flight)),
-                    HunterRouteTree.fallback("SAFE_DROP_FLIGHT", new Fail(FailureCode.UNREACHABLE, "regear flight passed its target or stopped before cutting"),
+                    HunterTreeKit.fallback("SAFE_DROP_FLIGHT", new Fail(FailureCode.UNREACHABLE, "regear flight passed its target or stopped before cutting"),
                         new Fail(FailureCode.UNREACHABLE, "regear flight passed its target or stopped before cutting"))),
                 new Guard(new Condition("fly-on-trail", sensors -> !HunterAirCrossing.missedCut(approach, sensors, flight)),
-                    HunterRouteTree.fallback("SAFE_DROP_FLIGHT", new Parallel("fly-and-watch-safe-drop", ParallelPolicy.ALL, RestartPolicy.ONCE,
+                    HunterTreeKit.fallback("SAFE_DROP_FLIGHT", new Parallel("fly-and-watch-safe-drop", ParallelPolicy.ALL, RestartPolicy.ONCE,
                         HunterTravelTree.airborne(route, approach), flight),
                         new Fail(FailureCode.UNREACHABLE, "no safe air drop on the next trail cell"))))));
     }

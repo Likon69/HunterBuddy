@@ -4,6 +4,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Deque;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -26,6 +27,7 @@ public final class HunterTopology {
         }
         nodes.addAll(passages.detect(dimension, cells, x, z, tuning.radius(), tuning, now));
         Map<Long, Integer> widths = new HashMap<>();
+        Map<ChunkEra, Set<Long>> filled = new EnumMap<>(ChunkEra.class);
         long known = cells.values().stream().filter(cell -> cell.era() != ChunkEra.UNSEEN).count();
         long old = cells.values().stream().filter(cell -> cell.era() == ChunkEra.OLD_112).count();
         if (known > 0 && (double) old / known > tuning.denseOldRatio()) {
@@ -34,6 +36,9 @@ public final class HunterTopology {
         for (ChunkEra era : List.of(ChunkEra.OLD_112, ChunkEra.MODERN_STORED)) {
             Set<Long> mask = new HashSet<>();
             cells.forEach((key, cell) -> { if (cell.era() == era) mask.add(key); });
+            Set<Long> holes = holes(cells, mask, tuning.stopMaxLength() * tuning.stopMaxLength());
+            mask.addAll(holes);
+            filled.put(era, holes);
             Set<Long> pixels = skeleton.thin(mask);
             bridge(pixels, mask, vd, tuning);
             Map<Long, List<Long>> neighbors = new HashMap<>();
@@ -95,8 +100,44 @@ public final class HunterTopology {
             }
         }
         new HunterHubDetector().detect(nodes, segments, tuning, now);
-        nodes.addAll(new HunterStopDetector().detect(dimension, segments, cells, tuning, now));
+        nodes.addAll(new HunterStopDetector().detect(dimension, segments, cells, filled, vd == 0 ? 4 : vd, tuning, now));
         return new HunterTopologyResult(dimension, x, z, tuning.radius(), List.copyOf(segments), List.copyOf(nodes), Map.copyOf(widths));
+    }
+
+    private Set<Long> holes(Map<Long, HunterCell> cells, Set<Long> mask, int area) {
+        Set<Long> filled = new HashSet<>();
+        Set<Long> seen = new HashSet<>();
+        for (Map.Entry<Long, HunterCell> entry : cells.entrySet()) {
+            long start = entry.getKey();
+            if (mask.contains(start) || entry.getValue().era() == ChunkEra.UNSEEN || seen.contains(start)) continue;
+            Set<Long> component = new HashSet<>();
+            Deque<Long> pending = new ArrayDeque<>();
+            component.add(start);
+            pending.add(start);
+            boolean closed = true;
+            while (!pending.isEmpty()) {
+                long cell = pending.removeFirst();
+                for (long next : orthogonal(cell)) {
+                    if (mask.contains(next) || component.contains(next)) continue;
+                    HunterCell known = cells.get(next);
+                    if (known == null || known.era() == ChunkEra.UNSEEN) {
+                        closed = false;
+                        continue;
+                    }
+                    component.add(next);
+                    pending.addLast(next);
+                }
+            }
+            seen.addAll(component);
+            if (closed && component.size() <= area) filled.addAll(component);
+        }
+        return filled;
+    }
+
+    private static List<Long> orthogonal(long cell) {
+        int x = HunterCell.x(cell);
+        int z = HunterCell.z(cell);
+        return List.of(HunterCell.key(x + 1, z), HunterCell.key(x - 1, z), HunterCell.key(x, z + 1), HunterCell.key(x, z - 1));
     }
 
     private void fitPieces(List<Long> path, Map<Long, HunterCell> cells, ChunkEra era,

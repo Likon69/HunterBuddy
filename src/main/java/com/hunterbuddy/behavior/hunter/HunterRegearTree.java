@@ -138,7 +138,7 @@ public final class HunterRegearTree {
     }
 
     static Node collectObsidian(HunterRoute route, HunterRegearChest chest) {
-        return HunterRouteTree.fallback("REGEAR_OBSIDIAN", HunterConsumedChestTree.pickUp(route, chest), new HunterNoteObsidianMissed(route, chest));
+        return HunterTreeKit.fallback("REGEAR_OBSIDIAN", HunterConsumedChestTree.pickUp(route, chest), new HunterNoteObsidianMissed(route, chest));
     }
 
     private static Node finishUnlessConversionDue(HunterRoute route) {
@@ -158,7 +158,7 @@ public final class HunterRegearTree {
     }
 
     private static Node step(HunterRoute route, String label, Node branch) {
-        return HunterRouteTree.fallback("REGEAR_" + label, branch, new Sequence("recover-before-regear-step-failure", HunterBoxTree.recoverDrop(route), new HunterNoteRegearFailure(route, "note-regear-step-failure", "REGEAR_STEP")));
+        return HunterTreeKit.fallback("REGEAR_" + label, branch, new Sequence("recover-before-regear-step-failure", HunterBoxTree.recoverDrop(route), new HunterNoteRegearFailure(route, "note-regear-step-failure", "REGEAR_STEP")));
     }
 
     private static Node guard(String name, BooleanSupplier fact, Node child) {

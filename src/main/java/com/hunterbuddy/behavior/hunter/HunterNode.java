@@ -84,6 +84,6 @@ public final class HunterNode {
     }
 
     public enum Kind { FORK, CROSSING, END, SQUARE, HUB, STOP }
-    public enum Square { NONE, SQUARE_PORTAL_112, SQUARE_PORTAL_MODERN, SQUARE_PASSAGE_MODERN }
+    public enum Square { NONE, SQUARE_PORTAL_112, SQUARE_PORTAL_MODERN, SQUARE_PASSAGE_MODERN, SEEN_PORTAL, OWN_PORTAL }
     public enum Skip { EXPLORED, FAILED }
 }

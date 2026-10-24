@@ -19,7 +19,7 @@ public final class HunterAbandonCurrentTarget extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             if (route.frontier != null) {
-                route.deferred.add(route.frontier.id());
+                route.park(route.frontier.id(), "flight failed: " + route.flightFailure, route.frontier.target());
                 route.clearBranch();
             } else route.endBranch("flight failed: " + route.flightFailure, false, HunterEndPlace.NONE, ctx);
             return Success.INSTANCE;

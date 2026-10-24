@@ -1,10 +1,18 @@
 package com.hunterbuddy.behavior.hunter;
 
+import java.util.List;
 import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 import xaeroplus.settings.Settings;
 
 public final class HunterTrailChunks {
+    public static final int ALLOWED_REACH = 2;
     private final HunterChunkFlags flags;
+    private final Set<HunterPassageZone> used = ConcurrentHashMap.newKeySet();
+    private volatile List<HunterPassageZone> zones = List.of();
+    private volatile Consumer<String> log = line -> {};
 
     public HunterTrailChunks() { this(new HunterXaeroChunkFlags()); }
 
@@ -12,6 +20,41 @@ public final class HunterTrailChunks {
 
     public static boolean enabled() {
         return Settings.REGISTRY.paletteNewChunksEnabledSetting.get() && Settings.REGISTRY.paletteNewChunksSaveLoadToDisk.get();
+    }
+
+    public double distance(HunterGrid grid, HunterDimension dimension, int x, int z, int reach) {
+        double best = Double.POSITIVE_INFINITY;
+        for (int dx = -reach; dx <= reach; dx++) for (int dz = -reach; dz <= reach; dz++) {
+            double distance = Math.hypot(dx, dz);
+            if (distance <= reach && distance < best && era(grid, dimension, x + dx, z + dz).trail()) best = distance;
+        }
+        return best;
+    }
+
+    void passageZones(List<HunterPassageZone> next, Consumer<String> sink) {
+        zones = List.copyOf(next);
+        log = Objects.requireNonNull(sink);
+        used.retainAll(zones);
+    }
+
+    public boolean allowed(HunterGrid grid, HunterDimension dimension, int x, int z) {
+        return nearTrail(grid, dimension, x, z) || inPassageZone(dimension, x, z);
+    }
+
+    private boolean nearTrail(HunterGrid grid, HunterDimension dimension, int x, int z) {
+        for (int dx = -ALLOWED_REACH; dx <= ALLOWED_REACH; dx++) for (int dz = -ALLOWED_REACH; dz <= ALLOWED_REACH; dz++) {
+            if (Math.hypot(dx, dz) <= ALLOWED_REACH && era(grid, dimension, x + dx, z + dz).trail()) return true;
+        }
+        return false;
+    }
+
+    private boolean inPassageZone(HunterDimension dimension, int x, int z) {
+        for (HunterPassageZone zone : zones) {
+            if (!zone.contains(dimension, x, z)) continue;
+            if (used.add(zone)) log.accept("PASSAGE_ZONE_USED " + zone.describe() + " at=" + x + "," + z);
+            return true;
+        }
+        return false;
     }
 
     public ChunkEra era(HunterGrid grid, HunterDimension dimension, int x, int z) {

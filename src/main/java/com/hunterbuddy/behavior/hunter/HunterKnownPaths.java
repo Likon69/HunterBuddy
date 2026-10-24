@@ -114,7 +114,14 @@ final class HunterKnownPaths {
 
     void forget() { travel = null; }
 
+    void invalidate() {
+        travel = null;
+        costs.clear();
+    }
+
     String blocked() { return settled.size() >= FIELD_CELLS ? "budget" : "unknown"; }
+
+    boolean complete() { return settled.size() < FIELD_CELLS; }
 
     long waypoint(HunterGrid grid, double x, double z, BlockPos feet, HunterTuning tuning) {
         Travel current = travel;
@@ -158,7 +165,7 @@ final class HunterKnownPaths {
             int last = (int) Math.floor(Math.max(zLow, zHigh) + reach);
             for (int cz = first; cz <= last; cz++) {
                 if (cx == originCellX && cz == originCellZ) continue;
-                if (navigation.era(grid, current.dimension, cx, cz) == ChunkEra.UNSEEN) return false;
+                if (navigation.blocked(grid, current.dimension, cx, cz)) return false;
             }
         }
         return true;
@@ -246,7 +253,7 @@ final class HunterKnownPaths {
     private byte kind(long cell) {
         byte known = kinds.get(cell);
         if (known != 0) return known;
-        byte kind = navigation.era(grid, dimension, HunterCell.x(cell), HunterCell.z(cell)) == ChunkEra.UNSEEN ? UNSEEN
+        byte kind = navigation.blocked(grid, dimension, HunterCell.x(cell), HunterCell.z(cell)) ? UNSEEN
             : highways.near(dimension, cell, highwayTolerance.getAsDouble()) ? NEAR_HIGHWAY : OPEN;
         kinds.put(cell, kind);
         return kind;

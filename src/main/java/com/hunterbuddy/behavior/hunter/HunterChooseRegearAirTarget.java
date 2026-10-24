@@ -19,7 +19,7 @@ public final class HunterChooseRegearAirTarget extends Action {
             var regear = route.regear;
             regear.airTargets.add(here);
             regear.airTarget = HunterAirCrossing.shiftTarget(route.runtime.regions().grid(), route.dimension(), here,
-                regear.airTargets, route.heading, here.getY(), new HunterTrailChunks());
+                regear.airTargets, route.heading, here.getY(), route.navigation.trailChunks());
             if (regear.airTarget == null) return fail(FailureCode.UNREACHABLE, "no next regear cell on the trail");
             regear.drop.clear();
             return Success.INSTANCE;

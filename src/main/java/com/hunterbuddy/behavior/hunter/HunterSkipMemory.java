@@ -33,6 +33,33 @@ public final class HunterSkipMemory {
                 route.runtime.log("SKIP_RETAINED kind=" + node.kind + " node=" + node.id + " dim=" + node.dimension + " side=" + node.side);
             } else synchronize(node);
         }
+        retainSeenPortals(grid);
+    }
+
+    HunterNode portalNear(long cell) {
+        return route.skips.stream().filter(node -> node.dimension == route.dimension() && node.square == HunterNode.Square.SEEN_PORTAL && node.skip == null)
+            .filter(node -> Math.hypot(node.chunkX - HunterCell.x(cell), node.chunkZ - HunterCell.z(cell)) <= route.vd())
+            .min(Comparator.comparingDouble((HunterNode node) -> Math.hypot(node.chunkX - HunterCell.x(cell), node.chunkZ - HunterCell.z(cell)))
+                .thenComparing(node -> node.id)).orElse(null);
+    }
+
+    private void retainSeenPortals(HunterGrid grid) {
+        for (HunterPortal portal : grid.portals.values().stream().filter(known -> known.source() == HunterPortal.Source.OBSERVED).toList()) {
+            int x = (int) Math.floor(portal.x() / 16);
+            int z = (int) Math.floor(portal.z() / 16);
+            if (!route.navigation.allowed(grid, route.dimension(), x, z)
+                || route.highways.distance(route.dimension(), portal.x(), portal.z()) <= route.tuning().highwayTolerance()) continue;
+            HunterNode node = new HunterNode(route.dimension(), x, z, HunterNode.Kind.STOP, HunterNode.Square.SEEN_PORTAL, 0,
+                route.navigation.era(grid, route.dimension(), x, z), List.of(), route.player.epochMs());
+            if (retained(node) != null) continue;
+            HunterNode stored = grid.nodes.getOrDefault(node.id, node);
+            stored.inspected = true;
+            if (oppositeCrossing(stored)) stored.skip = HunterNode.Skip.EXPLORED;
+            if (stored == node) grid.putNode(stored);
+            grid.touch(x, z);
+            route.skips.add(stored.snapshot());
+            route.runtime.log("SKIP_RETAINED kind=" + stored.kind + " node=" + stored.id + " dim=" + stored.dimension + " portal=" + portal.id());
+        }
     }
 
     boolean retainEnd(long cell, ChunkEra era, List<String> segments, boolean late, String endReason) {
@@ -75,7 +102,9 @@ public final class HunterSkipMemory {
         if (end != null) return end;
         Long2ByteOpenHashMap cells = new Long2ByteOpenHashMap();
         return route.skips.stream().filter(node -> node.dimension == route.dimension() && node.skip == null && !node.late && knownPath(node, cells))
-            .min(Comparator.comparingDouble((HunterNode node) -> travelDistance(node, cells))
+            .min(Comparator.comparingInt(HunterSkipMemory::portalRank)
+                .thenComparingInt(route::approachFailures)
+                .thenComparingDouble(node -> travelDistance(node, cells))
                 .thenComparing(node -> node.id)).orElse(null);
     }
 
@@ -85,7 +114,8 @@ public final class HunterSkipMemory {
         Long2ByteOpenHashMap cells = new Long2ByteOpenHashMap();
         return route.skips.stream().filter(node -> node.dimension == route.dimension() && node.kind == HunterNode.Kind.END
                 && node.skip == null && node.late && knownPath(node, cells))
-            .min(Comparator.comparingDouble((HunterNode node) -> travelDistance(node, cells))
+            .min(Comparator.<HunterNode>comparingInt(route::approachFailures)
+                .thenComparingDouble((HunterNode node) -> travelDistance(node, cells))
                 .thenComparing(node -> node.id)).orElse(null);
     }
 
@@ -153,6 +183,10 @@ public final class HunterSkipMemory {
         return route.crossings.stream().anyMatch(crossing ->
             crossing.from() == node.dimension.opposite() && window.contains(crossing.source().x(), crossing.source().z())
                 || crossing.to() == node.dimension.opposite() && window.contains(crossing.destination().x(), crossing.destination().z()));
+    }
+
+    private static int portalRank(HunterNode node) {
+        return node.square == HunterNode.Square.SEEN_PORTAL || node.square == HunterNode.Square.OWN_PORTAL ? 0 : 1;
     }
 
     private String key(HunterNode node) { return node.dimension + ":" + node.id; }

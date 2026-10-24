@@ -18,6 +18,7 @@ public final class HunterDropHighwayBranch extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
+            route.settleBranch(HunterBranchLedger.HIGHWAY);
             route.clearBranch();
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }

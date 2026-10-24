@@ -1,62 +1,98 @@
 package com.hunterbuddy.behavior.hunter;
 
+import static com.hunterbuddy.behavior.hunter.HunterTreeKit.fallback;
+import static com.hunterbuddy.behavior.hunter.HunterTreeKit.guard;
+
 import com.hunterbuddy.behavior.core.Node;
 import com.hunterbuddy.behavior.nodes.Condition;
 import com.hunterbuddy.behavior.nodes.Deferred;
 import com.hunterbuddy.behavior.nodes.Guard;
 import com.hunterbuddy.behavior.nodes.ReactiveSelector;
-import com.hunterbuddy.behavior.nodes.RecordFailure;
-import com.hunterbuddy.behavior.nodes.Selector;
 import com.hunterbuddy.behavior.nodes.Timeout;
-import java.util.function.BooleanSupplier;
+import java.util.ArrayList;
+import java.util.List;
 
 public final class HunterRouteTree {
+    private static final int UNBOUNDED = Integer.MAX_VALUE;
+
     private HunterRouteTree() {}
 
     public static Node build(HunterRoute route) {
-        int transition = route.settings.integer("transition-seconds") * 20;
-        return new Timeout(Integer.MAX_VALUE, new ReactiveSelector("route-decision",
-            guard("public-leg-refused", route::publicLegRefused, fallback("ROUTE", new HunterDropRefusedLeg(route), new HunterNoteRouteFailure(route, "ROUTE"))),
-            guard("trail-memory-missing", route::trailMemoryMissing, fallback("ROUTE", new HunterEndBranch(route, "current trail unavailable", false, HunterEndPlace.NONE), new HunterNoteRouteFailure(route, "ROUTE"))),
-            guard("trace-lost", route::traceLost, fallback("ROUTE", new HunterGiveUpLostTrail(route), new HunterNoteRouteFailure(route, "ROUTE"))),
-            guard("anchor-return", route::returningToAnchor, fallback("RETURN", new Timeout(transition, new HunterReturnToAnchor(route)), new HunterEndBranchAfterStage(route, "RETURN"))),
-            guard("frontier-chosen", route::frontierChosen, fallback("TRANSIT", new Deferred("frontier-transit", () -> {
-                int budget = route.transitBudgetTicks();
-                return new Timeout(budget, new HunterTransitToFrontier(route, budget));
-            }), new HunterDeferFrontier(route))),
-            guard("branch-on-highway", route::branchOnHighway, fallback("ROUTE", new HunterDropHighwayBranch(route), new HunterNoteRouteFailure(route, "ROUTE"))),
-            new Guard(new Condition("stop-point-due", sensors -> route.stopPointDue()), fallback("INSPECT",
-                new Timeout(transition, new HunterInspectStopPoint(route)), new HunterNoteStopFailure(route)))
-                .stayWhile(new Condition("until-inspection-finished", sensors -> true)),
-            guard("modern-escape-due", route::modernEscapeDue, fallback("ESCAPE", new Deferred("escape-return", () ->
-                new Timeout(route.escapeBudgetTicks(), new HunterEscapeReturn(route))), new HunterEndBranchAfterStage(route, "ESCAPE"))),
+        List<Node> decision = new ArrayList<>();
+        decision.addAll(refusedOrMissing(route));
+        decision.addAll(relocating(route));
+        decision.addAll(endingTheTrail(route));
+        decision.addAll(followingTheTrail(route));
+        decision.addAll(choosingTheNextBranch(route));
+        return new Timeout(UNBOUNDED, new ReactiveSelector("route-decision", decision.toArray(Node[]::new)));
+    }
+
+    private static List<Node> refusedOrMissing(HunterRoute route) {
+        return List.of(
+            guard("public-leg-refused", route::publicLegRefused, fallback("ROUTE", new HunterDropRefusedLeg(route), noteRouteFailure(route, "ROUTE"))),
+            guard("trail-memory-missing", route::trailMemoryMissing, fallback("ROUTE", endBranch(route, "current trail unavailable", HunterEndPlace.NONE), noteRouteFailure(route, "ROUTE"))),
+            guard("trace-lost", route::traceLost, fallback("ROUTE", new HunterGiveUpLostTrail(route), noteRouteFailure(route, "ROUTE"))));
+    }
+
+    private static List<Node> relocating(HunterRoute route) {
+        return List.of(
+            guard("anchor-return", route::returningToAnchor, fallback("RETURN", new Timeout(transitionTicks(route), new HunterReturnToAnchor(route)), endBranchAfterStage(route, "RETURN"))),
+            guard("frontier-chosen", route::frontierChosen, fallback("TRANSIT", new Deferred("frontier-transit", () -> transitToFrontier(route)), new HunterDeferFrontier(route))),
+            guard("branch-on-highway", route::branchOnHighway, fallback("ROUTE", new HunterDropHighwayBranch(route), noteRouteFailure(route, "ROUTE"))),
+            inspectStopPoint(route));
+    }
+
+    private static List<Node> endingTheTrail(HunterRoute route) {
+        return List.of(
+            guard("modern-escape-due", route::modernEscapeDue, fallback("ESCAPE", new Deferred("escape-return", () -> escapeReturn(route)), endBranchAfterStage(route, "ESCAPE"))),
             guard("modern-approach-exhausted", route::modernApproachExhausted, fallback("ROUTE",
-                new HunterEndBranch(route, "modern trail keeps returning toward the highway", false, HunterEndPlace.TOWARD_HIGHWAY), new HunterNoteRouteFailure(route, "ROUTE"))),
-            guard("modern-probe-straight", route::modernProbeStraight, fallback("FOLLOW", new HunterProbeStraight(route), new HunterEndBranchAfterStage(route, "FOLLOW"))),
-            guard("modern-probe-away", route::modernProbeAway, fallback("FOLLOW", new HunterProbeAway(route), new HunterEndBranchAfterStage(route, "FOLLOW"))),
-            guard("modern-probes-exhausted", route::modernProbesExhausted, fallback("ROUTE", new HunterEndBranch(route, "modern trail only returns toward the highway", false, HunterEndPlace.TOWARD_HIGHWAY), new HunterNoteRouteFailure(route, "ROUTE"))),
-            guard("modern-probe-end", route::modernProbeEnd, fallback("FOLLOW", new Timeout(Integer.MAX_VALUE, new HunterProbeEnd(route)), new HunterEndBranchAfterStage(route, "FOLLOW"))),
-            guard("modern-lost", route::modernLost, fallback("ROUTE", new HunterEndBranch(route, "modern trail ends; no known continuation", false, HunterEndPlace.LOST), new HunterNoteRouteFailure(route, "ROUTE"))),
-            guard("following", route::following, fallback("FOLLOW", new Timeout(Integer.MAX_VALUE, new HunterFollowTrail(route)), new HunterEndBranchAfterStage(route, "FOLLOW"))),
-            guard("known-field-pending", route::knownFieldPending, fallback("ROUTE", new HunterAwaitKnownField(route), new HunterNoteRouteFailure(route, "ROUTE"))),
-            guard("crossing-approach-due", route::crossingApproachDue, fallback("CROSSING", new Deferred("crossing-approach", () ->
-                new Timeout(route.approachBudgetTicks(), new HunterApproachCrossing(route))), new HunterNoteApproachFailure(route))),
-            guard("portal-candidate-due", route::portalCandidateDue,
-                fallback("CROSSING", new HunterChooseSkip(route), new HunterNoteRouteFailure(route, "CROSSING"))),
-            guard("late-end-due", route::lateEndDue,
-                fallback("CROSSING", new HunterChooseSkip(route), new HunterNoteRouteFailure(route, "CROSSING"))),
-            guard("return-crossing-due", route::returnCrossingDue,
-                fallback("RETURN_CROSSING", new HunterChooseReturn(route), new HunterNoteRouteFailure(route, "RETURN_CROSSING"))),
-            guard("frontiers-exhausted", route::frontiersExhausted, fallback("ROUTE", new HunterNoteNothingLeft(route), new HunterNoteRouteFailure(route, "ROUTE"))),
-            guard("no-branch", route::noBranch, fallback("SELECT", new Timeout(route.settings.integer("acquire-seconds") * 20,
-                new HunterChooseFrontier(route)), new HunterNoteRouteFailure(route, "SELECT")))));
+                endBranch(route, "modern trail keeps returning toward the highway", HunterEndPlace.TOWARD_HIGHWAY), noteRouteFailure(route, "ROUTE"))),
+            guard("modern-only-toward-highway", route::modernOnlyTowardHighway, fallback("ROUTE",
+                endBranch(route, "modern trail only returns toward the highway", HunterEndPlace.TOWARD_HIGHWAY), noteRouteFailure(route, "ROUTE"))),
+            guard("modern-lost", route::modernLost, fallback("ROUTE",
+                endBranch(route, "modern trail ends; no known continuation", HunterEndPlace.LOST), noteRouteFailure(route, "ROUTE"))));
     }
 
-    static Node fallback(String label, Node branch, Node leaf) {
-        return new Selector("fallback(" + label + ")", new RecordFailure(HunterRoute.FAILURE, branch), leaf);
+    private static List<Node> followingTheTrail(HunterRoute route) {
+        return List.of(guard("following", route::following, fallback("FOLLOW", new Timeout(UNBOUNDED, new HunterFollowTrail(route)), endBranchAfterStage(route, "FOLLOW"))));
     }
 
-    private static Node guard(String name, BooleanSupplier fact, Node child) {
-        return new Guard(new Condition(name, sensors -> fact.getAsBoolean()), child);
+    private static List<Node> choosingTheNextBranch(HunterRoute route) {
+        return List.of(
+            guard("known-field-pending", route::knownFieldPending, fallback("ROUTE", new HunterAwaitKnownField(route), noteRouteFailure(route, "ROUTE"))),
+            guard("crossing-approach-due", route::crossingApproachDue, fallback("CROSSING", new Deferred("crossing-approach", () -> approachCrossing(route)), new HunterNoteApproachFailure(route))),
+            guard("portal-candidate-due", route::portalCandidateDue, fallback("CROSSING", new HunterChooseSkip(route), noteRouteFailure(route, "CROSSING"))),
+            guard("late-end-due", route::lateEndDue, fallback("CROSSING", new HunterChooseSkip(route), noteRouteFailure(route, "CROSSING"))),
+            guard("return-crossing-due", route::returnCrossingDue, fallback("RETURN_CROSSING", new HunterChooseReturn(route), noteRouteFailure(route, "RETURN_CROSSING"))),
+            guard("other-dimension-branches-open", route::otherDimensionBranchesOpen, fallback("CROSSING", new HunterQueueOwnPortal(route), noteRouteFailure(route, "CROSSING"))),
+            guard("frontiers-exhausted", route::frontiersExhausted, fallback("ROUTE", new HunterNoteNothingLeft(route), noteRouteFailure(route, "ROUTE"))),
+            guard("no-branch", route::noBranch, fallback("SELECT", new Timeout(route.settings.integer("acquire-seconds") * 20, new HunterChooseFrontier(route)), noteRouteFailure(route, "SELECT"))));
     }
+
+    private static Node inspectStopPoint(HunterRoute route) {
+        return new Guard(new Condition("stop-point-due", sensors -> route.stopPointDue()), fallback("INSPECT",
+            new Timeout(transitionTicks(route), new HunterInspectStopPoint(route)), new HunterNoteStopFailure(route)))
+            .stayWhile(new Condition("until-inspection-finished", sensors -> true));
+    }
+
+    private static Node transitToFrontier(HunterRoute route) {
+        int budget = route.transitBudgetTicks();
+        return new Timeout(budget, new HunterTransitToFrontier(route, budget));
+    }
+
+    private static Node escapeReturn(HunterRoute route) {
+        return new Timeout(route.escapeBudgetTicks(), new HunterEscapeReturn(route));
+    }
+
+    private static Node approachCrossing(HunterRoute route) {
+        return new Timeout(route.approachBudgetTicks(), new HunterApproachCrossing(route));
+    }
+
+    private static int transitionTicks(HunterRoute route) { return route.settings.integer("transition-seconds") * 20; }
+
+    private static Node endBranch(HunterRoute route, String reason, HunterEndPlace place) { return new HunterEndBranch(route, reason, false, place); }
+
+    private static Node endBranchAfterStage(HunterRoute route, String stage) { return new HunterEndBranchAfterStage(route, stage); }
+
+    private static Node noteRouteFailure(HunterRoute route, String stage) { return new HunterNoteRouteFailure(route, stage); }
 }
