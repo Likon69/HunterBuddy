@@ -10,6 +10,8 @@ public final class HunterWorldSession {
     private int worldId;
     private int connectionId;
     private int session;
+    private HunterDimension lastDimension;
+    private Landing arrival;
 
     public HunterWorldSession(MinecraftClient client) { this.client = client; }
 
@@ -37,6 +39,7 @@ public final class HunterWorldSession {
             dimension = null;
             worldId = 0;
         } else if (binding.state() == State.CHANGED) {
+            noteArrival(binding);
             server = binding.server();
             dimension = binding.dimension();
             worldId = binding.worldId();
@@ -45,10 +48,18 @@ public final class HunterWorldSession {
         }
     }
 
+    private void noteArrival(Binding binding) {
+        boolean crossed = lastDimension != null && lastDimension != binding.dimension() && !binding.connectionChanged();
+        arrival = crossed && client.player != null ? new Landing(binding.dimension(), client.player.getX(), client.player.getZ()) : null;
+        lastDimension = binding.dimension();
+    }
+
+    public Landing arrival() { return arrival; }
     public String server() { return server; }
     public HunterDimension dimension() { return dimension; }
     public int session() { return session; }
 
+    public record Landing(HunterDimension dimension, double x, double z) {}
     public enum State { UNAVAILABLE, UNSUPPORTED, UNCHANGED, CHANGED }
     public record Binding(State state, String previousServer, String server, HunterDimension dimension, int worldId, int connectionId, boolean connectionChanged) {}
 }

@@ -94,6 +94,8 @@ public final class HunterSettings {
         integer(group, "lava-low-flight-log-seconds", 5, 1, 600, "M: minimum seconds between two LAVA_LOW_FLIGHT lines.");
         decimal(group, "lava-glide-min-gap", 8, 1, 64, "M: blocks above the lava surface under which a descending gliding bot pitches up and fires a rocket.");
         integer(group, "nether-lava-clearance", 24, 0, 96, "M: blocks above the lava surface under which a flight goal in the Nether is never placed.");
+        integer(group, "user-portal-start-radius", 512, 16, 4096, "M: blocks around the pilot start inside which an active portal counts as the user's and is never crossed.");
+        decimal(group, "user-portal-arrival-radius", 16, 1, 128, "M: blocks around the spawn position after the last dimension change inside which a portal is the user's arrival portal.");
         integer(group, "lava-escape-rounds", 3, 1, 10, "M: complete lava escape rounds that may fail before HunterBot ends stuck.");
         integer(group, "lava-shore-reach", 2, 1, 4, "M: blocks around the bot searched for a dry standing cell when it is in lava.");
         integer(group, "lava-shore-scan", 256, 32, 4096, "M: cells inspected per tick by the dry standing cell search of a lava escape.");

@@ -60,6 +60,7 @@ public final class HunterRoute {
     private final HunterPassageZones passageZones = new HunterPassageZones();
     HunterFrontier branchFrontier;
     final HunterLavaClearance lavaClearance;
+    final HunterUserPortals userPortals;
     final Set<String> failedPortals = new HashSet<>();
     final Map<Long, Integer> approachFailures = new HashMap<>();
     Long approachKey;
@@ -129,7 +130,12 @@ public final class HunterRoute {
         heading = startingHeading == null ? 0 : startingHeading;
         paletteChunksEnabled = player.paletteChunksEnabled();
         regear = new HunterRegear(this);
+        userPortals = new HunterUserPortals(settings, runtime::log, () -> runtime.world().arrival(), startOf(player));
         switchDimension(HunterDimension.from(player.dimensionKey()));
+    }
+
+    private static HunterUserPortals.Start startOf(HunterPlayerView player) {
+        return player.present() ? new HunterUserPortals.Start(HunterDimension.from(player.dimensionKey()), player.x(), player.z()) : null;
     }
 
     HunterDimension dimension() { return dimension; }
@@ -367,7 +373,7 @@ public final class HunterRoute {
     HunterPilotState pilotState() {
         Map<HunterDimension, HunterBranchState> snapshot = new EnumMap<>(branches);
         if (dimension != null) snapshot.put(dimension, branchState());
-        return new HunterPilotState(1, choice.attempts(), ledger.deferrals(clockTick), snapshot, runtime.found().reported(), skips.stream().map(HunterSkip::at).toList(), crossings, false, endCandidate, ledger.ends(), learningState(), search.state());
+        return new HunterPilotState(1, choice.attempts(), ledger.deferrals(clockTick), snapshot, runtime.found().reported(), skips.stream().map(HunterSkip::at).toList(), crossings, false, endCandidate, ledger.ends(), learningState(), search.state(), userPortals.snapshot());
     }
 
     private HunterLearningState learningState() {
@@ -393,6 +399,7 @@ public final class HunterRoute {
         crossings.addAll(state.crossings());
         endCandidate = state.endCandidate();
         search.restore(state.search());
+        userPortals.restore(state.userPortals());
         arrival = false;
         clearBranch();
         acquired = false;

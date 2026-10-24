@@ -43,8 +43,13 @@ public final class HunterChooseCrossingTarget extends Action {
         check.reused.resumeRetry();
         if (!check.reused.present() && check.returning()) reuseReturnPortal();
         if (!check.reused.present()) {
-            check.reused.reuse(HunterCrossingTargets.choosePortal(grid, check.originDimension, check.source, check.route.failedPortals, trail));
+            check.reused.reuse(HunterCrossingTargets.choosePortal(grid, check.originDimension, check.source, this::reusable, trail));
         }
+    }
+
+    private boolean reusable(HunterPortal portal) {
+        return !check.route.failedPortals.contains(HunterPortalGeometry.portalKey(check.originDimension, portal))
+            && !check.route.userPortals.isUser(check.originDimension, portal);
     }
 
     private void reuseReturnPortal() {

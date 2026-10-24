@@ -30,7 +30,7 @@ final class HunterOwnPortals {
         if (grid == null || !otherDimensionBranchesOpen()) return List.of();
         Long2ByteOpenHashMap cells = new Long2ByteOpenHashMap();
         List<Reach> reaches = new ArrayList<>();
-        for (HunterPortal portal : grid.portals.values().stream().filter(known -> known.source() == HunterPortal.Source.OWN)
+        for (HunterPortal portal : route.userPortals.returnable(route.dimension(), grid.portals.values()).stream()
             .sorted(Comparator.comparing(HunterPortal::id)).toList()) {
             if (queued(portal)) continue;
             reaches.add(new Reach(portal, route.travelDistance(grid, route.player.feet().getX() / 16.0, route.player.feet().getZ() / 16.0, key(portal), cells)));

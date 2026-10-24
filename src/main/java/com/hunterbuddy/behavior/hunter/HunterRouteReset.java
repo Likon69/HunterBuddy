@@ -21,7 +21,7 @@ final class HunterRouteReset {
         store.loadPilotState(server)
             .thenCompose(state -> store.savePilotState(server,
                 new HunterPilotState(1, Map.of(), Map.of(), Map.of(), state.reportedSites(), state.skips().stream()
-                    .filter(skip -> skip.status() == HunterNode.Skip.EXPLORED || skip.status() == HunterNode.Skip.FAILED).toList(), List.of(), true, "", Map.of(), state.learning(), HunterSearchState.NONE)))
+                    .filter(skip -> skip.status() == HunterNode.Skip.EXPLORED || skip.status() == HunterNode.Skip.FAILED).toList(), List.of(), true, "", Map.of(), state.learning(), HunterSearchState.NONE, state.userPortals())))
             .thenCompose(done -> store.clearVisited(server))
             .whenComplete((regions, ex) -> {
                 client.execute(() -> report(ex == null ? "ROUTE_RESET visited cleared regions=" + regions

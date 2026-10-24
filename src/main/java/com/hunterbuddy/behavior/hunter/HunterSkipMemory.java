@@ -126,7 +126,7 @@ public final class HunterSkipMemory {
     }
 
     private void retainSeenPortals(HunterGrid grid) {
-        for (HunterPortal portal : grid.portals.values().stream().filter(known -> known.source() == HunterPortal.Source.OBSERVED).toList()) {
+        for (HunterPortal portal : route.userPortals.crossable(route.dimension(), grid.portals.values())) {
             int x = (int) Math.floor(portal.x() / 16);
             int z = (int) Math.floor(portal.z() / 16);
             if (!route.navigation.allowed(grid, route.dimension(), x, z)
