@@ -24,6 +24,7 @@ public final class HunterChooseFrontier extends Action {
             if (route.choice.next() == null) { route.frontierExhausted = true; return Success.INSTANCE; }
             int count = route.choice.selectNext();
             route.frontier = route.choice.next();
+            if (route.choice.unknownPath(route.frontier)) route.beginLineReach(route.frontier);
             route.frontierExhausted = false;
             route.transitBestDistance = Double.POSITIVE_INFINITY;
             route.choice.forgetSavedFrontier();

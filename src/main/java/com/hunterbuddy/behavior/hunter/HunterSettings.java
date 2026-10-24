@@ -92,6 +92,10 @@ public final class HunterSettings {
         integer(group, "lava-cushion-health-margin", 4, 0, 20, "M: with fire resistance, the lava cushions the fall instead of an obsidian block when the damage of landing on the block reaches the remaining health minus this margin.");
         integer(group, "lava-low-flight-blocks", 9, 1, 64, "M: height above a lava column under which a gliding bot logs LAVA_LOW_FLIGHT.");
         integer(group, "lava-low-flight-log-seconds", 5, 1, 600, "M: minimum seconds between two LAVA_LOW_FLIGHT lines.");
+        integer(group, "lava-glide-escape-ticks", 10, 1, 200, "M: consecutive ticks a gliding bot may stay in lava before the lava escape takes the flight over.");
+        integer(group, "lava-anchor-margin", 8, 0, 64, "M: blocks above the lava surface at which the predicted anchor cell must lie for the chestplate cut over lava to be allowed.");
+        integer(group, "steady-flight-max-ticks", 40, 1, 400, "M: ticks a step outside every flight may hold a steady glide before the bot anchors in the air and the step resumes standing.");
+        integer(group, "branch-failure-resumes", 3, 1, 20, "M: times the same branch may fail or stay unreachable before it ends as unreachable.");
         integer(group, "nether-lava-clearance", 24, 0, 96, "M: blocks above the lava surface under which a flight goal in the Nether is never placed.");
         integer(group, "trail-end-confirm-ticks", 10, 1, 200, "M: ticks a seen off-trail cell must block the trail carrot ahead before the branch ends at the visible trail end.");
         integer(group, "crossing-now-chunks", 12, 1, 64, "M: chunks around the bot inside which a seen portal or a crossing decided on signs is crossed at once, the current branch being parked.");

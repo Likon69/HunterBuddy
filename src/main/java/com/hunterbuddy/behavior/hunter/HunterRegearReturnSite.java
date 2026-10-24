@@ -20,7 +20,7 @@ final class HunterRegearReturnSite implements HunterDropSite {
 
     @Override
     public boolean cutReady(Sensors sensors) {
-        if (!sensors.gliding() || !HunterGroundBelow.safeToCut(route.world, sensors)) return false;
+        if (!sensors.gliding() || !HunterGroundBelow.safeToCut(route.world, sensors, route.settings.integer("lava-anchor-margin"))) return false;
         if (!route.regear.box.known()) return withinCutDistance(sensors);
         return fallsOntoFloor(HunterDropPhysics.predict(route.world, sensors));
     }

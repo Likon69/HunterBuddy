@@ -138,7 +138,6 @@ final class HunterKnownPaths {
 
     String blocked() { return settled.size() >= FIELD_CELLS ? "budget" : "unknown"; }
 
-    boolean complete() { return settled.size() < FIELD_CELLS; }
 
     long waypoint(HunterGrid grid, double x, double z, BlockPos feet, HunterTuning tuning) {
         Travel current = travel;

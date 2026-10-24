@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter;
 
+import com.hunterbuddy.behavior.core.FailureCode;
 import com.hunterbuddy.behavior.core.Key;
 import com.hunterbuddy.behavior.core.Scope;
 import com.hunterbuddy.behavior.core.TickContext;
@@ -93,12 +94,14 @@ public final class HunterRoute {
     HunterSegment segment;
     HunterFrontier frontier;
     boolean frontierExhausted;
+    private String lineReach;
     boolean legRefused;
     BlockPos target;
     Long lastKnown;
     double heading;
     String result = "no private old trail available";
     String flightFailure;
+    FailureCode flightFailureCode;
     String acquireFailure;
     private String waiting;
     private long waitingTick;
@@ -148,7 +151,7 @@ public final class HunterRoute {
 
     HunterDimension dimension() { return dimension; }
     long clockTick() { return clockTick; }
-    boolean trailAllowed(HunterGrid grid, int x, int z) { return search.active() || navigation.allowed(grid, dimension, x, z); }
+    boolean trailAllowed(HunterGrid grid, int x, int z) { return search.active() || lineReach != null || navigation.allowed(grid, dimension, x, z); }
     boolean paletteChunksDisabled() { return !paletteChunksEnabled; }
     boolean netherRoofUnsupported() { return !stateRestored && nativeMode() && !baritone.elytraAvailable(); }
     boolean glidingWithoutChestplate() { return !stateRestored && world.client().player.isGliding() && noChestplate(); }
@@ -319,6 +322,7 @@ public final class HunterRoute {
         return !GliderSwap.isChestPiece(world.client().player.getEquippedStack(EquipmentSlot.CHEST))
             && world.countMatching(GliderSwap::isChestPiece) == 0;
     }
+    boolean flightBudgetShort() { return flightFailureCode == FailureCode.BUDGET; }
     boolean noFreeInventorySlot() { return new InventoryLayout(world).freeSlot() < 0; }
 
     void noteInventoryFull() {
@@ -326,15 +330,26 @@ public final class HunterRoute {
         inventoryFullLoggedAt = clockTick;
         runtime.log("INVENTORY_FULL");
     }
-    boolean flightResourcesExhausted() { return flightReserveReached() || noChestplate(); }
     boolean publicLegRefused() { return legRefused; }
     boolean trailMemoryMissing() { return runtime.regions().grid() == null && following(); }
     boolean traceLost() {
         return following() && trailGainAt >= 0 && routeTick - trailGainAt >= TRAIL_PROGRESS_TICKS;
     }
     boolean modernLost() {
-        return modernTrail != null && following() && (modernTrail.view() == null ? modernTrail.arrival() : modernTrail.view().lost())
-            && !modernTrail.onlyTowardHighway();
+        return modernTrail != null && following() && !modernTrail.onlyTowardHighway()
+            && (modernTrail.view() == null ? modernTrail.arrival() : modernTrail.view().lost() && endConfirmed());
+    }
+    boolean viewShowsTrailEnd() {
+        HunterVisibleTrail view = modernTrail == null ? null : modernTrail.view();
+        if (view == null) return false;
+        return view.lost() ? lastKnown != null && HunterVisibleTrail.offTrailBeyond(lastKnown, heading,
+            cell -> navigation.era(runtime.regions().grid(), dimension, HunterCell.x(cell), HunterCell.z(cell))) : view.endSeen();
+    }
+    private boolean endConfirmed() {
+        return endSeenSince != NOT_SEEN && clockTick - endSeenSince >= settings.integer("trail-end-confirm-ticks");
+    }
+    boolean trailEndSeenAhead() {
+        return following() && viewShowsTrailEnd() && !modernTrail.view().lost() && endConfirmed();
     }
     boolean modernOnlyTowardHighway() { return modernTrail != null && following() && modernTrail.onlyTowardHighway(); }
     boolean modernEscapeDue() { return modernTrail != null && following()
@@ -364,6 +379,7 @@ public final class HunterRoute {
     void refresh(long tick) {
         routeTick = tick;
         measuredTuning = settings.tuning();
+        if (player.present()) userPortals.observe(HunterDimension.from(player.dimensionKey()), player.x(), player.z());
         if (passageZones.refresh(navigation, dimension, vd(), crossings, runtime.regions().grid(), runtime::log)) paths.invalidate();
     }
     void waiting(String reason, long tick) { waiting = reason; waitingTick = tick; }
@@ -504,8 +520,22 @@ public final class HunterRoute {
             + " at=" + (at == null ? "null" : Math.round(distance(at))));
     }
 
+    void beginLineReach(HunterFrontier branch) {
+        lineReach = branch.id();
+        runtime.log("OFF_TRAIL_EXCEPTION_ENTERED reason=BRANCH_REACH branch=" + branch.id() + " dim=" + dimension);
+    }
+
+    boolean lineReachActive() { return lineReach != null; }
+
+    void endLineReach() {
+        if (lineReach == null) return;
+        runtime.log("OFF_TRAIL_EXCEPTION_EXITED reason=BRANCH_REACH branch=" + lineReach);
+        lineReach = null;
+    }
+
     void clearBranch() {
         endSeenSince = NOT_SEEN;
+        endLineReach();
         stopPoint = null;
         branchFrontier = null;
         segment = null;
@@ -697,7 +727,14 @@ public final class HunterRoute {
 
     private void concludeBranch(String reason, boolean finished, String kind) {
         if (finished) settleBranch(kind);
-        else postpone(reason);
+        else if (failedTooOften()) giveUpBranch(reason);
+        else postponeAfterFailure(reason);
+    }
+
+    private void postponeAfterFailure(String reason) {
+        List<Postponed> branches = postponed(runtime.regions().grid());
+        postpone(reason);
+        branches.forEach(branch -> choice.noteFailure(branch.id()));
     }
 
     void settleBranch(String kind) {
@@ -708,14 +745,34 @@ public final class HunterRoute {
 
     private void postpone(String reason, String detail) {
         HunterGrid grid = runtime.regions().grid();
-        if (segment == null && lastKnown != null && grid != null) {
-            HunterFrontier requeued = requeuedBand();
-            grid.putFrontier(requeued);
-            choice.park(requeued.id(), reason, requeued.target(), detail);
-            return;
-        }
-        for (String id : branchIds()) choice.park(id, reason, lastKnown, detail);
+        if (requeues(grid)) grid.putFrontier(requeuedBand());
+        for (Postponed branch : postponed(grid)) choice.park(branch.id(), reason, branch.target(), detail);
     }
+
+    private boolean failedTooOften() {
+        return postponed(runtime.regions().grid()).stream()
+            .anyMatch(branch -> choice.failures(branch.id()) + 1 >= settings.integer("branch-failure-resumes"));
+    }
+
+    private void giveUpBranch(String reason) {
+        for (Postponed branch : postponed(runtime.regions().grid())) {
+            choice.settle(branch.id(), HunterBranchLedger.UNREACHABLE);
+            if (branch.target() != null) search.noteIsland(dimension, branch.id(), branch.target());
+            runtime.log("BRANCH_UNREACHABLE id=" + branch.id() + " dim=" + dimension + " failures=" + settings.integer("branch-failure-resumes") + " reason=" + reason);
+        }
+    }
+
+    private boolean requeues(HunterGrid grid) { return segment == null && lastKnown != null && grid != null; }
+
+    private List<Postponed> postponed(HunterGrid grid) {
+        if (requeues(grid)) {
+            HunterFrontier requeued = requeuedBand();
+            return List.of(new Postponed(requeued.id(), requeued.target()));
+        }
+        return branchIds().stream().map(id -> new Postponed(id, lastKnown)).toList();
+    }
+
+    private record Postponed(String id, Long target) {}
 
     private List<String> branchIds() {
         List<String> ids = new ArrayList<>();
@@ -765,15 +822,7 @@ public final class HunterRoute {
         else if (endSeenSince == NOT_SEEN) endSeenSince = clockTick;
     }
 
-    boolean viewShowsTrailEnd() {
-        HunterVisibleTrail view = modernTrail == null ? null : modernTrail.view();
-        return view != null && view.endSeen();
-    }
 
-    boolean trailEndSeenAhead() {
-        return following() && viewShowsTrailEnd() && !modernTrail.view().lost() && endSeenSince != NOT_SEEN
-            && clockTick - endSeenSince >= settings.integer("trail-end-confirm-ticks");
-    }
 
     boolean crossingDueNow() {
         return following() && !crossingRefused && skip == null && approachKey == null && openCrossing() == null

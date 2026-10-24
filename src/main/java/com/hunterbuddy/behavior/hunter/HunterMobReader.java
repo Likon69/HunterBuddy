@@ -14,9 +14,9 @@ public final class HunterMobReader {
         this.species = species;
     }
 
-    public List<HunterSignal.Kind> kinds(HunterMobFacts facts, HunterDimension dimension) {
+    public List<HunterSignal.Kind> kinds(HunterMobFacts facts, HunterDimension dimension, int y) {
         List<HunterSignal.Kind> kinds = new ArrayList<>();
-        add(kinds, HunterSignal.Kind.MOB_MASS, facts.traits().monster());
+        add(kinds, HunterSignal.Kind.MOB_MASS, facts.traits().monster() && dimension.openSky(y));
         add(kinds, HunterSignal.Kind.MOB_EQUIPPED, equipped(facts, dimension));
         add(kinds, HunterSignal.Kind.MOB_GEAR, gear(facts));
         add(kinds, HunterSignal.Kind.PERSISTENT_MOB, named(facts));

@@ -10,6 +10,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.LongFunction;
 
 public final class HunterVisibleTrail {
     private static final double BRANCH_TIE = Math.toRadians(15);
@@ -139,14 +140,13 @@ public final class HunterVisibleTrail {
     public boolean strict() { return rules.strict(); }
     public List<HunterTrailBranch> otherBranches() { return branches.stream().filter(branch -> !branch.equals(chosen)).toList(); }
 
-    public boolean endSeen() { return cap != null && chosen == null && !border(cap) && offTrailBeyond(cap); }
+    public boolean endSeen() { return cap != null && chosen == null && !border(cap) && offTrailBeyond(cap, localDirection(cap), this::era); }
 
-    private boolean offTrailBeyond(long end) {
-        double direction = localDirection(end);
+    public static boolean offTrailBeyond(long end, double direction, LongFunction<ChunkEra> eraOf) {
         for (int step = 1; step <= END_LOOKAHEAD; step++) {
             long cell = HunterCell.key((int) Math.round(HunterCell.x(end) + Math.cos(direction) * step),
                 (int) Math.round(HunterCell.z(end) + Math.sin(direction) * step));
-            ChunkEra beyond = era(cell);
+            ChunkEra beyond = eraOf.apply(cell);
             if (beyond == ChunkEra.UNSEEN || beyond.trail()) return false;
         }
         return true;

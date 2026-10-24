@@ -42,7 +42,7 @@ public final class HunterSwapAirEquipment extends Action {
             boolean glider = equipment.glider();
             ItemStack worn = player.getEquippedStack(EquipmentSlot.CHEST);
             if (expected != null) {
-                if (!glider && !HunterGroundBelow.safeDuringFall(route.world, ctx.sensors())) return fail(FailureCode.REFUSED, "lava appeared during the chestplate exchange");
+                if (!glider && !HunterGroundBelow.safeDuringFall(route.world, ctx.sensors(), route.settings.integer("lava-anchor-margin"))) return fail(FailureCode.REFUSED, "lava appeared during the chestplate exchange");
                 ItemStack comparable = worn.copy();
                 if (expected.isDamageable()) comparable.setDamage(expected.getDamage());
                 if ((glider || !ctx.sensors().gliding()) && ItemStack.areEqual(comparable, expected)
@@ -50,7 +50,7 @@ public final class HunterSwapAirEquipment extends Action {
                 return new Running("waiting for confirmed air equipment exchange");
             }
             if (equipment.wearable(worn) && route.outputs.inventory().confirmedChest(worn)) return Success.INSTANCE;
-            if (!glider && (!HunterGroundBelow.safeToCut(route.world, ctx.sensors()) || !ready.test(ctx.sensors()))) {
+            if (!glider && (!HunterGroundBelow.safeToCut(route.world, ctx.sensors(), route.settings.integer("lava-anchor-margin")) || !ready.test(ctx.sensors()))) {
                 return fail(FailureCode.REFUSED, "drop cutoff is no longer safe or aligned");
             }
             if (!player.isCreative() && EnchantmentHelper.hasAnyEnchantmentsWith(worn, EnchantmentEffectComponentTypes.PREVENT_ARMOR_CHANGE)) {

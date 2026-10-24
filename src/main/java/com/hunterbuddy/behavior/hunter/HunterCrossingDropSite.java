@@ -15,13 +15,14 @@ final class HunterCrossingDropSite implements HunterDropSite {
     @Override
     public boolean dropColumnAllowed(Sensors sensors) {
         BlockPos drop = HunterAwaitAnchor.dropCell(sensors);
-        return check.route.navigation.trailChunks().era(check.route.runtime.regions().grid(check.originDimension), check.originDimension,
-            drop.getX() >> 4, drop.getZ() >> 4).trail();
+        HunterGrid grid = check.route.runtime.regions().grid(check.originDimension);
+        if (check.reused.present()) return check.route.trailAllowed(grid, drop.getX() >> 4, drop.getZ() >> 4);
+        return check.route.navigation.trailChunks().era(grid, check.originDimension, drop.getX() >> 4, drop.getZ() >> 4).trail();
     }
 
     @Override
     public boolean cutReady(Sensors sensors) {
-        if (!check.aim.chosen() || !sensors.gliding() || !HunterGroundBelow.safeToCut(check.route.world, sensors)) return false;
+        if (!check.aim.chosen() || !sensors.gliding() || !HunterGroundBelow.safeToCut(check.route.world, sensors, check.route.settings.integer("lava-anchor-margin"))) return false;
         if (!check.reused.present()) return withinCutDistance(sensors);
         return check.reused.shape() != null && HunterPortalGeometry.acceptedAnchor(
             HunterDropPhysics.predict(check.route.world, sensors).cell(), check.reused.stand(), check.reused.normal());

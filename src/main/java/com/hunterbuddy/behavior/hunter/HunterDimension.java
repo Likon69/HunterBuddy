@@ -5,6 +5,7 @@ import com.hunterbuddy.behavior.mc.WorldReader;
 public enum HunterDimension {
     OVERWORLD("minecraft:overworld"), NETHER("minecraft:the_nether");
 
+    private static final int ROOF_Y = 127;
     private final String key;
 
     HunterDimension(String key) {
@@ -12,6 +13,8 @@ public enum HunterDimension {
     }
 
     public String key() { return key; }
+
+    public boolean openSky(int y) { return this == OVERWORLD || y > ROOF_Y; }
 
     public HunterDimension opposite() {
         return this == OVERWORLD ? NETHER : OVERWORLD;

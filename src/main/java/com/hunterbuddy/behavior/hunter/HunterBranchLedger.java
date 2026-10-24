@@ -30,12 +30,19 @@ final class HunterBranchLedger {
 
     void park(HunterDimension dimension, String id, String reason, long tick, Long target, int cells) {
         Parked known = parked.get(id);
-        parked.put(id, new Parked(dimension, reason, tick, known == null ? 0 : known.resumes(), target, cells, false));
+        parked.put(id, new Parked(dimension, reason, tick, known == null ? 0 : known.resumes(), known == null ? 0 : known.failures(), target, cells, false));
     }
+
+    void noteFailure(String id) {
+        Parked known = parked.get(id);
+        if (known != null) parked.put(id, new Parked(known.dimension(), known.reason(), known.tick(), known.resumes(), known.failures() + 1, known.target(), known.cells(), known.woken()));
+    }
+
+    int failures(String id) { Parked known = parked.get(id); return known == null ? 0 : known.failures(); }
 
     void resume(String id) {
         Parked known = parked.get(id);
-        if (known != null) parked.put(id, new Parked(known.dimension(), known.reason(), known.tick(), known.resumes() + 1, known.target(), known.cells(), false));
+        if (known != null) parked.put(id, new Parked(known.dimension(), known.reason(), known.tick(), known.resumes() + 1, known.failures(), known.target(), known.cells(), false));
     }
 
     boolean finish(HunterDimension dimension, String id, String kind) {
@@ -44,7 +51,7 @@ final class HunterBranchLedger {
     }
 
     void wakeAll() {
-        parked.replaceAll((id, known) -> new Parked(known.dimension(), known.reason(), known.tick(), known.resumes(), known.target(), known.cells(), true));
+        parked.replaceAll((id, known) -> new Parked(known.dimension(), known.reason(), known.tick(), known.resumes(), known.failures(), known.target(), known.cells(), true));
     }
 
     boolean woken(String id, LongToIntFunction trailCells) {
@@ -55,7 +62,7 @@ final class HunterBranchLedger {
     Map<String, HunterDeferral> deferrals(long clock) {
         Map<String, HunterDeferral> snapshot = new HashMap<>();
         parked.forEach((id, known) -> snapshot.put(id, new HunterDeferral(known.dimension(), known.reason(), Math.max(0, clock - known.tick()),
-            known.resumes(), known.target(), known.cells(), known.woken())));
+            known.resumes(), known.failures(), known.target(), known.cells(), known.woken())));
         return snapshot;
     }
 
@@ -79,7 +86,7 @@ final class HunterBranchLedger {
     void restore(Map<String, HunterDeferral> deferrals, Map<String, String> finished, long clock) {
         parked.clear();
         ends.clear();
-        deferrals.forEach((id, known) -> parked.put(id, new Parked(known.dimension(), known.reason(), clock - known.age(), known.resumes(),
+        deferrals.forEach((id, known) -> parked.put(id, new Parked(known.dimension(), known.reason(), clock - known.age(), known.resumes(), known.failures(),
             known.target(), known.cells(), known.woken())));
         ends.putAll(finished);
     }
@@ -99,5 +106,5 @@ final class HunterBranchLedger {
 
     private static String key(HunterDimension dimension, String id) { return dimension + "|" + id; }
 
-    private record Parked(HunterDimension dimension, String reason, long tick, int resumes, Long target, int cells, boolean woken) {}
+    private record Parked(HunterDimension dimension, String reason, long tick, int resumes, int failures, Long target, int cells, boolean woken) {}
 }

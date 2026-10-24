@@ -75,7 +75,13 @@ public final class HunterSearchTree {
         Node flight = new Timeout(HunterTreeKit.ticks(route.settings.integer("survey-seconds")),
             new Sequence("aim-then-fly-the-survey-line", new HunterAimAirApproach(alongSurvey), flightAndWatch));
         return guard("surveying", route.search::surveying, fallback("SURVEY_FLIGHT", flight,
-            HunterTrailFlightTree.failureReaction(route, new HunterNoteSurveyEnded(route, HunterNoteSurveyEnded.End.FAILED))));
+            HunterTrailFlightTree.failureReaction(route, surveyFailure(route))));
+    }
+
+    private static Node surveyFailure(HunterRoute route) {
+        return new Selector("survey-failure", new Sequence("survey-needs-rockets",
+            new Condition("flight-budget-short", sensors -> route.flightBudgetShort()), new HunterRequestRegear(route)),
+            new HunterNoteSurveyEnded(route, HunterNoteSurveyEnded.End.FAILED));
     }
 
     private static Node knownIsland(HunterRoute route) {

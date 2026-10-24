@@ -159,6 +159,7 @@ public final class HunterBoxTree {
 
     private static Node takeoff(HunterRoute route) {
         return new Deferred("takeoff-for-platform", () -> {
+            if (HunterTravelTree.nativeMode(route)) return new Succeed();
             FlightPlan plan = HunterTreeKit.flightPlan(route, route.world::feet);
             plan.equipmentJournal = route.journal;
             return FlightScope.unmeasured(plan, new Timeout(1800, new Sequence("wear-arm-and-take-off",

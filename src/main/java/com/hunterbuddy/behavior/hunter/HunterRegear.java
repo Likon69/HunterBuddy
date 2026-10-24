@@ -76,7 +76,7 @@ public final class HunterRegear {
             && !InventoryLayout.silkPickaxe(stack) && stack.isSuitableFor(Blocks.ENDER_CHEST.getDefaultState());
     }
 
-    boolean wanted() { return route.regearRequested || needs.triggered(); }
+    boolean wanted() { return route.regearRequested || needs.triggered() || route.flightReserveReached(); }
     boolean needed() { return box.known() || (paused() ? standing() : wanted() || cleanupNeeded()); }
     boolean paused() { return now < retryAt; }
     boolean standing() { return started && !done && (service.placed || spare.placed) || shulkerStanding(); }

@@ -9,6 +9,7 @@ import com.hunterbuddy.behavior.nodes.Deferred;
 import com.hunterbuddy.behavior.nodes.FlightScope;
 import com.hunterbuddy.behavior.nodes.RedeployGlide;
 import com.hunterbuddy.behavior.nodes.Selector;
+import com.hunterbuddy.behavior.nodes.Succeed;
 import com.hunterbuddy.behavior.nodes.Sequence;
 import com.hunterbuddy.behavior.nodes.Timeout;
 import com.hunterbuddy.behavior.nodes.WithLease;
@@ -66,6 +67,7 @@ final class HunterAirDropTree {
 
     static Node takeoff(HunterRoute route) {
         return new Deferred("air-drop-takeoff", () -> {
+            if (HunterTravelTree.nativeMode(route)) return new Succeed();
             FlightPlan plan = HunterTreeKit.flightPlan(route, route.world::feet);
             plan.equipmentJournal = route.journal;
             plan.oneWay = true;

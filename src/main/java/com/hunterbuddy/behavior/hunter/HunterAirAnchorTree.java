@@ -38,7 +38,7 @@ final class HunterAirAnchorTree {
     }
 
     private static Node dropOntoSupport(HunterRoute route, HunterDropSite site) {
-        return new While(new Condition("no-lava-during-drop", sensors -> HunterGroundBelow.safeDuringFall(route.world, sensors)),
+        return new While(new Condition("no-lava-during-drop", sensors -> HunterGroundBelow.safeDuringFall(route.world, sensors, route.settings.integer("lava-anchor-margin"))),
             new Selector("existing-support-or-air-anchor",
                 new If(new Condition("existing-portal-support", sensors -> site.existingSupport()), standOnExistingSupport(site)),
                 new If(new Condition("new-air-anchor", sensors -> !site.existingSupport()), placeAnchor(route, site))).propagateFailures());

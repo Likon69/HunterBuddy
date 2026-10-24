@@ -50,6 +50,10 @@ final class HunterBranchChoice {
         attempts.putAll(restored);
     }
 
+    int failures(String id) { return route.ledger.failures(id); }
+
+    void noteFailure(String id) { route.ledger.noteFailure(id); }
+
     void forgetUnknownFrontiers() { unknownFrontiers.clear(); }
 
     void forgetSavedFrontier() { saved = null; }
@@ -63,7 +67,8 @@ final class HunterBranchChoice {
     HunterFrontier best() {
         HunterFrontier waiting = branchParkedForCrossing();
         if (waiting != null) return waiting;
-        return resuming ? bestResumable() : bestFresh();
+        HunterFrontier found = resuming ? bestResumable() : bestFresh();
+        return found != null || fieldPending ? found : lineReachBranch();
     }
 
     private HunterFrontier branchParkedForCrossing() {
@@ -228,8 +233,7 @@ final class HunterBranchChoice {
 
     private boolean knownFrontierPath(HunterGrid grid, HunterFrontier branch, double length) {
         if (Double.isNaN(length)) { fieldPending = true; return false; }
-        if (Double.isFinite(length)) return true;
-        if (route.paths.complete()) settleUnreachable(branch);
+        if (Double.isFinite(length)) { unknownFrontiers.remove(branch.id()); return true; }
         if (unknownFrontiers.add(branch.id())) {
             route.runtime.log("FRONTIER_SKIPPED_UNKNOWN_PATH id=" + branch.id() + " distance=" + route.distance(branch.target())
                 + " reason=" + route.unreachableReason(branch.target()));
@@ -237,11 +241,29 @@ final class HunterBranchChoice {
         return false;
     }
 
-    private void settleUnreachable(HunterFrontier branch) {
-        if (!route.ledger.parked(branch.id())) {
-            park(branch.id(), "no allowed path", branch.target());
-            return;
+    boolean unknownPath(HunterFrontier branch) { return unknownFrontiers.contains(branch.id()); }
+
+    private HunterFrontier lineReachBranch() {
+        HunterGrid grid = route.runtime.regions().grid();
+        if (grid == null || unknownFrontiers.isEmpty()) return null;
+        List<HunterFrontier> unknown = grid.frontier.values().stream()
+            .filter(branch -> unknownFrontiers.contains(branch.id()) && !route.ledger.ended(route.dimension(), branch.id()))
+            .sorted(Comparator.comparingDouble((HunterFrontier branch) -> route.distance(branch.target())).thenComparing(HunterFrontier::id)).toList();
+        for (HunterFrontier branch : unknown) {
+            if (route.ledger.failures(branch.id()) >= route.settings.integer("branch-failure-resumes")) {
+                settleUnreachable(branch);
+                continue;
+            }
+            if (!route.runtime.regions().loadAt(HunterCell.x(branch.target()), HunterCell.z(branch.target()))) {
+                fieldPending = true;
+                return null;
+            }
+            return branch;
         }
+        return null;
+    }
+
+    private void settleUnreachable(HunterFrontier branch) {
         settle(branch.id(), HunterBranchLedger.UNREACHABLE);
         route.search.noteIsland(route.dimension(), branch.id(), branch.target());
         route.runtime.log("BRANCH_UNREACHABLE id=" + branch.id() + " dim=" + route.dimension() + " resumes=" + route.ledger.resumes(branch.id()));

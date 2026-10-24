@@ -1,11 +1,15 @@
 package com.hunterbuddy.behavior.hunter;
 
+import com.hunterbuddy.behavior.core.FailureCode;
 import com.hunterbuddy.behavior.core.Node;
 import com.hunterbuddy.behavior.core.Sensors;
 import com.hunterbuddy.behavior.mc.FlightPlan;
 import com.hunterbuddy.behavior.nodes.Condition;
+import com.hunterbuddy.behavior.nodes.Deferred;
+import com.hunterbuddy.behavior.nodes.Fail;
 import com.hunterbuddy.behavior.nodes.Guard;
 import com.hunterbuddy.behavior.nodes.RecordFailure;
+import com.hunterbuddy.behavior.nodes.ReactiveSelector;
 import com.hunterbuddy.behavior.nodes.Selector;
 import com.hunterbuddy.behavior.nodes.Sequence;
 import com.hunterbuddy.behavior.nodes.SteadyFlight;
@@ -48,15 +52,32 @@ final class HunterTreeKit {
     }
 
     static Node steadyFlight(HunterRoute route, Node waiting) {
+        HunterGlideClock clock = new HunterGlideClock(route.settings.integer("steady-flight-max-ticks"));
+        return new Sequence("glide-budgeted-step", new HunterRestartGlideClock(clock), new ReactiveSelector("steady-glide-or-anchor",
+            new Guard(new Condition("steady-glide-over-budget", clock::exceeded), anchorThenResume(route, waiting.name(), clock))
+                .stayWhile(new Condition("until-anchored", sensors -> true)),
+            heldGlide(route, waiting)));
+    }
+
+    private static Node heldGlide(HunterRoute route, Node waiting) {
         FlightPlan hold = flightPlan(route, route.world::feet);
         hold.equipmentJournal = route.journal;
         return new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK), LeasePolicy.WAIT, new SteadyFlight(hold, waiting));
     }
 
-    static Node anchorIfGliding(HunterRoute route) {
+    private static Node anchorThenResume(HunterRoute route, String stage, HunterGlideClock clock) {
+        return new Sequence("anchor-then-resume-step", new HunterNoteSteadyAnchor(route, stage, clock), new Deferred("anchor-long-glide", () -> anchorGliding(route)),
+            new Fail(FailureCode.NO_OPTION, "step resumes standing after the air anchor"));
+    }
+
+    private static Node anchorGliding(HunterRoute route) {
         HunterAirStopSite here = new HunterAirStopSite(route, route.world::feet);
-        return new Selector("anchor-in-air-if-gliding", new Sequence("anchor-gliding-bot", new Condition("gliding", Sensors::gliding),
-            HunterAirAnchorTree.build(route, new HunterDropFlight(), here)), new Succeed());
+        return new Sequence("anchor-gliding-bot", new Condition("gliding", Sensors::gliding),
+            HunterAirAnchorTree.build(route, new HunterDropFlight(), here));
+    }
+
+    static Node anchorIfGliding(HunterRoute route) {
+        return new Selector("anchor-in-air-if-gliding", anchorGliding(route), new Succeed());
     }
 
     static Node recoverThen(String name, Node recovery, Node next) {

@@ -16,6 +16,7 @@ final class HunterUserPortals {
     private final Supplier<HunterWorldSession.Landing> landing;
     private final Start start;
     private final Set<String> marked = new TreeSet<>();
+    private boolean startLeft;
 
     record Start(HunterDimension dimension, double x, double z) {}
 
@@ -45,6 +46,11 @@ final class HunterUserPortals {
     }
 
 
+    void observe(HunterDimension dimension, double x, double z) {
+        if (startLeft || start == null) return;
+        startLeft = start.dimension() != dimension || Math.hypot(x - start.x(), z - start.z()) > settings.integer("user-portal-start-radius");
+    }
+
     List<String> snapshot() { return List.copyOf(marked); }
 
     void restore(List<String> saved) {
@@ -65,7 +71,7 @@ final class HunterUserPortals {
     }
 
     private boolean nearStart(HunterDimension dimension, HunterPortal portal) {
-        return start != null && start.dimension() == dimension
+        return start != null && !startLeft && start.dimension() == dimension
             && Math.hypot(portal.x() - start.x(), portal.z() - start.z()) <= settings.integer("user-portal-start-radius");
     }
 }

@@ -13,6 +13,7 @@ final class HunterLavaHazard {
     private long cellChosenAt = NONE;
     private long sendDelay = NONE;
     private int failedRounds;
+    private int ticksInLava;
     private long lowFlightQuietUntil;
     private BlockPos escapeStart;
     private HunterLavaExit escapeMethod;
@@ -45,7 +46,9 @@ final class HunterLavaHazard {
         return gap.isPresent() && gap.getAsDouble() > route.settings.integer("lava-glide-min-height");
     }
 
-    boolean escapeWanted(Sensors sensors) { return sensors.inLava() && !sensors.gliding(); }
+    boolean escapeWanted(Sensors sensors) {
+        return sensors.inLava() && (!sensors.gliding() || ticksInLava >= route.settings.integer("lava-glide-escape-ticks"));
+    }
 
     void noteFall(Sensors sensors) {
         OptionalDouble gap = HunterGroundBelow.lavaGap(route.world, sensors);
@@ -80,7 +83,9 @@ final class HunterLavaHazard {
     }
 
     void observe(long tick, Sensors sensors) {
+        ticksInLava = sensors.inLava() ? ticksInLava + 1 : 0;
         if (!sensors.inLava()) failedRounds = 0;
+        if (sensors.gliding() && ticksInLava == route.settings.integer("lava-glide-escape-ticks")) route.runtime.log("LAVA_ESCAPE_WHILE_GLIDING ticks=" + ticksInLava);
         if (!sensors.gliding() || tick < lowFlightQuietUntil) return;
         OptionalDouble gap = HunterGroundBelow.lavaGap(route.world, sensors);
         if (gap.isEmpty() || gap.getAsDouble() >= route.settings.integer("lava-low-flight-blocks")) return;

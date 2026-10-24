@@ -23,14 +23,18 @@ final class HunterGroundBelow {
         return null;
     }
 
-    static boolean safeToCut(WorldReader world, Sensors sensors) {
+    static boolean safeToCut(WorldReader world, Sensors sensors, int lavaMargin) {
         Floor floor = scan(world, HunterDropPhysics.Motion.of(sensors).feet());
-        return !sensors.inLava() && floor != null && floor.solid() && !floor.lava();
+        return clearOfLava(world, sensors, floor, lavaMargin) && (floor.lava() || floor.solid());
     }
 
-    static boolean safeDuringFall(WorldReader world, Sensors sensors) {
-        Floor floor = scan(world, HunterDropPhysics.Motion.of(sensors).feet());
-        return !sensors.inLava() && floor != null && !floor.lava();
+    static boolean safeDuringFall(WorldReader world, Sensors sensors, int lavaMargin) {
+        return clearOfLava(world, sensors, scan(world, HunterDropPhysics.Motion.of(sensors).feet()), lavaMargin);
+    }
+
+    private static boolean clearOfLava(WorldReader world, Sensors sensors, Floor floor, int lavaMargin) {
+        if (sensors.inLava() || floor == null) return false;
+        return !floor.lava() || HunterDropPhysics.predict(world, sensors).cell().getY() >= floor.cell().getY() + 1 + lavaMargin;
     }
 
     static OptionalDouble lavaGap(WorldReader world, Sensors sensors) {

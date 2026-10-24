@@ -17,6 +17,7 @@ final class HunterFlightCarrot {
     private final HunterAirApproach approach;
     private BlockPos approachPoint;
     private BlockPos desired;
+    private List<HunterGroundPoint> lavaPath;
     private long trailLoggedAt = -TRAIL_LOG_TICKS;
     private long raisedLoggedAt = -TRAIL_LOG_TICKS;
 
@@ -35,7 +36,7 @@ final class HunterFlightCarrot {
     void observe(Sensors sensors, FlightPlan plan) {
         long started = System.nanoTime();
         try {
-            desired = outOfBlocks(chosenCarrot(sensors, plan));
+            desired = lavaCleared(outOfBlocks(chosenCarrot(sensors, plan)), sensors);
         } catch (OperationFailure ex) {
             throw ex;
         } catch (RuntimeException ex) {
@@ -48,7 +49,6 @@ final class HunterFlightCarrot {
     private BlockPos chosenCarrot(Sensors sensors, FlightPlan plan) {
         boolean alongTrail = route.flyingAlongTrail();
         BlockPos carrot = alongTrail ? alongTrail(sensors, plan) : route.crossingApproachActive() ? beyondCrossingPoint(sensors, plan) : towardPoint(sensors, plan);
-        route.noteTrailEndSeen(alongTrail && route.viewShowsTrailEnd());
         return carrot;
     }
 
@@ -57,6 +57,7 @@ final class HunterFlightCarrot {
         BlockPos goal = routePoint(plan);
         List<HunterGroundPoint> path = trail.carrot(new HunterGroundPoint(sensors.x(), sensors.z()), route.heading, distance,
             new HunterGroundPoint(goal.getX() + 0.5, goal.getZ() + 0.5));
+        lavaPath = path;
         BlockPos carrot = carrotAt(path, sensors);
         logTrailCarrot(distance, carrot);
         return carrot;
@@ -65,7 +66,7 @@ final class HunterFlightCarrot {
     private BlockPos carrotAt(List<HunterGroundPoint> path, Sensors sensors) {
         HunterGroundPoint end = path.getLast();
         int y = Math.clamp(sensors.feetY(), LOWEST_GOAL_Y, HIGHEST_GOAL_Y);
-        return BlockPos.ofFloored(end.x(), route.lavaClearance.raise(y, sensors.feetY(), path), end.z());
+        return BlockPos.ofFloored(end.x(), y, end.z());
     }
 
     private BlockPos towardPoint(Sensors sensors, FlightPlan plan) {
@@ -73,6 +74,7 @@ final class HunterFlightCarrot {
         BlockPos goal = routePoint(plan);
         List<HunterGroundPoint> path = trail.toward(new HunterGroundPoint(sensors.x(), sensors.z()),
             new HunterTrailCarrot.Goal(new HunterGroundPoint(goal.getX() + 0.5, goal.getZ() + 0.5), route.onwardHeading()), distance);
+        lavaPath = path;
         BlockPos carrot = carrotAt(path, sensors);
         logTrailCarrot(distance, carrot);
         return carrot;
@@ -80,11 +82,16 @@ final class HunterFlightCarrot {
 
     private BlockPos beyondCrossingPoint(Sensors sensors, FlightPlan plan) {
         BlockPos goal = routePoint(plan);
+        lavaPath = null;
         BlockPos point = new BlockPos(goal.getX(), Math.clamp(sensors.feetY(), LOWEST_GOAL_Y, HIGHEST_GOAL_Y), goal.getZ());
         if (approachPoint == null || approachPoint.getX() != point.getX() || approachPoint.getZ() != point.getZ()) approach.reset();
         approachPoint = point;
         approach.aim(sensors);
         return approach.destination();
+    }
+
+    private BlockPos lavaCleared(BlockPos carrot, Sensors sensors) {
+        return lavaPath == null ? carrot : new BlockPos(carrot.getX(), route.lavaClearance.raise(carrot.getY(), sensors.feetY(), lavaPath), carrot.getZ());
     }
 
     private BlockPos outOfBlocks(BlockPos carrot) {

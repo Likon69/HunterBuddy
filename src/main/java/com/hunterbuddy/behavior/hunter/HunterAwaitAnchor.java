@@ -27,7 +27,7 @@ public final class HunterAwaitAnchor extends Action {
         try {
             Sensors sensors = ctx.sensors();
             if (sensors.onGround() || sensors.inWater() || sensors.submerged()) return fail(FailureCode.CONDITION_FALSE, "touched down before the anchor was placed");
-            if (!HunterGroundBelow.safeDuringFall(route.world, sensors)) return fail(FailureCode.REFUSED, "lava under the falling anchor");
+            if (!HunterGroundBelow.safeDuringFall(route.world, sensors, route.settings.integer("lava-anchor-margin"))) return fail(FailureCode.REFUSED, "lava under the falling anchor");
             if (moment(HunterDropPhysics.Motion.of(sensors), HunterDimension.hasCeiling(route.world), route.world.topY(),
                 !HunterRegearBox.filled(route.world, route.world.feet().down()), !HunterRegearBox.filled(route.world, route.world.feet().down(2)))) return Success.INSTANCE;
             return new Running("falling to the anchor moment");

@@ -132,6 +132,7 @@ public final class HunterSkipMemory {
             if (route.highways.distance(route.dimension(), portal.x(), portal.z()) <= route.tuning().highwayTolerance()) continue;
             HunterNode node = new HunterNode(route.dimension(), x, z, HunterNode.Kind.STOP, HunterNode.Square.SEEN_PORTAL, 0,
                 route.navigation.era(grid, route.dimension(), x, z), List.of(), route.player.epochMs());
+            route.openPortalCorridor(node);
             if (retained(node) != null) continue;
             HunterNode stored = grid.nodes.getOrDefault(node.id, node);
             stored.inspected = true;

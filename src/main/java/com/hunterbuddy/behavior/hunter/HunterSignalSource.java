@@ -154,7 +154,8 @@ public final class HunterSignalSource {
     }
 
     private void noteFlow(BlockPos pos, BlockState state) {
-        if (state.getFluidState().isOf(Fluids.FLOWING_LAVA)) lava.add(pos.getX(), pos.getY(), pos.getZ());
+        Frame current = frame;
+        if (current != null && current.dimension().openSky(pos.getY()) && state.getFluidState().isOf(Fluids.FLOWING_LAVA)) lava.add(pos.getX(), pos.getY(), pos.getZ());
     }
 
     private void track(Frame frame, int id) { offer(entities, new Tracked(frame.session(), id, 0)); }
@@ -216,7 +217,7 @@ public final class HunterSignalSource {
         HunterMobFacts facts = view.facts(entity, System.currentTimeMillis());
         logExcludedCarry(entity, facts);
         boolean emitted = false;
-        for (HunterSignal.Kind kind : reader.kinds(facts, frame.dimension())) {
+        for (HunterSignal.Kind kind : reader.kinds(facts, frame.dimension(), entity.getBlockY())) {
             if (!firstReport(entity, kind)) continue;
             processor.capture(mobCapture(entity, kind, facts, frame), policy);
             emitted = true;

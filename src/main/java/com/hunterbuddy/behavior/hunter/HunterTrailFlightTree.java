@@ -71,12 +71,6 @@ public final class HunterTrailFlightTree {
     }
 
     static Node failureReaction(HunterRoute route, Node lastResort) {
-        return new Sequence("flight-failed", new HunterNoteFlightFailure(route),
-            new Selector("flight-failure-reaction", resourcesExhausted(route), lastResort));
-    }
-
-    private static Node resourcesExhausted(HunterRoute route) {
-        return new Sequence("flight-resources-exhausted",
-            new Condition("flight-resources-exhausted", sensors -> route.flightResourcesExhausted()), new HunterRequestRegear(route));
+        return new Sequence("flight-failed", new HunterNoteFlightFailure(route), lastResort);
     }
 }
