@@ -37,6 +37,7 @@ public class HunterChooseSkip extends Action {
             }
             HunterCheckPoint point = new HunterCheckPoint(node.x(), route.player.feet().getY(), node.z());
             route.skip = new HunterCheckContext(route, node, point);
+            route.openPortalCorridor(node);
             route.runtime.log("SKIP_SELECTED kind=" + node.kind + " node=" + node.id + " dim=" + node.dimension
                 + " distance=" + route.distance(HunterCell.key(node.chunkX, node.chunkZ)) + " late=" + node.late + " now=" + atOnce());
             return Success.INSTANCE;

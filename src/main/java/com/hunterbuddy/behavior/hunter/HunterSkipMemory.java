@@ -129,8 +129,7 @@ public final class HunterSkipMemory {
         for (HunterPortal portal : route.userPortals.crossable(route.dimension(), grid.portals.values())) {
             int x = (int) Math.floor(portal.x() / 16);
             int z = (int) Math.floor(portal.z() / 16);
-            if (!route.navigation.allowed(grid, route.dimension(), x, z)
-                || route.highways.distance(route.dimension(), portal.x(), portal.z()) <= route.tuning().highwayTolerance()) continue;
+            if (route.highways.distance(route.dimension(), portal.x(), portal.z()) <= route.tuning().highwayTolerance()) continue;
             HunterNode node = new HunterNode(route.dimension(), x, z, HunterNode.Kind.STOP, HunterNode.Square.SEEN_PORTAL, 0,
                 route.navigation.era(grid, route.dimension(), x, z), List.of(), route.player.epochMs());
             if (retained(node) != null) continue;

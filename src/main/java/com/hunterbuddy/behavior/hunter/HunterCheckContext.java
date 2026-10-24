@@ -32,6 +32,7 @@ public final class HunterCheckContext {
     HunterCheckPoint source;
     HunterCheckPoint expected;
     HunterCheckPoint destination;
+    HunterCheckPoint returnArrival;
     HunterPortalSite site;
     HunterPortalShape sourcePortal;
     HunterPortalShape destinationPortal;
@@ -126,6 +127,11 @@ public final class HunterCheckContext {
     public boolean readyToPersist() { return returned; }
     public boolean returning() { return returnCrossing != null; }
     public boolean inDestination() { return arrivedAt > 0; }
+    public boolean returnOffset() {
+        return returning() && !returned && inDestination() && HunterDimension.from(route.player.dimensionKey()) == returnCrossing.from()
+            && returnOffsetChunks() > route.settings.integer("return-arrival-chunks");
+    }
+    double returnOffsetChunks() { return Math.hypot(route.player.x() - returnCrossing.source().x(), route.player.z() - returnCrossing.source().z()) / 16; }
     public boolean sourcePortalLit() { return sourcePortal != null; }
     public boolean frameComplete() { return site != null && placed.containsAll(site.frame()); }
     public boolean frameSiteReached() { return siteReached; }

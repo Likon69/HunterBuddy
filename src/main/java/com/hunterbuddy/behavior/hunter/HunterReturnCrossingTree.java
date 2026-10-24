@@ -9,6 +9,7 @@ import com.hunterbuddy.behavior.nodes.ReactiveSelector;
 import com.hunterbuddy.behavior.nodes.RepeatUntil;
 import com.hunterbuddy.behavior.nodes.Sequence;
 import com.hunterbuddy.behavior.nodes.Timeout;
+import net.minecraft.util.math.BlockPos;
 
 public final class HunterReturnCrossingTree {
     private static final HunterCheckRecord.Result FAILURE = HunterCheckRecord.Result.FAILED_RETURN;
@@ -21,6 +22,7 @@ public final class HunterReturnCrossingTree {
             new ReactiveSelector("return-crossing",
                 abortFailedReturn(check, step),
                 persistReturned(check, step),
+                flyBackToSource(check, step),
                 completeReturn(check, step),
                 enterReturnPortal(check, step),
                 igniteReturnPortal(check, step),
@@ -46,9 +48,22 @@ public final class HunterReturnCrossingTree {
         return new Sequence("persist-check", new HunterBeginStage(check, "PERSIST"), new Timeout(step, new HunterPersistCheck(check)));
     }
 
+    private static Node flyBackToSource(HunterCheckContext check, int step) {
+        HunterAirApproach approach = new HunterAirApproach(check.route, () -> sourceAtFlightHeight(check));
+        return guard("return-arrival-offset", check::returnOffset, new Timeout(HunterAirCrossing.CROSSING_STAGES * step,
+            new Sequence("fly-back-to-return-source", new HunterNoteReturnOffset(check),
+                new HunterAimAirApproach(approach), HunterTravelTree.airborne(check.route, approach))));
+    }
+
+    private static BlockPos sourceAtFlightHeight(HunterCheckContext check) {
+        BlockPos source = check.returnCrossing.source().block();
+        return new BlockPos(source.getX(), check.route.player.feet().getY(), source.getZ());
+    }
+
     private static Node completeReturn(HunterCheckContext check, int step) {
         return guard("return-crossed", check::inDestination, checkFallback("CROSSED",
-            new Sequence("complete-return", new HunterBeginStage(check, "CROSSED"), new Timeout(step, new HunterCompleteReturn(check))),
+            new Sequence("complete-return", new HunterBeginStage(check, "CROSSED"),
+                new Timeout(step, HunterTreeKit.steadyFlight(check.route, new HunterCompleteReturn(check)))),
             HunterCrossingFailures.fail(check, "CROSSED", FAILURE)));
     }
 

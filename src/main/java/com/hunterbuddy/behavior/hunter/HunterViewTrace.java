@@ -14,7 +14,7 @@ public final class HunterViewTrace {
             + " target=" + offset(view, view.target()) + " targetCap=" + (view.lost() ? "-" : degrees(view.targetHeading()))
             + " straight=" + view.straight() + " hw=" + Math.round(view.highwayDistance())
             + " look=" + (view.around() ? "around" : "forward") + " strict=" + (view.strict() ? 1 : 0)
-            + " relaxed=" + (view.relaxed() ? 1 : 0) + " approach=" + Math.round(approach) + " followed=" + Math.round(followed);
+            + " approach=" + Math.round(approach) + " followed=" + Math.round(followed);
     }
 
     private static String offset(HunterVisibleTrail view, Long cell) {

@@ -1,0 +1,28 @@
+package com.hunterbuddy.behavior.hunter;
+
+import com.hunterbuddy.behavior.core.Action;
+import com.hunterbuddy.behavior.core.FailureCode;
+import com.hunterbuddy.behavior.core.NodeResult;
+import com.hunterbuddy.behavior.core.OperationFailure;
+import com.hunterbuddy.behavior.core.Success;
+import com.hunterbuddy.behavior.core.TickContext;
+
+public final class HunterNoteReturnOffset extends Action {
+    private final HunterCheckContext check;
+
+    public HunterNoteReturnOffset(HunterCheckContext check) {
+        super("note-return-offset");
+        this.check = check;
+    }
+
+    @Override
+    protected NodeResult onActionTick(TickContext ctx) {
+        try {
+            if (check.returnArrival == null) check.returnArrival = HunterCheckPoint.at(check.route.player.feet());
+            check.route.runtime.log("RETURN_OFFSET distance=" + Math.round(check.returnOffsetChunks()) + " crossing=" + check.returnCrossing.id());
+            check.route.runtime.log("OFF_TRAIL_EXCEPTION_ENTERED reason=RETURN_OFFSET dim=" + check.returnCrossing.from());
+            return Success.INSTANCE;
+        } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
+        catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
+    }
+}

@@ -91,6 +91,7 @@ public final class HunterEndCrossing extends Action {
             route.arrival = true;
         }
         route.passage.clear();
+        if (!check.returning()) route.closePortalCorridor(check.skipNode, check.result.toString());
         route.runtime.display().checkLines(List.of("Portal crossing=idle last=" + check.result + ": " + check.detail));
         route.skip = null;
         route.runtime.regions().savePilotState(route.pilotState()).exceptionally(ex -> {

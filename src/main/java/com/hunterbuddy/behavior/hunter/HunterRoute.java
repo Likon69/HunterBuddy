@@ -196,6 +196,19 @@ public final class HunterRoute {
         return new BlockPos((int) Math.floor(node.x()), player.feet().getY(), (int) Math.floor(node.z()));
     }
 
+    void openPortalCorridor(HunterNode node) {
+        if (node.square != HunterNode.Square.SEEN_PORTAL) return;
+        if (passageZones.open(node, navigation, runtime.regions().grid(), vd() + HunterTrailChunks.ALLOWED_REACH)) {
+            runtime.log("OFF_TRAIL_EXCEPTION_ENTERED reason=SEEN_PORTAL portal=" + node.id + " dim=" + node.dimension + " chunk=" + node.chunkX + "," + node.chunkZ);
+        }
+    }
+
+    void closePortalCorridor(HunterNode node, String result) {
+        if (node != null && passageZones.opened(node)) {
+            runtime.log("OFF_TRAIL_EXCEPTION_EXITED reason=SEEN_PORTAL portal=" + node.id + " result=" + result + " kept=true");
+        }
+    }
+
     void startApproach() {
         approachNode = crossingApproachNode();
         approachCrossing = approachNode == null && !crossingRefused && frontierExhausted ? openCrossing() : null;
