@@ -15,19 +15,13 @@ public final class HunterNoteCrossingShift extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            if (check.reuse != null) {
-                check.retryPortal = check.reuse;
-            }
             String reason = ctx.bb().get(ctx.owner(), HunterCheckContext.CHECK_FAILURE).orElse("missing crossing failure");
-            check.route.runtime.log("PORTAL_SHIFT check=" + check.id + " attempt=" + (++check.attempt + 1) + " reason=" + reason);
+            check.reused.carryToNextAttempt();
+            check.aim.shift();
+            check.route.runtime.log("PORTAL_SHIFT check=" + check.id + " attempt=" + check.aim.attemptNumber() + " reason=" + reason);
             check.drop.clear();
-            check.platform = null;
+            check.platform.leave();
             check.site = null;
-            check.target = null;
-            check.reuse = null;
-            check.reuseShape = null;
-            check.stand = null;
-            check.normal = null;
             check.atArea = false;
             check.siteReached = false;
             return Success.INSTANCE;

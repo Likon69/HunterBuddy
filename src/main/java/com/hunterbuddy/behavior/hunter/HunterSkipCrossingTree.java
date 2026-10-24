@@ -1,45 +1,71 @@
 package com.hunterbuddy.behavior.hunter;
 
+import static com.hunterbuddy.behavior.hunter.HunterTreeKit.checkFallback;
+import static com.hunterbuddy.behavior.hunter.HunterTreeKit.guard;
+
 import com.hunterbuddy.behavior.core.Node;
-import com.hunterbuddy.behavior.nodes.Condition;
 import com.hunterbuddy.behavior.nodes.Deferred;
-import com.hunterbuddy.behavior.nodes.Guard;
 import com.hunterbuddy.behavior.nodes.ReactiveSelector;
 import com.hunterbuddy.behavior.nodes.RepeatUntil;
 import com.hunterbuddy.behavior.nodes.Sequence;
 import com.hunterbuddy.behavior.nodes.Timeout;
-import java.util.function.BooleanSupplier;
 
 public final class HunterSkipCrossingTree {
     private HunterSkipCrossingTree() {}
 
     public static Node build(HunterCheckContext check) {
-        int step = check.route.settings.integer("portal-stage-seconds") * 20;
-        return new Timeout(10 * step, new RepeatUntil("crossing-finished", check::finished, 64, new ReactiveSelector("skip-crossing",
-            guard("crossing-failed", check::failed, HunterPortalCheckTree.fallback("ABORT",
-                new Sequence("abort-crossing", HunterAirCrossing.recover(check), new HunterBeginStage(check, "ABORT"), new HunterAbortCheck(check),
-                    new Timeout(step, new HunterMarkSkip(check, HunterNode.Skip.FAILED)), new HunterBeginStage(check, "PERSIST"),
-                    new Timeout(step, new HunterPersistCheck(check))), HunterAirCrossing.persistFailed(check))),
-            guard("crossed", check::inDestination, HunterPortalCheckTree.fallback("CROSSED",
-                new Sequence("crossed", new HunterBeginStage(check, "CROSSED"), new Timeout(step, new HunterClassifyArrival(check)),
-                    new Timeout(step, new HunterMarkSkip(check, HunterNode.Skip.EXPLORED)), new HunterPushCrossing(check), new HunterSwitchRouteDimension(check),
-                    new HunterBeginStage(check, "PERSIST"), new Timeout(step, new HunterPersistCheck(check))), HunterAirCrossing.persistFailed(check))),
-            guard("source-portal-lit", check::sourcePortalLit, HunterPortalCheckTree.fallback("ENTER",
-                new Sequence("enter-crossing", new HunterBeginStage(check, "ENTER"), new Timeout(step, HunterPortalCheckTree.enter(check))),
-                HunterAirCrossing.fail(check, "ENTER", HunterCheckRecord.Result.ABORTED))),
-            guard("frame-complete", check::frameComplete, HunterPortalCheckTree.fallback("IGNITE",
-                new Sequence("ignite-crossing", new HunterBeginStage(check, "IGNITE"), new Timeout(step, HunterPortalCheckTree.ignite(check))),
-                HunterAirCrossing.fail(check, "IGNITE", HunterCheckRecord.Result.FAILED_PLACEMENT))),
-            guard("frame-site-reached", check::frameSiteReached, HunterPortalCheckTree.fallback("BUILD",
-                new Sequence("build-crossing", new HunterBeginStage(check, "BUILD"),
-                    new Deferred("place-frame-in-air", () -> new Timeout(step, HunterPortalCheckTree.frame(check)))),
-                HunterAirCrossing.frameFailure(check, HunterCheckRecord.Result.ABORTED))),
-            guard("air-crossing-needed", () -> true, HunterPortalCheckTree.fallback("APPROACH",
-                HunterAirCrossing.build(check, step, HunterCheckRecord.Result.ABORTED),
-                HunterAirCrossing.fail(check, "APPROACH", HunterCheckRecord.Result.ABORTED))))));
+        int step = HunterTreeKit.stageTicks(check.route);
+        return new Timeout(HunterAirCrossing.CROSSING_STAGES * step, new RepeatUntil("crossing-finished", check::finished, HunterAirCrossing.STAGE_REPEATS,
+            new ReactiveSelector("skip-crossing",
+                abortFailedCrossing(check, step),
+                finishCrossed(check, step),
+                enterLitPortal(check, step),
+                igniteCompleteFrame(check, step),
+                buildFrame(check, step),
+                approachByAir(check, step))));
     }
 
-    private static Node guard(String name, BooleanSupplier fact, Node child) {
-        return new Guard(new Condition(name, sensors -> fact.getAsBoolean()), child);
+    private static Node abortFailedCrossing(HunterCheckContext check, int step) {
+        return guard("crossing-failed", check::failed, checkFallback("ABORT",
+            new Sequence("abort-crossing", HunterCrossingFailures.recover(check), new HunterBeginStage(check, "ABORT"), new HunterAbortCheck(check),
+                new Timeout(step, new HunterMarkSkip(check, HunterNode.Skip.FAILED)), persist(check, step)),
+            HunterCrossingFailures.persistFailed(check)));
+    }
+
+    private static Node finishCrossed(HunterCheckContext check, int step) {
+        return guard("crossed", check::inDestination, checkFallback("CROSSED",
+            new Sequence("crossed", new HunterBeginStage(check, "CROSSED"), new Timeout(step, new HunterClassifyArrival(check)),
+                new Timeout(step, new HunterMarkSkip(check, HunterNode.Skip.EXPLORED)), new HunterPushCrossing(check),
+                new HunterSwitchRouteDimension(check), persist(check, step)),
+            HunterCrossingFailures.persistFailed(check)));
+    }
+
+    private static Node persist(HunterCheckContext check, int step) {
+        return new Sequence("persist-check", new HunterBeginStage(check, "PERSIST"), new Timeout(step, new HunterPersistCheck(check)));
+    }
+
+    private static Node enterLitPortal(HunterCheckContext check, int step) {
+        return guard("source-portal-lit", check::sourcePortalLit, checkFallback("ENTER",
+            new Sequence("enter-crossing", new HunterBeginStage(check, "ENTER"), new Timeout(step, HunterPortalCheckTree.enter(check))),
+            HunterCrossingFailures.fail(check, "ENTER", HunterCheckRecord.Result.ABORTED)));
+    }
+
+    private static Node igniteCompleteFrame(HunterCheckContext check, int step) {
+        return guard("frame-complete", check::frameComplete, checkFallback("IGNITE",
+            new Sequence("ignite-crossing", new HunterBeginStage(check, "IGNITE"), new Timeout(step, HunterPortalCheckTree.ignite(check))),
+            HunterCrossingFailures.fail(check, "IGNITE", HunterCheckRecord.Result.FAILED_PLACEMENT)));
+    }
+
+    private static Node buildFrame(HunterCheckContext check, int step) {
+        return guard("frame-site-reached", check::frameSiteReached, checkFallback("BUILD",
+            new Sequence("build-crossing", new HunterBeginStage(check, "BUILD"),
+                new Deferred("place-frame-in-air", () -> new Timeout(step, HunterPortalCheckTree.frame(check)))),
+            HunterCrossingFailures.frameFailure(check, HunterCheckRecord.Result.ABORTED)));
+    }
+
+    private static Node approachByAir(HunterCheckContext check, int step) {
+        return guard("air-crossing-needed", () -> true, checkFallback("APPROACH",
+            HunterAirCrossing.build(check, step, HunterCheckRecord.Result.ABORTED),
+            HunterCrossingFailures.fail(check, "APPROACH", HunterCheckRecord.Result.ABORTED)));
     }
 }

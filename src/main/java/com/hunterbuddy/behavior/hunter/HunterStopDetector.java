@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -38,7 +37,8 @@ public final class HunterStopDetector {
                     double widest = profile.subList(start, end).stream().mapToDouble(Sample::width).max().orElseThrow();
                     HunterNode node = new HunterNode(dimension, x, z, HunterNode.Kind.STOP, HunterNode.Square.NONE,
                         0, segment.era(), List.of(segment.id()), now);
-                    node.reasons.add(String.format(Locale.ROOT, "STOP_WIDTH width=%.1f base=%.1f factor=%.2f", widest, base, tuning.stopWidthFactor()));
+                    node.stopWidth = new HunterStopWidth(widest, base, tuning.stopWidthFactor());
+                    node.reasons.add(node.stopWidth.describe());
                     nodes.add(node);
                 }
                 start = end;

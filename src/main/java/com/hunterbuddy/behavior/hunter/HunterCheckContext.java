@@ -12,7 +12,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
 
 public final class HunterCheckContext {
     public static final Key<String> CHECK_FAILURE = new Key<>("hunter-check-failure", String.class, Scope.OWNER, false);
@@ -24,7 +23,7 @@ public final class HunterCheckContext {
     final HunterCrossing returnCrossing;
     final String id = UUID.randomUUID().toString();
     final long startedAt = System.currentTimeMillis();
-    final Map<String, Long> stages = new HashMap<>();
+    final HunterCheckStages stages = new HunterCheckStages(startedAt);
     final Set<String> flags = new HashSet<>();
     final List<BlockPos> placed = new ArrayList<>();
     final Map<Long, ChunkEra> eras = new HashMap<>();
@@ -38,8 +37,6 @@ public final class HunterCheckContext {
     HunterPortalShape destinationPortal;
     HunterCheckRecord.Result result = HunterCheckRecord.Result.ABORTED;
     String detail = "check started";
-    String stage = "Candidate";
-    long stageAt = startedAt;
     long arrivedAt;
     long departedAt;
     boolean fatal;
@@ -52,17 +49,9 @@ public final class HunterCheckContext {
     BlockPos exit;
     boolean persistFailed;
     boolean returnPortalSearched;
-    BlockPos target;
-    BlockPos platform;
-    BlockPos stand;
-    Direction normal;
-    HunterPortal reuse;
-    HunterPortal retryPortal;
-    HunterPortalShape reuseShape;
-    final List<BlockPos> triedTargets = new ArrayList<>();
-    int attempt;
-    int flightY;
-    double arrivalHeading;
+    final HunterCrossingAim aim = new HunterCrossingAim();
+    final HunterReusedPortal reused = new HunterReusedPortal();
+    final HunterAirPlatform platform = new HunterAirPlatform();
     final HunterDropFlight drop = new HunterDropFlight();
     private boolean interruptedSaved;
 
@@ -94,12 +83,12 @@ public final class HunterCheckContext {
     }
 
     void begin(String next) {
-        finishStage(); stage = next; stageAt = System.currentTimeMillis();
-        route.runtime.log("PORTAL_STAGE check=" + id + " stage=" + stage);
-        route.runtime.display().checkLines(List.of("Portal check=" + stage + " target=" + expected.x() + "," + expected.z()));
+        stages.enter(next, System.currentTimeMillis());
+        route.runtime.log("PORTAL_STAGE check=" + id + " stage=" + next);
+        route.runtime.display().checkLines(List.of("Portal check=" + next + " target=" + expected.x() + "," + expected.z()));
     }
 
-    void finishStage() { stages.merge(stage, Math.max(0, System.currentTimeMillis() - stageAt), Long::sum); stageAt = System.currentTimeMillis(); }
+    void finishStage() { stages.close(System.currentTimeMillis()); }
 
     void saveInterrupted(ExitReason reason) {
         if (persisted || interruptedSaved) return;
@@ -123,15 +112,15 @@ public final class HunterCheckContext {
     }
 
     void abort(String reason, HunterCheckRecord.Result failure) {
-        if (reuse != null && attempt + 1 >= HunterAirCrossing.CROSSING_ATTEMPTS) route.failedPortals.add(HunterAirCrossing.portalKey(originDimension, reuse));
-        failedStage = stage;
+        if (reused.present() && aim.lastAttemptUsed()) route.failedPortals.add(HunterPortalGeometry.portalKey(originDimension, reused.portal()));
+        failedStage = stages.current();
         if (result == HunterCheckRecord.Result.LINKED_EXISTING_PORTAL || result == HunterCheckRecord.Result.CREATED_NEW_PORTAL) flags.add("OBSERVED_" + result);
         result = failure; detail = reason;
         fatal |= route.runtime.world().dimension() != originDimension || failure == HunterCheckRecord.Result.FAILED_RETURN;
         route.runtime.log("PORTAL_ABORT check=" + id + " result=" + result + " reason=" + reason);
     }
 
-    public boolean started() { return !stage.equals("Candidate"); }
+    public boolean started() { return stages.started(); }
     public boolean finished() { return persisted || persistFailed; }
     public boolean failed() { return failedStage != null; }
     public boolean readyToPersist() { return returned; }
@@ -141,6 +130,18 @@ public final class HunterCheckContext {
     public boolean frameComplete() { return site != null && placed.containsAll(site.frame()); }
     public boolean frameSiteReached() { return siteReached; }
     public boolean atCheckArea() { return atArea; }
+    boolean reusedPlatformStanding() { return platform.standing() && reused.present(); }
+    boolean freePlatformStanding() { return platform.standing() && !reused.present(); }
+    boolean seenPortalReadable() { return reused.unread() && route.world.loaded(HunterPortalGeometry.portalPoint(reused.portal())); }
+    boolean readyToAnchor() { return atArea && !platform.standing(); }
+    boolean targetUnchosen() { return !aim.chosen(); }
+    boolean airApproachFinished() { return failed() || sourcePortalLit() || frameSiteReached(); }
+    boolean anchorOnPortalNormal() { return HunterPortalGeometry.acceptedAnchor(platform.cell(), reused.stand(), reused.normal()); }
+    boolean returnPortalUnsearched() { return !returnPortalSearched; }
+    boolean noFrameBlockPlaced() { return site == null || site.frame().stream().noneMatch(placed::contains); }
+    boolean crossingAttemptsLeft() { return aim.attemptsLeft(); }
+    BlockPos recoveryAnchor() { return platform.standing() ? platform.cell() : drop.anchor; }
+    HunterCheckRecord.Result returnFailure() { return returning() ? HunterCheckRecord.Result.FAILED_RETURN : HunterCheckRecord.Result.FAILED_PLACEMENT; }
     public HunterPortalShape portal(HunterDimension target) { return target == targetDimension ? sourcePortal : destinationPortal; }
     public boolean passageConfirmed(HunterDimension target) { return target == targetDimension ? arrivedAt > 0 : returned; }
     public boolean passageArrived() { return route.passage.arrived(); }
@@ -153,8 +154,7 @@ public final class HunterCheckContext {
     public boolean portalCooldownOver() { return !route.world.client().player.hasPortalCooldown(); }
 
     HunterCheckRecord record() {
-        Map<String,Long> durations = new HashMap<>(stages);
-        durations.merge(stage, Math.max(0, System.currentTimeMillis() - stageAt), Long::sum);
+        Map<String, Long> durations = stages.durationsAt(System.currentTimeMillis());
         return new HunterCheckRecord(id, node, nether, expected, destination, startedAt, System.currentTimeMillis() - startedAt,
             durations, result, flags, HunterCheckRecord.Coverage.around(nether), eras, signals, detail, List.of());
     }

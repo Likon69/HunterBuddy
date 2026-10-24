@@ -38,7 +38,7 @@ public final class HunterTrailChunks {
     }
 
     public boolean allowed(HunterGrid grid, HunterDimension dimension, int x, int z) {
-        return nearTrail(grid, dimension, x, z) || inPassageZone(dimension, x, z);
+        return nearTrail(grid, dimension, x, z) || zoneAt(dimension, x, z) != null;
     }
 
     private boolean nearTrail(HunterGrid grid, HunterDimension dimension, int x, int z) {
@@ -48,13 +48,15 @@ public final class HunterTrailChunks {
         return false;
     }
 
-    private boolean inPassageZone(HunterDimension dimension, int x, int z) {
-        for (HunterPassageZone zone : zones) {
-            if (!zone.contains(dimension, x, z)) continue;
-            if (used.add(zone)) log.accept("PASSAGE_ZONE_USED " + zone.describe() + " at=" + x + "," + z);
-            return true;
-        }
-        return false;
+    void noteZoneUse(HunterGrid grid, HunterDimension dimension, int x, int z) {
+        if (nearTrail(grid, dimension, x, z)) return;
+        HunterPassageZone zone = zoneAt(dimension, x, z);
+        if (zone != null && used.add(zone)) log.accept("PASSAGE_ZONE_USED " + zone.describe() + " at=" + x + "," + z);
+    }
+
+    private HunterPassageZone zoneAt(HunterDimension dimension, int x, int z) {
+        for (HunterPassageZone zone : zones) if (zone.contains(dimension, x, z)) return zone;
+        return null;
     }
 
     public ChunkEra era(HunterGrid grid, HunterDimension dimension, int x, int z) {

@@ -20,8 +20,8 @@ public final class HunterFindPortalExit extends Action {
         try {
             HunterPortalShape portal = check.portal(target);
             var world = check.route.world;
-            if (check.platform != null && target == check.targetDimension) {
-                BlockPos pos = check.stand != null ? check.stand : check.site.stand().offset(check.site.front().getOpposite());
+            if (check.platform.standing() && target == check.targetDimension) {
+                BlockPos pos = check.reused.stand() != null ? check.reused.stand() : check.site.stand().offset(check.site.front().getOpposite());
                 if (!world.loaded(pos) || !world.state(pos.down()).isFullCube(world.client().world, pos.down())
                     || !world.state(pos).isAir() || !world.state(pos.up()).isAir()) return fail(FailureCode.UNREACHABLE, "aerial portal exit is blocked");
                 check.exit = pos;

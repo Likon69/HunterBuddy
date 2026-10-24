@@ -13,7 +13,7 @@ public final class HunterRetreatTree {
         double distance = Math.hypot(target.getX() - feet.getX(), target.getZ() - feet.getZ());
         int budget = (int) Math.min(Integer.MAX_VALUE, Math.max(1, Math.ceil(20 * (distance / route.settings.decimal("transit-min-speed")
             + route.settings.integer("transit-margin-seconds")))));
-        return new Timeout(budget, HunterTravelTree.build(route, () -> target, false));
+        return new Timeout(budget, HunterTravelTree.landing(route, () -> target));
     }
 
     static BlockPos target(HunterRoute route) {

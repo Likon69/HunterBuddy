@@ -34,7 +34,7 @@ public final class HunterTrailFlightTree {
                 route.flightPlan = plan;
                 plan.cruiseThrough = true;
                 plan.cruiseRounds = Integer.MAX_VALUE;
-                Node flight = nativeMode ? HunterNativeTravelTree.build(plan, route.settings, () -> route.projectedTarget(plan), route.runtime::log, route.flightDistance)
+                Node flight = nativeMode ? HunterNativeTravelTree.landing(new HunterNativeCourse(plan, route.settings, () -> route.projectedTarget(plan), route.runtime::log, route.flightDistance))
                     : FlyToTree.build(plan);
                 return new Timeout(Integer.MAX_VALUE, new Parallel("follow-flight", ParallelPolicy.MAIN, RestartPolicy.restart(Integer.MAX_VALUE),
                     flight,

@@ -20,7 +20,7 @@ public final class HunterAwaitDropSupport extends Action {
         try {
             BlockPos floor = ctx.bb().get(ctx.owner(), anchor).orElse(null);
             if (floor == null) return fail(FailureCode.NO_OPTION, "drop support is missing");
-            if (HunterAirDrop.onCell(ctx.sensors(), floor)) return Success.INSTANCE;
+            if (HunterAnchorSupport.onCell(ctx.sensors(), floor)) return Success.INSTANCE;
             if (ctx.sensors().onGround()) return fail(FailureCode.UNREACHABLE, "touched down away from the drop anchor");
             return new Running("waiting to stand on the drop anchor");
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }

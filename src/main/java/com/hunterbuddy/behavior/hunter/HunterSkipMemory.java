@@ -137,7 +137,7 @@ public final class HunterSkipMemory {
 
     private boolean knownPath(HunterNode node, Long2ByteMap cells) {
         double length = travelDistance(node, cells);
-        if (Double.isNaN(length)) { route.fieldPending = true; return false; }
+        if (Double.isNaN(length)) { route.choice.markFieldPending(); return false; }
         if (Double.isFinite(length)) return true;
         if (unknownPaths.add(key(node))) route.runtime.log("SKIP_SKIPPED_UNKNOWN_PATH node=" + node.id + " reason=" + route.unreachableReason(HunterCell.key(node.chunkX, node.chunkZ)));
         return false;

@@ -18,7 +18,7 @@ public final class HunterDropRefusedLeg extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            if (route.frontier != null) route.park(route.frontier.id(), route.result, route.frontier.target());
+            if (route.frontier != null) route.choice.park(route.frontier.id(), route.result, route.frontier.target());
             else route.postpone(route.result);
             route.clearBranch();
             route.legRefused = false;

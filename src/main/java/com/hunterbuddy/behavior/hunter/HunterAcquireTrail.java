@@ -67,15 +67,15 @@ public final class HunterAcquireTrail extends Action {
                 route.runtime.log("CROSSING_EMPTY crossing=" + crossing.id());
                 return Success.INSTANCE;
             }
-            if (!route.frontierReady()) return waiting(ctx, "waiting for saved private frontier");
-            if (route.next == null) {
+            if (!route.choice.frontierReady()) return waiting(ctx, "waiting for saved private frontier");
+            if (route.choice.next() == null) {
                 route.nothingToAcquire = true;
-                route.retryFrontierRead();
+                route.choice.retryFrontierRead();
                 route.waiting("no private trail in sight (highway excluded)", ctx.tick());
                 return new Running("no private trail band under the player in the look direction");
             }
-            route.selectNext();
-            route.frontier = route.next;
+            route.choice.selectNext();
+            route.frontier = route.choice.next();
             route.frontierExhausted = false;
             Long waypoint = route.travelWaypoint(route.frontier.target(), "FRONTIER_PATH id=" + route.frontier.id(), true);
             if (waypoint != null) route.aim(waypoint, ctx);

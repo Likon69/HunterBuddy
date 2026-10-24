@@ -84,6 +84,8 @@ public final class HunterNavigation {
 
     public boolean allowed(HunterGrid grid, HunterDimension dimension, int x, int z) { return chunks.allowed(grid, dimension, x, z); }
 
+    void noteZoneUse(HunterGrid grid, HunterDimension dimension, int x, int z) { chunks.noteZoneUse(grid, dimension, x, z); }
+
     public double trailDistance(HunterGrid grid, HunterDimension dimension, int x, int z, int reach) {
         return chunks.distance(grid, dimension, x, z, reach);
     }

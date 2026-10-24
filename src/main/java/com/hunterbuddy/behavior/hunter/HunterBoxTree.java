@@ -4,7 +4,6 @@ import com.hunterbuddy.behavior.core.FailureCode;
 import com.hunterbuddy.behavior.core.Key;
 import com.hunterbuddy.behavior.core.Node;
 import com.hunterbuddy.behavior.core.Scope;
-import com.hunterbuddy.behavior.core.Sensors;
 import com.hunterbuddy.behavior.core.TargetPoint;
 import com.hunterbuddy.behavior.mc.FlightPlan;
 import com.hunterbuddy.behavior.mc.InventoryLayout;
@@ -14,15 +13,9 @@ import com.hunterbuddy.behavior.nodes.Deferred;
 import com.hunterbuddy.behavior.nodes.Delay;
 import com.hunterbuddy.behavior.nodes.Fail;
 import com.hunterbuddy.behavior.nodes.FlightScope;
-import com.hunterbuddy.behavior.nodes.Guard;
-import com.hunterbuddy.behavior.nodes.If;
-import com.hunterbuddy.behavior.nodes.Parallel;
-import com.hunterbuddy.behavior.nodes.ParallelPolicy;
 import com.hunterbuddy.behavior.nodes.PickupItem;
 import com.hunterbuddy.behavior.nodes.PlaceBlock;
-import com.hunterbuddy.behavior.nodes.ReactiveSelector;
 import com.hunterbuddy.behavior.nodes.RepeatUntil;
-import com.hunterbuddy.behavior.nodes.RestartPolicy;
 import com.hunterbuddy.behavior.nodes.Retry;
 import com.hunterbuddy.behavior.nodes.Selector;
 import com.hunterbuddy.behavior.nodes.Sequence;
@@ -42,9 +35,6 @@ import com.hunterbuddy.behavior.trees.GroundTravel;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import java.util.function.BooleanSupplier;
-import java.util.function.Function;
-import java.util.function.Predicate;
 import net.minecraft.block.Blocks;
 import net.minecraft.item.Items;
 import net.minecraft.util.math.BlockPos;
@@ -67,76 +57,6 @@ public final class HunterBoxTree {
     private static final double WALL_REACH = 4.0;
 
     private HunterBoxTree() {}
-
-    static Node platformInFlight(HunterRoute route) {
-        return new Timeout(route.settings.integer("regear-seconds") * 20,
-            new RepeatUntil("regear-air-anchor-ready", route.regear::boxKnown, HunterRegear.PLATFORM_ATTEMPTS,
-                HunterTreeKit.fallback("PLATFORM_AIR", new Sequence("find-safe-air-anchor",
-                    new Condition("platform-attempts-left", sensors -> route.regear.platformAttemptsLeft()),
-                    new Selector("safe-drop-here-or-fly-on", new Condition("safe-trail-column", sensors -> route.regear.platformFailures == 0 && safeRegearDrop(route, sensors)),
-                        flyToNextRegearCell(route)),
-                    anchorInAir(route, route.regear.drop, sensors -> overTrail(route, sensors), sensors -> safeRegearDrop(route, sensors),
-                        () -> false, new Succeed(), key -> new Sequence("record-regear-anchor",
-                            new HunterNoteDropAnchor(route, key), new HunterAwaitDropSupport(key), new HunterNoteBoxBlock(route, key)))),
-                    new Sequence("recover-before-regear-retry", recoverDrop(route), new HunterNotePlatformFailure(route),
-                        new Condition("platform-attempts-left", sensors -> route.regear.platformAttemptsLeft())))));
-    }
-
-    static Node recoverDrop(HunterRoute route) {
-        return HunterAirDropTree.recover(route, route.regear.drop,
-            () -> route.regear.box.center != null ? route.regear.box.center : route.regear.drop.anchor, () -> null);
-    }
-
-    private static boolean overTrail(HunterRoute route, Sensors sensors) {
-        BlockPos drop = HunterAwaitAnchor.dropCell(sensors);
-        return new HunterTrailChunks().era(route.runtime.regions().grid(), route.dimension(), drop.getX() >> 4, drop.getZ() >> 4).trail();
-    }
-
-    private static boolean safeRegearDrop(HunterRoute route, Sensors sensors) {
-        return sensors.gliding() && overTrail(route, sensors) && HunterAirDrop.safeToCut(route, sensors);
-    }
-
-    private static Node flyToNextRegearCell(HunterRoute route) {
-        HunterWatchAirFlight flight = new HunterWatchAirFlight(route);
-        HunterAirApproach approach = new HunterAirApproach(route, () -> route.regear.airTarget);
-        return new Timeout(route.settings.integer("portal-stage-seconds") * 20, new Sequence("fly-further-on-trail-before-drop",
-            new HunterChooseRegearAirTarget(route),
-            new HunterAimAirApproach(approach),
-            new ReactiveSelector("regear-safe-column-flight",
-                new Guard(new Condition("safe-next-column", sensors -> safeRegearDrop(route, sensors)
-                    && Math.hypot(sensors.x() - route.regear.airTarget.getX() - 0.5, sensors.z() - route.regear.airTarget.getZ() - 0.5) <= HunterAirCrossing.AIR_DISTANCE),
-                    HunterTreeKit.fallback("SAFE_DROP", new Succeed(), new Fail(FailureCode.REFUSED, "safe drop column rejected"))),
-                new Guard(new Condition("regear-target-without-cut", sensors -> !safeRegearDrop(route, sensors)
-                    && HunterAirCrossing.missedCut(approach, sensors, flight)),
-                    HunterTreeKit.fallback("SAFE_DROP_FLIGHT", new Fail(FailureCode.UNREACHABLE, "regear flight passed its target or stopped before cutting"),
-                        new Fail(FailureCode.UNREACHABLE, "regear flight passed its target or stopped before cutting"))),
-                new Guard(new Condition("fly-on-trail", sensors -> !HunterAirCrossing.missedCut(approach, sensors, flight)),
-                    HunterTreeKit.fallback("SAFE_DROP_FLIGHT", new Parallel("fly-and-watch-safe-drop", ParallelPolicy.ALL, RestartPolicy.ONCE,
-                        HunterTravelTree.airborne(route, approach), flight),
-                        new Fail(FailureCode.UNREACHABLE, "no safe air drop on the next trail cell"))))));
-    }
-
-    static Node anchorInAir(HunterRoute route, HunterDropFlight drop, Predicate<Sensors> overTrail, Predicate<Sensors> ready,
-                            BooleanSupplier groundStand, Node existingStand, Function<Key<BlockPos>, Node> note) {
-        Key<BlockPos> anchor = new Key<>("hunter-box-anchor", BlockPos.class, Scope.OWNER, false);
-        Node place = new Sequence("air-anchor-at-drift-threshold",
-            new Timeout(600, new WithLease(Set.of(Resource.MOVEMENT), LeasePolicy.WAIT, new HunterAwaitAnchor(route))),
-            obsidianReady(route),
-            new Retry(3, 0, new Sequence("place-anchor", new SetValue<>(anchor, ctx -> HunterAwaitAnchor.dropCell(ctx.sensors())),
-                new Condition("anchor-over-trail", overTrail),
-                new Condition("no-lava-near-anchor", sensors -> !HunterRegearBox.lavaNear(route.world, route.world.feet(), -4, -1)),
-                new Timeout(100, new WithLease(Set.of(Resource.SLOT, Resource.LOOK, Resource.INTERACT), LeasePolicy.WAIT,
-                    PlaceBlock.boxAgainstAir(anchor, stack -> stack.isOf(Items.OBSIDIAN), route.world, route.outputs))), note.apply(anchor))));
-        return new Timeout(1200, new Sequence("platform-in-air",
-            new Condition("over-trail", overTrail),
-            new Condition("no-lava-near-drop", sensors -> !HunterRegearBox.lavaNear(route.world, route.world.feet(), -4, -1)),
-            HunterAirDropTree.exchange(route, drop, false, ready),
-            new While(new Condition("no-lava-during-drop", sensors -> HunterAirDrop.safeDuringFall(route, sensors)),
-                new Selector("existing-support-or-air-anchor",
-                    new If(new Condition("existing-portal-support", sensors -> groundStand.getAsBoolean()),
-                        new Timeout(600, new WithLease(Set.of(Resource.MOVEMENT), LeasePolicy.WAIT, existingStand))),
-                    new If(new Condition("new-air-anchor", sensors -> !groundStand.getAsBoolean()), place)).propagateFailures())));
-    }
 
     static Node onGround(HunterRoute route) {
         return new Selector("box-site-or-takeoff", new HunterChooseBox(route), gatedTakeoff(route));

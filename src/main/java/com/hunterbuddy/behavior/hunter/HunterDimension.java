@@ -1,5 +1,7 @@
 package com.hunterbuddy.behavior.hunter;
 
+import com.hunterbuddy.behavior.mc.WorldReader;
+
 public enum HunterDimension {
     OVERWORLD("minecraft:overworld"), NETHER("minecraft:the_nether");
 
@@ -15,6 +17,10 @@ public enum HunterDimension {
 
     public double project(double coordinate) {
         return this == NETHER ? coordinate * 8 : coordinate / 8;
+    }
+
+    public static boolean hasCeiling(WorldReader world) {
+        return world.client().world.getDimension().hasCeiling();
     }
 
     public static HunterDimension from(String key) {

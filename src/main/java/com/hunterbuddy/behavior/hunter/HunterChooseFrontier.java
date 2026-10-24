@@ -20,17 +20,17 @@ public final class HunterChooseFrontier extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            if (!route.frontierReady()) return new Running("reading saved frontier without loading remote cells");
-            if (route.next == null) { route.frontierExhausted = true; return Success.INSTANCE; }
-            int count = route.selectNext();
-            route.frontier = route.next;
+            if (!route.choice.frontierReady()) return new Running("reading saved frontier without loading remote cells");
+            if (route.choice.next() == null) { route.frontierExhausted = true; return Success.INSTANCE; }
+            int count = route.choice.selectNext();
+            route.frontier = route.choice.next();
             route.frontierExhausted = false;
             route.transitBestDistance = Double.POSITIVE_INFINITY;
-            route.saved = null;
-            Long waypoint = route.travelWaypoint(route.next.target(), "FRONTIER_PATH id=" + route.next.id(), true);
+            route.choice.forgetSavedFrontier();
+            Long waypoint = route.travelWaypoint(route.choice.next().target(), "FRONTIER_PATH id=" + route.choice.next().id(), true);
             if (waypoint != null) route.aim(waypoint, ctx);
-            route.runtime.log("FRONTIER_SELECTED id=" + route.next.id() + " priority=" + route.next.priority()
-                + " travelCost=" + (1 + route.travelDistance(route.runtime.regions().grid(), route.player.x() / 16, route.player.z() / 16, route.next.target()))
+            route.runtime.log("FRONTIER_SELECTED id=" + route.choice.next().id() + " priority=" + route.choice.next().priority()
+                + " travelCost=" + (1 + route.travelDistance(route.runtime.regions().grid(), route.player.x() / 16, route.player.z() / 16, route.choice.next().target()))
                 + " attempt=" + count);
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }

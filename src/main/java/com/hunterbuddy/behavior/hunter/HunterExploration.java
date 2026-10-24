@@ -42,8 +42,7 @@ public final class HunterExploration {
             if (old == null) {
                 grid.putNode(node);
                 old = node;
-                if (node.kind == HunterNode.Kind.STOP) node.reasons.stream().filter(reason -> reason.startsWith("STOP_WIDTH"))
-                    .forEach(reason -> log.accept("HunterBot " + reason + " node=" + node.id));
+                if (node.stopWidth != null) log.accept("HunterBot " + node.stopWidth.describe() + " node=" + node.id);
                 if (node.square == HunterNode.Square.SQUARE_PASSAGE_MODERN) logPassage(node, log);
                 else if (node.kind == HunterNode.Kind.SQUARE) {
                     node.measured = true;

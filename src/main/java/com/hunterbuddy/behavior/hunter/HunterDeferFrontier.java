@@ -19,8 +19,8 @@ public final class HunterDeferFrontier extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             route.noteFailure(ctx, "TRANSIT");
-            if (route.frontier != null) route.park(route.frontier.id(), "transit failed: " + route.failure(ctx), route.frontier.target());
-            route.saved = null;
+            if (route.frontier != null) route.choice.park(route.frontier.id(), "transit failed: " + route.failure(ctx), route.frontier.target());
+            route.choice.forgetSavedFrontier();
             route.frontier = null;
             route.target = null;
             return Success.INSTANCE;

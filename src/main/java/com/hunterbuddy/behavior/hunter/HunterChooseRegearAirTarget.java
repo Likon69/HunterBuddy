@@ -15,10 +15,10 @@ public final class HunterChooseRegearAirTarget extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            var here = HunterAirDrop.Motion.of(ctx.sensors()).feet();
+            var here = HunterDropPhysics.Motion.of(ctx.sensors()).feet();
             var regear = route.regear;
             regear.airTargets.add(here);
-            regear.airTarget = HunterAirCrossing.shiftTarget(route.runtime.regions().grid(), route.dimension(), here,
+            regear.airTarget = HunterCrossingTargets.shiftTarget(route.runtime.regions().grid(), route.dimension(), here,
                 regear.airTargets, route.heading, here.getY(), route.navigation.trailChunks());
             if (regear.airTarget == null) return fail(FailureCode.UNREACHABLE, "no next regear cell on the trail");
             regear.drop.clear();

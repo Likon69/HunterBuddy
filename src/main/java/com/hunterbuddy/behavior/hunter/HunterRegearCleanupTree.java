@@ -22,7 +22,7 @@ public final class HunterRegearCleanupTree {
             attempt(route, "CLOSE", ContainerTree.close(route.outputs)),
             attempt(route, "RETURN_SITE", new Selector("return-to-cleanup-site",
                 new Condition("already-near-regear-site", sensors -> !regear.awayFromSite()),
-                new Deferred("cleanup-return-to-site", () -> HunterTravelTree.build(route, regear::site, false))).propagateFailures()),
+                new Deferred("cleanup-return-to-site", () -> HunterTravelTree.landing(route, regear::site))).propagateFailures()),
             attempt(route, "WALK_SHULKER", new Selector("walk-to-cleanup-shulker",
                 new Condition("no-shulker-walk-needed", sensors -> sensors.gliding() || !regear.shulkerStanding() || !farFrom(route, regear.shulker.pos())),
                 new Deferred("cleanup-walk-to-shulker", () -> GroundTravel.build(regear.shulker.pos(), 2, route.baritone, route.outputs))).propagateFailures()),

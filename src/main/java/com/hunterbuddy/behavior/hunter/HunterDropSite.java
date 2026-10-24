@@ -1,0 +1,19 @@
+package com.hunterbuddy.behavior.hunter;
+
+import com.hunterbuddy.behavior.core.Key;
+import com.hunterbuddy.behavior.core.Node;
+import com.hunterbuddy.behavior.core.Sensors;
+import java.util.function.Function;
+import net.minecraft.util.math.BlockPos;
+
+interface HunterDropSite {
+    boolean overTrail(Sensors sensors);
+
+    boolean cutReady(Sensors sensors);
+
+    boolean existingSupport();
+
+    Node standOnExistingSupport();
+
+    Function<Key<BlockPos>, Node> noteAnchor();
+}

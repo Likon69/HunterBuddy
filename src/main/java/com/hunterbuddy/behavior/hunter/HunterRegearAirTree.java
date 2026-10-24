@@ -1,0 +1,81 @@
+package com.hunterbuddy.behavior.hunter;
+
+import com.hunterbuddy.behavior.core.FailureCode;
+import com.hunterbuddy.behavior.core.Node;
+import com.hunterbuddy.behavior.core.Sensors;
+import com.hunterbuddy.behavior.nodes.Condition;
+import com.hunterbuddy.behavior.nodes.Fail;
+import com.hunterbuddy.behavior.nodes.Guard;
+import com.hunterbuddy.behavior.nodes.Parallel;
+import com.hunterbuddy.behavior.nodes.ParallelPolicy;
+import com.hunterbuddy.behavior.nodes.ReactiveSelector;
+import com.hunterbuddy.behavior.nodes.RepeatUntil;
+import com.hunterbuddy.behavior.nodes.RestartPolicy;
+import com.hunterbuddy.behavior.nodes.Selector;
+import com.hunterbuddy.behavior.nodes.Sequence;
+import com.hunterbuddy.behavior.nodes.Succeed;
+import com.hunterbuddy.behavior.nodes.Timeout;
+
+final class HunterRegearAirTree {
+    private static final String PASSED_TARGET = "regear flight passed its target or stopped before cutting";
+
+    private HunterRegearAirTree() {}
+
+    static Node platformInFlight(HunterRoute route) {
+        HunterRegearDropSite site = new HunterRegearDropSite(route);
+        return new Timeout(HunterTreeKit.regearTicks(route),
+            new RepeatUntil("regear-air-anchor-ready", route.regear::boxKnown, HunterRegear.PLATFORM_ATTEMPTS,
+                HunterTreeKit.fallback("PLATFORM_AIR", findSafeAirAnchor(route, site), retryAfterRecovery(route))));
+    }
+
+    static Node recoverDrop(HunterRoute route) {
+        return HunterAirDropTree.recover(route, route.regear.drop,
+            () -> route.regear.box.center != null ? route.regear.box.center : route.regear.drop.anchor, () -> null);
+    }
+
+    private static Node findSafeAirAnchor(HunterRoute route, HunterRegearDropSite site) {
+        return new Sequence("find-safe-air-anchor", platformAttemptsLeft(route),
+            new Selector("safe-drop-here-or-fly-on",
+                new Condition("safe-trail-column", sensors -> route.regear.platformFailures == 0 && site.cutReady(sensors)),
+                flyToNextCell(route, site)),
+            HunterAirAnchorTree.build(route, route.regear.drop, site));
+    }
+
+    private static Node retryAfterRecovery(HunterRoute route) {
+        return new Sequence("recover-before-regear-retry", recoverDrop(route), new HunterNotePlatformFailure(route), platformAttemptsLeft(route));
+    }
+
+    private static Node platformAttemptsLeft(HunterRoute route) {
+        return new Condition("platform-attempts-left", sensors -> route.regear.platformAttemptsLeft());
+    }
+
+    private static Node flyToNextCell(HunterRoute route, HunterRegearDropSite site) {
+        HunterAirLeg leg = new HunterAirLeg(new HunterAirApproach(route, () -> route.regear.airTarget), new HunterWatchAirFlight(route), site::cutReady);
+        return new Timeout(HunterTreeKit.stageTicks(route), new Sequence("fly-further-on-trail-before-drop",
+            new HunterChooseRegearAirTarget(route),
+            new HunterAimAirApproach(leg.approach()),
+            new ReactiveSelector("regear-safe-column-flight",
+                new Guard(new Condition("safe-next-column", sensors -> safeNextColumn(route, site, sensors)), acceptSafeColumn()),
+                new Guard(new Condition("regear-target-without-cut", leg::passedWithoutCut), abandonPassedTarget()),
+                new Guard(new Condition("fly-on-trail", leg::flying), flyAndWatch(route, leg)))));
+    }
+
+    private static boolean safeNextColumn(HunterRoute route, HunterRegearDropSite site, Sensors sensors) {
+        return site.cutReady(sensors)
+            && Math.hypot(sensors.x() - route.regear.airTarget.getX() - 0.5, sensors.z() - route.regear.airTarget.getZ() - 0.5) <= HunterAirApproach.AIR_DISTANCE;
+    }
+
+    private static Node acceptSafeColumn() {
+        return HunterTreeKit.fallback("SAFE_DROP", new Succeed(), new Fail(FailureCode.REFUSED, "safe drop column rejected"));
+    }
+
+    private static Node abandonPassedTarget() {
+        return HunterTreeKit.fallback("SAFE_DROP_FLIGHT", new Fail(FailureCode.UNREACHABLE, PASSED_TARGET), new Fail(FailureCode.UNREACHABLE, PASSED_TARGET));
+    }
+
+    private static Node flyAndWatch(HunterRoute route, HunterAirLeg leg) {
+        return HunterTreeKit.fallback("SAFE_DROP_FLIGHT", new Parallel("fly-and-watch-safe-drop", ParallelPolicy.ALL, RestartPolicy.ONCE,
+            HunterTravelTree.airborne(route, leg.approach()), leg.watch()),
+            new Fail(FailureCode.UNREACHABLE, "no safe air drop on the next trail cell"));
+    }
+}

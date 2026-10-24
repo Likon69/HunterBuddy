@@ -10,7 +10,7 @@ import net.minecraft.util.math.Direction;
 public record HunterPortalSite(BlockPos origin, Direction along, Direction front, List<BlockPos> frame, BlockPos stand, boolean corners) {
     public static HunterPortalSite aerial(WorldReader world, BlockPos feet, Direction direction) {
         BlockPos origin = feet.offset(direction, 2);
-        if (world.identity().dimensionKey().equals("minecraft:the_nether") && (origin.getY() < 2 || origin.getY() + 4 >= 127)) return null;
+        if (HunterDimension.hasCeiling(world) && (origin.getY() < 2 || origin.getY() + 4 >= 127)) return null;
         if (!dry(world, origin)) return null;
         Direction along = direction.rotateYClockwise();
         List<BlockPos> frame = frame(origin, along, false);

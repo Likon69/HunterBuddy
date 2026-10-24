@@ -5,14 +5,14 @@ import java.util.Locale;
 import net.minecraft.util.math.BlockPos;
 
 final class HunterDropFlight {
-    HunterAirDrop.Motion cut;
-    HunterAirDrop.Prediction prediction;
+    HunterDropPhysics.Motion cut;
+    HunterDropPhysics.Prediction prediction;
     String dimension;
     BlockPos anchor;
 
     void begin(HunterRoute route, Sensors sensors) {
-        cut = HunterAirDrop.Motion.of(sensors);
-        prediction = HunterAirDrop.predict(route, sensors);
+        cut = HunterDropPhysics.Motion.of(sensors);
+        prediction = HunterDropPhysics.predict(route.world, sensors);
         dimension = sensors.dimensionKey();
     }
 

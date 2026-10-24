@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter;
 
+import static com.hunterbuddy.behavior.hunter.HunterTreeKit.guard;
 import com.hunterbuddy.behavior.core.Node;
 import com.hunterbuddy.behavior.mc.InventoryLayout;
 import com.hunterbuddy.behavior.nodes.Condition;
@@ -19,7 +20,6 @@ import com.hunterbuddy.behavior.resource.Resource;
 import com.hunterbuddy.behavior.trees.ContainerTree;
 import com.hunterbuddy.behavior.trees.EquipmentTree;
 import java.util.Set;
-import java.util.function.BooleanSupplier;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterRegearTree {
@@ -38,7 +38,7 @@ public final class HunterRegearTree {
         regear.begin();
         Node decision = new ReactiveSelector("regear",
             new Guard(new Condition("away-from-regear-site", sensors -> regear.awayFromSite()), step(route, "RETURN_SITE",
-                new Deferred("return-to-regear-site", () -> HunterTravelTree.build(route, regear::site, false))))
+                new Deferred("return-to-regear-site", () -> HunterTravelTree.landing(route, regear::site))))
                 .stayWhile(new Condition("until-regear-site-reached", sensors -> true)),
             guard("recover-before-exit", regear::recoverDue, step(route, "RECOVER_ITEMS", new Deferred("recover-items", () -> HunterRecoverItemsTree.build(route)))),
             guard("exit-due", regear::exitDue, step(route, "EXIT", HunterBoxTree.exit(route))),
@@ -66,7 +66,7 @@ public final class HunterRegearTree {
             guard("box-missed", regear::boxMissed, step(route, "BOX_MISSED", HunterBoxTree.forget(route))),
             guard("box-uncentered", regear::boxUncentered, step(route, "CENTER_BOX", HunterBoxTree.center(route))),
             guard("box-known", regear::boxKnown, step(route, "BUILD_BOX", HunterBoxTree.build(route))),
-            new Guard(new Condition("gliding", sensors -> sensors.gliding()), step(route, "PLATFORM", HunterBoxTree.platformInFlight(route)))
+            new Guard(new Condition("gliding", sensors -> sensors.gliding()), step(route, "PLATFORM", HunterRegearAirTree.platformInFlight(route)))
                 .stayWhile(new Condition("finish-air-platform", sensors -> true)),
             new Guard(new Condition("on-dry-ground", sensors -> sensors.onGround() && !sensors.inWater() && !sensors.submerged()),
                 step(route, "BOX_SITE", HunterBoxTree.onGround(route))),
@@ -158,10 +158,6 @@ public final class HunterRegearTree {
     }
 
     private static Node step(HunterRoute route, String label, Node branch) {
-        return HunterTreeKit.fallback("REGEAR_" + label, branch, new Sequence("recover-before-regear-step-failure", HunterBoxTree.recoverDrop(route), new HunterNoteRegearFailure(route, "note-regear-step-failure", "REGEAR_STEP")));
-    }
-
-    private static Node guard(String name, BooleanSupplier fact, Node child) {
-        return new Guard(new Condition(name, sensors -> fact.getAsBoolean()), child);
+        return HunterTreeKit.fallback("REGEAR_" + label, branch, new Sequence("recover-before-regear-step-failure", HunterRegearAirTree.recoverDrop(route), new HunterNoteRegearFailure(route, "note-regear-step-failure", "REGEAR_STEP")));
     }
 }

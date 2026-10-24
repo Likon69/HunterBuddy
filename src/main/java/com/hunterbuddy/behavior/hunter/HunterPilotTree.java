@@ -1,5 +1,7 @@
 package com.hunterbuddy.behavior.hunter;
 
+import static com.hunterbuddy.behavior.hunter.HunterTreeKit.guard;
+
 import com.hunterbuddy.behavior.core.ExitReason;
 import com.hunterbuddy.behavior.core.Node;
 import com.hunterbuddy.behavior.mc.FlightPlan;
@@ -23,75 +25,133 @@ import java.util.Set;
 import java.util.function.BooleanSupplier;
 
 public final class HunterPilotTree {
+    private static final String XAERO_MESSAGE = "XaeroPlus Palette New Chunks must be enabled and saved to disk";
+    private static final String ROOF_MESSAGE = "Nether under-roof autopilot requires the native Baritone elytra process";
+    private static final String CHESTPLATE_MESSAGE = "no chestplate while gliding";
+
     private HunterPilotTree() {}
+
+    private record Refusal(String label, String stopName, String reportName, String reportLabel, String message) {}
 
     public static Node build(HunterRoute route) {
         route.runtime.found().follow(() -> route.dimension() == route.runtime.world().dimension() ? route.segment : null, () -> route.stateRestored);
         route.runtime.found().ignore(new HunterOwnBlocks(route)::contains);
-        FlightPlan hold = new FlightPlan(route.world::feet, route.world::feet, false, route.world, route.baritone, route.outputs);
-        hold.equipmentJournal = route.journal;
-        int acquire = route.settings.integer("acquire-seconds") * 20;
-        Node decision = new ReactiveSelector("hunter-pilot-decision",
-            new Guard(new Condition("missed-box-cleanup-first", sensors -> route.regear.boxMissed()),
-                HunterTreeKit.fallback("BOX_MISSED", HunterBoxTree.forget(route), new HunterNoteRegearFailure(route, "note-box-cleanup-failure", "BOX_MISSED")))
-                .stayWhile(new Condition("until-missed-box-forgotten", sensors -> true)),
-            guard("palette-new-chunks-disabled", route::paletteChunksDisabled, HunterTreeKit.fallback("REFUSE_XAERO", new Sequence("refuse-xaero-and-stop",
-                new Selector("finish-xaero-refusal-report",
-                    HunterTreeKit.fallback("REFUSE_XAERO_REPORT", new HunterRefusePilot(route, "XaeroPlus Palette New Chunks must be enabled and saved to disk"),
-                        new HunterNoteRouteFailure(route, "REFUSE_XAERO_REPORT")), new Succeed()),
-                StopBot.withReason(ExitReason.STOPPED, ctx -> route.result)), new HunterNoteRouteFailure(route, "REFUSE_XAERO"))),
-            guard("nether-roof-unsupported", route::netherRoofUnsupported, HunterTreeKit.fallback("REFUSE_PILOT", new Sequence("refuse-pilot-and-stop",
-                new Selector("finish-refusal-report",
-                    HunterTreeKit.fallback("REFUSE", new HunterRefusePilot(route, "Nether under-roof autopilot requires the native Baritone elytra process"), new HunterNoteRouteFailure(route, "REFUSE")), new Succeed()),
-                StopBot.withReason(ExitReason.STOPPED, ctx -> route.result)), new HunterNoteRouteFailure(route, "REFUSE_PILOT"))),
-            guard("gliding-without-chestplate", route::glidingWithoutChestplate, HunterTreeKit.fallback("REFUSE_NO_CHESTPLATE", new Sequence("refuse-no-chestplate-and-stop",
-                new Selector("finish-no-chestplate-report",
-                    HunterTreeKit.fallback("REFUSE_CHESTPLATE", new HunterRefusePilot(route, "no chestplate while gliding"), new HunterNoteRouteFailure(route, "REFUSE_CHESTPLATE")), new Succeed()),
-                StopBot.withReason(ExitReason.STOPPED, ctx -> route.result)), new HunterNoteRouteFailure(route, "REFUSE_NO_CHESTPLATE"))),
-            guard("pilot-state-pending", route::pilotStatePending, HunterTreeKit.fallback("RESTORE",
-                new Timeout(Integer.MAX_VALUE, new Sequence("restore-pilot-and-release", new HunterRestorePilotState(route),
-                    new Selector("restored-pilot-claim", new Condition("trail-not-restored", sensors -> route.trailNotRestored()),
-                        new HunterReleasePilotClaim(route)))), new HunterNoteRouteFailure(route, "RESTORE"))),
-            guard("end-reached", route::endReached, HunterTreeKit.fallback("END_ACTION", new Sequence("report-end-and-stop",
-                new Selector("finish-regear-cleanup", new Sequence("cleanup-before-end",
-                    new Condition("regear-cleanup-needed", sensors -> route.regear.cleanupNeeded()),
-                    HunterTreeKit.fallback("REGEAR_CLEANUP", new Deferred("cleanup-regear", () ->
-                        new Timeout(route.settings.integer("regear-seconds") * 20, HunterRegearCleanupTree.build(route))),
-                        new HunterNoteCleanupFailure(route, "UNIT"))), new Succeed()),
-                new Selector("finish-end-report",
-                    HunterTreeKit.fallback("END", new HunterReportEnd(route), new HunterNoteRouteFailure(route, "END")), new Succeed()),
-                new Selector("finish-found-retreat", new Sequence("found-retreat",
-                    new Condition("found-end", sensors -> route.foundEnd()),
-                    HunterTreeKit.fallback("RETREAT", new Deferred("retreat-out-of-sight", () -> HunterRetreatTree.build(route)),
-                        new HunterNoteRouteFailure(route, "RETREAT"))), new Succeed()),
-                new Selector("end-action", new Sequence("disconnect-at-end",
-                    new Condition("end-action-disconnect", sensors -> route.endActionDisconnect()),
-                    StopBot.disconnecting(ExitReason.COMPLETED, ctx -> route.end.reason())),
-                    StopBot.withReason(ExitReason.COMPLETED, ctx -> route.end.reason()))), new HunterNoteRouteFailure(route, "END_ACTION"))),
-            guard("skip-selected", route::skipSelected, HunterTreeKit.fallback("CROSSING",
-                new Sequence("crossing-and-end", new Deferred("skip-crossing", () -> route.skip.returning()
-                    ? HunterReturnCrossingTree.build(route.skip) : HunterSkipCrossingTree.build(route.skip)), HunterAirCrossing.end(route)),
-                HunterAirCrossing.end(route))),
-            new Guard(new Condition("regear-needed", sensors -> route.regear.needed()), HunterTreeKit.fallback("REGEAR",
-                new Deferred("regear", () -> HunterRegearTree.build(route)), new Sequence("recover-before-regear-failure", HunterBoxTree.recoverDrop(route), new HunterNoteRegearFailure(route, "note-regear-failure", "REGEAR"))))
-                .stayWhile(new Condition("until-finished", sensors -> true)),
-            guard("trail-acquired", route::trailAcquired, HunterTreeKit.fallback("FLIGHT", HunterTrailFlightTree.build(route), new HunterNoteRouteFailure(route, "FLIGHT"))),
-            guard("no-trail-yet", route::noTrailYet, HunterTreeKit.fallback("ACQUIRE", new Sequence("acquire-and-release",
-                new Timeout(acquire, new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK), LeasePolicy.WAIT,
-                    new SteadyFlight(hold, new HunterAcquireTrail(route)))), new HunterReleasePilotClaim(route)),
-                new Selector("acquisition-failure", new Sequence("no-trail-in-loaded-memory",
-                    new HunterNoteAcquisitionFailure(route),
-                    new Condition("memory-loaded", sensors -> route.memoryLoaded()),
-                    new Condition("acquisition-expired", sensors -> route.acquisitionExpired()),
-                    new Condition("nothing-to-acquire", sensors -> route.nothingToAcquire), new HunterMarkNoTrailAtStart(route)),
-                    new HunterNoteRouteFailure(route, "ACQUIRE")))));
         return new Timeout(Integer.MAX_VALUE, new Parallel("hunter-pilot", ParallelPolicy.MAIN, RestartPolicy.restart(Integer.MAX_VALUE),
-            decision, HunterTreeKit.fallback("PERCEIVE", new HunterPerceive(route), new HunterNoteRouteFailure(route, "PERCEIVE")),
+            decide(route),
+            HunterTreeKit.fallback("PERCEIVE", new HunterPerceive(route), new HunterNoteRouteFailure(route, "PERCEIVE")),
             HunterTreeKit.fallback("FOUND", new HunterNoteFound(route), new HunterNoteRouteFailure(route, "FOUND")),
             HunterTreeKit.fallback("PERSIST", new HunterPersistPilotState(route), new HunterNoteRouteFailure(route, "PERSIST"))));
     }
 
-    private static Node guard(String name, BooleanSupplier fact, Node child) {
-        return new Guard(new Condition(name, sensors -> fact.getAsBoolean()), child);
+    private static Node decide(HunterRoute route) {
+        return new ReactiveSelector("hunter-pilot-decision",
+            forgetMissedBox(route),
+            refuseWhen("palette-new-chunks-disabled", route::paletteChunksDisabled, route, new Refusal("REFUSE_XAERO",
+                "refuse-xaero-and-stop", "finish-xaero-refusal-report", "REFUSE_XAERO_REPORT", XAERO_MESSAGE)),
+            refuseWhen("nether-roof-unsupported", route::netherRoofUnsupported, route, new Refusal("REFUSE_PILOT",
+                "refuse-pilot-and-stop", "finish-refusal-report", "REFUSE", ROOF_MESSAGE)),
+            refuseWhen("gliding-without-chestplate", route::glidingWithoutChestplate, route, new Refusal("REFUSE_NO_CHESTPLATE",
+                "refuse-no-chestplate-and-stop", "finish-no-chestplate-report", "REFUSE_CHESTPLATE", CHESTPLATE_MESSAGE)),
+            restoreState(route),
+            endRun(route),
+            crossAndEnd(route),
+            regear(route),
+            flyTrail(route),
+            acquireTrail(route));
+    }
+
+    private static Node forgetMissedBox(HunterRoute route) {
+        return new Guard(new Condition("missed-box-cleanup-first", sensors -> route.regear.boxMissed()),
+            HunterTreeKit.fallback("BOX_MISSED", HunterBoxTree.forget(route), new HunterNoteRegearFailure(route, "note-box-cleanup-failure", "BOX_MISSED")))
+            .stayWhile(new Condition("until-missed-box-forgotten", sensors -> true));
+    }
+
+    private static Node refuseWhen(String name, BooleanSupplier fact, HunterRoute route, Refusal refusal) {
+        return guard(name, fact, HunterTreeKit.fallback(refusal.label(), new Sequence(refusal.stopName(),
+            new Selector(refusal.reportName(), HunterTreeKit.fallback(refusal.reportLabel(), new HunterRefusePilot(route, refusal.message()),
+                new HunterNoteRouteFailure(route, refusal.reportLabel())), new Succeed()),
+            StopBot.withReason(ExitReason.STOPPED, ctx -> route.result)), new HunterNoteRouteFailure(route, refusal.label())));
+    }
+
+    private static Node restoreState(HunterRoute route) {
+        return guard("pilot-state-pending", route::pilotStatePending, HunterTreeKit.fallback("RESTORE",
+            new Timeout(Integer.MAX_VALUE, new Sequence("restore-pilot-and-release", new HunterRestorePilotState(route),
+                new Selector("restored-pilot-claim", new Condition("trail-not-restored", sensors -> route.trailNotRestored()),
+                    new HunterReleasePilotClaim(route)))), new HunterNoteRouteFailure(route, "RESTORE")));
+    }
+
+    private static Node endRun(HunterRoute route) {
+        return guard("end-reached", route::endReached, HunterTreeKit.fallback("END_ACTION", new Sequence("report-end-and-stop",
+            cleanupBeforeEnd(route), reportEnd(route), retreatWhenFound(route), finishEndAction(route)),
+            new HunterNoteRouteFailure(route, "END_ACTION")));
+    }
+
+    private static Node cleanupBeforeEnd(HunterRoute route) {
+        return new Selector("finish-regear-cleanup", new Sequence("cleanup-before-end",
+            new Condition("regear-cleanup-needed", sensors -> route.regear.cleanupNeeded()),
+            HunterTreeKit.fallback("REGEAR_CLEANUP", new Deferred("cleanup-regear", () ->
+                new Timeout(HunterTreeKit.regearTicks(route), HunterRegearCleanupTree.build(route))),
+                new HunterNoteCleanupFailure(route, "UNIT"))), new Succeed());
+    }
+
+    private static Node reportEnd(HunterRoute route) {
+        return new Selector("finish-end-report",
+            HunterTreeKit.fallback("END", new HunterReportEnd(route), new HunterNoteRouteFailure(route, "END")), new Succeed());
+    }
+
+    private static Node retreatWhenFound(HunterRoute route) {
+        return new Selector("finish-found-retreat", new Sequence("found-retreat",
+            new Condition("found-end", sensors -> route.foundEnd()),
+            HunterTreeKit.fallback("RETREAT", new Deferred("retreat-out-of-sight", () -> HunterRetreatTree.build(route)),
+                new HunterNoteRouteFailure(route, "RETREAT"))), new Succeed());
+    }
+
+    private static Node finishEndAction(HunterRoute route) {
+        return new Selector("end-action", new Sequence("disconnect-at-end",
+            new Condition("end-action-disconnect", sensors -> route.endActionDisconnect()),
+            StopBot.disconnecting(ExitReason.COMPLETED, ctx -> route.end.reason())),
+            StopBot.withReason(ExitReason.COMPLETED, ctx -> route.end.reason()));
+    }
+
+    private static Node crossAndEnd(HunterRoute route) {
+        return guard("skip-selected", route::skipSelected, HunterTreeKit.fallback("CROSSING",
+            new Sequence("crossing-and-end", new Deferred("skip-crossing", () -> route.skip.returning()
+                ? HunterReturnCrossingTree.build(route.skip) : HunterSkipCrossingTree.build(route.skip)), HunterCrossingFailures.end(route)),
+            HunterCrossingFailures.end(route)));
+    }
+
+    private static Node regear(HunterRoute route) {
+        return new Guard(new Condition("regear-needed", sensors -> route.regear.needed()), HunterTreeKit.fallback("REGEAR",
+            new Deferred("regear", () -> HunterRegearTree.build(route)),
+            new Sequence("recover-before-regear-failure", HunterRegearAirTree.recoverDrop(route),
+                new HunterNoteRegearFailure(route, "note-regear-failure", "REGEAR"))))
+            .stayWhile(new Condition("until-finished", sensors -> true));
+    }
+
+    private static Node flyTrail(HunterRoute route) {
+        return guard("trail-acquired", route::trailAcquired,
+            HunterTreeKit.fallback("FLIGHT", HunterTrailFlightTree.build(route), new HunterNoteRouteFailure(route, "FLIGHT")));
+    }
+
+    private static Node acquireTrail(HunterRoute route) {
+        return guard("no-trail-yet", route::noTrailYet, HunterTreeKit.fallback("ACQUIRE", acquireAndRelease(route), noTrailAtStart(route)));
+    }
+
+    private static Node acquireAndRelease(HunterRoute route) {
+        FlightPlan hold = new FlightPlan(route.world::feet, route.world::feet, false, route.world, route.baritone, route.outputs);
+        hold.equipmentJournal = route.journal;
+        int acquire = HunterTreeKit.ticks(route.settings.integer("acquire-seconds"));
+        return new Sequence("acquire-and-release",
+            new Timeout(acquire, new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK), LeasePolicy.WAIT,
+                new SteadyFlight(hold, new HunterAcquireTrail(route)))), new HunterReleasePilotClaim(route));
+    }
+
+    private static Node noTrailAtStart(HunterRoute route) {
+        return new Selector("acquisition-failure", new Sequence("no-trail-in-loaded-memory",
+            new HunterNoteAcquisitionFailure(route),
+            new Condition("memory-loaded", sensors -> route.memoryLoaded()),
+            new Condition("acquisition-expired", sensors -> route.acquisitionExpired()),
+            new Condition("nothing-to-acquire", sensors -> route.nothingToAcquire), new HunterMarkNoTrailAtStart(route)),
+            new HunterNoteRouteFailure(route, "ACQUIRE"));
     }
 }

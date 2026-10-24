@@ -1,6 +1,7 @@
 package com.hunterbuddy.behavior.hunter;
 
 import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
@@ -12,19 +13,29 @@ final class HunterOwnPortals {
     boolean otherDimensionBranchesOpen() { return route.ledger.parkedOutside(route.dimension()) > 0; }
 
     HunterPortal nearestUnused() {
-        HunterGrid grid = route.runtime.regions().grid();
-        if (grid == null || !otherDimensionBranchesOpen()) return null;
-        Long2ByteOpenHashMap cells = new Long2ByteOpenHashMap();
         HunterPortal nearest = null;
         double best = Double.POSITIVE_INFINITY;
+        for (Reach reach : unusedReaches()) {
+            if (reach.length() < best) { best = reach.length(); nearest = reach.portal(); }
+        }
+        return nearest;
+    }
+
+    void noteOwnPortalFieldPending() {
+        if (unusedReaches().stream().anyMatch(reach -> Double.isNaN(reach.length()))) route.choice.markFieldPending();
+    }
+
+    private List<Reach> unusedReaches() {
+        HunterGrid grid = route.runtime.regions().grid();
+        if (grid == null || !otherDimensionBranchesOpen()) return List.of();
+        Long2ByteOpenHashMap cells = new Long2ByteOpenHashMap();
+        List<Reach> reaches = new ArrayList<>();
         for (HunterPortal portal : grid.portals.values().stream().filter(known -> known.source() == HunterPortal.Source.OWN)
             .sorted(Comparator.comparing(HunterPortal::id)).toList()) {
             if (queued(portal)) continue;
-            double length = route.travelDistance(grid, route.player.feet().getX() / 16.0, route.player.feet().getZ() / 16.0, key(portal), cells);
-            if (Double.isNaN(length)) { route.fieldPending = true; continue; }
-            if (length < best) { best = length; nearest = portal; }
+            reaches.add(new Reach(portal, route.travelDistance(grid, route.player.feet().getX() / 16.0, route.player.feet().getZ() / 16.0, key(portal), cells)));
         }
-        return nearest;
+        return reaches;
     }
 
     HunterNode queue(HunterPortal portal) {
@@ -54,4 +65,6 @@ final class HunterOwnPortals {
     }
 
     private static long key(HunterPortal portal) { return HunterCell.key((int) Math.floor(portal.x() / 16), (int) Math.floor(portal.z() / 16)); }
+
+    private record Reach(HunterPortal portal, double length) {}
 }

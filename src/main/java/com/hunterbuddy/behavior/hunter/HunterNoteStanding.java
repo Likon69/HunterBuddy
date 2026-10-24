@@ -27,14 +27,14 @@ public final class HunterNoteStanding extends Action {
             if (block == null) return fail(FailureCode.NO_OPTION, "crossing anchor is missing");
             check.drop.anchor = block.toImmutable();
             if (!logged) {
-                check.drop.log(check.route, "PORTAL_STALL", "check=" + check.id + " attempt=" + (check.attempt + 1), block);
-                check.route.runtime.log("PORTAL_PLATFORM check=" + check.id + " pos=" + block.toShortString() + " attempt=" + (check.attempt + 1)
-                    + " offset=" + Math.hypot(block.getX() - check.target.getX(), block.getZ() - check.target.getZ()));
+                check.drop.log(check.route, "PORTAL_STALL", "check=" + check.id + " attempt=" + check.aim.attemptNumber(), block);
+                check.route.runtime.log("PORTAL_PLATFORM check=" + check.id + " pos=" + block.toShortString() + " attempt=" + check.aim.attemptNumber()
+                    + " offset=" + Math.hypot(block.getX() - check.aim.target().getX(), block.getZ() - check.aim.target().getZ()));
                 logged = true;
             }
             if (ctx.sensors().onGround() && !check.route.world.feet().down().equals(block)) return fail(FailureCode.UNREACHABLE, "touched down away from the crossing anchor");
             if (!ctx.sensors().onGround()) return new Running("waiting to stand on the crossing anchor");
-            check.platform = block.toImmutable();
+            check.platform.standOn(block.toImmutable());
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }

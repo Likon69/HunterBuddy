@@ -15,8 +15,8 @@ public final class HunterNoteStandReached extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            if (HunterPortalShape.read(check.route.world, check.reuseShape.base()) == null) return fail(FailureCode.NOT_CONFIRMED, "reused portal disappeared before entry");
-            check.sourcePortal = check.reuseShape;
+            if (HunterPortalShape.read(check.route.world, check.reused.shape().base()) == null) return fail(FailureCode.NOT_CONFIRMED, "reused portal disappeared before entry");
+            check.sourcePortal = check.reused.shape();
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }

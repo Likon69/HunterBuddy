@@ -1,11 +1,13 @@
 package com.hunterbuddy.behavior.hunter;
 
+import static com.hunterbuddy.behavior.hunter.HunterTreeKit.checkFallback;
+import static com.hunterbuddy.behavior.hunter.HunterTreeKit.guard;
+
 import com.hunterbuddy.behavior.core.FailureCode;
 import com.hunterbuddy.behavior.core.Node;
 import com.hunterbuddy.behavior.nodes.Condition;
 import com.hunterbuddy.behavior.nodes.Deferred;
 import com.hunterbuddy.behavior.nodes.Fail;
-import com.hunterbuddy.behavior.nodes.Guard;
 import com.hunterbuddy.behavior.nodes.Parallel;
 import com.hunterbuddy.behavior.nodes.ParallelPolicy;
 import com.hunterbuddy.behavior.nodes.ReactiveSelector;
@@ -19,50 +21,70 @@ import com.hunterbuddy.behavior.resource.LeasePolicy;
 import com.hunterbuddy.behavior.resource.Resource;
 import com.hunterbuddy.behavior.trees.GroundTravel;
 import java.util.Set;
-import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterPortalPassageTree {
+    private static final int PASSAGE_REPEATS = 16;
+    private static final int WALK_TICKS = 200;
+
     private HunterPortalPassageTree() {}
 
+    private record Passage(HunterCheckContext check, HunterDimension target, String stage, HunterCheckRecord.Result failure) {
+        boolean aerialEntry() { return check.platform.standing() && target == check.targetDimension; }
+
+        Node fallback(Node branch) { return checkFallback(stage, branch, HunterCrossingFailures.fail(check, stage, failure)); }
+
+        int stepTicks() { return HunterTreeKit.stageTicks(check.route); }
+    }
+
     public static Node build(HunterCheckContext check, HunterDimension target) {
-        int step = check.route.settings.integer("portal-stage-seconds") * 20;
-        String stage = target == check.targetDimension ? "ENTER" : "RETURN";
-        HunterCheckRecord.Result failure = target == check.targetDimension ? HunterCheckRecord.Result.ABORTED : HunterCheckRecord.Result.FAILED_RETURN;
-        return new RepeatUntil("passage-confirmed", () -> check.passageConfirmed(target), 16, new ReactiveSelector("portal-passage",
-            guard("passage-arrived", check::passageArrived, HunterPortalCheckTree.fallback(stage, new HunterConfirmArrival(check, target),
-                HunterAirCrossing.fail(check, stage, failure))),
-            guard("passage-expired", check::passageExpired, HunterPortalCheckTree.fallback(stage, new Fail(FailureCode.TIMEOUT, "armed portal passage expired"),
-                HunterAirCrossing.fail(check, stage, failure))),
-            guard("cooldown-outside-portal", () -> check.cooldownOutsidePortal(target), HunterPortalCheckTree.fallback(stage,
-                new WaitUntil(new Condition("portal-cooldown-over", sensors -> check.portalCooldownOver()), step), HunterAirCrossing.fail(check, stage, failure))),
-            guard("cooldown-inside-portal", check::cooldownInsidePortal, HunterPortalCheckTree.fallback(stage,
-                new Sequence("exit-portal-for-cooldown", new HunterFindPortalExit(check, target),
-                    walk(check, target, "portal-exit", () -> check.exit)),
-                HunterAirCrossing.fail(check, stage, failure))),
-            guard("ready-to-enter", () -> true, HunterPortalCheckTree.fallback(stage, new Parallel("enter-portal", ParallelPolicy.ALL, RestartPolicy.ONCE,
-                new Sequence("walk-and-wait-for-dimension", enterWalk(check, target),
-                    new HunterWaitDimensionChange(check)),
-                new HunterArmPassage(check, target)),
-                HunterAirCrossing.fail(check, stage, failure)))));
+        boolean entering = target == check.targetDimension;
+        Passage passage = new Passage(check, target, entering ? "ENTER" : "RETURN",
+            entering ? HunterCheckRecord.Result.ABORTED : HunterCheckRecord.Result.FAILED_RETURN);
+        return new RepeatUntil("passage-confirmed", () -> check.passageConfirmed(target), PASSAGE_REPEATS, new ReactiveSelector("portal-passage",
+            guard("passage-arrived", check::passageArrived, passage.fallback(new HunterConfirmArrival(check, target))),
+            guard("passage-expired", check::passageExpired, passage.fallback(new Fail(FailureCode.TIMEOUT, "armed portal passage expired"))),
+            guard("cooldown-outside-portal", () -> check.cooldownOutsidePortal(target), passage.fallback(waitCooldownOver(passage))),
+            guard("cooldown-inside-portal", check::cooldownInsidePortal, passage.fallback(leavePortalForCooldown(passage))),
+            guard("ready-to-enter", () -> true, passage.fallback(walkInAndWaitForArrivalGuard(passage)))));
     }
 
-    private static Node enterWalk(HunterCheckContext check, HunterDimension target) {
-        return new Deferred("choose-portal-entry-walk", () -> new Timeout(check.route.settings.integer("portal-stage-seconds") * 20,
-            check.platform != null && target == check.targetDimension
-                ? new Sequence("manual-aerial-entry", walk(check, target, "approach-opening",
-                    () -> check.stand != null ? check.stand : check.site.stand().offset(check.site.front().getOpposite())),
-                    walk(check, target, "step-inside-opening",
-                        () -> check.stand != null ? check.stand.offset(check.normal.getOpposite()) : check.site.origin().up()))
-                : GroundTravel.withoutBreaking(check.portal(target).base(), check.route.baritone, check.route.outputs)));
+    private static Node waitCooldownOver(Passage passage) {
+        return new WaitUntil(new Condition("portal-cooldown-over", sensors -> passage.check().portalCooldownOver()), passage.stepTicks());
     }
 
-    private static Node walk(HunterCheckContext check, HunterDimension target, String name, Supplier<BlockPos> point) {
-        return new Deferred(name, () -> new Timeout(200, check.platform != null && target == check.targetDimension
+    private static Node leavePortalForCooldown(Passage passage) {
+        return new Sequence("exit-portal-for-cooldown", new HunterFindPortalExit(passage.check(), passage.target()),
+            walk(passage, "portal-exit", () -> passage.check().exit));
+    }
+
+    private static Node walkInAndWaitForArrivalGuard(Passage passage) {
+        return new Parallel("walk-in-and-wait-until-arrival-guard", ParallelPolicy.ALL, RestartPolicy.ONCE,
+            new Sequence("walk-and-wait-for-dimension", enterWalk(passage), new HunterWaitDimensionChange(passage.check())),
+            new HunterArmPassage(passage.check(), passage.target()));
+    }
+
+    private static Node enterWalk(Passage passage) {
+        HunterCheckContext check = passage.check();
+        return new Deferred("choose-portal-entry-walk", () -> new Timeout(passage.stepTicks(),
+            passage.aerialEntry() ? manualAerialEntry(passage)
+                : GroundTravel.withoutBreaking(check.portal(passage.target()).base(), check.route.baritone, check.route.outputs)));
+    }
+
+    private static Node manualAerialEntry(Passage passage) {
+        HunterCheckContext check = passage.check();
+        return new Sequence("manual-aerial-entry",
+            walk(passage, "approach-opening", () -> check.reused.stand() != null ? check.reused.stand()
+                : check.site.stand().offset(check.site.front().getOpposite())),
+            walk(passage, "step-inside-opening", () -> check.reused.stand() != null ? check.reused.stand().offset(check.reused.normal().getOpposite())
+                : check.site.origin().up()));
+    }
+
+    private static Node walk(Passage passage, String name, Supplier<BlockPos> point) {
+        HunterCheckContext check = passage.check();
+        return new Deferred(name, () -> new Timeout(WALK_TICKS, passage.aerialEntry()
             ? new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK), LeasePolicy.WAIT, new HunterStepOnto(check, point))
             : GroundTravel.withoutBreaking(point.get(), check.route.baritone, check.route.outputs)));
     }
-
-    private static Node guard(String name, BooleanSupplier fact, Node child) { return new Guard(new Condition(name, sensors -> fact.getAsBoolean()), child); }
 }

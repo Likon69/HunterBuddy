@@ -23,28 +23,45 @@ import java.util.function.Supplier;
 import net.minecraft.util.math.BlockPos;
 
 final class HunterAirDropTree {
+    private static final int RECOVERY_TICKS = 2400;
+    private static final int EXCHANGE_TICKS = 600;
+    private static final int SWAP_TICKS = 100;
+    private static final int REDEPLOY_TICKS = 200;
+    private static final int TAKEOFF_TICKS = 1800;
+
     private HunterAirDropTree() {}
 
-    static Node exchange(HunterRoute route, HunterDropFlight drop, boolean glider, Predicate<Sensors> ready) {
-        return new Timeout(600, new Sequence(glider ? "equip-elytra-for-redeployment" : "equip-chestplate-for-drop",
-            EquipmentTree.prepareHeld(new InventoryLayout(route.world), stack -> HunterSwapAirEquipment.wearable(stack, glider),
-                glider ? 8 : 7, route.outputs, route.journal),
-            new Timeout(100, new WithLease(Set.of(Resource.MOVEMENT, Resource.SLOT, Resource.INTERACT), LeasePolicy.WAIT,
-                new HunterSwapAirEquipment(route, drop, glider, ready)))));
+    static Node equipElytra(HunterRoute route, HunterDropFlight drop) {
+        return exchange(route, drop, HunterAirEquipment.ELYTRA, sensors -> true);
+    }
+
+    static Node equipChestplate(HunterRoute route, HunterDropFlight drop, Predicate<Sensors> ready) {
+        return exchange(route, drop, HunterAirEquipment.CHESTPLATE, ready);
+    }
+
+    private static Node exchange(HunterRoute route, HunterDropFlight drop, HunterAirEquipment equipment, Predicate<Sensors> ready) {
+        return new Timeout(EXCHANGE_TICKS, new Sequence(equipment.treeName,
+            EquipmentTree.prepareHeld(new InventoryLayout(route.world), equipment::wearable, equipment.slot, route.outputs, route.journal),
+            new Timeout(SWAP_TICKS, new WithLease(Set.of(Resource.MOVEMENT, Resource.SLOT, Resource.INTERACT), LeasePolicy.WAIT,
+                new HunterSwapAirEquipment(route, drop, equipment, ready)))));
     }
 
     static boolean needsRecovery(HunterDropFlight drop, Sensors sensors, BlockPos anchor, BlockPos stand) {
         return drop.cut != null && sensors.dimensionKey().equals(drop.dimension) && !sensors.gliding()
-            && !HunterAirDrop.onCell(sensors, anchor) && !HunterAirDrop.onCell(sensors, stand == null ? null : stand.down());
+            && !HunterAnchorSupport.onCell(sensors, anchor) && !HunterAnchorSupport.onCell(sensors, stand == null ? null : stand.down());
     }
 
     static Node recover(HunterRoute route, HunterDropFlight drop, Supplier<BlockPos> anchor, Supplier<BlockPos> stand) {
-        return new Timeout(2400, new Selector("air-drop-recovery-first",
-            new Condition("no-unsafe-drop-to-recover", sensors -> !needsRecovery(drop, sensors, anchor.get(), stand.get())),
-            new Sequence("elytra-then-redeploy-before-any-fallback", exchange(route, drop, true, sensors -> true),
-                new Timeout(200, new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK), LeasePolicy.WAIT,
-                    new RedeployGlide(route.world, route.outputs))),
+        Predicate<Sensors> nothingToRecover = sensors -> !needsRecovery(drop, sensors, anchor.get(), stand.get());
+        return new Timeout(RECOVERY_TICKS, new Selector("air-drop-recovery-first",
+            new Condition("no-unsafe-drop-to-recover", nothingToRecover),
+            new Sequence("elytra-then-redeploy-before-any-fallback", equipElytra(route, drop), redeployGlide(route),
                 new Selector("gliding-or-take-off-immediately", new Condition("gliding-restored", Sensors::gliding), takeoff(route)))));
+    }
+
+    private static Node redeployGlide(HunterRoute route) {
+        return new Timeout(REDEPLOY_TICKS, new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK), LeasePolicy.WAIT,
+            new RedeployGlide(route.world, route.outputs)));
     }
 
     static Node takeoff(HunterRoute route) {
@@ -53,7 +70,7 @@ final class HunterAirDropTree {
             plan.equipmentJournal = route.journal;
             plan.oneWay = true;
             plan.cruiseThrough = true;
-            return FlightScope.unmeasured(plan, new Timeout(1800, new Sequence("launch-after-missed-drop",
+            return FlightScope.unmeasured(plan, new Timeout(TAKEOFF_TICKS, new Sequence("launch-after-missed-drop",
                 FlightEquipmentTree.wear(plan, true), FlightEquipmentTree.rockets(plan), FlightTakeoffTree.build(plan))));
         });
     }

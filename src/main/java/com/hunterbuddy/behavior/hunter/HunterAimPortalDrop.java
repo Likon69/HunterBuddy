@@ -16,9 +16,10 @@ public final class HunterAimPortalDrop extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            if (check.reuseShape != null) {
-                var prediction = HunterAirDrop.predict(check.route, ctx.sensors());
-                check.target = new BlockPos(check.stand.getX(), (int) Math.ceil(check.stand.getY() - 1 + prediction.fall()), check.stand.getZ());
+            if (check.reused.shape() != null) {
+                var prediction = HunterDropPhysics.predict(check.route.world, ctx.sensors());
+                BlockPos stand = check.reused.stand();
+                check.aim.adjustAltitude(new BlockPos(stand.getX(), (int) Math.ceil(stand.getY() - 1 + prediction.fall()), stand.getZ()));
             }
             return new Running("updating portal altitude from the anchor prediction");
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }

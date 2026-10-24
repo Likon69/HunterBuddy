@@ -32,6 +32,7 @@ public final class HunterNode {
     public boolean late;
     public Skip skip;
     public transient long evaluatedAt;
+    transient HunterStopWidth stopWidth;
 
     public HunterNode(HunterDimension dimension, int chunkX, int chunkZ, Kind kind, Square square,
                       int side, ChunkEra era, List<String> segments, long now) {
@@ -66,6 +67,7 @@ public final class HunterNode {
         copy.seenAt = seenAt;
         copy.score = score;
         copy.reasons = List.copyOf(reasons);
+        copy.stopWidth = stopWidth;
         copy.shadow = shadow;
         copy.decision = decision;
         copy.announced = announced;
