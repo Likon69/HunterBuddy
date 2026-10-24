@@ -78,21 +78,38 @@ final class HunterKnownPaths {
         }
         double length = fieldLength(grid, dimension, x, z, target);
         if (!Double.isFinite(length)) return null;
+        List<Long> cells = chainTo(target);
+        int index = closestIndex(cells, x, z);
+        travel = new Travel(target, dimension, List.copyOf(cells), length, false,
+            segments(grid, dimension, x, z, cells.subList(index, cells.size())), index, grid, x, z);
+        return travel;
+    }
+
+    List<Long> cellsAhead(HunterGrid grid, HunterDimension dimension, double x, double z, long target) {
+        if (straight(grid, dimension, x, z, target)) return line(x, z, target);
+        if (!Double.isFinite(fieldLength(grid, dimension, x, z, target))) return List.of();
+        List<Long> cells = chainTo(target);
+        return cells.subList(closestIndex(cells, x, z), cells.size());
+    }
+
+    private List<Long> chainTo(long target) {
         List<Long> cells = new ArrayList<>();
         for (long cell = target;; cell = parents.get(cell)) {
             cells.add(cell);
             if (cell == start) break;
         }
         Collections.reverse(cells);
+        return cells;
+    }
+
+    private static int closestIndex(List<Long> cells, double x, double z) {
         int index = 0;
         double closest = Double.POSITIVE_INFINITY;
         for (int i = 0; i < cells.size(); i++) {
             double distance = Math.hypot(HunterCell.x(cells.get(i)) + .5 - x, HunterCell.z(cells.get(i)) + .5 - z);
             if (distance < closest) { closest = distance; index = i; }
         }
-        travel = new Travel(target, dimension, List.copyOf(cells), length, false,
-            segments(grid, dimension, x, z, cells.subList(index, cells.size())), index, grid, x, z);
-        return travel;
+        return index;
     }
 
     private static List<Long> line(double fromX, double fromZ, long to) {

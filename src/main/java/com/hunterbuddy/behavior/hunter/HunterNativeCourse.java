@@ -17,6 +17,7 @@ public final class HunterNativeCourse {
     final Supplier<BlockPos> destination;
     final Consumer<String> log;
     final HunterFlightDistance flightDistance;
+    final HunterRetargetRule retargets;
     boolean prepared;
     boolean launched;
     boolean arrived;
@@ -34,6 +35,7 @@ public final class HunterNativeCourse {
         this.destination = destination;
         this.log = log;
         this.flightDistance = flightDistance;
+        retargets = new HunterRetargetRule(settings);
     }
 
     boolean finished() { return arrived || failed(); }
@@ -52,8 +54,15 @@ public final class HunterNativeCourse {
     boolean needsPreparation() { return !prepared || plan.maintenanceNeeded(); }
     boolean flightPrepared() { return prepared; }
 
-    public static String retargetReason(double distanceToCurrent, double turnDegrees, double advanceDistance, double turnAngle) {
-        if (turnDegrees > turnAngle) return "HEADING_TURN";
-        return distanceToCurrent < advanceDistance ? "DESTINATION_NEAR" : null;
+    double distanceToCommanded(Sensors sensors) {
+        return Math.hypot(commanded.getX() - sensors.x(), commanded.getZ() - sensors.z());
+    }
+
+    double deviationFromCommanded(BlockPos desired) {
+        return Math.hypot(desired.getX() - commanded.getX(), desired.getZ() - commanded.getZ());
+    }
+
+    double turnTo(double heading) {
+        return Math.abs(Math.toDegrees(Math.atan2(Math.sin(heading - commandedHeading), Math.cos(heading - commandedHeading))));
     }
 }

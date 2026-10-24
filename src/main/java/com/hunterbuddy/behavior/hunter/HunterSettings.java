@@ -67,6 +67,10 @@ public final class HunterSettings {
         decimal(group, "native-advance-distance", 160, 64, 350, "M: remaining target distance that advances a continuous native trail flight before landing.");
         decimal(group, "native-turn-angle", 20, 1, 90, "M: heading change in degrees that permits a new native flight target.");
         decimal(group, "native-arrival-distance", 96, 64, 160, "M: finite flight handoff distance before Baritone selects an internal landing destination.");
+        decimal(group, "native-min-carrot", 208, 64, 2000, "M: shortest distance in blocks from the bot to a native flight goal; 208 is the 160 blocks that advance a flight plus the 48 blocks over which Baritone lands.");
+        decimal(group, "native-retarget-min-blocks", 32, 1, 400, "M: blocks the wanted native flight goal must differ from the goal Baritone holds before the goal is sent again.");
+        integer(group, "native-retarget-min-ticks", 10, 1, 200, "M: minimum ticks between two native flight goals sent to Baritone.");
+        decimal(group, "air-arrival-blocks", 24, 4, 96, "M: horizontal distance in blocks at which a bot flying toward a point counts as arrived.");
         integer(group, "portal-passage-seconds", 30, 5, 120, "M: maximum armed dimension passage duration.");
         integer(group, "portal-stage-seconds", 120, 10, 600, "M: timeout for each portal check stage.");
         integer(group, "portal-obsidian-reserve", 25, 25, 256, "M: obsidian retained beyond the fourteen-block portal budget; the frame uses ten blocks and the core requires at least 25 in reserve.");
@@ -88,6 +92,8 @@ public final class HunterSettings {
         integer(group, "lava-cushion-health-margin", 4, 0, 20, "M: with fire resistance, the lava cushions the fall instead of an obsidian block when the damage of landing on the block reaches the remaining health minus this margin.");
         integer(group, "lava-low-flight-blocks", 9, 1, 64, "M: height above a lava column under which a gliding bot logs LAVA_LOW_FLIGHT.");
         integer(group, "lava-low-flight-log-seconds", 5, 1, 600, "M: minimum seconds between two LAVA_LOW_FLIGHT lines.");
+        decimal(group, "lava-glide-min-gap", 8, 1, 64, "M: blocks above the lava surface under which a descending gliding bot pitches up and fires a rocket.");
+        integer(group, "nether-lava-clearance", 24, 0, 96, "M: blocks above the lava surface under which a flight goal in the Nether is never placed.");
         integer(group, "lava-escape-rounds", 3, 1, 10, "M: complete lava escape rounds that may fail before HunterBot ends stuck.");
         integer(group, "lava-shore-reach", 2, 1, 4, "M: blocks around the bot searched for a dry standing cell when it is in lava.");
         integer(group, "lava-shore-scan", 256, 32, 4096, "M: cells inspected per tick by the dry standing cell search of a lava escape.");

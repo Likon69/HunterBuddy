@@ -12,11 +12,20 @@ public final class HunterMeasurements {
     private long scanCount;
     private long scanNanos;
     private long scanWorst;
+    private long carrotCount;
+    private long carrotNanos;
+    private long carrotWorst;
 
     public void capture(long nanos) {
         captureCount++;
         captureNanos += nanos;
         captureWorst = Math.max(captureWorst, nanos);
+    }
+
+    public void carrot(long nanos) {
+        carrotCount++;
+        carrotNanos += nanos;
+        carrotWorst = Math.max(carrotWorst, nanos);
     }
 
     public void sample(ChunkEra era, Sample sample) {
@@ -31,9 +40,10 @@ public final class HunterMeasurements {
     }
 
     public String timing() {
-        return String.format(Locale.ROOT, "CHUNK_TIMING capture_avg=%.3fms capture_worst=%.3fms scan_avg=%.3fms scan_worst=%.3fms",
+        return String.format(Locale.ROOT, "CHUNK_TIMING capture_avg=%.3fms capture_worst=%.3fms scan_avg=%.3fms scan_worst=%.3fms carrot_avg=%.3fms carrot_worst=%.3fms",
             captureNanos / Math.max(1.0, captureCount) / 1e6, captureWorst / 1e6,
-            scanNanos / Math.max(1.0, scanCount) / 1e6, scanWorst / 1e6);
+            scanNanos / Math.max(1.0, scanCount) / 1e6, scanWorst / 1e6,
+            carrotNanos / Math.max(1.0, carrotCount) / 1e6, carrotWorst / 1e6);
     }
 
     public String era(ChunkEra era) {

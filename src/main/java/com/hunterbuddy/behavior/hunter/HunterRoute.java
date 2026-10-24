@@ -32,9 +32,6 @@ public final class HunterRoute {
     private static final long WAITING_TICKS = 40;
     private static final long TRAIL_PROGRESS_TICKS = 60 * 20L;
     private static final int NEAREST_TRAIL_REACH = 64;
-    private static final double SAMPLE_STEP = 16;
-    private static final double OFF_TRAIL_LOG_BLOCKS = 100;
-    private static final long OFF_TRAIL_LOG_TICKS = 20;
     final HunterRouteRuntime runtime;
     final HunterSettings settings;
     final WorldReader world;
@@ -62,7 +59,7 @@ public final class HunterRoute {
     final HunterSearchSlots search;
     private final HunterPassageZones passageZones = new HunterPassageZones();
     HunterFrontier branchFrontier;
-    private long offTrailLoggedAt = Long.MIN_VALUE;
+    final HunterLavaClearance lavaClearance;
     final Set<String> failedPortals = new HashSet<>();
     final Map<Long, Integer> approachFailures = new HashMap<>();
     Long approachKey;
@@ -116,6 +113,8 @@ public final class HunterRoute {
         search = new HunterSearchSlots(runtime::log);
         this.settings = settings;
         this.world = world;
+        lavaClearance = new HunterLavaClearance(feet -> HunterGroundBelow.scan(world, feet),
+            this::flyingUnderCeiling, () -> settings.integer("nether-lava-clearance"));
         this.baritone = baritone;
         this.outputs = outputs;
         this.passage = passage;
@@ -719,42 +718,28 @@ public final class HunterRoute {
         return (int) Math.min(Integer.MAX_VALUE, ticks);
     }
 
-    BlockPos projectedTarget(FlightPlan plan) {
-        boolean alongTrail = !(modernTrail != null && modernTrail.returning())
-            && stopPoint == null && following();
-        double ahead = settings.decimal(modernTrail != null && following() ? "modern-path-distance" : "native-path-distance");
-        double x = player.x();
-        double z = player.z();
-        double direction = alongTrail ? heading : Math.atan2(plan.destination.getZ() - z, plan.destination.getX() - x);
-        int y = Math.clamp(player.feet().getY(), 16, 120);
-        double reach = trailReach(x, z, direction, ahead);
-        if (reach >= ahead) return pointAhead(x, z, direction, ahead, y);
-        logShortenedFlight(ahead, reach);
-        if (reach < 2 * SAMPLE_STEP) return target != null ? target : plan.destination;
-        return pointAhead(x, z, direction, reach, y);
-    }
+    private boolean flyingUnderCeiling() { return world.available() && HunterDimension.hasCeiling(world); }
 
-    private static BlockPos pointAhead(double x, double z, double direction, double distance, int y) {
-        return new BlockPos((int) Math.floor(x + Math.cos(direction) * distance), y, (int) Math.floor(z + Math.sin(direction) * distance));
-    }
+    double onwardHeading() { return frontierChosen() ? frontier.heading() : heading; }
 
-    private double trailReach(double x, double z, double direction, double ahead) {
+    boolean crossingApproachActive() { return approachKey != null; }
+
+    void noteCarrotTime(long nanos) {
         HunterGrid grid = runtime.regions().grid();
-        double reach = 0;
-        for (double step = SAMPLE_STEP; step <= ahead; step += SAMPLE_STEP) {
-            int cx = (int) Math.floor((x + Math.cos(direction) * step) / 16);
-            int cz = (int) Math.floor((z + Math.sin(direction) * step) / 16);
-            if (!trailAllowed(grid, cx, cz)) return reach;
-            navigation.noteZoneUse(grid, dimension, cx, cz);
-            reach = step;
-        }
-        return ahead;
+        if (grid != null) grid.measurements.carrot(nanos);
     }
 
-    private void logShortenedFlight(double ahead, double reach) {
-        if (ahead - reach <= OFF_TRAIL_LOG_BLOCKS || clockTick - offTrailLoggedAt < OFF_TRAIL_LOG_TICKS) return;
-        offTrailLoggedAt = clockTick;
-        runtime.log("OFF_TRAIL_REFUSED flightAhead=" + Math.round(ahead) + " trailReach=" + Math.round(reach));
+    boolean flyingAlongTrail() {
+        return !(modernTrail != null && modernTrail.returning()) && stopPoint == null && following();
+    }
+
+    double trailFlightDistance() {
+        return settings.decimal(modernTrail != null && following() ? "modern-path-distance" : "native-path-distance");
+    }
+
+    boolean reachedInAir(long cell) {
+        BlockPos point = navigation.point(cell, player.feet().getY());
+        return Math.hypot(point.getX() - player.x(), point.getZ() - player.z()) <= settings.decimal("air-arrival-blocks");
     }
 
     String failure(TickContext ctx) { return ctx.bb().get(ctx.owner(), FAILURE).orElse("UNKNOWN: no recorded failure"); }

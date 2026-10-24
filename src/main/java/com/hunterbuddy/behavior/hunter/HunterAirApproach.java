@@ -1,6 +1,7 @@
 package com.hunterbuddy.behavior.hunter;
 
 import com.hunterbuddy.behavior.core.Sensors;
+import java.util.List;
 import java.util.Objects;
 import java.util.function.Supplier;
 import net.minecraft.util.math.BlockPos;
@@ -26,21 +27,10 @@ final class HunterAirApproach {
 
     void aim(Sensors sensors) {
         BlockPos point = target.get();
-        double dx = point.getX() + 0.5 - sensors.x();
-        double dz = point.getZ() + 0.5 - sensors.z();
-        double distance = Math.hypot(dx, dz);
-        double arrival = route.settings.decimal("native-arrival-distance");
-        if (!aimed || !refined && distance <= arrival) {
-            double speed = Math.hypot(sensors.velocityX(), sensors.velocityZ());
-            directionX = distance > 0 ? dx / distance : speed > 0 ? sensors.velocityX() / speed : 1;
-            directionZ = distance > 0 ? dz / distance : speed > 0 ? sensors.velocityZ() / speed : 0;
-            refined = distance <= arrival;
-            aimed = true;
-        }
-        double lead = route.settings.decimal("native-path-distance");
-        BlockPos carrot = BlockPos.ofFloored(point.getX() + 0.5 + directionX * lead, point.getY(), point.getZ() + 0.5 + directionZ * lead);
-        if (destination == null || Math.hypot(carrot.getX() - destination.getX(), carrot.getZ() - destination.getZ()) >= RETARGET_BLOCKS
-            || Math.abs(carrot.getY() - destination.getY()) >= RETARGET_HEIGHT) destination = carrot;
+        double distance = horizontalDistance(sensors, point);
+        if (!aimed || !refined && distance <= route.settings.decimal("native-arrival-distance")) fixDirection(sensors, point, distance);
+        BlockPos carrot = carrotBeyond(point, sensors);
+        if (destination == null || movedEnough(carrot)) destination = carrot;
     }
 
     BlockPos destination() { return Objects.requireNonNull(destination, "air approach is not aimed"); }
@@ -53,5 +43,30 @@ final class HunterAirApproach {
         BlockPos point = target.get();
         return destination != null && (sensors.x() - point.getX() - 0.5) * directionX
             + (sensors.z() - point.getZ() - 0.5) * directionZ > 0;
+    }
+
+    private static double horizontalDistance(Sensors sensors, BlockPos point) {
+        return Math.hypot(point.getX() + 0.5 - sensors.x(), point.getZ() + 0.5 - sensors.z());
+    }
+
+    private void fixDirection(Sensors sensors, BlockPos point, double distance) {
+        double speed = Math.hypot(sensors.velocityX(), sensors.velocityZ());
+        directionX = distance > 0 ? (point.getX() + 0.5 - sensors.x()) / distance : speed > 0 ? sensors.velocityX() / speed : 1;
+        directionZ = distance > 0 ? (point.getZ() + 0.5 - sensors.z()) / distance : speed > 0 ? sensors.velocityZ() / speed : 0;
+        refined = distance <= route.settings.decimal("native-arrival-distance");
+        aimed = true;
+    }
+
+    private BlockPos carrotBeyond(BlockPos point, Sensors sensors) {
+        double lead = Math.max(route.settings.decimal("native-path-distance"), route.settings.decimal("native-min-carrot"));
+        double x = point.getX() + 0.5 + directionX * lead;
+        double z = point.getZ() + 0.5 + directionZ * lead;
+        List<HunterGroundPoint> path = List.of(new HunterGroundPoint(sensors.x(), sensors.z()), new HunterGroundPoint(x, z));
+        return BlockPos.ofFloored(x, route.lavaClearance.raise(point.getY(), sensors.feetY(), path), z);
+    }
+
+    private boolean movedEnough(BlockPos carrot) {
+        return Math.hypot(carrot.getX() - destination.getX(), carrot.getZ() - destination.getZ()) >= RETARGET_BLOCKS
+            || Math.abs(carrot.getY() - destination.getY()) >= RETARGET_HEIGHT;
     }
 }

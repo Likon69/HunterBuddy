@@ -29,7 +29,7 @@ public final class HunterTransitToFrontier extends Action {
                 route.transitBestDistance = distance;
                 ctx.progress("hunter frontier closer=" + route.frontier.id());
             }
-            if (distance > 2) return new Running("transferring to unvisited branch including backtracking");
+            if (!route.reachedInAir(route.frontier.target())) return new Running("transferring to unvisited branch including backtracking");
             int x = HunterCell.x(route.frontier.target());
             int z = HunterCell.z(route.frontier.target());
             if (!route.runtime.regions().loadAt(x, z)) return new Running("loading frontier region");

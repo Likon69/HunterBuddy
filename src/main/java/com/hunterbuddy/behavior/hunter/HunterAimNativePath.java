@@ -24,6 +24,7 @@ public final class HunterAimNativePath extends Action {
             course.commanded = desired.toImmutable();
             course.commandedHeading = Math.atan2(desired.getZ() - ctx.sensors().z(), desired.getX() - ctx.sensors().x());
             course.pendingReason = "INITIAL";
+            course.retargets.noteSent(ctx.tick());
             ctx.bb().set(ctx.owner(), HunterNativeCourse.DESTINATION, course.commanded);
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }

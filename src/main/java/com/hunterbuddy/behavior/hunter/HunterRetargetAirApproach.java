@@ -15,7 +15,8 @@ final class HunterRetargetAirApproach extends HunterRetargetNativePath {
 
     @Override
     protected String retargetReason(TickContext ctx, BlockPos desired, double heading) {
-        return course.commanded.equals(desired) ? null : AIR_APPROACH;
+        boolean due = course.retargets.airApproachDue(course.turnTo(heading), course.deviationFromCommanded(desired), ctx.tick());
+        return due ? AIR_APPROACH : null;
     }
 
     @Override

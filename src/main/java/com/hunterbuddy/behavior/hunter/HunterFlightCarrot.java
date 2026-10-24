@@ -1,0 +1,94 @@
+package com.hunterbuddy.behavior.hunter;
+
+import com.hunterbuddy.behavior.core.FailureCode;
+import com.hunterbuddy.behavior.core.OperationFailure;
+import com.hunterbuddy.behavior.core.Sensors;
+import com.hunterbuddy.behavior.mc.FlightPlan;
+import java.util.List;
+import java.util.Objects;
+import net.minecraft.util.math.BlockPos;
+
+final class HunterFlightCarrot {
+    private static final int LOWEST_GOAL_Y = 16;
+    private static final int HIGHEST_GOAL_Y = 120;
+    private static final long TRAIL_LOG_TICKS = 20;
+    private final HunterRoute route;
+    private final HunterTrailCarrot trail;
+    private final HunterAirApproach approach;
+    private BlockPos approachPoint;
+    private BlockPos desired;
+    private long trailLoggedAt = -TRAIL_LOG_TICKS;
+
+    HunterFlightCarrot(HunterRoute route) {
+        this(route, new HunterTrailCarrot(new HunterRouteTerrain(route), () -> route.settings.decimal("native-min-carrot")));
+    }
+
+    HunterFlightCarrot(HunterRoute route, HunterTrailCarrot trail) {
+        this.route = route;
+        this.trail = trail;
+        approach = new HunterAirApproach(route, () -> approachPoint);
+    }
+
+    BlockPos desired() { return Objects.requireNonNull(desired, "flight carrot is not aimed"); }
+
+    void observe(Sensors sensors, FlightPlan plan) {
+        long started = System.nanoTime();
+        try {
+            desired = chosenCarrot(sensors, plan);
+        } catch (OperationFailure ex) {
+            throw ex;
+        } catch (RuntimeException ex) {
+            throw new OperationFailure(FailureCode.REFUSED, Objects.toString(ex.getMessage(), ex.getClass().getSimpleName()));
+        } finally {
+            route.noteCarrotTime(System.nanoTime() - started);
+        }
+    }
+
+    private BlockPos chosenCarrot(Sensors sensors, FlightPlan plan) {
+        if (route.flyingAlongTrail()) return alongTrail(sensors, plan);
+        return route.crossingApproachActive() ? beyondCrossingPoint(sensors, plan) : towardPoint(sensors, plan);
+    }
+
+    private BlockPos alongTrail(Sensors sensors, FlightPlan plan) {
+        double distance = Math.max(route.trailFlightDistance(), route.settings.decimal("native-min-carrot"));
+        BlockPos goal = routePoint(plan);
+        List<HunterGroundPoint> path = trail.carrot(new HunterGroundPoint(sensors.x(), sensors.z()), route.heading, distance,
+            new HunterGroundPoint(goal.getX() + 0.5, goal.getZ() + 0.5));
+        BlockPos carrot = carrotAt(path, sensors);
+        logTrailCarrot(distance, carrot);
+        return carrot;
+    }
+
+    private BlockPos carrotAt(List<HunterGroundPoint> path, Sensors sensors) {
+        HunterGroundPoint end = path.getLast();
+        int y = Math.clamp(sensors.feetY(), LOWEST_GOAL_Y, HIGHEST_GOAL_Y);
+        return BlockPos.ofFloored(end.x(), route.lavaClearance.raise(y, sensors.feetY(), path), end.z());
+    }
+
+    private BlockPos towardPoint(Sensors sensors, FlightPlan plan) {
+        double distance = Math.max(route.trailFlightDistance(), route.settings.decimal("native-min-carrot"));
+        BlockPos goal = routePoint(plan);
+        List<HunterGroundPoint> path = trail.toward(new HunterGroundPoint(sensors.x(), sensors.z()),
+            new HunterTrailCarrot.Goal(new HunterGroundPoint(goal.getX() + 0.5, goal.getZ() + 0.5), route.onwardHeading()), distance);
+        BlockPos carrot = carrotAt(path, sensors);
+        logTrailCarrot(distance, carrot);
+        return carrot;
+    }
+
+    private BlockPos beyondCrossingPoint(Sensors sensors, FlightPlan plan) {
+        BlockPos goal = routePoint(plan);
+        BlockPos point = new BlockPos(goal.getX(), Math.clamp(sensors.feetY(), LOWEST_GOAL_Y, HIGHEST_GOAL_Y), goal.getZ());
+        if (approachPoint == null || approachPoint.getX() != point.getX() || approachPoint.getZ() != point.getZ()) approach.reset();
+        approachPoint = point;
+        approach.aim(sensors);
+        return approach.destination();
+    }
+
+    private BlockPos routePoint(FlightPlan plan) { return route.target != null ? route.target : plan.destination; }
+
+    private void logTrailCarrot(double distance, BlockPos carrot) {
+        if (trail.straight() || route.clockTick - trailLoggedAt < TRAIL_LOG_TICKS) return;
+        trailLoggedAt = route.clockTick;
+        route.runtime.log("CARROT_ON_TRAIL distance=" + Math.round(distance) + " carrot=" + carrot.toShortString());
+    }
+}

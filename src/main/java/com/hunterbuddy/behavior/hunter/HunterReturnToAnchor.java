@@ -26,7 +26,7 @@ public final class HunterReturnToAnchor extends Action {
         try {
             Long anchor = route.anchorReturn;
             if (anchor == null) return Success.INSTANCE;
-            if (route.distance(anchor) <= 2) {
+            if (route.reachedInAir(anchor)) {
                 route.anchorReturn = null;
                 route.resetTrailProgress();
                 route.runtime.log("ANCHOR_REACHED x=" + HunterCell.x(anchor) + " z=" + HunterCell.z(anchor));

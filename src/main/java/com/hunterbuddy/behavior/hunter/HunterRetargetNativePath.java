@@ -19,10 +19,9 @@ public class HunterRetargetNativePath extends Action {
     }
 
     protected String retargetReason(TickContext ctx, BlockPos desired, double heading) {
-        if (course.pendingReason != null || course.commanded.equals(desired)) return null;
-        double turn = Math.abs(Math.toDegrees(Math.atan2(Math.sin(heading - course.commandedHeading), Math.cos(heading - course.commandedHeading))));
-        return HunterNativeCourse.retargetReason(Math.hypot(course.commanded.getX() - ctx.sensors().x(), course.commanded.getZ() - ctx.sensors().z()), turn,
-            course.settings.decimal("native-advance-distance"), course.settings.decimal("native-turn-angle"));
+        if (course.pendingReason != null) return null;
+        return course.retargets.reason(course.distanceToCommanded(ctx.sensors()), course.turnTo(heading),
+            course.deviationFromCommanded(desired), ctx.tick());
     }
 
     protected FailureCode unexpectedFailure() { return FailureCode.FAULT; }
@@ -46,6 +45,7 @@ public class HunterRetargetNativePath extends Action {
         course.commandedHeading = heading;
         course.pendingReason = reason;
         course.pendingTicks = 0;
+        course.retargets.noteSent(ctx.tick());
         ctx.bb().set(ctx.owner(), HunterNativeCourse.DESTINATION, course.commanded);
     }
 
