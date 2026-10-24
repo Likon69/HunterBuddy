@@ -41,7 +41,7 @@ public final class HunterRouteTree {
             crossingDueNow(route),
             guard("anchor-return", route::returningToAnchor, fallback("RETURN", new Timeout(transitionTicks(route), new HunterReturnToAnchor(route)), endBranchAfterStage(route, "RETURN"))),
             guard("frontier-chosen", route::frontierChosen, fallback("TRANSIT", new Deferred("frontier-transit", () -> transitToFrontier(route)), new HunterDeferFrontier(route))),
-            guard("branch-on-highway", route::branchOnHighway, fallback("ROUTE", new HunterDropHighwayBranch(route), noteRouteFailure(route, "ROUTE"))),
+            guard("branch-on-highway", route::branchOnHighway, fallback("ROUTE", new HunterDropHighwayBranch(route, "branch follows the highway"), noteRouteFailure(route, "ROUTE"))),
             inspectStopPoint(route));
     }
 
@@ -52,6 +52,8 @@ public final class HunterRouteTree {
                 endBranch(route, "modern trail keeps returning toward the highway", HunterEndPlace.TOWARD_HIGHWAY), noteRouteFailure(route, "ROUTE"))),
             guard("modern-only-toward-highway", route::modernOnlyTowardHighway, fallback("ROUTE",
                 endBranch(route, "modern trail only returns toward the highway", HunterEndPlace.TOWARD_HIGHWAY), noteRouteFailure(route, "ROUTE"))),
+            guard("trail-end-in-corridor", route::trailEndInCorridor, fallback("ROUTE",
+                new HunterDropHighwayBranch(route, "trail end inside the highway corridor"), noteRouteFailure(route, "ROUTE"))),
             guard("trail-end-seen-ahead", route::trailEndSeenAhead, fallback("ROUTE",
                 endBranch(route, "modern trail end seen ahead", HunterEndPlace.LOST), noteRouteFailure(route, "ROUTE"))),
             guard("modern-lost", route::modernLost, fallback("ROUTE",

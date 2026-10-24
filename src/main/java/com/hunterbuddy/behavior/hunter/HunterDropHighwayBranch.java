@@ -9,15 +9,18 @@ import com.hunterbuddy.behavior.core.TickContext;
 
 public final class HunterDropHighwayBranch extends Action {
     private final HunterRoute route;
+    private final String reason;
 
-    public HunterDropHighwayBranch(HunterRoute route) {
+    public HunterDropHighwayBranch(HunterRoute route, String reason) {
         super("drop-highway-branch");
         this.route = route;
+        this.reason = reason;
     }
 
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
+            route.runtime.log("HIGHWAY_BRANCH_DROPPED reason=" + reason);
             route.settleBranch(HunterBranchLedger.HIGHWAY);
             route.clearBranch();
             return Success.INSTANCE;

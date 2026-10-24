@@ -18,6 +18,7 @@ public final class HunterModernTrail {
     private boolean escaping;
     private HunterVisibleTrail view;
     private HunterViewInput viewInput;
+    private HunterViewHistory history = HunterViewHistory.NONE;
     private HunterModernTrail.ApproachStart approachStart;
     private BlockPos spent;
     private BlockPos turn;
@@ -42,6 +43,8 @@ public final class HunterModernTrail {
         trailHeading.reset(Math.toDegrees(direction) - 90);
     }
 
+    public void noteHistory(HunterViewHistory next) { history = next; }
+
     public boolean observe(TickContext ctx, HunterGrid grid, HunterDimension dimension, HunterNavigation navigation,
                            int radius, HunterTuning tuning) {
         if (returning) return false;
@@ -54,7 +57,7 @@ public final class HunterModernTrail {
         HunterVisibleTrail forward = view(grid, dimension, navigation, tuning, input);
         view = forward;
         viewInput = input;
-        if (forward.lost() && !arrival) {
+        if (forward.lost() && !arrival && !forward.waitingUnseenAhead()) {
             HunterViewInput aroundInput = new HunterViewInput(input.x(), input.z(), input.heading(), radius, false, input.strict(), true,
                 input.previousChoice());
             HunterVisibleTrail around = view(grid, dimension, navigation, tuning, aroundInput);
@@ -89,7 +92,7 @@ public final class HunterModernTrail {
         return new HunterVisibleTrail(grid, dimension, navigation, input.x(), input.z(), input.heading(), input.radius(), tuning,
             settings.integer("modern-follow-chunks"), settings.integer("modern-memory-chunks"), input.arrival(),
             new HunterViewRules(input.strict(), input.around(), input.previousChoice() == null ? Double.NaN : input.previousChoice(),
-                settings.integer("modern-highway-corridor"), Math.max(settings.integer("modern-visited-chunks"), reach)));
+                settings.integer("modern-highway-corridor"), Math.max(settings.integer("modern-visited-chunks"), reach), history));
     }
 
     private int corridorReach(HunterGrid grid, HunterDimension dimension, HunterNavigation navigation, long cell) {

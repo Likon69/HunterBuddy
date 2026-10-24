@@ -178,7 +178,10 @@ final class HunterBranchChoice {
 
     private String settlingRule(HunterGrid grid, HunterFrontier branch) {
         if (visitedBand(grid, branch)) return HunterBranchLedger.JUNCTION;
-        if (!(route.highways.distance(route.dimension(), branch.target()) > route.tuning().highwayTolerance())) return HunterBranchLedger.HIGHWAY;
+        if (!(route.highways.distance(route.dimension(), branch.target()) > route.settings.integer("modern-highway-corridor"))) {
+            route.runtime.log("FRONTIER_IN_CORRIDOR id=" + branch.id());
+            return HunterBranchLedger.HIGHWAY;
+        }
         HunterSegment candidate = grid.segments.get(branch.segment());
         if (candidate == null) return null;
         if (grid.traversed.contains(candidate.id())) return HunterBranchLedger.JUNCTION;

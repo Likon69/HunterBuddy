@@ -73,6 +73,8 @@ public final class HunterRoute {
     long clockTick;
     private long inventoryFullLoggedAt = Long.MIN_VALUE / 2;
     private long endSeenSince = NOT_SEEN;
+    private HunterEndCause endCause = HunterEndCause.CONTINUES;
+    private final HunterCrossingState crossingState;
     final List<HunterNode> skips = new ArrayList<>();
     final List<HunterCrossing> crossings = new ArrayList<>();
     final HunterSkipMemory skipMemory;
@@ -131,6 +133,7 @@ public final class HunterRoute {
         this.player = Objects.requireNonNull(player);
         this.navigation = Objects.requireNonNull(navigation);
         skipMemory = new HunterSkipMemory(this);
+        crossingState = new HunterCrossingState(settings, runtime::log);
         knowledge = new HunterKnowledge(new HunterSignalLearning(settings), new HunterCrossingCost(settings), new HunterCrossingGain(settings));
         crossingValue = new HunterCrossingValue(settings);
         paths = new HunterKnownPaths(navigation, () -> tuning().highwayTolerance(), player::viewDistance,
@@ -341,28 +344,34 @@ public final class HunterRoute {
         return modernTrail != null && following() && !modernTrail.onlyTowardHighway()
             && (modernTrail.view() == null ? modernTrail.arrival() : modernTrail.view().lost() && endConfirmed());
     }
-    boolean viewShowsTrailEnd() {
+    HunterEndCause viewEndCause() {
         HunterVisibleTrail view = modernTrail == null ? null : modernTrail.view();
-        if (view == null) return false;
-        if (!view.lost()) return view.endSeen();
-        if (lastViewEnd != null) return HunterVisibleTrail.offTrailBeyond(lastViewEnd.cap(), lastViewEnd.direction(), this::eraOf);
-        return lastKnown != null && offTrailBeyondLastKnown();
+        if (view == null) return HunterEndCause.CONTINUES;
+        if (!view.lost()) return view.endCause();
+        if (lastViewEnd != null) return HunterVisibleTrail.beyond(lastViewEnd.cap(), lastViewEnd.direction(), this::eraOf, this::inCorridor);
+        return lastKnown == null ? HunterEndCause.CONTINUES : beyondLastKnown();
     }
-    private boolean offTrailBeyondLastKnown() {
+    private HunterEndCause beyondLastKnown() {
         if (!fallbackLogged) {
             fallbackLogged = true;
             runtime.log("VIEW_END_FALLBACK=lastKnown branch=" + String.join(",", branchIds()));
         }
-        return HunterVisibleTrail.offTrailBeyond(lastKnown, heading, this::eraOf);
+        return HunterVisibleTrail.beyond(lastKnown, heading, this::eraOf, this::inCorridor);
     }
     private ChunkEra eraOf(long cell) {
         return navigation.era(runtime.regions().grid(), dimension, HunterCell.x(cell), HunterCell.z(cell));
+    }
+    private boolean inCorridor(long cell) {
+        return highways.distance(dimension, cell) <= settings.integer("modern-highway-corridor");
     }
     private boolean endConfirmed() {
         return endSeenSince != NOT_SEEN && clockTick - endSeenSince >= settings.integer("trail-end-confirm-ticks");
     }
     boolean trailEndSeenAhead() {
-        return following() && viewShowsTrailEnd() && !modernTrail.view().lost() && endConfirmed();
+        return following() && endCause == HunterEndCause.OFF_TRAIL && !modernTrail.view().lost() && endConfirmed();
+    }
+    boolean trailEndInCorridor() {
+        return following() && endCause == HunterEndCause.CORRIDOR && endConfirmed();
     }
     boolean modernOnlyTowardHighway() { return modernTrail != null && following() && modernTrail.onlyTowardHighway(); }
     boolean modernEscapeDue() { return modernTrail != null && following()
@@ -558,6 +567,8 @@ public final class HunterRoute {
         lastKnown = null;
         lastViewEnd = null;
         fallbackLogged = false;
+        endCause = HunterEndCause.CONTINUES;
+        crossingState.reset();
         frontier = null;
         choice.reset();
         target = null;
@@ -832,8 +843,9 @@ public final class HunterRoute {
 
     boolean crossingApproachActive() { return approachKey != null; }
 
-    void noteTrailEndSeen(boolean seen) {
-        if (!seen) endSeenSince = NOT_SEEN;
+    void noteTrailEnd(HunterEndCause cause) {
+        endCause = cause;
+        if (cause == HunterEndCause.CONTINUES) endSeenSince = NOT_SEEN;
         else if (endSeenSince == NOT_SEEN) endSeenSince = clockTick;
     }
 
@@ -874,7 +886,9 @@ public final class HunterRoute {
     void observeVisibleTrail(TickContext ctx) {
         if (modernTrail == null || !following()) return;
         int radius = player.viewDistance();
+        modernTrail.noteHistory(new HunterViewHistory(eraAnchors.peekFirst(), crossingState.stable()));
         if (modernTrail.observe(ctx, runtime.regions().grid(), dimension, navigation, radius, tuning())) {
+            crossingState.observe(modernTrail.view().branches(), clockTick);
             runtime.trace(HunterViewTrace.format(modernTrail.view(), modernTrail.steadyHeading(), modernTrail.approach(), modernTrail.followed()));
             addModernFrontiers(modernTrail.view());
         }
