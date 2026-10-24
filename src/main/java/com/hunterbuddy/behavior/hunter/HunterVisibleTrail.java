@@ -287,7 +287,13 @@ public final class HunterVisibleTrail {
         return true;
     }
 
+    private boolean highwayMatters(long cell) {
+        return highways.relevant(dimension, playerX * 16, playerZ * 16, rules.relevance())
+            && highways.relevant(dimension, HunterCell.x(cell) * 16.0 + 8, HunterCell.z(cell) * 16.0 + 8, rules.relevance());
+    }
+
     private boolean excluded(long cell) {
+        if (!highwayMatters(cell)) return false;
         boolean reaches = historyReaches();
         boolean behind = Math.abs(wrap(direction(cell) - (reaches ? backgroundHeading() : heading))) > Math.PI / 2;
         if (!reaches) return behind && approachesHighway(cell);

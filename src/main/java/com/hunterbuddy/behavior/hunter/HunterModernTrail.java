@@ -92,7 +92,8 @@ public final class HunterModernTrail {
         return new HunterVisibleTrail(grid, dimension, navigation, input.x(), input.z(), input.heading(), input.radius(), tuning,
             settings.integer("modern-follow-chunks"), settings.integer("modern-memory-chunks"), input.arrival(),
             new HunterViewRules(input.strict(), input.around(), input.previousChoice() == null ? Double.NaN : input.previousChoice(),
-                settings.integer("modern-highway-corridor"), Math.max(settings.integer("modern-visited-chunks"), reach), history));
+                settings.integer("modern-highway-corridor"), Math.max(settings.integer("modern-visited-chunks"), reach), history,
+                settings.decimal("highway-relevance-blocks")));
     }
 
     private int corridorReach(HunterGrid grid, HunterDimension dimension, HunterNavigation navigation, long cell) {
@@ -109,7 +110,10 @@ public final class HunterModernTrail {
         double z = ctx.sensors().z();
         double step = followTick >= 0 && ctx.tick() - followTick == 1 ? Math.hypot(x - followX, z - followZ) : 0;
         double delayedHeading = headingHistory.isEmpty() ? steadyHeading() : headingHistory.peekFirst();
-        if (Double.isFinite(followX) && Double.isFinite(followZ) && step > 0
+        if (!highways.relevant(dimension, x, z, settings.decimal("highway-relevance-blocks"))) {
+            approach = 0;
+            approachStart = null;
+        } else if (Double.isFinite(followX) && Double.isFinite(followZ) && step > 0
             && highways.distance(dimension, followX, followZ) - highways.distance(dimension, x, z) > 0.5 * step) {
             if (approach == 0) {
                 BlockPos position = new BlockPos((int) Math.floor(followX), ctx.sensors().feetY(), (int) Math.floor(followZ));

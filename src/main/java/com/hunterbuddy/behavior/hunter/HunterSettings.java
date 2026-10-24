@@ -60,6 +60,7 @@ public final class HunterSettings {
         integer(group, "modern-highway-corridor", 192, 16, 1024, "M: modern trail cells within this block distance of a highway are excluded.");
         decimal(group, "crossing-min-angle", 30, 5, 90, "M: minimum angle in degrees between two border groups for the view to count a crossing.");
         integer(group, "crossing-hold-ticks", 40, 1, 400, "M: ticks a changed crossing state must be seen without interruption before the stable crossing state changes.");
+        decimal(group, "highway-relevance-blocks", 10000, 200, 30000000, "M: block distance from the nearest highway beyond which no highway rule applies: no approach count, no escape, no highway branch and no highway end.");
         integer(group, "modern-end-min-chunks", 16, 1, 256, "M: minimum followed distance in chunks for a first-rank modern trail end.");
         decimal(group, "modern-heading-smoothing", 0.5, 0.05, 1, "M: fraction of the angular difference toward the modern trail average applied at each view.");
         decimal(group, "modern-path-distance", 400, 100, 2000, "M: projected modern trail flight target distance in blocks.");

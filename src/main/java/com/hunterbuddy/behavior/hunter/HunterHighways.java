@@ -10,6 +10,10 @@ public final class HunterHighways {
         return distance(dimension == HunterDimension.NETHER ? "minecraft:the_nether" : "minecraft:overworld", x, z);
     }
 
+    public boolean relevant(HunterDimension dimension, double x, double z, double limit) {
+        return distance(dimension, x, z) <= limit;
+    }
+
     public double distance(String dimension, double x, double z) {
         double best = Math.min(Math.min(Math.abs(x), Math.abs(z)), Math.min(Math.abs(x - z), Math.abs(x + z)) / Math.sqrt(2));
         if (!dimension.equals("minecraft:the_nether")) return best;
