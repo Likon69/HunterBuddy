@@ -1,9 +1,11 @@
 package com.hunterbuddy.behavior.hunter;
 
 import com.hunterbuddy.behavior.core.Node;
+import com.hunterbuddy.behavior.core.Sensors;
 import com.hunterbuddy.behavior.mc.FlightPlan;
 import com.hunterbuddy.behavior.nodes.Condition;
 import com.hunterbuddy.behavior.nodes.Deferred;
+import com.hunterbuddy.behavior.nodes.Delay;
 import com.hunterbuddy.behavior.nodes.Guard;
 import com.hunterbuddy.behavior.nodes.Parallel;
 import com.hunterbuddy.behavior.nodes.ParallelPolicy;
@@ -48,7 +50,13 @@ public final class HunterTrailFlightTree {
                 HunterTreeKit.fallback("RETAIN_SKIPS", new HunterRetainSkipSquares(route), new HunterNoteRouteFailure(route, "RETAIN_SKIPS")),
                 HunterRouteTree.build(route),
                 HunterTreeKit.fallback("STEER", new HunterSteerFlight(route, plan), new HunterNoteRouteFailure(route, "STEER"))));
-        }), failureReaction(route, new HunterAbandonCurrentTarget(route)));
+        }), failureReaction(route, retryAfterFailure(route)));
+    }
+
+    private static Node retryAfterFailure(HunterRoute route) {
+        return new Sequence("retry-after-flight-failure", new HunterRetryAfterFlightFailure(route),
+            new Selector("pause-on-ground-before-retry", new Condition("still-gliding", Sensors::gliding),
+                new Delay(route.settings.integer("flight-retry-ticks"))));
     }
 
     private static FlightPlan trailPlan(HunterRoute route) {

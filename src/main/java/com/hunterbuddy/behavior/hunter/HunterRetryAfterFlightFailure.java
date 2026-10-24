@@ -7,11 +7,11 @@ import com.hunterbuddy.behavior.core.OperationFailure;
 import com.hunterbuddy.behavior.core.Success;
 import com.hunterbuddy.behavior.core.TickContext;
 
-public final class HunterAbandonCurrentTarget extends Action {
+public final class HunterRetryAfterFlightFailure extends Action {
     private final HunterRoute route;
 
-    public HunterAbandonCurrentTarget(HunterRoute route) {
-        super("abandon-current-target");
+    public HunterRetryAfterFlightFailure(HunterRoute route) {
+        super("retry-after-flight-failure");
         this.route = route;
     }
 
@@ -21,7 +21,7 @@ public final class HunterAbandonCurrentTarget extends Action {
             if (route.frontier != null) {
                 route.choice.park(route.frontier.id(), "flight failed: " + route.flightFailure, route.frontier.target());
                 route.clearBranch();
-            } else route.endBranch("flight failed: " + route.flightFailure, false, HunterEndPlace.NONE, ctx);
+            } else route.runtime.log("FLIGHT_RETRY reason=" + route.flightFailure);
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }

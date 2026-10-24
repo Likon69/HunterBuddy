@@ -51,7 +51,7 @@ public final class HunterNativeCourse {
         return !plan.cruiseThrough && sensors.onGround() && !sensors.gliding() && launched && plan.distance(plan.destination) > 12;
     }
     boolean flightReserveReached() { return !plan.outputs.flight().rocketAvailable() || plan.totalDurability() <= plan.returnWear() + 16; }
-    boolean needsPreparation() { return !prepared || plan.maintenanceNeeded(); }
+    boolean needsPreparation() { return !prepared || plan.equipmentNeeded(); }
     boolean flightPrepared() { return prepared; }
 
     double distanceToCommanded(Sensors sensors) {

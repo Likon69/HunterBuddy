@@ -162,7 +162,11 @@ public final class FlightPlan {
     }
 
     public boolean maintenanceNeeded() {
-        return renewalNeeded() || world.findSlot(Rockets::isPlain) < 0 || !world.client().player.isGliding();
+        return equipmentNeeded() || !world.client().player.isGliding();
+    }
+
+    public boolean equipmentNeeded() {
+        return renewalNeeded() || world.findSlot(Rockets::isPlain) < 0;
     }
 
     public boolean nativeMovement() {
