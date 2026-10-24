@@ -23,6 +23,7 @@ public final class HunterFollowTrail extends Action {
             HunterVisibleTrail view = route.modernTrail.view();
             route.noteTrailEndSeen(route.viewShowsTrailEnd());
             if (view == null || view.lost()) return new Running("waiting for a visible modern trail target");
+            route.lastViewEnd = view.end();
             route.modernTrail.noteFollow(ctx, route.highways, route.dimension());
             route.aim(view.target(), ctx);
             route.heading = route.modernTrail.turn();

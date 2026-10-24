@@ -98,6 +98,8 @@ public final class HunterRoute {
     boolean legRefused;
     BlockPos target;
     Long lastKnown;
+    HunterViewEnd lastViewEnd;
+    private boolean fallbackLogged;
     double heading;
     String result = "no private old trail available";
     String flightFailure;
@@ -342,8 +344,19 @@ public final class HunterRoute {
     boolean viewShowsTrailEnd() {
         HunterVisibleTrail view = modernTrail == null ? null : modernTrail.view();
         if (view == null) return false;
-        return view.lost() ? lastKnown != null && HunterVisibleTrail.offTrailBeyond(lastKnown, heading,
-            cell -> navigation.era(runtime.regions().grid(), dimension, HunterCell.x(cell), HunterCell.z(cell))) : view.endSeen();
+        if (!view.lost()) return view.endSeen();
+        if (lastViewEnd != null) return HunterVisibleTrail.offTrailBeyond(lastViewEnd.cap(), lastViewEnd.direction(), this::eraOf);
+        return lastKnown != null && offTrailBeyondLastKnown();
+    }
+    private boolean offTrailBeyondLastKnown() {
+        if (!fallbackLogged) {
+            fallbackLogged = true;
+            runtime.log("VIEW_END_FALLBACK=lastKnown branch=" + String.join(",", branchIds()));
+        }
+        return HunterVisibleTrail.offTrailBeyond(lastKnown, heading, this::eraOf);
+    }
+    private ChunkEra eraOf(long cell) {
+        return navigation.era(runtime.regions().grid(), dimension, HunterCell.x(cell), HunterCell.z(cell));
     }
     private boolean endConfirmed() {
         return endSeenSince != NOT_SEEN && clockTick - endSeenSince >= settings.integer("trail-end-confirm-ticks");
@@ -543,6 +556,8 @@ public final class HunterRoute {
         eraAnchors.clear();
         anchorReturn = null;
         lastKnown = null;
+        lastViewEnd = null;
+        fallbackLogged = false;
         frontier = null;
         choice.reset();
         target = null;

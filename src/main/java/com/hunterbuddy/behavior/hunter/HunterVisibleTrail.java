@@ -46,6 +46,7 @@ public final class HunterVisibleTrail {
     private final double referenceHeading;
     private final double averageHeading;
     private boolean highwayContinuation;
+    private boolean crossing;
     private Long cap;
 
     public HunterVisibleTrail(HunterGrid grid, HunterDimension dimension, HunterNavigation navigation,
@@ -122,6 +123,7 @@ public final class HunterVisibleTrail {
 
     public Long anchor() { return anchor; }
     public Long cap() { return cap; }
+    HunterViewEnd end() { return cap == null ? null : new HunterViewEnd(cap, localDirection(cap)); }
     public Long target() { return target == null ? null : Long.valueOf(target.cell()); }
     public boolean lost() { return target == null; }
     public int chunkX() { return x; }
@@ -129,7 +131,7 @@ public final class HunterVisibleTrail {
     public double trailHeading() { return heading; }
     public double averageHeading() { return averageHeading; }
     public double highwayDistance() { return highwayDistance; }
-    public boolean onlyTowardHighway() { return lost() && highwayContinuation; }
+    public boolean onlyTowardHighway() { return lost() && crossing && highwayContinuation; }
     public List<HunterTrailBranch> branches() { return branches; }
     public HunterTrailBranch chosen() { return chosen; }
     public String cause() { return cause; }
@@ -197,7 +199,7 @@ public final class HunterVisibleTrail {
         candidates.sort(Comparator.comparingDouble(this::distance));
         for (long cell : candidates) {
             if (!navigation.knownLine(grid, dimension, playerX, playerZ, cell)) continue;
-            if (approachesHighway(cell)) {
+            if (excluded(cell)) {
                 highwayContinuation = true;
                 continue;
             }
@@ -210,7 +212,7 @@ public final class HunterVisibleTrail {
         Long reference = null;
         for (long cell : depths.keySet()) {
             if (visited(cell)) continue;
-            if (approachesHighway(cell)) {
+            if (excluded(cell)) {
                 if (distance(cell) >= 2) highwayContinuation = true;
                 continue;
             }
@@ -224,7 +226,7 @@ public final class HunterVisibleTrail {
         double sumX = 0;
         double sumZ = 0;
         for (long cell : cells) {
-            if (visited(cell) || approachesHighway(cell)) continue;
+            if (visited(cell) || excluded(cell)) continue;
             double deviation = Math.abs(Math.IEEEremainder(direction(cell) - centerHeading, 2 * Math.PI));
             if (deviation > AVERAGE_CONE) continue;
             double weight = TrailHeading.weight(Math.toDegrees(deviation), .6, distance(cell) * 16);
@@ -254,6 +256,10 @@ public final class HunterVisibleTrail {
 
     private double alignment(double direction) { return Math.abs(wrap(direction - heading)); }
     private static double wrap(double radians) { return Math.IEEEremainder(radians, 2 * Math.PI); }
+
+    private boolean excluded(long cell) {
+        return approachesHighway(cell) && (crossing || Math.abs(wrap(direction(cell) - heading)) > Math.PI / 2);
+    }
 
     private boolean approachesHighway(long cell) {
         return highways.distance(dimension, cell) < highwayDistance - APPROACH_RATIO * distance(cell) * 16;
@@ -296,10 +302,12 @@ public final class HunterVisibleTrail {
     private List<HunterTrailBranch> findBranches(Map<Long, Integer> depths) {
         Set<Long> edge = new LinkedHashSet<>();
         for (long cell : depths.keySet()) if (border(cell) && !visited(cell)) edge.add(cell);
+        List<Set<Long>> groups = groups(edge);
+        crossing = groups.size() >= 2;
         List<HunterTrailBranch> result = new ArrayList<>();
-        for (Set<Long> group : groups(edge)) {
+        for (Set<Long> group : groups) {
             long cell = middle(group);
-            boolean towardHighway = approachesHighway(cell);
+            boolean towardHighway = excluded(cell);
             highwayContinuation |= towardHighway;
             result.add(new HunterTrailBranch(cell, direction(cell), group.size(), towardHighway));
         }
