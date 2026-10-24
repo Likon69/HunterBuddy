@@ -39,8 +39,15 @@ public final class HunterNativeTravelTree {
 
     public static Node build(FlightPlan plan, HunterSettings settings, Supplier<BlockPos> destination,
                              Consumer<String> log, HunterFlightDistance flightDistance) {
+        return build(plan, settings, destination, log, flightDistance, false);
+    }
+
+    static Node build(FlightPlan plan, HunterSettings settings, Supplier<BlockPos> destination,
+                      Consumer<String> log, HunterFlightDistance flightDistance, boolean airApproach) {
         HunterNativeCourse course = new HunterNativeCourse(plan, settings, destination, log, flightDistance);
         int step = settings.integer("portal-stage-seconds") * 20;
+        Node nativeFlight = new Timeout(Integer.MAX_VALUE, new WithLease(Set.of(Resource.BARITONE, Resource.ROCKETS), LeasePolicy.WAIT,
+            new BaritoneElytraTo(HunterNativeCourse.DESTINATION, plan.baritone, plan.outputs).limit(Integer.MAX_VALUE)));
         Node decision = new ReactiveSelector("native-elytra-travel",
             new Guard(new Condition("native-failed", sensors -> course.failed()), new Succeed()),
             new Guard(new Condition("native-settings-invalid", sensors -> course.settingsInvalid()), fallback(course,
@@ -61,10 +68,10 @@ public final class HunterNativeTravelTree {
                     FlightTakeoffTree.build(plan), new HunterMarkPrepared(course)))),
             new Guard(new Condition("flight-prepared", sensors -> course.flightPrepared()), fallback(course,
                 new Sequence("fly-native-path", new HunterAimNativePath(course),
-                    new Parallel("native-path-with-retargeting", ParallelPolicy.MAIN, RestartPolicy.ONCE,
-                        new Timeout(Integer.MAX_VALUE, new WithLease(Set.of(Resource.BARITONE, Resource.ROCKETS), LeasePolicy.WAIT,
-                            new BaritoneElytraTo(HunterNativeCourse.DESTINATION, plan.baritone, plan.outputs).limit(Integer.MAX_VALUE))),
-                        fallback(course, new HunterRetargetNativePath(course)))))));
+                    airApproach ? new Parallel("air-native-path-with-retargeting", ParallelPolicy.ALL, RestartPolicy.ONCE,
+                        new HunterRetargetNativePath(course, true), nativeFlight)
+                        : new Parallel("native-path-with-retargeting", ParallelPolicy.MAIN, RestartPolicy.ONCE,
+                            nativeFlight, fallback(course, new HunterRetargetNativePath(course)))))));
         return FlightScope.unmeasured(plan, new Timeout(Integer.MAX_VALUE, new Sequence("native-travel",
             new RepeatUntil("native-finished", course::finished, Integer.MAX_VALUE, decision), new HunterEndNativeTravel(course))));
     }

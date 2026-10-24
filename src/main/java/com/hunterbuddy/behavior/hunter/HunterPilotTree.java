@@ -70,10 +70,10 @@ public final class HunterPilotTree {
                     StopBot.withReason(ExitReason.COMPLETED, ctx -> route.end.reason()))), new HunterNoteRouteFailure(route, "END_ACTION"))),
             guard("skip-selected", route::skipSelected, HunterRouteTree.fallback("CROSSING",
                 new Sequence("crossing-and-end", new Deferred("skip-crossing", () -> route.skip.returning()
-                    ? HunterReturnCrossingTree.build(route.skip) : HunterSkipCrossingTree.build(route.skip)), new HunterEndCrossing(route)),
-                new HunterEndCrossing(route))),
+                    ? HunterReturnCrossingTree.build(route.skip) : HunterSkipCrossingTree.build(route.skip)), HunterAirCrossing.end(route)),
+                HunterAirCrossing.end(route))),
             new Guard(new Condition("regear-needed", sensors -> route.regear.needed()), HunterRouteTree.fallback("REGEAR",
-                new Deferred("regear", () -> HunterRegearTree.build(route)), new HunterNoteRegearFailure(route, "note-regear-failure", "REGEAR")))
+                new Deferred("regear", () -> HunterRegearTree.build(route)), new Sequence("recover-before-regear-failure", HunterBoxTree.recoverDrop(route), new HunterNoteRegearFailure(route, "note-regear-failure", "REGEAR"))))
                 .stayWhile(new Condition("until-finished", sensors -> true)),
             guard("trail-acquired", route::trailAcquired, HunterRouteTree.fallback("FLIGHT", HunterTrailFlightTree.build(route), new HunterNoteRouteFailure(route, "FLIGHT"))),
             guard("no-trail-yet", route::noTrailYet, HunterRouteTree.fallback("ACQUIRE", new Sequence("acquire-and-release",

@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
 
 public final class HunterCheckContext {
     public static final Key<String> CHECK_FAILURE = new Key<>("hunter-check-failure", String.class, Scope.OWNER, false);
@@ -46,12 +47,23 @@ public final class HunterCheckContext {
     boolean committed;
     String failedStage;
     boolean atArea;
-    boolean portalsScanned;
     boolean siteReached;
     boolean returned;
     BlockPos exit;
     boolean persistFailed;
     boolean returnPortalSearched;
+    BlockPos target;
+    BlockPos platform;
+    BlockPos stand;
+    Direction normal;
+    HunterPortal reuse;
+    HunterPortal retryPortal;
+    HunterPortalShape reuseShape;
+    final List<BlockPos> triedTargets = new ArrayList<>();
+    int attempt;
+    int flightY;
+    double arrivalHeading;
+    final HunterDropFlight drop = new HunterDropFlight();
     private boolean interruptedSaved;
 
     HunterCheckContext(HunterRoute route, HunterNode node, HunterCheckPoint point) {
@@ -111,6 +123,7 @@ public final class HunterCheckContext {
     }
 
     void abort(String reason, HunterCheckRecord.Result failure) {
+        if (reuse != null && attempt + 1 >= HunterAirCrossing.CROSSING_ATTEMPTS) route.failedPortals.add(HunterAirCrossing.portalKey(originDimension, reuse));
         failedStage = stage;
         if (result == HunterCheckRecord.Result.LINKED_EXISTING_PORTAL || result == HunterCheckRecord.Result.CREATED_NEW_PORTAL) flags.add("OBSERVED_" + result);
         result = failure; detail = reason;
@@ -128,9 +141,6 @@ public final class HunterCheckContext {
     public boolean frameComplete() { return site != null && placed.containsAll(site.frame()); }
     public boolean frameSiteReached() { return siteReached; }
     public boolean atCheckArea() { return atArea; }
-    public boolean siteReady() { return sourcePortal != null || siteReached; }
-    public boolean frameSiteChosen() { return site != null; }
-    public boolean portalsScanned() { return portalsScanned; }
     public HunterPortalShape portal(HunterDimension target) { return target == targetDimension ? sourcePortal : destinationPortal; }
     public boolean passageConfirmed(HunterDimension target) { return target == targetDimension ? arrivedAt > 0 : returned; }
     public boolean passageArrived() { return route.passage.arrived(); }

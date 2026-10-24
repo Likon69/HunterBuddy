@@ -43,6 +43,9 @@ public final class HunterRegear {
     private long retryAt;
     int failures;
     int platformFailures;
+    final HunterDropFlight drop = new HunterDropFlight();
+    final List<BlockPos> airTargets = new ArrayList<>();
+    BlockPos airTarget;
     int forgottenBoxes;
     int shulkerReturns;
     HunterSupplyKind roundKind;
@@ -166,6 +169,9 @@ public final class HunterRegear {
         failure = null;
         impossible = null;
         platformFailures = 0;
+        drop.clear();
+        airTargets.clear();
+        airTarget = null;
         forgottenBoxes = 0;
         shulkerReturns = 0;
         rejectedBoxes.clear();
@@ -367,6 +373,9 @@ public final class HunterRegear {
     private void forgetSite() {
         if (!box.built && box.known()) box.requestForget("regear failed: " + failure);
         platformFailures = 0;
+        drop.clear();
+        airTargets.clear();
+        airTarget = null;
         if (!service.placed) service.pos = null;
         if (shulker == null) shulkerPos = null;
     }
@@ -379,6 +388,9 @@ public final class HunterRegear {
         shulkerPos = null;
         box.clear();
         platformFailures = 0;
+        drop.clear();
+        airTargets.clear();
+        airTarget = null;
         forgottenBoxes = 0;
         shulkerReturns = 0;
         roundKind = null;

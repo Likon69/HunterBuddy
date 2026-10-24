@@ -8,7 +8,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 
 public record HunterPortalSite(BlockPos origin, Direction along, Direction front, List<BlockPos> frame, BlockPos stand, boolean corners) {
-    public static HunterPortalSite free(WorldReader world, BlockPos feet, Direction direction) {
+    public static HunterPortalSite aerial(WorldReader world, BlockPos feet, Direction direction) {
         BlockPos origin = feet.offset(direction, 2);
         if (world.identity().dimensionKey().equals("minecraft:the_nether") && (origin.getY() < 2 || origin.getY() + 4 >= 127)) return null;
         if (!dry(world, origin)) return null;
@@ -17,7 +17,7 @@ public record HunterPortalSite(BlockPos origin, Direction along, Direction front
         for (BlockPos pos : frame) if (!air(world, pos)) return null;
         for (int x = 0; x < 2; x++) for (int y = 1; y <= 3; y++) if (!air(world, origin.offset(along, x).up(y))) return null;
         BlockPos approach = feet.offset(direction);
-        if (!solid(world, approach.down()) || !air(world, approach) || !air(world, approach.up())) return null;
+        if (!air(world, approach.down()) || !air(world, approach) || !air(world, approach.up()) || !air(world, approach.up(2))) return null;
         Direction front = direction.getOpposite();
         return new HunterPortalSite(origin.toImmutable(), along, front, frame, origin.offset(front, 2), false);
     }
@@ -44,9 +44,5 @@ public record HunterPortalSite(BlockPos origin, Direction along, Direction front
         return true;
     }
 
-    static boolean solid(WorldReader world, BlockPos pos) {
-        return world.inBounds(pos) && world.loaded(pos) && world.state(pos).isFullCube(world.client().world, pos)
-            && world.state(pos).getFluidState().isEmpty() && !world.state(pos).isOf(Blocks.MAGMA_BLOCK);
-    }
     static boolean air(WorldReader world, BlockPos pos) { return world.inBounds(pos) && world.loaded(pos) && world.state(pos).isAir(); }
 }

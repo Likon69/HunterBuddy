@@ -55,6 +55,7 @@ public final class HunterRoute {
     final HunterRegear regear;
     final Map<String, Integer> attempts = new HashMap<>();
     final Set<String> deferred = new HashSet<>();
+    final Set<String> failedPortals = new HashSet<>();
     final Map<Long, Integer> approachFailures = new HashMap<>();
     Long approachKey;
     private HunterNode approachNode;

@@ -16,8 +16,12 @@ public final class HunterFindReturnPortal extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            if (!check.route.world.loadedRadiusOne()) return new Running("waiting for the return portal area to load");
-            check.sourcePortal = HunterPortalShape.nearby(check.route.world, check.source.block());
+            if (ctx.sensors().onGround() && !ctx.sensors().gliding()
+                && Math.abs(ctx.sensors().y() - check.source.y()) <= 2
+                && Math.hypot(ctx.sensors().x() - check.source.x(), ctx.sensors().z() - check.source.z()) <= 4) {
+                if (!check.route.world.loadedRadiusOne()) return new Running("waiting for the return portal area to load");
+                check.sourcePortal = HunterPortalShape.nearby(check.route.world, check.source.block());
+            }
             check.returnPortalSearched = true;
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
