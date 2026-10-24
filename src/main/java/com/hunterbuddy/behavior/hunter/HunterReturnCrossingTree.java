@@ -40,12 +40,12 @@ public final class HunterReturnCrossingTree {
 
     private static Node persistReturned(HunterCheckContext check, int step) {
         return guard("return-ready-to-persist", check::readyToPersist, checkFallback("PERSIST",
-            new Sequence("persist-return", new HunterBeginStage(check, "PERSIST"), new Timeout(step, new HunterPersistCheck(check))),
+            new Sequence("persist-return", new HunterBeginStage(check, "PERSIST"), new Timeout(step, HunterTreeKit.steadyFlight(check.route, new HunterPersistCheck(check)))),
             HunterCrossingFailures.persistFailed(check)));
     }
 
     private static Node persist(HunterCheckContext check, int step) {
-        return new Sequence("persist-check", new HunterBeginStage(check, "PERSIST"), new Timeout(step, new HunterPersistCheck(check)));
+        return new Sequence("persist-check", new HunterBeginStage(check, "PERSIST"), new Timeout(step, HunterTreeKit.steadyFlight(check.route, new HunterPersistCheck(check))));
     }
 
     private static Node flyBackToSource(HunterCheckContext check, int step) {

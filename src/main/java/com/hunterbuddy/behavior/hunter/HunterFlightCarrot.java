@@ -48,7 +48,7 @@ final class HunterFlightCarrot {
     private BlockPos chosenCarrot(Sensors sensors, FlightPlan plan) {
         boolean alongTrail = route.flyingAlongTrail();
         BlockPos carrot = alongTrail ? alongTrail(sensors, plan) : route.crossingApproachActive() ? beyondCrossingPoint(sensors, plan) : towardPoint(sensors, plan);
-        route.noteTrailBlockedAhead(alongTrail && trail.blockedAhead());
+        route.noteTrailEndSeen(alongTrail && route.viewShowsTrailEnd());
         return carrot;
     }
 
@@ -108,6 +108,7 @@ final class HunterFlightCarrot {
     private void logTrailCarrot(double distance, BlockPos carrot) {
         if (route.clockTick - trailLoggedAt < TRAIL_LOG_TICKS) return;
         if (trail.unchecked()) logCarrot("CARROT_UNCHECKED", distance, carrot);
+        else if (trail.blockedAhead()) logCarrot("CARROT_BLOCKED_AHEAD", distance, carrot);
         else if (!trail.straight()) logCarrot("CARROT_ON_TRAIL", distance, carrot);
     }
 

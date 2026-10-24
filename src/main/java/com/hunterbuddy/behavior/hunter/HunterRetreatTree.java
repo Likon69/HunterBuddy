@@ -1,10 +1,16 @@
 package com.hunterbuddy.behavior.hunter;
 
 import com.hunterbuddy.behavior.core.Node;
+import com.hunterbuddy.behavior.nodes.Condition;
+import com.hunterbuddy.behavior.nodes.Guard;
+import com.hunterbuddy.behavior.nodes.ReactiveSelector;
+import com.hunterbuddy.behavior.nodes.Sequence;
 import com.hunterbuddy.behavior.nodes.Timeout;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterRetreatTree {
+    private static final String NO_ANCHOR = "no safe air anchor at the retreat point";
+
     private HunterRetreatTree() {}
 
     public static Node build(HunterRoute route) {
@@ -13,7 +19,13 @@ public final class HunterRetreatTree {
         double distance = Math.hypot(target.getX() - feet.getX(), target.getZ() - feet.getZ());
         int budget = (int) Math.min(Integer.MAX_VALUE, Math.max(1, Math.ceil(20 * (distance / route.settings.decimal("transit-min-speed")
             + route.settings.integer("transit-margin-seconds")))));
-        return new Timeout(budget, HunterTravelTree.landing(route, () -> target));
+        HunterAirStopSite site = new HunterAirStopSite(route, () -> target);
+        HunterAirLeg leg = new HunterAirLeg(new HunterAirApproach(route, () -> target), new HunterWatchAirFlight(route), site::cutReady);
+        return new Timeout(budget, new Sequence("retreat-in-air", new HunterAimAirApproach(leg.approach()),
+            new ReactiveSelector("retreat-flight",
+                new Guard(new Condition("retreat-point-reached", site::cutReady), HunterRegearAirTree.acceptSafeColumn()),
+                new Guard(new Condition("retreat-passed-without-cut", leg::passedWithoutCut), HunterRegearAirTree.abandonPassedTarget()),
+                new Guard(new Condition("fly-to-retreat", leg::flying), HunterRegearAirTree.flyAndWatch(route, leg, NO_ANCHOR)))));
     }
 
     static BlockPos target(HunterRoute route) {

@@ -27,7 +27,7 @@ final class HunterCrossingFailures {
 
     static Node end(HunterRoute route) {
         return new Deferred("recover-before-crossing-finalization", () -> new Timeout(FINALIZATION_TICKS, route.skip == null ? new Succeed()
-            : new Sequence("recover-and-end-crossing", recover(route.skip), new HunterEndCrossing(route))));
+            : new Sequence("recover-and-end-crossing", recover(route.skip), HunterTreeKit.steadyFlight(route, new HunterEndCrossing(route)))));
     }
 
     static Node frameFailure(HunterCheckContext check, HunterCheckRecord.Result failure) {

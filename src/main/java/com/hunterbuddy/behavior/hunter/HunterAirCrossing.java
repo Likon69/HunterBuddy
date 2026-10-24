@@ -71,7 +71,7 @@ final class HunterAirCrossing {
     private static Node chooseTarget(HunterCheckContext check, int step, HunterCheckRecord.Result failure) {
         return guard("target-unchosen", check::targetUnchosen,
             checkFallback("CHOOSE", new Sequence("choose-air-crossing",
-                new HunterBeginStage(check, "CHOOSE"), new Timeout(step, new HunterChooseCrossingTarget(check))),
+                new HunterBeginStage(check, "CHOOSE"), new Timeout(step, HunterTreeKit.steadyFlight(check.route, new HunterChooseCrossingTarget(check)))),
                 shiftOrAbort(check, "CHOOSE", failure)));
     }
 
@@ -86,8 +86,8 @@ final class HunterAirCrossing {
         HunterAirLeg leg = new HunterAirLeg(new HunterAirApproach(check.route, check.aim::target), new HunterWatchAirFlight(check.route), site::cutReady);
         return new Sequence("reach-air-crossing-point",
             new HunterAimAirApproach(leg.approach()),
-            EquipmentTree.prepareHeld(new InventoryLayout(check.route.world),
-                stack -> GliderSwap.isChestPiece(stack) && !stack.willBreakNextUse(), CHEST_SLOT, check.route.outputs, check.route.journal),
+            HunterTreeKit.steadyFlight(check.route, EquipmentTree.prepareHeld(new InventoryLayout(check.route.world),
+                stack -> GliderSwap.isChestPiece(stack) && !stack.willBreakNextUse(), CHEST_SLOT, check.route.outputs, check.route.journal)),
             new ReactiveSelector("fly-to-air-point",
                 new Guard(new Condition("predicted-anchor-ready", site::cutReady),
                     checkFallback("ARRIVAL", new HunterNoteCheckArea(check), HunterCrossingFailures.fail(check, "ARRIVAL", failure))),

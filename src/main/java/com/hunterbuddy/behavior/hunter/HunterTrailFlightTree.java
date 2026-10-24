@@ -60,7 +60,7 @@ public final class HunterTrailFlightTree {
     }
 
     private static FlightPlan trailPlan(HunterRoute route) {
-        FlightPlan plan = new FlightPlan(route.world::feet, route.world::feet, false, route.world, route.baritone, route.outputs);
+        FlightPlan plan = HunterTreeKit.flightPlan(route, route.world::feet);
         plan.equipmentJournal = route.journal;
         plan.oneWay = true;
         if (route.dimension() == HunterDimension.OVERWORLD) plan.minimumCruiseY = route.settings.integer("overworld-cruise-y");

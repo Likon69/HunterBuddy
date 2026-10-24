@@ -33,7 +33,7 @@ public final class HunterRoute {
     private static final long INVENTORY_FULL_LOG_TICKS = 60 * 20L;
     private static final long TRAIL_PROGRESS_TICKS = 60 * 20L;
     private static final int NEAREST_TRAIL_REACH = 64;
-    private static final long NOT_BLOCKED = -1;
+    private static final long NOT_SEEN = -1;
     final HunterRouteRuntime runtime;
     final HunterSettings settings;
     final WorldReader world;
@@ -71,7 +71,7 @@ public final class HunterRoute {
     private BlockPos approachPoint;
     long clockTick;
     private long inventoryFullLoggedAt = Long.MIN_VALUE / 2;
-    private long blockedAheadSince = NOT_BLOCKED;
+    private long endSeenSince = NOT_SEEN;
     final List<HunterNode> skips = new ArrayList<>();
     final List<HunterCrossing> crossings = new ArrayList<>();
     final HunterSkipMemory skipMemory;
@@ -287,7 +287,6 @@ public final class HunterRoute {
         return crossing.to() == dimension ? crossing : null;
     }
     boolean pilotStatePending() { return !stateRestored; }
-    boolean trailNotRestored() { return !acquired; }
     boolean trailAcquired() { return acquired; }
     void beginArrivalAcquisition(double direction) {
         clearBranch();
@@ -506,7 +505,7 @@ public final class HunterRoute {
     }
 
     void clearBranch() {
-        blockedAheadSince = NOT_BLOCKED;
+        endSeenSince = NOT_SEEN;
         stopPoint = null;
         branchFrontier = null;
         segment = null;
@@ -761,15 +760,19 @@ public final class HunterRoute {
 
     boolean crossingApproachActive() { return approachKey != null; }
 
-    void noteTrailBlockedAhead(boolean blocked) {
-        if (!blocked) blockedAheadSince = NOT_BLOCKED;
-        else if (blockedAheadSince == NOT_BLOCKED) blockedAheadSince = clockTick;
+    void noteTrailEndSeen(boolean seen) {
+        if (!seen) endSeenSince = NOT_SEEN;
+        else if (endSeenSince == NOT_SEEN) endSeenSince = clockTick;
+    }
+
+    boolean viewShowsTrailEnd() {
+        HunterVisibleTrail view = modernTrail == null ? null : modernTrail.view();
+        return view != null && view.endSeen();
     }
 
     boolean trailEndSeenAhead() {
-        HunterVisibleTrail view = modernTrail == null ? null : modernTrail.view();
-        return following() && view != null && !view.lost() && view.cap() != null && blockedAheadSince != NOT_BLOCKED
-            && clockTick - blockedAheadSince >= settings.integer("trail-end-confirm-ticks");
+        return following() && viewShowsTrailEnd() && !modernTrail.view().lost() && endSeenSince != NOT_SEEN
+            && clockTick - endSeenSince >= settings.integer("trail-end-confirm-ticks");
     }
 
     boolean crossingDueNow() {

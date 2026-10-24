@@ -28,7 +28,7 @@ public final class HunterSkipCrossingTree {
     private static Node abortFailedCrossing(HunterCheckContext check, int step) {
         return guard("crossing-failed", check::failed, checkFallback("ABORT",
             new Sequence("abort-crossing", HunterCrossingFailures.recover(check), new HunterBeginStage(check, "ABORT"), new HunterAbortCheck(check),
-                new Timeout(step, new HunterMarkSkip(check, HunterNode.Skip.FAILED)), persist(check, step)),
+                new Timeout(step, HunterTreeKit.steadyFlight(check.route, new HunterMarkSkip(check, HunterNode.Skip.FAILED))), persist(check, step)),
             HunterCrossingFailures.persistFailed(check)));
     }
 
@@ -38,14 +38,14 @@ public final class HunterSkipCrossingTree {
     }
 
     private static Node crossedSteps(HunterCheckContext check, int step) {
-        return new Sequence("crossed", new HunterBeginStage(check, "CROSSED"), new Timeout(step, new HunterClassifyArrival(check)),
-            new Timeout(step, new HunterMarkSkip(check, HunterNode.Skip.EXPLORED)), new HunterPushCrossing(check),
+        return new Sequence("crossed", new HunterBeginStage(check, "CROSSED"), new Timeout(step, HunterTreeKit.steadyFlight(check.route, new HunterClassifyArrival(check))),
+            new Timeout(step, HunterTreeKit.steadyFlight(check.route, new HunterMarkSkip(check, HunterNode.Skip.EXPLORED))), new HunterPushCrossing(check),
             new HunterNoteCrossingLaunched(check), new HunterNoteCrossingCost(check),
             new HunterSwitchRouteDimension(check), persist(check, step));
     }
 
     private static Node persist(HunterCheckContext check, int step) {
-        return new Sequence("persist-check", new HunterBeginStage(check, "PERSIST"), new Timeout(step, new HunterPersistCheck(check)));
+        return new Sequence("persist-check", new HunterBeginStage(check, "PERSIST"), new Timeout(step, HunterTreeKit.steadyFlight(check.route, new HunterPersistCheck(check))));
     }
 
     private static Node enterLitPortal(HunterCheckContext check, int step) {

@@ -37,7 +37,7 @@ public final class FlightScope extends Decorator {
     protected void onStart(TickContext ctx) {
         initialized = false;
         String owner = ctx.owner();
-        activation().defer(() -> plan.outputs.flight().releasePilot(owner));
+        if (!plan.pilotClaimHeld) activation().defer(() -> plan.outputs.flight().releasePilot(owner));
     }
 
     @Override
@@ -45,7 +45,7 @@ public final class FlightScope extends Decorator {
         try {
             if (!initialized) {
                 plan.initialize(ctx);
-                plan.outputs.flight().claim(ctx.owner(), plan::rocketReserve);
+                claimOrVerify(ctx);
                 plan.outputs.inventory().observePlayer();
                 if (measured) {
                     measurement = new FlightMeasurement(plan);
@@ -79,6 +79,14 @@ public final class FlightScope extends Decorator {
         }
     }
 
+    private void claimOrVerify(TickContext ctx) {
+        if (!plan.pilotClaimHeld) {
+            plan.outputs.flight().claim(ctx.owner(), plan::rocketReserve);
+            return;
+        }
+        if (!plan.outputs.flight().ownsPilot(ctx.owner())) throw new IllegalStateException("the pilot flight claim is not held by " + ctx.owner());
+    }
+
     private void rememberFailure(TickContext ctx, String reason) {
         ctx.bb().set(ctx.owner(), FlightPlan.LAST_FAILURE, reason);
         ctx.checkpoint(ctx.owner());
@@ -87,7 +95,7 @@ public final class FlightScope extends Decorator {
     @Override
     protected void onResume(TickContext ctx, long ticks, long ms) {
         if (measured && initialized && plan.world.available()) measurement.reset(ctx);
-        if (initialized && !plan.outputs.flight().ownsPilot(ctx.owner())) {
+        if (initialized && !plan.pilotClaimHeld && !plan.outputs.flight().ownsPilot(ctx.owner())) {
             plan.outputs.flight().claim(ctx.owner(), plan::rocketReserve);
         }
         plan.improvedAt += ticks;

@@ -47,7 +47,7 @@ final class HunterTrailCarrot {
         List<HunterGroundPoint> ahead = reaching(forwardPath(from, new Goal(goal, direction), reach), from, reach);
         if (!ahead.isEmpty()) return remember(ahead);
         blockedAhead = true;
-        return lastValid.isEmpty() ? lastOrStraight(from, direction, reach) : lastValid;
+        return lastOrStraight(from, direction, reach);
     }
 
     List<HunterGroundPoint> toward(HunterGroundPoint from, Goal goal, double distance) {
@@ -65,7 +65,15 @@ final class HunterTrailCarrot {
     private List<HunterGroundPoint> forwardPath(HunterGroundPoint from, Goal goal, Reach reach) {
         List<HunterGroundPoint> arrival = arrival(from, goal.point(), reach.open());
         HunterGroundPoint point = arrival.isEmpty() ? from : goal.point();
-        return joined(arrival.isEmpty() ? List.of(from) : arrival, openRun(point, goal.heading(), reach));
+        double heading = arrival.isEmpty() ? goal.heading() : runHeading(arrival, goal.heading());
+        return joined(arrival.isEmpty() ? List.of(from) : arrival, openRun(point, heading, reach));
+    }
+
+    private static double runHeading(List<HunterGroundPoint> arrival, double fallback) {
+        if (arrival.size() < 2) return fallback;
+        HunterGroundPoint last = arrival.getLast();
+        HunterGroundPoint before = arrival.get(arrival.size() - 2);
+        return last.distanceTo(before) == 0 ? fallback : Math.atan2(last.z() - before.z(), last.x() - before.x());
     }
 
     private List<HunterGroundPoint> arrival(HunterGroundPoint from, HunterGroundPoint point, Predicate<HunterGroundPoint> open) {

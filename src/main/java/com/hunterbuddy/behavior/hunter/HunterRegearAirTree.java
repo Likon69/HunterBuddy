@@ -53,7 +53,7 @@ final class HunterRegearAirTree {
     private static Node flyToNextCell(HunterRoute route, HunterRegearDropSite site) {
         HunterAirLeg leg = new HunterAirLeg(new HunterAirApproach(route, () -> route.regear.airTarget), new HunterWatchAirFlight(route), site::cutReady);
         return new Timeout(HunterTreeKit.stageTicks(route), new Sequence("fly-further-on-trail-before-drop",
-            new HunterChooseRegearAirTarget(route),
+            HunterTreeKit.steadyFlight(route, new HunterChooseRegearAirTarget(route)),
             new HunterAimAirApproach(leg.approach()),
             new ReactiveSelector("regear-safe-column-flight",
                 new Guard(new Condition("safe-next-column", sensors -> safeNextColumn(route, site, sensors)), acceptSafeColumn()),

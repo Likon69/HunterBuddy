@@ -18,6 +18,8 @@ public final class HunterVisibleTrail {
     private static final double AVERAGE_CONE = Math.toRadians(45);
     private static final double APPROACH_RATIO = 0.5;
     private static final int ROOT_RADIUS = 2;
+    private static final int END_LOOKAHEAD = 3;
+    private static final int END_DIRECTION_STEPS = 3;
     private final HunterGrid grid;
     private final HunterDimension dimension;
     private final HunterNavigation navigation;
@@ -136,6 +138,26 @@ public final class HunterVisibleTrail {
     public boolean around() { return rules.around(); }
     public boolean strict() { return rules.strict(); }
     public List<HunterTrailBranch> otherBranches() { return branches.stream().filter(branch -> !branch.equals(chosen)).toList(); }
+
+    public boolean endSeen() { return cap != null && chosen == null && !border(cap) && offTrailBeyond(cap); }
+
+    private boolean offTrailBeyond(long end) {
+        double direction = localDirection(end);
+        for (int step = 1; step <= END_LOOKAHEAD; step++) {
+            long cell = HunterCell.key((int) Math.round(HunterCell.x(end) + Math.cos(direction) * step),
+                (int) Math.round(HunterCell.z(end) + Math.sin(direction) * step));
+            ChunkEra beyond = era(cell);
+            if (beyond == ChunkEra.UNSEEN || beyond.trail()) return false;
+        }
+        return true;
+    }
+
+    private double localDirection(long end) {
+        long behind = end;
+        for (int step = 0; step < END_DIRECTION_STEPS && parents.containsKey(behind); step++) behind = parents.get(behind);
+        return behind == end ? heading
+            : Math.atan2(HunterCell.z(end) - HunterCell.z(behind), HunterCell.x(end) - HunterCell.x(behind));
+    }
 
     private Long deepest(Map<Long, Integer> depths) {
         Comparator<Long> deepestFirst = Comparator.comparingInt(depths::get);

@@ -41,7 +41,7 @@ final class HunterAirDropTree {
 
     private static Node exchange(HunterRoute route, HunterDropFlight drop, HunterAirEquipment equipment, Predicate<Sensors> ready) {
         return new Timeout(EXCHANGE_TICKS, new Sequence(equipment.treeName,
-            EquipmentTree.prepareHeld(new InventoryLayout(route.world), equipment::wearable, equipment.slot, route.outputs, route.journal),
+            HunterTreeKit.steadyFlight(route, EquipmentTree.prepareHeld(new InventoryLayout(route.world), equipment::wearable, equipment.slot, route.outputs, route.journal)),
             new Timeout(SWAP_TICKS, new WithLease(Set.of(Resource.MOVEMENT, Resource.SLOT, Resource.INTERACT), LeasePolicy.WAIT,
                 new HunterSwapAirEquipment(route, drop, equipment, ready)))));
     }
@@ -66,7 +66,7 @@ final class HunterAirDropTree {
 
     static Node takeoff(HunterRoute route) {
         return new Deferred("air-drop-takeoff", () -> {
-            FlightPlan plan = new FlightPlan(route.world::feet, route.world::feet, false, route.world, route.baritone, route.outputs);
+            FlightPlan plan = HunterTreeKit.flightPlan(route, route.world::feet);
             plan.equipmentJournal = route.journal;
             plan.oneWay = true;
             plan.cruiseThrough = true;

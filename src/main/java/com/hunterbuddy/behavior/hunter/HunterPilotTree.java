@@ -79,19 +79,17 @@ public final class HunterPilotTree {
         return guard(name, fact, HunterTreeKit.fallback(refusal.label(), new Sequence(refusal.stopName(),
             new Selector(refusal.reportName(), HunterTreeKit.fallback(refusal.reportLabel(), new HunterRefusePilot(route, refusal.message()),
                 new HunterNoteRouteFailure(route, refusal.reportLabel())), new Succeed()),
-            StopBot.withReason(ExitReason.STOPPED, ctx -> route.result)), new HunterNoteRouteFailure(route, refusal.label())));
+            HunterTreeKit.anchorIfGliding(route), StopBot.withReason(ExitReason.STOPPED, ctx -> route.result)), new HunterNoteRouteFailure(route, refusal.label())));
     }
 
     private static Node restoreState(HunterRoute route) {
         return guard("pilot-state-pending", route::pilotStatePending, HunterTreeKit.fallback("RESTORE",
-            new Timeout(Integer.MAX_VALUE, new Sequence("restore-pilot-and-release", new HunterRestorePilotState(route),
-                new Selector("restored-pilot-claim", new Condition("trail-not-restored", sensors -> route.trailNotRestored()),
-                    new HunterReleasePilotClaim(route)))), new HunterNoteRouteFailure(route, "RESTORE")));
+            new Timeout(Integer.MAX_VALUE, HunterTreeKit.steadyFlight(route, new HunterRestorePilotState(route))), new HunterNoteRouteFailure(route, "RESTORE")));
     }
 
     private static Node endRun(HunterRoute route) {
         return guard("end-reached", route::endReached, HunterTreeKit.fallback("END_ACTION", new Sequence("report-end-and-stop",
-            cleanupBeforeEnd(route), reportEnd(route), retreatWhenFound(route), finishEndAction(route)),
+            cleanupBeforeEnd(route), reportEnd(route), retreatWhenFound(route), HunterTreeKit.anchorIfGliding(route), finishEndAction(route)),
             new HunterNoteRouteFailure(route, "END_ACTION")));
     }
 
@@ -148,13 +146,11 @@ public final class HunterPilotTree {
     }
 
     private static Node acquireTrail(HunterRoute route) {
-        return guard("no-trail-yet", route::noTrailYet, HunterTreeKit.fallback("ACQUIRE", acquireAndRelease(route), noTrailAtStart(route)));
+        return guard("no-trail-yet", route::noTrailYet, HunterTreeKit.fallback("ACQUIRE", acquire(route), noTrailAtStart(route)));
     }
 
-    private static Node acquireAndRelease(HunterRoute route) {
-        int acquire = HunterTreeKit.ticks(route.settings.integer("acquire-seconds"));
-        return new Sequence("acquire-and-release",
-            new Timeout(acquire, HunterTreeKit.steadyFlight(route, new HunterAcquireTrail(route))), new HunterReleasePilotClaim(route));
+    private static Node acquire(HunterRoute route) {
+        return new Timeout(HunterTreeKit.ticks(route.settings.integer("acquire-seconds")), HunterTreeKit.steadyFlight(route, new HunterAcquireTrail(route)));
     }
 
     private static Node noTrailAtStart(HunterRoute route) {

@@ -17,15 +17,6 @@ public final class HunterTravelTree {
         return route.world.available() && HunterDimension.hasCeiling(route.world) && route.world.feet().getY() < NETHER_ROOF_Y;
     }
 
-    public static Node landing(HunterRoute route, Supplier<BlockPos> target) {
-        return new Timeout(Integer.MAX_VALUE, new Deferred("hunter-select-flight-backend", () -> {
-            FlightPlan plan = plan(route, target);
-            return new Timeout(Integer.MAX_VALUE, nativeMode(route)
-                ? HunterNativeTravelTree.landing(course(route, plan))
-                : FlyToTree.build(plan));
-        }));
-    }
-
     static Node airborne(HunterRoute route, HunterAirApproach approach) {
         return new Timeout(Integer.MAX_VALUE, new Deferred("hunter-select-flight-backend", () -> {
             FlightPlan plan = plan(route, approach::destination);
@@ -45,7 +36,7 @@ public final class HunterTravelTree {
     }
 
     private static FlightPlan plan(HunterRoute route, Supplier<BlockPos> target) {
-        FlightPlan plan = new FlightPlan(target, route.world::feet, false, route.world, route.baritone, route.outputs);
+        FlightPlan plan = HunterTreeKit.flightPlan(route, target);
         plan.equipmentJournal = route.journal;
         plan.oneWay = true;
         return plan;
