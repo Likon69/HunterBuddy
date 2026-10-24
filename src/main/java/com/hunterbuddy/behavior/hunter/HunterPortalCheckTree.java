@@ -7,7 +7,9 @@ import com.hunterbuddy.behavior.core.Scope;
 import com.hunterbuddy.behavior.mc.InventoryLayout;
 import com.hunterbuddy.behavior.nodes.Condition;
 import com.hunterbuddy.behavior.nodes.Fail;
+import com.hunterbuddy.behavior.nodes.Deferred;
 import com.hunterbuddy.behavior.nodes.PlaceBlock;
+import com.hunterbuddy.behavior.nodes.Retry;
 import com.hunterbuddy.behavior.nodes.Selector;
 import com.hunterbuddy.behavior.nodes.Sequence;
 import com.hunterbuddy.behavior.nodes.SetValue;
@@ -20,6 +22,7 @@ import com.hunterbuddy.behavior.trees.EquipmentTree;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import net.minecraft.block.Blocks;
 import net.minecraft.item.Items;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
@@ -30,6 +33,8 @@ public final class HunterPortalCheckTree {
     private static final int PLACE_TICKS = 100;
     private static final int STEP_TICKS = 200;
     private static final int WALK_CLEAR_HEIGHT = 3;
+    private static final int FRAME_PASSES = 3;
+    private static final int IGNITE_PASSES = 3;
 
     private HunterPortalCheckTree() {}
 
@@ -44,10 +49,14 @@ public final class HunterPortalCheckTree {
         actions.add(EquipmentTree.prepareHeld(new InventoryLayout(route.world), stack -> stack.isOf(Items.OBSIDIAN), OBSIDIAN_SLOT, route.outputs, route.journal));
         actions.add(support(check, check.site.stand().offset(check.site.front().getOpposite()).down()));
         for (BlockPos pos : check.site.frame()) {
-            if (check.placed.contains(pos)) continue;
             actions.addAll(placeFrameBlock(check, key, pos));
         }
-        return new Sequence("place-frame-in-air", actions.toArray(Node[]::new));
+        actions.add(new Condition("frame-complete", sensors -> frameComplete(check)));
+        return new Retry(FRAME_PASSES, 0, new Sequence("place-frame-in-air", actions.toArray(Node[]::new)));
+    }
+
+    private static boolean frameComplete(HunterCheckContext check) {
+        return check.site.frame().stream().allMatch(pos -> check.route.world.state(pos).isOf(Blocks.OBSIDIAN));
     }
 
     private static List<Node> placeFrameBlock(HunterCheckContext check, Key<BlockPos> key, BlockPos pos) {
@@ -109,8 +118,11 @@ public final class HunterPortalCheckTree {
     }
 
     static Node ignite(HunterCheckContext check) {
-        return new Sequence("ignite", EquipmentTree.prepareHeld(new InventoryLayout(check.route.world),
-            stack -> stack.isOf(Items.FLINT_AND_STEEL) && !stack.willBreakNextUse(), TOOL_SLOT, check.route.outputs, check.route.journal),
-            new WithLease(Set.of(Resource.SLOT, Resource.LOOK, Resource.INTERACT), LeasePolicy.WAIT, new HunterIgniteFrame(check)));
+        return new Retry(IGNITE_PASSES, 0, new Sequence("complete-frame-and-light",
+            new Selector("frame-whole-or-rebuilt", new Condition("frame-in-world", sensors -> frameComplete(check)),
+                new Deferred("rebuild-frame", () -> new Timeout(STEP_TICKS, frame(check)))),
+            EquipmentTree.prepareHeld(new InventoryLayout(check.route.world),
+                stack -> stack.isOf(Items.FLINT_AND_STEEL) && !stack.willBreakNextUse(), TOOL_SLOT, check.route.outputs, check.route.journal),
+            new WithLease(Set.of(Resource.SLOT, Resource.LOOK, Resource.INTERACT), LeasePolicy.WAIT, new HunterIgniteFrame(check))));
     }
 }

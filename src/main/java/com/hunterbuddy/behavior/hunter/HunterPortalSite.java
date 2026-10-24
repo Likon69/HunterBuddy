@@ -26,7 +26,8 @@ public record HunterPortalSite(BlockPos origin, Direction along, Direction front
         List<BlockPos> frame = new ArrayList<>();
         frame.add(origin); frame.add(origin.offset(along));
         if (corners) { frame.add(origin.offset(along, -1)); frame.add(origin.offset(along, 2)); }
-        for (int y = 1; y <= 3; y++) { frame.add(origin.offset(along, -1).up(y)); frame.add(origin.offset(along, 2).up(y)); }
+        for (int y = 1; y <= 3; y++) frame.add(origin.offset(along, -1).up(y));
+        for (int y = 1; y <= 3; y++) frame.add(origin.offset(along, 2).up(y));
         if (corners) {
             frame.add(origin.offset(along, -1).up(4)); frame.add(origin.offset(along, 2).up(4));
             frame.add(origin.offset(along).up(4)); frame.add(origin.up(4));

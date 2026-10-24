@@ -41,7 +41,6 @@ public final class PlacementBridge {
     private final ConsumablePolicy consumables;
     private long emittedAt = -4;
     private volatile Receipt receipt;
-    private volatile Ignition ignition;
 
     public PlacementBridge(WorldReader world, Outputs outputs, ConsumablePolicy consumables) {
         this.world = Objects.requireNonNull(world);
@@ -141,39 +140,6 @@ public final class PlacementBridge {
             && (!strict || PlacementUtils.getPlaceSide(pos) != null);
     }
 
-    public NodeResult ignite(TickContext ctx, BlockPos support, Direction face) {
-        for (Resource resource : new Resource[]{Resource.SLOT, Resource.LOOK, Resource.INTERACT}) {
-            if (ctx.leases().holder(resource).filter(lease -> lease.state() == LeaseState.GRANTED && lease.owner().equals(ctx.owner())).isEmpty()) {
-                throw new IllegalStateException("ignition without " + resource + " lease");
-            }
-        }
-        BlockPos target = support.offset(face);
-        if (!world.inBounds(target) || !world.inBounds(support) || !world.loaded(target) || !world.loaded(support)) return new Failure(FailureCode.UNREACHABLE, "ignition outside loaded world");
-        Ignition current = ignition;
-        if (current != null && current.world.equals(world.identity()) && current.pos.equals(target) && current.confirmed.get()
-            && (world.state(target).isOf(Blocks.FIRE) || world.state(target).isOf(Blocks.NETHER_PORTAL))) return Success.INSTANCE;
-        int slot = world.findSlot(stack -> stack.isOf(Items.FLINT_AND_STEEL) && !stack.willBreakNextUse());
-        if (slot < 0) return new Failure(FailureCode.MISSING_ITEM, "usable flint and steel missing from hotbar");
-        Vec3d point = Vec3d.ofCenter(support).add(face.getOffsetX() * .5, face.getOffsetY() * .5, face.getOffsetZ() * .5);
-        BlockHitResult hit = new BlockHitResult(point, face, support, false);
-        if (world.client().player.getEyePos().squaredDistanceTo(point) > PlacementUtils.DEFAULT_REACH * PlacementUtils.DEFAULT_REACH) {
-            return new Failure(FailureCode.UNREACHABLE, "ignition is out of reach");
-        }
-        float[] angles = PlacementUtils.rotationsForHit(hit);
-        LookIntent look = new LookIntent(ctx.sensors().yaw() + Conditions.wrap(angles[0] - ctx.sensors().yaw()), angles[1]);
-        outputs.look(ctx.owner(), look);
-        outputs.slot(ctx.owner(), new SlotIntent(slot, true));
-        if (!Conditions.facing(ctx.sensors(), look) || ctx.sensors().selectedSlot() != slot || ctx.sensors().serverSlot() != slot
-            || !outputs.slotSettled(slot)) return new Running("aligning ignition look and slot");
-        if (outputs.nativeTick() - emittedAt < 4) return new Running("ignition cadence=4");
-        ItemStack stack = world.client().player.getInventory().getStack(slot);
-        if (!stack.isOf(Items.FLINT_AND_STEEL) || stack.willBreakNextUse()) return new Failure(FailureCode.MISSING_ITEM, "ignition item changed");
-        emittedAt = outputs.nativeTick();
-        ignition = new Ignition(world.identity(), target.toImmutable());
-        PlacementUtils.placeHit(hit, Hand.MAIN_HAND, true);
-        return new Running("waiting for server fire or portal confirmation");
-    }
-
     public boolean confirmed(BlockPos pos) {
         Receipt current = receipt;
         return current != null && current.world.equals(world.identity()) && current.pos.equals(pos) && current.confirmed.get()
@@ -182,7 +148,6 @@ public final class PlacementBridge {
 
     public void worldLost() {
         receipt = null;
-        ignition = null;
     }
 
     @EventHandler
@@ -196,16 +161,6 @@ public final class PlacementBridge {
     private void confirm(BlockPos pos, BlockState state) {
         Receipt current = receipt;
         if (current != null && current.pos.equals(pos)) current.confirmed.set(state.getBlock() == current.block);
-        Ignition fire = ignition;
-        if (fire != null && fire.pos.equals(pos)) fire.confirmed.set(state.isOf(Blocks.FIRE) || state.isOf(Blocks.NETHER_PORTAL));
-    }
-
-    private static final class Ignition {
-        private final WorldIdentity world;
-        private final BlockPos pos;
-        private final AtomicBoolean confirmed = new AtomicBoolean();
-
-        private Ignition(WorldIdentity world, BlockPos pos) { this.world = world; this.pos = pos; }
     }
 
     private static final class Receipt {
