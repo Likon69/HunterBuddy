@@ -2,6 +2,7 @@ package com.hunterbuddy.behavior.hunter;
 
 import static com.hunterbuddy.behavior.hunter.HunterTreeKit.guard;
 import com.hunterbuddy.behavior.core.Node;
+import com.hunterbuddy.behavior.core.Sensors;
 import com.hunterbuddy.behavior.mc.InventoryLayout;
 import com.hunterbuddy.behavior.nodes.Condition;
 import com.hunterbuddy.behavior.nodes.Deferred;
@@ -37,9 +38,7 @@ public final class HunterRegearTree {
         HunterRegear regear = route.regear;
         regear.begin();
         Node decision = new ReactiveSelector("regear",
-            new Guard(new Condition("away-from-regear-site", sensors -> regear.awayFromSite()), step(route, "RETURN_SITE",
-                new Deferred("return-to-regear-site", () -> HunterTravelTree.landing(route, regear::site))))
-                .stayWhile(new Condition("until-regear-site-reached", sensors -> true)),
+            returnToSite(route),
             guard("recover-before-exit", regear::recoverDue, step(route, "RECOVER_ITEMS", new Deferred("recover-items", () -> HunterRecoverItemsTree.build(route)))),
             guard("exit-due", regear::exitDue, step(route, "EXIT", HunterBoxTree.exit(route))),
             guard("regear-impossible", regear::impossible, step(route, "EXHAUSTED", new HunterMarkResourcesExhausted(route, regear::impossibleReason))),
@@ -71,7 +70,7 @@ public final class HunterRegearTree {
             new Guard(new Condition("on-dry-ground", sensors -> sensors.onGround() && !sensors.inWater() && !sensors.submerged()),
                 step(route, "BOX_SITE", HunterBoxTree.onGround(route))),
             guard("otherwise", () -> true, step(route, "TAKEOFF", HunterBoxTree.gatedTakeoff(route))));
-        return new Timeout(route.settings.integer("regear-seconds") * 20,
+        return new Timeout(HunterTreeKit.regearTicks(route),
             new RepeatUntil("regear-finished", regear::finished, DECISIONS, decision));
     }
 
@@ -157,7 +156,18 @@ public final class HunterRegearTree {
         return new Delay(route.settings.integer("regear-open-delay"));
     }
 
+    private static Node returnToSite(HunterRoute route) {
+        return new Guard(new Condition("away-from-regear-site", sensors -> route.regear.awayFromSite()),
+            step(route, "RETURN_SITE", HunterRegearReturnTree.build(route))).stayWhile(new Condition("until-regear-site-reached", sensors -> true));
+    }
+
     private static Node step(HunterRoute route, String label, Node branch) {
-        return HunterTreeKit.fallback("REGEAR_" + label, branch, new Sequence("recover-before-regear-step-failure", HunterRegearAirTree.recoverDrop(route), new HunterNoteRegearFailure(route, "note-regear-step-failure", "REGEAR_STEP")));
+        return HunterTreeKit.fallback("REGEAR_" + label, branch, new Selector("hand-over-in-lava-or-note-step-failure",
+            new Condition("in-lava-hands-over", Sensors::inLava), noteStepFailure(route)));
+    }
+
+    private static Node noteStepFailure(HunterRoute route) {
+        return new Sequence("recover-before-regear-step-failure", HunterRegearAirTree.recoverDrop(route),
+            new HunterNoteRegearFailure(route, "note-regear-step-failure", "REGEAR_STEP"));
     }
 }

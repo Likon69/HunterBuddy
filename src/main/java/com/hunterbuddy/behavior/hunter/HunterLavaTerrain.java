@@ -1,0 +1,57 @@
+package com.hunterbuddy.behavior.hunter;
+
+import com.hunterbuddy.behavior.core.Sensors;
+import com.hunterbuddy.behavior.core.TargetPoint;
+import com.hunterbuddy.behavior.mc.WorldReader;
+import net.minecraft.registry.tag.FluidTags;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
+
+final class HunterLavaTerrain {
+    private HunterLavaTerrain() {}
+
+    static BlockPos feet(Sensors sensors) { return new BlockPos(sensors.feetX(), sensors.feetY(), sensors.feetZ()); }
+
+    static boolean lava(WorldReader world, BlockPos pos) {
+        return world.inBounds(pos) && world.loaded(pos) && world.state(pos).getFluidState().isIn(FluidTags.LAVA);
+    }
+
+    static boolean headInLava(WorldReader world) {
+        TargetPoint eyes = world.eyes();
+        return lava(world, BlockPos.ofFloored(eyes.x(), eyes.y(), eyes.z()));
+    }
+
+    static int lavaAboveHead(WorldReader world, int limit) {
+        TargetPoint eyes = world.eyes();
+        BlockPos probe = BlockPos.ofFloored(eyes.x(), eyes.y(), eyes.z());
+        int count = 0;
+        while (count < limit && lava(world, probe.up(count))) count++;
+        return count;
+    }
+
+    static boolean replaceable(WorldReader world, BlockPos pos) {
+        return world.inBounds(pos) && world.loaded(pos) && world.state(pos).isReplaceable();
+    }
+
+    static boolean airAbove(WorldReader world, BlockPos pos) {
+        return HunterPortalSite.air(world, pos.up()) && HunterPortalSite.air(world, pos.up(2));
+    }
+
+    static boolean twoAirCellsAtFeet(WorldReader world, Sensors sensors) {
+        BlockPos feet = feet(sensors);
+        return HunterPortalSite.air(world, feet) && HunterPortalSite.air(world, feet.up());
+    }
+
+    static BlockPos surfaceCell(WorldReader world, Sensors sensors) {
+        BlockPos feet = feet(sensors);
+        BlockPos level = sensors.onGround() ? feet.down() : feet;
+        BlockPos fallback = null;
+        for (Direction direction : Direction.Type.HORIZONTAL) {
+            BlockPos cell = level.offset(direction);
+            if (!replaceable(world, cell)) continue;
+            if (airAbove(world, cell)) return cell;
+            if (fallback == null) fallback = cell;
+        }
+        return fallback;
+    }
+}

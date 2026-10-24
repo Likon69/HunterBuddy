@@ -59,7 +59,7 @@ final class HunterAirDropTree {
                 new Selector("gliding-or-take-off-immediately", new Condition("gliding-restored", Sensors::gliding), takeoff(route)))));
     }
 
-    private static Node redeployGlide(HunterRoute route) {
+    static Node redeployGlide(HunterRoute route) {
         return new Timeout(REDEPLOY_TICKS, new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK), LeasePolicy.WAIT,
             new RedeployGlide(route.world, route.outputs)));
     }

@@ -24,7 +24,7 @@ public final class HunterRegearNeeds {
         int elytras = route.settings.integer("regear-elytras");
         needs.add(need(HunterSupplyKind.ELYTRAS, elytras, elytras));
         int food = route.settings.integer("regear-food");
-        needs.add(need(HunterSupplyKind.FOOD, food, food));
+        needs.add(need(HunterSupplyKind.FOOD, Math.min(route.settings.integer("regear-food-min"), food), food));
         needs.add(need(HunterSupplyKind.CHESTPLATE, 1, 1));
         if (check) needs.add(need(HunterSupplyKind.LIGHTER, 1, 1));
         if (check) needs.add(need(HunterSupplyKind.OBSIDIAN, obsidianTarget(), obsidianTarget()));

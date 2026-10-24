@@ -1,6 +1,7 @@
 package com.hunterbuddy.behavior.hunter;
 
 import com.hunterbuddy.behavior.mc.FlightPlan;
+import com.hunterbuddy.behavior.mc.WorldReader;
 import com.hunterbuddy.util.GliderSwap;
 import net.minecraft.item.ItemStack;
 
@@ -20,6 +21,8 @@ enum HunterAirEquipment {
     }
 
     boolean glider() { return this == ELYTRA; }
+
+    boolean owned(WorldReader world) { return world.countMatching(this::wearable) > 0; }
 
     boolean wearable(ItemStack stack) {
         return stack.getCount() == 1 && (glider() ? GliderSwap.isGlider(stack) && FlightPlan.remaining(stack) > MIN_ELYTRA_DURABILITY

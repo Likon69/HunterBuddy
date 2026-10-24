@@ -105,9 +105,13 @@ public final class HunterRegearBox {
     }
 
     boolean onFloor(Sensors sensors) {
-        return known() && sensors.onGround() && sensors.feetY() == center.getY() + 1
-            && sensors.feetX() >= center.getX() && sensors.feetX() <= center.getX() + 1
-            && sensors.feetZ() >= center.getZ() && sensors.feetZ() <= center.getZ() + 1;
+        return onFloor(new BlockPos(sensors.feetX(), sensors.feetY(), sensors.feetZ()), sensors.onGround());
+    }
+
+    boolean onFloor(BlockPos feet, boolean onGround) {
+        return known() && onGround && feet.getY() == center.getY() + 1
+            && feet.getX() >= center.getX() && feet.getX() <= center.getX() + 1
+            && feet.getZ() >= center.getZ() && feet.getZ() <= center.getZ() + 1;
     }
 
     int missing(WorldReader world) {

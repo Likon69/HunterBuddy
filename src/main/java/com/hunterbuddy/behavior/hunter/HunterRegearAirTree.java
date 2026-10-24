@@ -18,6 +18,7 @@ import com.hunterbuddy.behavior.nodes.Timeout;
 
 final class HunterRegearAirTree {
     private static final String PASSED_TARGET = "regear flight passed its target or stopped before cutting";
+    private static final String NO_DROP_ON_NEXT_CELL = "no safe air drop on the next trail cell";
 
     private HunterRegearAirTree() {}
 
@@ -57,7 +58,7 @@ final class HunterRegearAirTree {
             new ReactiveSelector("regear-safe-column-flight",
                 new Guard(new Condition("safe-next-column", sensors -> safeNextColumn(route, site, sensors)), acceptSafeColumn()),
                 new Guard(new Condition("regear-target-without-cut", leg::passedWithoutCut), abandonPassedTarget()),
-                new Guard(new Condition("fly-on-trail", leg::flying), flyAndWatch(route, leg)))));
+                new Guard(new Condition("fly-on-trail", leg::flying), flyAndWatch(route, leg, NO_DROP_ON_NEXT_CELL)))));
     }
 
     private static boolean safeNextColumn(HunterRoute route, HunterRegearDropSite site, Sensors sensors) {
@@ -65,17 +66,17 @@ final class HunterRegearAirTree {
             && Math.hypot(sensors.x() - route.regear.airTarget.getX() - 0.5, sensors.z() - route.regear.airTarget.getZ() - 0.5) <= HunterAirApproach.AIR_DISTANCE;
     }
 
-    private static Node acceptSafeColumn() {
+    static Node acceptSafeColumn() {
         return HunterTreeKit.fallback("SAFE_DROP", new Succeed(), new Fail(FailureCode.REFUSED, "safe drop column rejected"));
     }
 
-    private static Node abandonPassedTarget() {
+    static Node abandonPassedTarget() {
         return HunterTreeKit.fallback("SAFE_DROP_FLIGHT", new Fail(FailureCode.UNREACHABLE, PASSED_TARGET), new Fail(FailureCode.UNREACHABLE, PASSED_TARGET));
     }
 
-    private static Node flyAndWatch(HunterRoute route, HunterAirLeg leg) {
+    static Node flyAndWatch(HunterRoute route, HunterAirLeg leg, String noDropMessage) {
         return HunterTreeKit.fallback("SAFE_DROP_FLIGHT", new Parallel("fly-and-watch-safe-drop", ParallelPolicy.ALL, RestartPolicy.ONCE,
             HunterTravelTree.airborne(route, leg.approach()), leg.watch()),
-            new Fail(FailureCode.UNREACHABLE, "no safe air drop on the next trail cell"));
+            new Fail(FailureCode.UNREACHABLE, noDropMessage));
     }
 }

@@ -1,0 +1,68 @@
+package com.hunterbuddy.behavior.hunter;
+
+import com.hunterbuddy.behavior.core.Key;
+import com.hunterbuddy.behavior.core.Node;
+import com.hunterbuddy.behavior.core.Scope;
+import com.hunterbuddy.behavior.core.Sensors;
+import com.hunterbuddy.behavior.nodes.Condition;
+import com.hunterbuddy.behavior.nodes.Guard;
+import com.hunterbuddy.behavior.nodes.Retry;
+import com.hunterbuddy.behavior.nodes.Selector;
+import com.hunterbuddy.behavior.nodes.Sequence;
+import com.hunterbuddy.behavior.nodes.Succeed;
+import com.hunterbuddy.behavior.nodes.Timeout;
+import com.hunterbuddy.behavior.nodes.WaitUntil;
+import com.hunterbuddy.behavior.nodes.WithLease;
+import com.hunterbuddy.behavior.resource.LeasePolicy;
+import com.hunterbuddy.behavior.resource.Resource;
+import java.util.Set;
+import net.minecraft.util.math.BlockPos;
+
+final class HunterLavaFallTree {
+    private static final int CATCH_TICKS = 400;
+    private static final int PLACE_TICKS = 100;
+    private static final int PLACE_ATTEMPTS = 3;
+    private static final int STAND_TICKS = 60;
+
+    private HunterLavaFallTree() {}
+
+    static Node build(HunterRoute route) {
+        return new Timeout(CATCH_TICKS, new Sequence("catch-fall-toward-lava", new HunterNoteLavaFall(route),
+            new Selector("glide-or-lava-cushion-or-obsidian-block", glideCatch(route), lavaCushion(route), blockCatch(route))));
+    }
+
+    static Node startAirBoxWithoutElytra(HunterRoute route, Key<BlockPos> block) {
+        return new Selector("fly-on-or-start-air-box", new Condition("elytra-available", route.lava::glideAvailable),
+            new HunterRegearDropSite(route).noteAnchor().apply(block), new Succeed());
+    }
+
+    private static Node glideCatch(HunterRoute route) {
+        return new Guard(new Condition("elytra-available", route.lava::glideAvailable), new Sequence("wear-elytra-and-redeploy-glide",
+            wearElytra(route), HunterAirDropTree.redeployGlide(route), new Condition("gliding-restored", Sensors::gliding),
+            new HunterNoteLavaCaught(route, HunterCatchMethod.GLIDE))).stayWhile(new Condition("room-to-glide", route.lava::roomToGlide));
+    }
+
+    private static Node wearElytra(HunterRoute route) {
+        return new Selector("elytra-worn-or-exchange", new Condition("elytra-worn", sensors -> route.world.elytraEquipped()),
+            HunterAirDropTree.equipElytra(route, route.regear.drop));
+    }
+
+    private static Node lavaCushion(HunterRoute route) {
+        return new Guard(new Condition("lava-cushions-the-fall", route.lava::lavaCushionsFall), new Sequence("let-the-lava-cushion-the-fall",
+            new HunterNoteLavaCaught(route, HunterCatchMethod.LAVA_CUSHION), new WaitUntil(new Condition("fall-ended-in-lava", Sensors::inLava), CATCH_TICKS)))
+            .stayWhile(new Condition("not-yet-in-lava", route.lava::outOfLava));
+    }
+
+    private static Node blockCatch(HunterRoute route) {
+        Key<BlockPos> block = new Key<>("hunter-lava-catch-block", BlockPos.class, Scope.OWNER, false);
+        return new Sequence("catch-fall-with-obsidian-block", HunterBoxTree.obsidianReady(route),
+            new WithLease(Set.of(Resource.SLOT, Resource.LOOK, Resource.INTERACT), LeasePolicy.WAIT,
+                new Retry(PLACE_ATTEMPTS, 0, placeUnderFall(route, block))),
+            new HunterNoteLavaCaught(route, HunterCatchMethod.BLOCK), startAirBoxWithoutElytra(route, block));
+    }
+
+    private static Node placeUnderFall(HunterRoute route, Key<BlockPos> block) {
+        return new Sequence("place-obsidian-under-the-fall", new Timeout(PLACE_TICKS, new HunterPlaceUnderFall(route, block)),
+            new WaitUntil(new Condition("standing-out-of-lava", route.lava::standingDry), STAND_TICKS));
+    }
+}

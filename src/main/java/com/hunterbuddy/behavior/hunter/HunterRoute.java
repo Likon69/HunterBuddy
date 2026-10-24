@@ -58,6 +58,7 @@ public final class HunterRoute {
     final HunterBranchLedger ledger = new HunterBranchLedger();
     final HunterBranchChoice choice = new HunterBranchChoice(this);
     final HunterOwnPortals ownPortals = new HunterOwnPortals(this);
+    final HunterLavaHazard lava = new HunterLavaHazard(this);
     private final HunterPassageZones passageZones = new HunterPassageZones();
     HunterFrontier branchFrontier;
     private long offTrailLoggedAt = Long.MIN_VALUE;

@@ -14,14 +14,14 @@ final class HunterRegearDropSite implements HunterDropSite {
     HunterRegearDropSite(HunterRoute route) { this.route = route; }
 
     @Override
-    public boolean overTrail(Sensors sensors) {
+    public boolean dropColumnAllowed(Sensors sensors) {
         BlockPos drop = HunterAwaitAnchor.dropCell(sensors);
         return route.navigation.trailChunks().era(route.runtime.regions().grid(), route.dimension(), drop.getX() >> 4, drop.getZ() >> 4).trail();
     }
 
     @Override
     public boolean cutReady(Sensors sensors) {
-        return sensors.gliding() && overTrail(sensors) && HunterGroundBelow.safeToCut(route.world, sensors);
+        return sensors.gliding() && dropColumnAllowed(sensors) && HunterGroundBelow.safeToCut(route.world, sensors);
     }
 
     @Override

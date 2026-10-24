@@ -7,7 +7,7 @@ import java.util.function.Function;
 import net.minecraft.util.math.BlockPos;
 
 interface HunterDropSite {
-    boolean overTrail(Sensors sensors);
+    boolean dropColumnAllowed(Sensors sensors);
 
     boolean cutReady(Sensors sensors);
 

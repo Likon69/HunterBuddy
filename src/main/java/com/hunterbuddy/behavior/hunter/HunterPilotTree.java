@@ -40,11 +40,14 @@ public final class HunterPilotTree {
             decide(route),
             HunterTreeKit.fallback("PERCEIVE", new HunterPerceive(route), new HunterNoteRouteFailure(route, "PERCEIVE")),
             HunterTreeKit.fallback("FOUND", new HunterNoteFound(route), new HunterNoteRouteFailure(route, "FOUND")),
-            HunterTreeKit.fallback("PERSIST", new HunterPersistPilotState(route), new HunterNoteRouteFailure(route, "PERSIST"))));
+            HunterTreeKit.fallback("PERSIST", new HunterPersistPilotState(route), new HunterNoteRouteFailure(route, "PERSIST")),
+            HunterTreeKit.fallback("LAVA_WATCH", new HunterWatchLava(route), new HunterNoteRouteFailure(route, "LAVA_WATCH"))));
     }
 
     private static Node decide(HunterRoute route) {
         return new ReactiveSelector("hunter-pilot-decision",
+            fallingTowardLava(route),
+            escapeLava(route),
             forgetMissedBox(route),
             refuseWhen("palette-new-chunks-disabled", route::paletteChunksDisabled, route, new Refusal("REFUSE_XAERO",
                 "refuse-xaero-and-stop", "finish-xaero-refusal-report", "REFUSE_XAERO_REPORT", XAERO_MESSAGE)),
@@ -58,6 +61,17 @@ public final class HunterPilotTree {
             regear(route),
             flyTrail(route),
             acquireTrail(route));
+    }
+
+    private static Node fallingTowardLava(HunterRoute route) {
+        return new Guard(new Condition("falling-toward-lava", route.lava::fallingTowardLava), HunterTreeKit.fallback("LAVA_FALL",
+            HunterLavaFallTree.build(route), new HunterNoteRouteFailure(route, "LAVA_FALL")))
+            .stayWhile(new Condition("until-lava-catch-finished", route.lava::outOfLava));
+    }
+
+    private static Node escapeLava(HunterRoute route) {
+        return new Guard(new Condition("in-lava", route.lava::escapeWanted), HunterTreeKit.fallback("LAVA_ESCAPE",
+            HunterLavaEscapeTree.build(route), new HunterNoteLavaEscapeFailed(route)));
     }
 
     private static Node forgetMissedBox(HunterRoute route) {

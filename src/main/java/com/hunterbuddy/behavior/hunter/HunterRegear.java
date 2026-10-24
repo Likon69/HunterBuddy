@@ -43,6 +43,7 @@ public final class HunterRegear {
     private long retryAt;
     int failures;
     int platformFailures;
+    int returnFailures;
     final HunterDropFlight drop = new HunterDropFlight();
     final List<BlockPos> airTargets = new ArrayList<>();
     BlockPos airTarget;
@@ -103,6 +104,13 @@ public final class HunterRegear {
     boolean boxBuilt() { return box.known() && box.built; }
     boolean boxShort() { return box.known() && !box.built && route.world.count(Items.OBSIDIAN) < box.missing(route.world); }
     boolean platformAttemptsLeft() { return platformFailures < PLATFORM_ATTEMPTS; }
+    boolean returnAttemptsLeft() { return returnFailures < route.settings.integer("regear-return-attempts"); }
+
+    boolean landedOnSite() {
+        var player = route.world.client().player;
+        return player.isOnGround() && (box.known() ? box.onFloor(player.getBlockPos(), true) : !awayFromSite());
+    }
+
     BlockPos site() { return service.pos == null ? shulkerPos : service.pos; }
     boolean inCurrentDimension() { return dimension != null && dimension.equals(route.world.identity().dimensionKey()); }
 
@@ -169,6 +177,7 @@ public final class HunterRegear {
         failure = null;
         impossible = null;
         platformFailures = 0;
+        returnFailures = 0;
         drop.clear();
         airTargets.clear();
         airTarget = null;
@@ -373,6 +382,7 @@ public final class HunterRegear {
     private void forgetSite() {
         if (!box.built && box.known()) box.requestForget("regear failed: " + failure);
         platformFailures = 0;
+        returnFailures = 0;
         drop.clear();
         airTargets.clear();
         airTarget = null;
@@ -388,6 +398,7 @@ public final class HunterRegear {
         shulkerPos = null;
         box.clear();
         platformFailures = 0;
+        returnFailures = 0;
         drop.clear();
         airTargets.clear();
         airTarget = null;

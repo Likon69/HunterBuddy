@@ -13,7 +13,7 @@ final class HunterCrossingDropSite implements HunterDropSite {
     HunterCrossingDropSite(HunterCheckContext check) { this.check = check; }
 
     @Override
-    public boolean overTrail(Sensors sensors) {
+    public boolean dropColumnAllowed(Sensors sensors) {
         BlockPos drop = HunterAwaitAnchor.dropCell(sensors);
         return check.route.navigation.trailChunks().era(check.route.runtime.regions().grid(check.originDimension), check.originDimension,
             drop.getX() >> 4, drop.getZ() >> 4).trail();
