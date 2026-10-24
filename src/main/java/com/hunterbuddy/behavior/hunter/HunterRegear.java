@@ -19,7 +19,6 @@ import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterRegear {
-    static final int MAX_FAILURES = 3;
     static final int PLATFORM_ATTEMPTS = 2;
     static final int MAX_FORGOTTEN_BOXES = 3;
     static final int MAX_SHULKER_RETURNS = 3;
@@ -148,7 +147,7 @@ public final class HunterRegear {
     }
 
     String step() {
-        if (failure != null) return "failed " + failures + "/" + MAX_FAILURES + ": " + failure;
+        if (failure != null) return "failed " + failures + ": " + failure;
         if (!started) return route.regearRequested ? "requested" : "idle";
         if (done) return "done";
         if (awayFromSite()) return "RETURN_SITE";
@@ -230,8 +229,7 @@ public final class HunterRegear {
         failure = reason;
         failures++;
         retryAt = ctx.tick() + route.settings.integer("regear-retry-seconds") * 20L;
-        route.runtime.log("REGEAR_FAILED count=" + failures + "/" + MAX_FAILURES + " reason=" + reason);
-        if (failures >= MAX_FAILURES && route.end == null) route.end = new HunterRouteEnd(HunterRouteEnd.Kind.NO_RESOURCES, "regear failed: " + reason);
+        route.runtime.log("REGEAR_FAILED count=" + failures + " reason=" + reason);
         if (!standing()) forgetSite();
         save(ctx, "failed");
     }

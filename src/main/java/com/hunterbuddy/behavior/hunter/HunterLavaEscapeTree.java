@@ -23,12 +23,18 @@ final class HunterLavaEscapeTree {
     private static final int PLACE_ATTEMPTS = 3;
     private static final int WALK_TICKS = 120;
     private static final int FIND_TICKS = 20;
+    private static final int RETRY_MARGIN_TICKS = 20;
 
     private HunterLavaEscapeTree() {}
 
     static Node build(HunterRoute route) {
         return new Timeout(ESCAPE_TICKS, new Sequence("escape-lava", new HunterNoteLavaEscapeStart(route),
             new Selector("exit-by-shorter-shore-or-surface", shoreExit(route), surfaceExit(route)), new HunterNoteLavaEscaped(route)));
+    }
+
+    static Node moveBeforeRetry(HunterRoute route) {
+        int ticks = route.settings.integer("lava-escape-retry-ticks");
+        return new Timeout(ticks + RETRY_MARGIN_TICKS, new WithLease(Set.of(Resource.MOVEMENT), LeasePolicy.WAIT, new HunterSwimAside(route, ticks)));
     }
 
     private static Node shoreExit(HunterRoute route) {

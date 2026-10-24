@@ -4,27 +4,31 @@ import com.hunterbuddy.behavior.core.Action;
 import com.hunterbuddy.behavior.core.FailureCode;
 import com.hunterbuddy.behavior.core.NodeResult;
 import com.hunterbuddy.behavior.core.OperationFailure;
+import com.hunterbuddy.behavior.core.Running;
 import com.hunterbuddy.behavior.core.Success;
 import com.hunterbuddy.behavior.core.TickContext;
-import net.minecraft.util.math.BlockPos;
+import com.hunterbuddy.behavior.resource.MovementIntent;
 
-public final class HunterMarkTakeoffFailed extends Action {
+public final class HunterSwimAside extends Action {
     private final HunterRoute route;
+    private final int ticks;
+    private int swum;
 
-    public HunterMarkTakeoffFailed(HunterRoute route) {
-        super("mark-takeoff-failed");
+    public HunterSwimAside(HunterRoute route, int ticks) {
+        super("swim-up-and-forward-before-retry");
         this.route = route;
+        this.ticks = ticks;
     }
+
+    @Override
+    protected void onActionStart(TickContext ctx) { swum = 0; }
 
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            String reason = java.util.Objects.requireNonNullElse(route.flightFailure, route.failure(ctx));
-            BlockPos feet = route.world.feet();
-            route.runtime.log("TAKEOFF_FAILED reason=" + reason);
-            route.end = new HunterRouteEnd(HunterRouteEnd.Kind.STUCK,
-                "cannot take off at " + feet.getX() + "," + feet.getY() + "," + feet.getZ() + ": " + reason);
-            return Success.INSTANCE;
+            if (!ctx.sensors().inLava() || ++swum > ticks) return Success.INSTANCE;
+            route.outputs.movement(ctx.owner(), new MovementIntent(true, false, false, false, true, false, false));
+            return new Running("swimming up and forward before the next lava escape round");
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
     }

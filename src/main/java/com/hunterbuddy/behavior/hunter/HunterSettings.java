@@ -98,7 +98,7 @@ public final class HunterSettings {
         integer(group, "motif-enderman-carry-min-total", 4, 1, 1000, "M: endermen carrying a natural block required in a motif window for a concentrated carry signal.");
         integer(group, "user-portal-start-radius", 512, 16, 4096, "M: blocks around the pilot start inside which an active portal counts as the user's and is never crossed.");
         decimal(group, "user-portal-arrival-radius", 16, 1, 128, "M: blocks around the spawn position after the last dimension change inside which a portal is the user's arrival portal.");
-        integer(group, "lava-escape-rounds", 3, 1, 10, "M: complete lava escape rounds that may fail before HunterBot ends stuck.");
+        integer(group, "lava-escape-retry-ticks", 20, 1, 200, "M: ticks spent swimming up and forward between two failed lava escape rounds.");
         integer(group, "lava-shore-reach", 2, 1, 4, "M: blocks around the bot searched for a dry standing cell when it is in lava.");
         integer(group, "lava-shore-scan", 256, 32, 4096, "M: cells inspected per tick by the dry standing cell search of a lava escape.");
         integer(group, "regear-ender-chests", 2, 2, 27, "M: ender chests a regear keeps; the service and spare ender chests are consumed only while more than this many are carried, and the core keeps at least 2.");

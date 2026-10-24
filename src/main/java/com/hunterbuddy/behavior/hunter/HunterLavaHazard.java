@@ -7,7 +7,6 @@ import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.util.math.BlockPos;
 
 final class HunterLavaHazard {
-    static final String ESCAPE_FAILED_REASON = "lava escape failed";
     private static final long NONE = -1;
     private final HunterRoute route;
     private int lavaSurfaceY;
@@ -46,7 +45,7 @@ final class HunterLavaHazard {
         return gap.isPresent() && gap.getAsDouble() > route.settings.integer("lava-glide-min-height");
     }
 
-    boolean escapeWanted(Sensors sensors) { return sensors.inLava() && failedRounds < route.settings.integer("lava-escape-rounds"); }
+    boolean escapeWanted(Sensors sensors) { return sensors.inLava() && !sensors.gliding(); }
 
     void noteFall(Sensors sensors) {
         OptionalDouble gap = HunterGroundBelow.lavaGap(route.world, sensors);
@@ -75,10 +74,9 @@ final class HunterLavaHazard {
         route.runtime.log(escapeLine(new BlockPos(sensors.feetX(), sensors.feetY(), sensors.feetZ()).toShortString()));
     }
 
-    boolean noteEscapeFailed() {
+    void noteEscapeFailed() {
         failedRounds++;
         route.runtime.log(escapeLine("none"));
-        return failedRounds >= route.settings.integer("lava-escape-rounds");
     }
 
     void observe(long tick, Sensors sensors) {

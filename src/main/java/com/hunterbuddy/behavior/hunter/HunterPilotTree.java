@@ -66,7 +66,7 @@ public final class HunterPilotTree {
 
     private static Node escapeLava(HunterRoute route) {
         return new Guard(new Condition("in-lava", route.lava::escapeWanted), HunterTreeKit.fallback("LAVA_ESCAPE",
-            HunterLavaEscapeTree.build(route), new HunterNoteLavaEscapeFailed(route)));
+            HunterLavaEscapeTree.build(route), new Sequence("note-failure-then-move", new HunterNoteLavaEscapeFailed(route), HunterLavaEscapeTree.moveBeforeRetry(route))));
     }
 
     private static Node forgetMissedBox(HunterRoute route) {

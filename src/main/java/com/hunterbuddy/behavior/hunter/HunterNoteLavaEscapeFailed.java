@@ -19,9 +19,7 @@ public final class HunterNoteLavaEscapeFailed extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             route.noteFailure(ctx, "LAVA_ESCAPE");
-            if (route.lava.noteEscapeFailed() && route.end == null) {
-                route.end = new HunterRouteEnd(HunterRouteEnd.Kind.STUCK, HunterLavaHazard.ESCAPE_FAILED_REASON);
-            }
+            route.lava.noteEscapeFailed();
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }

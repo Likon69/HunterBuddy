@@ -24,7 +24,7 @@ public final class HunterRecoverItemsTree {
                 attempt(route, "SHULKER", new Selector("recover-standing-shulker",
                     new Condition("no-shulker-standing", sensors -> !route.regear.shulkerStanding()),
                     new Retry(ATTEMPTS, 0, new Deferred("recover-shulker-once", () -> recoverShulker(route)))).propagateFailures()),
-                new HunterEndWithShulker(route),
+                new HunterLeaveStandingShulker(route),
                 attempt(route, "STORE", new Selector("store-recovered-shulker",
                     new Condition("no-shulker-to-store", sensors -> !storable(route)),
                     new Retry(ATTEMPTS, 0, new Sequence("open-service-chest-and-store", HunterRegearTree.openServiceChest(route),

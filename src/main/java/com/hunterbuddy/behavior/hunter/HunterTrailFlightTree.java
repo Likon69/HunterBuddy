@@ -64,14 +64,7 @@ public final class HunterTrailFlightTree {
 
     static Node failureReaction(HunterRoute route, Node lastResort) {
         return new Sequence("flight-failed", new HunterNoteFlightFailure(route),
-            new Selector("flight-failure-reaction", cannotTakeOff(route), inventoryFull(route), resourcesExhausted(route), lastResort));
-    }
-
-    private static Node cannotTakeOff(HunterRoute route) {
-        return new Sequence("flight-cannot-take-off",
-            new Condition("still-on-ground-without-gliding", sensors -> sensors.onGround() && !sensors.gliding()
-                && route.flightPlan != null && route.flightPlan.takeoffFailure != null),
-            new HunterMarkTakeoffFailed(route));
+            new Selector("flight-failure-reaction", inventoryFull(route), resourcesExhausted(route), lastResort));
     }
 
     private static Node inventoryFull(HunterRoute route) {
