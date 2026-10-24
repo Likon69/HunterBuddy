@@ -26,21 +26,6 @@ final class HunterLavaHazard {
                 route.settings.decimal("lava-fall-min-speed"), route.settings.integer("lava-fall-min-gap"));
     }
 
-    boolean glidingTowardLava(Sensors sensors) {
-        return sensors.gliding() && !sensors.inLava() && HunterFallCatch.glidingTowardLava(sensors.velocityY(),
-            HunterGroundBelow.lavaGap(route.world, sensors), route.settings.decimal("lava-glide-min-gap"));
-    }
-
-    boolean glideClearOfLava(Sensors sensors) {
-        return !sensors.gliding() || HunterFallCatch.glideClearOfLava(sensors.velocityY(),
-            HunterGroundBelow.lavaGap(route.world, sensors), route.settings.decimal("lava-glide-min-gap"));
-    }
-
-    void noteGlideCaught(Sensors sensors) {
-        double gap = HunterGroundBelow.lavaGap(route.world, sensors).orElse(Double.NaN);
-        route.runtime.log(String.format(Locale.ROOT, "LAVA_GLIDE_CAUGHT gap=%.1f vy=%.2f", gap, sensors.velocityY()));
-    }
-
     boolean lavaCushionsFall(Sensors sensors) {
         OptionalDouble gap = HunterGroundBelow.lavaGap(route.world, sensors);
         var player = route.world.client().player;

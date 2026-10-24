@@ -40,7 +40,6 @@ public final class HunterPilotTree {
 
     private static Node decide(HunterRoute route) {
         return new ReactiveSelector("hunter-pilot-decision",
-            glidingTowardLava(route),
             fallingTowardLava(route),
             escapeLava(route),
             forgetMissedBox(route),
@@ -57,12 +56,6 @@ public final class HunterPilotTree {
             searchForGroups(route),
             flyTrail(route),
             acquireTrail(route));
-    }
-
-    private static Node glidingTowardLava(HunterRoute route) {
-        return new Guard(new Condition("gliding-toward-lava", route.lava::glidingTowardLava), HunterTreeKit.fallback("LAVA_GLIDE",
-            HunterLavaGlideTree.build(route), new HunterNoteRouteFailure(route, "LAVA_GLIDE")))
-            .stayWhile(new Condition("lava-glide-not-clear", sensors -> !route.lava.glideClearOfLava(sensors)));
     }
 
     private static Node fallingTowardLava(HunterRoute route) {

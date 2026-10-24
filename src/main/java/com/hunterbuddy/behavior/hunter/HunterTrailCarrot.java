@@ -25,6 +25,7 @@ final class HunterTrailCarrot {
     private List<HunterGroundPoint> lastValid = List.of();
     private boolean straight;
     private boolean unchecked;
+    private boolean blockedAhead;
 
     HunterTrailCarrot(Terrain terrain, DoubleSupplier minimum) {
         this.terrain = terrain;
@@ -35,12 +36,18 @@ final class HunterTrailCarrot {
 
     boolean unchecked() { return unchecked; }
 
+    boolean blockedAhead() { return blockedAhead; }
+
     List<HunterGroundPoint> carrot(HunterGroundPoint from, double direction, double distance, HunterGroundPoint goal) {
         Reach reach = new Reach(distance, this::openAlongTrail);
         unchecked = false;
+        blockedAhead = false;
         straight = openStraight(from, direction, distance, reach.open());
         if (straight) return remember(HunterCarrotPath.straight(from, direction, distance));
-        return through(from, new Goal(goal, direction), reach);
+        List<HunterGroundPoint> ahead = reaching(forwardPath(from, new Goal(goal, direction), reach), from, reach);
+        if (!ahead.isEmpty()) return remember(ahead);
+        blockedAhead = true;
+        return lastValid.isEmpty() ? lastOrStraight(from, direction, reach) : lastValid;
     }
 
     List<HunterGroundPoint> toward(HunterGroundPoint from, Goal goal, double distance) {
@@ -49,12 +56,16 @@ final class HunterTrailCarrot {
 
     private List<HunterGroundPoint> through(HunterGroundPoint from, Goal goal, Reach reach) {
         unchecked = false;
+        List<HunterGroundPoint> path = forwardPath(from, goal, reach);
+        List<HunterGroundPoint> carrot = reaching(path, from, reach);
+        if (carrot.isEmpty()) carrot = reaching(withReturn(path, from, goal.heading(), reach), from, reach);
+        return carrot.isEmpty() ? lastOrStraight(from, goal.heading(), reach) : remember(carrot);
+    }
+
+    private List<HunterGroundPoint> forwardPath(HunterGroundPoint from, Goal goal, Reach reach) {
         List<HunterGroundPoint> arrival = arrival(from, goal.point(), reach.open());
         HunterGroundPoint point = arrival.isEmpty() ? from : goal.point();
-        List<HunterGroundPoint> through = joined(arrival.isEmpty() ? List.of(from) : arrival, openRun(point, goal.heading(), reach));
-        List<HunterGroundPoint> carrot = reaching(through, from, reach);
-        if (carrot.isEmpty()) carrot = reaching(withReturn(through, from, goal.heading(), reach), from, reach);
-        return carrot.isEmpty() ? lastOrStraight(from, goal.heading(), reach) : remember(carrot);
+        return joined(arrival.isEmpty() ? List.of(from) : arrival, openRun(point, goal.heading(), reach));
     }
 
     private List<HunterGroundPoint> arrival(HunterGroundPoint from, HunterGroundPoint point, Predicate<HunterGroundPoint> open) {

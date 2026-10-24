@@ -52,6 +52,8 @@ public final class HunterRouteTree {
                 endBranch(route, "modern trail keeps returning toward the highway", HunterEndPlace.TOWARD_HIGHWAY), noteRouteFailure(route, "ROUTE"))),
             guard("modern-only-toward-highway", route::modernOnlyTowardHighway, fallback("ROUTE",
                 endBranch(route, "modern trail only returns toward the highway", HunterEndPlace.TOWARD_HIGHWAY), noteRouteFailure(route, "ROUTE"))),
+            guard("trail-end-seen-ahead", route::trailEndSeenAhead, fallback("ROUTE",
+                endBranch(route, "modern trail end seen ahead", HunterEndPlace.LOST), noteRouteFailure(route, "ROUTE"))),
             guard("modern-lost", route::modernLost, fallback("ROUTE",
                 endBranch(route, "modern trail ends; no known continuation", HunterEndPlace.LOST), noteRouteFailure(route, "ROUTE"))));
     }

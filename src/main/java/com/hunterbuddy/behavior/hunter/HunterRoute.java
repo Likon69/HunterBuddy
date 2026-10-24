@@ -32,6 +32,7 @@ public final class HunterRoute {
     private static final long WAITING_TICKS = 40;
     private static final long TRAIL_PROGRESS_TICKS = 60 * 20L;
     private static final int NEAREST_TRAIL_REACH = 64;
+    private static final long NOT_BLOCKED = -1;
     final HunterRouteRuntime runtime;
     final HunterSettings settings;
     final WorldReader world;
@@ -68,6 +69,7 @@ public final class HunterRoute {
     private HunterCrossing approachCrossing;
     private BlockPos approachPoint;
     long clockTick;
+    private long blockedAheadSince = NOT_BLOCKED;
     final List<HunterNode> skips = new ArrayList<>();
     final List<HunterCrossing> crossings = new ArrayList<>();
     final HunterSkipMemory skipMemory;
@@ -483,6 +485,7 @@ public final class HunterRoute {
     }
 
     void clearBranch() {
+        blockedAheadSince = NOT_BLOCKED;
         stopPoint = null;
         branchFrontier = null;
         segment = null;
@@ -736,6 +739,17 @@ public final class HunterRoute {
     double onwardHeading() { return frontierChosen() ? frontier.heading() : heading; }
 
     boolean crossingApproachActive() { return approachKey != null; }
+
+    void noteTrailBlockedAhead(boolean blocked) {
+        if (!blocked) blockedAheadSince = NOT_BLOCKED;
+        else if (blockedAheadSince == NOT_BLOCKED) blockedAheadSince = clockTick;
+    }
+
+    boolean trailEndSeenAhead() {
+        HunterVisibleTrail view = modernTrail == null ? null : modernTrail.view();
+        return following() && view != null && !view.lost() && view.cap() != null && blockedAheadSince != NOT_BLOCKED
+            && clockTick - blockedAheadSince >= settings.integer("trail-end-confirm-ticks");
+    }
 
     boolean crossingDueNow() {
         return following() && !crossingRefused && skip == null && approachKey == null && openCrossing() == null

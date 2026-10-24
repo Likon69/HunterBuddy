@@ -20,14 +20,6 @@ final class HunterFallCatch {
         return velocityY < -minSpeed && lavaGap.isPresent() && lavaGap.getAsDouble() > minGap;
     }
 
-    static boolean glidingTowardLava(double velocityY, OptionalDouble lavaGap, double minGap) {
-        return velocityY < 0 && lavaGap.isPresent() && lavaGap.getAsDouble() < minGap;
-    }
-
-    static boolean glideClearOfLava(double velocityY, OptionalDouble lavaGap, double minGap) {
-        return velocityY >= 0 && (lavaGap.isEmpty() || lavaGap.getAsDouble() >= minGap);
-    }
-
     static BlockPos catchCell(HunterDropPhysics.Motion motion) {
         double speed = Math.abs(motion.vy());
         int depth = speed < NEAR_SPEED ? NEAR_DEPTH : FAR_DEPTH;
