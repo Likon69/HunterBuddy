@@ -38,16 +38,16 @@ final class HunterCrossingTargets {
                                 double heading, int y, HunterTrailChunks trail) {
         BlockPos best = null;
         boolean bestForward = false;
-        double bestDistance = Double.POSITIVE_INFINITY;
+        int bestDistance = Integer.MAX_VALUE;
         for (int dx = -SHIFT_RADIUS; dx <= SHIFT_RADIUS; dx++) for (int dz = -SHIFT_RADIUS; dz <= SHIFT_RADIUS; dz++) {
-            double distance = Math.hypot(dx, dz);
-            if (distance > SHIFT_RADIUS) continue;
+            int distance = dx * dx + dz * dz;
+            if (distance > SHIFT_RADIUS * SHIFT_RADIUS) continue;
             int x = (source.getX() >> 4) + dx;
             int z = (source.getZ() >> 4) + dz;
             if (!trail.era(grid, dimension, x, z).trail()
                 || tried.stream().anyMatch(pos -> Math.hypot(x - (pos.getX() >> 4), z - (pos.getZ() >> 4)) < SHIFT_SEPARATION)) continue;
             boolean forward = dx * Math.cos(heading) + dz * Math.sin(heading) > 0;
-            if (best == null || forward && !bestForward || forward == bestForward && distance < bestDistance) {
+            if (distance < bestDistance || distance == bestDistance && forward && !bestForward) {
                 best = new BlockPos(x * 16 + 8, y, z * 16 + 8);
                 bestForward = forward;
                 bestDistance = distance;

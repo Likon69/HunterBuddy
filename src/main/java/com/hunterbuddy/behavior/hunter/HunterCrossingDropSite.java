@@ -4,6 +4,7 @@ import com.hunterbuddy.behavior.core.Key;
 import com.hunterbuddy.behavior.core.Node;
 import com.hunterbuddy.behavior.core.Sensors;
 import com.hunterbuddy.behavior.nodes.Sequence;
+import com.hunterbuddy.behavior.nodes.Succeed;
 import java.util.function.Function;
 import net.minecraft.util.math.BlockPos;
 
@@ -14,7 +15,7 @@ final class HunterCrossingDropSite implements HunterDropSite {
 
     @Override
     public boolean dropColumnAllowed(Sensors sensors) {
-        BlockPos drop = HunterAwaitAnchor.dropCell(sensors);
+        BlockPos drop = HunterDropPhysics.catchCell(sensors);
         HunterGrid grid = check.route.runtime.regions().grid(check.originDimension);
         if (check.reused.present()) return check.route.trailAllowed(grid, drop.getX() >> 4, drop.getZ() >> 4);
         return check.route.navigation.trailChunks().era(grid, check.originDimension, drop.getX() >> 4, drop.getZ() >> 4).trail();
@@ -23,19 +24,14 @@ final class HunterCrossingDropSite implements HunterDropSite {
     @Override
     public boolean cutReady(Sensors sensors) {
         if (!check.aim.chosen() || !sensors.gliding() || !HunterGroundBelow.safeToCut(check.route.world, sensors, check.route.settings.integer("lava-anchor-margin"))) return false;
-        if (!check.reused.present()) return withinCutDistance(sensors);
-        return check.reused.shape() != null && HunterPortalGeometry.acceptedAnchor(
-            HunterDropPhysics.predict(check.route.world, sensors).cell(), check.reused.stand(), check.reused.normal());
+        return (!check.reused.present() || check.reused.shape() != null) && withinCutDistance(sensors);
     }
 
     @Override
-    public boolean existingSupport() {
-        return check.reused.present() && check.drop.prediction != null
-            && HunterAnchorSupport.solidStand(check.route.world, check.drop.prediction.cell().up());
-    }
+    public boolean existingSupport() { return false; }
 
     @Override
-    public Node standOnExistingSupport() { return new HunterAwaitPortalStand(check); }
+    public Node standOnExistingSupport() { return new Succeed(); }
 
     @Override
     public Function<Key<BlockPos>, Node> noteAnchor() {

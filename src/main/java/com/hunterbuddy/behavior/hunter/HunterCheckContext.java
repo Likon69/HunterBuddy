@@ -3,6 +3,7 @@ package com.hunterbuddy.behavior.hunter;
 import com.hunterbuddy.behavior.core.ExitReason;
 import com.hunterbuddy.behavior.core.Key;
 import com.hunterbuddy.behavior.core.Scope;
+import com.hunterbuddy.behavior.core.Sensors;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -138,11 +139,17 @@ public final class HunterCheckContext {
     public boolean atCheckArea() { return atArea; }
     boolean reusedPlatformStanding() { return platform.standing() && reused.present(); }
     boolean freePlatformStanding() { return platform.standing() && !reused.present(); }
+    boolean insideReusedPortal() {
+        HunterPortalShape shape = reused.shape();
+        return shape != null && shape.contains(route.world.feet()) && HunterPortalShape.portal(route.world, route.world.feet());
+    }
     boolean seenPortalReadable() { return reused.unread() && route.world.loaded(HunterPortalGeometry.portalPoint(reused.portal())); }
     boolean readyToAnchor() { return atArea && !platform.standing(); }
     boolean targetUnchosen() { return !aim.chosen(); }
     boolean airApproachFinished() { return failed() || sourcePortalLit() || frameSiteReached(); }
-    boolean anchorOnPortalNormal() { return HunterPortalGeometry.acceptedAnchor(platform.cell(), reused.stand(), reused.normal()); }
+    boolean groundedAtNewSite(Sensors sensors) {
+        return readyToAnchor() && !reused.present() && sensors.onGround() && HunterGroundBelow.dryFloorUnderfoot(route.world);
+    }
     boolean returnPortalUnsearched() { return !returnPortalSearched; }
     boolean noFrameBlockPlaced() { return site == null || site.frame().stream().noneMatch(placed::contains); }
     boolean crossingAttemptsLeft() { return aim.attemptsLeft(); }

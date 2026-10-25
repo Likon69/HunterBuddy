@@ -38,7 +38,7 @@ public final class HunterReadSeenPortal extends Action {
     private void readPortal(HunterPortalShape shape, Sensors sensors) {
         BlockPos stand = HunterPortalGeometry.stand(shape, sensors.x(), sensors.z());
         check.reused.read(shape, stand, HunterPortalGeometry.normal(shape, sensors.x(), sensors.z()));
-        var prediction = HunterDropPhysics.predict(check.route.world, sensors);
+        var prediction = HunterDropPhysics.predict(sensors);
         check.aim.aimAtAgain(new BlockPos(stand.getX(), (int) Math.ceil(stand.getY() - 1 + prediction.fall()), stand.getZ()));
     }
 }

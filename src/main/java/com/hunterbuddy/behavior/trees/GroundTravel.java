@@ -27,23 +27,41 @@ public final class GroundTravel {
     private GroundTravel() {}
     public static Node build(BlockPos pos, int radius, BaritoneBridge bridge, Outputs outputs) {
         if (pos == null) return new Fail(FailureCode.UNREACHABLE, "site has no loaded dry access inside the zone");
-        return goal(radius == 0 ? new GoalBlock(pos) : new GoalNear(pos, radius), pos, bridge, outputs, true);
+        return goal(new Target(radius == 0 ? new GoalBlock(pos) : new GoalNear(pos, radius), pos), Edit.BREAK, bridge, outputs);
     }
 
     public static Node horizontal(BlockPos pos, BaritoneBridge bridge, Outputs outputs) {
-        return goal(new GoalXZ(pos.getX(), pos.getZ()), pos, bridge, outputs, true);
+        return goal(new Target(new GoalXZ(pos.getX(), pos.getZ()), pos), Edit.BREAK, bridge, outputs);
     }
 
     public static Node withoutBreaking(BlockPos pos, BaritoneBridge bridge, Outputs outputs) {
-        return goal(new GoalBlock(pos), pos, bridge, outputs, false);
+        return goal(new Target(new GoalBlock(pos), pos), Edit.NONE, bridge, outputs);
     }
 
-    private static Node goal(Goal goal, BlockPos destination, BaritoneBridge bridge, Outputs outputs, boolean allowBreak) {
+    public static Node placingWithoutBreaking(BlockPos pos, BaritoneBridge bridge, Outputs outputs) {
+        return goal(new Target(new GoalBlock(pos), pos), Edit.PLACE, bridge, outputs);
+    }
+
+    private static Node goal(Target target, Edit edit, BaritoneBridge bridge, Outputs outputs) {
         Key<Goal> key = new Key<>("logistics-ground-goal", Goal.class, Scope.OWNER, false);
-        return new TaskScope(new Timeout(2_400, new Sequence("ground-logistics", new SetValue<>(key, ctx -> goal),
+        return new TaskScope(new Timeout(2_400, new Sequence("ground-logistics", new SetValue<>(key, ctx -> target.goal()),
             new WithLease(Set.of(Resource.BARITONE, Resource.MINING), LeasePolicy.WAIT, new BaritoneGoTo(key, () -> {
                 var rule = outputs.mining().breakRule();
-                return allowBreak && rule != null && rule.test(MinecraftClient.getInstance().player.getBlockPos()) && rule.test(destination);
-            }, false, bridge, outputs).limit(2_400)))));
+                return edit.breaks && rule != null && rule.test(MinecraftClient.getInstance().player.getBlockPos()) && rule.test(target.destination());
+            }, edit.places, bridge, outputs).limit(2_400)))));
+    }
+
+    private record Target(Goal goal, BlockPos destination) {}
+
+    private enum Edit {
+        BREAK(true, false), NONE(false, false), PLACE(false, true);
+
+        private final boolean breaks;
+        private final boolean places;
+
+        Edit(boolean breaks, boolean places) {
+            this.breaks = breaks;
+            this.places = places;
+        }
     }
 }

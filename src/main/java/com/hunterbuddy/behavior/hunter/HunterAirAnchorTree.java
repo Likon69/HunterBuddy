@@ -50,7 +50,7 @@ final class HunterAirAnchorTree {
 
     private static Node placeAnchor(HunterRoute route, HunterDropSite site) {
         Key<BlockPos> anchor = new Key<>("hunter-box-anchor", BlockPos.class, Scope.OWNER, false);
-        return new Sequence("air-anchor-at-drift-threshold",
+        return new Sequence("air-anchor-in-burst",
             awaitWithPlacementReady(route),
             HunterBoxTree.obsidianReady(route),
             new Retry(PLACE_ATTEMPTS, 0, placeOnce(route, site, anchor)));

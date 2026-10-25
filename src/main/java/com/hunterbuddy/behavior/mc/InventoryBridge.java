@@ -553,10 +553,14 @@ public final class InventoryBridge {
         return handler.slots.stream().filter(slot -> slot.inventory != world.client().player.getInventory()).map(slot -> slot.getStack().copy()).toList();
     }
 
+    public boolean playerClaimable() {
+        return world.available() && quarantine == null && world.client().currentScreen == null
+            && world.client().player.currentScreenHandler == world.client().player.playerScreenHandler;
+    }
+
     public boolean claimPlayer(Lease lease) {
         require(lease, Resource.INVENTORY);
-        if (!world.available() || quarantine != null || world.client().currentScreen != null
-            || world.client().player.currentScreenHandler != world.client().player.playerScreenHandler) return false;
+        if (!playerClaimable()) return false;
         handler = world.client().player.playerScreenHandler;
         screen = null;
         identity = world.identity();

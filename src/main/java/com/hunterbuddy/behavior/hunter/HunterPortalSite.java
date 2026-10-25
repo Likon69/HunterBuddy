@@ -4,20 +4,23 @@ import com.hunterbuddy.behavior.mc.WorldReader;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.block.Blocks;
+import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 
 public record HunterPortalSite(BlockPos origin, Direction along, Direction front, List<BlockPos> frame, BlockPos stand, boolean corners) {
+    private static final int INTERIOR_WIDTH = 2;
+    private static final int INTERIOR_HEIGHT = 3;
+
     public static HunterPortalSite aerial(WorldReader world, BlockPos feet, Direction direction) {
         BlockPos origin = feet.offset(direction, 2);
         if (HunterDimension.hasCeiling(world) && (origin.getY() < 2 || origin.getY() + 4 >= 127)) return null;
         if (!dry(world, origin)) return null;
         Direction along = direction.rotateYClockwise();
         List<BlockPos> frame = frame(origin, along, false);
-        for (BlockPos pos : frame) if (!air(world, pos)) return null;
-        for (int x = 0; x < 2; x++) for (int y = 1; y <= 3; y++) if (!air(world, origin.offset(along, x).up(y))) return null;
+        if (!frame.stream().allMatch(pos -> frameCell(world, pos)) || !interiorClear(world, origin, along)) return null;
         BlockPos approach = feet.offset(direction);
-        if (!air(world, approach.down()) || !air(world, approach) || !air(world, approach.up()) || !air(world, approach.up(2))) return null;
+        if (!air(world, approach) || !air(world, approach.up()) || !air(world, approach.up(2))) return null;
         Direction front = direction.getOpposite();
         return new HunterPortalSite(origin.toImmutable(), along, front, frame, origin.offset(front, 2), false);
     }
@@ -43,6 +46,19 @@ public record HunterPortalSite(BlockPos origin, Direction along, Direction front
             if (!world.inBounds(pos) || !world.loaded(pos) || world.state(pos).isOf(Blocks.LAVA)) return false;
         }
         return true;
+    }
+
+    private static boolean frameCell(WorldReader world, BlockPos pos) {
+        return world.inBounds(pos) && world.loaded(pos) && (world.state(pos).isReplaceable() || world.state(pos).isOf(Blocks.OBSIDIAN));
+    }
+
+    private static boolean interiorClear(WorldReader world, BlockPos origin, Direction along) {
+        for (int x = 0; x < INTERIOR_WIDTH; x++) for (int y = 1; y <= INTERIOR_HEIGHT; y++) if (!interiorCell(world, origin.offset(along, x).up(y))) return false;
+        return true;
+    }
+
+    private static boolean interiorCell(WorldReader world, BlockPos pos) {
+        return world.inBounds(pos) && world.loaded(pos) && (world.state(pos).isAir() || world.state(pos).isIn(BlockTags.FIRE));
     }
 
     static boolean air(WorldReader world, BlockPos pos) { return world.inBounds(pos) && world.loaded(pos) && world.state(pos).isAir(); }

@@ -15,7 +15,7 @@ final class HunterRegearDropSite implements HunterDropSite {
 
     @Override
     public boolean dropColumnAllowed(Sensors sensors) {
-        BlockPos drop = HunterAwaitAnchor.dropCell(sensors);
+        BlockPos drop = HunterDropPhysics.catchCell(sensors);
         return route.navigation.trailChunks().era(route.runtime.regions().grid(), route.dimension(), drop.getX() >> 4, drop.getZ() >> 4).trail();
     }
 

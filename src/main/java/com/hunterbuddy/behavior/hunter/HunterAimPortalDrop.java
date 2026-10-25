@@ -17,7 +17,7 @@ public final class HunterAimPortalDrop extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             if (check.reused.shape() != null) {
-                var prediction = HunterDropPhysics.predict(check.route.world, ctx.sensors());
+                var prediction = HunterDropPhysics.predict(ctx.sensors());
                 BlockPos stand = check.reused.stand();
                 check.aim.adjustAltitude(new BlockPos(stand.getX(), (int) Math.ceil(stand.getY() - 1 + prediction.fall()), stand.getZ()));
             }

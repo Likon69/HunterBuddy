@@ -28,7 +28,6 @@ public final class HunterPlaceUnderFall extends Action {
     private final HunterRoute route;
     private final Key<BlockPos> block;
     private long sentAt;
-    private BlockPos sentCell;
 
     public HunterPlaceUnderFall(HunterRoute route, Key<BlockPos> block) {
         super("place-obsidian-in-the-fall");
@@ -39,7 +38,6 @@ public final class HunterPlaceUnderFall extends Action {
     @Override
     protected void onActionStart(TickContext ctx) {
         sentAt = ctx.tick() - CADENCE;
-        sentCell = null;
     }
 
     @Override
@@ -47,9 +45,8 @@ public final class HunterPlaceUnderFall extends Action {
         try {
             Sensors sensors = ctx.sensors();
             if (route.lava.standingDry(sensors)) return standOnGround(ctx, sensors);
-            if (sentCell != null && !route.world.state(sentCell).isReplaceable()) return Success.INSTANCE;
             holdReady(route, ctx);
-            if (ctx.tick() - sentAt < CADENCE) return new Running("obsidian sent, waiting for the block");
+            if (ctx.tick() - sentAt < CADENCE) return new Running("obsidian sent, waiting to stand on a block");
             return send(ctx);
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
@@ -69,14 +66,13 @@ public final class HunterPlaceUnderFall extends Action {
             if (!sent) route.lava.noteCellChosen(ctx.tick());
             aimAt(ctx, player, hit, slot);
             PlacementUtils.placeHit(hit, Hand.MAIN_HAND, true);
-            if (!sent) { ctx.bb().set(ctx.owner(), block, cell); sentCell = cell; }
             sent = true;
             budget--;
         }
         if (!sent) return new Running("no catch cell within reach");
         sentAt = ctx.tick();
         route.lava.noteSent(ctx.tick());
-        return new Running("obsidian sent, waiting for the block");
+        return new Running("obsidian sent, waiting to stand on a block");
     }
 
     private void aimAt(TickContext ctx, ClientPlayerEntity player, BlockHitResult hit, int slot) {

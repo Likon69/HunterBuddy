@@ -11,7 +11,7 @@ import net.minecraft.util.math.Vec3d;
 
 public final class AirCatch {
     public static final double REACH = 4.5;
-    private static final double PREDICTION = 3.0;
+    public static final int PREDICTION_TICKS = 3;
     private static final double FALL_DEPTH_FACTOR = 1.5;
     private static final int MAX_DEPTH = 4;
     private static final double FAST_FALL = 0.45;
@@ -21,13 +21,17 @@ public final class AirCatch {
 
     private AirCatch() {}
 
-    public static List<BlockPos> cells(Vec3d position, Vec3d velocity, Vec3d eye, Predicate<BlockPos> replaceable) {
+    public static BlockPos base(Vec3d position, Vec3d velocity) {
         Vec3d predicted = position;
         if (Math.abs(velocity.y) > MIN_VERTICAL || velocity.horizontalLengthSquared() > MIN_HORIZONTAL_SQUARED) {
-            predicted = position.add(velocity.multiply(PREDICTION));
+            predicted = position.add(velocity.multiply(PREDICTION_TICKS));
         }
-        BlockPos base = BlockPos.ofFloored(predicted.getX(), MathHelper.floor(predicted.y) - 1, predicted.getZ());
-        int depth = Math.min(MAX_DEPTH, Math.max(1, (int) Math.ceil(Math.abs(velocity.y) * PREDICTION * FALL_DEPTH_FACTOR) + 1));
+        return BlockPos.ofFloored(predicted.getX(), MathHelper.floor(predicted.y) - 1, predicted.getZ());
+    }
+
+    public static List<BlockPos> cells(Vec3d position, Vec3d velocity, Vec3d eye, Predicate<BlockPos> replaceable) {
+        BlockPos base = base(position, velocity);
+        int depth = Math.min(MAX_DEPTH, Math.max(1, (int) Math.ceil(Math.abs(velocity.y) * PREDICTION_TICKS * FALL_DEPTH_FACTOR) + 1));
         List<BlockPos> cells = new ArrayList<>();
         for (int d = 0; d < depth; d++) {
             BlockPos cell = base.down(d);

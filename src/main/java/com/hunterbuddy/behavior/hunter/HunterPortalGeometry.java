@@ -4,18 +4,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 
 final class HunterPortalGeometry {
-    private static final int MAX_FORWARD = 2;
-    private static final int MAX_SIDEWAYS = 1;
-
     private HunterPortalGeometry() {}
-
-    static boolean acceptedAnchor(BlockPos anchor, BlockPos stand, Direction normal) {
-        if (anchor == null || stand == null || normal == null || anchor.getY() != stand.getY() - 1) return false;
-        int dx = anchor.getX() - stand.getX();
-        int dz = anchor.getZ() - stand.getZ();
-        int forward = dx * normal.getOffsetX() + dz * normal.getOffsetZ();
-        return forward >= 0 && forward <= MAX_FORWARD && Math.abs(dx * normal.getOffsetZ() - dz * normal.getOffsetX()) <= MAX_SIDEWAYS;
-    }
 
     static BlockPos stand(HunterPortalShape portal, double x, double z) {
         Direction normal = normal(portal, x, z);

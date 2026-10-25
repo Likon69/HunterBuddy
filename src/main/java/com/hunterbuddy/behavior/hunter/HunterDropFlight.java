@@ -10,9 +10,9 @@ final class HunterDropFlight {
     String dimension;
     BlockPos anchor;
 
-    void begin(HunterRoute route, Sensors sensors) {
+    void begin(Sensors sensors) {
         cut = HunterDropPhysics.Motion.of(sensors);
-        prediction = HunterDropPhysics.predict(route.world, sensors);
+        prediction = HunterDropPhysics.predict(sensors);
         dimension = sensors.dimensionKey();
     }
 

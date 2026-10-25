@@ -1,19 +1,16 @@
 package com.hunterbuddy.behavior.hunter;
 
-import com.hunterbuddy.behavior.core.FailureCode;
 import com.hunterbuddy.behavior.core.Key;
 import com.hunterbuddy.behavior.core.Node;
 import com.hunterbuddy.behavior.core.Scope;
 import com.hunterbuddy.behavior.mc.InventoryLayout;
 import com.hunterbuddy.behavior.nodes.Condition;
-import com.hunterbuddy.behavior.nodes.Fail;
 import com.hunterbuddy.behavior.nodes.Deferred;
 import com.hunterbuddy.behavior.nodes.PlaceBlock;
 import com.hunterbuddy.behavior.nodes.Retry;
 import com.hunterbuddy.behavior.nodes.Selector;
 import com.hunterbuddy.behavior.nodes.Sequence;
 import com.hunterbuddy.behavior.nodes.SetValue;
-import com.hunterbuddy.behavior.nodes.Succeed;
 import com.hunterbuddy.behavior.nodes.Timeout;
 import com.hunterbuddy.behavior.nodes.WithLease;
 import com.hunterbuddy.behavior.resource.LeasePolicy;
@@ -25,14 +22,12 @@ import java.util.Set;
 import net.minecraft.block.Blocks;
 import net.minecraft.item.Items;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
 
 public final class HunterPortalCheckTree {
     private static final int OBSIDIAN_SLOT = 6;
     private static final int TOOL_SLOT = 7;
     private static final int PLACE_TICKS = 100;
     private static final int STEP_TICKS = 200;
-    private static final int WALK_CLEAR_HEIGHT = 3;
     private static final int FRAME_PASSES = 3;
     private static final int IGNITE_PASSES = 3;
 
@@ -47,7 +42,7 @@ public final class HunterPortalCheckTree {
         Key<BlockPos> key = new Key<>("hunter-frame-block", BlockPos.class, Scope.OWNER, false);
         var actions = new ArrayList<Node>();
         actions.add(EquipmentTree.prepareHeld(new InventoryLayout(route.world), stack -> stack.isOf(Items.OBSIDIAN), OBSIDIAN_SLOT, route.outputs, route.journal));
-        actions.add(support(check, check.site.stand().offset(check.site.front().getOpposite()).down()));
+        actions.add(supportUnlessSolid(check, check.site.stand().offset(check.site.front().getOpposite()).down()));
         for (BlockPos pos : check.site.frame()) {
             actions.addAll(placeFrameBlock(check, key, pos));
         }
@@ -67,54 +62,18 @@ public final class HunterPortalCheckTree {
             new HunterNotePlacedBlock(check, pos));
     }
 
-    static Node connect(HunterCheckContext check) {
-        if (!check.anchorOnPortalNormal()) return new Fail(FailureCode.REFUSED, "portal anchor is outside the connection zone");
-        List<BlockPos> path = connection(check.platform.cell(), check.reused.stand(), check.reused.normal());
-        if (path.isEmpty()) return new Succeed();
-        var actions = new ArrayList<Node>();
-        for (BlockPos pos : path) actions.add(supportOrPlace(check, pos));
-        for (BlockPos pos : path) actions.add(stepOnto(check, pos));
-        return new Sequence("short-connection-to-opening", actions.toArray(Node[]::new));
-    }
-
-    private static Node supportOrPlace(HunterCheckContext check, BlockPos pos) {
-        return new Selector("existing-support-or-short-connection",
-            new Condition("dry-solid-connection-support", sensors -> HunterAnchorSupport.solidStand(check.route.world, pos.up())),
-            new Sequence("place-short-connection",
-                new Condition("connection-walk-clear", sensors -> walkClear(check, pos)),
-                HunterBoxTree.obsidianReady(check.route), support(check, pos)));
-    }
-
-    private static boolean walkClear(HunterCheckContext check, BlockPos pos) {
-        var world = check.route.world;
-        return HunterPortalSite.air(world, pos.up()) && HunterPortalSite.air(world, pos.up(2)) && HunterPortalSite.air(world, pos.up(WALK_CLEAR_HEIGHT))
-            && HunterPortalSite.dry(world, pos.up());
-    }
-
-    private static Node stepOnto(HunterCheckContext check, BlockPos pos) {
-        return new Timeout(STEP_TICKS, new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK), LeasePolicy.WAIT,
-            new HunterStepOnto(check, () -> pos.up())));
-    }
-
-    static List<BlockPos> connection(BlockPos anchor, BlockPos stand, Direction normal) {
-        if (!HunterPortalGeometry.acceptedAnchor(anchor, stand, normal)) throw new IllegalArgumentException("portal anchor is outside the connection zone");
-        var path = new ArrayList<BlockPos>();
-        BlockPos cell = anchor;
-        int forward = (anchor.getX() - stand.getX()) * normal.getOffsetX() + (anchor.getZ() - stand.getZ()) * normal.getOffsetZ();
-        for (int i = 0; i < forward; i++) {
-            cell = cell.offset(normal.getOpposite());
-            path.add(cell);
-        }
-        if (!cell.equals(stand.down())) path.add(stand.down());
-        return List.copyOf(path);
-    }
-
     private static Node support(HunterCheckContext check, BlockPos pos) {
         Key<BlockPos> key = new Key<>("hunter-portal-support", BlockPos.class, Scope.OWNER, false);
         return new Sequence("place-aerial-support", new SetValue<>(key, ctx -> pos),
             new Timeout(PLACE_TICKS, new WithLease(Set.of(Resource.SLOT, Resource.LOOK, Resource.INTERACT), LeasePolicy.WAIT,
                 PlaceBlock.boxAgainstAir(key, stack -> stack.isOf(Items.OBSIDIAN), check.route.world, check.route.outputs))),
             new HunterNotePlacedBlock(check, pos));
+    }
+
+    private static Node supportUnlessSolid(HunterCheckContext check, BlockPos pos) {
+        return new Selector("solid-ground-or-placed-support",
+            new Condition("approach-support-is-solid", sensors -> HunterAnchorSupport.solidSupport(check.route.world, pos.up())),
+            support(check, pos));
     }
 
     static Node ignite(HunterCheckContext check) {

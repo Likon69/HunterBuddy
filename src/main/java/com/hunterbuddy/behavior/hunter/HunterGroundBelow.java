@@ -8,6 +8,9 @@ import net.minecraft.registry.tag.FluidTags;
 import net.minecraft.util.math.BlockPos;
 
 final class HunterGroundBelow {
+    private static final int LAVA_SCAN_FROM = -4;
+    private static final int LAVA_SCAN_TO = -1;
+
     private HunterGroundBelow() {}
 
     record Floor(BlockPos cell, boolean lava, boolean solid) {}
@@ -23,18 +26,24 @@ final class HunterGroundBelow {
         return null;
     }
 
+    static boolean dryFloorUnderfoot(WorldReader world) {
+        BlockPos feet = world.feet();
+        Floor floor = scan(world, feet);
+        return floor != null && floor.solid() && floor.cell().equals(feet.down()) && !HunterRegearBox.lavaNear(world, feet, LAVA_SCAN_FROM, LAVA_SCAN_TO);
+    }
+
     static boolean safeToCut(WorldReader world, Sensors sensors, int lavaMargin) {
         Floor floor = scan(world, HunterDropPhysics.Motion.of(sensors).feet());
-        return clearOfLava(world, sensors, floor, lavaMargin) && (floor.lava() || floor.solid());
+        return clearOfLava(sensors, floor, lavaMargin) && (floor.lava() || floor.solid());
     }
 
     static boolean safeDuringFall(WorldReader world, Sensors sensors, int lavaMargin) {
-        return clearOfLava(world, sensors, scan(world, HunterDropPhysics.Motion.of(sensors).feet()), lavaMargin);
+        return clearOfLava(sensors, scan(world, HunterDropPhysics.Motion.of(sensors).feet()), lavaMargin);
     }
 
-    private static boolean clearOfLava(WorldReader world, Sensors sensors, Floor floor, int lavaMargin) {
+    private static boolean clearOfLava(Sensors sensors, Floor floor, int lavaMargin) {
         if (sensors.inLava() || floor == null) return false;
-        return !floor.lava() || HunterDropPhysics.predict(world, sensors).cell().getY() >= floor.cell().getY() + 1 + lavaMargin;
+        return !floor.lava() || HunterDropPhysics.predict(sensors).cell().getY() >= floor.cell().getY() + 1 + lavaMargin;
     }
 
     static OptionalDouble lavaGap(WorldReader world, Sensors sensors) {

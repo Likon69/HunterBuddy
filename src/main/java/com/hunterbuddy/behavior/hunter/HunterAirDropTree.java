@@ -56,8 +56,16 @@ final class HunterAirDropTree {
         Predicate<Sensors> nothingToRecover = sensors -> !needsRecovery(drop, sensors, anchor.get(), stand.get());
         return new Timeout(RECOVERY_TICKS, new Selector("air-drop-recovery-first",
             new Condition("no-unsafe-drop-to-recover", nothingToRecover),
-            new Sequence("elytra-then-redeploy-before-any-fallback", equipElytra(route, drop), redeployGlide(route),
-                new Selector("gliding-or-take-off-immediately", new Condition("gliding-restored", Sensors::gliding), takeoff(route)))));
+            new Sequence("elytra-then-redeploy-before-any-fallback", equipElytra(route, drop), redeployGlide(route), glidingOrTakeoff(route))));
+    }
+
+    static Node restoreElytraFlight(HunterRoute route, HunterDropFlight drop) {
+        return new Selector("elytra-worn-or-restored-for-flight", new Condition("elytra-worn", sensors -> route.world.elytraEquipped()),
+            new Timeout(RECOVERY_TICKS, new Sequence("equip-elytra-then-take-off", equipElytra(route, drop), redeployGlide(route), glidingOrTakeoff(route))));
+    }
+
+    private static Node glidingOrTakeoff(HunterRoute route) {
+        return new Selector("gliding-or-take-off-immediately", new Condition("gliding-restored", Sensors::gliding), takeoff(route));
     }
 
     static Node redeployGlide(HunterRoute route) {

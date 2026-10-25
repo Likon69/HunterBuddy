@@ -61,7 +61,7 @@ public final class HunterSwapAirEquipment extends Action {
             route.outputs.slot(ctx.owner(), new SlotIntent(slot, true));
             if (ctx.sensors().selectedSlot() != slot || ctx.sensors().serverSlot() != slot || !route.outputs.slotSettled(slot)
                 || ctx.sensors().usingItem()) return new Running("settling wearable before the air exchange");
-            if (!glider) drop.begin(route, ctx.sensors());
+            if (!glider) drop.begin(ctx.sensors());
             expected = player.getInventory().getStack(slot).copy();
             route.outputs.inventory().observePlayer();
             version = route.outputs.inventory().playerVersion();

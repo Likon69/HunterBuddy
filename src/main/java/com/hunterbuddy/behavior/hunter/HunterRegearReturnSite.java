@@ -22,13 +22,13 @@ final class HunterRegearReturnSite implements HunterDropSite {
     public boolean cutReady(Sensors sensors) {
         if (!sensors.gliding() || !HunterGroundBelow.safeToCut(route.world, sensors, route.settings.integer("lava-anchor-margin"))) return false;
         if (!route.regear.box.known()) return withinCutDistance(sensors);
-        return fallsOntoFloor(HunterDropPhysics.predict(route.world, sensors));
+        return fallsOntoFloor(HunterDropPhysics.Motion.of(sensors));
     }
 
     @Override
     public boolean existingSupport() {
-        HunterDropPhysics.Prediction prediction = route.regear.drop.prediction;
-        return route.regear.box.known() && prediction != null && fallsOntoFloor(prediction);
+        HunterDropPhysics.Motion cut = route.regear.drop.cut;
+        return route.regear.box.known() && cut != null && fallsOntoFloor(cut);
     }
 
     @Override
@@ -37,21 +37,16 @@ final class HunterRegearReturnSite implements HunterDropSite {
     @Override
     public Function<Key<BlockPos>, Node> noteAnchor() { return anchorNotes.noteAnchor(); }
 
-    private boolean fallsOntoFloor(HunterDropPhysics.Prediction prediction) {
-        BlockPos cell = prediction.cell();
-        BlockPos floor = route.regear.box.floor().stream()
-            .filter(candidate -> candidate.getX() == cell.getX() && candidate.getZ() == cell.getZ()).findFirst().orElse(null);
-        if (floor == null) return false;
-        int drop = cell.getY() - floor.getY();
-        return drop >= 0 && drop <= route.settings.integer("regear-return-max-drop")
-            && HunterAnchorSupport.solidStand(route.world, floor.up()) && shaftClear(floor, drop);
+    private boolean fallsOntoFloor(HunterDropPhysics.Motion initial) {
+        return route.regear.box.floor().stream().anyMatch(floor -> landsOn(initial, floor));
     }
 
-    private boolean shaftClear(BlockPos floor, int drop) {
-        for (int height = 1; height <= drop + 1; height++) {
-            if (!HunterPortalSite.air(route.world, floor.up(height))) return false;
-        }
-        return true;
+    private boolean landsOn(HunterDropPhysics.Motion initial, BlockPos floor) {
+        BlockPos cell = HunterDropPhysics.landing(initial, floor.getY(), pos -> HunterPortalSite.air(route.world, pos));
+        if (cell == null || cell.getX() != floor.getX() || cell.getZ() != floor.getZ()) return false;
+        int drop = initial.feet().getY() - floor.getY() - 1;
+        return drop >= 0 && drop <= route.settings.integer("regear-return-max-drop")
+            && HunterAnchorSupport.solidStand(route.world, floor.up());
     }
 
     private boolean withinCutDistance(Sensors sensors) {
