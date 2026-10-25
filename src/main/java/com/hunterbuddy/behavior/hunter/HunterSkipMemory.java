@@ -176,6 +176,17 @@ public final class HunterSkipMemory {
         return true;
     }
 
+    void confirmEnd(long cell) {
+        for (HunterNode node : route.skips) {
+            if (node.dimension != route.dimension() || node.kind != HunterNode.Kind.END
+                || Math.hypot(node.chunkX - HunterCell.x(cell), node.chunkZ - HunterCell.z(cell)) >= route.vd()) continue;
+            node.confirmedEnd = true;
+            HunterGrid grid = route.runtime.regions().grid(node.dimension);
+            HunterNode current = grid == null ? null : grid.nodes.get(node.id);
+            if (current != null) { current.confirmedEnd = true; grid.touch(current.chunkX, current.chunkZ); }
+        }
+    }
+
     HunterNode best() {
         synchronizeStatuses();
         if (route.crossingRefused) return null;

@@ -1,16 +1,18 @@
 package com.hunterbuddy.behavior.hunter;
 
 import com.hunterbuddy.behavior.core.Sensors;
-import com.hunterbuddy.modules.regear.util.AirCatch;
 import java.util.function.Predicate;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
 
 final class HunterDropPhysics {
     static final double HORIZONTAL_DRAG = (double) 0.91F;
     private static final double GRAVITY = 0.08;
     private static final double VERTICAL_DRAG = 0.98;
     private static final int MAX_LANDING_TICKS = 60;
+    private static final int MAX_ANCHOR_TICKS = 120;
+    private static final double DROP_MAX_DRIFT_PER_BLOCK = 0.45;
+    private static final double MAXIMUM_RISING_SPEED = 0.02;
+    private static final double MINIMUM_FALL_SPEED = -0.1;
 
     private HunterDropPhysics() {}
 
@@ -21,8 +23,6 @@ final class HunterDropPhysics {
         }
         static Motion of(Sensors sensors) { return new Motion(sensors.x(), sensors.y(), sensors.z(), sensors.velocityX(), sensors.velocityY(), sensors.velocityZ()); }
         BlockPos feet() { return BlockPos.ofFloored(x, y, z); }
-        Vec3d position() { return new Vec3d(x, y, z); }
-        Vec3d velocity() { return new Vec3d(vx, vy, vz); }
         Motion next() { return new Motion(x + vx, y + vy, z + vz, vx * HORIZONTAL_DRAG, (vy - GRAVITY) * VERTICAL_DRAG, vz * HORIZONTAL_DRAG); }
     }
 
@@ -30,7 +30,21 @@ final class HunterDropPhysics {
 
     static BlockPos catchCell(Sensors sensors) { return catchCell(Motion.of(sensors)); }
 
-    static BlockPos catchCell(Motion motion) { return AirCatch.base(motion.position(), motion.velocity()); }
+    static BlockPos catchCell(Motion motion) { return predict(motion).cell(); }
+
+    static boolean anchorMoment(Motion motion) {
+        return motion.vy() < MAXIMUM_RISING_SPEED
+            && Math.hypot(motion.vx(), motion.vz()) * ticksPerBlockOfFall(motion) <= DROP_MAX_DRIFT_PER_BLOCK;
+    }
+
+    private static double ticksPerBlockOfFall(Motion motion) { return 1.0 / -Math.min(MINIMUM_FALL_SPEED, motion.vy()); }
+
+    static BlockPos driftCompensatedLandingPos(Motion motion) {
+        double ticks = ticksPerBlockOfFall(motion);
+        int dx = Math.clamp((int) Math.round(motion.vx() * ticks), -1, 1);
+        int dz = Math.clamp((int) Math.round(motion.vz() * ticks), -1, 1);
+        return motion.feet().add(dx, -1, dz);
+    }
 
     static BlockPos landing(Motion initial, int floorY, Predicate<BlockPos> passable) {
         Motion motion = initial;
@@ -43,12 +57,17 @@ final class HunterDropPhysics {
         return null;
     }
 
-    static Prediction predict(Sensors sensors) {
-        Motion initial = Motion.of(sensors);
+    static Prediction predict(Sensors sensors) { return predict(Motion.of(sensors)); }
+
+    private static Prediction predict(Motion initial) {
         Motion motion = initial;
-        for (int tick = 0; tick < AirCatch.PREDICTION_TICKS; tick++) motion = motion.next();
-        BlockPos cell = catchCell(initial);
-        return new Prediction(cell, initial.y() - cell.getY(), initial.y() - motion.y(), AirCatch.PREDICTION_TICKS,
+        int tick = 0;
+        while (tick < MAX_ANCHOR_TICKS && !anchorMoment(motion)) {
+            motion = motion.next();
+            tick++;
+        }
+        BlockPos cell = driftCompensatedLandingPos(motion);
+        return new Prediction(cell, initial.y() - cell.getY(), initial.y() - motion.y(), tick,
             Math.hypot(motion.x() - initial.x(), motion.z() - initial.z()));
     }
 }

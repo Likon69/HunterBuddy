@@ -50,7 +50,7 @@ public final class HunterSwapAirEquipment extends Action {
                 return new Running("waiting for confirmed air equipment exchange");
             }
             if (equipment.wearable(worn) && route.outputs.inventory().confirmedChest(worn)) return Success.INSTANCE;
-            if (!glider && (!HunterGroundBelow.safeToCut(route.world, ctx.sensors(), route.settings.integer("lava-anchor-margin")) || !ready.test(ctx.sensors()))) {
+            if (!glider && (!HunterGroundBelow.safeToCut(route.world, ctx.sensors()) || !ready.test(ctx.sensors()))) {
                 return fail(FailureCode.REFUSED, "drop cutoff is no longer safe or aligned");
             }
             if (!player.isCreative() && EnchantmentHelper.hasAnyEnchantmentsWith(worn, EnchantmentEffectComponentTypes.PREVENT_ARMOR_CHANGE)) {

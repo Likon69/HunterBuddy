@@ -14,6 +14,7 @@ import com.hunterbuddy.behavior.resource.SlotIntent;
 import com.hunterbuddy.modules.regear.util.AirCatch;
 import com.hunterbuddy.modules.regear.util.PlacementUtils;
 import com.hunterbuddy.util.ServerSlot;
+import java.util.ArrayList;
 import java.util.List;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
 import net.minecraft.client.network.ClientPlayerEntity;
@@ -24,9 +25,12 @@ import net.minecraft.util.math.BlockPos;
 
 public final class HunterPlaceUnderFall extends Action {
     private static final float STRAIGHT_DOWN = 90f;
+    private static final float MAX_PLACEMENT_PITCH = 80f;
     private static final int CADENCE = 2;
     private final HunterRoute route;
     private final Key<BlockPos> block;
+    private static final int FALLBACK_TICKS = 120;
+    private long startedAt;
     private long sentAt;
 
     public HunterPlaceUnderFall(HunterRoute route, Key<BlockPos> block) {
@@ -37,6 +41,7 @@ public final class HunterPlaceUnderFall extends Action {
 
     @Override
     protected void onActionStart(TickContext ctx) {
+        startedAt = ctx.tick();
         sentAt = ctx.tick() - CADENCE;
     }
 
@@ -44,7 +49,11 @@ public final class HunterPlaceUnderFall extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             Sensors sensors = ctx.sensors();
-            if (route.lava.standingDry(sensors)) return standOnGround(ctx, sensors);
+            if (sensors.inLava()) return fail(FailureCode.REFUSED, "in lava while dropping");
+            BlockPos fallback = HunterDropPhysics.driftCompensatedLandingPos(HunterDropPhysics.Motion.of(sensors));
+            if (!route.world.state(fallback).isReplaceable()) return finish(ctx, fallback);
+            if (HunterGroundBelow.dryFloorUnderfoot(route.world)) return finish(ctx, route.world.feet().down());
+            if (ctx.tick() - startedAt >= FALLBACK_TICKS) return fail(FailureCode.NOT_CONFIRMED, "falling anchor was not placed within the catch budget");
             holdReady(route, ctx);
             if (ctx.tick() - sentAt < CADENCE) return new Running("obsidian sent, waiting to stand on a block");
             return send(ctx);
@@ -54,10 +63,15 @@ public final class HunterPlaceUnderFall extends Action {
 
     private NodeResult send(TickContext ctx) {
         ClientPlayerEntity player = route.world.client().player;
-        List<BlockPos> cells = AirCatch.cells(player.getEntityPos(), player.getVelocity(), player.getEyePos(), cell -> catchable(cell, ctx.tick()));
+        List<BlockPos> cells = new ArrayList<>();
+        BlockPos fallback = HunterDropPhysics.driftCompensatedLandingPos(HunterDropPhysics.Motion.of(ctx.sensors()));
+        if (catchable(fallback, ctx.tick()) && PlacementUtils.canPlace(fallback, false)) cells.add(fallback);
+        for (BlockPos cell : AirCatch.cells(player.getEntityPos(), player.getVelocity(), player.getEyePos(), cell -> catchable(cell, ctx.tick()))) {
+            if (!cells.contains(cell)) cells.add(cell);
+        }
         int slot = route.world.findSlot(stack -> stack.isOf(Items.OBSIDIAN));
         if (cells.isEmpty() || slot < 0) return new Running("no catch cell within reach");
-        int budget = AirCatch.blocksPerTick(player.getVelocity().y);
+        int budget = AirCatch.blocksPerTick(player.getVelocity().y) + 1;
         boolean sent = false;
         for (BlockPos cell : cells) {
             if (budget == 0) break;
@@ -65,7 +79,7 @@ public final class HunterPlaceUnderFall extends Action {
             if (hit == null) continue;
             if (!sent) route.lava.noteCellChosen(ctx.tick());
             aimAt(ctx, player, hit, slot);
-            PlacementUtils.placeHit(hit, Hand.MAIN_HAND, true);
+            if (!PlacementUtils.placeHit(hit, Hand.MAIN_HAND, true)) continue;
             notePending(ctx, cell, hit);
             sent = true;
             budget--;
@@ -88,6 +102,7 @@ public final class HunterPlaceUnderFall extends Action {
 
     private void aimAt(TickContext ctx, ClientPlayerEntity player, BlockHitResult hit, int slot) {
         float[] angles = PlacementUtils.rotationsForHit(hit);
+        angles[1] = Math.clamp(angles[1], -MAX_PLACEMENT_PITCH, MAX_PLACEMENT_PITCH);
         route.outputs.look(ctx.owner(), new LookIntent(angles[0], angles[1]));
         player.setYaw(angles[0]);
         player.setPitch(angles[1]);
@@ -100,8 +115,8 @@ public final class HunterPlaceUnderFall extends Action {
         return !route.world.state(pos).isReplaceable() && !route.world.state(pos).getCollisionShape(route.world.client().world, pos).isEmpty();
     }
 
-    private NodeResult standOnGround(TickContext ctx, Sensors sensors) {
-        ctx.bb().set(ctx.owner(), block, new BlockPos(sensors.feetX(), sensors.feetY() - 1, sensors.feetZ()));
+    private NodeResult finish(TickContext ctx, BlockPos platform) {
+        ctx.bb().set(ctx.owner(), block, platform);
         return Success.INSTANCE;
     }
 

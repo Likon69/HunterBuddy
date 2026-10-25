@@ -30,6 +30,7 @@ public final class HunterNode {
     public boolean noPlayerTrace;
     public boolean inspected;
     public boolean late;
+    public boolean confirmedEnd;
     public Skip skip;
     public transient long evaluatedAt;
     public transient double crossingRatio;
@@ -82,6 +83,7 @@ public final class HunterNode {
         copy.noPlayerTrace = noPlayerTrace;
         copy.inspected = inspected;
         copy.late = late;
+        copy.confirmedEnd = confirmedEnd;
         copy.skip = skip;
         copy.crossingRatio = crossingRatio;
         return copy;

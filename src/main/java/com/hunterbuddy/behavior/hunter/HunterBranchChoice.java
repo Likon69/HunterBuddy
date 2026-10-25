@@ -90,9 +90,11 @@ final class HunterBranchChoice {
         return count;
     }
 
-    boolean settle(String id, String kind) {
+    boolean settle(String id, String kind) { return settle(id, kind, kind); }
+
+    boolean settle(String id, String kind, String reason) {
         if (route.ledger.finish(route.dimension(), id, kind)) {
-            route.runtime.log("BRANCH_END id=" + id + " dim=" + route.dimension() + " kind=" + kind);
+            route.runtime.log("BRANCH_END id=" + id + " dim=" + route.dimension() + " kind=" + kind + " reason=" + reason);
         }
         return true;
     }
@@ -156,9 +158,9 @@ final class HunterBranchChoice {
         for (HunterFrontier branch : grid.frontier.values()) {
             int originalRank = rank++;
             if (!eligible.test(branch) || route.ledger.ended(route.dimension(), branch.id())) continue;
-            String rule = settlingRule(grid, branch);
+            Settlement rule = settlingRule(grid, branch);
             if (rule == null) open.add(new RankedBranch(branch, originalRank));
-            else settle(branch.id(), rule);
+            else settle(branch.id(), rule.kind(), rule.reason());
         }
         return open;
     }
@@ -176,16 +178,16 @@ final class HunterBranchChoice {
         return candidates;
     }
 
-    private String settlingRule(HunterGrid grid, HunterFrontier branch) {
-        if (visitedBand(grid, branch)) return HunterBranchLedger.JUNCTION;
+    private Settlement settlingRule(HunterGrid grid, HunterFrontier branch) {
+        if (visitedBand(grid, branch)) return new Settlement(HunterBranchLedger.JUNCTION, "frontier band already visited");
         if (!(route.highways.distance(route.dimension(), branch.target()) > route.settings.integer("modern-highway-corridor"))) {
             route.runtime.log("FRONTIER_IN_CORRIDOR id=" + branch.id());
-            return HunterBranchLedger.HIGHWAY;
+            return new Settlement(HunterBranchLedger.HIGHWAY, "frontier inside the highway corridor");
         }
         HunterSegment candidate = grid.segments.get(branch.segment());
         if (candidate == null) return null;
-        if (grid.traversed.contains(candidate.id())) return HunterBranchLedger.JUNCTION;
-        return follows(grid, candidate) ? HunterBranchLedger.HIGHWAY : null;
+        if (grid.traversed.contains(candidate.id())) return new Settlement(HunterBranchLedger.JUNCTION, "frontier segment already traversed");
+        return follows(grid, candidate) ? new Settlement(HunterBranchLedger.HIGHWAY, "frontier segment follows the highway") : null;
     }
 
     private boolean visitedBand(HunterGrid grid, HunterFrontier branch) {
@@ -346,6 +348,8 @@ final class HunterBranchChoice {
             attemptsMade = candidateAttempts;
         }
     }
+
+    private record Settlement(String kind, String reason) {}
 
     private record SegmentFollow(HunterSegment segment, boolean follows) {}
 

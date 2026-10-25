@@ -8,6 +8,8 @@ import com.hunterbuddy.behavior.mc.FlightPlan;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
+import net.minecraft.registry.tag.FluidTags;
 
 public final class HunterNativeCourse {
     public static final Key<String> FAILURE = new Key<>("hunter-native-failure", String.class, Scope.OWNER, false);
@@ -18,6 +20,11 @@ public final class HunterNativeCourse {
     final Consumer<String> log;
     final HunterFlightDistance flightDistance;
     final HunterRetargetRule retargets;
+    private static final int MAX_TAKEOFF_RETRIES = 3;
+    static final int TAKEOFF_PILLAR_BLOCKS = 3;
+    double takeoffPillarY;
+    BlockPos takeoffPlatform;
+    int takeoffAttempts;
     boolean prepared;
     boolean launched;
     boolean arrived;
@@ -38,7 +45,36 @@ public final class HunterNativeCourse {
         retargets = new HunterRetargetRule(settings);
     }
 
-    boolean finished() { return arrived || failed(); }
+    boolean finished() { return arrived || failed() && !takeoffRecoveryDue(); }
+    boolean takeoffRecoveryDue() { return failureCode == FailureCode.TAKEOFF_FAILED && takeoffAttempts < MAX_TAKEOFF_RETRIES; }
+    void noteAirborne() { takeoffAttempts = 0; }
+    boolean pillarDry(Sensors sensors) {
+        return !sensors.inLava() && pillarColumnDry();
+    }
+    boolean pillarAvailable() {
+        BlockPos feet = plan.world.feet();
+        if (!HunterRegearBox.floorFilled(plan.world, feet.down())
+            || !plan.world.state(feet.down()).getFluidState().isEmpty()) return false;
+        for (int above = 2; above <= TAKEOFF_PILLAR_BLOCKS + 1; above++) {
+            if (!plan.world.loaded(feet.up(above)) || !plan.world.cleared(feet.up(above))
+                || !plan.world.state(feet.up(above)).getFluidState().isEmpty()) return false;
+        }
+        return pillarColumnDry();
+    }
+    private boolean pillarColumnDry() {
+        if (takeoffPlatform == null) return false;
+        for (int above = 1; above <= TAKEOFF_PILLAR_BLOCKS; above++) {
+            BlockPos cell = takeoffPlatform.up(above);
+            if (!pillarCellDry(cell)) return false;
+            for (Direction direction : Direction.Type.HORIZONTAL) {
+                if (!pillarCellDry(cell.offset(direction))) return false;
+            }
+        }
+        return true;
+    }
+    private boolean pillarCellDry(BlockPos cell) {
+        return plan.world.inBounds(cell) && plan.world.loaded(cell) && !plan.world.state(cell).getFluidState().isIn(FluidTags.LAVA);
+    }
     boolean failed() { return failureCode != null; }
     boolean settingsInvalid() { return settings.decimal("native-advance-distance") >= settings.decimal("native-path-distance"); }
     boolean landingDue(Sensors sensors) {

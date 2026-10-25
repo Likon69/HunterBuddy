@@ -150,7 +150,7 @@ public final class HunterPilotTree {
     }
 
     private static Node acquire(HunterRoute route) {
-        return new Timeout(HunterTreeKit.ticks(route.settings.integer("acquire-seconds")), HunterTreeKit.steadyFlight(route, new HunterAcquireTrail(route)));
+        return new Timeout(HunterAcquireTrail.budgetTicks(route), HunterTreeKit.steadyFlight(route, new HunterAcquireTrail(route)));
     }
 
     private static Node noTrailAtStart(HunterRoute route) {

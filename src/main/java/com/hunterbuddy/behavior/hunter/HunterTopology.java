@@ -82,8 +82,12 @@ public final class HunterTopology {
                 else if (headings.size() >= 4) kind = HunterNode.Kind.CROSSING;
                 else if (headings.size() == 3) kind = HunterNode.Kind.FORK;
                 else if (headings.size() == 1 && confirmedEnd(center, connected.getFirst(), cells, era, vd, tuning)) kind = HunterNode.Kind.END;
-                if (kind != null) nodes.add(new HunterNode(dimension, HunterCell.x(center), HunterCell.z(center), kind,
-                    HunterNode.Square.NONE, 0, era, connected.stream().map(HunterSegment::id).toList(), now));
+                if (kind != null) {
+                    HunterNode node = new HunterNode(dimension, HunterCell.x(center), HunterCell.z(center), kind,
+                        HunterNode.Square.NONE, 0, era, connected.stream().map(HunterSegment::id).toList(), now);
+                    node.confirmedEnd = kind == HunterNode.Kind.END;
+                    nodes.add(node);
+                }
             }
             if (era == ChunkEra.OLD_112) {
                 for (HunterSegment segment : segments) {

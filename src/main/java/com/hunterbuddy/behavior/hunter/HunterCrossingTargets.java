@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter;
 
+import com.hunterbuddy.behavior.mc.WorldReader;
 import java.util.Comparator;
 import java.util.List;
 import java.util.function.Predicate;
@@ -10,7 +11,17 @@ final class HunterCrossingTargets {
     private static final int SHIFT_RADIUS = 6;
     private static final int SHIFT_SEPARATION = 2;
 
-    private HunterCrossingTargets() {}
+    private final HunterGrid grid;
+    private final HunterDimension dimension;
+    private final HunterTrailChunks trail;
+    private final WorldReader world;
+
+    HunterCrossingTargets(HunterGrid grid, HunterDimension dimension, HunterTrailChunks trail, WorldReader world) {
+        this.grid = grid;
+        this.dimension = dimension;
+        this.trail = trail;
+        this.world = world;
+    }
 
     static HunterPortal choosePortal(HunterGrid grid, HunterDimension dimension, HunterCheckPoint source,
                                      Predicate<HunterPortal> usable, HunterTrailChunks trail) {
@@ -34,8 +45,7 @@ final class HunterCrossingTargets {
         return trail.distance(grid, dimension, (int) Math.floor(portal.x() / 16), (int) Math.floor(portal.z() / 16), HunterTrailChunks.ALLOWED_REACH);
     }
 
-    static BlockPos shiftTarget(HunterGrid grid, HunterDimension dimension, BlockPos source, List<BlockPos> tried,
-                                double heading, int y, HunterTrailChunks trail) {
+    BlockPos shiftTarget(BlockPos source, List<BlockPos> tried, double heading, int y) {
         BlockPos best = null;
         boolean bestForward = false;
         int bestDistance = Integer.MAX_VALUE;
@@ -46,9 +56,11 @@ final class HunterCrossingTargets {
             int z = (source.getZ() >> 4) + dz;
             if (!trail.era(grid, dimension, x, z).trail()
                 || tried.stream().anyMatch(pos -> Math.hypot(x - (pos.getX() >> 4), z - (pos.getZ() >> 4)) < SHIFT_SEPARATION)) continue;
+            BlockPos candidate = new BlockPos(x * 16 + 8, y, z * 16 + 8);
+            if (!HunterGroundBelow.targetAllowed(world, candidate)) continue;
             boolean forward = dx * Math.cos(heading) + dz * Math.sin(heading) > 0;
             if (distance < bestDistance || distance == bestDistance && forward && !bestForward) {
-                best = new BlockPos(x * 16 + 8, y, z * 16 + 8);
+                best = candidate;
                 bestForward = forward;
                 bestDistance = distance;
             }

@@ -19,7 +19,7 @@ public final class HunterConfirmArrival extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             var route = check.route;
-            if (route.runtime.world().dimension() != target) return fail(FailureCode.NOT_CONFIRMED, "portal passage reached unexpected dimension");
+            if (HunterDimension.from(route.world.identity().dimensionKey()) != target) return fail(FailureCode.NOT_CONFIRMED, "portal passage reached unexpected dimension");
             if (target == check.originDimension && HunterCheckPoint.at(route.world.feet()).chebyshev(check.nether) > 16) {
                 return fail(FailureCode.UNREACHABLE, "FAILED_RETURN: portal returned more than 16 Nether blocks from source");
             }

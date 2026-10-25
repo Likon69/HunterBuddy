@@ -10,6 +10,8 @@ import net.minecraft.util.math.BlockPos;
 public final class HunterModernTrail {
     private static final int HEADING_DELAY_TICKS = 40;
     private static final int MAX_ESCAPES = 3;
+    private static final int UNSEEN_WAIT_TICKS = 60;
+    private long unseenSince = -1;
     private final HunterSettings settings;
     private final TrailHeading trailHeading = new TrailHeading();
     private final Deque<Double> headingHistory = new ArrayDeque<>();
@@ -55,6 +57,10 @@ public final class HunterModernTrail {
         HunterViewInput input = new HunterViewInput(ctx.sensors().x(), ctx.sensors().z(), steadyHeading(), radius, arrival,
             escaping || spent != null, false, Double.isNaN(previousChoice) ? null : previousChoice);
         HunterVisibleTrail forward = view(grid, dimension, navigation, tuning, input);
+        if (forward.waitingUnseenAhead()) {
+            if (unseenSince < 0) unseenSince = ctx.tick();
+            if (ctx.tick() - unseenSince >= UNSEEN_WAIT_TICKS) forward.followVisibleContinuation(settings.integer("modern-follow-chunks"));
+        } else unseenSince = -1;
         view = forward;
         viewInput = input;
         if (forward.lost() && !arrival && !forward.waitingUnseenAhead()) {

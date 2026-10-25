@@ -12,7 +12,6 @@ import net.minecraft.util.math.BlockPos;
 
 public final class HunterAwaitAnchor extends Action {
     private static final int BUILD_LIMIT_MARGIN = 10;
-    private static final double MAXIMUM_RISING_SPEED = 0.02;
     private final HunterRoute route;
 
     public HunterAwaitAnchor(HunterRoute route) {
@@ -25,8 +24,12 @@ public final class HunterAwaitAnchor extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             Sensors sensors = ctx.sensors();
-            if (sensors.inWater() || sensors.submerged()) return fail(FailureCode.CONDITION_FALSE, "touched down before the anchor was placed");
-            if (sensors.onGround()) return HunterGroundBelow.dryFloorUnderfoot(route.world) ? Success.INSTANCE : fail(FailureCode.CONDITION_FALSE, "touched down before the anchor was placed");
+            if (sensors.inLava() || sensors.inWater() || sensors.submerged()) return fail(FailureCode.CONDITION_FALSE, "touched down before the anchor was placed");
+            if (HunterGroundBelow.dryFloorUnderfoot(route.world)) return Success.INSTANCE;
+            if (sensors.onGround() && HunterGroundBelow.drySupportUnderfoot(route.world)) return Success.INSTANCE;
+            if (sensors.onGround()) return fail(FailureCode.CONDITION_FALSE, "touched down before the anchor was placed");
+            var floor = HunterGroundBelow.scan(route.world, HunterDropPhysics.Motion.of(sensors).feet());
+            if (floor != null && floor.lava()) return fail(FailureCode.REFUSED, "lava under the drop");
             if (!HunterGroundBelow.safeDuringFall(route.world, sensors, route.settings.integer("lava-anchor-margin"))) return fail(FailureCode.REFUSED, "lava under the falling anchor");
             if (anchorMoment(HunterDropPhysics.Motion.of(sensors))) return Success.INSTANCE;
             return new Running("falling to the build height limit");
@@ -36,8 +39,8 @@ public final class HunterAwaitAnchor extends Action {
 
     private boolean anchorMoment(HunterDropPhysics.Motion motion) {
         BlockPos feet = motion.feet();
-        return motion.vy() < MAXIMUM_RISING_SPEED && belowBuildLimit(feet)
-            && !HunterRegearBox.filled(route.world, feet.down()) && !HunterRegearBox.filled(route.world, feet.down(2));
+        return HunterDropPhysics.anchorMoment(motion) && belowBuildLimit(feet)
+            && route.world.state(feet.down()).isReplaceable() && route.world.state(feet.down(2)).isReplaceable();
     }
 
     private boolean belowBuildLimit(BlockPos feet) {

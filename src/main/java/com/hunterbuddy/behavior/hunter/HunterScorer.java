@@ -20,8 +20,10 @@ public final class HunterScorer {
             score += tuning.squareWeight();
             reasons.add(node.square + " side=" + node.side + " isolation=" + node.isolation + " +" + tuning.squareWeight());
         } else if (node.kind == HunterNode.Kind.END && remote(node, grid, tuning.remoteBlocks())) {
-            score += tuning.endWeight();
-            reasons.add("REMOTE_CONFIRMED_END +" + tuning.endWeight());
+            if (node.confirmedEnd) {
+                score += tuning.endWeight();
+                reasons.add("REMOTE_CONFIRMED_END +" + tuning.endWeight());
+            } else reasons.add("REMOTE_END");
         } else if (node.kind == HunterNode.Kind.FORK || node.kind == HunterNode.Kind.CROSSING) {
             score += tuning.geometryWeight();
             reasons.add("GEOMETRIC_JUNCTION +" + tuning.geometryWeight());

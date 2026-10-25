@@ -17,12 +17,26 @@ public final class RecordFailure extends Decorator {
     }
 
     @Override
-    protected void onStart(TickContext ctx) { ctx.bb().remove(ctx.owner(), key); }
+    protected void onStart(TickContext ctx) {
+        ctx.bb().remove(ctx.owner(), key);
+        ctx.bb().remove(ctx.owner(), typedKey(key));
+    }
+
+    public static Failure recorded(TickContext ctx, Key<String> key) {
+        return ctx.bb().get(ctx.owner(), typedKey(key)).orElse(null);
+    }
+
+    private static Key<Failure> typedKey(Key<String> key) {
+        return new Key<>(key.name() + "-typed", Failure.class, key.scope(), false);
+    }
 
     @Override
     protected NodeResult onTick(TickContext ctx) {
         NodeResult result = child().execute(ctx);
-        if (result instanceof Failure failure) ctx.bb().set(ctx.owner(), key, failure.code() + ": " + failure.reason());
+        if (result instanceof Failure failure) {
+            ctx.bb().set(ctx.owner(), key, failure.code() + ": " + failure.reason());
+            ctx.bb().set(ctx.owner(), typedKey(key), failure);
+        }
         return result;
     }
 }

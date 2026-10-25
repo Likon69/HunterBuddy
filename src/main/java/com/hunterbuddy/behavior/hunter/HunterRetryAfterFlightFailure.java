@@ -18,7 +18,9 @@ public final class HunterRetryAfterFlightFailure extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            if (route.frontier != null) {
+            if (route.flightFailureCode == FailureCode.PREEMPTED || route.flightFailureCode == FailureCode.TAKEOFF_FAILED) {
+                route.runtime.log("FLIGHT_RETRY reason=" + route.flightFailure);
+            } else if (route.frontier != null) {
                 route.choice.park(route.frontier.id(), "flight failed: " + route.flightFailure, route.frontier.target());
                 route.clearBranch();
             } else route.runtime.log("FLIGHT_RETRY reason=" + route.flightFailure);

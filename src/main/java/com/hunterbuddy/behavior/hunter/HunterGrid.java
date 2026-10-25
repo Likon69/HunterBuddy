@@ -119,6 +119,7 @@ public final class HunterGrid {
     public void putNode(HunterNode node) {
         HunterNode previous = nodes.get(node.id);
         node.inspected |= previous != null && previous.inspected;
+        node.confirmedEnd |= previous != null && previous.confirmedEnd;
         if (node.skip == null && previous != null) node.skip = previous.skip;
         nodes.put(node.id, node);
         region(node.chunkX, node.chunkZ).nodes.add(node.id);

@@ -29,7 +29,7 @@ public final class HunterPassedWithoutCut extends Action {
 
     private String report(Sensors sensors) {
         HunterAirApproach approach = leg.approach();
-        boolean safeToCut = HunterGroundBelow.safeToCut(check.route.world, sensors, check.route.settings.integer("lava-anchor-margin"));
+        boolean safeToCut = HunterGroundBelow.safeToCut(check.route.world, sensors);
         return String.format(Locale.ROOT, "PASSED_WITHOUT_CUT check=%s player=%.1f,%.1f,%.1f target=%s distance=%.1f lateral=%.1f gliding=%b safeToCut=%b stopped=%b",
             check.id, sensors.x(), sensors.y(), sensors.z(), HunterCellText.of(approach.point()), approach.distance(sensors),
             approach.lateral(sensors), sensors.gliding(), safeToCut, leg.watch().stopped());

@@ -72,7 +72,9 @@ public final class HunterChooseCrossingTarget extends Action {
         int y = check.originDimension == HunterDimension.NETHER ? Math.max(NETHER_MIN_Y, check.aim.flightY()) : check.aim.flightY();
         BlockPos source = check.source.block();
         boolean sourceOnTrail = check.aim.first() && trail.allowed(grid, check.originDimension, source.getX() >> 4, source.getZ() >> 4);
-        return sourceOnTrail ? new BlockPos(source.getX(), y, source.getZ())
-            : HunterCrossingTargets.shiftTarget(grid, check.originDimension, source, check.aim.tried(), check.aim.arrivalHeading(), y, trail);
+        BlockPos candidate = new BlockPos(source.getX(), y, source.getZ());
+        if (sourceOnTrail && HunterGroundBelow.targetAllowed(check.route.world, candidate)) return candidate;
+        return new HunterCrossingTargets(grid, check.originDimension, trail, check.route.world)
+            .shiftTarget(source, check.aim.tried(), check.aim.arrivalHeading(), y);
     }
 }

@@ -13,6 +13,8 @@ import com.hunterbuddy.behavior.resource.Outputs;
 import com.hunterbuddy.behavior.resource.Resource;
 import com.hunterbuddy.behavior.resource.SlotIntent;
 import com.hunterbuddy.modules.regear.util.PlacementUtils;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
@@ -42,6 +44,7 @@ public final class PlacementBridge {
     private final WorldReader world;
     private final Outputs outputs;
     private final ConsumablePolicy consumables;
+    private final Map<WorldIdentity, Map<BlockPos, Long>> clicked = new HashMap<>();
     private long emittedAt = -4;
     private volatile Receipt receipt;
     private volatile Consumer<String> airClicks = text -> {};
@@ -95,8 +98,9 @@ public final class PlacementBridge {
         FindItemResult block = new FindItemResult(slot, stack.getCount());
         if (block.getHand() == null && !InvUtils.swap(block.slot(), false)) return new Running("placement not emitted");
         Hand hand = block.getHand() != null ? block.getHand() : Hand.MAIN_HAND;
-        return PlacementUtils.placeHit(hit, hand, true)
-            ? Success.INSTANCE : new Running("placement not emitted");
+        if (!PlacementUtils.placeHit(hit, hand, true)) return new Running("placement not emitted");
+        noteClicked(pos);
+        return Success.INSTANCE;
     }
 
     public boolean pillarItem(ItemStack stack) {
@@ -142,16 +146,24 @@ public final class PlacementBridge {
         if (!filter.test(stack) || !ignoreReserve && !consumables.placement(stack)) return new Failure(FailureCode.MISSING_ITEM, "reserve=25");
         emittedAt = outputs.nativeTick();
         receipt = new Receipt(world.identity(), pos.toImmutable(), ((BlockItem) stack.getItem()).getBlock());
+        noteClicked(pos);
         PlacementUtils.grimPlace(hit);
         airClicks.accept("pos=" + text(pos) + " tick=" + ctx.tick() + " against=" + text(hit.getBlockPos()) + " face=" + hit.getSide());
         return Success.INSTANCE;
     }
 
+    private void noteClicked(BlockPos pos) {
+        long tick = outputs.nativeTick();
+        clicked.values().forEach(cells -> cells.entrySet().removeIf(entry -> tick - entry.getValue() >= CONFIRM_WAIT_TICKS));
+        clicked.entrySet().removeIf(entry -> entry.getValue().isEmpty());
+        clicked.computeIfAbsent(world.identity(), ignored -> new HashMap<>()).put(pos.toImmutable(), tick);
+    }
+
     private NodeResult awaitingConfirmation(BlockPos pos) {
-        Receipt current = receipt;
-        if (current == null || !current.world.equals(world.identity()) || !current.pos.equals(pos) || current.confirmed.get()
-            || outputs.nativeTick() - emittedAt >= CONFIRM_WAIT_TICKS) return null;
-        return new Running("waiting for server placement confirmation");
+        var cells = clicked.get(world.identity());
+        Long tick = cells == null ? null : cells.get(pos);
+        return tick != null && outputs.nativeTick() - tick < CONFIRM_WAIT_TICKS
+            ? new Running("waiting for placement click cooldown") : null;
     }
 
     private static String text(BlockPos pos) {
@@ -172,6 +184,7 @@ public final class PlacementBridge {
 
     public void worldLost() {
         receipt = null;
+        clicked.clear();
     }
 
     @EventHandler

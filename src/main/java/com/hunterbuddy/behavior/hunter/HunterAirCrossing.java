@@ -33,7 +33,6 @@ final class HunterAirCrossing {
     static final int STAGE_REPEATS = 64;
     private static final int CHEST_SLOT = 7;
     private static final int PORTAL_WALK_TICKS = 600;
-    private static final int INVENTORY_WAIT_TICKS = 600;
     private static final int PENDING_WAIT_TICKS = HunterPendingCells.PENDING_TICKS;
 
     private HunterAirCrossing() {}
@@ -117,7 +116,7 @@ final class HunterAirCrossing {
         HunterAirLeg leg = new HunterAirLeg(new HunterAirApproach(check.route, check.aim::target), new HunterWatchAirFlight(check.route), site::cutReady);
         return new Sequence("reach-air-crossing-point",
             new HunterAimAirApproach(leg.approach()),
-            HunterTreeKit.steadyFlight(check.route, holdChestPieceWhenInventoryFree(check)),
+            HunterTreeKit.steadyFlight(check.route, holdChestPiece(check)),
             new ReactiveSelector("fly-to-air-point",
                 new Guard(new Condition("predicted-anchor-ready", site::cutReady),
                     checkFallback("ARRIVAL", new HunterNoteCheckArea(check), HunterCrossingFailures.fail(check, "ARRIVAL", failure))),
@@ -125,11 +124,9 @@ final class HunterAirCrossing {
                 new Guard(new Condition("fly-to-crossing", leg::flying), flyAndPredictDrop(check, leg, failure))));
     }
 
-    private static Node holdChestPieceWhenInventoryFree(HunterCheckContext check) {
-        return new Sequence("await-inventory-then-hold-chest-piece",
-            new WaitUntil(new Condition("player-inventory-available", sensors -> check.route.outputs.inventory().playerClaimable()), INVENTORY_WAIT_TICKS),
-            EquipmentTree.prepareHeld(new InventoryLayout(check.route.world),
-                stack -> GliderSwap.isChestPiece(stack) && !stack.willBreakNextUse(), CHEST_SLOT, check.route.outputs, check.route.journal));
+    private static Node holdChestPiece(HunterCheckContext check) {
+        return EquipmentTree.prepareHeld(new InventoryLayout(check.route.world),
+                stack -> GliderSwap.isChestPiece(stack) && !stack.willBreakNextUse(), CHEST_SLOT, check.route.outputs, check.route.journal);
     }
 
     private static Node abandonPassedTarget(HunterCheckContext check, HunterAirLeg leg, HunterCheckRecord.Result failure) {

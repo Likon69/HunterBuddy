@@ -8,18 +8,29 @@ import com.hunterbuddy.behavior.core.Running;
 import com.hunterbuddy.behavior.core.Success;
 import com.hunterbuddy.behavior.core.TickContext;
 import java.util.Comparator;
+import net.minecraft.util.math.BlockPos;
 
 public final class HunterAcquireTrail extends Action {
+    private static final int ARRIVAL_VIEW_WAIT_TICKS = 20 * 20;
+    private static final double ARRIVAL_VIEW_LOADED_RATIO = 0.9;
+    private long arrivalWaitStarted;
     private final HunterRoute route;
 
     public HunterAcquireTrail(HunterRoute route) {
         super("acquire-trail");
         this.route = route;
-        limit(route.settings.integer("acquire-seconds") * 20);
+        limit(budgetTicks(route));
+    }
+
+    static int budgetTicks(HunterRoute route) {
+        return route.settings.integer("acquire-seconds") * 20 + (route.arrival ? ARRIVAL_VIEW_WAIT_TICKS : 0);
     }
 
     @Override
-    protected void onActionStart(TickContext ctx) { route.nothingToAcquire = false; }
+    protected void onActionStart(TickContext ctx) {
+        route.nothingToAcquire = false;
+        arrivalWaitStarted = ctx.tick();
+    }
 
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
@@ -27,6 +38,9 @@ public final class HunterAcquireTrail extends Action {
         try {
             HunterGrid grid = route.runtime.regions().grid();
             if (grid == null || !route.memoryLoaded()) return waiting(ctx, "waiting for regional memory and perception");
+            if (route.arrival && ctx.tick() - arrivalWaitStarted < ARRIVAL_VIEW_WAIT_TICKS && !arrivalViewReady(grid)) {
+                return waiting(ctx, "waiting for the arrival view to load");
+            }
             double heading = route.acquisitionHeading();
             HunterSegment segment = route.navigation.nearest(grid, route.dimension(), route.x(), route.z(), heading, route.tuning(), ChunkEra.OLD_112, route.arrival);
             if (segment != null) {
@@ -89,6 +103,21 @@ public final class HunterAcquireTrail extends Action {
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
+    }
+
+    private boolean arrivalViewReady(HunterGrid grid) {
+        int radius = Math.max(0, route.player.viewDistance() - 1);
+        int seen = 0;
+        int total = 0;
+        for (int dx = -radius; dx <= radius; dx++) for (int dz = -radius; dz <= radius; dz++) {
+            if (dx * dx + dz * dz > radius * radius) continue;
+            int x = route.x() + dx;
+            int z = route.z() + dz;
+            total++;
+            var point = new BlockPos(x * 16 + 8, route.world.feet().getY(), z * 16 + 8);
+            if (route.world.loaded(point) && route.navigation.era(grid, route.dimension(), x, z) != ChunkEra.UNSEEN) seen++;
+        }
+        return seen >= total * ARRIVAL_VIEW_LOADED_RATIO;
     }
 
     private void noteTrailAfterCrossing() {

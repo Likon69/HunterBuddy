@@ -9,13 +9,20 @@ import com.hunterbuddy.behavior.core.Success;
 import com.hunterbuddy.behavior.core.TickContext;
 
 public final class HunterTransitToFrontier extends Action {
+    private static final int ARRIVAL_BLOCKS = 64;
+    private static final int PASSAGE_BLOCKS = 128;
     private final HunterRoute route;
+    private double closestBlocks;
+    private boolean reached;
 
     public HunterTransitToFrontier(HunterRoute route, int budget) {
         super("transit-to-frontier");
         this.route = route;
         limit(budget);
     }
+
+    @Override
+    protected void onActionStart(TickContext ctx) { closestBlocks = Double.POSITIVE_INFINITY; reached = false; }
 
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
@@ -29,7 +36,11 @@ public final class HunterTransitToFrontier extends Action {
                 route.transitBestDistance = distance;
                 ctx.progress("hunter frontier closer=" + route.frontier.id());
             }
-            if (!route.reachedInAir(route.frontier.target())) return new Running("transferring to unvisited branch including backtracking");
+            double blocks = Math.hypot(HunterCell.x(route.frontier.target()) * 16.0 + 8 - ctx.sensors().x(),
+                HunterCell.z(route.frontier.target()) * 16.0 + 8 - ctx.sensors().z());
+            reached |= blocks <= ARRIVAL_BLOCKS || closestBlocks < PASSAGE_BLOCKS && blocks > closestBlocks;
+            closestBlocks = Math.min(closestBlocks, blocks);
+            if (!reached) return new Running("transferring to unvisited branch including backtracking");
             int x = HunterCell.x(route.frontier.target());
             int z = HunterCell.z(route.frontier.target());
             if (!route.runtime.regions().loadAt(x, z)) return new Running("loading frontier region");

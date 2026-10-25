@@ -41,7 +41,7 @@ public final class PillarUp extends Action {
         if (!Double.isFinite(targetY)) throw new IllegalArgumentException("invalid pillar height");
     }
 
-    private PillarUp(ToDoubleFunction<TickContext> targetY, WorldReader world, Outputs outputs, Predicate<ItemStack> block) {
+    public PillarUp(ToDoubleFunction<TickContext> targetY, WorldReader world, Outputs outputs, Predicate<ItemStack> block) {
         super("pillar-up");
         this.targetY = Objects.requireNonNull(targetY);
         this.world = Objects.requireNonNull(world);

@@ -21,7 +21,7 @@ final class HunterRegearDropSite implements HunterDropSite {
 
     @Override
     public boolean cutReady(Sensors sensors) {
-        return sensors.gliding() && dropColumnAllowed(sensors) && HunterGroundBelow.safeToCut(route.world, sensors, route.settings.integer("lava-anchor-margin"));
+        return sensors.gliding() && dropColumnAllowed(sensors) && HunterGroundBelow.safeToCut(route.world, sensors);
     }
 
     @Override

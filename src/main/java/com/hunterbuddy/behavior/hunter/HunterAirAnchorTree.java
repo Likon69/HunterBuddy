@@ -7,7 +7,6 @@ import com.hunterbuddy.behavior.nodes.Condition;
 import com.hunterbuddy.behavior.nodes.If;
 import com.hunterbuddy.behavior.nodes.Parallel;
 import com.hunterbuddy.behavior.nodes.ParallelPolicy;
-import com.hunterbuddy.behavior.nodes.Retry;
 import com.hunterbuddy.behavior.nodes.Selector;
 import com.hunterbuddy.behavior.nodes.RestartPolicy;
 import com.hunterbuddy.behavior.nodes.Sequence;
@@ -22,8 +21,7 @@ import net.minecraft.util.math.BlockPos;
 final class HunterAirAnchorTree {
     private static final int PLATFORM_TICKS = 1200;
     private static final int SUPPORT_TICKS = 600;
-    private static final int PLACE_TICKS = 100;
-    private static final int PLACE_ATTEMPTS = 3;
+    private static final int PLACE_TICKS = 122;
     private static final int LAVA_SCAN_FROM = -4;
     private static final int LAVA_SCAN_TO = -1;
 
@@ -39,9 +37,13 @@ final class HunterAirAnchorTree {
 
     private static Node dropOntoSupport(HunterRoute route, HunterDropSite site) {
         return new While(new Condition("no-lava-during-drop", sensors -> HunterGroundBelow.safeDuringFall(route.world, sensors, route.settings.integer("lava-anchor-margin"))),
-            new Selector("existing-support-or-air-anchor",
-                new If(new Condition("existing-portal-support", sensors -> site.existingSupport()), standOnExistingSupport(site)),
-                new If(new Condition("new-air-anchor", sensors -> !site.existingSupport()), placeAnchor(route, site))).propagateFailures());
+            chooseSupport(route, site));
+    }
+
+    private static Node chooseSupport(HunterRoute route, HunterDropSite site) {
+        return new Selector("existing-support-or-air-anchor",
+            new If(new Condition("existing-portal-support", sensors -> site.existingSupport()), standOnExistingSupport(site)),
+            new If(new Condition("new-air-anchor", sensors -> !site.existingSupport()), placeAnchor(route, site))).propagateFailures();
     }
 
     private static Node standOnExistingSupport(HunterDropSite site) {
@@ -53,22 +55,33 @@ final class HunterAirAnchorTree {
         return new Sequence("air-anchor-in-burst",
             awaitWithPlacementReady(route),
             HunterBoxTree.obsidianReady(route),
-            new Retry(PLACE_ATTEMPTS, 0, placeOnce(route, site, anchor)));
+            placeOnce(route, site, anchor));
     }
 
     private static Node awaitWithPlacementReady(HunterRoute route) {
         return new Timeout(SUPPORT_TICKS, new Parallel("await-anchor-with-placement-ready", ParallelPolicy.MAIN, RestartPolicy.ONCE,
-            new WithLease(Set.of(Resource.MOVEMENT), LeasePolicy.WAIT, new HunterAwaitAnchor(route)),
-            new WithLease(Set.of(Resource.LOOK, Resource.SLOT), LeasePolicy.WAIT, new HunterHoldPlacementReady(route))));
+            awaitAnchor(route), holdPlacementReady(route)));
+    }
+
+    private static Node awaitAnchor(HunterRoute route) {
+        return new WithLease(Set.of(Resource.MOVEMENT), LeasePolicy.WAIT, new HunterAwaitAnchor(route));
+    }
+
+    private static Node holdPlacementReady(HunterRoute route) {
+        return new WithLease(Set.of(Resource.LOOK, Resource.SLOT), LeasePolicy.WAIT, new HunterHoldPlacementReady(route));
     }
 
     private static Node placeOnce(HunterRoute route, HunterDropSite site, Key<BlockPos> anchor) {
         return new Sequence("place-anchor",
             new Condition("anchor-column-allowed", site::dropColumnAllowed),
             new Condition("no-lava-near-anchor", sensors -> noLavaBelow(route)),
-            new Timeout(PLACE_TICKS, new WithLease(Set.of(Resource.SLOT, Resource.LOOK, Resource.INTERACT), LeasePolicy.WAIT,
-                new HunterPlaceUnderFall(route, anchor))),
+            leasedPlacement(route, anchor),
             site.noteAnchor().apply(anchor));
+    }
+
+    private static Node leasedPlacement(HunterRoute route, Key<BlockPos> anchor) {
+        return new Timeout(PLACE_TICKS, new WithLease(Set.of(Resource.SLOT, Resource.LOOK, Resource.INTERACT), LeasePolicy.WAIT,
+            new HunterPlaceUnderFall(route, anchor)));
     }
 
     private static boolean noLavaBelow(HunterRoute route) {

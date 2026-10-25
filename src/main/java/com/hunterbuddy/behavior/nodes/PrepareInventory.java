@@ -16,6 +16,8 @@ import java.util.function.Predicate;
 import net.minecraft.item.ItemStack;
 
 public final class PrepareInventory extends Action {
+    private static final int INVENTORY_WAIT_TICKS = 300;
+    private long unavailableSince;
     private final InventoryLayout layout;
     private final InventoryBridge inventory;
     private final EquipmentJournal journal;
@@ -35,10 +37,12 @@ public final class PrepareInventory extends Action {
     }
 
     @Override
-    protected void onActionStart(TickContext ctx) { ticket = null; attempts = 0; }
+    protected void onActionStart(TickContext ctx) { ticket = null; attempts = 0; unavailableSince = -1; }
 
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
+        if (!inventory.playerClaimable()) return waitForInventory(ctx);
+        unavailableSince = -1;
         Lease lease = ctx.leases().holder(Resource.INVENTORY).filter(l -> l.owner().equals(ctx.owner())).orElseThrow();
         if (ticket != null) {
             if (ticket.failed()) return fail(FailureCode.PREEMPTED, inventory.status());
@@ -58,6 +62,13 @@ public final class PrepareInventory extends Action {
         ticket = inventory.click(inventory.playerSwap(from, to), lease, ctx.nowMs() - ctx.clock().frozenMs(),
             detail -> journal.milestone(ctx, owner, "transferred player layout " + detail));
         return new Running("organizing hotbar");
+    }
+
+    private NodeResult waitForInventory(TickContext ctx) {
+        if (unavailableSince < 0) unavailableSince = ctx.tick();
+        return ctx.tick() - unavailableSince >= INVENTORY_WAIT_TICKS
+            ? fail(FailureCode.PREEMPTED, "player inventory unavailable or foreign screen")
+            : new Running("waiting for the player inventory");
     }
 
     @Override
