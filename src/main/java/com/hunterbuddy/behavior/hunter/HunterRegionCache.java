@@ -43,8 +43,10 @@ public final class HunterRegionCache {
                 HunterRegionSnapshot snapshot = entry.getValue().join();
                 if (snapshot == null) grid.region(HunterCell.x(address.key()) * 32, HunterCell.z(address.key()) * 32);
                 else grid.install(snapshot);
+                if (HunterPerceptionLog.enabled()) HunterPerceptionLog.async(address.dimension(), "REGION_READY", grid.snapshot(address.key()));
             } catch (RuntimeException ex) {
                 failed.add(address);
+                HunterPerceptionLog.failed(address.dimension(), "REGION_FAILED", ex);
                 log.accept("HunterBot REGION_LOAD_DROPPED " + address + " reason=" + ex.getMessage());
             }
             reads.remove(address);

@@ -457,6 +457,24 @@ public final class HunterRoute {
         if (crossings.removeIf(known -> known.id().equals(crossing.id()))) runtime.log("CROSSING_RETURNED crossing=" + crossing.id());
     }
 
+    Map<String, Object> perceptionState() {
+        Map<String, Object> data = new java.util.LinkedHashMap<>();
+        data.put("stateRestored", stateRestored);
+        data.put("pilot", pilotState());
+        data.put("heading", heading);
+        data.put("paletteChunksEnabled", paletteChunksEnabled);
+        data.put("lastViewEnd", lastViewEnd);
+        data.put("follower", modernTrail == null ? null : modernTrail.perceptionState(clockTick));
+        data.put("eraAnchors", List.copyOf(eraAnchors));
+        HunterGrid grid = runtime.regions().grid(dimension);
+        data.put("frontiers", grid == null ? new java.util.LinkedHashMap<>() : new java.util.LinkedHashMap<>(grid.frontier));
+        data.put("measuredVd", grid == null ? 0 : grid.measuredVd);
+        data.put("measuredWidthSamples", grid == null ? 0 : grid.measuredWidthSamples);
+        data.put("branches", ledger.deferrals(clockTick));
+        data.put("ends", ledger.ends());
+        return data;
+    }
+
     HunterPilotState pilotState() {
         Map<HunterDimension, HunterBranchState> snapshot = new EnumMap<>(branches);
         if (dimension != null) snapshot.put(dimension, branchState());

@@ -100,9 +100,11 @@ public final class HunterChunkIntake implements AutoCloseable {
             && previous.palette() == PaletteState.LINEAR && cell.era() != previous.era();
         if (!observation.received() && previous != null && !reclassified) {
             grid.region(cell.x(), cell.z()).lockFirstReceipt(cell);
+            if (HunterPerceptionLog.enabled()) HunterPerceptionLog.async(world.dimension(), "CHUNK_RECEIPT", observation);
             return;
         }
         grid.put(cell);
+        if (HunterPerceptionLog.enabled()) HunterPerceptionLog.async(world.dimension(), "CHUNK_CLASSIFICATION", observation);
         signals.chunks(world.session(), world.dimension(), observation.signals(), settings.signalPolicy());
         HunterCell stored = grid.cell(cell.x(), cell.z());
         if (observation.received()) {

@@ -70,6 +70,7 @@ import com.hunterbuddy.behavior.routine.GateCombatRoutine;
 import com.hunterbuddy.behavior.routine.GateRegearRoutine;
 import com.hunterbuddy.behavior.routine.GateSurvivalRoutine;
 import com.hunterbuddy.behavior.trace.JsonlSink;
+import com.hunterbuddy.behavior.trace.PerceptionJsonlSink;
 import com.hunterbuddy.behavior.trace.LogSink;
 import com.hunterbuddy.util.ServerSlot;
 import java.util.ArrayList;
@@ -121,6 +122,7 @@ public final class TreeJava extends Module {
     private final BehaviorMessages messages = new BehaviorMessages(text -> info("%s", CoordinateCensor.apply(text)), HunterBuddyAddon.LOG::info,
         () -> mc.world != null);
     private final AlertPlugin alerts = new AlertPlugin(messages::alert, messages::stopped);
+    private final PerceptionJsonlSink perception = new PerceptionJsonlSink(MeteorClient.FOLDER.toPath().resolve("hunterbuddy/bt"));
     private final JsonlSink jsonl = new JsonlSink(MeteorClient.FOLDER.toPath().resolve("hunterbuddy/bt"), fullTraceLog::get);
     private final BehaviorEngine engine = new BehaviorEngine(new Clock(), alerts::stopped,
         alerts::notify, new LogSink(HunterBuddyAddon.LOG::info, fullTraceLog::get), jsonl);
@@ -159,6 +161,7 @@ public final class TreeJava extends Module {
         engine.bots().register("hunterbot", () -> hunterSettings.autopilot()
             ? new com.hunterbuddy.behavior.hunter.HunterPilotBot(hunterSettings, world, baritone, engine.outputs())
             : new com.hunterbuddy.behavior.hunter.HunterBot(hunterSettings));
+        hunterSettings.perceptionSink(perception::accept, perception::available);
         hunterSettings.actionRunner(this::runBotAction);
         hunterSettings.modeChanged(() -> mc.execute(() -> {
             if (isActive() && selectedBot.get().equals("hunterbot")) switchBot("hunterbot");

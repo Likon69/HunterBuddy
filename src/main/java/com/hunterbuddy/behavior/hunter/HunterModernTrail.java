@@ -7,6 +7,7 @@ import com.hunterbuddy.util.TrailHeading;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 import net.minecraft.util.math.BlockPos;
 
@@ -90,7 +91,7 @@ public final class HunterModernTrail {
         if (view.chosen() != null) {
             previousChoice = view.chosen().heading();
             resetUnseen();
-            lastFollowedEnd = new HunterViewEnd(view.chosen().cell(), view.chosen().heading());
+            lastFollowedEnd = view.followedEnd();
         }
         if (arrival && view.chosen() != null) {
             trailHeading.reset(Math.toDegrees(view.chosen().heading()) - 90);
@@ -219,11 +220,11 @@ public final class HunterModernTrail {
     }
 
     void noteVisibleFollow() {
-        if (view == null || view.lost() || view.cap() == null) return;
+        if (view == null || view.lost()) return;
         if (view.chosen() != null) {
             resetUnseen();
-            lastFollowedEnd = new HunterViewEnd(view.chosen().cell(), view.chosen().heading());
-        } else if (lastFollowedEnd == null) lastFollowedEnd = new HunterViewEnd(view.cap(), steadyHeading());
+            lastFollowedEnd = view.followedEnd();
+        } else if (lastFollowedEnd == null) lastFollowedEnd = view.end();
     }
 
     private void resetUnseen() {
@@ -242,7 +243,8 @@ public final class HunterModernTrail {
         trailHeading.reset(Math.toDegrees(unseenEnd.direction()) - 90);
         unseenTarget = advancePoint(advanceFrom, unseenEnd.direction(), MAX_UNSEEN_ADVANCE_BLOCKS, sensors.feetY());
         log.accept("UNSEEN_ADVANCE from=" + sensors.feetX() + "," + sensors.feetZ()
-            + " cap=" + Math.toDegrees(unseenEnd.direction()) + " chunks=" + MAX_UNSEEN_ADVANCE_CHUNKS
+            + " cap=" + Math.toDegrees(unseenEnd.direction()) + " trailDir=" + Math.toDegrees(unseenEnd.direction())
+            + " chunks=" + MAX_UNSEEN_ADVANCE_CHUNKS
             + " lastTrail=" + HunterCell.x(unseenEnd.cap()) + "," + HunterCell.z(unseenEnd.cap())
             + " beyondEnd=" + beyondEnd(sensors.x(), sensors.z()));
         return unseenTarget;
@@ -317,6 +319,21 @@ public final class HunterModernTrail {
     public void restoreFollowed(double blocks) {
         if (!Double.isFinite(blocks) || blocks < 0) throw new IllegalArgumentException("Invalid followed distance");
         followed = blocks;
+    }
+
+    Map<String, Object> perceptionState(long now) {
+        Map<String, Object> data = new java.util.LinkedHashMap<>();
+        data.put("follower", snapshot(now));
+        data.put("steady", steadyHeading());
+        data.put("previousChoice", Double.isFinite(previousChoice) ? previousChoice : null);
+        data.put("lastFollowedEnd", lastFollowedEnd);
+        data.put("unseenEnd", unseenEnd);
+        data.put("advanceFrom", advanceFrom);
+        data.put("advanceStartedAt", advanceStartedAt);
+        data.put("unseenSince", unseenSince);
+        data.put("followed", followed);
+        data.put("reach", reach);
+        return data;
     }
 
     public HunterFollowerState snapshot(long now) {

@@ -81,10 +81,17 @@ public final class HunterAnalysis implements AutoCloseable {
             HunterTopologyResult result = analysis.get();
             if (analyzing.session() != world.session() || regions.memory() == null) return;
             HunterGrid grid = regions.memory().server(analyzing.server()).get(result.dimension());
-            exploration.merge(grid, ownPassages.exclude(result, regions.memory().server(analyzing.server())), settings.tuning(),
+            HunterTopologyResult applied = ownPassages.exclude(result, regions.memory().server(analyzing.server()));
+            exploration.merge(grid, applied, settings.tuning(),
                 settings.integer("metadata-per-region"), System.currentTimeMillis(), log);
+            if (HunterPerceptionLog.enabled()) HunterPerceptionLog.async(result.dimension(), "ANALYSIS",
+                HunterPerceptionLog.data("centerX", result.centerX(), "centerZ", result.centerZ(), "radius", result.radius(),
+                    "segments", applied.segments(), "nodes", applied.nodes().stream().map(HunterNode::snapshot).toList(),
+                    "completeWidths", new java.util.LinkedHashMap<>(applied.completeWidths())));
             int previous = grid.measuredVd;
             exploration.measureVd(grid, settings.integer("min-width-samples"));
+            HunterPerceptionLog.async(result.dimension(), "MEASURED_VD", HunterPerceptionLog.data("value", grid.measuredVd, "samples", grid.measuredWidthSamples));
+            if (HunterPerceptionLog.enabled()) HunterPerceptionLog.async(result.dimension(), "GRID_TOPOLOGY", HunterPerceptionLog.topology(grid));
             if (grid.measuredVd != previous) log.accept("HunterBot MEASURED_VD dim=" + result.dimension() + " vd=" + grid.measuredVd
                 + " width=" + (2 * grid.measuredVd + 1) + " samples=" + grid.measuredWidthSamples + " expected112Width=9 measurementOnly=true");
         } catch (InterruptedException ex) {

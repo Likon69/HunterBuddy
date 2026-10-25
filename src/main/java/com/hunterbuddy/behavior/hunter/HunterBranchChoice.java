@@ -127,9 +127,14 @@ final class HunterBranchChoice {
         if (fieldPending) { next = null; return false; }
         if (next != null) return true;
         if (saved == null) return requestSavedFrontier();
-        if (!saved.isDone()) return false;
-        try { next = saved.join(); }
+        if (!HunterPerceptionLog.ready("SAVED_FRONTIER_READY", saved.isDone())) return false;
+        try {
+            next = saved.join();
+            if (HunterPerceptionLog.enabled()) HunterPerceptionLog.async(route.dimension(), "SAVED_FRONTIER",
+                java.util.Collections.singletonMap("frontier", next));
+        }
         catch (RuntimeException ex) {
+            HunterPerceptionLog.failed(route.dimension(), "SAVED_FRONTIER_FAILED", ex);
             route.runtime.log("FRONTIER_READ_FAILED reason=" + ex.getMessage());
             saved = null;
             throw ex;
@@ -143,7 +148,7 @@ final class HunterBranchChoice {
     }
 
     void retryFrontierRead() {
-        if (saved != null && saved.isDone() && route.player.nowMs() - savedReadAt >= frontierReadMillis()) saved = null;
+        if (saved != null && HunterPerceptionLog.ready("SAVED_FRONTIER_RETRY_READY", saved.isDone()) && route.player.nowMs() - savedReadAt >= frontierReadMillis()) saved = null;
     }
 
     private HunterFrontier bestFresh() { return bestAmong(this::openOrWoken, branch -> 0); }

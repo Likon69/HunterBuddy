@@ -182,6 +182,7 @@ public final class HunterVisibleTrail {
     public Long anchor() { return anchor; }
     public Long cap() { return cap; }
     HunterViewEnd end() { return cap == null ? null : new HunterViewEnd(cap, localDirection(cap)); }
+    HunterViewEnd followedEnd() { return chosen == null ? null : new HunterViewEnd(chosen.cell(), localDirection(chosen.cell())); }
     public Long target() { return target == null ? null : Long.valueOf(target.cell()); }
     public boolean lost() { return target == null; }
     public int chunkX() { return x; }
@@ -228,7 +229,7 @@ public final class HunterVisibleTrail {
 
     private Long deepest(Map<Long, Integer> depths) {
         Comparator<Long> deepestFirst = Comparator.comparingInt(depths::get);
-        return depths.keySet().stream().max(deepestFirst
+        return depths.keySet().stream().filter(cell -> alignment(direction(cell)) <= UNSEEN_CONE).max(deepestFirst
             .thenComparingDouble((Long cell) -> -axisOffset(cell)).thenComparingLong((Long cell) -> -cell)).orElse(null);
     }
 
