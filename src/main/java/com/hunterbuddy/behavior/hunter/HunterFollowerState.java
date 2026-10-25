@@ -5,7 +5,7 @@ import java.util.List;
 public record HunterFollowerState(double steady, double wanted, List<Double> headingHistory,
                                   boolean arrival, boolean returning, boolean escaping,
                                   int escapes, double approach, HunterCheckPoint approachStart, Double approachHeading,
-                                  HunterCheckPoint spent, Double previousChoice, Double followX, Double followZ, long followTick,
+                                  HunterCheckPoint spent, Double followX, Double followZ, long followTick,
                                   long clock, HunterViewInput view, Long observedCell, long observedTick, HunterCheckPoint turn) {
     public boolean valid() {
         return Double.isFinite(steady) && steady >= 0 && steady < 360 && Double.isFinite(wanted) && wanted >= 0 && wanted < 360
@@ -13,7 +13,7 @@ public record HunterFollowerState(double steady, double wanted, List<Double> hea
             && headingHistory.stream().allMatch(value -> value != null && Double.isFinite(value))
             && escapes >= 0 && escapes <= 3 && Double.isFinite(approach) && approach >= 0
             && (approachStart == null) == (approachHeading == null) && pointValid(approachStart) && pointValid(spent) && pointValid(turn)
-            && finiteOrNull(approachHeading) && finiteOrNull(previousChoice) && finiteOrNull(followX) && finiteOrNull(followZ)
+            && finiteOrNull(approachHeading) && finiteOrNull(followX) && finiteOrNull(followZ)
             && (view == null || view.valid());
     }
 

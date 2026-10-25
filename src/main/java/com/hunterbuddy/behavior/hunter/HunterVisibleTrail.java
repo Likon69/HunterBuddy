@@ -91,7 +91,8 @@ public final class HunterVisibleTrail {
         } else {
             List<HunterTrailBranch> continuations = continuations();
             boolean unseenAhead = continuations.isEmpty() && !rules.around() && unseenAhead();
-            chosen = choose(continuations.isEmpty() ? branches.stream()
+            HunterTrailBranch followed = unfinishedFollowed();
+            chosen = followed != null ? followed : choose(continuations.isEmpty() ? branches.stream()
                 .filter(branch -> !branch.towardHighway() && (!unseenAhead || alignment(branch.heading()) <= UNSEEN_CONE)).toList() : continuations);
         }
         if (arrival && chosen == null) {
@@ -148,6 +149,13 @@ public final class HunterVisibleTrail {
     private List<HunterTrailBranch> continuations() {
         return branches.stream().filter(branch -> branch.size() >= MIN_CONTINUATION_SIZE && !branch.towardHighway()
             && !inCorridor(branch.cell()) && alignment(branch.heading()) <= CONTINUATION_CONE).toList();
+    }
+
+    private HunterTrailBranch unfinishedFollowed() {
+        if (rules.around() || !Double.isFinite(rules.previousChoice())) return null;
+        HunterTrailBranch followed = closestToPrevious(branches.stream().filter(branch -> !branch.towardHighway()).toList());
+        return followed == null || beyond(followed.cell(), localDirection(followed.cell()), this::era, this::inCorridor) != HunterEndCause.CONTINUES
+            ? null : followed;
     }
 
     void followVisibleContinuation(int follow) {
@@ -312,13 +320,17 @@ public final class HunterVisibleTrail {
                 .thenComparingDouble(branch -> -alignment(branch.heading()))
                 .thenComparingLong(branch -> -branch.cell())).orElseThrow();
         if (!Double.isFinite(rules.previousChoice())) return best;
-        HunterTrailBranch previous = candidates.stream()
+        HunterTrailBranch previous = closestToPrevious(candidates);
+        return previous != null && alignment(previous.heading()) <= alignment(best.heading()) + HYSTERESIS_ALLOWANCE
+            ? previous : best;
+    }
+
+    private HunterTrailBranch closestToPrevious(List<HunterTrailBranch> candidates) {
+        return candidates.stream()
             .filter(branch -> Math.abs(wrap(branch.heading() - rules.previousChoice())) <= HYSTERESIS_WINDOW)
             .min(Comparator.comparingDouble((HunterTrailBranch branch) -> Math.abs(wrap(branch.heading() - rules.previousChoice())))
                 .thenComparing(Comparator.comparingInt(HunterTrailBranch::size).reversed())
                 .thenComparingLong(HunterTrailBranch::cell)).orElse(null);
-        return previous != null && alignment(previous.heading()) <= alignment(best.heading()) + HYSTERESIS_ALLOWANCE
-            ? previous : best;
     }
 
     private double alignment(double direction) { return Math.abs(wrap(direction - heading)); }

@@ -238,6 +238,7 @@ public final class HunterModernTrail {
     BlockPos advanceUnseen(Sensors sensors, long fallback, long tick, Consumer<String> log) {
         if (unseenTarget != null) return unseenTarget;
         if (unseenEnd == null) unseenEnd = advanceOrigin(fallback);
+        previousChoice = Double.NaN;
         advanceFrom = endPoint(unseenEnd);
         advanceStartedAt = tick;
         trailHeading.reset(Math.toDegrees(unseenEnd.direction()) - 90);
@@ -341,7 +342,7 @@ public final class HunterModernTrail {
             arrival, returning, escaping,
             escapes, approach, approachStart == null ? null : HunterCheckPoint.at(approachStart.position()),
             approachStart == null ? null : approachStart.heading(), spent == null ? null : HunterCheckPoint.at(spent),
-            Double.isNaN(previousChoice) ? null : previousChoice, Double.isNaN(followX) ? null : followX,
+            Double.isNaN(followX) ? null : followX,
             Double.isNaN(followZ) ? null : followZ, followTick, now, viewInput, observedCell, observedTick,
             turn == null ? null : HunterCheckPoint.at(turn));
     }
@@ -357,7 +358,6 @@ public final class HunterModernTrail {
         trail.approachStart = state.approachStart() == null ? null : new ApproachStart(state.approachStart().block(), state.approachHeading());
         trail.spent = state.spent() == null ? null : state.spent().block();
         trail.turn = state.turn() == null ? null : state.turn().block();
-        trail.previousChoice = state.previousChoice() == null ? Double.NaN : state.previousChoice();
         trail.followX = state.followX() == null ? Double.NaN : state.followX();
         trail.followZ = state.followZ() == null ? Double.NaN : state.followZ();
         trail.followTick = state.followTick() < 0 ? -1 : Math.max(0, state.followTick() + shift);
@@ -368,9 +368,10 @@ public final class HunterModernTrail {
     void resumeView(HunterFollowerState state, long shift, HunterGrid grid, HunterDimension dimension, HunterNavigation navigation,
                     HunterTuning tuning) {
         if (grid == null || state.view() == null || state.observedCell() == null) return;
-        view = view(grid, dimension, navigation, tuning, state.view());
+        HunterViewInput resumed = state.view().withoutChoice();
+        view = view(grid, dimension, navigation, tuning, resumed);
         if (view.end() != null) lastFollowedEnd = view.end();
-        viewInput = state.view();
+        viewInput = resumed;
         observedCell = state.observedCell();
         observedTick = state.observedTick() + shift;
     }
