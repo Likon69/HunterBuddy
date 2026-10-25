@@ -50,9 +50,7 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
         super.onStart(context);
         identity = world.identity();
         passage.clear();
-        HunterPerceptionLog.open(settings, context.ticks());
         route = new HunterRoute(runtime, settings, world, baritone, outputs, passage, new HunterClientPlayerView(world), new HunterNavigation());
-        HunterPerceptionLog.start(route);
         outputs.mining().breakRule(new HunterMiningRule(route)::allows);
         outputs.mining().protectFromBaritone(List.of(Blocks.OBSIDIAN));
         outputs.placement().airClicks(text -> runtime.log("FRAME_CLICK " + text));
@@ -89,7 +87,6 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
                 route.skip.saveInterrupted(report.reason());
             }
         } finally {
-            HunterPerceptionLog.close();
             passage.clear();
             outputs.flight().releasePilot("bot:" + name());
             super.onStop(report);

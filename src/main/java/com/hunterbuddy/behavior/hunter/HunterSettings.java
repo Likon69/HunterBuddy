@@ -21,9 +21,6 @@ import meteordevelopment.meteorclient.settings.StringSetting;
 public final class HunterSettings {
     private final Map<String, IntSupplier> integers = new HashMap<>();
     private final Map<String, DoubleSupplier> decimals = new HashMap<>();
-    private Setting<Boolean> perceptionLog;
-    private Consumer<java.util.List<HunterPerceptionEvent>> perceptionSink = events -> {};
-    private java.util.function.BooleanSupplier perceptionAvailable = () -> true;
     private Setting<Boolean> waypoints;
     private Setting<Boolean> announcements;
     private Setting<Boolean> autopilot;
@@ -41,18 +38,15 @@ public final class HunterSettings {
 
     public void register(SettingGroup group) {
         if (waypoints != null) return;
-        waypoints = group.add(new BoolSetting.Builder().name("hunter-waypoints").description("Publish only confirmed topology nodes to Xaero.").defaultValue(true).onChanged(value -> HunterPerceptionLog.settingsChanged()).build());
-        announcements = group.add(new BoolSetting.Builder().name("hunter-announcements").description("Announce new nodes and changed shadow decisions in chat.").defaultValue(true).onChanged(value -> HunterPerceptionLog.settingsChanged()).build());
+        waypoints = group.add(new BoolSetting.Builder().name("hunter-waypoints").description("Publish only confirmed topology nodes to Xaero.").defaultValue(true).build());
+        announcements = group.add(new BoolSetting.Builder().name("hunter-announcements").description("Announce new nodes and changed shadow decisions in chat.").defaultValue(true).build());
         autopilot = group.add(new BoolSetting.Builder().name("hunter-autopilot")
             .description("Follow old trails with the behavior flight stack. Changing mode restarts HunterBot and releases its previous controls.")
-            .defaultValue(false).onChanged(value -> { HunterPerceptionLog.settingsChanged(); modeChanged.run(); }).build());
+            .defaultValue(false).onChanged(value -> modeChanged.run()).build());
         group.add(new ButtonSetting("hunter-reset-route", "Forget the current and recent trail routes, saved regear and visited trace in every saved region of this server while HunterBot is stopped.",
             "Reset route", () -> actionRunner.accept(HunterRouteReset::request)));
         endAction = group.add(new EnumSetting.Builder<HunterEndAction>().name("hunter-end-action")
-            .description("Disconnect or stay connected after an explained HunterBot end.").defaultValue(HunterEndAction.DISCONNECT).onChanged(value -> HunterPerceptionLog.settingsChanged()).build());
-        perceptionLog = group.add(new BoolSetting.Builder().name("perception-log")
-            .description("Record replay inputs only in the JSONL file.").defaultValue(true)
-            .onChanged(value -> HunterPerceptionLog.configurationChanged()).build());
+            .description("Disconnect or stay connected after an explained HunterBot end.").defaultValue(HunterEndAction.DISCONNECT).build());
         declare(group);
     }
 
@@ -243,7 +237,7 @@ public final class HunterSettings {
             return;
         }
         Setting<Integer> setting = group.add(new IntSetting.Builder().name("hunter-" + name).description(description)
-            .defaultValue(value).min(min).max(max).sliderRange(min, max).onChanged(changed -> HunterPerceptionLog.settingsChanged()).build());
+            .defaultValue(value).min(min).max(max).sliderRange(min, max).build());
         integers.put(name, setting::get);
     }
 
@@ -253,36 +247,14 @@ public final class HunterSettings {
             return;
         }
         Setting<Double> setting = group.add(new DoubleSetting.Builder().name("hunter-" + name).description(description)
-            .defaultValue(value).min(min).max(max).sliderRange(min, max).onChanged(changed -> HunterPerceptionLog.settingsChanged()).build());
+            .defaultValue(value).min(min).max(max).sliderRange(min, max).build());
         decimals.put(name, setting::get);
     }
 
     private Supplier<String> text(SettingGroup group, String name, String value, String description) {
         if (group == null) return () -> value;
-        Setting<String> setting = group.add(new StringSetting.Builder().name(name).description(description).defaultValue(value).onChanged(changed -> HunterPerceptionLog.settingsChanged()).build());
+        Setting<String> setting = group.add(new StringSetting.Builder().name(name).description(description).defaultValue(value).build());
         return setting::get;
-    }
-
-    public boolean perceptionLog() { return perceptionLog == null || perceptionLog.get(); }
-    public void perceptionSink(Consumer<java.util.List<HunterPerceptionEvent>> sink, java.util.function.BooleanSupplier available) {
-        perceptionSink = java.util.Objects.requireNonNull(sink);
-        perceptionAvailable = java.util.Objects.requireNonNull(available);
-    }
-    boolean perceptionAvailable() { return perceptionAvailable.getAsBoolean(); }
-    Consumer<java.util.List<HunterPerceptionEvent>> perceptionSink() { return perceptionSink; }
-
-    Map<String, Object> values() {
-        Map<String, Object> values = new java.util.TreeMap<>();
-        integers.forEach((name, value) -> values.put(name, value.getAsInt()));
-        decimals.forEach((name, value) -> values.put(name, value.getAsDouble()));
-        values.put("hunter-waypoints", waypoints == null || waypoints.get());
-        values.put("hunter-announcements", announcements == null || announcements.get());
-        values.put("hunter-autopilot", autopilot());
-        values.put("hunter-end-action", endAction == null ? HunterEndAction.DISCONNECT : endAction.get());
-        values.put("perception-log", perceptionLog());
-        values.put("hunter-portal-sides", squareSides.get());
-        values.put("hunter-passage-sides", passageSides.get());
-        return values;
     }
 
     public int integer(String name) {

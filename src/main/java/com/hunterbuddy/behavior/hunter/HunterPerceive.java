@@ -22,7 +22,6 @@ public final class HunterPerceive extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            HunterPerceptionLog.player(ctx);
             route.runtime.tick(ctx.tick());
             route.clockTick = ctx.tick();
             route.regear.tick(ctx.tick(), ctx.sensors());
@@ -32,6 +31,5 @@ public final class HunterPerceive extends Action {
             return new Running(route.runtime.status());
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
-        finally { HunterPerceptionLog.flush(); }
     }
 }

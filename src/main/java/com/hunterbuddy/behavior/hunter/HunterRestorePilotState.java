@@ -30,16 +30,14 @@ public final class HunterRestorePilotState extends Action {
                     loading = CompletableFuture.completedFuture(new HunterPilotState());
                 }
             }
-            if (!route.memoryLoaded() || !HunterPerceptionLog.ready("RESTORE_READY", loading.isDone())) return new Running("waiting for hunter pilot state and memory");
+            if (!route.memoryLoaded() || !loading.isDone()) return new Running("waiting for hunter pilot state and memory");
             HunterPilotState state;
             try { state = loading.join(); }
             catch (RuntimeException ex) {
                 route.runtime.log("PILOT_STATE_UNREADABLE reason=" + ex.getMessage());
                 state = new HunterPilotState();
             }
-            if (HunterPerceptionLog.enabled()) HunterPerceptionLog.async(route.dimension(), "RESTORED_PILOT", state);
             route.restore(state);
-            if (HunterPerceptionLog.enabled()) HunterPerceptionLog.async(route.dimension(), "RESTORED_ROUTE", route.perceptionState());
             route.regear.restore(ctx, state.regearReset());
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }

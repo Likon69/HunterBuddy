@@ -38,9 +38,6 @@ public final class TickContext {
     private Hook executedHook;
     private int landingDepth;
     private Consumer<String> checkpointHandler = owner -> {};
-    private Consumer<TickContext> sampleObserver = ctx -> {};
-
-    public void sampleObserver(Consumer<TickContext> observer) { sampleObserver = Objects.requireNonNull(observer); }
 
     void checkpointHandler(Consumer<String> handler) { checkpointHandler = Objects.requireNonNull(handler); }
 
@@ -69,7 +66,6 @@ public final class TickContext {
         executedHook = null;
         monitor.observeSetbacks(tick(), sensors.setbacks());
         series.sample(tick(), sensors, monitor.samplesValid(tick()));
-        sampleObserver.accept(this);
     }
 
     public void end() {

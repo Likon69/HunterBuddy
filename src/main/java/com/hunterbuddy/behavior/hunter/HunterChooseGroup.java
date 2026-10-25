@@ -30,9 +30,8 @@ public final class HunterChooseGroup extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            if (!HunterPerceptionLog.ready("GROUP_CANDIDATES_READY", reading.isDone())) return new Running("reading saved segments and the XaeroPlus window off the game thread");
+            if (!reading.isDone()) return new Running("reading saved segments and the XaeroPlus window off the game thread");
             HunterGroupCandidates read = reading.join();
-            if (HunterPerceptionLog.enabled()) HunterPerceptionLog.async(route.dimension(), "GROUP_CANDIDATES", read);
             if (read.xaeroUnavailable() != null) route.runtime.log("GROUP_XAERO_UNAVAILABLE reason=" + read.xaeroUnavailable());
             if (read.xaeroRead() != null) route.runtime.log(read.xaeroRead().line());
             HunterGroupCandidates all = HunterGroupCandidates.fromGrid(route.runtime.regions().grid()).merge(read);
@@ -45,9 +44,6 @@ public final class HunterChooseGroup extends Action {
             route.search.choose(nearest, nearest.distance(route.player.x(), route.player.z()), rules.describe());
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
-        catch (RuntimeException ex) {
-            HunterPerceptionLog.failed(route.dimension(), "GROUP_CANDIDATES_FAILED", ex);
-            return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName()));
-        }
+        catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
     }
 }

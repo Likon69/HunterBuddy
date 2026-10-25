@@ -7,7 +7,6 @@ import com.hunterbuddy.util.TrailHeading;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
-import java.util.Map;
 import java.util.function.Consumer;
 import net.minecraft.util.math.BlockPos;
 
@@ -320,21 +319,6 @@ public final class HunterModernTrail {
     public void restoreFollowed(double blocks) {
         if (!Double.isFinite(blocks) || blocks < 0) throw new IllegalArgumentException("Invalid followed distance");
         followed = blocks;
-    }
-
-    Map<String, Object> perceptionState(long now) {
-        Map<String, Object> data = new java.util.LinkedHashMap<>();
-        data.put("follower", snapshot(now));
-        data.put("steady", steadyHeading());
-        data.put("previousChoice", Double.isFinite(previousChoice) ? previousChoice : null);
-        data.put("lastFollowedEnd", lastFollowedEnd);
-        data.put("unseenEnd", unseenEnd);
-        data.put("advanceFrom", advanceFrom);
-        data.put("advanceStartedAt", advanceStartedAt);
-        data.put("unseenSince", unseenSince);
-        data.put("followed", followed);
-        data.put("reach", reach);
-        return data;
     }
 
     public HunterFollowerState snapshot(long now) {

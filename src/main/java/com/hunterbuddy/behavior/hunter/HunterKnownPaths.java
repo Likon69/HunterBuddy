@@ -226,8 +226,6 @@ final class HunterKnownPaths {
             spent++;
             expand(open.polledCell(), open.polledCost());
         }
-        if (HunterPerceptionLog.enabled()) HunterPerceptionLog.async(dimension, "KNOWN_FIELD",
-            HunterPerceptionLog.data("start", start, "target", target, "settled", settled.size(), "spent", spent, "startedTick", startedTick, "finished", finished()));
         log.accept("KNOWN_FIELD cells=" + settled.size() + " settled=" + settled.contains(target)
             + " ms=" + Math.round((System.nanoTime() - began) / 100_000.0) / 10.0 + " ticks=" + (tick - startedTick + 1) + " tickCells=" + spent);
         if (!settled.contains(target) && finished() && tick - startedTick > Math.max(fieldAge.getAsInt(), FIELD_CELLS / TICK_CELLS + 1)) {

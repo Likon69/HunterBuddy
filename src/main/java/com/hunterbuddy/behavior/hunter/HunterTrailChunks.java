@@ -61,10 +61,9 @@ public final class HunterTrailChunks {
 
     public ChunkEra era(HunterGrid grid, HunterDimension dimension, int x, int z) {
         HunterCell cell = grid == null ? null : grid.cell(x, z);
-        ChunkEra era = flags.old(x, z, dimension) || cell != null && cell.era() == ChunkEra.OLD_112 ? ChunkEra.OLD_112
-            : flags.fresh(x, z, dimension) ? ChunkEra.MODERN_FRESH_MINE
-            : flags.stored(x, z, dimension) ? ChunkEra.MODERN_STORED : cell == null ? ChunkEra.UNSEEN : cell.era();
-        HunterPerceptionLog.read(grid, dimension, HunterCell.key(x, z), era);
-        return era;
+        if (flags.old(x, z, dimension) || cell != null && cell.era() == ChunkEra.OLD_112) return ChunkEra.OLD_112;
+        if (flags.fresh(x, z, dimension)) return ChunkEra.MODERN_FRESH_MINE;
+        if (flags.stored(x, z, dimension)) return ChunkEra.MODERN_STORED;
+        return cell == null ? ChunkEra.UNSEEN : cell.era();
     }
 }

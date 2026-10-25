@@ -30,22 +30,16 @@ public final class HunterGrid {
     public final HunterTrailCensus census = new HunterTrailCensus();
     private final Map<EntityKind, HunterSignal.Key> entitySignals = new HashMap<>();
     public volatile List<HunterPassageZone> passageZones = List.of();
-    transient HunterRegion perceptionReadRegion;
     public int measuredVd;
     public int measuredWidthSamples;
 
     public HunterCell cell(int x, int z) {
         HunterRegion region = regions.get(HunterRegion.key(x, z));
-        HunterCell cell = region == null ? null : region.cell(x, z);
-        perceptionReadRegion = region;
-        HunterPerceptionLog.cell(region, HunterCell.key(x, z), cell);
-        return cell;
+        return region == null ? null : region.cell(x, z);
     }
 
     public HunterRegion region(int x, int z) {
-        HunterRegion region = regions.computeIfAbsent(HunterRegion.key(x, z), key -> new HunterRegion(Math.floorDiv(x, 32), Math.floorDiv(z, 32)));
-        HunterPerceptionLog.region(this, region);
-        return region;
+        return regions.computeIfAbsent(HunterRegion.key(x, z), key -> new HunterRegion(Math.floorDiv(x, 32), Math.floorDiv(z, 32)));
     }
 
     public void put(HunterCell cell) {
@@ -116,9 +110,7 @@ public final class HunterGrid {
         HunterRegion region = regions.get(HunterRegion.key(HunterCell.x(key), HunterCell.z(key)));
         if (region == null) return false;
         int index = Math.floorMod(HunterCell.z(key), 32) * 32 + Math.floorMod(HunterCell.x(key), 32);
-        boolean visited = ((region.states[index] & 0xffff) >> 8 & HunterCell.VISITED) != 0;
-        HunterPerceptionLog.visitedRead(region, key, visited);
-        return visited;
+        return ((region.states[index] & 0xffff) >> 8 & HunterCell.VISITED) != 0;
     }
 
     public void visit(long key) {
@@ -132,7 +124,6 @@ public final class HunterGrid {
         node.confirmedEnd |= previous != null && previous.confirmedEnd;
         if (node.skip == null && previous != null) node.skip = previous.skip;
         nodes.put(node.id, node);
-        if (HunterPerceptionLog.enabled()) HunterPerceptionLog.mutation(this, "NODE_IN", node.snapshot());
         region(node.chunkX, node.chunkZ).nodes.add(node.id);
         nodeIndex.put(node.id, node.chunkX, node.chunkZ, node.chunkX, node.chunkZ, node);
         changedNodes.add(node.id);
@@ -144,7 +135,6 @@ public final class HunterGrid {
         HunterNode node = nodes.remove(id);
         if (node == null) return;
         nodeIndex.remove(id);
-        HunterPerceptionLog.mutation(this, "NODE_OUT", id);
         HunterRegion region = regions.get(HunterRegion.key(node.chunkX, node.chunkZ));
         if (region != null) region.nodes.remove(id);
         changedNodes.remove(id);
@@ -155,7 +145,6 @@ public final class HunterGrid {
 
     public void putSegment(HunterSegment segment) {
         HunterSegment previous = segments.put(segment.id(), segment);
-        HunterPerceptionLog.mutation(this, "SEGMENT_IN", segment);
         if (previous != null) {
             long previousAnchor = previous.centerline().get(previous.centerline().size() / 2);
             HunterRegion previousRegion = regions.get(HunterRegion.key(HunterCell.x(previousAnchor), HunterCell.z(previousAnchor)));
@@ -174,7 +163,6 @@ public final class HunterGrid {
     public void removeSegment(String id) {
         HunterSegment segment = segments.remove(id);
         if (segment == null) return;
-        HunterPerceptionLog.mutation(this, "SEGMENT_OUT", id);
         segmentIndex.remove(id);
         long anchor = segment.centerline().get(segment.centerline().size() / 2);
         HunterRegion region = regions.get(HunterRegion.key(HunterCell.x(anchor), HunterCell.z(anchor)));
@@ -187,7 +175,6 @@ public final class HunterGrid {
     public void putFrontier(HunterFrontier branch) {
         removeFrontier(branch.id());
         frontier.put(branch.id(), branch);
-        HunterPerceptionLog.mutation(this, "FRONTIER_IN", branch);
         region(HunterCell.x(branch.target()), HunterCell.z(branch.target())).frontier.add(branch.id());
         touch(HunterCell.x(branch.target()), HunterCell.z(branch.target()));
     }
@@ -195,7 +182,6 @@ public final class HunterGrid {
     public void removeFrontier(String id) {
         HunterFrontier branch = frontier.remove(id);
         if (branch == null) return;
-        HunterPerceptionLog.mutation(this, "FRONTIER_OUT", id);
         HunterRegion region = regions.get(HunterRegion.key(HunterCell.x(branch.target()), HunterCell.z(branch.target())));
         if (region != null) {
             region.frontier.remove(id);
@@ -266,7 +252,6 @@ public final class HunterGrid {
         if (regions.containsKey(key)) return;
         HunterRegion region = snapshot.region();
         regions.put(key, region);
-        HunterPerceptionLog.region(this, region);
         snapshot.nodes().forEach(this::putNode);
         snapshot.segments().forEach(this::putSegment);
         snapshot.frontier().forEach(this::putFrontier);
@@ -282,7 +267,6 @@ public final class HunterGrid {
     }
 
     public void evict(long key) {
-        HunterPerceptionLog.evicted(this, key);
         HunterRegion region = regions.get(key);
         if (region == null) return;
         for (String id : new ArrayList<>(region.nodes)) removeNode(id, false);

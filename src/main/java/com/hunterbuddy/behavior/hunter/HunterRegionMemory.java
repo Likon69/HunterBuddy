@@ -29,20 +29,12 @@ public final class HunterRegionMemory implements AutoCloseable, HunterRouteRegio
 
     public void load() {
         if (memory == null && loading.isDone()) {
-            try {
-                memory = loading.join();
-                if (HunterPerceptionLog.enabled()) HunterPerceptionLog.async(world.dimension(), "MEMORY_READY",
-                    HunterPerceptionLog.data("server", world.server(), "summaries", new java.util.LinkedHashMap<>(memory.summaries.getOrDefault(world.server(), new java.util.LinkedHashMap<>()))));
-            }
-            catch (RuntimeException ex) {
-                HunterPerceptionLog.failed(world.dimension(), "MEMORY_FAILED", ex);
-                throw new IllegalStateException("Hunter memory unavailable; original file preserved", ex);
-            }
+            try { memory = loading.join(); }
+            catch (RuntimeException ex) { throw new IllegalStateException("Hunter memory unavailable; original file preserved", ex); }
         }
     }
 
     public void tick(int x, int z) {
-        HunterPerceptionLog.grid(world.dimension(), grid());
         cache.tick(memory, world.server(), world.dimension(), x, z);
         cache.tick(memory, world.server(), world.dimension().opposite(), (int) Math.floor(world.dimension().project(client.player.getX()) / 16),
             (int) Math.floor(world.dimension().project(client.player.getZ()) / 16));

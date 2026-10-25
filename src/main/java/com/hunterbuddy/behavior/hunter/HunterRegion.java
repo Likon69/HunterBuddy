@@ -23,7 +23,6 @@ public final class HunterRegion {
     public final Set<String> checks = new HashSet<>();
     public final Map<HunterSignal.Key, HunterSignal> signals = new HashMap<>();
     public final int[] signalKinds = new int[1024];
-    transient HunterPerceptionRegion perception;
     public long revision;
     public long savedRevision;
 
@@ -73,7 +72,6 @@ public final class HunterRegion {
         lastSeen[index] = cell.seenAt();
         arrivalMs[index] = cell.arrivalMs();
         revision++;
-        HunterPerceptionLog.classified(this, old, cell, era);
     }
 
     public void visit(int chunkX, int chunkZ) {
@@ -81,7 +79,6 @@ public final class HunterRegion {
         if (((states[index] & 0xffff) >> 8 & HunterCell.VISITED) != 0) return;
         states[index] |= (short) (HunterCell.VISITED << 8);
         revision++;
-        HunterPerceptionLog.visited(this, chunkX, chunkZ);
     }
 
     public void lockFirstReceipt(HunterCell observed) {
