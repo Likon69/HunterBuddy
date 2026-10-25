@@ -37,6 +37,13 @@ final class HunterCrossingFailures {
             new HunterMarkCheckFailed(check, "BUILD", check.returnFailure())));
     }
 
+    static Node igniteFailure(HunterCheckContext check, HunterCheckRecord.Result failure) {
+        return new Selector("shift-or-fail-ignite",
+            new Sequence("shift-before-lighting-blocked-interior", new Condition("frame-interior-blocked", sensors -> check.interiorBlocked()),
+                shiftOrAbort(check, "IGNITE", failure)),
+            fail(check, "IGNITE", failure));
+    }
+
     static Node shiftOrAbort(HunterCheckContext check, String stage, HunterCheckRecord.Result failure) {
         return HunterTreeKit.recoverThen("recover-before-crossing-retry", recover(check), new Selector("shift-or-abort(" + stage + ")",
             new Sequence("shift-in-air", new Condition("crossing-attempts-left", sensors -> check.crossingAttemptsLeft()), new HunterNoteCrossingShift(check)),

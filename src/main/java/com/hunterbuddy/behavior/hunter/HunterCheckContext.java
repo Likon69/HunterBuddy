@@ -151,6 +151,7 @@ public final class HunterCheckContext {
         return readyToAnchor() && !reused.present() && sensors.onGround() && HunterGroundBelow.dryFloorUnderfoot(route.world);
     }
     boolean returnPortalUnsearched() { return !returnPortalSearched; }
+    boolean interiorBlocked() { return site != null && !site.blockedInterior(route.world).isEmpty(); }
     boolean noFrameBlockPlaced() { return site == null || site.frame().stream().noneMatch(placed::contains); }
     boolean crossingAttemptsLeft() { return aim.attemptsLeft(); }
     BlockPos recoveryAnchor() { return platform.standing() ? platform.cell() : drop.anchor; }

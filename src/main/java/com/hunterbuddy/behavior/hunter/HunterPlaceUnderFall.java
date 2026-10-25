@@ -54,7 +54,7 @@ public final class HunterPlaceUnderFall extends Action {
 
     private NodeResult send(TickContext ctx) {
         ClientPlayerEntity player = route.world.client().player;
-        List<BlockPos> cells = AirCatch.cells(player.getEntityPos(), player.getVelocity(), player.getEyePos(), cell -> route.world.inBounds(cell) && route.world.loaded(cell) && route.world.state(cell).isReplaceable());
+        List<BlockPos> cells = AirCatch.cells(player.getEntityPos(), player.getVelocity(), player.getEyePos(), cell -> catchable(cell, ctx.tick()));
         int slot = route.world.findSlot(stack -> stack.isOf(Items.OBSIDIAN));
         if (cells.isEmpty() || slot < 0) return new Running("no catch cell within reach");
         int budget = AirCatch.blocksPerTick(player.getVelocity().y);
@@ -66,6 +66,7 @@ public final class HunterPlaceUnderFall extends Action {
             if (!sent) route.lava.noteCellChosen(ctx.tick());
             aimAt(ctx, player, hit, slot);
             PlacementUtils.placeHit(hit, Hand.MAIN_HAND, true);
+            notePending(ctx, cell, hit);
             sent = true;
             budget--;
         }
@@ -73,6 +74,16 @@ public final class HunterPlaceUnderFall extends Action {
         sentAt = ctx.tick();
         route.lava.noteSent(ctx.tick());
         return new Running("obsidian sent, waiting to stand on a block");
+    }
+
+    private boolean catchable(BlockPos cell, long tick) {
+        return route.world.inBounds(cell) && route.world.loaded(cell) && route.world.state(cell).isReplaceable() && !route.pendingCells.pending(cell, tick);
+    }
+
+    private void notePending(TickContext ctx, BlockPos cell, BlockHitResult hit) {
+        route.pendingCells.add(cell, ctx.tick());
+        route.runtime.log("AIR_CATCH_SENT cell=" + HunterCellText.of(cell) + " tick=" + ctx.tick()
+            + " against=" + HunterCellText.of(hit.getBlockPos()) + " face=" + hit.getSide());
     }
 
     private void aimAt(TickContext ctx, ClientPlayerEntity player, BlockHitResult hit, int slot) {

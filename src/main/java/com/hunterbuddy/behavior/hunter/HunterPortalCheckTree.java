@@ -77,11 +77,11 @@ public final class HunterPortalCheckTree {
     }
 
     static Node ignite(HunterCheckContext check) {
-        return new Retry(IGNITE_PASSES, 0, new Sequence("complete-frame-and-light",
+        return new Sequence("check-interior-then-light", new HunterCheckInterior(check), new Retry(IGNITE_PASSES, 0, new Sequence("complete-frame-and-light",
             new Selector("frame-whole-or-rebuilt", new Condition("frame-in-world", sensors -> frameComplete(check)),
                 new Deferred("rebuild-frame", () -> new Timeout(STEP_TICKS, frame(check)))),
             EquipmentTree.prepareHeld(new InventoryLayout(check.route.world),
                 stack -> stack.isOf(Items.FLINT_AND_STEEL) && !stack.willBreakNextUse(), TOOL_SLOT, check.route.outputs, check.route.journal),
-            new WithLease(Set.of(Resource.SLOT, Resource.LOOK, Resource.INTERACT), LeasePolicy.WAIT, new HunterIgniteFrame(check))));
+            new WithLease(Set.of(Resource.SLOT, Resource.LOOK, Resource.INTERACT), LeasePolicy.WAIT, new HunterIgniteFrame(check)))));
     }
 }

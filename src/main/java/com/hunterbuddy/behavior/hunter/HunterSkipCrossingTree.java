@@ -57,7 +57,7 @@ public final class HunterSkipCrossingTree {
     private static Node igniteCompleteFrame(HunterCheckContext check, int step) {
         return guard("frame-complete", check::frameComplete, checkFallback("IGNITE",
             new Sequence("ignite-crossing", new HunterBeginStage(check, "IGNITE"), new Timeout(step, HunterPortalCheckTree.ignite(check))),
-            HunterCrossingFailures.fail(check, "IGNITE", HunterCheckRecord.Result.FAILED_PLACEMENT)));
+            HunterCrossingFailures.igniteFailure(check, HunterCheckRecord.Result.FAILED_PLACEMENT)));
     }
 
     private static Node buildFrame(HunterCheckContext check, int step) {

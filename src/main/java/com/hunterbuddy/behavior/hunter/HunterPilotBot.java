@@ -53,6 +53,7 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
         route = new HunterRoute(runtime, settings, world, baritone, outputs, passage, new HunterClientPlayerView(world), new HunterNavigation());
         outputs.mining().breakRule(new HunterMiningRule(route)::allows);
         outputs.mining().protectFromBaritone(List.of(Blocks.OBSIDIAN));
+        outputs.placement().airClicks(text -> runtime.log("FRAME_CLICK " + text));
         runtime.display().route(route);
         outputs.flight().claim(context.owner(), () -> outputs.flight().minimumRockets());
     }
@@ -70,6 +71,7 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
         if (runtime != null) runtime.world().ignoreArrivalsWhile(() -> false);
         outputs.mining().breakRule(null);
         outputs.mining().protectFromBaritone(List.of());
+        outputs.placement().airClicks(null);
         if (route != null && route.stateRestored) {
             try {
                 runtime.regions().savePilotState(route.pilotState()).exceptionally(ex -> {

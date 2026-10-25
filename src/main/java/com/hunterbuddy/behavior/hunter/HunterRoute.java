@@ -60,6 +60,7 @@ public final class HunterRoute {
     final HunterOwnPortals ownPortals = new HunterOwnPortals(this);
     final HunterLavaHazard lava = new HunterLavaHazard(this);
     final HunterSearchSlots search;
+    final HunterPendingCells pendingCells;
     private final HunterPassageZones passageZones = new HunterPassageZones();
     HunterFrontier branchFrontier;
     final HunterLavaClearance lavaClearance;
@@ -125,6 +126,7 @@ public final class HunterRoute {
         search = new HunterSearchSlots(runtime::log);
         this.settings = settings;
         this.world = world;
+        pendingCells = new HunterPendingCells(world);
         lavaClearance = new HunterLavaClearance(feet -> HunterGroundBelow.scan(world, feet),
             this::flyingUnderCeiling, () -> settings.integer("nether-lava-clearance"));
         this.baritone = baritone;
@@ -417,6 +419,7 @@ public final class HunterRoute {
         HunterDimension previous = dimension;
         if (previous != null) branches.put(previous, branchState());
         clearBranch();
+        pendingCells.clear();
         acquired = false;
         frontierExhausted = false;
         choice.forgetUnknownFrontiers();

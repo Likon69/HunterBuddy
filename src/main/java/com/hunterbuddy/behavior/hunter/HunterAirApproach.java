@@ -35,6 +35,15 @@ final class HunterAirApproach {
 
     BlockPos destination() { return Objects.requireNonNull(destination, "air approach is not aimed"); }
 
+    BlockPos point() { return target.get(); }
+
+    double distance(Sensors sensors) { return horizontalDistance(sensors, target.get()); }
+
+    double lateral(Sensors sensors) {
+        BlockPos point = target.get();
+        return (sensors.x() - point.getX() - 0.5) * directionZ - (sensors.z() - point.getZ() - 0.5) * directionX;
+    }
+
     boolean missedCut(Sensors sensors, HunterWatchAirFlight flight) {
         return !sensors.gliding() || passed(sensors) || flight.stopped();
     }

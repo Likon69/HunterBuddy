@@ -76,7 +76,7 @@ public final class HunterReturnCrossingTree {
     private static Node igniteReturnPortal(HunterCheckContext check, int step) {
         return guard("return-frame-complete", check::frameComplete, checkFallback("IGNITE",
             new Sequence("ignite-return-portal", new HunterBeginStage(check, "IGNITE"), new Timeout(step, HunterPortalCheckTree.ignite(check))),
-            HunterCrossingFailures.fail(check, "IGNITE", FAILURE)));
+            HunterCrossingFailures.igniteFailure(check, FAILURE)));
     }
 
     private static Node buildReturnPortal(HunterCheckContext check, int step) {

@@ -34,6 +34,7 @@ final class HunterAirCrossing {
     private static final int CHEST_SLOT = 7;
     private static final int PORTAL_WALK_TICKS = 600;
     private static final int INVENTORY_WAIT_TICKS = 600;
+    private static final int PENDING_WAIT_TICKS = HunterPendingCells.PENDING_TICKS;
 
     private HunterAirCrossing() {}
 
@@ -69,8 +70,12 @@ final class HunterAirCrossing {
     private static Node findFrameSite(HunterCheckContext check, int step, HunterCheckRecord.Result failure) {
         return guard("platform-standing", check::freePlatformStanding,
             checkFallback("SITE_CHECK", new Sequence("find-aerial-frame-site",
-                new HunterBeginStage(check, "SITE_CHECK"), new Timeout(step, new HunterFindAerialSite(check)),
+                new HunterBeginStage(check, "SITE_CHECK"), awaitPlacedCells(check), new Timeout(step, new HunterFindAerialSite(check)),
                 new HunterNoteSiteReached(check)), shiftOrAbort(check, "SITE_CHECK", failure)));
+    }
+
+    private static Node awaitPlacedCells(HunterCheckContext check) {
+        return new WaitUntil(new Condition("no-obsidian-pending", sensors -> !check.route.pendingCells.anyPending(check.route.clockTick)), PENDING_WAIT_TICKS);
     }
 
     private static Node readSeenPortal(HunterCheckContext check, int step, HunterCheckRecord.Result failure) {
@@ -116,7 +121,7 @@ final class HunterAirCrossing {
             new ReactiveSelector("fly-to-air-point",
                 new Guard(new Condition("predicted-anchor-ready", site::cutReady),
                     checkFallback("ARRIVAL", new HunterNoteCheckArea(check), HunterCrossingFailures.fail(check, "ARRIVAL", failure))),
-                new Guard(new Condition("crossing-target-without-cut", leg::passedWithoutCut), abandonPassedTarget(check, failure)),
+                new Guard(new Condition("crossing-target-without-cut", leg::passedWithoutCut), abandonPassedTarget(check, leg, failure)),
                 new Guard(new Condition("fly-to-crossing", leg::flying), flyAndPredictDrop(check, leg, failure))));
     }
 
@@ -127,9 +132,8 @@ final class HunterAirCrossing {
                 stack -> GliderSwap.isChestPiece(stack) && !stack.willBreakNextUse(), CHEST_SLOT, check.route.outputs, check.route.journal));
     }
 
-    private static Node abandonPassedTarget(HunterCheckContext check, HunterCheckRecord.Result failure) {
-        return checkFallback("NAVIGATE", new Fail(FailureCode.UNREACHABLE, "air crossing passed its target or stopped before cutting"),
-            shiftOrAbort(check, "NAVIGATE", failure));
+    private static Node abandonPassedTarget(HunterCheckContext check, HunterAirLeg leg, HunterCheckRecord.Result failure) {
+        return checkFallback("NAVIGATE", new HunterPassedWithoutCut(check, leg), shiftOrAbort(check, "NAVIGATE", failure));
     }
 
     private static Node flyAndPredictDrop(HunterCheckContext check, HunterAirLeg leg, HunterCheckRecord.Result failure) {

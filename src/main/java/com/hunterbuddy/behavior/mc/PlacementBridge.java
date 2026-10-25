@@ -15,6 +15,7 @@ import com.hunterbuddy.behavior.resource.SlotIntent;
 import com.hunterbuddy.modules.regear.util.PlacementUtils;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import meteordevelopment.meteorclient.events.packets.PacketEvent;
 import meteordevelopment.meteorclient.utils.player.FindItemResult;
@@ -36,11 +37,14 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
 
 public final class PlacementBridge {
+    private static final long CONFIRM_WAIT_TICKS = 10;
+
     private final WorldReader world;
     private final Outputs outputs;
     private final ConsumablePolicy consumables;
     private long emittedAt = -4;
     private volatile Receipt receipt;
+    private volatile Consumer<String> airClicks = text -> {};
 
     public PlacementBridge(WorldReader world, Outputs outputs, ConsumablePolicy consumables) {
         this.world = Objects.requireNonNull(world);
@@ -82,6 +86,8 @@ public final class PlacementBridge {
         if (!Conditions.facing(ctx.sensors(), look) || ctx.sensors().selectedSlot() != slot || ctx.sensors().serverSlot() != slot
             || !outputs.slotSettled(slot)) return new Running("aligning visible placement look and slot");
         if (outputs.nativeTick() - emittedAt < 4) return new Running("placement cadence=4");
+        NodeResult waiting = awaitingConfirmation(pos);
+        if (waiting != null) return waiting;
         ItemStack stack = world.client().player.getInventory().getStack(slot);
         if (!filter.test(stack) || !ignoreReserve && !consumables.placement(stack)) return new Failure(FailureCode.MISSING_ITEM, "reserve=25");
         emittedAt = outputs.nativeTick();
@@ -95,6 +101,10 @@ public final class PlacementBridge {
 
     public boolean pillarItem(ItemStack stack) {
         return consumables.pillar(stack);
+    }
+
+    public void airClicks(Consumer<String> sink) {
+        airClicks = sink == null ? text -> {} : sink;
     }
 
     public NodeResult placeAgainstAir(TickContext ctx, BlockPos pos, Predicate<ItemStack> filter) {
@@ -126,12 +136,26 @@ public final class PlacementBridge {
         if (!Conditions.facing(ctx.sensors(), look) || ctx.sensors().selectedSlot() != slot || ctx.sensors().serverSlot() != slot
             || !outputs.slotSettled(slot)) return new Running("aligning visible placement look and slot");
         if (outputs.nativeTick() - emittedAt < 1) return new Running("placement cadence=1");
+        NodeResult waiting = awaitingConfirmation(pos);
+        if (waiting != null) return waiting;
         ItemStack stack = world.client().player.getInventory().getStack(slot);
         if (!filter.test(stack) || !ignoreReserve && !consumables.placement(stack)) return new Failure(FailureCode.MISSING_ITEM, "reserve=25");
         emittedAt = outputs.nativeTick();
         receipt = new Receipt(world.identity(), pos.toImmutable(), ((BlockItem) stack.getItem()).getBlock());
         PlacementUtils.grimPlace(hit);
+        airClicks.accept("pos=" + text(pos) + " tick=" + ctx.tick() + " against=" + text(hit.getBlockPos()) + " face=" + hit.getSide());
         return Success.INSTANCE;
+    }
+
+    private NodeResult awaitingConfirmation(BlockPos pos) {
+        Receipt current = receipt;
+        if (current == null || !current.world.equals(world.identity()) || !current.pos.equals(pos) || current.confirmed.get()
+            || outputs.nativeTick() - emittedAt >= CONFIRM_WAIT_TICKS) return null;
+        return new Running("waiting for server placement confirmation");
+    }
+
+    private static String text(BlockPos pos) {
+        return pos.getX() + "," + pos.getY() + "," + pos.getZ();
     }
 
     private boolean canPlace(BlockPos pos, boolean strict) {
