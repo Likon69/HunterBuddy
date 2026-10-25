@@ -1,9 +1,13 @@
 package com.hunterbuddy.behavior.hunter;
 
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 public record HunterSignal(Kind kind, int x, int y, int z, long seenAt, ChunkEra era, long count, Set<UUID> entities, String note) {
     public HunterSignal {
@@ -35,6 +39,11 @@ public record HunterSignal(Kind kind, int x, int y, int z, long seenAt, ChunkEra
 
         public String slug() { return name().toLowerCase(Locale.ROOT).replace('_', '-'); }
     }
+
+    private static final Map<String, Kind> KINDS = Arrays.stream(Kind.values())
+        .collect(Collectors.toUnmodifiableMap(Kind::name, kind -> kind));
+
+    public static Optional<Kind> kindOf(String name) { return Optional.ofNullable(KINDS.get(name)); }
 
     public record Key(Kind kind, int chunkX, int chunkZ) {}
     public Key key() { return new Key(kind, chunkX(), chunkZ()); }

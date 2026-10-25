@@ -42,7 +42,10 @@ public final class HunterRouteTree {
             guard("anchor-return", route::returningToAnchor, fallback("RETURN", new Timeout(transitionTicks(route), new HunterReturnToAnchor(route)), endBranchAfterStage(route, "RETURN"))),
             guard("frontier-chosen", route::frontierChosen, fallback("TRANSIT", new Deferred("frontier-transit", () -> transitToFrontier(route)), new HunterDeferFrontier(route))),
             guard("branch-on-highway", route::branchOnHighway, fallback("ROUTE", new HunterDropHighwayBranch(route, "branch follows the highway"), noteRouteFailure(route, "ROUTE"))),
-            inspectStopPoint(route));
+            inspectStopPoint(route),
+            guard("unseen-trail-ahead", route::unseenAdvanceDue, fallback("UNSEEN_ADVANCE",
+                new Timeout(HunterAdvanceUnseenTrail.ADVANCE_TICKS, new HunterAdvanceUnseenTrail(route)),
+                endBranch(route, "unseen-after-advance", HunterEndPlace.LOST))));
     }
 
     private static List<Node> endingTheTrail(HunterRoute route) {

@@ -160,7 +160,10 @@ public final class HunterRoute {
 
     HunterDimension dimension() { return dimension; }
     long clockTick() { return clockTick; }
-    boolean trailAllowed(HunterGrid grid, int x, int z) { return search.active() || lineReach != null || navigation.allowed(grid, dimension, x, z); }
+    boolean trailAllowed(HunterGrid grid, int x, int z) {
+        return search.active() || lineReach != null || modernTrail != null && following() && modernTrail.unseenAllowed(this, x, z)
+            || navigation.allowed(grid, dimension, x, z);
+    }
     boolean paletteChunksDisabled() { return !paletteChunksEnabled; }
     boolean netherRoofUnsupported() { return !stateRestored && nativeMode() && !baritone.elytraAvailable(); }
     boolean glidingWithoutChestplate() { return !stateRestored && world.client().player.isGliding() && noChestplate(); }
@@ -345,9 +348,13 @@ public final class HunterRoute {
         return following() && trailGainAt >= 0 && routeTick - trailGainAt >= TRAIL_PROGRESS_TICKS;
     }
     boolean modernLost() {
-        return !visibleContinuation() && modernTrail != null && following() && !modernTrail.onlyTowardHighway()
+        return !visibleContinuation() && modernTrail != null && following() && !modernTrail.unseenProbesPending(world) && !modernTrail.onlyTowardHighway()
             && (modernTrail.view() == null ? modernTrail.arrival() : modernTrail.view().lost() && endConfirmed());
     }
+    boolean unseenAdvanceDue() {
+        return modernTrail != null && following() && modernTrail.unseenAdvanceDue(this);
+    }
+
     boolean visibleContinuation() {
         return modernTrail != null && modernTrail.view() != null && modernTrail.view().hasVisibleContinuation();
     }
@@ -355,6 +362,8 @@ public final class HunterRoute {
     HunterEndCause viewEndCause() {
         HunterVisibleTrail view = modernTrail == null ? null : modernTrail.view();
         if (view == null || view.hasVisibleContinuation()) return HunterEndCause.CONTINUES;
+        if (modernTrail.unseenCorridor(this)) return HunterEndCause.CORRIDOR;
+        if (modernTrail.unseenProbesPending(world)) return HunterEndCause.CONTINUES;
         if (!view.lost()) return view.endCause();
         if (lastViewEnd != null) return HunterVisibleTrail.beyond(lastViewEnd.cap(), lastViewEnd.direction(), this::eraOf, this::inCorridor);
         return lastKnown == null ? HunterEndCause.CONTINUES : beyondLastKnown();
@@ -376,10 +385,11 @@ public final class HunterRoute {
         return endSeenSince != NOT_SEEN && clockTick - endSeenSince >= settings.integer("trail-end-confirm-ticks");
     }
     boolean trailEndSeenAhead() {
-        return following() && endCause == HunterEndCause.OFF_TRAIL && !modernTrail.view().lost() && endConfirmed();
+        return following() && endCause == HunterEndCause.OFF_TRAIL && modernTrail != null && !modernTrail.unseenProbesPending(world) && !modernTrail.view().lost() && endConfirmed();
     }
     boolean trailEndInCorridor() {
-        return following() && endCause == HunterEndCause.CORRIDOR && endConfirmed();
+        return following() && endCause == HunterEndCause.CORRIDOR && modernTrail != null
+            && (modernTrail.unseenCorridor(this) || !modernTrail.unseenProbesPending(world)) && endConfirmed();
     }
     boolean modernOnlyTowardHighway() { return modernTrail != null && following() && modernTrail.onlyTowardHighway(); }
     boolean modernEscapeDue() { return modernTrail != null && following()

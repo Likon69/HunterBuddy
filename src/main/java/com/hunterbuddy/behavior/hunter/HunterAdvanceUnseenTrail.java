@@ -1,0 +1,37 @@
+package com.hunterbuddy.behavior.hunter;
+
+import com.hunterbuddy.behavior.core.Action;
+import com.hunterbuddy.behavior.core.FailureCode;
+import com.hunterbuddy.behavior.core.NodeResult;
+import com.hunterbuddy.behavior.core.OperationFailure;
+import com.hunterbuddy.behavior.core.Running;
+import com.hunterbuddy.behavior.core.Success;
+import com.hunterbuddy.behavior.core.TickContext;
+
+public final class HunterAdvanceUnseenTrail extends Action {
+    static final int ADVANCE_TICKS = 600;
+    private final HunterRoute route;
+
+    public HunterAdvanceUnseenTrail(HunterRoute route) {
+        super("advance-unseen-trail");
+        this.route = route;
+        limit(ADVANCE_TICKS);
+    }
+
+    @Override
+    protected NodeResult onActionTick(TickContext ctx) {
+        try {
+            var trail = route.modernTrail;
+            var destination = trail.advanceUnseen(ctx.sensors(), route.lastKnown, ctx.tick(), route.runtime::log);
+            if (trail.unseenAdvanceComplete(ctx.sensors().x(), ctx.sensors().z()) || trail.unseenAdvanceExpired(ctx.tick())) {
+                route.endBranch("unseen-after-advance", false, HunterEndPlace.LOST, ctx);
+                return Success.INSTANCE;
+            }
+            route.heading = trail.unseenHeading();
+            route.aim(destination, ctx);
+            route.noteTrailEnd(HunterEndCause.CONTINUES);
+            return new Running("advancing within the unseen trail allowance");
+        } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
+        catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
+    }
+}

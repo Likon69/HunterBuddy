@@ -98,6 +98,7 @@ public final class HunterSkipMemory {
         node.decision = verdict.cross() ? HunterCrossingValue.CROSS : HunterCrossingValue.OBSERVE;
         node.crossingRatio = verdict.ratio();
         String line = verdict.describe(node.id);
+        if (route.crossingValue.weakOnly(candidate)) line += " reason=weak-only";
         if (!line.equals(decided.put(identity(node), line))) route.runtime.log("SIGNAL_DECISION " + line);
     }
 

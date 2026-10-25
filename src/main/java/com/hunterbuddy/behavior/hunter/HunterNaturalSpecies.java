@@ -17,7 +17,7 @@ public final class HunterNaturalSpecies {
     private static final Set<String> OVERWORLD_JAVA_SPAWNED = Set.of(
         "bee", "creaking", "elder_guardian", "phantom", "skeleton_horse", "tadpole", "trader_llama", "vex", "wandering_trader");
     private static final Set<String> NETHER_DATA = Set.of(
-        "blaze", "enderman", "ghast", "hoglin", "magma_cube", "piglin",
+        "blaze", "chicken", "enderman", "ghast", "hoglin", "magma_cube", "piglin",
         "piglin_brute", "skeleton", "strider", "wither_skeleton", "zombified_piglin");
 
     public boolean natural(HunterDimension dimension, String species) {
