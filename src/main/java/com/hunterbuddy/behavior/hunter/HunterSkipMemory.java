@@ -44,6 +44,7 @@ public final class HunterSkipMemory {
     private void retainTopology(HunterGrid grid, long since) {
         for (HunterNode node : grid.nodes.values().stream().toList()) {
             if (node.dimension != route.dimension() || node.kind != HunterNode.Kind.SQUARE && node.kind != HunterNode.Kind.STOP || node.seenAt < since) continue;
+            if (node.square == HunterNode.Square.SEEN_PORTAL && !usableSeenNode(node)) continue;
             if (node.skip != null) { synchronize(node); continue; }
             if (oppositeCrossing(node)) {
                 node.skip = HunterNode.Skip.EXPLORED;
@@ -131,6 +132,7 @@ public final class HunterSkipMemory {
     private void retainSeenPortals(HunterGrid grid) {
         new HunterPortalFrames(route.world, route.runtime::log, route.userPortals).refresh(grid);
         for (HunterPortal portal : route.userPortals.crossable(route.dimension(), grid.portals.values())) {
+            if (grid.portalReadings.shape(portal.id()) == null) continue;
             if (route.failedPortals.contains(HunterPortalGeometry.portalKey(route.dimension(), portal))) continue;
             int x = (int) Math.floor(portal.x() / 16);
             int z = (int) Math.floor(portal.z() / 16);
@@ -157,7 +159,8 @@ public final class HunterSkipMemory {
         HunterNode known = route.skips.stream().filter(node -> node.dimension == route.dimension() && node.kind == HunterNode.Kind.END
             && Math.hypot(node.chunkX - HunterCell.x(cell), node.chunkZ - HunterCell.z(cell)) < route.vd()).findFirst().orElse(null);
         if (known != null) {
-            if (known.late && !late) {
+            boolean changed = known.late && !late;
+            if (changed) {
                 known.late = false;
                 HunterGrid grid = route.runtime.regions().grid(known.dimension);
                 HunterNode current = grid == null ? null : grid.nodes.get(known.id);
@@ -168,7 +171,7 @@ public final class HunterSkipMemory {
             }
             if (known.skip == null && !known.late) route.endCandidate = key(known);
             else if (key(known).equals(route.endCandidate)) route.endCandidate = "";
-            route.runtime.log("SKIP_RETAINED kind=END late=" + known.late + " node=" + known.id + " dim=" + known.dimension + " end=" + endReason);
+            if (changed) route.runtime.log("SKIP_RETAINED kind=END late=" + known.late + " node=" + known.id + " dim=" + known.dimension + " end=" + endReason);
             return true;
         }
         HunterNode node = new HunterNode(route.dimension(), HunterCell.x(cell), HunterCell.z(cell), HunterNode.Kind.END,
@@ -251,7 +254,8 @@ public final class HunterSkipMemory {
         return always(node) || HunterCrossingValue.CROSS.equals(node.decision);
     }
 
-    private boolean usableSeenNode(HunterNode node) {
+    boolean usableSeenNode(HunterNode node) {
+        if (HunterPortalGeometry.legacyFrame(node)) return false;
         HunterGrid grid = route.runtime.regions().grid(node.dimension);
         return grid != null && route.userPortals.crossable(node.dimension, grid.portals.values()).stream()
             .anyMatch(portal -> (int) Math.floor(portal.x() / 16) == node.chunkX && (int) Math.floor(portal.z() / 16) == node.chunkZ

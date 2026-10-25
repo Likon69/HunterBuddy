@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.util.math.BlockPos;
 
@@ -724,7 +725,7 @@ public final class HunterRoute {
     private static long cellOf(BlockPos point) { return HunterCell.key(point.getX() >> 4, point.getZ() >> 4); }
 
     void endBranch(String reason, boolean confirmed, HunterEndPlace endPlace, TickContext ctx) {
-        confirmed |= endPlace == HunterEndPlace.LOST && confirmedTrailEnd();
+        confirmed = (confirmed || endPlace == HunterEndPlace.LOST) && confirmedTrailEnd();
         boolean hadBranch = segment != null || lastKnown != null;
         HunterGrid grid = runtime.regions().grid();
         HunterVisibleTrail view = modernTrail == null ? null : modernTrail.view();
@@ -739,12 +740,21 @@ public final class HunterRoute {
         if (confirmed && segment != null && grid != null) completeSegment(grid);
         if (hadBranch) concludeBranch(reason, confirmed || endPlace != HunterEndPlace.NONE, branchEndKind(endPlace, retained, nearHighway), confirmed);
         runtime.log("BRANCH_FINISHED confirmedEnd=" + confirmed + " reason=" + reason + " end=" + (retained ? spot.reason() : "none")
-            + " cap=" + (cap == null ? "none" : HunterCell.x(cap) + "," + HunterCell.z(cap)) + " portal=" + (portal == null ? "none" : portal.id));
+            + " cap=" + (cap == null ? "none" : HunterCell.x(cap) + "," + HunterCell.z(cap)) + " portal=" + (portal == null ? "none" : portal.id)
+            + endDiagnostics(view));
         clearBranch();
         if (hadBranch) ctx.progress("hunter branch finished: " + reason);
     }
 
     private record EndSpot(Long cell, String reason) {}
+
+    private String endDiagnostics(HunterVisibleTrail view) {
+        String chosen = view == null || view.chosen() == null ? "none" : Long.toString(Math.round(Math.toDegrees(view.chosen().heading())));
+        String probes = view == null ? "" : view.unseenProbes().stream()
+            .map(cell -> HunterCell.x(cell) + "," + HunterCell.z(cell) + " era=" + eraOf(cell)).collect(Collectors.joining("; "));
+        return " playerChunk=" + (player.feet().getX() >> 4) + "," + (player.feet().getZ() >> 4)
+            + " chosen=" + chosen + " probes=[" + probes + "]";
+    }
 
     private EndSpot endSpot(HunterEndPlace endPlace, Long cap, HunterNode portal) {
         if (endPlace == HunterEndPlace.NONE) return new EndSpot(null, "lastKnown");

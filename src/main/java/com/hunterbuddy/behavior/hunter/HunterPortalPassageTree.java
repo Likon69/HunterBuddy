@@ -45,12 +45,17 @@ public final class HunterPortalPassageTree {
         return new RepeatUntil("passage-confirmed", () -> check.passageConfirmed(target), PASSAGE_REPEATS, new ReactiveSelector("portal-passage",
             guard("passage-arrived", check::passageArrived, passage.fallback(new HunterConfirmArrival(check, target))),
             guard("passage-expired", check::passageExpired, passage.fallback(new Fail(FailureCode.TIMEOUT, "armed portal passage expired"))),
-            guard("cooldown-outside-portal", () -> check.cooldownOutsidePortal(target), passage.fallback(waitCooldownOver(passage))),
+            guard("cooldown-outside-portal", check::cooldownOutsidePortal, passage.fallback(waitCooldownOver(passage))),
             guard("cooldown-inside-portal", check::cooldownInsidePortal, passage.fallback(leavePortalForCooldown(passage))),
             guard("ready-to-enter", () -> true, passage.fallback(walkInAndWaitForArrivalGuard(passage)))));
     }
 
     private static Node waitCooldownOver(Passage passage) {
+        return new Timeout(passage.stepTicks(), new Sequence("wait-outside-portal-for-cooldown",
+            new HunterNotePortalCooldown(passage.check()), cooldownWait(passage)));
+    }
+
+    private static Node cooldownWait(Passage passage) {
         return new WaitUntil(new Condition("portal-cooldown-over", sensors -> passage.check().portalCooldownOver()), passage.stepTicks());
     }
 

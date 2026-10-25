@@ -14,6 +14,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.IntSupplier;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
 
 public final class HunterCheckContext {
     public static final Key<String> CHECK_FAILURE = new Key<>("hunter-check-failure", String.class, Scope.OWNER, false);
@@ -162,10 +163,17 @@ public final class HunterCheckContext {
     public boolean passageConfirmed(HunterDimension target) { return target == targetDimension ? arrivedAt > 0 : returned; }
     public boolean passageArrived() { return route.passage.arrived(); }
     public boolean passageExpired() { return route.passage.expired(); }
-    public boolean cooldownOutsidePortal(HunterDimension target) {
-        return cooldownInsidePortal() && !insidePortal(target);
+    public boolean cooldownOutsidePortal() {
+        return cooldownInsidePortal() && !portalContact();
     }
-    public boolean insidePortal(HunterDimension target) { return portal(target).contains(route.world.feet()) && HunterPortalShape.portal(route.world, route.world.feet()); }
+    boolean portalContact() {
+        Box box = route.world.client().player.getBoundingBox();
+        for (BlockPos pos : BlockPos.iterate(BlockPos.ofFloored(box.minX, box.minY, box.minZ),
+            BlockPos.ofFloored(box.maxX, box.maxY, box.maxZ))) {
+            if (box.intersects(new Box(pos)) && HunterPortalShape.portal(route.world, pos)) return true;
+        }
+        return false;
+    }
     public boolean cooldownInsidePortal() { return !route.passage.armed() && route.world.client().player.hasPortalCooldown(); }
     public boolean portalCooldownOver() { return !route.world.client().player.hasPortalCooldown(); }
 

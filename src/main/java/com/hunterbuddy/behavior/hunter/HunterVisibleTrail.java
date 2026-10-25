@@ -147,7 +147,7 @@ public final class HunterVisibleTrail {
 
     private List<HunterTrailBranch> continuations() {
         return branches.stream().filter(branch -> branch.size() >= MIN_CONTINUATION_SIZE && !branch.towardHighway()
-            && !visited(branch.cell()) && !inCorridor(branch.cell()) && alignment(branch.heading()) <= CONTINUATION_CONE).toList();
+            && !inCorridor(branch.cell()) && alignment(branch.heading()) <= CONTINUATION_CONE).toList();
     }
 
     void followVisibleContinuation(int follow) {

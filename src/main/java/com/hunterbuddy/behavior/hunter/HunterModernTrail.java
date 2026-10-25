@@ -169,7 +169,7 @@ public final class HunterModernTrail {
     }
 
     boolean probesConfirmed(HunterRoute route) {
-        return view != null && !view.endAtBorder() && !view.hasVisibleContinuation() && !view.unseenProbes().isEmpty()
+        return view != null && view.chosen() == null && !view.endAtBorder() && !view.hasVisibleContinuation() && !view.unseenProbes().isEmpty()
             && !unseenProbesPending(route.world) && view.unseenProbes().stream().noneMatch(cell ->
                 route.navigation.era(route.runtime.regions().grid(), route.dimension(), HunterCell.x(cell), HunterCell.z(cell)).trail());
     }

@@ -67,10 +67,13 @@ public final class HunterEvaluation {
             }
             int count = 0;
             for (String id : selected) {
+                HunterNode node = grid.nodes.get(id);
+                if (node == null || node.square == HunterNode.Square.SEEN_PORTAL && (route == null || !route.skipMemory.usableSeenNode(node))) {
+                    grid.changedNodes.remove(id);
+                    continue;
+                }
                 if (count++ >= settings.integer("node-budget")) break;
                 grid.changedNodes.remove(id);
-                HunterNode node = grid.nodes.get(id);
-                if (node == null) continue;
                 node.evaluatedAt = now;
                 shadows.update(node, grids);
                 scorer.score(node, grids, tuning, settings.signalPolicy(), now);
