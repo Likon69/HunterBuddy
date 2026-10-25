@@ -5,6 +5,7 @@ import java.util.List;
 
 public final class HunterNode {
     public final String id;
+    public final String portalFrame;
     public final HunterDimension dimension;
     public final int chunkX;
     public final int chunkZ;
@@ -48,12 +49,30 @@ public final class HunterNode {
         this.segments = List.copyOf(segments);
         firstSeenAt = now;
         seenAt = now;
+        portalFrame = null;
         id = kind + ":" + square + ":" + side + ":" + chunkX + ":" + chunkZ;
+    }
+
+    private HunterNode(HunterNode source, String frame) {
+        dimension = source.dimension;
+        chunkX = source.chunkX;
+        chunkZ = source.chunkZ;
+        kind = source.kind;
+        square = source.square;
+        side = source.side;
+        era = source.era;
+        segments = List.copyOf(source.segments);
+        firstSeenAt = source.firstSeenAt;
+        portalFrame = frame;
+        id = frame == null ? source.id : kind + ":" + square + ":" + frame;
+        source.copyStateTo(this);
     }
 
     public double x() {
         return chunkX * 16.0 + 8;
     }
+
+    HunterNode withPortalFrame(String frame) { return new HunterNode(this, frame); }
 
     public double z() {
         return chunkZ * 16.0 + 8;
@@ -65,7 +84,10 @@ public final class HunterNode {
     }
 
     public HunterNode snapshot() {
-        HunterNode copy = new HunterNode(dimension, chunkX, chunkZ, kind, square, side, era, segments, firstSeenAt);
+        return new HunterNode(this, portalFrame);
+    }
+
+    private void copyStateTo(HunterNode copy) {
         copy.seenAt = seenAt;
         copy.score = score;
         copy.reasons = List.copyOf(reasons);
@@ -86,7 +108,6 @@ public final class HunterNode {
         copy.confirmedEnd = confirmedEnd;
         copy.skip = skip;
         copy.crossingRatio = crossingRatio;
-        return copy;
     }
 
     public enum Kind { FORK, CROSSING, END, SQUARE, HUB, STOP }

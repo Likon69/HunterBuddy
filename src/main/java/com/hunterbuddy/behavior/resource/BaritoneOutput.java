@@ -57,7 +57,7 @@ public final class BaritoneOutput {
         stage = Stage.RUNNING;
         settings.allowBreak.value = desired.allowBreak();
         settings.allowPlace.value = desired.allowPlace();
-        appliedItems = new ArrayList<>(consumables.throwawayItems(saved.items()));
+        appliedItems = placementItems();
         appliedProtected = protectedBlocks();
         settings.acceptableThrowawayItems.value = appliedItems;
         settings.blocksToDisallowBreaking.value = appliedProtected;
@@ -67,6 +67,11 @@ public final class BaritoneOutput {
 
     public boolean owns(Lease candidate, BaritoneIntent desired) {
         return stage == Stage.RUNNING && lease == candidate && intent == desired;
+    }
+
+    private List<Item> placementItems() {
+        List<Item> candidates = intent.placementItems() == null ? saved.items() : intent.placementItems();
+        return new ArrayList<>(consumables.throwawayItems(candidates));
     }
 
     public boolean ownsControl() {
@@ -107,7 +112,7 @@ public final class BaritoneOutput {
         }
         if (stage == Stage.RUNNING) {
             if (settings.acceptableThrowawayItems.value.equals(appliedItems)) {
-                appliedItems = new ArrayList<>(consumables.throwawayItems(saved.items()));
+                appliedItems = placementItems();
                 settings.acceptableThrowawayItems.value = appliedItems;
             }
             return;
@@ -170,7 +175,7 @@ public final class BaritoneOutput {
                 List.copyOf(settings.blocksToDisallowBreaking.value));
             settings.allowBreak.value = intent.allowBreak();
             settings.allowPlace.value = intent.allowPlace();
-            appliedItems = new ArrayList<>(consumables.throwawayItems(saved.items()));
+            appliedItems = placementItems();
             appliedProtected = protectedBlocks();
             settings.acceptableThrowawayItems.value = appliedItems;
             settings.blocksToDisallowBreaking.value = appliedProtected;

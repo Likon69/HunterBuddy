@@ -19,27 +19,29 @@ import com.hunterbuddy.behavior.nodes.WithLease;
 import com.hunterbuddy.behavior.resource.LeasePolicy;
 import com.hunterbuddy.behavior.resource.Outputs;
 import com.hunterbuddy.behavior.resource.Resource;
+import java.util.List;
 import java.util.Set;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.item.Item;
 import net.minecraft.util.math.BlockPos;
 
 public final class GroundTravel {
     private GroundTravel() {}
     public static Node build(BlockPos pos, int radius, BaritoneBridge bridge, Outputs outputs) {
         if (pos == null) return new Fail(FailureCode.UNREACHABLE, "site has no loaded dry access inside the zone");
-        return goal(new Target(radius == 0 ? new GoalBlock(pos) : new GoalNear(pos, radius), pos), Edit.BREAK, bridge, outputs);
+        return goal(new Target(radius == 0 ? new GoalBlock(pos) : new GoalNear(pos, radius), pos, null), Edit.BREAK, bridge, outputs);
     }
 
     public static Node horizontal(BlockPos pos, BaritoneBridge bridge, Outputs outputs) {
-        return goal(new Target(new GoalXZ(pos.getX(), pos.getZ()), pos), Edit.BREAK, bridge, outputs);
+        return goal(new Target(new GoalXZ(pos.getX(), pos.getZ()), pos, null), Edit.BREAK, bridge, outputs);
     }
 
     public static Node withoutBreaking(BlockPos pos, BaritoneBridge bridge, Outputs outputs) {
-        return goal(new Target(new GoalBlock(pos), pos), Edit.NONE, bridge, outputs);
+        return goal(new Target(new GoalBlock(pos), pos, null), Edit.NONE, bridge, outputs);
     }
 
-    public static Node placingWithoutBreaking(BlockPos pos, BaritoneBridge bridge, Outputs outputs) {
-        return goal(new Target(new GoalBlock(pos), pos), Edit.PLACE, bridge, outputs);
+    public static Node placingWithoutBreaking(BlockPos pos, List<Item> items, BaritoneBridge bridge, Outputs outputs) {
+        return goal(new Target(new GoalBlock(pos), pos, List.copyOf(items)), Edit.PLACE, bridge, outputs);
     }
 
     private static Node goal(Target target, Edit edit, BaritoneBridge bridge, Outputs outputs) {
@@ -48,10 +50,10 @@ public final class GroundTravel {
             new WithLease(Set.of(Resource.BARITONE, Resource.MINING), LeasePolicy.WAIT, new BaritoneGoTo(key, () -> {
                 var rule = outputs.mining().breakRule();
                 return edit.breaks && rule != null && rule.test(MinecraftClient.getInstance().player.getBlockPos()) && rule.test(target.destination());
-            }, edit.places, bridge, outputs).limit(2_400)))));
+            }, edit.places, bridge, outputs).placing(target.placementItems()).limit(2_400)))));
     }
 
-    private record Target(Goal goal, BlockPos destination) {}
+    private record Target(Goal goal, BlockPos destination, List<Item> placementItems) {}
 
     private enum Edit {
         BREAK(true, false), NONE(false, false), PLACE(false, true);

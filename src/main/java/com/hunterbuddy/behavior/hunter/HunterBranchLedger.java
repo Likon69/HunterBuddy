@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.LongToIntFunction;
@@ -15,6 +16,13 @@ final class HunterBranchLedger {
     static final String HIGHWAY = "HIGHWAY";
     static final String UNREACHABLE = "UNREACHABLE";
     static final String CROSSING_NOW = "CROSSING_NOW";
+    static final String UNSEEN_END = "UNSEEN_END";
+    static final String LOST = "LOST";
+    static final String CONTINUED = "CONTINUED";
+    static final int UNSEEN_END_RETRY_TICKS = 1200;
+    static final int MAX_UNSEEN_ENDS = 3;
+    private final Map<String, Integer> unseenEnds = new HashMap<>();
+    private final Map<String, HunterFrontier> unseenFrontiers = new HashMap<>();
     private final Map<String, Parked> parked = new HashMap<>();
     private final Map<String, String> ends = new HashMap<>();
 
@@ -27,6 +35,54 @@ final class HunterBranchLedger {
     boolean endedAs(HunterDimension dimension, String id, String kind) { return kind.equals(ends.get(key(dimension, id))); }
 
     boolean reopen(HunterDimension dimension, String id) { return ends.remove(key(dimension, id)) != null; }
+
+    String unseenRoot(String id) { HunterFrontier known = unseenFrontiers.get(id); return known == null ? id : known.id(); }
+    HunterFrontier unseenFrontier(String id) { return unseenFrontiers.get(unseenRoot(id)); }
+    boolean unseen(String id) { return unseenEnds.getOrDefault(unseenRoot(id), 0) > 0; }
+    boolean unseenAlias(String id) { return !unseenRoot(id).equals(id); }
+
+    Set<String> unseenGroup(String id) {
+        String root = unseenRoot(id);
+        Set<String> group = new HashSet<>();
+        group.add(root);
+        unseenFrontiers.forEach((alias, frontier) -> { if (frontier.id().equals(root)) group.add(alias); });
+        return group;
+    }
+
+    void releaseUnseenGroup(String id) {
+        Set<String> group = unseenGroup(id);
+        for (String member : group) {
+            parked.remove(member);
+            unseenEnds.remove(member);
+            unseenFrontiers.remove(member);
+        }
+    }
+
+    List<HunterFrontier> unseenFrontiers(HunterDimension dimension) {
+        return unseenEnds.keySet().stream().map(unseenFrontiers::get).filter(Objects::nonNull).filter(frontier -> {
+            Parked known = parked.get(frontier.id());
+            return known != null && known.dimension() == dimension;
+        }).toList();
+    }
+
+    void bindUnseenFrontier(HunterFrontier frontier) { unseenFrontiers.putIfAbsent(frontier.id(), frontier); }
+
+    long unseenRetryIn(String id, long tick) {
+        Parked known = parked.get(unseenRoot(id));
+        return known == null || !unseen(id) ? 0 : Math.max(0, UNSEEN_END_RETRY_TICKS - (tick - known.tick()));
+    }
+
+    int deferUnseen(HunterDimension dimension, HunterFrontier frontier, long tick) {
+        park(dimension, frontier.id(), UNSEEN_END, tick, frontier.target(), 0);
+        unseenFrontiers.put(frontier.id(), frontier);
+        return unseenEnds.merge(frontier.id(), 1, Integer::sum);
+    }
+
+    void attachUnseen(HunterDimension dimension, String id, HunterFrontier frontier, long tick) {
+        reopen(dimension, id);
+        park(dimension, id, UNSEEN_END, tick, frontier.target(), 0);
+        unseenFrontiers.put(id, frontier);
+    }
 
     void park(HunterDimension dimension, String id, String reason, long tick, Long target, int cells) {
         Parked known = parked.get(id);
@@ -62,7 +118,7 @@ final class HunterBranchLedger {
     Map<String, HunterDeferral> deferrals(long clock) {
         Map<String, HunterDeferral> snapshot = new HashMap<>();
         parked.forEach((id, known) -> snapshot.put(id, new HunterDeferral(known.dimension(), known.reason(), Math.max(0, clock - known.tick()),
-            known.resumes(), known.failures(), known.target(), known.cells(), known.woken())));
+            known.resumes(), known.failures(), known.target(), known.cells(), known.woken(), unseenEnds.getOrDefault(id, 0), unseenFrontier(id))));
         return snapshot;
     }
 
@@ -86,9 +142,13 @@ final class HunterBranchLedger {
     void restore(Map<String, HunterDeferral> deferrals, Map<String, String> finished, long clock) {
         parked.clear();
         ends.clear();
+        unseenEnds.clear();
+        unseenFrontiers.clear();
         deferrals.forEach((id, known) -> parked.put(id, new Parked(known.dimension(), known.reason(), clock - known.age(), known.resumes(), known.failures(),
             known.target(), known.cells(), known.woken())));
         ends.putAll(finished);
+        deferrals.forEach((id, known) -> { if (known.unseenEnds() > 0) unseenEnds.put(id, known.unseenEnds()); });
+        deferrals.forEach((id, known) -> { if (known.unseenFrontier() != null) unseenFrontiers.put(id, known.unseenFrontier()); });
     }
 
     String summary(HunterDimension dimension, long crossed) {

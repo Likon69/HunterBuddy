@@ -45,7 +45,7 @@ public final class HunterRouteTree {
             inspectStopPoint(route),
             guard("unseen-trail-ahead", route::unseenAdvanceDue, fallback("UNSEEN_ADVANCE",
                 new Timeout(HunterAdvanceUnseenTrail.ADVANCE_TICKS, new HunterAdvanceUnseenTrail(route)),
-                endBranch(route, "unseen-after-advance", HunterEndPlace.LOST))));
+                new HunterDeferUnseenEnd(route))));
     }
 
     private static List<Node> endingTheTrail(HunterRoute route) {
@@ -110,7 +110,7 @@ public final class HunterRouteTree {
 
     private static int transitionTicks(HunterRoute route) { return route.settings.integer("transition-seconds") * 20; }
 
-    private static Node endBranch(HunterRoute route, String reason, HunterEndPlace place) { return new HunterEndBranch(route, reason, false, place); }
+    private static Node endBranch(HunterRoute route, String reason, HunterEndPlace place) { return new HunterEndBranch(route, reason, place); }
 
     private static Node endBranchAfterStage(HunterRoute route, String stage) { return new HunterEndBranchAfterStage(route, stage); }
 

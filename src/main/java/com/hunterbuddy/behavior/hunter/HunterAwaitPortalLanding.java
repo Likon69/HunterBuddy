@@ -1,0 +1,26 @@
+package com.hunterbuddy.behavior.hunter;
+
+import com.hunterbuddy.behavior.core.Action;
+import com.hunterbuddy.behavior.core.FailureCode;
+import com.hunterbuddy.behavior.core.NodeResult;
+import com.hunterbuddy.behavior.core.Running;
+import com.hunterbuddy.behavior.core.Success;
+import com.hunterbuddy.behavior.core.TickContext;
+import net.minecraft.util.math.BlockPos;
+
+public final class HunterAwaitPortalLanding extends Action {
+    private static final int LANDING_RANGE = 32;
+    private final HunterCheckContext check;
+
+    public HunterAwaitPortalLanding(HunterCheckContext check) { super("await-reused-portal-landing"); this.check = check; }
+
+    @Override
+    protected NodeResult onActionTick(TickContext ctx) {
+        if (!ctx.sensors().onGround() || ctx.sensors().gliding()) return new Running("waiting for native portal landing");
+        BlockPos stand = check.reused.stand();
+        double distance = Math.sqrt(stand.getSquaredDistance(ctx.sensors().x() - 0.5, ctx.sensors().y(), ctx.sensors().z() - 0.5));
+        check.route.runtime.log("PORTAL_LANDING check=" + check.id + " distance=" + distance);
+        if (check.reused.approachTicks(ctx.tick()) >= HunterReusedPortalTree.REACH_TICKS) return fail(FailureCode.TIMEOUT, "portal approach expired before landing");
+        return distance <= LANDING_RANGE ? Success.INSTANCE : fail(FailureCode.UNREACHABLE, "portal landing exceeds permitted distance");
+    }
+}

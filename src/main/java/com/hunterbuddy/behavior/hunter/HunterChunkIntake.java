@@ -1,5 +1,7 @@
 package com.hunterbuddy.behavior.hunter;
 
+import com.hunterbuddy.behavior.mc.WorldReader;
+
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Locale;
@@ -22,6 +24,7 @@ public final class HunterChunkIntake implements AutoCloseable {
     private final BooleanSupplier bind;
     private final BiConsumer<String, BlockPos> readPortal;
     private final HunterPerception perception = new HunterPerception();
+    private HunterUserPortals userPortals;
     private final HunterArrivalTracker arrivals = new HunterArrivalTracker();
     private final HunterChunkSource source;
     private final Deque<Pending> waiting = new ArrayDeque<>();
@@ -45,6 +48,7 @@ public final class HunterChunkIntake implements AutoCloseable {
     }
 
     public HunterChunkSource source() { return source; }
+    void userPortals(HunterUserPortals users) { userPortals = users; }
     public void poll() { source.poll(); }
     public void bootstrap() { source.bootstrap(); }
     public void clear() { source.clear(); }
@@ -120,16 +124,13 @@ public final class HunterChunkIntake implements AutoCloseable {
             }
         }
         String portalId = "seen:" + cell.x() + ":" + cell.z();
-        HunterPortal known = grid.portals.get(portalId);
-        grid.removePortal(portalId);
+        if (observation.activePortal() == null) grid.removePortal(portalId);
         if (observation.activePortal() != null) {
             var pos = observation.activePortal();
-            boolean unchanged = known != null && known.x() == pos.getX() && known.y() == pos.getY() && known.z() == pos.getZ();
-            HunterPortal portal = new HunterPortal(portalId, pos.getX(), pos.getY(), pos.getZ(), HunterPortal.Source.OBSERVED, cell.seenAt(),
-                unchanged ? known.marker() : HunterPortal.Marker.UNREAD, unchanged ? known.origin() : null);
-            grid.putPortal(portal);
-            if (!unchanged) log.accept("HunterBot PORTAL_SEEN id=" + portalId + " dim=" + world.dimension() + " pos=" + pos.toShortString());
-            if (portal.marker() == HunterPortal.Marker.UNREAD) readPortal.accept(portalId, pos);
+            HunterPortal portal = new HunterPortalFrames(new WorldReader(client), message -> log.accept("HunterBot " + message), userPortals).observe(grid, pos, cell.seenAt());
+            if (portal != null && portal.source() == HunterPortal.Source.OBSERVED && portal.marker() != HunterPortal.Marker.FLOATING) {
+                if (portal.marker() == HunterPortal.Marker.UNREAD) readPortal.accept(portal.id(), HunterPortalGeometry.portalPoint(portal));
+            }
         }
         for (HunterNode node : grid.nodeIndex.query(cell.x() - 8, cell.z() - 8, cell.x() + 8, cell.z() + 8)) grid.changedNodes.add(node.id);
         analysis.dirty(cell.x(), cell.z());

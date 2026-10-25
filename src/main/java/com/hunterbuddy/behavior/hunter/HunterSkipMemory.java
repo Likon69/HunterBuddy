@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.Stream;
 
 public final class HunterSkipMemory {
     private static final long VALUE_REFRESH_TICKS = 20;
@@ -79,11 +80,11 @@ public final class HunterSkipMemory {
     }
 
     private boolean valued(HunterNode node) {
-        return node.dimension == route.dimension() && node.skip == null && !node.late && !always(node);
+        return node.dimension == route.dimension() && node.skip == null && !node.late && !always(node) && node.kind != HunterNode.Kind.END;
     }
 
     private static boolean always(HunterNode node) {
-        return node.kind == HunterNode.Kind.END || node.square == HunterNode.Square.SEEN_PORTAL || node.square == HunterNode.Square.OWN_PORTAL;
+        return node.kind == HunterNode.Kind.END && node.confirmedEnd || node.square == HunterNode.Square.SEEN_PORTAL || node.square == HunterNode.Square.OWN_PORTAL;
     }
 
     private void assess(HunterNode node, Long2ByteMap cells) {
@@ -121,18 +122,22 @@ public final class HunterSkipMemory {
 
     HunterNode portalNear(long cell) {
         return route.skips.stream().filter(node -> node.dimension == route.dimension() && node.square == HunterNode.Square.SEEN_PORTAL && node.skip == null)
+            .filter(this::usableSeenNode)
             .filter(node -> Math.hypot(node.chunkX - HunterCell.x(cell), node.chunkZ - HunterCell.z(cell)) <= route.vd())
             .min(Comparator.comparingDouble((HunterNode node) -> Math.hypot(node.chunkX - HunterCell.x(cell), node.chunkZ - HunterCell.z(cell)))
                 .thenComparing(node -> node.id)).orElse(null);
     }
 
     private void retainSeenPortals(HunterGrid grid) {
+        new HunterPortalFrames(route.world, route.runtime::log, route.userPortals).refresh(grid);
         for (HunterPortal portal : route.userPortals.crossable(route.dimension(), grid.portals.values())) {
+            if (route.failedPortals.contains(HunterPortalGeometry.portalKey(route.dimension(), portal))) continue;
             int x = (int) Math.floor(portal.x() / 16);
             int z = (int) Math.floor(portal.z() / 16);
             if (route.highways.distance(route.dimension(), portal.x(), portal.z()) <= route.tuning().highwayTolerance()) continue;
             HunterNode node = new HunterNode(route.dimension(), x, z, HunterNode.Kind.STOP, HunterNode.Square.SEEN_PORTAL, 0,
-                route.navigation.era(grid, route.dimension(), x, z), List.of(), route.player.epochMs());
+                route.navigation.era(grid, route.dimension(), x, z), List.of(), route.player.epochMs()).withPortalFrame(portal.id());
+            migrateSeenNodes(grid, node, portal);
             route.openPortalCorridor(node);
             if (retained(node) != null) continue;
             HunterNode stored = grid.nodes.getOrDefault(node.id, node);
@@ -177,6 +182,23 @@ public final class HunterSkipMemory {
         return true;
     }
 
+    private void migrateSeenNodes(HunterGrid grid, HunterNode node, HunterPortal portal) {
+        var legacy = Stream.concat(grid.nodes.values().stream(), route.skips.stream())
+            .filter(known -> known.dimension == node.dimension && known.square == HunterNode.Square.SEEN_PORTAL
+                && HunterPortalGeometry.legacyFrame(known) && HunterPortalGeometry.matchesFrame(known, portal,
+                    grid.portalReadings.shape(portal.id()))).distinct().toList();
+        for (HunterNode known : legacy) {
+            if (known.skip != null) node.skip = known.skip;
+            node.inspected |= known.inspected;
+            grid.removeNode(known.id, false);
+            route.skips.removeIf(retained -> retained.dimension == known.dimension && retained.id.equals(known.id));
+        }
+        HunterNode stored = grid.nodes.get(node.id);
+        if (stored != null && node.skip != null) stored.skip = node.skip;
+        HunterNode retained = retained(node);
+        if (retained != null && node.skip != null) retained.skip = node.skip;
+    }
+
     void confirmEnd(long cell) {
         for (HunterNode node : route.skips) {
             if (node.dimension != route.dimension() || node.kind != HunterNode.Kind.END
@@ -192,7 +214,7 @@ public final class HunterSkipMemory {
         synchronizeStatuses();
         if (route.crossingRefused) return null;
         refreshValuesWhenStale();
-        HunterNode end = route.skips.stream().filter(node -> node.dimension == route.dimension() && node.skip == null && !node.late
+        HunterNode end = route.skips.stream().filter(node -> node.dimension == route.dimension() && node.skip == null && !node.late && node.confirmedEnd
             && key(node).equals(route.endCandidate)).findFirst().orElse(null);
         if (end != null) return end;
         Long2ByteOpenHashMap cells = new Long2ByteOpenHashMap();
@@ -209,6 +231,7 @@ public final class HunterSkipMemory {
     }
 
     private boolean dueNow(HunterNode node) {
+        if (node.square == HunterNode.Square.SEEN_PORTAL && !usableSeenNode(node)) return false;
         boolean decided = node.square == HunterNode.Square.SEEN_PORTAL || HunterCrossingValue.CROSS.equals(node.decision);
         return node.dimension == route.dimension() && node.skip == null && !node.late && node.kind != HunterNode.Kind.END && decided
             && route.distance(HunterCell.key(node.chunkX, node.chunkZ)) <= route.settings.integer("crossing-now-chunks");
@@ -222,15 +245,25 @@ public final class HunterSkipMemory {
             .thenComparing(node -> node.id);
     }
 
-    private static boolean crossable(HunterNode node) {
+    private boolean crossable(HunterNode node) {
+        if (node.kind == HunterNode.Kind.END && !node.confirmedEnd) return false;
+        if (node.square == HunterNode.Square.SEEN_PORTAL && !usableSeenNode(node)) return false;
         return always(node) || HunterCrossingValue.CROSS.equals(node.decision);
+    }
+
+    private boolean usableSeenNode(HunterNode node) {
+        HunterGrid grid = route.runtime.regions().grid(node.dimension);
+        return grid != null && route.userPortals.crossable(node.dimension, grid.portals.values()).stream()
+            .anyMatch(portal -> (int) Math.floor(portal.x() / 16) == node.chunkX && (int) Math.floor(portal.z() / 16) == node.chunkZ
+                && HunterPortalGeometry.matchesFrame(node, portal, grid.portalReadings.shape(portal.id()))
+                && !route.failedPortals.contains(HunterPortalGeometry.portalKey(node.dimension, portal)));
     }
 
     HunterNode lateBest() {
         synchronizeStatuses();
         if (route.crossingRefused) return null;
         Long2ByteOpenHashMap cells = new Long2ByteOpenHashMap();
-        return route.skips.stream().filter(node -> node.dimension == route.dimension() && node.kind == HunterNode.Kind.END
+        return route.skips.stream().filter(node -> node.dimension == route.dimension() && node.kind == HunterNode.Kind.END && node.confirmedEnd
                 && node.skip == null && node.late && knownPath(node, cells))
             .min(Comparator.<HunterNode>comparingInt(route::approachFailures)
                 .thenComparingDouble((HunterNode node) -> travelDistance(node, cells))
@@ -244,6 +277,7 @@ public final class HunterSkipMemory {
             if (current != null) {
                 if (current.skip != null) node.skip = current.skip;
                 node.late = current.late;
+                node.confirmedEnd |= current.confirmedEnd;
             }
             if (node.skip == null && oppositeCrossing(node)) {
                 node.skip = HunterNode.Skip.EXPLORED;

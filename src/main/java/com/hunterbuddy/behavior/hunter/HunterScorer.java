@@ -19,11 +19,9 @@ public final class HunterScorer {
         } else if (node.kind == HunterNode.Kind.SQUARE) {
             score += tuning.squareWeight();
             reasons.add(node.square + " side=" + node.side + " isolation=" + node.isolation + " +" + tuning.squareWeight());
-        } else if (node.kind == HunterNode.Kind.END && remote(node, grid, tuning.remoteBlocks())) {
-            if (node.confirmedEnd) {
-                score += tuning.endWeight();
-                reasons.add("REMOTE_CONFIRMED_END +" + tuning.endWeight());
-            } else reasons.add("REMOTE_END");
+        } else if (node.kind == HunterNode.Kind.END && node.confirmedEnd && remote(node, grid, tuning.remoteBlocks())) {
+            score += tuning.endWeight();
+            reasons.add("REMOTE_CONFIRMED_END +" + tuning.endWeight());
         } else if (node.kind == HunterNode.Kind.FORK || node.kind == HunterNode.Kind.CROSSING) {
             score += tuning.geometryWeight();
             reasons.add("GEOMETRIC_JUNCTION +" + tuning.geometryWeight());
@@ -40,7 +38,8 @@ public final class HunterScorer {
         if (freshOther) { score += tuning.freshWeight(); reasons.add("FRESH_OTHER_M_ESTIMATE +" + tuning.freshWeight()); }
         if (virginOther) reasons.add("OLD_112_FIRST_LOAD_BY_OTHER +0");
         if (grid.portalIndex.query(node.chunkX - 8, node.chunkZ - 8, node.chunkX + 8, node.chunkZ + 8).stream()
-            .anyMatch(portal -> portal.source() == HunterPortal.Source.OBSERVED && Math.hypot(portal.x() - node.x(), portal.z() - node.z()) <= 128)) {
+            .anyMatch(portal -> portal.source() == HunterPortal.Source.OBSERVED && portal.marker() != HunterPortal.Marker.FLOATING
+                && Math.hypot(portal.x() - node.x(), portal.z() - node.z()) <= 128)) {
             score += tuning.portalWeight();
             reasons.add("OBSERVED_ACTIVE_PORTAL +" + tuning.portalWeight());
         }

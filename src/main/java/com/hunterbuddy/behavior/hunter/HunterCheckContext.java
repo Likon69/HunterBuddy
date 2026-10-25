@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.IntSupplier;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterCheckContext {
@@ -55,6 +56,8 @@ public final class HunterCheckContext {
     final HunterReusedPortal reused = new HunterReusedPortal();
     final HunterAirPlatform platform = new HunterAirPlatform();
     final HunterDropFlight drop = new HunterDropFlight();
+    IntSupplier crossingTicks = () -> 0;
+    IntSupplier approachTicks = () -> 0;
     private boolean interruptedSaved;
 
     HunterCheckContext(HunterRoute route, HunterNode node, HunterCheckPoint point) {
@@ -137,14 +140,13 @@ public final class HunterCheckContext {
     public boolean frameComplete() { return site != null && placed.containsAll(site.frame()); }
     public boolean frameSiteReached() { return siteReached; }
     public boolean atCheckArea() { return atArea; }
-    boolean reusedPlatformStanding() { return platform.standing() && reused.present(); }
     boolean freePlatformStanding() { return platform.standing() && !reused.present(); }
     boolean insideReusedPortal() {
         HunterPortalShape shape = reused.shape();
         return shape != null && shape.contains(route.world.feet()) && HunterPortalShape.portal(route.world, route.world.feet());
     }
     boolean seenPortalReadable() { return reused.unread() && route.world.loaded(HunterPortalGeometry.portalPoint(reused.portal())); }
-    boolean readyToAnchor() { return atArea && !platform.standing(); }
+    boolean readyToAnchor() { return atArea && !platform.standing() && !reused.present(); }
     boolean targetUnchosen() { return !aim.chosen(); }
     boolean airApproachFinished() { return failed() || sourcePortalLit() || frameSiteReached(); }
     boolean groundedAtNewSite(Sensors sensors) {

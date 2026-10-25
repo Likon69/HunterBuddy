@@ -18,7 +18,7 @@ public final class HunterReturnCrossingTree {
 
     public static Node build(HunterCheckContext check) {
         int step = HunterTreeKit.stageTicks(check.route);
-        return new Timeout(HunterAirCrossing.CROSSING_STAGES * step, new RepeatUntil("return-crossing-finished", check::finished, HunterAirCrossing.STAGE_REPEATS,
+        Timeout crossing = new Timeout(HunterAirCrossing.CROSSING_STAGES * step, new RepeatUntil("return-crossing-finished", check::finished, HunterAirCrossing.STAGE_REPEATS,
             new ReactiveSelector("return-crossing",
                 abortFailedReturn(check, step),
                 persistReturned(check, step),
@@ -29,6 +29,8 @@ public final class HunterReturnCrossingTree {
                 buildReturnPortal(check, step),
                 findReturnPortal(check, step),
                 approachByAir(check, step))));
+        check.crossingTicks = crossing::remainingTicks;
+        return crossing;
     }
 
     private static Node abortFailedReturn(HunterCheckContext check, int step) {

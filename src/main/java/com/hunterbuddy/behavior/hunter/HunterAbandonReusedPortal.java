@@ -22,7 +22,7 @@ public final class HunterAbandonReusedPortal extends Action {
             check.flags.add("PORTAL_UNREACHABLE");
             check.flags.remove("REUSED_SOURCE");
             check.reused.lose();
-            if (ctx.sensors().onGround() && HunterGroundBelow.dryFloorUnderfoot(check.route.world)) check.platform.standOn(check.route.world.feet().down());
+            check.abort("PORTAL_UNREACHABLE: " + reason, HunterCheckRecord.Result.ABORTED);
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }

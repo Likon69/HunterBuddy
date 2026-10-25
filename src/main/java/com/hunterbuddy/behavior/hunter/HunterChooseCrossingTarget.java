@@ -21,6 +21,7 @@ public final class HunterChooseCrossingTarget extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             HunterGrid grid = check.route.runtime.regions().grid(check.originDimension);
+            if (grid != null) new HunterPortalFrames(check.route.world, check.route.runtime::log, check.route.userPortals).refresh(grid);
             HunterTrailChunks trail = check.route.navigation.trailChunks();
             if (check.aim.untried()) beginFlight(ctx.sensors());
             chooseReusedPortal(grid, trail);
@@ -48,12 +49,19 @@ public final class HunterChooseCrossingTarget extends Action {
     }
 
     private boolean reusable(HunterPortal portal) {
+        if (check.skipNode != null && check.skipNode.square == HunterNode.Square.SEEN_PORTAL
+            && !HunterPortalGeometry.matchesFrame(check.skipNode, portal,
+                check.route.runtime.regions().grid(check.originDimension).portalReadings.shape(portal.id()))) return false;
+        if (portal.marker() == HunterPortal.Marker.FLOATING && portal.source() != HunterPortal.Source.OWN) return false;
+        if (portal.source() == HunterPortal.Source.OWN && !check.returning()
+            && (check.skipNode == null || check.skipNode.square != HunterNode.Square.OWN_PORTAL)) return false;
         return !check.route.failedPortals.contains(HunterPortalGeometry.portalKey(check.originDimension, portal))
             && !check.route.userPortals.isUser(check.originDimension, portal);
     }
 
     private void reuseReturnPortal() {
-        HunterPortal returning = new HunterPortal("return:" + check.returnCrossing.id(), check.source.x(), check.source.y(), check.source.z(),
+        HunterPortalShape shape = HunterPortalShape.nearby(check.route.world, check.source.block());
+        HunterPortal returning = new HunterPortal(shape == null ? "return:" + check.returnCrossing.id() : HunterPortalGeometry.frameId(shape), check.source.x(), check.source.y(), check.source.z(),
             HunterPortal.Source.OWN, check.startedAt);
         if (!check.route.failedPortals.contains(HunterPortalGeometry.portalKey(check.originDimension, returning))) check.reused.reuse(returning);
     }

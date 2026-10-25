@@ -24,7 +24,6 @@ public final class HunterVisibleTrail {
     private static final double APPROACH_RATIO = 0.5;
     private static final int ROOT_RADIUS = 2;
     private static final int MIN_HISTORY_CHUNKS = 8;
-    private static final int END_LOOKAHEAD = 3;
     private static final int END_DIRECTION_STEPS = 3;
     private final HunterGrid grid;
     private final HunterDimension dimension;
@@ -90,8 +89,10 @@ public final class HunterVisibleTrail {
                 .filter(branch -> !substantialBranchAhead() || branch.size() >= MIN_CONTINUATION_SIZE)
                 .max(Comparator.comparingInt(branch -> ahead.getOrDefault(branch.cell(), 0))).orElse(null);
         } else {
-            boolean unseenAhead = !rules.around() && unseenAhead();
-            chosen = choose(branches.stream().filter(branch -> !branch.towardHighway() && (!unseenAhead || alignment(branch.heading()) <= UNSEEN_CONE)).toList());
+            List<HunterTrailBranch> continuations = continuations();
+            boolean unseenAhead = continuations.isEmpty() && !rules.around() && unseenAhead();
+            chosen = choose(continuations.isEmpty() ? branches.stream()
+                .filter(branch -> !branch.towardHighway() && (!unseenAhead || alignment(branch.heading()) <= UNSEEN_CONE)).toList() : continuations);
         }
         if (arrival && chosen == null) {
             target = null;
@@ -139,14 +140,14 @@ public final class HunterVisibleTrail {
     }
 
     private boolean substantialBranchAhead() {
-        return branches.stream().anyMatch(branch -> branch.size() >= MIN_CONTINUATION_SIZE && alignment(branch.heading()) < CONTINUATION_CONE);
+        return !continuations().isEmpty();
     }
 
     public boolean hasVisibleContinuation() { return !continuations().isEmpty(); }
 
     private List<HunterTrailBranch> continuations() {
         return branches.stream().filter(branch -> branch.size() >= MIN_CONTINUATION_SIZE && !branch.towardHighway()
-            && !visited(branch.cell()) && !inCorridor(branch.cell()) && alignment(branch.heading()) < CONTINUATION_CONE).toList();
+            && !visited(branch.cell()) && !inCorridor(branch.cell()) && alignment(branch.heading()) <= CONTINUATION_CONE).toList();
     }
 
     void followVisibleContinuation(int follow) {
@@ -161,11 +162,20 @@ public final class HunterVisibleTrail {
     }
 
     public List<Long> unseenProbes() {
-        List<Long> cells = new ArrayList<>();
-        for (int distance = radius - 3; distance <= radius - 1; distance++) {
-            cells.add(HunterCell.key(x + (int) Math.round(Math.cos(heading) * distance), z + (int) Math.round(Math.sin(heading) * distance)));
-        }
-        return cells;
+        HunterViewEnd end = probeEnd();
+        return end == null ? List.of() : end.following();
+    }
+
+    private HunterViewEnd probeEnd() { return cap == null ? rules.history().lastEnd() : end(); }
+    String probeOrigin() { return cap == null ? "lastFollowedEnd" : "cap"; }
+
+    void followLoadedProbe(long cell) {
+        chosen = new HunterTrailBranch(cell, direction(cell), MIN_CONTINUATION_SIZE, false);
+        referenceHeading = chosen.heading();
+        target = new HunterTrailTarget(cell, 0, false, referenceHeading);
+        averageHeading = referenceHeading;
+        cause = "loaded-probe-continuation";
+        waitingUnseenAhead = false;
     }
 
     public boolean waitingUnseenAhead() { return waitingUnseenAhead; }
@@ -197,9 +207,7 @@ public final class HunterVisibleTrail {
 
     static HunterEndCause beyond(long end, double direction, LongFunction<ChunkEra> eraOf, LongPredicate inCorridor) {
         HunterEndCause cause = HunterEndCause.OFF_TRAIL;
-        for (int step = 1; step <= END_LOOKAHEAD; step++) {
-            long cell = HunterCell.key((int) Math.round(HunterCell.x(end) + Math.cos(direction) * step),
-                (int) Math.round(HunterCell.z(end) + Math.sin(direction) * step));
+        for (long cell : new HunterViewEnd(end, direction).following()) {
             ChunkEra era = eraOf.apply(cell);
             if (era == ChunkEra.UNSEEN) return HunterEndCause.CONTINUES;
             if (!era.trail()) continue;
@@ -317,9 +325,9 @@ public final class HunterVisibleTrail {
 
     public boolean unseenAhead() {
         for (long cell : unseenProbes()) {
-            if (era(cell) != ChunkEra.UNSEEN) return false;
+            if (era(cell) == ChunkEra.UNSEEN) return true;
         }
-        return true;
+        return false;
     }
 
     private boolean highwayMatters(long cell) {
@@ -443,6 +451,8 @@ public final class HunterVisibleTrail {
         if (Math.hypot(HunterCell.x(cell) - x, HunterCell.z(cell) - z) >= radius - 1) return true;
         return neighbors(cell).stream().anyMatch(key -> era(key) == ChunkEra.UNSEEN);
     }
+
+    boolean endAtBorder() { HunterViewEnd end = probeEnd(); return end != null && border(end.cap()); }
 
     private boolean inView(long cell) { return Math.hypot(HunterCell.x(cell) - x, HunterCell.z(cell) - z) <= radius; }
     private boolean visited(long cell) { return grid != null && HunterExploration.visitedWithin(grid, cell, rules.visitedChunks()); }

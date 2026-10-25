@@ -4,14 +4,11 @@ import static com.hunterbuddy.behavior.hunter.HunterCrossingFailures.shiftOrAbor
 import static com.hunterbuddy.behavior.hunter.HunterTreeKit.checkFallback;
 import static com.hunterbuddy.behavior.hunter.HunterTreeKit.guard;
 
-import com.hunterbuddy.behavior.core.FailureCode;
 import com.hunterbuddy.behavior.core.Key;
 import com.hunterbuddy.behavior.core.Node;
 import com.hunterbuddy.behavior.core.Scope;
 import com.hunterbuddy.behavior.mc.InventoryLayout;
 import com.hunterbuddy.behavior.nodes.Condition;
-import com.hunterbuddy.behavior.nodes.Deferred;
-import com.hunterbuddy.behavior.nodes.Fail;
 import com.hunterbuddy.behavior.nodes.Guard;
 import com.hunterbuddy.behavior.nodes.Parallel;
 import com.hunterbuddy.behavior.nodes.ParallelPolicy;
@@ -20,11 +17,9 @@ import com.hunterbuddy.behavior.nodes.RepeatUntil;
 import com.hunterbuddy.behavior.nodes.RestartPolicy;
 import com.hunterbuddy.behavior.nodes.Sequence;
 import com.hunterbuddy.behavior.nodes.SetValue;
-import com.hunterbuddy.behavior.nodes.Succeed;
 import com.hunterbuddy.behavior.nodes.Timeout;
 import com.hunterbuddy.behavior.nodes.WaitUntil;
 import com.hunterbuddy.behavior.trees.EquipmentTree;
-import com.hunterbuddy.behavior.trees.GroundTravel;
 import com.hunterbuddy.util.GliderSwap;
 import net.minecraft.util.math.BlockPos;
 
@@ -32,38 +27,23 @@ final class HunterAirCrossing {
     static final int CROSSING_STAGES = 10;
     static final int STAGE_REPEATS = 64;
     private static final int CHEST_SLOT = 7;
-    private static final int PORTAL_WALK_TICKS = 600;
     private static final int PENDING_WAIT_TICKS = HunterPendingCells.PENDING_TICKS;
 
     private HunterAirCrossing() {}
 
     static Node build(HunterCheckContext check, int step, HunterCheckRecord.Result failure) {
         HunterCrossingDropSite site = new HunterCrossingDropSite(check);
-        return new Timeout(CROSSING_STAGES * step, new RepeatUntil("air-approach-finished", check::airApproachFinished, STAGE_REPEATS,
+        Timeout approach = new Timeout(CROSSING_STAGES * step, new RepeatUntil("air-approach-finished", check::airApproachFinished, STAGE_REPEATS,
             new ReactiveSelector("air-crossing",
-                standAtReusedOpening(check),
+                HunterReusedPortalTree.build(check),
                 findFrameSite(check, step, failure),
                 readSeenPortal(check, step, failure),
                 standOnGroundAtNewSite(check, site, failure),
                 anchorAtCrossingPoint(check, site, failure),
                 chooseTarget(check, step, failure),
                 navigateToCrossingPoint(check, site, step, failure))));
-    }
-
-    private static Node standAtReusedOpening(HunterCheckContext check) {
-        return guard("reused-platform-standing", check::reusedPlatformStanding,
-            checkFallback("STAND", new Sequence("walk-to-existing-opening",
-                new HunterBeginStage(check, "STAND"),
-                new Deferred("walk-to-portal-stand", () -> walkToPortalStand(check)),
-                new HunterNoteStandReached(check)), new HunterAbandonReusedPortal(check)));
-    }
-
-    private static Node walkToPortalStand(HunterCheckContext check) {
-        BlockPos stand = check.reused.stand();
-        if (stand == null) return new Fail(FailureCode.UNREACHABLE, "reused portal opening was not read");
-        return new Timeout(PORTAL_WALK_TICKS, new ReactiveSelector("walk-to-opening-or-touch-portal",
-            guard("inside-reused-portal", check::insideReusedPortal, new Succeed()),
-            guard("stand-not-reached", () -> true, GroundTravel.placingWithoutBreaking(stand, check.route.baritone, check.route.outputs))));
+        check.approachTicks = approach::remainingTicks;
+        return approach;
     }
 
     private static Node findFrameSite(HunterCheckContext check, int step, HunterCheckRecord.Result failure) {

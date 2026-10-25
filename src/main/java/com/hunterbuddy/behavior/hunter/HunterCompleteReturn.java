@@ -27,6 +27,7 @@ public final class HunterCompleteReturn extends Action {
             if (!route.player.loadedRadiusOne()) return new Running("waiting for the return arrival to load");
             check.destination = check.returnArrival != null ? check.returnArrival : HunterCheckPoint.at(route.player.feet());
             check.destinationPortal = HunterPortalShape.nearby(route.world, check.returnCrossing.source().block());
+            if (check.destinationPortal != null) HunterPortalFrames.rememberOwn(route, check.returnCrossing.from(), check.destinationPortal);
             route.completeReturn(check.returnCrossing);
             if (check.skipNode != null) {
                 if (saving == null) saving = route.skipMemory.mark(check.skipNode, HunterNode.Skip.EXPLORED);

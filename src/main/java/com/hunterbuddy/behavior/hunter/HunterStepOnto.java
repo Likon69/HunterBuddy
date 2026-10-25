@@ -31,7 +31,7 @@ public final class HunterStepOnto extends Action {
             BlockPos cell = target.get();
             var world = check.route.world;
             if (cell == null || !world.loaded(cell) || !world.inBounds(cell.up())) return fail(FailureCode.UNREACHABLE, "aerial walk target is unavailable");
-            if (!world.state(cell.down()).isFullCube(world.client().world, cell.down())) return fail(FailureCode.REFUSED, "aerial walk target has no solid support");
+            if (!HunterPortalGeometry.supported(world, cell)) return fail(FailureCode.REFUSED, "aerial walk target has no solid support");
             double dx = cell.getX() + 0.5 - sensors.x();
             double dz = cell.getZ() + 0.5 - sensors.z();
             if (sensors.onGround() && sensors.feetY() == cell.getY() && Math.hypot(dx, dz) <= 0.25) return Success.INSTANCE;

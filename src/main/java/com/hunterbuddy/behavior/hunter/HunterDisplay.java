@@ -38,6 +38,7 @@ public final class HunterDisplay {
     public void route(HunterRoute route) {
         this.route = route;
         evaluation.route(route);
+        chunks.userPortals(route == null ? null : route.userPortals);
     }
     public void checkLines(List<String> lines) { checkLines = List.copyOf(lines); }
     public void pin(String name, HunterDimension dim, int x, int z) { waypoints.pin(name, dim, x, z); }

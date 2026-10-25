@@ -15,7 +15,7 @@ public final class HunterSkipCrossingTree {
 
     public static Node build(HunterCheckContext check) {
         int step = HunterTreeKit.stageTicks(check.route);
-        return new Timeout(HunterAirCrossing.CROSSING_STAGES * step, new RepeatUntil("crossing-finished", check::finished, HunterAirCrossing.STAGE_REPEATS,
+        Timeout crossing = new Timeout(HunterAirCrossing.CROSSING_STAGES * step, new RepeatUntil("crossing-finished", check::finished, HunterAirCrossing.STAGE_REPEATS,
             new ReactiveSelector("skip-crossing",
                 abortFailedCrossing(check, step),
                 finishCrossed(check, step),
@@ -23,6 +23,8 @@ public final class HunterSkipCrossingTree {
                 igniteCompleteFrame(check, step),
                 buildFrame(check, step),
                 approachByAir(check, step))));
+        check.crossingTicks = crossing::remainingTicks;
+        return crossing;
     }
 
     private static Node abortFailedCrossing(HunterCheckContext check, int step) {

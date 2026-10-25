@@ -6,6 +6,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import net.minecraft.util.math.BlockPos;
 
 final class HunterUserPortals {
     static final String ARRIVAL = "ARRIVAL";
@@ -30,6 +31,8 @@ final class HunterUserPortals {
     boolean isUser(HunterDimension dimension, HunterPortal portal) {
         String key = dimension + SEPARATOR + portal.id();
         if (marked.contains(key)) return true;
+        BlockPos point = HunterPortalGeometry.portalPoint(portal);
+        if (marked.contains(legacyKey(dimension, point))) { marked.add(key); return true; }
         String reason = reasonOf(dimension, portal);
         if (reason == null) return false;
         marked.add(key);
@@ -38,7 +41,8 @@ final class HunterUserPortals {
     }
 
     List<HunterPortal> crossable(HunterDimension dimension, Collection<HunterPortal> portals) {
-        return portals.stream().filter(portal -> portal.source() == HunterPortal.Source.OBSERVED && !isUser(dimension, portal)).toList();
+        return portals.stream().filter(portal -> portal.source() == HunterPortal.Source.OBSERVED
+            && portal.marker() != HunterPortal.Marker.FLOATING && !isUser(dimension, portal)).toList();
     }
 
     List<HunterPortal> returnable(HunterDimension dimension, Collection<HunterPortal> portals) {
@@ -56,6 +60,22 @@ final class HunterUserPortals {
     void restore(List<String> saved) {
         marked.clear();
         marked.addAll(saved);
+    }
+
+    void migrate(HunterDimension dimension, HunterPortalShape shape) {
+        String key = dimension + SEPARATOR + HunterPortalGeometry.frameId(shape);
+        if (marked.contains(key)) return;
+        for (int column = -1; column <= shape.width(); column++) {
+            if (marked.contains(legacyKey(dimension, shape.base().offset(shape.along(), column)))) {
+                marked.add(key);
+                log.accept("PORTAL_USER id=" + HunterPortalGeometry.frameId(shape) + " reason=LEGACY_MARK");
+                return;
+            }
+        }
+    }
+
+    private static String legacyKey(HunterDimension dimension, BlockPos point) {
+        return dimension + SEPARATOR + "seen:" + (point.getX() >> 4) + ":" + (point.getZ() >> 4);
     }
 
     private String reasonOf(HunterDimension dimension, HunterPortal portal) {

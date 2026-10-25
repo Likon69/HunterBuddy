@@ -30,15 +30,29 @@ public final class HunterReadSeenPortal extends Action {
         check.route.failedPortals.add(HunterPortalGeometry.portalKey(check.originDimension, gone));
         check.route.runtime.log("PORTAL_GONE check=" + check.id + " portal=" + gone.id());
         check.flags.add("PORTAL_GONE");
+        check.flags.add("PORTAL_UNREACHABLE");
+        check.route.runtime.log("PORTAL_UNREACHABLE check=" + check.id + " portal=" + gone.id() + " reason=portal disappeared");
         check.flags.remove("REUSED_SOURCE");
         check.reused.lose();
-        check.aim.aimAt(new BlockPos(check.source.block().getX(), check.aim.flightY(), check.source.block().getZ()));
+        check.abort("PORTAL_UNREACHABLE: seen portal disappeared", HunterCheckRecord.Result.ABORTED);
     }
 
     private void readPortal(HunterPortalShape shape, Sensors sensors) {
-        BlockPos stand = HunterPortalGeometry.stand(shape, sensors.x(), sensors.z());
-        check.reused.read(shape, stand, HunterPortalGeometry.normal(shape, sensors.x(), sensors.z()));
-        var prediction = HunterDropPhysics.predict(sensors);
-        check.aim.aimAtAgain(new BlockPos(stand.getX(), (int) Math.ceil(stand.getY() - 1 + prediction.fall()), stand.getZ()));
+        HunterPortal known = check.reused.portal();
+        HunterGrid grid = check.route.runtime.regions().grid(check.originDimension);
+        HunterPortal portal = new HunterPortalFrames(check.route.world, check.route.runtime::log, check.route.userPortals)
+            .adopt(grid, shape, HunterPortalGeometry.portalPoint(known), known.seenAt());
+        if (!known.id().equals(portal.id())) grid.removePortal(known.id());
+        check.reused.reuse(portal);
+        if (check.route.userPortals.isUser(check.originDimension, portal)
+            || portal.source() == HunterPortal.Source.OBSERVED && portal.marker() == HunterPortal.Marker.FLOATING) {
+            check.reused.lose();
+            check.abort("seen portal is excluded", check.returning() ? HunterCheckRecord.Result.FAILED_RETURN : HunterCheckRecord.Result.ABORTED);
+            return;
+        }
+        BlockPos stand = HunterPortalGeometry.supportedStand(shape, sensors.x(), sensors.z(), check.route.world);
+        check.reused.read(shape, stand, HunterPortalGeometry.facing(shape, stand));
+        check.reused.startApproach(check.route.clockTick);
+        check.aim.aimAtAgain(stand);
     }
 }

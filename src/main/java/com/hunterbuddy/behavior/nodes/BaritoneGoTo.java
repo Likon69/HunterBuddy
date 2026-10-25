@@ -14,8 +14,10 @@ import com.hunterbuddy.behavior.resource.BaritoneIntent;
 import com.hunterbuddy.behavior.resource.BaritoneOutput;
 import com.hunterbuddy.behavior.resource.Outputs;
 import com.hunterbuddy.behavior.trace.Kind;
+import java.util.List;
 import java.util.Objects;
 import java.util.function.BooleanSupplier;
+import net.minecraft.item.Item;
 
 public final class BaritoneGoTo extends Action {
     private final Key<Goal> goalKey;
@@ -24,6 +26,7 @@ public final class BaritoneGoTo extends Action {
     private final BaritoneBridge bridge;
     private final Outputs outputs;
     private BaritoneIntent intent;
+    private List<Item> placementItems;
     private long failures;
     private long startedAt;
     private Stage stage;
@@ -40,7 +43,7 @@ public final class BaritoneGoTo extends Action {
     @Override
     protected void onActionStart(TickContext ctx) {
         Goal goal = ctx.bb().get(ctx.owner(), goalKey).orElse(null);
-        intent = goal == null ? null : new BaritoneIntent(goal, allowBreak.getAsBoolean(), allowPlace);
+        intent = goal == null ? null : new BaritoneIntent(goal, allowBreak.getAsBoolean(), allowPlace, placementItems);
         startedAt = outputs.nativeTick();
         failures = bridge.failures();
         Key<Integer> attempts = attempts(ctx);
@@ -49,6 +52,11 @@ public final class BaritoneGoTo extends Action {
 
     private Key<Integer> attempts(TickContext ctx) {
         return new Key<>("baritone-starts/" + target(ctx), Integer.class, Scope.TASK, false);
+    }
+
+    public BaritoneGoTo placing(List<Item> items) {
+        placementItems = items == null ? null : List.copyOf(items);
+        return this;
     }
 
     @Override

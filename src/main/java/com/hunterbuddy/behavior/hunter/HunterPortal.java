@@ -15,5 +15,5 @@ public record HunterPortal(String id, double x, double y, double z, Source sourc
     }
 
     public enum Source { OBSERVED, INFERRED, OWN }
-    public enum Marker { UNREAD, PLAIN, CORNERED, FALLBACK }
+    public enum Marker { UNREAD, PLAIN, CORNERED, FALLBACK, FLOATING }
 }

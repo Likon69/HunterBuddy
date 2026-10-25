@@ -27,8 +27,7 @@ public final class HunterArmPassage extends Action {
                 check.source = new HunterCheckPoint(route.world.client().player.getX(), route.world.client().player.getY(), route.world.client().player.getZ());
                 check.nether = check.originDimension == HunterDimension.NETHER ? check.source : check.projected(check.source);
                 check.expected = check.projected(check.source);
-                route.runtime.checks().rememberPortal(check.originDimension, new HunterPortal("check:" + check.id + ":source", portal.base().getX(), portal.base().getY(), portal.base().getZ(),
-                    check.site == null ? HunterPortal.Source.OBSERVED : HunterPortal.Source.OWN, System.currentTimeMillis()));
+                HunterPortalFrames.rememberOwn(route, check.originDimension, portal);
             }
             return new Running("waiting inside portal for dimension change");
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }

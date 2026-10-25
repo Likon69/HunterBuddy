@@ -9,6 +9,7 @@ final class HunterReusedPortal {
     private HunterPortalShape shape;
     private BlockPos stand;
     private Direction normal;
+    private long approachTick;
 
     HunterPortal portal() { return portal; }
     HunterPortalShape shape() { return shape; }
@@ -16,6 +17,8 @@ final class HunterReusedPortal {
     Direction normal() { return normal; }
     boolean present() { return portal != null; }
     boolean unread() { return portal != null && shape == null; }
+    long approachTicks(long tick) { return tick - approachTick; }
+    void startApproach(long tick) { approachTick = tick; }
 
     void resumeRetry() {
         portal = retry;
@@ -24,7 +27,7 @@ final class HunterReusedPortal {
 
     void reuse(HunterPortal seen) { portal = seen; }
 
-    void lose() { portal = null; }
+    void lose() { portal = null; shape = null; stand = null; normal = null; retry = null; }
 
     void read(HunterPortalShape readShape, BlockPos standCell, Direction facing) {
         shape = readShape;

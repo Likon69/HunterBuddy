@@ -35,6 +35,15 @@ public final class HunterTravelTree {
         return new HunterNativeCourse(plan, route.settings, () -> plan.destination, route.runtime::log, route.flightDistance);
     }
 
+    static Node portalLanding(HunterCheckContext check, Supplier<BlockPos> target) {
+        return new Deferred("native-portal-landing", () -> {
+            HunterRoute route = check.route;
+            FlightPlan plan = plan(route, target);
+            plan.cruiseThrough = true;
+            return HunterNativeTravelTree.portalLanding(course(route, plan), check);
+        });
+    }
+
     private static FlightPlan plan(HunterRoute route, Supplier<BlockPos> target) {
         FlightPlan plan = HunterTreeKit.flightPlan(route, target);
         plan.equipmentJournal = route.journal;

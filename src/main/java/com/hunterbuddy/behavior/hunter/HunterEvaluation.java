@@ -1,5 +1,7 @@
 package com.hunterbuddy.behavior.hunter;
 
+import com.hunterbuddy.behavior.mc.WorldReader;
+
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -55,6 +57,7 @@ public final class HunterEvaluation {
         HunterNode displayed = null;
         for (var entry : grids.entrySet()) {
             HunterGrid grid = entry.getValue();
+            if (entry.getKey() == world.dimension()) new HunterPortalFrames(new WorldReader(client), message -> log.accept("HunterBot " + message), route == null ? null : route.userPortals).refresh(grid);
             Set<String> selected = new LinkedHashSet<>(grid.changedNodes);
             if (entry.getKey() == world.dimension()) {
                 int x = client.player.getChunkPos().x;

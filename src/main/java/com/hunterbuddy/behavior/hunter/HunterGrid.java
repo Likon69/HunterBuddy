@@ -16,6 +16,7 @@ public final class HunterGrid {
     public final Set<String> traversed = new HashSet<>();
     public final Map<String, HunterFrontier> frontier = new HashMap<>();
     public final Map<String, HunterPortal> portals = new HashMap<>();
+    final HunterPortalReadings portalReadings = new HunterPortalReadings();
     public final Map<String, HunterCheckRecord> checks = new HashMap<>();
     public final HunterSpatialIndex<HunterNode> nodeIndex = new HunterSpatialIndex<>();
     public final HunterSpatialIndex<HunterSegment> segmentIndex = new HunterSpatialIndex<>();

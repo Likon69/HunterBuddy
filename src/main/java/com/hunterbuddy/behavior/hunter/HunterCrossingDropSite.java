@@ -17,14 +17,13 @@ final class HunterCrossingDropSite implements HunterDropSite {
     public boolean dropColumnAllowed(Sensors sensors) {
         BlockPos drop = HunterDropPhysics.catchCell(sensors);
         HunterGrid grid = check.route.runtime.regions().grid(check.originDimension);
-        if (check.reused.present()) return check.route.trailAllowed(grid, drop.getX() >> 4, drop.getZ() >> 4);
         return check.route.navigation.trailChunks().era(grid, check.originDimension, drop.getX() >> 4, drop.getZ() >> 4).trail();
     }
 
     @Override
     public boolean cutReady(Sensors sensors) {
-        if (!check.aim.chosen() || !sensors.gliding() || !HunterGroundBelow.safeToCut(check.route.world, sensors)) return false;
-        return (!check.reused.present() || check.reused.shape() != null) && withinCutDistance(sensors);
+        if (check.reused.present() || !check.aim.chosen() || !sensors.gliding() || !HunterGroundBelow.safeToCut(check.route.world, sensors)) return false;
+        return withinCutDistance(sensors);
     }
 
     @Override

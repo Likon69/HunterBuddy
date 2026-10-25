@@ -15,6 +15,10 @@ public final class HunterDecision {
     public void decide(HunterNode node, Map<HunterDimension, HunterGrid> grids, HunterTuning tuning, HunterNode retained) {
         HunterGrid grid = grids.get(node.dimension);
         node.decision = HunterCrossingValue.OBSERVE;
+        if (node.kind == HunterNode.Kind.END && !node.confirmedEnd) {
+            node.reasons.add("UNCONFIRMED_END_NO_CHECK");
+            return;
+        }
         if (transit(node)) {
             node.decision = "EXPLORE_FRONTIER";
             node.reasons.add("TRANSIT_NODE_NO_CHECK");
@@ -42,7 +46,7 @@ public final class HunterDecision {
     }
 
     private boolean always(HunterNode node) {
-        return node.kind == HunterNode.Kind.END || node.square == HunterNode.Square.SEEN_PORTAL || node.square == HunterNode.Square.OWN_PORTAL;
+        return node.kind == HunterNode.Kind.END && node.confirmedEnd || node.square == HunterNode.Square.SEEN_PORTAL || node.square == HunterNode.Square.OWN_PORTAL;
     }
 
     private boolean candidate(HunterNode node) {

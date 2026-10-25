@@ -26,6 +26,7 @@ import com.hunterbuddy.behavior.nodes.Succeed;
 import com.hunterbuddy.behavior.nodes.Timeout;
 import com.hunterbuddy.behavior.nodes.Touchdown;
 import com.hunterbuddy.behavior.nodes.While;
+import com.hunterbuddy.behavior.nodes.WaitUntil;
 import com.hunterbuddy.behavior.nodes.WithLease;
 import com.hunterbuddy.behavior.resource.LeasePolicy;
 import com.hunterbuddy.behavior.resource.Resource;
@@ -51,6 +52,32 @@ public final class HunterNativeTravelTree {
 
     static Node airborne(HunterNativeCourse course) {
         return build(course, HunterNativeTravelTree::flyWithRetargetingAsPeer);
+    }
+
+    static Node portalLanding(HunterNativeCourse course, HunterCheckContext check) {
+        return new Timeout(Integer.MAX_VALUE, FlightScope.unmeasured(course.plan, new Sequence("native-portal-flight",
+            FlightEquipmentTree.wear(course.plan, true), FlightEquipmentTree.rockets(course.plan),
+            new HunterAimNativePath(course), portalFlightUntilGround(course, check))));
+    }
+
+    private static Node portalFlightUntilGround(HunterNativeCourse course, HunterCheckContext check) {
+        return new WithLease(Set.of(Resource.BARITONE, Resource.ROCKETS), LeasePolicy.WAIT,
+            new Sequence("keep-native-control-until-ground", new HunterRequirePortalFlightBudget(check), nativePortalResult(course), awaitPortalGround()));
+    }
+
+    private static Node nativePortalResult(HunterNativeCourse course) {
+        return new Selector("native-result-after-landing", nativePortalAttempt(course),
+            new Sequence("land-before-reporting-failure", awaitPortalGround(),
+                new Fail(FailureCode.UNREACHABLE, "native portal flight failed")));
+    }
+
+    private static Node nativePortalAttempt(HunterNativeCourse course) {
+        return new RecordFailure(HunterCheckContext.CHECK_FAILURE, new Timeout(HunterReusedPortalTree.REACH_TICKS,
+            new BaritoneElytraTo(HunterNativeCourse.DESTINATION, course.plan.baritone, course.plan.outputs, course::noteAirborne)));
+    }
+
+    private static Node awaitPortalGround() {
+        return new WaitUntil(new Condition("native-portal-on-ground", sensors -> sensors.onGround() && !sensors.gliding()), Integer.MAX_VALUE);
     }
 
     private static Node build(HunterNativeCourse course, Function<HunterNativeCourse, Node> flyPath) {

@@ -22,9 +22,13 @@ public final class HunterAdvanceUnseenTrail extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             var trail = route.modernTrail;
+            if (trail.probesConfirmed(route)) {
+                route.endBranch("loaded-after-advance", true, HunterEndPlace.LOST, ctx);
+                return Success.INSTANCE;
+            }
             var destination = trail.advanceUnseen(ctx.sensors(), route.lastKnown, ctx.tick(), route.runtime::log);
             if (trail.unseenAdvanceComplete(ctx.sensors().x(), ctx.sensors().z()) || trail.unseenAdvanceExpired(ctx.tick())) {
-                route.endBranch("unseen-after-advance", false, HunterEndPlace.LOST, ctx);
+                route.deferUnseenEnd(ctx);
                 return Success.INSTANCE;
             }
             route.heading = trail.unseenHeading();

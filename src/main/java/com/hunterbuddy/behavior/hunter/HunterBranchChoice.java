@@ -15,6 +15,8 @@ import java.util.function.ToIntFunction;
 
 final class HunterBranchChoice {
     private static final long TRAIL_COUNT_TICKS = 40;
+    private static final double UNSEEN_ALIAS_CHUNKS = 1.5;
+    private static final double UNSEEN_ALIAS_ANGLE = Math.toRadians(25);
     private static final int TRAIL_COUNT_ENTRIES = 256;
     private static final long MILLIS_PER_SECOND = 1000L;
     private final HunterRoute route;
@@ -65,6 +67,7 @@ final class HunterBranchChoice {
     }
 
     HunterFrontier best() {
+        linkUnseenFrontiers();
         HunterFrontier waiting = branchParkedForCrossing();
         if (waiting != null) return waiting;
         HunterFrontier found = resuming ? bestResumable() : bestFresh();
@@ -76,7 +79,7 @@ final class HunterBranchChoice {
         if (grid == null || route.skip != null) return null;
         Set<String> waiting = route.ledger.parkedFor(route.dimension(), HunterBranchLedger.CROSSING_NOW);
         return grid.frontier.values().stream().filter(branch -> waiting.contains(branch.id()) && !route.ledger.ended(route.dimension(), branch.id()))
-            .filter(branch -> knownFrontierPath(grid, branch)).min(Comparator.comparing(HunterFrontier::id)).orElse(null);
+            .filter(this::retryReady).filter(branch -> knownFrontierPath(grid, branch)).min(Comparator.comparing(HunterFrontier::id)).orElse(null);
     }
 
     int selectNext() {
@@ -93,8 +96,20 @@ final class HunterBranchChoice {
     boolean settle(String id, String kind) { return settle(id, kind, kind); }
 
     boolean settle(String id, String kind, String reason) {
+        return settle(id, kind, reason, false);
+    }
+
+    boolean settle(String id, String kind, String reason, boolean confirmed) {
+        if (route.ledger.unseen(id)) {
+            for (String member : route.ledger.unseenGroup(id)) settleOne(member, kind, reason, confirmed);
+            return true;
+        }
+        return settleOne(id, kind, reason, confirmed);
+    }
+
+    private boolean settleOne(String id, String kind, String reason, boolean confirmed) {
         if (route.ledger.finish(route.dimension(), id, kind)) {
-            route.runtime.log("BRANCH_END id=" + id + " dim=" + route.dimension() + " kind=" + kind + " reason=" + reason);
+            route.runtime.log("BRANCH_END id=" + id + " dim=" + route.dimension() + " kind=" + kind + " reason=" + reason + " confirmed=" + confirmed);
         }
         return true;
     }
@@ -120,7 +135,10 @@ final class HunterBranchChoice {
             throw ex;
         }
         if (next == null && !resuming) return startResuming();
-        if (next == null) return true;
+        if (next == null) {
+            next = deferredFallback();
+            return !fieldPending;
+        }
         return savedFrontierUsable();
     }
 
@@ -130,10 +148,64 @@ final class HunterBranchChoice {
 
     private HunterFrontier bestFresh() { return bestAmong(this::openOrWoken, branch -> 0); }
 
-    private HunterFrontier bestResumable() { return bestAmong(branch -> true, branch -> attempts.getOrDefault(branch.id(), 0)); }
+    private HunterFrontier bestResumable() { return bestAmong(this::retryReady, branch -> attempts.getOrDefault(branch.id(), 0)); }
 
     private boolean openOrWoken(HunterFrontier branch) {
+        if (route.ledger.unseen(branch.id())) return retryReady(branch);
         return !route.ledger.parked(branch.id()) || route.ledger.woken(branch.id(), this::trailCellsNear);
+    }
+
+    private boolean retryReady(HunterFrontier branch) {
+        return !route.ledger.unseenAlias(branch.id()) && route.ledger.unseenRetryIn(branch.id(), route.clockTick()) == 0;
+    }
+
+    private boolean deferredCanonical(HunterFrontier branch) {
+        return route.ledger.unseen(branch.id()) && !route.ledger.unseenAlias(branch.id());
+    }
+
+    private HunterFrontier deferredFallback() {
+        HunterFrontier found = bestAmong(this::deferredCanonical, branch -> attempts.getOrDefault(branch.id(), 0));
+        if (found != null || fieldPending) return found;
+        HunterGrid grid = route.runtime.regions().grid();
+        return grid == null ? null : grid.frontier.values().stream().filter(this::deferredCanonical)
+            .filter(branch -> !route.ledger.ended(route.dimension(), branch.id()))
+            .min(Comparator.comparingInt((HunterFrontier branch) -> attempts.getOrDefault(branch.id(), 0))
+                .thenComparingDouble(branch -> route.distance(branch.target())).thenComparing(HunterFrontier::id)).orElse(null);
+    }
+
+    private void linkUnseenFrontiers() {
+        HunterGrid grid = route.runtime.regions().grid();
+        if (grid == null) return;
+        for (HunterFrontier branch : List.copyOf(grid.frontier.values())) {
+            if (deferredCanonical(branch)) route.ledger.bindUnseenFrontier(branch);
+        }
+        for (HunterFrontier root : route.ledger.unseenFrontiers(route.dimension())) {
+            if (route.ledger.ended(route.dimension(), root.id())) continue;
+            if (!grid.frontier.containsKey(root.id())) grid.putFrontier(root);
+        }
+        for (HunterFrontier branch : List.copyOf(grid.frontier.values())) linkUnseenAlias(branch);
+    }
+
+    void linkUnseenAlias(HunterFrontier branch) {
+        if (route.ledger.unseen(branch.id())) return;
+        for (HunterFrontier root : route.ledger.unseenFrontiers(route.dimension())) {
+            if (sameUnseenEnd(branch, root)) {
+                parkUnseenAlias(branch.id(), root);
+                return;
+            }
+        }
+    }
+
+    boolean sameUnseenEnd(HunterFrontier branch, HunterFrontier root) {
+        if (route.ledger.ended(route.dimension(), root.id())) return false;
+        return Math.hypot(HunterCell.x(branch.target()) - HunterCell.x(root.target()),
+            HunterCell.z(branch.target()) - HunterCell.z(root.target())) <= UNSEEN_ALIAS_CHUNKS
+            && Math.abs(Math.IEEEremainder(branch.heading() - root.heading(), 2 * Math.PI)) <= UNSEEN_ALIAS_ANGLE;
+    }
+
+    void parkUnseenAlias(String id, HunterFrontier root) {
+        route.ledger.attachUnseen(route.dimension(), id, root, route.clockTick());
+        route.runtime.log("BRANCH_PARKED id=" + id + " reason=UNSEEN_END frontier=" + root.id());
     }
 
     private HunterFrontier bestAmong(Predicate<HunterFrontier> eligible, ToIntFunction<HunterFrontier> attemptsOf) {
@@ -179,6 +251,7 @@ final class HunterBranchChoice {
     }
 
     private Settlement settlingRule(HunterGrid grid, HunterFrontier branch) {
+        if (route.ledger.unseen(branch.id())) return null;
         if (visitedBand(grid, branch)) return new Settlement(HunterBranchLedger.JUNCTION, "frontier band already visited");
         if (!(route.highways.distance(route.dimension(), branch.target()) > route.settings.integer("modern-highway-corridor"))) {
             route.runtime.log("FRONTIER_IN_CORRIDOR id=" + branch.id());
@@ -191,7 +264,7 @@ final class HunterBranchChoice {
     }
 
     private boolean visitedBand(HunterGrid grid, HunterFrontier branch) {
-        return branch.segment().isEmpty() && !route.ledger.parked(branch.id())
+        return branch.segment().isEmpty() && !route.ledger.unseen(branch.id()) && !route.ledger.parked(branch.id())
             && HunterExploration.visitedWithin(grid, branch.target(), route.settings.integer("modern-visited-chunks"));
     }
 
@@ -252,7 +325,7 @@ final class HunterBranchChoice {
         HunterGrid grid = route.runtime.regions().grid();
         if (grid == null || unknownFrontiers.isEmpty()) return null;
         List<HunterFrontier> unknown = grid.frontier.values().stream()
-            .filter(branch -> unknownFrontiers.contains(branch.id()) && !route.ledger.ended(route.dimension(), branch.id()))
+            .filter(branch -> unknownFrontiers.contains(branch.id()) && retryReady(branch) && !route.ledger.ended(route.dimension(), branch.id()))
             .sorted(Comparator.comparingDouble((HunterFrontier branch) -> route.distance(branch.target())).thenComparing(HunterFrontier::id)).toList();
         for (HunterFrontier branch : unknown) {
             if (route.ledger.failures(branch.id()) >= route.settings.integer("branch-failure-resumes")) {
@@ -295,6 +368,7 @@ final class HunterBranchChoice {
         if (!resuming) route.ledger.parkedIds().stream().filter(id -> !route.ledger.woken(id, this::trailCellsNear)).forEach(excluded::add);
         excluded.addAll(unknownFrontiers);
         excluded.addAll(visitedFrontiers);
+        route.ledger.parkedIds().stream().filter(id -> route.ledger.unseenAlias(id) || route.ledger.unseenRetryIn(id, route.clockTick()) > 0).forEach(excluded::add);
         if (grid == null) return excluded;
         for (String id : grid.traversed) { excluded.add(id + ":A"); excluded.add(id + ":B"); }
         grid.frontier.values().stream().filter(branch -> visitedBand(grid, branch)).forEach(branch -> excluded.add(branch.id()));
@@ -302,6 +376,8 @@ final class HunterBranchChoice {
     }
 
     private boolean savedFrontierUsable() {
+        linkUnseenAlias(next);
+        if (!retryReady(next)) return discardSavedFrontier();
         HunterGrid grid = route.runtime.regions().grid();
         if (grid != null && visitedBand(grid, next)) {
             if (visitedFrontiers.add(next.id())) {
