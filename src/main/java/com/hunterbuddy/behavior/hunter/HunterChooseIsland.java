@@ -30,6 +30,7 @@ public final class HunterChooseIsland extends Action {
                 if (route.search.rejected(island.getKey())) continue;
                 HunterSearchTarget candidate = new HunterSearchTarget(HunterSearchTarget.Kind.ISLAND, dimension,
                     HunterCell.x(island.getValue()), HunterCell.z(island.getValue()), island.getKey(), List.of(island.getKey()));
+                if (!route.flightTargetAllowed(candidate.point(ctx.sensors().feetY()))) continue;
                 if (nearest == null || nearer(candidate, nearest)) nearest = candidate;
             }
             if (nearest != null) route.search.choose(nearest, nearest.distance(route.player.x(), route.player.z()), "");

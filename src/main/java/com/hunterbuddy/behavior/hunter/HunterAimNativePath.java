@@ -4,12 +4,14 @@ import com.hunterbuddy.behavior.core.Action;
 import com.hunterbuddy.behavior.core.FailureCode;
 import com.hunterbuddy.behavior.core.NodeResult;
 import com.hunterbuddy.behavior.core.OperationFailure;
+import com.hunterbuddy.behavior.core.Running;
 import com.hunterbuddy.behavior.core.Success;
 import com.hunterbuddy.behavior.core.TickContext;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterAimNativePath extends Action {
     private final HunterNativeCourse course;
+    private final HunterNativeTargetWait targetWait = new HunterNativeTargetWait();
 
     public HunterAimNativePath(HunterNativeCourse course) {
         super("aim-native-path");
@@ -17,10 +19,13 @@ public final class HunterAimNativePath extends Action {
     }
 
     @Override
+    protected void onActionStart(TickContext ctx) { targetWait.reset(); }
+
+    @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            BlockPos desired = course.destination.get();
-            if (desired == null) return fail(FailureCode.NO_OPTION, "native flight target missing");
+            BlockPos desired = targetWait.observe(course.destination.get());
+            if (desired == null) return new Running("waiting for the first known-terrain flight target");
             course.commanded = desired.toImmutable();
             course.commandedHeading = Math.atan2(desired.getZ() - ctx.sensors().z(), desired.getX() - ctx.sensors().x());
             course.pendingReason = "INITIAL";

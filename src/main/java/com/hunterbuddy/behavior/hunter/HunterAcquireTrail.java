@@ -96,9 +96,10 @@ public final class HunterAcquireTrail extends Action {
             route.frontier = route.choice.next();
             route.frontierExhausted = false;
             if (route.arrival) route.nothingFoundAfterCrossing();
-            Long waypoint = route.travelWaypoint(route.frontier.target(), "FRONTIER_PATH id=" + route.frontier.id(), true);
-            if (waypoint != null) route.aim(waypoint, ctx);
             route.markAcquired();
+            route.paths.forget();
+            HunterPathResult<Long> waypoint = route.travelWaypoint(route.frontier.target(), "FRONTIER_PATH id=" + route.frontier.id());
+            if (!(waypoint instanceof HunterPathResult.Pending<Long>)) route.aim(waypoint.require(), ctx);
             route.waiting(null, ctx.tick());
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }

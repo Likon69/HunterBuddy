@@ -28,8 +28,9 @@ public final class HunterChooseFrontier extends Action {
             route.frontierExhausted = false;
             route.transitBestDistance = Double.POSITIVE_INFINITY;
             route.choice.forgetSavedFrontier();
-            Long waypoint = route.travelWaypoint(route.choice.next().target(), "FRONTIER_PATH id=" + route.choice.next().id(), true);
-            if (waypoint != null) route.aim(waypoint, ctx);
+            route.paths.forget();
+            HunterPathResult<Long> waypoint = route.travelWaypoint(route.choice.next().target(), "FRONTIER_PATH id=" + route.choice.next().id());
+            if (!(waypoint instanceof HunterPathResult.Pending<Long>)) route.aim(waypoint.require(), ctx);
             route.runtime.log("FRONTIER_SELECTED id=" + route.choice.next().id() + " priority=" + route.choice.next().priority()
                 + " travelCost=" + (1 + route.travelDistance(route.runtime.regions().grid(), route.player.x() / 16, route.player.z() / 16, route.choice.next().target()))
                 + " attempt=" + count);

@@ -11,7 +11,9 @@ final class HunterTrailCarrot {
 
         boolean seen(int cellX, int cellZ);
 
-        List<HunterGroundPoint> pathTo(HunterGroundPoint from, HunterGroundPoint goal);
+        HunterPathResult<List<HunterGroundPoint>> pathTo(HunterGroundPoint from, HunterGroundPoint goal);
+
+        boolean highway(int cellX, int cellZ);
     }
 
     record Goal(HunterGroundPoint point, double heading) {}
@@ -20,6 +22,8 @@ final class HunterTrailCarrot {
 
     private static final double SAMPLE_STEP = 16;
     private static final int CELL_BLOCKS = 16;
+    private static final int MAX_POINT_ADVANCE_BLOCKS = 4 * CELL_BLOCKS;
+    private static final double GOAL_ROUNDING_MARGIN = 2;
     private final Terrain terrain;
     private final DoubleSupplier minimum;
     private List<HunterGroundPoint> lastValid = List.of();
@@ -38,35 +42,43 @@ final class HunterTrailCarrot {
 
     boolean blockedAhead() { return blockedAhead; }
 
-    List<HunterGroundPoint> carrot(HunterGroundPoint from, double direction, double distance, HunterGroundPoint goal) {
+    HunterPathResult<List<HunterGroundPoint>> carrot(HunterGroundPoint from, double direction, double distance, HunterGroundPoint goal) {
         Reach reach = new Reach(distance, this::openAlongTrail);
         unchecked = false;
         blockedAhead = false;
         straight = openStraight(from, direction, distance, reach.open());
-        if (straight) return remember(HunterCarrotPath.straight(from, direction, distance));
-        List<HunterGroundPoint> ahead = reaching(forwardPath(from, new Goal(goal, direction), reach), from, reach);
-        if (!ahead.isEmpty()) return remember(ahead);
+        if (straight) return new HunterPathResult.Ready<>(remember(HunterCarrotPath.straight(from, direction, distance)));
+        HunterPathResult<List<HunterGroundPoint>> path = forwardPath(from, new Goal(goal, direction), reach);
+        if (path instanceof HunterPathResult.Pending<List<HunterGroundPoint>>) return path;
+        List<HunterGroundPoint> ahead = reaching(path.require(), from, reach);
+        if (!ahead.isEmpty()) return new HunterPathResult.Ready<>(remember(ahead));
         blockedAhead = true;
-        return lastOrStraight(from, direction, reach);
+        return new HunterPathResult.Ready<>(lastOrStraight(from, direction, reach));
     }
 
-    List<HunterGroundPoint> toward(HunterGroundPoint from, Goal goal, double distance) {
-        return through(from, goal, new Reach(distance, this::permitted));
-    }
-
-    private List<HunterGroundPoint> through(HunterGroundPoint from, Goal goal, Reach reach) {
+    HunterPathResult<List<HunterGroundPoint>> toward(HunterGroundPoint from, Goal goal, double distance) {
         unchecked = false;
-        List<HunterGroundPoint> path = forwardPath(from, goal, reach);
+        blockedAhead = false;
+        double beyond = (from.x() - goal.point().x()) * Math.cos(goal.heading())
+            + (from.z() - goal.point().z()) * Math.sin(goal.heading());
+        if (beyond > MAX_POINT_ADVANCE_BLOCKS) return new HunterPathResult.None<>(HunterPathReason.ADVANCE_LIMIT);
+        HunterPathResult<List<HunterGroundPoint>> arrival = arrival(from, goal.point(), this::permitted);
+        if (!(arrival instanceof HunterPathResult.Ready<List<HunterGroundPoint>> ready)) return arrival;
+        Reach reach = new Reach(distance, this::permitted);
+        List<HunterGroundPoint> path = joined(ready.value(), openRun(goal.point(), goal.heading(), reach));
         List<HunterGroundPoint> carrot = reaching(path, from, reach);
-        if (carrot.isEmpty()) carrot = reaching(withReturn(path, from, goal.heading(), reach), from, reach);
-        return carrot.isEmpty() ? lastOrStraight(from, goal.heading(), reach) : remember(carrot);
+        if (carrot.isEmpty() || from.distanceTo(carrot.getLast()) < minimum.getAsDouble() + GOAL_ROUNDING_MARGIN)
+            carrot = extendedPoint(ready.value(), from, goal, distance);
+        if (entersHighway(goal))
+            return new HunterPathResult.None<>(HunterPathReason.HIGHWAY);
+        return new HunterPathResult.Ready<>(remember(carrot));
     }
 
-    private List<HunterGroundPoint> forwardPath(HunterGroundPoint from, Goal goal, Reach reach) {
-        List<HunterGroundPoint> arrival = arrival(from, goal.point(), reach.open());
-        HunterGroundPoint point = arrival.isEmpty() ? from : goal.point();
-        double heading = arrival.isEmpty() ? goal.heading() : runHeading(arrival, goal.heading());
-        return joined(arrival.isEmpty() ? List.of(from) : arrival, openRun(point, heading, reach));
+    private HunterPathResult<List<HunterGroundPoint>> forwardPath(HunterGroundPoint from, Goal goal, Reach reach) {
+        HunterPathResult<List<HunterGroundPoint>> arrival = arrival(from, goal.point(), reach.open());
+        if (arrival instanceof HunterPathResult.None<List<HunterGroundPoint>>)
+            return new HunterPathResult.Ready<>(joined(List.of(from), openRun(from, goal.heading(), reach)));
+        return arrival.map(path -> joined(path, openRun(goal.point(), runHeading(path, goal.heading()), reach)));
     }
 
     private static double runHeading(List<HunterGroundPoint> arrival, double fallback) {
@@ -76,12 +88,11 @@ final class HunterTrailCarrot {
         return last.distanceTo(before) == 0 ? fallback : Math.atan2(last.z() - before.z(), last.x() - before.x());
     }
 
-    private List<HunterGroundPoint> arrival(HunterGroundPoint from, HunterGroundPoint point, Predicate<HunterGroundPoint> open) {
+    private HunterPathResult<List<HunterGroundPoint>> arrival(HunterGroundPoint from, HunterGroundPoint point, Predicate<HunterGroundPoint> open) {
         double direction = Math.atan2(point.z() - from.z(), point.x() - from.x());
         straight = openStraight(from, direction, from.distanceTo(point), open);
-        if (straight) return List.of(from, point);
-        List<HunterGroundPoint> path = pathFrom(from, point);
-        return path.size() > 1 ? path : List.of();
+        if (straight) return new HunterPathResult.Ready<>(List.of(from, point));
+        return pathFrom(from, point);
     }
 
     private List<HunterGroundPoint> openRun(HunterGroundPoint origin, double heading, Reach reach) {
@@ -94,11 +105,24 @@ final class HunterTrailCarrot {
         return run;
     }
 
-    private List<HunterGroundPoint> withReturn(List<HunterGroundPoint> through, HunterGroundPoint from, double heading, Reach reach) {
-        List<HunterGroundPoint> back = new ArrayList<>(through);
-        for (int i = through.size() - 2; i >= 0; i--) back.add(through.get(i));
-        back.addAll(openRun(from, heading + Math.PI, reach));
-        return back;
+    private List<HunterGroundPoint> extendedPoint(List<HunterGroundPoint> arrival, HunterGroundPoint from, Goal goal, double distance) {
+        double projection = (goal.point().x() - from.x()) * Math.cos(goal.heading())
+            + (goal.point().z() - from.z()) * Math.sin(goal.heading());
+        double minimumDistance = minimum.getAsDouble() + GOAL_ROUNDING_MARGIN;
+        double separation = from.distanceTo(goal.point());
+        double extension = Math.max(distance, -projection + Math.sqrt(Math.max(0,
+            projection * projection + minimumDistance * minimumDistance - separation * separation)));
+        return joined(arrival, List.of(new HunterGroundPoint(goal.point().x() + Math.cos(goal.heading()) * extension,
+            goal.point().z() + Math.sin(goal.heading()) * extension)));
+    }
+
+    private boolean entersHighway(Goal goal) {
+        for (double step = 0; step <= MAX_POINT_ADVANCE_BLOCKS; step += SAMPLE_STEP) {
+            HunterGroundPoint point = new HunterGroundPoint(goal.point().x() + Math.cos(goal.heading()) * step,
+                goal.point().z() + Math.sin(goal.heading()) * step);
+            if (terrain.highway(cellX(point), cellZ(point))) return true;
+        }
+        return false;
     }
 
     private List<HunterGroundPoint> reaching(List<HunterGroundPoint> path, HunterGroundPoint from, Reach reach) {
@@ -162,10 +186,8 @@ final class HunterTrailCarrot {
         return true;
     }
 
-    private List<HunterGroundPoint> pathFrom(HunterGroundPoint from, HunterGroundPoint goal) {
-        List<HunterGroundPoint> path = new ArrayList<>(List.of(from));
-        path.addAll(terrain.pathTo(from, goal));
-        return path;
+    private HunterPathResult<List<HunterGroundPoint>> pathFrom(HunterGroundPoint from, HunterGroundPoint goal) {
+        return terrain.pathTo(from, goal).map(cells -> joined(List.of(from), cells));
     }
 
     private List<HunterGroundPoint> remember(List<HunterGroundPoint> carrot) {

@@ -23,10 +23,17 @@ final class HunterRouteTerrain implements HunterTrailCarrot.Terrain {
     }
 
     @Override
-    public List<HunterGroundPoint> pathTo(HunterGroundPoint from, HunterGroundPoint goal) {
+    public HunterPathResult<List<HunterGroundPoint>> pathTo(HunterGroundPoint from, HunterGroundPoint goal) {
         long target = HunterCell.key((int) Math.floor(goal.x() / CELL_BLOCKS), (int) Math.floor(goal.z() / CELL_BLOCKS));
-        return route.paths.cellsAhead(route.runtime.regions().grid(), route.dimension(), from.x() / CELL_BLOCKS, from.z() / CELL_BLOCKS, target)
-            .stream().map(HunterRouteTerrain::center).toList();
+        HunterPathQuery query = new HunterPathQuery(route.runtime.regions().grid(), route.dimension(),
+            new HunterGroundPoint(from.x() / CELL_BLOCKS, from.z() / CELL_BLOCKS), target);
+        return route.paths.cellsAhead(query).map(cells -> cells.stream().map(HunterRouteTerrain::center).toList());
+    }
+
+    @Override
+    public boolean highway(int cellX, int cellZ) {
+        double corridor = route.era() == ChunkEra.MODERN_STORED ? route.settings.integer("modern-highway-corridor") : route.tuning().highwayTolerance();
+        return route.highways.distance(route.dimension(), HunterCell.key(cellX, cellZ)) <= corridor;
     }
 
     private static HunterGroundPoint center(long cell) {

@@ -10,17 +10,18 @@ import com.hunterbuddy.behavior.core.TickContext;
 
 public final class HunterEscapeReturn extends Action {
     private final HunterRoute route;
-    private double closest;
+    private final HunterAirArrival arrival;
 
     public HunterEscapeReturn(HunterRoute route) {
         super("return-to-modern-approach-start");
         this.route = route;
+        arrival = new HunterAirArrival(route);
         limit(Integer.MAX_VALUE);
     }
 
     @Override
     protected void onActionStart(TickContext ctx) {
-        closest = Double.POSITIVE_INFINITY;
+        arrival.reset();
         HunterModernTrail modern = route.modernTrail;
         boolean resumed = modern.returning();
         modern.beginReturn();
@@ -37,16 +38,15 @@ public final class HunterEscapeReturn extends Action {
             HunterModernTrail modern = route.modernTrail;
             HunterModernTrail.ApproachStart start = modern.approachStart();
             if (start == null) return fail(FailureCode.NO_OPTION, "modern approach return point disappeared");
-            route.aim(start.position(), ctx);
-            double distance = Math.hypot(ctx.sensors().x() - start.position().getX(), ctx.sensors().z() - start.position().getZ());
-            closest = Math.min(closest, distance);
-            if (distance <= 16 || closest <= 64 && distance > closest + 16) {
+            if (arrival.reached(start.position(), HunterMoveKind.ESCAPE)) {
                 modern.finishReturn(start.position());
                 route.heading = modern.steadyHeading();
                 route.resetTrailProgress();
-                route.runtime.log("ESCAPE_DONE n=" + modern.escapes() + " closest=" + Math.round(closest));
+                route.runtime.log("ESCAPE_DONE n=" + modern.escapes() + " closest=" + Math.round(arrival.closest()));
                 return Success.INSTANCE;
             }
+            route.checkFlightPath();
+            route.aim(start.position(), ctx);
             return new Running("returning to the start of a regular highway approach");
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }

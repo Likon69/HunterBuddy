@@ -22,6 +22,7 @@ public final class HunterInspectStopPoint extends Action {
         try {
             HunterNode point = route.stopPoint;
             if (point == null) return fail(FailureCode.NO_OPTION, "no stop point selected");
+            route.checkFlightPath();
             route.aim(HunterCell.key(point.chunkX, point.chunkZ), ctx);
             if (route.legRefused) return fail(FailureCode.REFUSED, route.result);
             HunterGrid grid = route.runtime.regions().grid();

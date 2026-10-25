@@ -3,23 +3,30 @@ package com.hunterbuddy.behavior.hunter;
 import static com.hunterbuddy.behavior.hunter.HunterTreeKit.fallback;
 import static com.hunterbuddy.behavior.hunter.HunterTreeKit.guard;
 
+import com.hunterbuddy.behavior.core.FailureCode;
 import com.hunterbuddy.behavior.core.Node;
 import com.hunterbuddy.behavior.nodes.Condition;
 import com.hunterbuddy.behavior.nodes.Deferred;
+import com.hunterbuddy.behavior.nodes.Fail;
 import com.hunterbuddy.behavior.nodes.Guard;
 import com.hunterbuddy.behavior.nodes.ReactiveSelector;
 import com.hunterbuddy.behavior.nodes.Sequence;
 import com.hunterbuddy.behavior.nodes.Timeout;
+import com.hunterbuddy.behavior.nodes.WaitUntil;
 import java.util.ArrayList;
 import java.util.List;
 
 public final class HunterRouteTree {
     private static final int UNBOUNDED = Integer.MAX_VALUE;
+    private static final int ANCHOR_CONFIRM_TICKS = 100;
+    private static final int BLOCKED_ANCHOR_TICKS = 4000;
+    private static final int ANCHOR_ROUTE_TICKS = 20;
 
     private HunterRouteTree() {}
 
     public static Node build(HunterRoute route) {
         List<Node> decision = new ArrayList<>();
+        decision.add(flightPathBlocked(route));
         decision.addAll(refusedOrMissing(route));
         decision.addAll(relocating(route));
         decision.addAll(endingTheTrail(route));
@@ -34,6 +41,34 @@ public final class HunterRouteTree {
             guard("public-leg-refused", route::publicLegRefused, fallback("ROUTE", new HunterDropRefusedLeg(route), noteRouteFailure(route, "ROUTE"))),
             guard("trail-memory-missing", route::trailMemoryMissing, fallback("ROUTE", endBranch(route, "current trail unavailable", HunterEndPlace.NONE), noteRouteFailure(route, "ROUTE"))),
             guard("trace-lost", route::traceLost, fallback("ROUTE", new HunterGiveUpLostTrail(route), noteRouteFailure(route, "ROUTE"))));
+    }
+
+    private static Node flightPathBlocked(HunterRoute route) {
+        return new Guard(new Condition("flight-path-blocked", sensors -> route.flightTargetRefused() || sensors.gliding() && route.flightPathBlocked()),
+            new Deferred("blocked-flight-anchor-attempt", () -> new Timeout(BLOCKED_ANCHOR_TICKS, blockedFlightAnchorAttempt(route))))
+            .stayWhile(new Condition("until-flight-path-anchored", sensors -> true));
+    }
+
+    private static Node blockedFlightAnchorAttempt(HunterRoute route) {
+        if (route.flightTargetRefused()) return flightAnchorFailure(route);
+        HunterDropFlight drop = new HunterDropFlight();
+        Node attempt = new HunterBlockedFlightAnchor(route, new Sequence("anchor-and-confirm-standing",
+            HunterTreeKit.anchorGliding(route, drop), new WaitUntil(new Condition("standing-on-anchor", route::anchorStanding), ANCHOR_CONFIRM_TICKS)));
+        return fallback("FLIGHT_PATH_ANCHOR", attempt, new Sequence("recover-anchor-then-decide",
+            fallback("ANCHOR_RECOVERY", HunterAirDropTree.recover(route, drop, () -> null, () -> null), noteRouteFailure(route, "ANCHOR_RECOVERY")),
+            new Deferred("route-after-anchor-failure", () -> new Timeout(ANCHOR_ROUTE_TICKS, flightAnchorFailure(route)))));
+    }
+
+    private static Node flightAnchorFailure(HunterRoute route) {
+        if (!route.flightAnchorExhausted()) return noteRouteFailure(route, "FLIGHT_PATH_ANCHOR");
+        return new Sequence("reject-flight-target-and-resume-route", fallback("FLIGHT_PATH_ANCHOR_EXIT",
+            new Fail(FailureCode.REFUSED, "flight target refused after bounded air anchor attempts"), blockedFlightStageFallback(route)),
+            new HunterClearRefusedFlightTarget(route));
+    }
+
+    private static Node blockedFlightStageFallback(HunterRoute route) {
+        if (route.approachKey != null) return new HunterNoteApproachFailure(route);
+        return route.frontierChosen() ? new HunterDeferFrontier(route) : endBranchAfterStage(route, route.stage());
     }
 
     private static List<Node> relocating(HunterRoute route) {

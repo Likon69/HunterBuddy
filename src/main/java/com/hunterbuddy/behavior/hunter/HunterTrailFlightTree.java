@@ -44,12 +44,14 @@ public final class HunterTrailFlightTree {
     private static Node branch(HunterRoute route, String label, String flightName, Function<FlightPlan, Node> flightOf) {
         return HunterTreeKit.fallback(label, new Deferred(flightName, () -> {
             FlightPlan plan = trailPlan(route);
+            HunterBlockedFlightControl control = new HunterBlockedFlightControl(route);
             return new Timeout(Integer.MAX_VALUE, new Parallel("follow-flight", ParallelPolicy.MAIN, RestartPolicy.restart(Integer.MAX_VALUE),
-                flightOf.apply(plan),
+                new HunterFlightPathGate(route, new Deferred("flight-with-current-target", () -> flightOf.apply(plan)), control),
                 HunterTreeKit.fallback("OBSERVE_ROUTE", new HunterObserveRoute(route), new HunterNoteRouteFailure(route, "OBSERVE_ROUTE")),
                 HunterTreeKit.fallback("RETAIN_SKIPS", new HunterRetainSkipSquares(route), new HunterNoteRouteFailure(route, "RETAIN_SKIPS")),
                 HunterRouteTree.build(route),
-                HunterTreeKit.fallback("STEER", new HunterSteerFlight(route, plan), new HunterNoteRouteFailure(route, "STEER"))));
+                HunterTreeKit.fallback("STEER", new HunterSteerFlight(route, plan), new HunterNoteRouteFailure(route, "STEER")),
+                HunterTreeKit.fallback("FLIGHT_CONTROL", control, new HunterNoteRouteFailure(route, "FLIGHT_CONTROL"))));
         }), failureReaction(route, retryAfterFailure(route)));
     }
 

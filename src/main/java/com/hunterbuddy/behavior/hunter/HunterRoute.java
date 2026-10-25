@@ -1,8 +1,11 @@
 package com.hunterbuddy.behavior.hunter;
 
+import com.hunterbuddy.behavior.core.ExitReason;
 import com.hunterbuddy.behavior.core.FailureCode;
 import com.hunterbuddy.behavior.core.Key;
+import com.hunterbuddy.behavior.core.OperationFailure;
 import com.hunterbuddy.behavior.core.Scope;
+import com.hunterbuddy.behavior.core.Sensors;
 import com.hunterbuddy.behavior.core.TickContext;
 import com.hunterbuddy.behavior.mc.BaritoneBridge;
 import com.hunterbuddy.behavior.mc.BlackboardEquipmentJournal;
@@ -32,6 +35,8 @@ import net.minecraft.util.math.BlockPos;
 public final class HunterRoute {
     public static final Key<String> FAILURE = new Key<>("hunter-route-failure", String.class, Scope.OWNER, false);
     private static final long WAITING_TICKS = 40;
+    private static final int BLOCKED_UNREAD_TICKS = 2;
+    private static final int MAX_FLIGHT_ANCHOR_ATTEMPTS = 3;
     private static final long INVENTORY_FULL_LOG_TICKS = 60 * 20L;
     private static final long TRAIL_PROGRESS_TICKS = 60 * 20L;
     private static final int NEAREST_TRAIL_REACH = 64;
@@ -103,6 +108,11 @@ public final class HunterRoute {
     private String lineReach;
     boolean legRefused;
     BlockPos target;
+    private HunterBlockedMove blockedMove;
+    private HunterBlockedMove anchoredFlight;
+    private HunterBlockedMove attemptedFlightAnchor;
+    private HunterBlockedMove refusedFlight;
+    private int flightAnchorAttempts;
     Long lastKnown;
     HunterViewEnd lastViewEnd;
     private boolean fallbackLogged;
@@ -262,7 +272,7 @@ public final class HunterRoute {
             double straight = Math.hypot(replacement.x() / 16 - x, replacement.z() / 16 - z);
             runtime.log("APPROACH_SWITCH from=" + HunterCell.x(previous) + "," + HunterCell.z(previous)
                 + " to=" + replacement.chunkX + "," + replacement.chunkZ + " remaining=" + remaining + " straight=" + straight);
-            travelWaypoint(approachKey, "CROSSING_PATH x=" + approachPoint.getX() + " z=" + approachPoint.getZ(), true);
+            paths.forget();
         }
         return approachPoint;
     }
@@ -439,6 +449,7 @@ public final class HunterRoute {
         HunterDimension previous = dimension;
         if (previous != null) branches.put(previous, branchState());
         clearBranch();
+        resetFlightAnchor();
         pendingCells.clear();
         acquired = false;
         frontierExhausted = false;
@@ -579,6 +590,7 @@ public final class HunterRoute {
     }
 
     void clearBranch() {
+        blockedMove = null;
         endSeenSince = NOT_SEEN;
         endLineReach();
         stopPoint = null;
@@ -656,6 +668,8 @@ public final class HunterRoute {
     }
 
     void aim(BlockPos destination, TickContext ctx) {
+        checkRefusedFlight(destination);
+        if (blockedMove != null && !blockedMove.matches(destination)) blockedMove = null;
         HunterGrid grid = runtime.regions().grid();
         if (!trailAllowed(grid, destination.getX() >> 4, destination.getZ() >> 4)) {
             refuseOffTrail(grid, destination);
@@ -669,6 +683,7 @@ public final class HunterRoute {
             runtime.log("PUBLIC_LEG_REFUSED target=" + destination.toShortString());
             return;
         }
+        if (attemptedFlightAnchor != null && !attemptedFlightAnchor.matches(destination)) resetFlightAnchor();
         target = destination;
         ctx.bb().set(ctx.owner(), TickContext.CURRENT_TARGET, "hunter " + stage() + " " + target.toShortString());
     }
@@ -695,24 +710,112 @@ public final class HunterRoute {
 
     String unreachableReason(long key) { return paths.blocked(); }
 
-    Long travelWaypoint(long key, String label, boolean choose) {
-        if (choose) paths.forget();
+    HunterPathResult<Long> travelWaypoint(long key, String label) {
+        checkFlightPath();
         HunterGrid grid = runtime.regions().grid();
         double x = player.x() / 16;
         double z = player.z() / 16;
         HunterKnownPaths.Travel previous = paths.current();
-        HunterKnownPaths.Travel travel = paths.travel(grid, dimension, x, z, key);
-        if (travel == null) {
-            if (Double.isNaN(travelDistance(grid, x, z, key))) return null;
-            runtime.log("TRAVEL_UNREACHABLE key=" + HunterCell.x(key) + "," + HunterCell.z(key));
-            return key;
-        }
+        HunterPathResult<HunterKnownPaths.Travel> result = paths.travel(new HunterPathQuery(grid, dimension, new HunterGroundPoint(x, z), key));
+        if (result instanceof HunterPathResult.None<HunterKnownPaths.Travel> none)
+            runtime.log("TRAVEL_UNREACHABLE key=" + HunterCell.x(key) + "," + HunterCell.z(key) + " reason=" + none.reason().label());
+        if (!(result instanceof HunterPathResult.Ready<HunterKnownPaths.Travel> ready)) return result.map(travel -> key);
+        HunterKnownPaths.Travel travel = ready.value();
         if (travel != previous) runtime.log(label + " length=" + Math.round(travel.length * 10) / 10.0 + " straight=" + travel.straight
             + " waypoints=" + travel.segments + " highway=" + Math.round(paths.highwayClearance(travel)));
         Long waypoint = paths.waypoint(grid, x, z, player.feet(), tuning());
         if (waypoint != null) navigation.noteZoneUse(grid, dimension, HunterCell.x(waypoint), HunterCell.z(waypoint));
-        return waypoint;
+        return new HunterPathResult.Ready<>(waypoint);
     }
+
+    void noteBlockedFlight(BlockPos goal, HunterPathReason reason) {
+        if (rejectedFlight(goal) != null || blockedMove != null && blockedMove.matches(goal)) return;
+        blockedMove = new HunterBlockedMove(goal.toImmutable(), reason, clockTick);
+        runtime.log("CARROT_BLOCKED reason=" + reason.label() + " target=" + goal.toShortString());
+    }
+
+    void checkFlightPath() {
+        checkRefusedFlight(flightTarget());
+        HunterBlockedMove rejected = rejectedFlight(flightTarget());
+        if (rejected != null) throw rejected.reason().failure();
+        if (blockedMove == null) return;
+        HunterBlockedMove blocked = blockedMove;
+        blockedMove = null;
+        if (blocked.matches(flightTarget())) throw blocked.reason().failure();
+    }
+
+    boolean flightPathBlocked() {
+        return blockedMove != null && blockedMove.matches(flightTarget()) && rejectedFlight(flightTarget()) == null
+            && clockTick - blockedMove.notedAt() > BLOCKED_UNREAD_TICKS;
+    }
+
+    boolean blockedFlightHeld(Sensors sensors) {
+        return anchoredFlight != null && anchoredFlight.matches(flightTarget()) && anchorStanding(sensors);
+    }
+
+    boolean blockedFlightControlDue() {
+        return flightPathBlocked() || attemptedFlightAnchor != null && attemptedFlightAnchor.matches(flightTarget())
+            || refusedFlight != null && flightTarget() == null;
+    }
+
+    boolean blockedFlightControlRequired(Sensors sensors) { return blockedFlightHeld(sensors) || blockedFlightControlDue(); }
+
+    boolean anchorStanding(Sensors sensors) {
+        return sensors.onGround() && !sensors.gliding() && HunterGroundBelow.drySupportUnderfoot(world);
+    }
+
+    boolean flightAnchorExhausted() { return flightAnchorAttempts >= MAX_FLIGHT_ANCHOR_ATTEMPTS; }
+
+    boolean flightTargetRefused() { return !flightTargetAllowed(flightTarget()); }
+
+    boolean flightTargetAllowed(BlockPos point) { return refusedFlight == null || !refusedFlight.matches(point); }
+
+    HunterBlockedMove beginBlockedFlightAnchor() {
+        if (attemptedFlightAnchor == null || !attemptedFlightAnchor.matches(blockedMove.target())) resetFlightAnchor();
+        attemptedFlightAnchor = blockedMove;
+        flightAnchorAttempts++;
+        runtime.log("FLIGHT_PATH_ANCHOR attempt=" + flightAnchorAttempts + " reason=" + blockedMove.reason().label()
+            + " target=" + blockedMove.target().toShortString());
+        return attemptedFlightAnchor;
+    }
+
+    void finishBlockedFlightAnchor(HunterBlockedMove attempted, ExitReason reason) {
+        anchoredFlight = null;
+        if (reason == ExitReason.COMPLETED) {
+            anchoredFlight = attempted;
+            blockedMove = null;
+            return;
+        }
+        runtime.log("FLIGHT_PATH_ANCHOR_FAILED attempt=" + flightAnchorAttempts + " target=" + attempted.target().toShortString()
+            + " reason=" + reason);
+        if (!attempted.matches(flightTarget())) return;
+        blockedMove = new HunterBlockedMove(attempted.target(), attempted.reason(), clockTick);
+        if (flightAnchorExhausted()) {
+            refusedFlight = blockedMove;
+            blockedMove = null;
+        }
+    }
+
+    private HunterBlockedMove rejectedFlight(BlockPos point) {
+        if (refusedFlight != null && refusedFlight.matches(point)) return refusedFlight;
+        return anchoredFlight != null && anchoredFlight.matches(point) ? anchoredFlight : null;
+    }
+
+    private void checkRefusedFlight(BlockPos point) {
+        if (!flightTargetAllowed(point))
+            throw new OperationFailure(FailureCode.REFUSED, "flight target refused after bounded air anchor attempts: " + point.toShortString());
+    }
+
+    private void resetFlightAnchor() {
+        anchoredFlight = null;
+        attemptedFlightAnchor = null;
+        refusedFlight = null;
+        flightAnchorAttempts = 0;
+    }
+
+    private BlockPos flightTarget() { return target == null && flightPlan != null ? flightPlan.destination : target; }
+
+    void finishFlightPoint() { blockedMove = null; }
 
     boolean turnValid() {
         if (modernTrail == null || modernTrail.turnPoint() == null || lastKnown == null) return false;
@@ -876,7 +979,10 @@ public final class HunterRoute {
 
     private boolean flyingUnderCeiling() { return world.available() && HunterDimension.hasCeiling(world); }
 
-    double onwardHeading() { return frontierChosen() ? frontier.heading() : heading; }
+    double onwardHeading() {
+        if (target == null) return frontierChosen() ? frontier.heading() : heading;
+        return paths.onwardHeading(cellOf(target), new HunterGroundPoint(player.x() / 16, player.z() / 16));
+    }
 
     boolean crossingApproachActive() { return approachKey != null; }
 
@@ -911,11 +1017,6 @@ public final class HunterRoute {
 
     double trailFlightDistance() {
         return settings.decimal(modernTrail != null && following() ? "modern-path-distance" : "native-path-distance");
-    }
-
-    boolean reachedInAir(long cell) {
-        BlockPos point = navigation.point(cell, player.feet().getY());
-        return Math.hypot(point.getX() - player.x(), point.getZ() - player.z()) <= settings.decimal("air-arrival-blocks");
     }
 
     String failure(TickContext ctx) { return ctx.bb().get(ctx.owner(), FAILURE).orElse("UNKNOWN: no recorded failure"); }

@@ -9,26 +9,29 @@ import com.hunterbuddy.behavior.core.Success;
 import com.hunterbuddy.behavior.core.TickContext;
 
 public final class HunterTransitToFrontier extends Action {
-    private static final int ARRIVAL_BLOCKS = 64;
-    private static final int PASSAGE_BLOCKS = 128;
     private final HunterRoute route;
-    private double closestBlocks;
+    private final HunterAirArrival arrival;
     private boolean reached;
 
     public HunterTransitToFrontier(HunterRoute route, int budget) {
         super("transit-to-frontier");
         this.route = route;
+        arrival = new HunterAirArrival(route);
         limit(budget);
     }
 
     @Override
-    protected void onActionStart(TickContext ctx) { closestBlocks = Double.POSITIVE_INFINITY; reached = false; }
+    protected void onActionStart(TickContext ctx) { arrival.reset(); reached = false; }
 
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            Long waypoint = route.travelWaypoint(route.frontier.target(), "FRONTIER_PATH id=" + route.frontier.id(), false);
-            if (waypoint != null) route.aim(waypoint, ctx);
+            reached |= arrival.reached(route.navigation.point(route.frontier.target(), ctx.sensors().feetY()), HunterMoveKind.TRANSIT);
+            if (!reached) {
+                HunterPathResult<Long> waypoint = route.travelWaypoint(route.frontier.target(), "FRONTIER_PATH id=" + route.frontier.id());
+                if (waypoint instanceof HunterPathResult.Pending<Long>) return new Running("waiting for the known-terrain frontier path");
+                route.aim(waypoint.require(), ctx);
+            }
             if (route.legRefused) return Success.INSTANCE;
             double distance = route.distance(route.frontier.target());
             if (!Double.isFinite(route.transitBestDistance)) route.transitBestDistance = distance;
@@ -36,10 +39,6 @@ public final class HunterTransitToFrontier extends Action {
                 route.transitBestDistance = distance;
                 ctx.progress("hunter frontier closer=" + route.frontier.id());
             }
-            double blocks = Math.hypot(HunterCell.x(route.frontier.target()) * 16.0 + 8 - ctx.sensors().x(),
-                HunterCell.z(route.frontier.target()) * 16.0 + 8 - ctx.sensors().z());
-            reached |= blocks <= ARRIVAL_BLOCKS || closestBlocks < PASSAGE_BLOCKS && blocks > closestBlocks;
-            closestBlocks = Math.min(closestBlocks, blocks);
             if (!reached) return new Running("transferring to unvisited branch including backtracking");
             int x = HunterCell.x(route.frontier.target());
             int z = HunterCell.z(route.frontier.target());

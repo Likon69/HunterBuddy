@@ -11,6 +11,7 @@ import net.minecraft.util.math.BlockPos;
 public class HunterRetargetNativePath extends Action {
     private static final int PENDING_LIMIT = 20;
     private final HunterNativeCourse course;
+    private final HunterNativeTargetWait targetWait = new HunterNativeTargetWait();
 
     public HunterRetargetNativePath(HunterNativeCourse course) {
         super("retarget-native-path");
@@ -27,10 +28,13 @@ public class HunterRetargetNativePath extends Action {
     protected FailureCode unexpectedFailure() { return FailureCode.FAULT; }
 
     @Override
+    protected void onActionStart(TickContext ctx) { targetWait.reset(); }
+
+    @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            BlockPos desired = course.destination.get();
-            if (desired == null) return fail(FailureCode.NO_OPTION, "native flight target missing");
+            BlockPos desired = targetWait.observe(course.destination.get());
+            if (desired == null) return new Running("waiting for a known-terrain flight target");
             double heading = Math.atan2(desired.getZ() - ctx.sensors().z(), desired.getX() - ctx.sensors().x());
             String reason = retargetReason(ctx, desired, heading);
             if (reason != null) command(ctx, desired, heading, reason);

@@ -42,6 +42,7 @@ final class HunterKnownPaths {
     private long budgetTick = Long.MIN_VALUE;
     private int spent;
     private Travel travel;
+    private HunterPathQuery budgetRetry;
 
     HunterKnownPaths(HunterNavigation navigation, DoubleSupplier highwayTolerance, IntSupplier radius,
                      IntSupplier fieldAge, LongSupplier clockTick, Consumer<String> log) {
@@ -69,27 +70,48 @@ final class HunterKnownPaths {
         return !finished() && spent >= TICK_CELLS ? Double.NaN : Double.POSITIVE_INFINITY;
     }
 
-    Travel travel(HunterGrid grid, HunterDimension dimension, double x, double z, long target) {
-        if (travel != null && travel.target == target && travel.dimension == dimension) return travel;
+    HunterPathResult<Travel> travel(HunterPathQuery query) {
+        HunterGrid grid = query.grid();
+        HunterDimension dimension = query.dimension();
+        double x = query.origin().x();
+        double z = query.origin().z();
+        long target = query.target();
+        if (travel != null && travel.target == target && travel.dimension == dimension && travel.grid == grid) return new HunterPathResult.Ready<>(travel);
         travel = null;
         if (straight(grid, dimension, x, z, target)) {
             travel = new Travel(target, dimension, line(x, z, target), Math.hypot(HunterCell.x(target) + .5 - x, HunterCell.z(target) + .5 - z), true, 1, 0, grid, x, z);
-            return travel;
+            return new HunterPathResult.Ready<>(travel);
         }
-        double length = fieldLength(grid, dimension, x, z, target);
-        if (!Double.isFinite(length)) return null;
+        HunterPathResult<Double> result = flightLength(query);
+        if (!(result instanceof HunterPathResult.Ready<Double> ready)) return result.map(length -> travel);
+        double length = ready.value();
         List<Long> cells = chainTo(target);
         int index = closestIndex(cells, x, z);
         travel = new Travel(target, dimension, List.copyOf(cells), length, false,
             segments(grid, dimension, x, z, cells.subList(index, cells.size())), index, grid, x, z);
-        return travel;
+        return new HunterPathResult.Ready<>(travel);
     }
 
-    List<Long> cellsAhead(HunterGrid grid, HunterDimension dimension, double x, double z, long target) {
-        if (straight(grid, dimension, x, z, target)) return line(x, z, target);
-        if (!Double.isFinite(fieldLength(grid, dimension, x, z, target))) return List.of();
-        List<Long> cells = chainTo(target);
-        return cells.subList(closestIndex(cells, x, z), cells.size());
+    HunterPathResult<List<Long>> cellsAhead(HunterPathQuery query) {
+        double x = query.origin().x();
+        double z = query.origin().z();
+        if (straight(query.grid(), query.dimension(), x, z, query.target())) return new HunterPathResult.Ready<>(line(x, z, query.target()));
+        return flightLength(query).map(length -> {
+            List<Long> cells = chainTo(query.target());
+            return List.copyOf(cells.subList(closestIndex(cells, x, z), cells.size()));
+        });
+    }
+
+    private HunterPathResult<Double> flightLength(HunterPathQuery query) {
+        double length = fieldLength(query.grid(), query.dimension(), query.origin().x(), query.origin().z(), query.target());
+        if (Double.isFinite(length)) return new HunterPathResult.Ready<>(length);
+        if (Double.isNaN(length)) return new HunterPathResult.Pending<>();
+        if (settled.size() < FIELD_CELLS) return new HunterPathResult.None<>(HunterPathReason.UNREACHABLE);
+        if (budgetRetry != null && budgetRetry.grid() == query.grid() && budgetRetry.dimension() == query.dimension()
+            && budgetRetry.target() == query.target()) return new HunterPathResult.None<>(HunterPathReason.BUDGET);
+        budgetRetry = query;
+        restart(query.grid(), query.dimension(), HunterCell.key((int) Math.floor(query.origin().x()), (int) Math.floor(query.origin().z())), clockTick.getAsLong());
+        return new HunterPathResult.Pending<>();
     }
 
     private List<Long> chainTo(long target) {
@@ -129,10 +151,22 @@ final class HunterKnownPaths {
 
     Travel current() { return travel; }
 
-    void forget() { travel = null; }
+    double onwardHeading(long point, HunterGroundPoint from) {
+        if (travel != null) {
+            int index = travel.cells.indexOf(point);
+            if (index > 0) {
+                long previous = travel.cells.get(index - 1);
+                return Math.atan2(HunterCell.z(point) - HunterCell.z(previous), HunterCell.x(point) - HunterCell.x(previous));
+            }
+        }
+        return Math.atan2(HunterCell.z(point) + .5 - from.z(), HunterCell.x(point) + .5 - from.x());
+    }
+
+    void forget() { travel = null; budgetRetry = null; }
 
     void invalidate() {
         travel = null;
+        budgetRetry = null;
         costs.clear();
     }
 
