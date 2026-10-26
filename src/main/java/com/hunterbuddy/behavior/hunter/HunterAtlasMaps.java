@@ -1,0 +1,83 @@
+package com.hunterbuddy.behavior.hunter;
+
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import net.minecraft.client.MinecraftClient;
+
+final class HunterAtlasMaps {
+    private static final int OBSERVE_TICKS = 20;
+    private static final int BLOCKS_PER_CHUNK = 16;
+    private static final Map<String, Map<HunterDimension, HunterAtlas>> SERVERS = new HashMap<>();
+    private HunterAtlasMaps() {}
+
+    static HunterAtlas atlas(String server, HunterDimension dimension) {
+        return SERVERS.computeIfAbsent(server, key -> new EnumMap<>(HunterDimension.class)).computeIfAbsent(dimension,
+            key -> new HunterAtlas(new HunterAtlasFile(HunterMemoryStore.open(line -> {}).atlasPath(server, dimension))));
+    }
+
+    static void observe(HunterWorldSession world, HunterRegionMemory regions, HunterRoute route, long tick) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        HunterAtlas current = atlas(world.server(), world.dimension());
+        current.trace(HunterCell.key(client.player.getChunkPos().x, client.player.getChunkPos().z));
+        for (HunterDimension dimension : HunterDimension.values()) {
+            HunterAtlas map = atlas(world.server(), dimension);
+            HunterGrid grid = regions.grid(dimension);
+            if (grid != null && tick % OBSERVE_TICKS == 0) {
+                map.observe(grid);
+                markers(world.server(), grid, dimension, route);
+                if (dimension != world.dimension() || route == null || !route.following()) map.releaseFollow();
+            }
+            map.saveIfDue(tick);
+        }
+        if (route != null && tick % OBSERVE_TICKS == 0) for (HunterCrossing crossing : route.crossings) crossing(world.server(), crossing);
+    }
+
+    private static void markers(String server, HunterGrid grid, HunterDimension dimension, HunterRoute route) {
+        HunterAtlas atlas = atlas(server, dimension);
+        List<String> users = route == null ? List.of() : route.userPortals.snapshot();
+        for (HunterPortal portal : grid.portals.values()) {
+            if (portal.source() == HunterPortal.Source.INFERRED) continue;
+            boolean user = users.contains(dimension + "|" + portal.id()) || users.contains(dimension + "|seen:" + ((int) Math.floor(portal.x()) >> 4) + ":" + ((int) Math.floor(portal.z()) >> 4));
+            HunterAtlasData.Marker marker = user ? HunterAtlasData.Marker.USER_PORTAL
+                : portal.source() == HunterPortal.Source.OWN ? HunterAtlasData.Marker.BOT_PORTAL : HunterAtlasData.Marker.PORTAL;
+            atlas.mark(new HunterAtlasData.Mark(portal.id(), marker, cell(portal.x(), portal.z())));
+        }
+        for (HunterCheckRecord check : grid.checks.values()) check(server, check);
+    }
+
+    private static void check(String server, HunterCheckRecord check) {
+        if (check.nether() != null) atlas(server, HunterDimension.NETHER).mark(new HunterAtlasData.Mark(check.id(), HunterAtlasData.Marker.CHECK, cell(check.nether().x(), check.nether().z())));
+        HunterCheckPoint point = check.destination() != null ? check.destination() : check.expected();
+        if (point != null) atlas(server, HunterDimension.OVERWORLD).mark(new HunterAtlasData.Mark(check.id(), HunterAtlasData.Marker.CHECK, cell(point.x(), point.z())));
+    }
+
+    private static void crossing(String server, HunterCrossing crossing) {
+        if (crossing.source() == null || crossing.destination() == null) return;
+        HunterAtlas from = atlas(server, crossing.from());
+        HunterAtlas to = atlas(server, crossing.to());
+        long source = cell(crossing.source().x(), crossing.source().z());
+        long destination = cell(crossing.destination().x(), crossing.destination().z());
+        from.mark(new HunterAtlasData.Mark(crossing.id(), HunterAtlasData.Marker.BOT_PORTAL, source));
+        to.mark(new HunterAtlasData.Mark(crossing.id(), HunterAtlasData.Marker.BOT_PORTAL, destination));
+        from.line("crossing:" + crossing.id(), HunterAtlasData.Kind.CROSSING, List.of(source,
+            cell(crossing.to().project(crossing.destination().x()), crossing.to().project(crossing.destination().z()))), HunterAtlasData.State.KNOWN);
+        to.line("crossing:" + crossing.id(), HunterAtlasData.Kind.CROSSING, List.of(destination,
+            cell(crossing.from().project(crossing.source().x()), crossing.from().project(crossing.source().z()))), HunterAtlasData.State.KNOWN);
+    }
+
+    static void end(String server) {
+        Map<HunterDimension, HunterAtlas> maps = SERVERS.get(server);
+        if (maps != null) maps.values().forEach(HunterAtlas::end);
+    }
+
+    static void resetCurrent() {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.world == null || client.getNetworkHandler() == null) return;
+        String server = HunterWorldSession.serverOf(client);
+        for (HunterDimension dimension : HunterDimension.values()) atlas(server, dimension).reset();
+    }
+
+    private static long cell(double x, double z) { return HunterCell.key((int) Math.floor(x / BLOCKS_PER_CHUNK), (int) Math.floor(z / BLOCKS_PER_CHUNK)); }
+}

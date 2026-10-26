@@ -72,6 +72,7 @@ public final class HunterRuntime implements AutoCloseable, HunterRouteRuntime {
             return false;
         }
         if (binding.state() == HunterWorldSession.State.CHANGED) {
+            HunterAtlasMaps.end(binding.previousServer());
             regions.finishPrevious(binding.previousServer(), binding.server());
             world.apply(binding);
             chunks.clearArrivals();
@@ -113,6 +114,7 @@ public final class HunterRuntime implements AutoCloseable, HunterRouteRuntime {
             signals.mergeWaiting();
             fallbacks.tick(world.dimension(), world.session());
             analysis.trace(x, z);
+            display.atlas(tick);
             presence.scan();
         }
         analysis.finish();
@@ -156,6 +158,7 @@ public final class HunterRuntime implements AutoCloseable, HunterRouteRuntime {
         chunks.close();
         analysis.close();
         found.flush();
+        HunterAtlasMaps.end(world.server());
         regions.close();
     }
 }

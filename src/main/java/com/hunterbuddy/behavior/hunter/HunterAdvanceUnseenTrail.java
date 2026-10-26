@@ -11,7 +11,9 @@ import com.hunterbuddy.behavior.core.TickContext;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterAdvanceUnseenTrail extends Action {
+    private static final int MAX_BRANCH_SEED_WAIT_TICKS = 200;
     private final HunterRoute route;
+    private int branchSeedWaitTicks;
 
     public HunterAdvanceUnseenTrail(HunterRoute route) {
         super("advance-unseen-trail");
@@ -20,7 +22,7 @@ public final class HunterAdvanceUnseenTrail extends Action {
     }
 
     @Override
-    protected void onActionStart(TickContext ctx) { route.movement.reset(); }
+    protected void onActionStart(TickContext ctx) { route.movement.reset(); branchSeedWaitTicks = 0; }
 
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
@@ -30,10 +32,17 @@ public final class HunterAdvanceUnseenTrail extends Action {
                 route.endBranch("loaded-after-advance", true, HunterEndPlace.LOST, ctx);
                 return Success.INSTANCE;
             }
+            if (route.visibleContinuation()) { trail.noteVisibleFollow(); return Success.INSTANCE; }
+            if (trail.view() == null || trail.view().branchId() == null) {
+                if (++branchSeedWaitTicks >= MAX_BRANCH_SEED_WAIT_TICKS) return Success.INSTANCE;
+                return new Running("waiting for a seeded trail branch");
+            }
             var destination = trail.advanceUnseen(ctx.sensors(), route.lastKnown, route.runtime::log);
-            if (route.movement.reached(destination, HunterMoveKind.UNSEEN) || trail.unseenAdvanceLimit(ctx.sensors())) {
-                route.deferUnseenEnd(ctx);
-                return Success.INSTANCE;
+            route.movement.reached(destination, HunterMoveKind.UNSEEN);
+            if (trail.unseenAdvanceLimit(ctx.sensors())) {
+                if (!trail.view().trailAhead()) { trail.refresh(); route.observeVisibleTrail(ctx); }
+                if (route.visibleContinuation()) { trail.noteVisibleFollow(); return Success.INSTANCE; }
+                if (trail.canDeferUnseen(ctx.sensors())) { route.deferUnseenEnd(ctx); return Success.INSTANCE; }
             }
             route.checkRejectedFlight(destination);
             if (trail.unseenAdvanceExpired()) return expired(trail, destination, ctx.sensors());

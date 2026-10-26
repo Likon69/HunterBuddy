@@ -28,7 +28,7 @@ public final class HunterMapView {
         HunterTrailMap.Tip observed = branch == null ? null : map.readTip(perception);
         if (observed != null && map.onward(policy.follow()).size() <= 2) {
             HunterTrailMap.Branch next = map.continuation(observed, policy.exclusions());
-            if (next != null) { map.enter(next, observed.cell()); observed = map.readTip(perception); }
+            if (next != null) { map.enter(next, observed.cell(), observed.tangent()); observed = map.readTip(perception); }
         }
         tip = observed;
         List<Long> candidate = map.onward(policy.follow());
@@ -92,6 +92,7 @@ public final class HunterMapView {
     public boolean unseenAhead() { return state == EndState.WAIT; }
     boolean endAtBorder() { return state == EndState.WAIT; }
     String probeOrigin() { return "branch-tip:" + branchId(); }
+    boolean trailAhead() { return map.trailAhead(); }
     boolean closed() { return state == EndState.CLOSED; }
     public HunterEndCause endCause() { return state == EndState.CORRIDOR ? HunterEndCause.CORRIDOR : closed() ? HunterEndCause.OFF_TRAIL : HunterEndCause.CONTINUES; }
 }

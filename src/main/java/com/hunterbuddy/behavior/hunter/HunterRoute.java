@@ -628,11 +628,11 @@ public final class HunterRoute {
     void select(HunterSegment chosen, double direction) {
         segment = chosen;
         runtime.regions().grid().trailMap.release();
-        runtime.regions().grid().trailMap.select(chosen.id());
         choice.forgetUnknownFrontiers();
         heading = chosen.heading();
         if (Math.cos(heading - direction) < 0) heading += Math.PI;
         lastKnown = chosen.centerline().stream().min(Comparator.comparingDouble(this::distance)).orElseThrow();
+        runtime.regions().grid().trailMap.select(chosen.id(), lastKnown, direction);
         modernTrail = new HunterModernTrail(settings, heading, arrival);
         eraAnchors.clear();
         eraAnchors.addLast(lastKnown);
@@ -656,18 +656,36 @@ public final class HunterRoute {
         seedBranch(center, direction);
     }
 
+    void resumeBand(long center, double direction) {
+        segment = null;
+        heading = direction;
+        lastKnown = center;
+        modernTrail = new HunterModernTrail(settings, direction, arrival);
+        eraAnchors.clear();
+        eraAnchors.addLast(center);
+        resetTrailProgress();
+        frontierExhausted = false;
+    }
+
+    void retrySeed() {
+        long current = HunterCell.key(x(), z());
+        if (eraOf(current).trail()) seedBranch(current, heading);
+        else if (lastKnown != null && eraOf(lastKnown).trail()) seedBranch(lastKnown, heading);
+    }
+
     private void seedBranch(long center, double look) {
         HunterGrid grid = runtime.regions().grid();
         HunterGroundPoint here = new HunterGroundPoint(player.x() / 16, player.z() / 16);
-        if (grid == null || grid.trailMap.covers(here)) return;
+        if (grid == null) { runtime.log("MAP_SEED_SKIPPED reason=grid-unavailable"); return; }
+        if (grid.trailMap.covers(here)) { runtime.log("MAP_SEED_SKIPPED reason=branch-already-covers-player"); return; }
         grid.trailMap.residentRegions(grid.regions.keySet());
         HunterTrailExclusions exclusions = trailExclusions();
         Set<Long> cells = HunterTrailSeed.component(center, new HunterTrailSeed.Reach(HunterCell.key(x(), z()), player.viewDistance()),
             cell -> eraOf(cell).trail() && !exclusions.forbidden(cell));
         HunterTrailSeed.Fit fit = HunterTrailSeed.fit(cells, look);
-        if (fit == null) return;
+        if (fit == null) { runtime.log("MAP_SEED_SKIPPED reason=insufficient-known-trail cells=" + cells.size()); return; }
         HunterTrailMap.Branch seeded = grid.trailMap.seed(fit.line(), fit.width(), here);
-        if (seeded == null) return;
+        if (seeded == null) { runtime.log("MAP_SEED_SKIPPED reason=seed-region-or-overlap"); return; }
         runtime.log("MAP_SEED id=" + seeded.id() + " cells=" + fit.cells() + " line=" + seeded.line().size() + " width=" + fit.width()
             + " axis=" + Math.round(Math.toDegrees(fit.direction().axis())) + " sense=" + Math.round(Math.toDegrees(fit.direction().sense()))
             + " look=" + Math.round(Math.toDegrees(look)));
@@ -1098,6 +1116,7 @@ public final class HunterRoute {
     }
 
     void deferUnseenEnd(TickContext ctx) {
+        if (modernTrail == null || !modernTrail.canDeferUnseen(ctx.sensors())) return;
         if (confirmedTrailEnd()) { endBranch("loaded-after-advance", true, HunterEndPlace.LOST, ctx); return; }
         if (visibleContinuation()) return;
         HunterViewEnd end = modernTrail.unseenOrigin(lastKnown);

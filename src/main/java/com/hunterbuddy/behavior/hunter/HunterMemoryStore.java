@@ -296,6 +296,8 @@ public final class HunterMemoryStore {
         } catch (NoSuchAlgorithmException ex) { throw new IllegalStateException(ex); }
     }
 
+    Path atlasPath(String server, HunterDimension dimension) { return directory(server).resolve("atlas-" + dimension.name() + ".hatlas"); }
+
     private Path regionPath(String server, HunterDimension dimension, long key) {
         return directory(server, dimension).resolve(HunterCell.x(key) + "_" + HunterCell.z(key) + ".json");
     }

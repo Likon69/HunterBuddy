@@ -73,7 +73,8 @@ public final class HunterTrailChunks {
     }
 
     private static HunterCellKnowledge classified(ChunkEra era, HunterCellKnowledge.Source source) {
-        return new HunterCellKnowledge(era.trail() ? HunterCellKnowledge.State.TRAIL : HunterCellKnowledge.State.OUTSIDE, source, era);
+        return new HunterCellKnowledge(era.trail() ? HunterCellKnowledge.State.TRAIL
+            : era == ChunkEra.MODERN_FRESH_MINE || era == ChunkEra.MODERN_FRESH_OTHER ? HunterCellKnowledge.State.FRESH : HunterCellKnowledge.State.OUTSIDE, source, era);
     }
 
     public ChunkEra era(HunterGrid grid, HunterDimension dimension, int x, int z) {

@@ -14,6 +14,8 @@ import meteordevelopment.meteorclient.settings.BoolSetting;
 import meteordevelopment.meteorclient.settings.DoubleSetting;
 import meteordevelopment.meteorclient.settings.EnumSetting;
 import meteordevelopment.meteorclient.settings.IntSetting;
+import meteordevelopment.meteorclient.settings.KeybindSetting;
+import meteordevelopment.meteorclient.utils.misc.Keybind;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.settings.StringSetting;
@@ -23,7 +25,7 @@ public final class HunterSettings {
     private final Map<String, DoubleSupplier> decimals = new HashMap<>();
     private Setting<Boolean> waypoints;
     private Setting<Boolean> trailMap;
-    public boolean trailMap() { return trailMap == null || trailMap.get(); }
+    public boolean trailMap() { return trailMap != null && trailMap.get(); }
     private Setting<Boolean> announcements;
     private Setting<Boolean> autopilot;
     private Setting<HunterEndAction> endAction;
@@ -49,7 +51,10 @@ public final class HunterSettings {
             "Reset route", () -> actionRunner.accept(HunterRouteReset::request)));
         endAction = group.add(new EnumSetting.Builder<HunterEndAction>().name("hunter-end-action")
             .description("Disconnect or stay connected after an explained HunterBot end.").defaultValue(HunterEndAction.DISCONNECT).build());
-        trailMap = group.add(new BoolSetting.Builder().name("hunter-trail-map").description("Draw the trail map panel at the top right: the followed branch, the other branches, the bot routes, open frontiers, closed ends and the player arrow.").defaultValue(true).build());
+        trailMap = group.add(new BoolSetting.Builder().name("hunter-trail-map").description("Draw the trail map panel at the top right: the followed branch, the other branches, the bot routes, open frontiers, closed ends and the player arrow.").defaultValue(false).build());
+        group.add(new KeybindSetting.Builder().name("hunter-open-map").description("Open the global trail atlas. Drag to pan and scroll to zoom.").defaultValue(Keybind.none()).action(HunterMapScreen::open).build());
+        group.add(new ButtonSetting("hunter-map-screen", "Open the global trail atlas.", "Open map", HunterMapScreen::open));
+        group.add(new ButtonSetting("hunter-reset-map", "Clear only this server's global map atlas. Route reset keeps the atlas.", "Reset map", () -> actionRunner.accept(HunterAtlasMaps::resetCurrent)));
         declare(group);
     }
 

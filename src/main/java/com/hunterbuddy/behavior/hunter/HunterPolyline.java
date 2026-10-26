@@ -17,25 +17,53 @@ final class HunterPolyline {
         return Math.hypot(HunterCell.x(a) - HunterCell.x(b), HunterCell.z(a) - HunterCell.z(b));
     }
 
-    static List<Long> simplify(List<Long> line) {
+    static List<Long> simplify(List<Long> line) { return simplify(line, SIMPLIFY_CHUNKS); }
+
+    static List<Long> simplify(List<Long> line, double tolerance) {
         if (line.size() < 3) return List.copyOf(line);
         long a = line.getFirst();
         long b = line.getLast();
-        double length = distance(a, b);
+        List<Long> baseline = List.of(a, b);
         double maximum = 0;
         int split = 0;
         for (int i = 1; i + 1 < line.size(); i++) {
             long cell = line.get(i);
-            double offset = length == 0 ? distance(a, cell) : Math.abs((HunterCell.x(b) - HunterCell.x(a))
-                * (double) (HunterCell.z(a) - HunterCell.z(cell)) - (HunterCell.x(a) - HunterCell.x(cell))
-                * (double) (HunterCell.z(b) - HunterCell.z(a))) / length;
+            double offset = project(baseline, point(cell)).distance();
             if (offset > maximum) { maximum = offset; split = i; }
         }
-        if (maximum <= SIMPLIFY_CHUNKS) return List.of(a, b);
-        List<Long> result = new ArrayList<>(simplify(line.subList(0, split + 1)));
+        if (maximum <= tolerance) return List.of(a, b);
+        List<Long> result = new ArrayList<>(simplify(line.subList(0, split + 1), tolerance));
         result.removeLast();
-        result.addAll(simplify(line.subList(split, line.size())));
+        result.addAll(simplify(line.subList(split, line.size()), tolerance));
         return List.copyOf(result);
+    }
+
+    record Projection(double cursor, double distance) {}
+
+    static HunterGroundPoint point(long cell) { return new HunterGroundPoint(HunterCell.x(cell) + .5, HunterCell.z(cell) + .5); }
+
+    static HunterGroundPoint at(List<Long> line, double cursor) {
+        int from = Math.clamp((int) cursor, 0, line.size() - 1);
+        int to = Math.min(from + 1, line.size() - 1);
+        double fraction = Math.clamp(cursor - from, 0, 1);
+        HunterGroundPoint a = point(line.get(from));
+        HunterGroundPoint b = point(line.get(to));
+        return new HunterGroundPoint(a.x() + (b.x() - a.x()) * fraction, a.z() + (b.z() - a.z()) * fraction);
+    }
+
+    static Projection project(List<Long> line, HunterGroundPoint point) {
+        Projection best = new Projection(0, Double.POSITIVE_INFINITY);
+        for (int i = 1; i < line.size(); i++) {
+            HunterGroundPoint a = point(line.get(i - 1));
+            HunterGroundPoint b = point(line.get(i));
+            double dx = b.x() - a.x();
+            double dz = b.z() - a.z();
+            double square = dx * dx + dz * dz;
+            double t = square == 0 ? 0 : Math.clamp(((point.x() - a.x()) * dx + (point.z() - a.z()) * dz) / square, 0, 1);
+            double distance = Math.hypot(point.x() - a.x() - t * dx, point.z() - a.z() - t * dz);
+            if (distance < best.distance()) best = new Projection(i - 1 + t, distance);
+        }
+        return best;
     }
 
     static double tangent(List<Long> line) {

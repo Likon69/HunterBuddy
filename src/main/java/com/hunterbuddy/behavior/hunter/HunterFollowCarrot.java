@@ -21,6 +21,7 @@ final class HunterFollowCarrot {
     HunterPathResult<List<HunterGroundPoint>> path(Sensors sensors) {
         HunterGroundPoint from = new HunterGroundPoint(sensors.x(), sensors.z());
         HunterGrid grid = route.runtime.regions().grid();
+        if (grid == null || grid.trailMap.branch(grid.trailMap.engaged()) == null) return new HunterPathResult.Pending<>();
         HunterModernTrail follower = route.modernTrail;
         HunterMapView view = follower == null ? null : follower.view();
         if (view != null && view.state() == HunterMapView.EndState.CORRIDOR) return new HunterPathResult.None<>(HunterPathReason.HIGHWAY);

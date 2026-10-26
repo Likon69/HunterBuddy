@@ -44,7 +44,11 @@ public final class HunterTransitToFrontier extends Action {
             int z = HunterCell.z(route.frontier.target());
             if (!route.runtime.regions().loadAt(x, z)) return new Running("loading frontier region");
             HunterGrid grid = route.runtime.regions().grid();
-            if (route.frontier.segment().isEmpty()) {
+            HunterTrailMap.Branch entered = grid.trailMap.branch(route.frontier.segment());
+            if (entered != null && route.ledger.unseen(route.frontier.id())) {
+                grid.trailMap.resumeEnd(entered.id(), route.frontier.heading());
+                route.resumeBand(route.frontier.target(), grid.trailMap.tangent());
+            } else if (route.frontier.segment().isEmpty()) {
                 grid.removeFrontier(route.frontier.id());
                 route.selectBand(route.frontier.target(), route.frontier.heading());
             } else if (route.navigation.era(grid, route.dimension(), x, z) == ChunkEra.MODERN_STORED) {
@@ -56,9 +60,8 @@ public final class HunterTransitToFrontier extends Action {
                 if (segment != null) route.select(segment, route.frontier.heading());
                 else route.selectBand(route.frontier.target(), route.frontier.heading());
             }
-            HunterTrailMap.Branch entered = grid.trailMap.branch(route.frontier.segment());
-            if (entered != null) grid.trailMap.enter(entered, route.frontier.target());
-            else grid.trailMap.release();
+            if (entered != null && !route.ledger.unseen(route.frontier.id())) grid.trailMap.enter(entered, route.frontier.target(), route.frontier.heading());
+            else if (entered == null) grid.trailMap.release();
             route.endLineReach();
             if (route.ledger.unseen(route.frontier.id())) route.modernTrail.resumeUnseenEnd(new HunterViewEnd(route.frontier.target(), route.frontier.heading()));
             ctx.progress("hunter frontier reached=" + route.frontier.id());

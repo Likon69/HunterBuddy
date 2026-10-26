@@ -62,6 +62,8 @@ public final class HunterDisplay {
         panel.draw(grid, client);
     }
 
+    void atlas(long tick) { HunterAtlasMaps.observe(world, regions, route, tick); }
+
     public void metricsIfDue(long tick) {
         censusIfDue(tick);
         if (tick - lastMetrics >= 200) {

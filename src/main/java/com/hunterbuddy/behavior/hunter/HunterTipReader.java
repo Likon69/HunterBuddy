@@ -14,12 +14,14 @@ final class HunterTipReader {
     private final List<Long> line;
     private final int lobeReach;
     private final int halfWidth;
+    private final double width;
     private final int reach;
     private final Set<Long> excluded = new HashSet<>();
 
     HunterTipReader(HunterTrailMap.View view, List<Long> line, double width) {
         this.view = view;
         this.line = line;
+        this.width = width;
         halfWidth = Math.max(1, (int) Math.ceil(width / 2));
         lobeReach = lobeReach(width);
         reach = Math.min(MAX_OBSERVATION_REACH, lobeReach + OBSERVATION_MARGIN);
@@ -34,10 +36,12 @@ final class HunterTipReader {
         excludeEntry(cap, tangent);
         List<HunterTrailMap.Ray> rays = new ArrayList<>();
         for (int i = 0; i < FAN_RAYS; i++) rays.add(ray(cap, tangent + i * 2 * Math.PI / FAN_RAYS));
-        boolean closed = rays.stream().allMatch(ray -> !ray.open() && HunterPolyline.distance(cap, ray.last()) <= lobeReach)
+        boolean closed = rays.stream().allMatch(ray -> ray.termination() == HunterCellKnowledge.State.FRESH && HunterPolyline.distance(cap, ray.last()) <= lobeReach)
             && closedNeighborhood(cap);
         return new HunterTrailMap.Tip(cap, tangent, List.copyOf(rays), closed);
     }
+
+    HunterTipSearch.Result search() { return new HunterTipSearch(view, line, excluded, width).read(); }
 
     private void excludeEntry(long cap, double tangent) {
         int first = Math.max(0, line.size() - reach - halfWidth - 1);
@@ -76,7 +80,7 @@ final class HunterTipReader {
             long cell = HunterCell.key(HunterCell.x(cap) + dx, HunterCell.z(cap) + dz);
             if (excluded.contains(cell)) continue;
             HunterCellKnowledge knowledge = view.knowledge(cell);
-            if (knowledge.open() || knowledge.trail() && distance > lobeReach) return false;
+            if (!knowledge.fresh() && !(knowledge.trail() && distance <= lobeReach)) return false;
         }
         return true;
     }
