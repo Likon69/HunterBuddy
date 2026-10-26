@@ -16,6 +16,7 @@ final class HunterRouteTrace {
     private final HunterSpatialIndex<Piece> index = new HunterSpatialIndex<>();
     private final Map<Long, List<Piece>> owned = new HashMap<>();
     private final List<Long> recent = new ArrayList<>();
+    private Long previous;
 
     public record Piece(String id, List<Long> line) {
         public Piece { line = List.copyOf(line); }
@@ -29,6 +30,7 @@ final class HunterRouteTrace {
 
     void add(long cell) {
         if (!recent.isEmpty() && recent.getLast() == cell) return;
+        previous = recent.isEmpty() ? null : recent.getLast();
         recent.add(cell);
         if (recent.size() >= BATCH_CELLS) commit();
     }
@@ -36,6 +38,7 @@ final class HunterRouteTrace {
     void end() {
         commit();
         recent.clear();
+        previous = null;
     }
 
     List<Piece> around(int x, int z, int radius) {
@@ -47,10 +50,25 @@ final class HunterRouteTrace {
 
     boolean followed(long cell, double halfWidth) {
         HunterGroundPoint point = HunterPolyline.point(cell);
-        if (recent.size() == 1 && point.distanceTo(HunterPolyline.point(recent.getFirst())) <= halfWidth) return true;
-        for (Piece piece : around(HunterCell.x(cell), HunterCell.z(cell), (int) Math.ceil(halfWidth)))
-            if (HunterPolyline.project(piece.line(), point).distance() <= halfWidth) return true;
+        boolean ahead = aheadOfHead(point);
+        if (recent.size() == 1 && !ahead && point.distanceTo(HunterPolyline.point(recent.getFirst())) <= halfWidth) return true;
+        for (Piece piece : around(HunterCell.x(cell), HunterCell.z(cell), (int) Math.ceil(halfWidth))) {
+            HunterPolyline.Projection projection = HunterPolyline.project(piece.line(), point);
+            if (projection.distance() > halfWidth || ahead && endsAtHead(piece, projection)) continue;
+            return true;
+        }
         return false;
+    }
+
+    private boolean aheadOfHead(HunterGroundPoint point) {
+        if (recent.isEmpty() || previous == null) return false;
+        HunterGroundPoint head = HunterPolyline.point(recent.getLast()), back = HunterPolyline.point(previous);
+        return (point.x() - head.x()) * (head.x() - back.x()) + (point.z() - head.z()) * (head.z() - back.z()) > 0;
+    }
+
+    private boolean endsAtHead(Piece piece, HunterPolyline.Projection projection) {
+        long head = recent.getLast();
+        return piece.line().getLast() == head && projection.cursor() >= piece.line().size() - 1;
     }
 
     List<Piece> snapshot(long region) { return List.copyOf(owned.getOrDefault(region, List.of())); }

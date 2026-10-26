@@ -35,7 +35,7 @@ final class HunterFollowCarrot {
         HunterGrid grid = route.runtime.regions().grid();
         if (view != null && grid != null) {
             HunterGroundPoint from = new HunterGroundPoint(sensors.x(), sensors.z());
-            List<HunterGroundPoint> ahead = pursue(trailAhead(view, grid, sensors, from), from, grid);
+            List<HunterGroundPoint> ahead = pursue(trailAhead(view, grid, sensors, from), from, grid, view.hasVisibleContinuation());
             if (ahead != null) return new HunterFollowGoal(HunterGoalSource.AHEAD, ahead);
             if (view.closed()) {
                 List<Long> back = grid.trailMap.behind(KNOWN_LOOKAHEAD_CHUNKS);
@@ -86,22 +86,24 @@ final class HunterFollowCarrot {
         return extended;
     }
 
-    private List<HunterGroundPoint> pursue(List<Long> cells, HunterGroundPoint from, HunterGrid grid) {
+    private List<HunterGroundPoint> pursue(List<Long> cells, HunterGroundPoint from, HunterGrid grid, boolean visible) {
         HunterTrailExclusions exclusions = route.trailExclusions();
         double maximum = Math.min(MAX_CARROT_BLOCKS, route.trailFlightDistance());
         List<HunterGroundPoint> points = new ArrayList<>(List.of(from));
         double along = 0;
-        int end = 0, farthest = 0;
+        int end = 0, farthest = 0, last = 0;
         for (long cell : cells) {
             HunterGroundPoint point = center(cell);
             if (points.size() > 1) along += points.getLast().distanceTo(point);
             if (along > maximum && points.size() > 1) break;
             points.add(point);
+            last = points.size() - 1;
             if (from.distanceTo(point) < MIN_FRONT_BLOCKS) continue;
-            farthest = points.size() - 1;
-            if (clearChord(from, point, grid, exclusions)) end = points.size() - 1;
+            farthest = last;
+            if (clearChord(from, point, grid, exclusions)) end = last;
         }
         if (end == 0 && route.nativeMode()) end = farthest;
+        if (end == 0 && visible) end = last;
         return end == 0 ? null : List.copyOf(points.subList(0, end + 1));
     }
 
