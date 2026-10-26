@@ -22,6 +22,8 @@ final class HunterFollowCarrot {
     private static final int MAX_EXTENSION_STEPS = 16;
     private static final double FRONT_DEVIATION = Math.toRadians(60);
     private static final int VIEW_CHUNKS = 12;
+    private static final double[] TURNS = {0, Math.PI / 4, -Math.PI / 4, Math.PI / 2, -Math.PI / 2};
+    private static final double MAX_TURN = Math.PI / 2 + 1e-9;
     private final HunterRoute route;
 
     HunterFollowCarrot(HunterRoute route) { this.route = route; }
@@ -93,7 +95,7 @@ final class HunterFollowCarrot {
         int x = sensors.feetX() >> 4, z = sensors.feetZ() >> 4;
         HunterTrailExclusions exclusions = route.trailExclusions();
         Deque<Long> open = new ArrayDeque<>(ahead);
-        if (open.isEmpty() && view.cap() != null && usable(view.cap(), grid, exclusions)) open.add(view.cap());
+        if (open.isEmpty() && view.cap() != null && usable(view.cap(), grid, exclusions, from)) open.add(view.cap());
         Set<Long> seen = new HashSet<>(open);
         Map<Long, Long> parent = new HashMap<>();
         long best = 0;
@@ -110,7 +112,7 @@ final class HunterFollowCarrot {
             for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
                 long next = HunterCell.key(HunterCell.x(cell) + dx, HunterCell.z(cell) + dz);
                 if (Math.abs(HunterCell.x(next) - x) > VIEW_CHUNKS || Math.abs(HunterCell.z(next) - z) > VIEW_CHUNKS || !seen.add(next)) continue;
-                if (exclusions.allowedStep(cell, next) && usable(next, grid, exclusions)) {
+                if (exclusions.allowedStep(cell, next) && usable(next, grid, exclusions, from)) {
                     parent.put(next, cell);
                     open.add(next);
                 }
@@ -123,26 +125,46 @@ final class HunterFollowCarrot {
         return new Front(point, local);
     }
 
-    private boolean usable(long cell, HunterGrid grid, HunterTrailExclusions exclusions) {
+    private boolean usable(long cell, HunterGrid grid, HunterTrailExclusions exclusions, HunterGroundPoint from) {
         return !exclusions.forbidden(cell) && route.navigation.knowledge(grid, route.dimension(), cell).trail()
-            && !grid.trailMap.followed(cell, grid.trailMap.width());
+            && !flown(cell, grid, from);
     }
+
+    private boolean flown(long cell, HunterGrid grid, HunterGroundPoint from) {
+        double width = grid.trailMap.width();
+        return from.distanceTo(center(cell)) > (width / 2 + 1) * CELL_BLOCKS && grid.trailMap.followed(cell, width);
+    }
+
+    private record Step(HunterGroundPoint point, double direction) {}
 
     private List<HunterGroundPoint> beyond(List<HunterGroundPoint> path, double heading, HunterGrid grid) {
         HunterGroundPoint from = path.getFirst(), goal = path.getLast();
         if (from.distanceTo(goal) >= FRONT_BLOCKS) return path;
-        HunterTrailExclusions exclusions = route.trailExclusions();
-        for (int step = 0; step < MAX_EXTENSION_STEPS && from.distanceTo(goal) < FRONT_BLOCKS; step++) {
-            HunterGroundPoint next = new HunterGroundPoint(goal.x() + Math.cos(heading) * CELL_BLOCKS, goal.z() + Math.sin(heading) * CELL_BLOCKS);
-            long cell = HunterCell.key((int) Math.floor(next.x() / CELL_BLOCKS), (int) Math.floor(next.z() / CELL_BLOCKS));
-            HunterCellKnowledge knowledge = route.navigation.knowledge(grid, route.dimension(), cell);
-            if (exclusions.forbidden(cell) || !knowledge.trail() && !knowledge.open()) break;
-            goal = next;
-        }
-        if (goal.equals(path.getLast())) return path;
         List<HunterGroundPoint> extended = new ArrayList<>(path);
-        extended.add(goal);
+        double direction = heading;
+        for (int step = 0; step < MAX_EXTENSION_STEPS && from.distanceTo(goal) < FRONT_BLOCKS; step++) {
+            Step next = step(from, goal, direction, heading, grid);
+            if (next == null) break;
+            goal = next.point();
+            direction = next.direction();
+            extended.add(goal);
+        }
         return List.copyOf(extended);
+    }
+
+    private Step step(HunterGroundPoint from, HunterGroundPoint goal, double direction, double heading, HunterGrid grid) {
+        HunterTrailExclusions exclusions = route.trailExclusions();
+        for (double turn : TURNS) {
+            double candidate = direction + turn;
+            if (Math.abs(Math.IEEEremainder(candidate - heading, 2 * Math.PI)) > MAX_TURN) continue;
+            HunterGroundPoint next = new HunterGroundPoint(goal.x() + Math.cos(candidate) * CELL_BLOCKS, goal.z() + Math.sin(candidate) * CELL_BLOCKS);
+            if (from.distanceTo(next) <= from.distanceTo(goal)) continue;
+            long cell = HunterCell.key((int) Math.floor(next.x() / CELL_BLOCKS), (int) Math.floor(next.z() / CELL_BLOCKS));
+            if (exclusions.forbidden(cell) || flown(cell, grid, from)) continue;
+            HunterCellKnowledge knowledge = route.navigation.knowledge(grid, route.dimension(), cell);
+            if (knowledge.trail() || turn == 0 && knowledge.open()) return new Step(next, candidate);
+        }
+        return null;
     }
 
     private boolean onTrail(HunterGroundPoint from, HunterGroundPoint to, Sensors sensors) {
