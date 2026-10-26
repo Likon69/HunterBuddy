@@ -28,7 +28,7 @@ final class HunterFollowCarrot {
         double distance = Math.max(route.trailFlightDistance(), minimum + HunterPredictionAdvance.MAX_BLOCKS);
         HunterViewEnd end = grid == null ? null : grid.trailMap.prediction();
         if (follower != null && follower.advancingUnseen()) end = follower.unseenOrigin(route.lastKnown);
-        if (end == null) end = new HunterViewEnd(route.lastKnown == null ? HunterCell.key(sensors.feetX() >> 4, sensors.feetZ() >> 4) : route.lastKnown, route.heading);
+        if (end == null) return new HunterPathResult.Pending<>();
         if (follower != null && follower.advancingUnseen() && end.equals(committedEnd) && !committed.isEmpty()
             && from.distanceTo(committed.getLast()) >= minimum) return new HunterPathResult.Ready<>(committed);
         HunterTrailExclusions exclusions = route.trailExclusions();

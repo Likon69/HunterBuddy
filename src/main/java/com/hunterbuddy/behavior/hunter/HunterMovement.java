@@ -1,5 +1,7 @@
 package com.hunterbuddy.behavior.hunter;
 
+import com.hunterbuddy.behavior.core.FailureCode;
+import com.hunterbuddy.behavior.core.OperationFailure;
 import java.util.UUID;
 import net.minecraft.util.math.BlockPos;
 
@@ -23,12 +25,15 @@ final class HunterMovement {
         observed = null;
         attempts = 0;
         arrival.reset();
+        route.retargetFlight(goal);
         route.runtime.log("MOVE_INTENT id=" + intent.id() + " version=" + version + " kind=" + kind + " goal=" + goal.toShortString());
     }
 
     boolean reached(BlockPos goal, HunterMoveKind kind) {
         begin(kind, goal);
-        if (observed != null && observed.outcome() == Outcome.EXHAUSTED) throw HunterPathReason.ADVANCE_LIMIT.failure();
+        if (observed != null && observed.outcome() == Outcome.EXHAUSTED) {
+            throw new OperationFailure(FailureCode.UNREACHABLE, "movement goal missed " + MAX_ATTEMPTS + " times: " + goal.toShortString());
+        }
         if (arrival.reached(goal, kind)) { observe(Outcome.ARRIVED); return true; }
         return false;
     }

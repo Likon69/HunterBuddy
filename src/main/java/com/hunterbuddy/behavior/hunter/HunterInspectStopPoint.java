@@ -22,8 +22,9 @@ public final class HunterInspectStopPoint extends Action {
         try {
             HunterNode point = route.stopPoint;
             if (point == null) return fail(FailureCode.NO_OPTION, "no stop point selected");
-            route.checkFlightPath();
-            route.aim(HunterCell.key(point.chunkX, point.chunkZ), ctx);
+            long stop = HunterCell.key(point.chunkX, point.chunkZ);
+            route.checkFlightPath(route.navigation.point(stop, ctx.sensors().feetY()));
+            route.aim(stop, ctx);
             if (route.legRefused) return fail(FailureCode.REFUSED, route.result);
             HunterGrid grid = route.runtime.regions().grid();
             if (grid == null) return fail(FailureCode.NO_OPTION, "stop point memory unavailable");

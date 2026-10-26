@@ -6,8 +6,7 @@ import com.hunterbuddy.behavior.core.OperationFailure;
 enum HunterPathReason {
     UNREACHABLE("unreachable", FailureCode.UNREACHABLE),
     BUDGET("budget", FailureCode.BUDGET),
-    HIGHWAY("highway", FailureCode.REFUSED),
-    ADVANCE_LIMIT("advance-limit", FailureCode.BUDGET);
+    HIGHWAY("highway", FailureCode.REFUSED);
 
     private final String label;
     private final FailureCode code;

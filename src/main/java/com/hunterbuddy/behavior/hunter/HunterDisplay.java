@@ -15,6 +15,7 @@ public final class HunterDisplay {
     private final HunterEvaluation evaluation;
     private final HunterWaypoints waypoints;
     private final HunterInfo info;
+    private final HunterMapPanel panel = new HunterMapPanel();
     private HunterRoute route;
     private List<String> checkLines = List.of();
     private boolean waypointEnabled;
@@ -54,36 +55,11 @@ public final class HunterDisplay {
     }
 
     @meteordevelopment.orbit.EventHandler
-    private void renderMap(meteordevelopment.meteorclient.events.render.Render3DEvent event) {
+    private void renderPanel(meteordevelopment.meteorclient.events.render.Render2DEvent event) {
         HunterGrid grid = regions.grid();
         MinecraftClient client = MinecraftClient.getInstance();
         if (!settings.trailMap() || grid == null || client.player == null) return;
-        double y = client.player.getY() - 2;
-        var green = new meteordevelopment.meteorclient.utils.render.color.Color(40, 255, 80, 240);
-        var yellow = new meteordevelopment.meteorclient.utils.render.color.Color(255, 220, 40, 230);
-        var red = new meteordevelopment.meteorclient.utils.render.color.Color(255, 55, 55, 240);
-        var gray = new meteordevelopment.meteorclient.utils.render.color.Color(140, 170, 180, 150);
-        for (HunterTrailMap.Branch branch : grid.trailMap.branches()) {
-            var color = branch.id().equals(grid.trailMap.engaged()) ? green : gray;
-            for (int i = 1; i < branch.line().size(); i++) {
-                long a = branch.line().get(i - 1);
-                long b = branch.line().get(i);
-                event.renderer.line(HunterCell.x(a) * 16 + 8, y, HunterCell.z(a) * 16 + 8, HunterCell.x(b) * 16 + 8, y, HunterCell.z(b) * 16 + 8, color);
-            }
-            HunterTrailMap.Tip tip = grid.trailMap.tip(branch.id());
-            if (tip != null && tip.closed()) point(event, tip.cell(), y, red);
-        }
-        for (HunterFrontier frontier : grid.frontier.values()) point(event, frontier.target(), y, yellow);
-        for (HunterTrailMap.Junction junction : grid.trailMap.junctions()) point(event, junction.cell(), y + 1, gray);
-    }
-
-    private void point(meteordevelopment.meteorclient.events.render.Render3DEvent event, long cell, double y,
-                       meteordevelopment.meteorclient.utils.render.color.Color color) {
-        double x = HunterCell.x(cell) * 16 + 8;
-        double z = HunterCell.z(cell) * 16 + 8;
-        event.renderer.line(x - 2, y, z, x + 2, y, z, color);
-        event.renderer.line(x, y, z - 2, x, y, z + 2, color);
-        event.renderer.line(x, y - 2, z, x, y + 2, z, color);
+        panel.draw(grid, client);
     }
 
     public void metricsIfDue(long tick) {

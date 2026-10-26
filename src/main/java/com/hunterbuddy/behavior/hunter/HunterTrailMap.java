@@ -36,6 +36,7 @@ public final class HunterTrailMap {
     private final Map<String, Set<String>> branchJunctions = new HashMap<>();
     private final Map<String, Long> frontierRegions = new HashMap<>();
     private final Set<Long> dirtyRegions = new HashSet<>();
+    final HunterRouteTrace trace = new HunterRouteTrace(residentRegions::contains, dirtyRegions::add);
     private Consumer<String> log = line -> {};
 
     void residentRegions(Set<Long> regions) { residentRegions.clear(); residentRegions.addAll(regions); }
@@ -63,7 +64,8 @@ public final class HunterTrailMap {
         public Junction { ports = List.copyOf(ports); }
     }
     public record Saved(List<Branch> branches, Map<String, Set<String>> covered, Map<String, Double> cursors,
-                        Map<String, Integer> directions, Map<String, Long> frontierOrder, List<Junction> junctions) {}
+                        Map<String, Integer> directions, Map<String, Long> frontierOrder, List<Junction> junctions,
+                        List<HunterRouteTrace.Piece> traces) {}
     public record Ray(long last, List<Long> cells, HunterCellKnowledge.State termination, double direction) {
         boolean open() { return termination == HunterCellKnowledge.State.UNKNOWN || termination == HunterCellKnowledge.State.PENDING; }
     }
@@ -269,7 +271,7 @@ public final class HunterTrailMap {
 
     private static List<Long> extend(List<Long> old, List<Long> incoming) {
         List<Long> common = incoming.stream().filter(old::contains).toList();
-        if (common.size() < 2) return incoming;
+        if (common.size() < 2) return aligned(old, incoming);
         List<Long> oriented = old.indexOf(common.getFirst()) <= old.indexOf(common.getLast()) ? incoming : incoming.reversed();
         List<Long> shared = oriented.stream().filter(old::contains).toList();
         long first = shared.getFirst();
@@ -281,6 +283,12 @@ public final class HunterTrailMap {
         result.addAll(oriented);
         if (oriented.indexOf(last) == oriented.size() - 1) result.addAll(old.subList(to + 1, old.size()));
         return List.copyOf(result);
+    }
+
+    private static List<Long> aligned(List<Long> old, List<Long> incoming) {
+        double straight = HunterPolyline.distance(old.getFirst(), incoming.getFirst()) + HunterPolyline.distance(old.getLast(), incoming.getLast());
+        double crossed = HunterPolyline.distance(old.getFirst(), incoming.getLast()) + HunterPolyline.distance(old.getLast(), incoming.getFirst());
+        return straight <= crossed ? incoming : incoming.reversed();
     }
 
     private void reconnect(HunterTopologyResult result) {
@@ -302,16 +310,34 @@ public final class HunterTrailMap {
 
     Branch engage(HunterGroundPoint player, double heading) {
         if (engaged != null && cursors.containsKey(engaged) && directions.containsKey(engaged)) return branches.get(engaged);
-        Branch branch = engaged != null ? branches.get(engaged) : index.window((int) player.x(), (int) player.z(), LOCAL_WINDOW).stream()
-            .map(branches::get).filter(java.util.Objects::nonNull)
-            .filter(candidate -> candidate.line().stream().anyMatch(cell -> distance(player, cell) <= LOCAL_WINDOW))
-            .min(Comparator.comparingDouble(candidate -> candidate.line().stream().mapToDouble(cell -> distance(player, cell)).min().orElseThrow())).orElse(null);
+        Branch branch = engaged != null ? branches.get(engaged) : nearest(player);
         if (branch == null) return null;
         engaged = branch.id();
         int index = closest(branch.line(), player);
         cursors.putIfAbsent(engaged, (double) index);
         double tangent = localTangent(branch, index);
         if (directions.putIfAbsent(engaged, Math.cos(tangent - heading) >= 0 ? 1 : -1) == null) predictions.remove(engaged);
+        return branch;
+    }
+
+    boolean covers(HunterGroundPoint player) { return nearest(player) != null; }
+
+    private Branch nearest(HunterGroundPoint player) {
+        return index.window((int) player.x(), (int) player.z(), LOCAL_WINDOW).stream()
+            .map(branches::get).filter(java.util.Objects::nonNull)
+            .filter(candidate -> candidate.line().stream().anyMatch(cell -> distance(player, cell) <= LOCAL_WINDOW))
+            .min(Comparator.comparingDouble(candidate -> candidate.line().stream().mapToDouble(cell -> distance(player, cell)).min().orElseThrow())).orElse(null);
+    }
+
+    Branch seed(List<Long> line, double width, HunterGroundPoint player) {
+        List<Long> run = availableRun(line, cell -> true, line.get(closest(line, player)));
+        if (run.size() < 2) return null;
+        Branch branch = new Branch(UUID.randomUUID().toString(), null, run, width);
+        if (!residentRegions.contains(branch.owner())) return null;
+        putBranch(branch);
+        engaged = branch.id();
+        cursors.put(engaged, (double) closest(run, player));
+        directions.put(engaged, 1);
         return branch;
     }
 
@@ -337,6 +363,7 @@ public final class HunterTrailMap {
     void release() { engaged = null; }
     public String engaged() { return engaged; }
     public List<Branch> branches() { return List.copyOf(branches.values()); }
+    List<Branch> around(int x, int z, int radius) { return index.window(x, z, radius).stream().map(branches::get).filter(java.util.Objects::nonNull).toList(); }
     public List<Junction> junctions() { return List.copyOf(junctions.values()); }
     public Tip tip(String id) { return tips.get(id); }
     HunterViewEnd prediction() {
@@ -529,7 +556,8 @@ public final class HunterTrailMap {
             if (branch != null && branch.owner() == region || frontierRegions.getOrDefault(id, Long.MIN_VALUE) == region) queue.put(id, ticket);
         });
         List<Junction> localJunctions = junctionRegions.getOrDefault(region, Set.of()).stream().map(junctions::get).toList();
-        return new Saved(local, Map.copyOf(intervals), Map.copyOf(positions), Map.copyOf(orientation), Map.copyOf(queue), localJunctions);
+        return new Saved(local, Map.copyOf(intervals), Map.copyOf(positions), Map.copyOf(orientation), Map.copyOf(queue), localJunctions,
+            trace.snapshot(region));
     }
 
     void install(Saved saved, long region) {
@@ -551,6 +579,7 @@ public final class HunterTrailMap {
         });
         nextFrontier = frontierOrder.values().stream().mapToLong(Long::longValue).max().orElse(nextFrontier);
         if (saved.junctions() != null) saved.junctions().forEach(this::putJunction);
+        trace.install(saved.traces(), region);
     }
     void evict(long region) {
         Set<String> local = index.window(HunterCell.x(region) * REGION_CHUNKS, HunterCell.z(region) * REGION_CHUNKS, REGION_CHUNKS);
@@ -563,6 +592,7 @@ public final class HunterTrailMap {
             frontierRegions.remove(id);
             frontierOrder.remove(id);
         }
+        trace.evict(region);
         dirtyRegions.remove(region);
         residentRegions.remove(region);
         graph.clear();

@@ -15,6 +15,10 @@ public final class HunterModernTrail {
     private static final int MAX_ESCAPES = 3;
     private static final int OBSERVATION_TICKS = 20;
     private static final int TIP_WAIT_TICKS = 60;
+    private static final int ADVANCE_TICKS = 600;
+    private static final int MAX_ADVANCE_RESTARTS = 1;
+    private static final int ARRIVAL_CLEARANCE_BLOCKS = 16;
+    private static final int GOAL_ROUNDING_BLOCKS = 1;
     private static final int MAX_UNSEEN_ADVANCE_CHUNKS = 4;
     private static final int BLOCKS_PER_CHUNK = 16;
     private static final int CHUNK_CENTER = BLOCKS_PER_CHUNK / 2;
@@ -22,7 +26,8 @@ public final class HunterModernTrail {
     private HunterViewEnd unseenEnd;
     private BlockPos unseenTarget;
     private HunterGroundPoint advanceFrom;
-    private long advanceStartedAt = -1;
+    private int advanceFlown;
+    private int advanceRestarts;
     private final HunterSettings settings;
     private final TrailHeading trailHeading = new TrailHeading();
     private final Deque<Double> headingHistory = new ArrayDeque<>();
@@ -43,7 +48,8 @@ public final class HunterModernTrail {
     private double followZ = Double.NaN;
     private long followTick = -1;
     private int escapes;
-    private long waitingSince = -1;
+    private int waitingFlown;
+    private long flownTick = -1;
     private HunterViewEnd waitingEnd;
     private long gainTick = -1;
     private long followedGainTick = -1;
@@ -67,6 +73,7 @@ public final class HunterModernTrail {
                            int radius, HunterTuning tuning) {
         if (returning || grid == null) return false;
         noteMapProgress(ctx, grid);
+        noteUninterruptedTick(ctx);
         predictionLimit = predictionAdvance.exhausted(ctx.sensors());
         long cell = HunterCell.key(ctx.sensors().feetX() >> 4, ctx.sensors().feetZ() >> 4);
         if (view != null && observedCell != null && observedCell == cell && ctx.tick() - observedTick < OBSERVATION_TICKS) return false;
@@ -81,10 +88,10 @@ public final class HunterModernTrail {
         if (!view.lost()) { arrival = false; escaping = false; }
         observedCell = HunterCell.key(ctx.sensors().feetX() >> 4, ctx.sensors().feetZ() >> 4);
         observedTick = ctx.tick();
-        if (route != null && view.cap() != null) route.runtime.prioritizeTrailEnd(view.cap());
+        if (route != null) route.runtime.prioritizeTrailEnd(view.cap() != null ? view.cap() : cell);
         predictionAdvance.observe(view.end(), ctx.sensors());
         predictionLimit = predictionAdvance.exhausted(ctx.sensors());
-        updateWaiting(ctx.tick());
+        updateWaiting();
         return true;
     }
 
@@ -142,18 +149,26 @@ public final class HunterModernTrail {
 
     double gain(long tick) { return tick == gainTick ? gained : 0; }
 
-    private void updateWaiting(long tick) {
-        if (view.state() != HunterMapView.EndState.WAIT) { waitingSince = -1; waitingEnd = null; return; }
-        HunterViewEnd end = view.end();
-        if (waitingSince < 0 || !java.util.Objects.equals(waitingEnd, end)) {
-            waitingSince = tick;
-            waitingEnd = end;
-        }
+    private void noteUninterruptedTick(TickContext ctx) {
+        if (flownTick == ctx.tick()) return;
+        flownTick = ctx.tick();
+        Sensors sensors = ctx.sensors();
+        if (sensors.combatTarget() || sensors.eating()) return;
+        if (unseenTarget != null) advanceFlown++;
+        if (waiting()) waitingFlown++;
+    }
+
+    private boolean waiting() { return view != null && view.state() == HunterMapView.EndState.WAIT; }
+
+    private void updateWaiting() {
+        HunterViewEnd end = waiting() ? view.end() : null;
+        if (!waiting() || !java.util.Objects.equals(waitingEnd, end)) waitingFlown = 0;
+        waitingEnd = end;
     }
 
     boolean unseenAdvanceDue(HunterRoute route) {
-        if (returning || view == null || view.state() != HunterMapView.EndState.WAIT || unseenCorridor(route)) return false;
-        return unseenTarget != null || predictionLimit || waitingSince >= 0 && route.clockTick() - waitingSince >= TIP_WAIT_TICKS;
+        if (returning || !waiting() || unseenCorridor(route)) return false;
+        return unseenTarget != null || predictionLimit || waitingFlown >= TIP_WAIT_TICKS;
     }
 
     boolean unseenCorridor(HunterRoute route) {
@@ -190,16 +205,17 @@ public final class HunterModernTrail {
         unseenEnd = null;
         unseenTarget = null;
         advanceFrom = null;
-        advanceStartedAt = -1;
+        advanceFlown = 0;
+        advanceRestarts = 0;
     }
 
-    BlockPos advanceUnseen(Sensors sensors, Long fallback, long tick, Consumer<String> log) {
+    BlockPos advanceUnseen(Sensors sensors, Long fallback, Consumer<String> log) {
         if (unseenTarget != null) return unseenTarget;
         if (unseenEnd == null) unseenEnd = advanceOrigin(fallback);
-        advanceFrom = endPoint(unseenEnd);
-        advanceStartedAt = tick;
+        advanceFrom = advanceStart(sensors);
+        advanceFlown = 0;
         trailHeading.reset(Math.toDegrees(unseenEnd.direction()) - 90);
-        unseenTarget = advancePoint(advanceFrom, unseenEnd.direction(), MAX_UNSEEN_ADVANCE_BLOCKS, sensors.feetY());
+        unseenTarget = advancePoint(advanceFrom, unseenEnd.direction(), advanceReach(), sensors.feetY());
         log.accept("UNSEEN_ADVANCE from=" + sensors.feetX() + "," + sensors.feetZ()
             + " cap=" + Math.toDegrees(unseenEnd.direction()) + " trailDir=" + Math.toDegrees(unseenEnd.direction())
             + " chunks=" + MAX_UNSEEN_ADVANCE_CHUNKS
@@ -214,8 +230,26 @@ public final class HunterModernTrail {
 
     double unseenHeading() { return unseenEnd.direction(); }
 
-    boolean unseenAdvanceExpired(long tick) {
-        return advanceStartedAt >= 0 && tick - advanceStartedAt >= HunterAdvanceUnseenTrail.ADVANCE_TICKS - 1;
+    boolean unseenAdvanceExpired() { return advanceFlown >= ADVANCE_TICKS; }
+
+    boolean restartAdvance() {
+        if (advanceRestarts >= MAX_ADVANCE_RESTARTS) return false;
+        advanceRestarts++;
+        unseenTarget = null;
+        advanceFlown = 0;
+        return true;
+    }
+
+    private HunterGroundPoint advanceStart(Sensors sensors) {
+        HunterGroundPoint tip = endPoint(unseenEnd);
+        double cosine = Math.cos(unseenEnd.direction());
+        double sine = Math.sin(unseenEnd.direction());
+        double along = Math.max(0, (sensors.x() - tip.x()) * cosine + (sensors.z() - tip.z()) * sine);
+        return new HunterGroundPoint(tip.x() + cosine * along, tip.z() + sine * along);
+    }
+
+    private double advanceReach() {
+        return Math.max(MAX_UNSEEN_ADVANCE_BLOCKS, settings.decimal("air-arrival-blocks") + ARRIVAL_CLEARANCE_BLOCKS + GOAL_ROUNDING_BLOCKS);
     }
 
     private double beyondEnd(double x, double z) {
@@ -225,7 +259,7 @@ public final class HunterModernTrail {
 
     boolean unseenAllowed(HunterRoute route, int x, int z) {
         if (unseenTarget == null || unseenCorridor(route)) return false;
-        return unseenLineContains(advanceFrom, x, z, MAX_UNSEEN_ADVANCE_BLOCKS);
+        return unseenLineContains(advanceFrom, x, z, advanceReach());
     }
 
     private boolean unseenLineContains(HunterGroundPoint from, int x, int z, double reach) {

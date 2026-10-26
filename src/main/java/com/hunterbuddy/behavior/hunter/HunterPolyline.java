@@ -46,16 +46,20 @@ final class HunterPolyline {
         long a = tail.getFirst();
         long b = tail.getLast();
         boolean vertical = Math.abs(HunterCell.z(b) - HunterCell.z(a)) > Math.abs(HunterCell.x(b) - HunterCell.x(a));
+        double direction = axis(tail, vertical);
+        if (Math.cos(direction) * (HunterCell.x(b) - HunterCell.x(a)) + Math.sin(direction) * (HunterCell.z(b) - HunterCell.z(a)) < 0) direction += Math.PI;
+        return Math.IEEEremainder(direction, 2 * Math.PI);
+    }
+
+    static double axis(List<Long> cells, boolean vertical) {
         List<Double> slopes = new ArrayList<>();
-        for (int i = 0; i < tail.size(); i++) for (int j = i + 1; j < tail.size(); j++) {
-            double dx = HunterCell.x(tail.get(j)) - HunterCell.x(tail.get(i));
-            double dz = HunterCell.z(tail.get(j)) - HunterCell.z(tail.get(i));
+        for (int i = 0; i < cells.size(); i++) for (int j = i + 1; j < cells.size(); j++) {
+            double dx = HunterCell.x(cells.get(j)) - HunterCell.x(cells.get(i));
+            double dz = HunterCell.z(cells.get(j)) - HunterCell.z(cells.get(i));
             double denominator = vertical ? dz : dx;
             if (denominator != 0) slopes.add((vertical ? dx : dz) / denominator);
         }
         double slope = slopes.isEmpty() ? 0 : HunterLineFit.median(slopes);
-        double direction = vertical ? Math.atan2(1, slope) : Math.atan2(slope, 1);
-        if (Math.cos(direction) * (HunterCell.x(b) - HunterCell.x(a)) + Math.sin(direction) * (HunterCell.z(b) - HunterCell.z(a)) < 0) direction += Math.PI;
-        return Math.IEEEremainder(direction, 2 * Math.PI);
+        return vertical ? Math.atan2(1, slope) : Math.atan2(slope, 1);
     }
 }

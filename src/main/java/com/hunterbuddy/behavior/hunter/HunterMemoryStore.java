@@ -70,7 +70,7 @@ public final class HunterMemoryStore {
         return CompletableFuture.runAsync(() -> write(directory(server).resolve("pilot-state.json"), snapshot), WORKER);
     }
 
-    public CompletableFuture<Integer> clearVisited(String server) {
+    public CompletableFuture<Integer> clearRoutes(String server) {
         return CompletableFuture.supplyAsync(() -> {
             int cleared = 0;
             for (HunterDimension dimension : HunterDimension.values()) {
@@ -78,18 +78,18 @@ public final class HunterMemoryStore {
                 if (!Files.isDirectory(directory)) continue;
                 try (var files = Files.list(directory)) {
                     var regions = files.filter(file -> Files.isRegularFile(file) && file.getFileName().toString().endsWith(".json")).iterator();
-                    while (regions.hasNext()) if (clearVisited(regions.next())) cleared++;
-                } catch (IOException ex) { throw new IllegalStateException("Cannot clear saved hunter visited trace in " + directory, ex); }
+                    while (regions.hasNext()) if (clearRoute(regions.next())) cleared++;
+                } catch (IOException ex) { throw new IllegalStateException("Cannot clear saved hunter route state in " + directory, ex); }
             }
             return cleared;
         }, WORKER);
     }
 
-    private boolean clearVisited(Path file) {
+    private boolean clearRoute(Path file) {
         JsonObject snapshot;
         try (var reader = Files.newBufferedReader(file)) {
             snapshot = JsonParser.parseReader(reader).getAsJsonObject();
-        } catch (IOException | RuntimeException ex) { throw new IllegalStateException("Cannot clear saved hunter visited trace in " + file, ex); }
+        } catch (IOException | RuntimeException ex) { throw new IllegalStateException("Cannot clear saved hunter route state in " + file, ex); }
         JsonArray states = snapshot.getAsJsonArray("states");
         if (states == null || states.size() != 1024) throw new IllegalStateException("Invalid hunter region states in " + file);
         boolean changed = false;
@@ -100,8 +100,18 @@ public final class HunterMemoryStore {
             states.set(index, new JsonPrimitive((short) (state & ~mask)));
             changed = true;
         }
+        changed |= emptied(snapshot, "frontier");
+        changed |= emptied(snapshot, "traversed");
+        changed |= snapshot.remove("trailMap") != null;
         if (changed) write(file, snapshot);
         return changed;
+    }
+
+    private static boolean emptied(JsonObject snapshot, String name) {
+        JsonArray values = snapshot.getAsJsonArray(name);
+        if (values == null || values.isEmpty()) return false;
+        snapshot.add(name, new JsonArray());
+        return true;
     }
 
     private HunterPilotState readPilotState(Path file) {

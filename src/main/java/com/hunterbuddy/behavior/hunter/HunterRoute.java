@@ -653,6 +653,24 @@ public final class HunterRoute {
         frontierExhausted = false;
         runtime.log("ACQUIRE_BAND era=" + era() + " center=" + HunterCell.x(center) + "," + HunterCell.z(center)
             + " heading=" + Math.toDegrees(heading));
+        seedBranch(center, direction);
+    }
+
+    private void seedBranch(long center, double look) {
+        HunterGrid grid = runtime.regions().grid();
+        HunterGroundPoint here = new HunterGroundPoint(player.x() / 16, player.z() / 16);
+        if (grid == null || grid.trailMap.covers(here)) return;
+        grid.trailMap.residentRegions(grid.regions.keySet());
+        HunterTrailExclusions exclusions = trailExclusions();
+        Set<Long> cells = HunterTrailSeed.component(center, new HunterTrailSeed.Reach(HunterCell.key(x(), z()), player.viewDistance()),
+            cell -> eraOf(cell).trail() && !exclusions.forbidden(cell));
+        HunterTrailSeed.Fit fit = HunterTrailSeed.fit(cells, look);
+        if (fit == null) return;
+        HunterTrailMap.Branch seeded = grid.trailMap.seed(fit.line(), fit.width(), here);
+        if (seeded == null) return;
+        runtime.log("MAP_SEED id=" + seeded.id() + " cells=" + fit.cells() + " line=" + seeded.line().size() + " width=" + fit.width()
+            + " axis=" + Math.round(Math.toDegrees(fit.direction().axis())) + " sense=" + Math.round(Math.toDegrees(fit.direction().sense()))
+            + " look=" + Math.round(Math.toDegrees(look)));
     }
 
     void aim(long key, TickContext ctx) {
@@ -722,7 +740,14 @@ public final class HunterRoute {
     String unreachableReason(long key) { return paths.blocked(); }
 
     HunterPathResult<Long> travelWaypoint(long key, String label) {
-        checkFlightPath();
+        HunterPathResult<Long> waypoint = plannedWaypoint(key, label);
+        if (waypoint instanceof HunterPathResult.Ready<Long> ready && ready.value() != null) {
+            checkFlightPath(navigation.point(ready.value(), player.feet().getY()));
+        }
+        return waypoint;
+    }
+
+    private HunterPathResult<Long> plannedWaypoint(long key, String label) {
         HunterGrid grid = runtime.regions().grid();
         double x = player.x() / 16;
         double z = player.z() / 16;
@@ -750,14 +775,24 @@ public final class HunterRoute {
         runtime.log("CARROT_BLOCKED reason=" + reason.label() + " target=" + goal.toShortString());
     }
 
-    void checkFlightPath() {
-        checkRefusedFlight(flightTarget());
-        HunterBlockedMove rejected = rejectedFlight(flightTarget());
-        if (rejected != null) throw rejected.reason().failure();
+    void checkFlightPath(BlockPos stepTarget) {
+        checkRejectedFlight(stepTarget);
         if (blockedMove == null) return;
         HunterBlockedMove blocked = blockedMove;
         blockedMove = null;
-        if (blocked.matches(flightTarget())) throw blocked.reason().failure();
+        if (blocked.matches(stepTarget)) throw blocked.reason().failure();
+    }
+
+    void checkRejectedFlight(BlockPos stepTarget) {
+        checkRefusedFlight(stepTarget);
+        HunterBlockedMove rejected = rejectedFlight(stepTarget);
+        if (rejected != null) throw rejected.reason().failure();
+    }
+
+    void retargetFlight(BlockPos goal) {
+        if (target != null && !HunterBlockedMove.sameColumn(target, goal)) target = null;
+        if (blockedMove != null && !blockedMove.matches(goal)) blockedMove = null;
+        if (anchoredFlight != null && !anchoredFlight.matches(goal)) anchoredFlight = null;
     }
 
     boolean flightPathBlocked() {

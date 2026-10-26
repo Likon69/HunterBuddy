@@ -79,8 +79,7 @@ public final class HunterRouteTree {
             guard("branch-on-highway", route::branchOnHighway, fallback("ROUTE", new HunterDropHighwayBranch(route, "branch follows the highway"), noteRouteFailure(route, "ROUTE"))),
             inspectStopPoint(route),
             guard("unseen-trail-ahead", route::unseenAdvanceDue, fallback("UNSEEN_ADVANCE",
-                new Timeout(HunterAdvanceUnseenTrail.ADVANCE_TICKS, new HunterAdvanceUnseenTrail(route)),
-                new HunterDeferUnseenEnd(route))));
+                new HunterAdvanceUnseenTrail(route), endBranchAfterStage(route, "UNSEEN_ADVANCE"))));
     }
 
     private static List<Node> endingTheTrail(HunterRoute route) {

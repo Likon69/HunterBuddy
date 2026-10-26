@@ -5,17 +5,18 @@ import com.hunterbuddy.behavior.core.FailureCode;
 import com.hunterbuddy.behavior.core.NodeResult;
 import com.hunterbuddy.behavior.core.OperationFailure;
 import com.hunterbuddy.behavior.core.Running;
+import com.hunterbuddy.behavior.core.Sensors;
 import com.hunterbuddy.behavior.core.Success;
 import com.hunterbuddy.behavior.core.TickContext;
+import net.minecraft.util.math.BlockPos;
 
 public final class HunterAdvanceUnseenTrail extends Action {
-    static final int ADVANCE_TICKS = 600;
     private final HunterRoute route;
 
     public HunterAdvanceUnseenTrail(HunterRoute route) {
         super("advance-unseen-trail");
         this.route = route;
-        limit(ADVANCE_TICKS);
+        limit(Integer.MAX_VALUE);
     }
 
     @Override
@@ -29,17 +30,28 @@ public final class HunterAdvanceUnseenTrail extends Action {
                 route.endBranch("loaded-after-advance", true, HunterEndPlace.LOST, ctx);
                 return Success.INSTANCE;
             }
-            var destination = trail.advanceUnseen(ctx.sensors(), route.lastKnown, ctx.tick(), route.runtime::log);
-            if (route.movement.reached(destination, HunterMoveKind.UNSEEN) || trail.unseenAdvanceLimit(ctx.sensors()) || trail.unseenAdvanceExpired(ctx.tick())) {
-                if (trail.unseenAdvanceExpired(ctx.tick())) route.movement.missed();
+            var destination = trail.advanceUnseen(ctx.sensors(), route.lastKnown, route.runtime::log);
+            if (route.movement.reached(destination, HunterMoveKind.UNSEEN) || trail.unseenAdvanceLimit(ctx.sensors())) {
                 route.deferUnseenEnd(ctx);
                 return Success.INSTANCE;
             }
+            route.checkRejectedFlight(destination);
+            if (trail.unseenAdvanceExpired()) return expired(trail, destination, ctx.sensors());
             route.heading = trail.unseenHeading();
             route.aim(destination, ctx);
             route.noteTrailEnd(HunterEndCause.CONTINUES);
             return new Running("advancing within the unseen trail allowance");
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
+    }
+
+    private NodeResult expired(HunterModernTrail trail, BlockPos destination, Sensors sensors) {
+        if (trail.restartAdvance()) {
+            route.movement.missed();
+            return new Running("restarting the advance that ran out of time");
+        }
+        if (!sensors.gliding()) throw HunterPathReason.UNREACHABLE.failure();
+        route.noteBlockedFlight(destination, HunterPathReason.UNREACHABLE);
+        return new Running("the advance target is a blocked flight, the flight guard handles it");
     }
 }

@@ -146,8 +146,12 @@ public final class HunterExploration {
     }
 
     public void trace(HunterGrid grid, HunterDimension dimension, long previous, long current, HunterTuning tuning, long now) {
-        List<Long> path = Math.max(Math.abs(HunterCell.x(current) - HunterCell.x(previous)), Math.abs(HunterCell.z(current) - HunterCell.z(previous))) > 8
-            ? List.of(current) : HunterTopology.interpolate(previous, current);
+        boolean jump = Math.max(Math.abs(HunterCell.x(current) - HunterCell.x(previous)), Math.abs(HunterCell.z(current) - HunterCell.z(previous))) > 8;
+        List<Long> path = jump ? List.of(current) : HunterTopology.interpolate(previous, current);
+        grid.trailMap.residentRegions(grid.regions.keySet());
+        if (jump) grid.trailMap.trace.end();
+        grid.trailMap.trace.add(current);
+        grid.saveMapChanges();
         for (long key : path) if (grid.regions.containsKey(HunterRegion.key(HunterCell.x(key), HunterCell.z(key)))) grid.visit(key);
         int x = HunterCell.x(current);
         int z = HunterCell.z(current);

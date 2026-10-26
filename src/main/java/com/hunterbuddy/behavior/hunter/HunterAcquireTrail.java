@@ -56,25 +56,13 @@ public final class HunterAcquireTrail extends Action {
             HunterBand band = route.arrival ? arrivalBand(grid) : band(grid, heading);
             if (band != null) {
                 if (route.arrival) heading = direction(band.center(), ctx);
-                route.selectBand(band.center(), heading);
-                route.aim(band.center(), ctx);
-                noteTrailAfterCrossing();
-                route.markAcquired();
-                route.waiting(null, ctx.tick());
+                followBand(band.center(), heading, ctx);
                 return Success.INSTANCE;
             }
             Long modern = route.navigation.modernTrail(grid, route.dimension(), route.x(), route.z(),
                 route.player.viewDistance(), route.tuning(), route.settings.integer("modern-highway-corridor"));
             if (modern != null) {
-                route.selectBand(modern, route.arrival ? 0 : heading);
-                route.observeVisibleTrail(ctx);
-                if (route.modernTrail != null) route.heading = route.modernTrail.steadyHeading();
-                HunterMapView view = route.modernTrail == null ? null : route.modernTrail.view();
-                Long target = view == null ? null : view.target();
-                route.aim(target == null ? modern : target, ctx);
-                noteTrailAfterCrossing();
-                route.markAcquired();
-                route.waiting(null, ctx.tick());
+                followBand(modern, heading, ctx);
                 return Success.INSTANCE;
             }
             HunterCrossing crossing = route.openCrossing();
@@ -104,6 +92,18 @@ public final class HunterAcquireTrail extends Action {
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
+    }
+
+    private void followBand(long center, double direction, TickContext ctx) {
+        route.selectBand(center, direction);
+        route.observeVisibleTrail(ctx);
+        if (route.modernTrail != null) route.heading = route.modernTrail.steadyHeading();
+        HunterMapView view = route.modernTrail == null ? null : route.modernTrail.view();
+        Long target = view == null ? null : view.target();
+        route.aim(target == null ? center : target, ctx);
+        noteTrailAfterCrossing();
+        route.markAcquired();
+        route.waiting(null, ctx.tick());
     }
 
     private boolean arrivalViewReady(HunterGrid grid) {

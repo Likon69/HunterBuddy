@@ -45,11 +45,11 @@ public final class HunterSettings {
         autopilot = group.add(new BoolSetting.Builder().name("hunter-autopilot")
             .description("Follow old trails with the behavior flight stack. Changing mode restarts HunterBot and releases its previous controls.")
             .defaultValue(false).onChanged(value -> modeChanged.run()).build());
-        group.add(new ButtonSetting("hunter-reset-route", "Forget the current and recent trail routes, saved regear and visited trace in every saved region of this server while HunterBot is stopped.",
+        group.add(new ButtonSetting("hunter-reset-route", "Forget the current and recent trail routes, saved frontiers, the branch map, the bot routes, saved regear and visited trace in every saved region of this server while HunterBot is stopped.",
             "Reset route", () -> actionRunner.accept(HunterRouteReset::request)));
         endAction = group.add(new EnumSetting.Builder<HunterEndAction>().name("hunter-end-action")
             .description("Disconnect or stay connected after an explained HunterBot end.").defaultValue(HunterEndAction.DISCONNECT).build());
-        trailMap = group.add(new BoolSetting.Builder().name("hunter-trail-map").description("Draw the followed branch, open frontiers, closed ends and junction ports.").defaultValue(true).build());
+        trailMap = group.add(new BoolSetting.Builder().name("hunter-trail-map").description("Draw the trail map panel at the top right: the followed branch, the other branches, the bot routes, open frontiers, closed ends and the player arrow.").defaultValue(true).build());
         declare(group);
     }
 

@@ -39,10 +39,7 @@ public final class HunterMapView {
         }).toList();
         state = state(candidate, policy.exclusions());
         publishFrontiers(input, policy.exclusions());
-        for (long region : map.dirtyRegions()) {
-            HunterRegion changed = input.grid().regions.get(region);
-            if (changed != null) changed.revision++;
-        }
+        input.grid().saveMapChanges();
     }
 
     private EndState state(List<Long> candidate, HunterTrailExclusions exclusions) {

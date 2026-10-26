@@ -1,0 +1,81 @@
+package com.hunterbuddy.behavior.hunter;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.LongConsumer;
+import java.util.function.LongPredicate;
+
+final class HunterRouteTrace {
+    private static final int BATCH_CELLS = 32;
+    private static final String LIVE_PIECE = "live";
+    private final LongPredicate resident;
+    private final LongConsumer changed;
+    private final HunterSpatialIndex<Piece> index = new HunterSpatialIndex<>();
+    private final Map<Long, List<Piece>> owned = new HashMap<>();
+    private final List<Long> recent = new ArrayList<>();
+
+    public record Piece(String id, List<Long> line) {
+        public Piece { line = List.copyOf(line); }
+        long owner() { long cell = line.get(line.size() / 2); return HunterRegion.key(HunterCell.x(cell), HunterCell.z(cell)); }
+    }
+
+    HunterRouteTrace(LongPredicate resident, LongConsumer changed) {
+        this.resident = resident;
+        this.changed = changed;
+    }
+
+    void add(long cell) {
+        if (!recent.isEmpty() && recent.getLast() == cell) return;
+        recent.add(cell);
+        if (recent.size() >= BATCH_CELLS) commit();
+    }
+
+    void end() {
+        commit();
+        recent.clear();
+    }
+
+    List<Piece> around(int x, int z, int radius) {
+        List<Piece> found = new ArrayList<>(index.query(x - radius, z - radius, x + radius, z + radius));
+        List<Long> live = HunterPolyline.simplify(recent);
+        if (live.size() >= 2) found.add(new Piece(LIVE_PIECE, live));
+        return found;
+    }
+
+    List<Piece> snapshot(long region) { return List.copyOf(owned.getOrDefault(region, List.of())); }
+
+    void install(List<Piece> saved, long region) {
+        if (saved == null) return;
+        for (Piece piece : saved) if (piece.owner() == region) put(piece);
+    }
+
+    void evict(long region) {
+        for (Piece piece : owned.getOrDefault(region, List.of())) index.remove(piece.id());
+        owned.remove(region);
+    }
+
+    private void commit() {
+        if (recent.isEmpty()) return;
+        List<Long> line = HunterPolyline.simplify(recent);
+        long last = recent.getLast();
+        recent.clear();
+        recent.add(last);
+        if (line.size() < 2) return;
+        Piece piece = new Piece(UUID.randomUUID().toString(), line);
+        if (!resident.test(piece.owner())) return;
+        put(piece);
+        changed.accept(piece.owner());
+    }
+
+    private void put(Piece piece) {
+        int minX = piece.line().stream().mapToInt(HunterCell::x).min().orElseThrow();
+        int minZ = piece.line().stream().mapToInt(HunterCell::z).min().orElseThrow();
+        int maxX = piece.line().stream().mapToInt(HunterCell::x).max().orElseThrow();
+        int maxZ = piece.line().stream().mapToInt(HunterCell::z).max().orElseThrow();
+        index.put(piece.id(), minX, minZ, maxX, maxZ, piece);
+        owned.computeIfAbsent(piece.owner(), key -> new ArrayList<>()).add(piece);
+    }
+}

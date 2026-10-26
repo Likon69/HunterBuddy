@@ -6,6 +6,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -229,6 +230,24 @@ public final class HunterGrid {
     public void touch(int x, int z) {
         HunterRegion region = regions.get(HunterRegion.key(x, z));
         if (region != null) region.revision++;
+    }
+
+    public void saveMapChanges() {
+        for (long key : trailMap.dirtyRegions()) {
+            HunterRegion changed = regions.get(key);
+            if (changed != null) changed.revision++;
+        }
+    }
+
+    public List<HunterFrontier> frontiersAround(int x, int z, int radius) {
+        List<HunterFrontier> found = new ArrayList<>();
+        for (int rx = Math.floorDiv(x - radius, 32); rx <= Math.floorDiv(x + radius, 32); rx++) {
+            for (int rz = Math.floorDiv(z - radius, 32); rz <= Math.floorDiv(z + radius, 32); rz++) {
+                HunterRegion region = regions.get(HunterCell.key(rx, rz));
+                if (region != null) region.frontier.stream().map(frontier::get).filter(Objects::nonNull).forEach(found::add);
+            }
+        }
+        return found;
     }
 
     public Map<Long, HunterCell> cells(int x, int z, int radius) {

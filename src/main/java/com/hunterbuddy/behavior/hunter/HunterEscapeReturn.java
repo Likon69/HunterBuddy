@@ -45,7 +45,7 @@ public final class HunterEscapeReturn extends Action {
                 route.runtime.log("ESCAPE_DONE n=" + modern.escapes() + " closest=" + Math.round(arrival.closest()));
                 return Success.INSTANCE;
             }
-            route.checkFlightPath();
+            route.checkFlightPath(start.position());
             route.aim(start.position(), ctx);
             return new Running("returning to the start of a regular highway approach");
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }

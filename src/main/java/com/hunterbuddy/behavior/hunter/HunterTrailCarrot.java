@@ -59,9 +59,6 @@ final class HunterTrailCarrot {
     HunterPathResult<List<HunterGroundPoint>> toward(HunterGroundPoint from, Goal goal, double distance) {
         unchecked = false;
         blockedAhead = false;
-        double beyond = (from.x() - goal.point().x()) * Math.cos(goal.heading())
-            + (from.z() - goal.point().z()) * Math.sin(goal.heading());
-        if (beyond > MAX_POINT_ADVANCE_BLOCKS) return new HunterPathResult.None<>(HunterPathReason.ADVANCE_LIMIT);
         HunterPathResult<List<HunterGroundPoint>> arrival = arrival(from, goal.point(), this::permitted);
         if (!(arrival instanceof HunterPathResult.Ready<List<HunterGroundPoint>> ready)) return arrival;
         Reach reach = new Reach(distance, this::permitted);

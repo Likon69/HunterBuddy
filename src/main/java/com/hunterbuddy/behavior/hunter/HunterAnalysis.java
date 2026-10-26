@@ -11,6 +11,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 public final class HunterAnalysis implements AutoCloseable {
     private final HunterSettings settings;
@@ -91,8 +92,12 @@ public final class HunterAnalysis implements AutoCloseable {
             HunterTopologyResult result = analysis.get();
             if (analyzing.session() != world.session() || regions.memory() == null) return;
             HunterGrid grid = regions.memory().server(analyzing.server()).get(result.dimension());
+            Set<String> known = grid.trailMap.branches().stream().map(HunterTrailMap.Branch::id).collect(Collectors.toSet());
             exploration.merge(grid, ownPassages.exclude(result, regions.memory().server(analyzing.server())), settings.tuning(),
                 settings.integer("metadata-per-region"), System.currentTimeMillis(), log);
+            long created = grid.trailMap.branches().stream().filter(branch -> !known.contains(branch.id())).count();
+            log.accept("HunterBot WINDOW_DONE x=" + result.centerX() + " z=" + result.centerZ() + " radius=" + result.radius()
+                + " segments=" + result.segments().size() + " branchesCreated=" + created);
             int previous = grid.measuredVd;
             exploration.measureVd(grid, settings.integer("min-width-samples"));
             if (grid.measuredVd != previous) log.accept("HunterBot MEASURED_VD dim=" + result.dimension() + " vd=" + grid.measuredVd
