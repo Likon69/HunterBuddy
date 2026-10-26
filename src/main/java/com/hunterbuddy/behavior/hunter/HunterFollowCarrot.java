@@ -4,8 +4,10 @@ import com.hunterbuddy.behavior.core.Sensors;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import net.minecraft.util.math.BlockPos;
 
@@ -33,9 +35,13 @@ final class HunterFollowCarrot {
             HunterGroundPoint from = new HunterGroundPoint(sensors.x(), sensors.z());
             List<HunterGroundPoint> known = ahead.isEmpty() ? List.of(from) : along(ahead, sensors);
             double reach = from.distanceTo(known.getLast());
-            HunterGroundPoint front = reach < FRONT_BLOCKS && view.branches().isEmpty() ? front(ahead, view, grid, sensors) : null;
-            if (front != null && from.distanceTo(front) > Math.max(MIN_FRONT_BLOCKS, reach)) known = List.of(from, front);
-            if (known.size() > 1) return new HunterFollowGoal(HunterGoalSource.AHEAD, beyond(known));
+            double heading = heading(known, view);
+            Front front = reach < FRONT_BLOCKS && view.branches().isEmpty() ? front(ahead, view, grid, sensors) : null;
+            if (front != null && from.distanceTo(front.point()) > Math.max(MIN_FRONT_BLOCKS, reach)) {
+                known = List.of(from, front.point());
+                heading = front.heading();
+            }
+            if (known.size() > 1) return new HunterFollowGoal(HunterGoalSource.AHEAD, view.closed() ? known : beyond(known, heading, grid));
             if (view.closed()) {
                 List<Long> back = grid.trailMap.behind(KNOWN_LOOKAHEAD_CHUNKS);
                 if (back.size() > 1) return new HunterFollowGoal(HunterGoalSource.BACKTRACK, along(back.subList(1, back.size()), sensors));
@@ -71,7 +77,17 @@ final class HunterFollowCarrot {
         return List.copyOf(points.subList(0, chosen + 1));
     }
 
-    private HunterGroundPoint front(List<Long> ahead, HunterMapView view, HunterGrid grid, Sensors sensors) {
+    private record Front(HunterGroundPoint point, double heading) {}
+
+    private double heading(List<HunterGroundPoint> path, HunterMapView view) {
+        if (path.size() >= 3) {
+            HunterGroundPoint a = path.get(path.size() - 2), b = path.getLast();
+            return Math.atan2(b.z() - a.z(), b.x() - a.x());
+        }
+        return Double.isFinite(view.averageHeading()) ? view.averageHeading() : route.modernTrail.steadyHeading();
+    }
+
+    private Front front(List<Long> ahead, HunterMapView view, HunterGrid grid, Sensors sensors) {
         HunterGroundPoint from = new HunterGroundPoint(sensors.x(), sensors.z());
         double heading = Double.isFinite(view.averageHeading()) ? view.averageHeading() : route.modernTrail.steadyHeading();
         int x = sensors.feetX() >> 4, z = sensors.feetZ() >> 4;
@@ -79,7 +95,8 @@ final class HunterFollowCarrot {
         Deque<Long> open = new ArrayDeque<>(ahead);
         if (open.isEmpty() && view.cap() != null && usable(view.cap(), grid, exclusions)) open.add(view.cap());
         Set<Long> seen = new HashSet<>(open);
-        HunterGroundPoint best = null;
+        Map<Long, Long> parent = new HashMap<>();
+        long best = 0;
         double bestDistance = 0;
         while (!open.isEmpty()) {
             long cell = open.poll();
@@ -87,16 +104,23 @@ final class HunterFollowCarrot {
             double distance = from.distanceTo(point);
             double angle = Math.atan2(point.z() - from.z(), point.x() - from.x());
             if (distance > bestDistance && Math.abs(Math.IEEEremainder(angle - heading, 2 * Math.PI)) <= FRONT_DEVIATION) {
-                best = point;
+                best = cell;
                 bestDistance = distance;
             }
             for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
                 long next = HunterCell.key(HunterCell.x(cell) + dx, HunterCell.z(cell) + dz);
                 if (Math.abs(HunterCell.x(next) - x) > VIEW_CHUNKS || Math.abs(HunterCell.z(next) - z) > VIEW_CHUNKS || !seen.add(next)) continue;
-                if (exclusions.allowedStep(cell, next) && usable(next, grid, exclusions)) open.add(next);
+                if (exclusions.allowedStep(cell, next) && usable(next, grid, exclusions)) {
+                    parent.put(next, cell);
+                    open.add(next);
+                }
             }
         }
-        return best;
+        if (bestDistance == 0) return null;
+        Long previous = parent.get(best);
+        HunterGroundPoint point = center(best);
+        double local = previous == null ? heading : Math.atan2(point.z() - center(previous).z(), point.x() - center(previous).x());
+        return new Front(point, local);
     }
 
     private boolean usable(long cell, HunterGrid grid, HunterTrailExclusions exclusions) {
@@ -104,13 +128,18 @@ final class HunterFollowCarrot {
             && !grid.trailMap.followed(cell, grid.trailMap.width());
     }
 
-    private List<HunterGroundPoint> beyond(List<HunterGroundPoint> path) {
-        HunterGroundPoint from = path.getFirst(), last = path.getLast(), previous = path.get(path.size() - 2);
-        if (from.distanceTo(last) >= FRONT_BLOCKS) return path;
-        double heading = Math.atan2(last.z() - previous.z(), last.x() - previous.x());
-        HunterGroundPoint goal = last;
-        for (int step = 0; step < MAX_EXTENSION_STEPS && from.distanceTo(goal) < FRONT_BLOCKS; step++)
-            goal = new HunterGroundPoint(goal.x() + Math.cos(heading) * CELL_BLOCKS, goal.z() + Math.sin(heading) * CELL_BLOCKS);
+    private List<HunterGroundPoint> beyond(List<HunterGroundPoint> path, double heading, HunterGrid grid) {
+        HunterGroundPoint from = path.getFirst(), goal = path.getLast();
+        if (from.distanceTo(goal) >= FRONT_BLOCKS) return path;
+        HunterTrailExclusions exclusions = route.trailExclusions();
+        for (int step = 0; step < MAX_EXTENSION_STEPS && from.distanceTo(goal) < FRONT_BLOCKS; step++) {
+            HunterGroundPoint next = new HunterGroundPoint(goal.x() + Math.cos(heading) * CELL_BLOCKS, goal.z() + Math.sin(heading) * CELL_BLOCKS);
+            long cell = HunterCell.key((int) Math.floor(next.x() / CELL_BLOCKS), (int) Math.floor(next.z() / CELL_BLOCKS));
+            HunterCellKnowledge knowledge = route.navigation.knowledge(grid, route.dimension(), cell);
+            if (exclusions.forbidden(cell) || !knowledge.trail() && !knowledge.open()) break;
+            goal = next;
+        }
+        if (goal.equals(path.getLast())) return path;
         List<HunterGroundPoint> extended = new ArrayList<>(path);
         extended.add(goal);
         return List.copyOf(extended);
