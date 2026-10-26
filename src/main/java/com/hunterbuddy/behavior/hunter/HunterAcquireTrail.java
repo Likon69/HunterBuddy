@@ -69,7 +69,7 @@ public final class HunterAcquireTrail extends Action {
                 route.selectBand(modern, route.arrival ? 0 : heading);
                 route.observeVisibleTrail(ctx);
                 if (route.modernTrail != null) route.heading = route.modernTrail.steadyHeading();
-                HunterVisibleTrail view = route.modernTrail == null ? null : route.modernTrail.view();
+                HunterMapView view = route.modernTrail == null ? null : route.modernTrail.view();
                 Long target = view == null ? null : view.target();
                 route.aim(target == null ? modern : target, ctx);
                 noteTrailAfterCrossing();

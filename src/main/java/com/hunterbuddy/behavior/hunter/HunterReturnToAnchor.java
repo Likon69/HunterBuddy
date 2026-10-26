@@ -10,12 +10,12 @@ import com.hunterbuddy.behavior.core.TickContext;
 
 public final class HunterReturnToAnchor extends Action {
     private final HunterRoute route;
-    private final HunterAirArrival arrival;
+    private final HunterMovement arrival;
 
     public HunterReturnToAnchor(HunterRoute route) {
         super("return-to-anchor");
         this.route = route;
-        arrival = new HunterAirArrival(route);
+        arrival = route.movement;
         limit(route.settings.integer("transition-seconds") * 20);
     }
 
@@ -43,4 +43,9 @@ public final class HunterReturnToAnchor extends Action {
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
     }
+    @Override
+    protected void onActionStop(TickContext ctx, com.hunterbuddy.behavior.core.ExitReason reason) {
+        if (reason == com.hunterbuddy.behavior.core.ExitReason.FAILED || reason == com.hunterbuddy.behavior.core.ExitReason.FAULT) route.movement.missed();
+    }
+
 }

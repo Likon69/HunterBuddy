@@ -15,8 +15,6 @@ import java.util.function.ToIntFunction;
 
 final class HunterBranchChoice {
     private static final long TRAIL_COUNT_TICKS = 40;
-    private static final double UNSEEN_ALIAS_CHUNKS = 1.5;
-    private static final double UNSEEN_ALIAS_ANGLE = Math.toRadians(25);
     private static final int TRAIL_COUNT_ENTRIES = 256;
     private static final long MILLIS_PER_SECOND = 1000L;
     private final HunterRoute route;
@@ -24,11 +22,6 @@ final class HunterBranchChoice {
     private final Set<String> unknownFrontiers = new HashSet<>();
     private final Set<String> visitedFrontiers = new HashSet<>();
     private final Map<Long, long[]> trailCellCounts = new HashMap<>();
-    private final Map<String, SegmentFollow> segmentFollows = new HashMap<>();
-    private HunterGrid followsGrid;
-    private HunterDimension followsDimension;
-    private double followsTolerance;
-    private double followsRatio;
     private CompletableFuture<HunterFrontier> saved;
     private long savedReadAt = Long.MIN_VALUE;
     private HunterFrontier next;
@@ -198,9 +191,7 @@ final class HunterBranchChoice {
 
     boolean sameUnseenEnd(HunterFrontier branch, HunterFrontier root) {
         if (route.ledger.ended(route.dimension(), root.id())) return false;
-        return Math.hypot(HunterCell.x(branch.target()) - HunterCell.x(root.target()),
-            HunterCell.z(branch.target()) - HunterCell.z(root.target())) <= UNSEEN_ALIAS_CHUNKS
-            && Math.abs(Math.IEEEremainder(branch.heading() - root.heading(), 2 * Math.PI)) <= UNSEEN_ALIAS_ANGLE;
+        return branch.id().equals(root.id()) || !branch.segment().isEmpty() && branch.segment().equals(root.segment());
     }
 
     void parkUnseenAlias(String id, HunterFrontier root) {
@@ -213,15 +204,18 @@ final class HunterBranchChoice {
         if (grid == null) return null;
         Long2ByteOpenHashMap cells = new Long2ByteOpenHashMap();
         List<FrontierCandidate> candidates = candidates(closeBranchesSettledByRule(grid, eligible));
-        FrontierChoice choice = new FrontierChoice();
+        RatedFrontier best = null;
+        Comparator<RatedFrontier> ranking = Comparator.comparingInt(RatedFrontier::attempts)
+            .thenComparing(Comparator.comparingDouble(RatedFrontier::score).reversed()).thenComparingLong(RatedFrontier::order);
         for (FrontierCandidate candidate : candidates) {
-            int attemptsMade = attemptsOf.applyAsInt(candidate.branch());
-            if (choice.pruned(candidate.bound(), attemptsMade)) break;
-            double length = route.travelDistance(grid, route.player.x() / 16, route.player.z() / 16, candidate.branch().target(), cells);
-            if (!knownFrontierPath(grid, candidate.branch(), length)) continue;
-            choice.offer(candidate, attemptsMade, candidate.branch().priority() / (1 + length));
+            HunterFrontier branch = candidate.branch();
+            double length = route.travelDistance(grid, route.player.x() / 16, route.player.z() / 16, branch.target(), cells);
+            if (!knownFrontierPath(grid, branch, length)) continue;
+            long order = grid.trailMap.order(branch.segment().isEmpty() ? branch.id() : branch.segment());
+            RatedFrontier rated = new RatedFrontier(branch, attemptsOf.applyAsInt(branch), branch.priority() / (1 + length), order);
+            if (best == null || ranking.compare(rated, best) < 0) best = rated;
         }
-        return choice.branch;
+        return best == null ? null : best.branch();
     }
 
     private List<RankedBranch> closeBranchesSettledByRule(HunterGrid grid, Predicate<HunterFrontier> eligible) {
@@ -253,14 +247,9 @@ final class HunterBranchChoice {
     private Settlement settlingRule(HunterGrid grid, HunterFrontier branch) {
         if (route.ledger.unseen(branch.id())) return null;
         if (visitedBand(grid, branch)) return new Settlement(HunterBranchLedger.JUNCTION, "frontier band already visited");
-        if (!(route.highways.distance(route.dimension(), branch.target()) > route.settings.integer("modern-highway-corridor"))) {
-            route.runtime.log("FRONTIER_IN_CORRIDOR id=" + branch.id());
-            return new Settlement(HunterBranchLedger.HIGHWAY, "frontier inside the highway corridor");
-        }
+        if (route.frontierTowardHighway(branch)) return new Settlement(HunterBranchLedger.HIGHWAY, "frontier points toward the highway or crosses a user portal");
         HunterSegment candidate = grid.segments.get(branch.segment());
-        if (candidate == null) return null;
-        if (grid.traversed.contains(candidate.id())) return new Settlement(HunterBranchLedger.JUNCTION, "frontier segment already traversed");
-        return follows(grid, candidate) ? new Settlement(HunterBranchLedger.HIGHWAY, "frontier segment follows the highway") : null;
+        return candidate != null && grid.traversed.contains(candidate.id()) ? new Settlement(HunterBranchLedger.JUNCTION, "frontier segment already traversed") : null;
     }
 
     private boolean visitedBand(HunterGrid grid, HunterFrontier branch) {
@@ -285,24 +274,6 @@ final class HunterBranchChoice {
         int count = countTrail(center);
         trailCellCounts.put(center, new long[]{route.clockTick(), count});
         return count;
-    }
-
-    private boolean follows(HunterGrid grid, HunterSegment candidate) {
-        HunterTuning tuning = route.tuning();
-        if (followsGrid != grid || followsDimension != route.dimension()
-            || followsTolerance != tuning.highwayTolerance() || followsRatio != tuning.highwayFollowRatio()) {
-            segmentFollows.clear();
-            followsGrid = grid;
-            followsDimension = route.dimension();
-            followsTolerance = tuning.highwayTolerance();
-            followsRatio = tuning.highwayFollowRatio();
-        }
-        SegmentFollow known = segmentFollows.get(candidate.id());
-        if (known == null || known.segment() != candidate) {
-            known = new SegmentFollow(candidate, route.highways.follows(route.dimension(), candidate, tuning));
-            segmentFollows.put(candidate.id(), known);
-        }
-        return known.follows();
     }
 
     private boolean knownFrontierPath(HunterGrid grid, HunterFrontier branch) {
@@ -403,33 +374,12 @@ final class HunterBranchChoice {
 
     private long frontierReadMillis() { return route.settings.integer("frontier-read-seconds") * MILLIS_PER_SECOND; }
 
-    private static final class FrontierChoice {
-        private HunterFrontier branch;
-        private double score = Double.NEGATIVE_INFINITY;
-        private int rank = Integer.MAX_VALUE;
-        private int attemptsMade = Integer.MAX_VALUE;
-
-        boolean pruned(double bound, int candidateAttempts) {
-            return branch != null && bound < score && candidateAttempts >= attemptsMade;
-        }
-
-        void offer(FrontierCandidate candidate, int candidateAttempts, double candidateScore) {
-            int order = Integer.compare(attemptsMade, candidateAttempts);
-            if (order == 0) order = Double.compare(candidateScore, score);
-            boolean better = branch == null || order > 0 || order == 0 && candidate.rank() < rank;
-            if (!better) return;
-            branch = candidate.branch();
-            score = candidateScore;
-            rank = candidate.rank();
-            attemptsMade = candidateAttempts;
-        }
-    }
-
     private record Settlement(String kind, String reason) {}
 
-    private record SegmentFollow(HunterSegment segment, boolean follows) {}
 
     private record RankedBranch(HunterFrontier branch, int rank) {}
+
+    private record RatedFrontier(HunterFrontier branch, int attempts, double score, long order) {}
 
     private record FrontierCandidate(HunterFrontier branch, double bound, int rank) {}
 }

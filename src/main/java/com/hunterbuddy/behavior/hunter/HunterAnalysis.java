@@ -62,6 +62,16 @@ public final class HunterAnalysis implements AutoCloseable {
         if (queued.size() < 64 && queued.add(window)) windows.addLast(window);
     }
 
+    public void prioritize(long tip) {
+        int x = Math.floorDiv(HunterCell.x(tip), 32) * 32 + 16;
+        int z = Math.floorDiv(HunterCell.z(tip), 32) * 32 + 16;
+        Window window = new Window(world.server(), world.dimension(), world.session(), x, z);
+        if (window.equals(analyzing)) return;
+        windows.remove(window);
+        if (queued.add(window) && queued.size() > 64) queued.remove(windows.removeLast());
+        windows.addFirst(window);
+    }
+
     private void submitAnalysis() {
         analyzing = windows.removeFirst();
         queued.remove(analyzing);

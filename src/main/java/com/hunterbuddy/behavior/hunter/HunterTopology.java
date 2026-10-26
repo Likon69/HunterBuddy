@@ -30,9 +30,7 @@ public final class HunterTopology {
         Map<ChunkEra, Set<Long>> filled = new EnumMap<>(ChunkEra.class);
         long known = cells.values().stream().filter(cell -> cell.era() != ChunkEra.UNSEEN).count();
         long old = cells.values().stream().filter(cell -> cell.era() == ChunkEra.OLD_112).count();
-        if (known > 0 && (double) old / known > tuning.denseOldRatio()) {
-            return new HunterTopologyResult(dimension, x, z, tuning.radius(), List.of(), List.copyOf(nodes), Map.of());
-        }
+        boolean dense = known > 0 && (double) old / known > tuning.denseOldRatio();
         for (ChunkEra era : List.of(ChunkEra.OLD_112, ChunkEra.MODERN_STORED)) {
             Set<Long> mask = new HashSet<>();
             cells.forEach((key, cell) -> { if (cell.era() == era) mask.add(key); });
@@ -74,6 +72,7 @@ public final class HunterTopology {
                 }
             }
             for (Map.Entry<Long, List<HunterSegment>> entry : incident.entrySet()) {
+                if (dense) continue;
                 long center = entry.getKey();
                 List<HunterSegment> connected = entry.getValue().stream().distinct().toList();
                 List<Double> headings = distinctHeadings(center, connected, tuning.crossingAngle());
@@ -103,8 +102,10 @@ public final class HunterTopology {
                 }
             }
         }
-        new HunterHubDetector().detect(nodes, segments, tuning, now);
-        nodes.addAll(new HunterStopDetector().detect(dimension, segments, cells, filled, vd == 0 ? 4 : vd, tuning, now));
+        if (!dense) {
+            new HunterHubDetector().detect(nodes, segments, tuning, now);
+            nodes.addAll(new HunterStopDetector().detect(dimension, segments, cells, filled, vd == 0 ? 4 : vd, tuning, now));
+        }
         return new HunterTopologyResult(dimension, x, z, tuning.radius(), List.copyOf(segments), List.copyOf(nodes), Map.copyOf(widths));
     }
 

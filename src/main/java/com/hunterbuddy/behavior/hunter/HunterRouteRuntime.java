@@ -9,6 +9,7 @@ public interface HunterRouteRuntime {
     HunterFoundWatch found();
     HunterDisplay display();
     default long nearbyPlayerMillisLeft(long now) { return 0; }
+    default void prioritizeTrailEnd(long tip) {}
     void tick(long tick);
     String status();
 }

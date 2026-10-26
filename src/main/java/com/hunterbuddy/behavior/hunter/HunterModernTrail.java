@@ -13,40 +13,43 @@ import net.minecraft.util.math.BlockPos;
 public final class HunterModernTrail {
     private static final int HEADING_DELAY_TICKS = 40;
     private static final int MAX_ESCAPES = 3;
-    private static final int UNSEEN_WAIT_TICKS = 60;
+    private static final int OBSERVATION_TICKS = 20;
+    private static final int TIP_WAIT_TICKS = 60;
     private static final int MAX_UNSEEN_ADVANCE_CHUNKS = 4;
     private static final int BLOCKS_PER_CHUNK = 16;
     private static final int CHUNK_CENTER = BLOCKS_PER_CHUNK / 2;
     private static final int MAX_UNSEEN_ADVANCE_BLOCKS = MAX_UNSEEN_ADVANCE_CHUNKS * BLOCKS_PER_CHUNK;
-    private HunterViewEnd lastFollowedEnd;
     private HunterViewEnd unseenEnd;
     private BlockPos unseenTarget;
     private HunterGroundPoint advanceFrom;
     private long advanceStartedAt = -1;
-    private long unseenSince = -1;
     private final HunterSettings settings;
     private final TrailHeading trailHeading = new TrailHeading();
     private final Deque<Double> headingHistory = new ArrayDeque<>();
     private boolean arrival;
     private boolean returning;
     private boolean escaping;
-    private HunterVisibleTrail view;
+    private HunterMapView view;
     private HunterViewInput viewInput;
-    private HunterViewHistory history = HunterViewHistory.NONE;
+    private HunterRoute route;
     private HunterModernTrail.ApproachStart approachStart;
     private BlockPos spent;
     private BlockPos turn;
     private Long observedCell;
     private long observedTick = -20;
-    private double previousChoice = Double.NaN;
     private double followed;
     private double approach;
     private double followX = Double.NaN;
     private double followZ = Double.NaN;
     private long followTick = -1;
     private int escapes;
-    private int reach;
-    private WorldReader world;
+    private long waitingSince = -1;
+    private HunterViewEnd waitingEnd;
+    private long gainTick = -1;
+    private long followedGainTick = -1;
+    private double gained;
+    private final HunterPredictionAdvance predictionAdvance = new HunterPredictionAdvance();
+    private boolean predictionLimit;
 
     public HunterModernTrail(HunterSettings settings, double direction) {
         this(settings, direction, false);
@@ -58,77 +61,38 @@ public final class HunterModernTrail {
         trailHeading.reset(Math.toDegrees(direction) - 90);
     }
 
-    public void noteHistory(HunterViewHistory next) { history = next; }
-    void world(WorldReader reader) { world = reader; }
+    void route(HunterRoute route) { this.route = route; }
 
     public boolean observe(TickContext ctx, HunterGrid grid, HunterDimension dimension, HunterNavigation navigation,
                            int radius, HunterTuning tuning) {
-        if (returning) return false;
-        forgetSpentIfFar(ctx, radius);
+        if (returning || grid == null) return false;
+        noteMapProgress(ctx, grid);
+        predictionLimit = predictionAdvance.exhausted(ctx.sensors());
         long cell = HunterCell.key(ctx.sensors().feetX() >> 4, ctx.sensors().feetZ() >> 4);
-        if (view != null && observedCell != null && observedCell == cell && ctx.tick() - observedTick < 20) return false;
-        reach = corridorReach(grid, dimension, navigation, cell);
-        HunterViewInput input = new HunterViewInput(ctx.sensors().x(), ctx.sensors().z(), steadyHeading(), radius, arrival,
-            escaping || spent != null, false, Double.isNaN(previousChoice) ? null : previousChoice);
-        HunterVisibleTrail forward = view(grid, dimension, navigation, tuning, input);
-        followLoadedProbe(forward, navigation, grid, ctx.sensors());
-        if (forward.waitingUnseenAhead()) {
-            if (unseenSince < 0) unseenSince = ctx.tick();
-            if (ctx.tick() - unseenSince >= UNSEEN_WAIT_TICKS) forward.followVisibleContinuation(settings.integer("modern-follow-chunks"));
-        } else unseenSince = -1;
-        view = forward;
-        viewInput = input;
-        if (forward.lost() && !arrival && !forward.waitingUnseenAhead()) {
-            HunterViewInput aroundInput = new HunterViewInput(input.x(), input.z(), input.heading(), radius, false, input.strict(), true,
-                input.previousChoice());
-            HunterVisibleTrail around = view(grid, dimension, navigation, tuning, aroundInput);
-            if (!around.lost()) {
-                view = around;
-                viewInput = aroundInput;
-            }
+        if (view != null && observedCell != null && observedCell == cell && ctx.tick() - observedTick < OBSERVATION_TICKS) return false;
+        forgetSpentIfFar(ctx, radius);
+        grid.trailMap.logger(route == null ? line -> {} : route.runtime::log);
+        viewInput = new HunterViewInput(ctx.sensors().x(), ctx.sensors().z(), steadyHeading(), radius);
+        view = view(grid, dimension, navigation, viewInput);
+        if (Double.isFinite(view.averageHeading())) {
+            if (arrival) trailHeading.reset(Math.toDegrees(view.averageHeading()) - 90);
+            else setWanted(view.averageHeading());
         }
-        if (view.chosen() != null) {
-            previousChoice = view.chosen().heading();
-            resetUnseen();
-            lastFollowedEnd = view.followedEnd();
-        }
-        if (arrival && view.chosen() != null) {
-            trailHeading.reset(Math.toDegrees(view.chosen().heading()) - 90);
-            arrival = false;
-        }
-        if (!view.lost()) {
-            escaping = false;
-            if (view.around()) {
-                double wanted = Double.isFinite(view.averageHeading()) ? view.averageHeading() : view.chosen().heading();
-                setWanted(wanted);
-            } else if (Double.isFinite(view.averageHeading())) {
-                double wanted = wantedHeading();
-                double difference = Math.IEEEremainder(view.averageHeading() - wanted, 2 * Math.PI);
-                setWanted(wanted + settings.decimal("modern-heading-smoothing") * difference);
-            }
-        }
-        observedCell = cell;
+        if (!view.lost()) { arrival = false; escaping = false; }
+        observedCell = HunterCell.key(ctx.sensors().feetX() >> 4, ctx.sensors().feetZ() >> 4);
         observedTick = ctx.tick();
+        if (route != null && view.cap() != null) route.runtime.prioritizeTrailEnd(view.cap());
+        predictionAdvance.observe(view.end(), ctx.sensors());
+        predictionLimit = predictionAdvance.exhausted(ctx.sensors());
+        updateWaiting(ctx.tick());
         return true;
     }
 
-    private HunterVisibleTrail view(HunterGrid grid, HunterDimension dimension, HunterNavigation navigation, HunterTuning tuning,
-                                    HunterViewInput input) {
-        return new HunterVisibleTrail(grid, dimension, navigation, input.x(), input.z(), input.heading(), input.radius(), tuning,
-            settings.integer("modern-follow-chunks"), settings.integer("modern-memory-chunks"), input.arrival(),
-            new HunterViewRules(input.strict(), input.around(), input.previousChoice() == null ? Double.NaN : input.previousChoice(),
-                settings.integer("modern-highway-corridor"), Math.max(settings.integer("modern-visited-chunks"), reach),
-                history.withEnd(lastFollowedEnd == null ? history.lastEnd() : lastFollowedEnd),
-                settings.decimal("highway-relevance-blocks")));
-    }
-
-    private int corridorReach(HunterGrid grid, HunterDimension dimension, HunterNavigation navigation, long cell) {
-        ChunkEra era = navigation.era(grid, dimension, HunterCell.x(cell), HunterCell.z(cell));
-        int maxReach = settings.integer("modern-corridor-reach");
-        if (!era.trail()) return 0;
-        double width = HunterLineFit.span(cell, steadyHeading(), new HunterLineFit.SpanQuery(
-            key -> navigation.era(grid, dimension, HunterCell.x(key), HunterCell.z(key)), era, key -> false, settings.integer("stop-max-length"), maxReach * 2));
-        return width == 0 ? 0 : Math.min(maxReach, (int) Math.ceil(width / 2) + 1);
+    private HunterMapView view(HunterGrid grid, HunterDimension dimension, HunterNavigation navigation, HunterViewInput input) {
+        return new HunterMapView(new HunterMapView.Input(grid, dimension, navigation, new HunterGroundPoint(input.x() / 16, input.z() / 16)),
+            new HunterMapView.Policy(steadyHeading(), settings.integer("modern-follow-chunks"),
+                new HunterTrailExclusions(dimension, settings.integer("modern-highway-corridor"), settings.decimal("highway-relevance-blocks"),
+                    cell -> route != null && route.userPortalCell(cell))));
     }
 
     public void noteFollow(TickContext ctx, HunterHighways highways, HunterDimension dimension) {
@@ -150,7 +114,10 @@ public final class HunterModernTrail {
             approach = Math.max(0, approach - step);
             if (approach == 0) approachStart = null;
         }
-        followed += step;
+        if (followedGainTick != ctx.tick()) {
+            followed += gain(ctx.tick());
+            followedGainTick = ctx.tick();
+        }
         followX = x;
         followZ = z;
         followTick = ctx.tick();
@@ -158,60 +125,57 @@ public final class HunterModernTrail {
         while (headingHistory.size() > HEADING_DELAY_TICKS) headingHistory.removeFirst();
     }
 
-    boolean unseenProbesUnloaded(WorldReader world) {
-        return view != null && view.unseenProbes().stream().anyMatch(cell ->
-            !world.loaded(new BlockPos(HunterCell.x(cell) * BLOCKS_PER_CHUNK + CHUNK_CENTER, world.feet().getY(),
-                HunterCell.z(cell) * BLOCKS_PER_CHUNK + CHUNK_CENTER)));
+    boolean unseenProbesUnloaded(WorldReader world) { return view != null && view.unseenAhead(); }
+    boolean unseenProbesPending(WorldReader world) { return view != null && view.unseenAhead(); }
+    boolean probesConfirmed(HunterRoute route) { return view != null && view.closed(); }
+
+    private void noteMapProgress(TickContext ctx, HunterGrid grid) {
+        if (gainTick == ctx.tick()) return;
+        gainTick = ctx.tick();
+        gained = grid.trailMap.project(new HunterGroundPoint(ctx.sensors().x() / BLOCKS_PER_CHUNK, ctx.sensors().z() / BLOCKS_PER_CHUNK));
+        HunterTrailMap.Branch branch = grid.trailMap.branch(grid.trailMap.engaged());
+        if (branch != null && gained > 0) {
+            HunterRegion region = grid.regions.get(branch.owner());
+            if (region != null) region.revision++;
+        }
     }
 
-    boolean unseenProbesPending(WorldReader world) {
-        return unseenProbesUnloaded(world) || view != null && view.unseenAhead();
-    }
+    double gain(long tick) { return tick == gainTick ? gained : 0; }
 
-    boolean probesConfirmed(HunterRoute route) {
-        return view != null && view.chosen() == null && !view.endAtBorder() && !view.hasVisibleContinuation() && !view.unseenProbes().isEmpty()
-            && !unseenProbesPending(route.world) && view.unseenProbes().stream().noneMatch(cell ->
-                route.navigation.era(route.runtime.regions().grid(), route.dimension(), HunterCell.x(cell), HunterCell.z(cell)).trail());
-    }
-
-    private void followLoadedProbe(HunterVisibleTrail forward, HunterNavigation navigation, HunterGrid grid, Sensors sensors) {
-        if (!forward.lost() || forward.hasVisibleContinuation()) return;
-        for (long cell : forward.unseenProbes()) {
-            BlockPos point = new BlockPos(HunterCell.x(cell) * BLOCKS_PER_CHUNK + CHUNK_CENTER, sensors.feetY(),
-                HunterCell.z(cell) * BLOCKS_PER_CHUNK + CHUNK_CENTER);
-            if (world != null && world.loaded(point)
-                && navigation.era(grid, HunterDimension.from(sensors.dimensionKey()), HunterCell.x(cell), HunterCell.z(cell)).trail()) {
-                forward.followLoadedProbe(cell);
-                resetUnseen();
-                return;
-            }
+    private void updateWaiting(long tick) {
+        if (view.state() != HunterMapView.EndState.WAIT) { waitingSince = -1; waitingEnd = null; return; }
+        HunterViewEnd end = view.end();
+        if (waitingSince < 0 || !java.util.Objects.equals(waitingEnd, end)) {
+            waitingSince = tick;
+            waitingEnd = end;
         }
     }
 
     boolean unseenAdvanceDue(HunterRoute route) {
-        return !returning && view != null && !view.hasVisibleContinuation() && !unseenCorridor(route)
-            && (unseenAdvanceComplete(route.player.x(), route.player.z()) || unseenAdvanceExpired(route.clockTick())
-                || unseenProbesPending(route.world) && (unseenTarget != null || view.lost() || view.endCause() == HunterEndCause.OFF_TRAIL));
+        if (returning || view == null || view.state() != HunterMapView.EndState.WAIT || unseenCorridor(route)) return false;
+        return unseenTarget != null || predictionLimit || waitingSince >= 0 && route.clockTick() - waitingSince >= TIP_WAIT_TICKS;
     }
 
     boolean unseenCorridor(HunterRoute route) {
         if (view != null && view.endCause() == HunterEndCause.CORRIDOR) return true;
         if (unseenTarget == null && !unseenProbesPending(route.world)) return false;
         HunterViewEnd origin = advanceOrigin(route.lastKnown);
-        HunterGroundPoint from = advanceFrom == null ? endPoint(origin) : advanceFrom;
-        BlockPos target = unseenTarget == null ? advancePoint(from, origin.direction(), MAX_UNSEEN_ADVANCE_BLOCKS, route.player.feet().getY()) : unseenTarget;
-        return route.highways.distance(route.dimension(), target.getX(), target.getZ()) <= settings.integer("modern-highway-corridor");
+        long end = route.navigation.ahead(origin.cap(), origin.direction(), MAX_UNSEEN_ADVANCE_CHUNKS);
+        List<Long> prediction = HunterTopology.interpolate(origin.cap(), end);
+        HunterTrailExclusions exclusions = route.trailExclusions();
+        return exclusions.permitted(prediction).size() != prediction.size();
     }
 
-    private HunterViewEnd advanceOrigin(long fallback) {
-        if (lastFollowedEnd != null) return lastFollowedEnd;
-        if (history.lastEnd() != null) return history.lastEnd();
-        return view != null && view.end() != null ? view.end() : new HunterViewEnd(fallback,
-            Double.isFinite(previousChoice) ? previousChoice : steadyHeading());
+    private HunterViewEnd advanceOrigin(Long fallback) {
+        if (view != null && view.end() != null) return view.end();
+        long cell = fallback != null ? fallback : viewInput != null
+            ? HunterCell.key((int) Math.floor(viewInput.x() / BLOCKS_PER_CHUNK), (int) Math.floor(viewInput.z() / BLOCKS_PER_CHUNK))
+            : HunterCell.key(route.x(), route.z());
+        return new HunterViewEnd(cell, steadyHeading());
     }
 
-    HunterViewEnd unseenOrigin(long fallback) { return unseenEnd == null ? advanceOrigin(fallback) : unseenEnd; }
-    void resumeUnseenEnd(HunterViewEnd end) { lastFollowedEnd = end; }
+    HunterViewEnd unseenOrigin(Long fallback) { return unseenEnd == null ? advanceOrigin(fallback) : unseenEnd; }
+    void resumeUnseenEnd(HunterViewEnd end) { unseenEnd = end; }
 
     private static HunterGroundPoint endPoint(HunterViewEnd end) {
         return new HunterGroundPoint(HunterCell.x(end.cap()) * (double) BLOCKS_PER_CHUNK + CHUNK_CENTER,
@@ -219,25 +183,19 @@ public final class HunterModernTrail {
     }
 
     void noteVisibleFollow() {
-        if (view == null || view.lost()) return;
-        if (view.chosen() != null) {
-            resetUnseen();
-            lastFollowedEnd = view.followedEnd();
-        } else if (lastFollowedEnd == null) lastFollowedEnd = view.end();
+        if (view != null && view.hasVisibleContinuation()) resetUnseen();
     }
 
     private void resetUnseen() {
-        lastFollowedEnd = null;
         unseenEnd = null;
         unseenTarget = null;
         advanceFrom = null;
         advanceStartedAt = -1;
     }
 
-    BlockPos advanceUnseen(Sensors sensors, long fallback, long tick, Consumer<String> log) {
+    BlockPos advanceUnseen(Sensors sensors, Long fallback, long tick, Consumer<String> log) {
         if (unseenTarget != null) return unseenTarget;
         if (unseenEnd == null) unseenEnd = advanceOrigin(fallback);
-        previousChoice = Double.NaN;
         advanceFrom = endPoint(unseenEnd);
         advanceStartedAt = tick;
         trailHeading.reset(Math.toDegrees(unseenEnd.direction()) - 90);
@@ -250,20 +208,14 @@ public final class HunterModernTrail {
         return unseenTarget;
     }
 
+    boolean advancingUnseen() { return unseenTarget != null; }
+
+    boolean unseenAdvanceLimit(Sensors sensors) { return predictionAdvance.exhausted(sensors); }
+
     double unseenHeading() { return unseenEnd.direction(); }
 
     boolean unseenAdvanceExpired(long tick) {
         return advanceStartedAt >= 0 && tick - advanceStartedAt >= HunterAdvanceUnseenTrail.ADVANCE_TICKS - 1;
-    }
-
-    boolean unseenAdvanceComplete(double x, double z) {
-        HunterViewEnd end = unseenEnd == null ? lastFollowedEnd : unseenEnd;
-        if (end == null) return false;
-        HunterGroundPoint origin = endPoint(end);
-        double dx = x - origin.x();
-        double dz = z - origin.z();
-        double along = dx * Math.cos(end.direction()) + dz * Math.sin(end.direction());
-        return along >= MAX_UNSEEN_ADVANCE_BLOCKS || along >= 0 && Math.hypot(dx, dz) >= MAX_UNSEEN_ADVANCE_BLOCKS;
     }
 
     private double beyondEnd(double x, double z) {
@@ -273,9 +225,7 @@ public final class HunterModernTrail {
 
     boolean unseenAllowed(HunterRoute route, int x, int z) {
         if (unseenTarget == null || unseenCorridor(route)) return false;
-        double reach = Math.max(route.trailFlightDistance(), settings.decimal("native-min-carrot"));
-        HunterGroundPoint current = new HunterGroundPoint(route.player.x(), route.player.z());
-        return unseenLineContains(advanceFrom, x, z, MAX_UNSEEN_ADVANCE_BLOCKS) || unseenLineContains(current, x, z, reach);
+        return unseenLineContains(advanceFrom, x, z, MAX_UNSEEN_ADVANCE_BLOCKS);
     }
 
     private boolean unseenLineContains(HunterGroundPoint from, int x, int z, double reach) {
@@ -292,7 +242,7 @@ public final class HunterModernTrail {
         return BlockPos.ofFloored(from.x() + Math.cos(direction) * blocks, y, from.z() + Math.sin(direction) * blocks);
     }
 
-    public HunterVisibleTrail view() { return view; }
+    public HunterMapView view() { return view; }
     public double steadyHeading() { return Math.toRadians(trailHeading.steady() + 90); }
     public double followed() { return followed; }
     public double approach() { return approach; }
@@ -304,7 +254,6 @@ public final class HunterModernTrail {
     public boolean arrival() { return arrival; }
     public BlockPos spent() { return spent; }
     public BlockPos turnPoint() { return turn; }
-    public double previousChoice() { return previousChoice; }
     public boolean onlyTowardHighway() {
         return view != null && (view.onlyTowardHighway()
             || !arrival && view.lost() && view.highwayDistance() <= settings.integer("modern-highway-corridor"));
@@ -328,7 +277,7 @@ public final class HunterModernTrail {
             approachStart == null ? null : approachStart.heading(), spent == null ? null : HunterCheckPoint.at(spent),
             Double.isNaN(followX) ? null : followX,
             Double.isNaN(followZ) ? null : followZ, followTick, now, viewInput, observedCell, observedTick,
-            turn == null ? null : HunterCheckPoint.at(turn));
+            turn == null ? null : HunterCheckPoint.at(turn), view == null ? null : view.branchId());
     }
 
     public static HunterModernTrail restore(HunterSettings settings, HunterFollowerState state, double followed, long shift) {
@@ -352,9 +301,9 @@ public final class HunterModernTrail {
     void resumeView(HunterFollowerState state, long shift, HunterGrid grid, HunterDimension dimension, HunterNavigation navigation,
                     HunterTuning tuning) {
         if (grid == null || state.view() == null || state.observedCell() == null) return;
-        HunterViewInput resumed = state.view().withoutChoice();
-        view = view(grid, dimension, navigation, tuning, resumed);
-        if (view.end() != null) lastFollowedEnd = view.end();
+        grid.trailMap.resume(state.branchId(), state.observedCell());
+        HunterViewInput resumed = state.view();
+        view = view(grid, dimension, navigation, resumed);
         viewInput = resumed;
         observedCell = state.observedCell();
         observedTick = state.observedTick() + shift;
@@ -373,7 +322,6 @@ public final class HunterModernTrail {
         approachStart = null;
         returning = false;
         escaping = true;
-        previousChoice = Double.NaN;
         spent = position;
         turn = position;
         view = null;

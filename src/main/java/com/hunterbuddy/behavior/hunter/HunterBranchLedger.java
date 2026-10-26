@@ -20,7 +20,6 @@ final class HunterBranchLedger {
     static final String LOST = "LOST";
     static final String CONTINUED = "CONTINUED";
     static final int UNSEEN_END_RETRY_TICKS = 1200;
-    static final int MAX_UNSEEN_ENDS = 3;
     private final Map<String, Integer> unseenEnds = new HashMap<>();
     private final Map<String, HunterFrontier> unseenFrontiers = new HashMap<>();
     private final Map<String, Parked> parked = new HashMap<>();

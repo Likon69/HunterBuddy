@@ -137,7 +137,7 @@ public final class HunterMemoryStore {
                 write(file, new HunterRegionSnapshot(snapshot.x(), snapshot.z(), snapshot.frontier().stream()
                     .filter(branch -> !branch.segment().equals(segment.id())).toList(), snapshot.nodes(), snapshot.segments(), traversed,
                     snapshot.portals(), snapshot.states(), snapshot.firstSeen(), snapshot.lastSeen(), snapshot.arrivalMs(), snapshot.widths(),
-                    snapshot.signals(), snapshot.signalKinds(), snapshot.checks()));
+                    snapshot.signals(), snapshot.signalKinds(), snapshot.checks(), snapshot.trailMap()));
             }
         }, WORKER);
     }

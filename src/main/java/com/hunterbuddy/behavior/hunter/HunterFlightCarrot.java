@@ -1,7 +1,5 @@
 package com.hunterbuddy.behavior.hunter;
 
-import com.hunterbuddy.behavior.core.FailureCode;
-import com.hunterbuddy.behavior.core.OperationFailure;
 import com.hunterbuddy.behavior.core.Sensors;
 import com.hunterbuddy.behavior.mc.FlightPlan;
 import java.util.List;
@@ -11,9 +9,16 @@ final class HunterFlightCarrot {
     private static final int LOWEST_GOAL_Y = 16;
     private static final int HIGHEST_GOAL_Y = 120;
     private static final long TRAIL_LOG_TICKS = 20;
+    private static final int EXCEPTION_LIMIT_TICKS = 20;
     private final HunterRoute route;
     private final HunterTrailCarrot trail;
+    private final HunterFollowCarrot follow;
     private final HunterAirApproach approach;
+    private final HunterCruiseAltitude altitude;
+    private final HunterFlightBand band = new HunterFlightBand();
+    private int exceptionTicks;
+    private long lastExceptionTick = Long.MIN_VALUE;
+    private FlightPlan activePlan;
     private BlockPos approachPoint;
     private BlockPos desired;
     private HunterTrailCarrot.Goal pointGoal;
@@ -27,7 +32,9 @@ final class HunterFlightCarrot {
 
     HunterFlightCarrot(HunterRoute route, HunterTrailCarrot trail) {
         this.route = route;
+        altitude = new HunterCruiseAltitude(route.world);
         this.trail = trail;
+        follow = new HunterFollowCarrot(route);
         approach = new HunterAirApproach(route, () -> approachPoint);
     }
 
@@ -36,13 +43,23 @@ final class HunterFlightCarrot {
     void observe(Sensors sensors, FlightPlan plan) {
         long started = System.nanoTime();
         try {
+            activePlan = plan;
+            if (!plan.cruiseThrough) route.baritone.clearPathCorridor();
             HunterPathResult<BlockPos> carrot = chosenCarrot(sensors, plan);
-            if (carrot instanceof HunterPathResult.Ready<BlockPos> ready) desired = lavaCleared(outOfBlocks(ready.value()), sensors);
-            else if (carrot instanceof HunterPathResult.None<BlockPos> none) route.noteBlockedFlight(routePoint(plan), none.reason());
-        } catch (OperationFailure ex) {
-            throw ex;
+            if (carrot instanceof HunterPathResult.Ready<BlockPos> ready) {
+                BlockPos cleared = lavaCleared(outOfBlocks(ready.value()), sensors);
+                desired = cleared;
+            }
+            else if (carrot instanceof HunterPathResult.None<BlockPos> none && !openFollow() && routePoint(plan) != null) route.noteBlockedFlight(routePoint(plan), none.reason());
+            exceptionTicks = 0;
+            lastExceptionTick = Long.MIN_VALUE;
         } catch (RuntimeException ex) {
-            throw new OperationFailure(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName()));
+            if (lastExceptionTick != route.clockTick) {
+                exceptionTicks = lastExceptionTick == route.clockTick - 1 ? Math.min(EXCEPTION_LIMIT_TICKS, exceptionTicks + 1) : 1;
+                lastExceptionTick = route.clockTick;
+                route.runtime.log("CARROT_WAIT exception=" + ex.getClass().getName() + " message=" + ex.getMessage());
+            }
+            if (exceptionTicks >= EXCEPTION_LIMIT_TICKS && routePoint(plan) != null) route.noteBlockedFlight(routePoint(plan), HunterPathReason.UNREACHABLE);
         } finally {
             route.noteCarrotTime(System.nanoTime() - started);
         }
@@ -56,15 +73,13 @@ final class HunterFlightCarrot {
 
     private HunterPathResult<BlockPos> alongTrail(Sensors sensors, FlightPlan plan) {
         double distance = Math.max(route.trailFlightDistance(), route.settings.decimal("native-min-carrot"));
-        BlockPos goal = routePoint(plan);
-        HunterPathResult<List<HunterGroundPoint>> result = trail.carrot(new HunterGroundPoint(sensors.x(), sensors.z()), route.heading, distance,
-            new HunterGroundPoint(goal.getX() + 0.5, goal.getZ() + 0.5));
+        HunterPathResult<List<HunterGroundPoint>> result = follow.path(sensors);
         return aimed(result, sensors, distance);
     }
 
     private BlockPos carrotAt(List<HunterGroundPoint> path, Sensors sensors) {
         HunterGroundPoint end = path.getLast();
-        int y = Math.clamp(sensors.feetY(), LOWEST_GOAL_Y, HIGHEST_GOAL_Y);
+        int y = activePlan.cruiseThrough && route.dimension() == HunterDimension.NETHER ? altitude.choose(path, sensors.feetY()) : Math.clamp(sensors.feetY(), LOWEST_GOAL_Y, HIGHEST_GOAL_Y);
         return BlockPos.ofFloored(end.x(), y, end.z());
     }
 
@@ -79,12 +94,23 @@ final class HunterFlightCarrot {
     }
 
     private HunterPathResult<BlockPos> aimed(HunterPathResult<List<HunterGroundPoint>> result, Sensors sensors, double distance) {
-        return result.map(path -> {
-            lavaPath = path;
-            BlockPos carrot = carrotAt(path, sensors);
-            logTrailCarrot(distance, carrot);
-            return carrot;
-        });
+        if (!(result instanceof HunterPathResult.Ready<List<HunterGroundPoint>> ready)) return result.map(path -> desired);
+        List<HunterGroundPoint> path = ready.value();
+        if (path.isEmpty()) return new HunterPathResult.Pending<>();
+        BlockPos carrot = carrotAt(path, sensors);
+        lavaPath = path;
+        HunterGrid grid = route.runtime.regions().grid();
+        if (activePlan.cruiseThrough && route.dimension() == HunterDimension.NETHER && route.flyingAlongTrail() && grid != null) {
+            route.baritone.pathCorridor(band.cells(grid.trailMap, follow.extension()));
+        } else route.baritone.clearPathCorridor();
+        logTrailCarrot(distance, carrot);
+        return new HunterPathResult.Ready<>(carrot);
+    }
+
+    private boolean openFollow() {
+        if (!route.flyingAlongTrail()) return false;
+        HunterModernTrail follower = route.modernTrail;
+        return follower != null && (follower.advancingUnseen() || follower.view() == null || !follower.view().closed());
     }
 
     private BlockPos beyondCrossingPoint(Sensors sensors, FlightPlan plan) {

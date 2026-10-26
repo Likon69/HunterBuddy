@@ -22,6 +22,8 @@ public final class HunterSettings {
     private final Map<String, IntSupplier> integers = new HashMap<>();
     private final Map<String, DoubleSupplier> decimals = new HashMap<>();
     private Setting<Boolean> waypoints;
+    private Setting<Boolean> trailMap;
+    public boolean trailMap() { return trailMap == null || trailMap.get(); }
     private Setting<Boolean> announcements;
     private Setting<Boolean> autopilot;
     private Setting<HunterEndAction> endAction;
@@ -47,6 +49,7 @@ public final class HunterSettings {
             "Reset route", () -> actionRunner.accept(HunterRouteReset::request)));
         endAction = group.add(new EnumSetting.Builder<HunterEndAction>().name("hunter-end-action")
             .description("Disconnect or stay connected after an explained HunterBot end.").defaultValue(HunterEndAction.DISCONNECT).build());
+        trailMap = group.add(new BoolSetting.Builder().name("hunter-trail-map").description("Draw the followed branch, open frontiers, closed ends and junction ports.").defaultValue(true).build());
         declare(group);
     }
 

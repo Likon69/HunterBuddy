@@ -20,8 +20,8 @@ public final class HunterObserveRoute extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             route.refresh(ctx.tick());
-            route.noteTrailProgress(ctx);
             route.observeVisibleTrail(ctx);
+            route.noteTrailProgress(ctx);
             return new Running("hunter route " + route.stage());
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }

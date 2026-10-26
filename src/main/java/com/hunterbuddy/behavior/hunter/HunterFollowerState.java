@@ -6,7 +6,7 @@ public record HunterFollowerState(double steady, double wanted, List<Double> hea
                                   boolean arrival, boolean returning, boolean escaping,
                                   int escapes, double approach, HunterCheckPoint approachStart, Double approachHeading,
                                   HunterCheckPoint spent, Double followX, Double followZ, long followTick,
-                                  long clock, HunterViewInput view, Long observedCell, long observedTick, HunterCheckPoint turn) {
+                                  long clock, HunterViewInput view, Long observedCell, long observedTick, HunterCheckPoint turn, String branchId) {
     public boolean valid() {
         return Double.isFinite(steady) && steady >= 0 && steady < 360 && Double.isFinite(wanted) && wanted >= 0 && wanted < 360
             && headingHistory != null && headingHistory.size() <= 40

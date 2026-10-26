@@ -90,7 +90,7 @@ public final class HunterCheckContext {
 
     void begin(String next) {
         stages.enter(next, System.currentTimeMillis());
-        route.runtime.log("PORTAL_STAGE check=" + id + " stage=" + next);
+        route.runtime.log("PORTAL_STAGE check=" + id + " stage=" + next + route.operationPosition());
         route.runtime.display().checkLines(List.of("Portal check=" + next + " target=" + expected.x() + "," + expected.z()));
     }
 

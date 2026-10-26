@@ -8,7 +8,7 @@ import java.util.Set;
 public record HunterRegionSnapshot(int x, int z, List<HunterFrontier> frontier, List<HunterNode> nodes,
                                     List<HunterSegment> segments, Set<String> traversed, List<HunterPortal> portals,
                                     short[] states, long[] firstSeen, long[] lastSeen, int[] arrivalMs, byte[] widths,
-                                    List<HunterSignal> signals, int[] signalKinds, List<HunterCheckRecord> checks) {
+                                    List<HunterSignal> signals, int[] signalKinds, List<HunterCheckRecord> checks, HunterTrailMap.Saved trailMap) {
     public HunterRegionSnapshot {
         Map<HunterSignal.Key, HunterSignal> grouped = new LinkedHashMap<>();
         if (signals != null) for (HunterSignal signal : signals) grouped.merge(signal.key(), signal, HunterSignal::combine);

@@ -50,6 +50,7 @@ public final class HunterRuntime implements AutoCloseable, HunterRouteRuntime {
         HunterJournal.get().begin();
         bind();
         MeteorClient.EVENT_BUS.subscribe(chunks.source());
+        MeteorClient.EVENT_BUS.subscribe(display);
         MeteorClient.EVENT_BUS.subscribe(signals.source());
         log.accept("HunterBot mode=" + (settings.autopilot() ? "PILOT" : "SHADOW") + "; thresholds marked M are estimates");
     }
@@ -86,6 +87,9 @@ public final class HunterRuntime implements AutoCloseable, HunterRouteRuntime {
         return true;
     }
 
+    @Override
+    public void prioritizeTrailEnd(long tip) { analysis.prioritize(tip); }
+
     public void tick(long tick) {
         if (closed) return;
         regions.load();
@@ -96,6 +100,12 @@ public final class HunterRuntime implements AutoCloseable, HunterRouteRuntime {
             regions.tick(x, z);
             chunks.move(x, z);
             chunks.poll();
+            java.util.Set<Long> loaded = new java.util.HashSet<>();
+            int radius = client.options.getClampedViewDistance() + 2;
+            for (int dx = -radius; dx <= radius; dx++) for (int dz = -radius; dz <= radius; dz++) {
+                if (client.world.getChunkManager().isChunkLoaded(x + dx, z + dz)) loaded.add(HunterCell.key(x + dx, z + dz));
+            }
+            regions.grid().publishLoaded(loaded);
             signals.poll();
             chunks.drain();
             signals.drain();
@@ -140,6 +150,7 @@ public final class HunterRuntime implements AutoCloseable, HunterRouteRuntime {
         closed = true;
         HunterJournal.get().end();
         MeteorClient.EVENT_BUS.unsubscribe(chunks.source());
+        MeteorClient.EVENT_BUS.unsubscribe(display);
         MeteorClient.EVENT_BUS.unsubscribe(signals.source());
         signals.close();
         chunks.close();

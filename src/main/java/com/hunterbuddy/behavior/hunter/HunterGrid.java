@@ -10,11 +10,16 @@ import java.util.Set;
 import java.util.UUID;
 
 public final class HunterGrid {
+    public final HunterTrailMap trailMap = new HunterTrailMap();
+    private final Set<Long> loadedChunks = new HashSet<>();
+    public void loaded(long key) { loadedChunks.add(key); }
+    public boolean isLoaded(long key) { return loadedChunks.contains(key); }
+    public void publishLoaded(Set<Long> keys) { loadedChunks.clear(); loadedChunks.addAll(keys); }
     public final Map<Long, HunterRegion> regions = new LinkedHashMap<>();
     public final Map<String, HunterNode> nodes = new HashMap<>();
     public final Map<String, HunterSegment> segments = new HashMap<>();
     public final Set<String> traversed = new HashSet<>();
-    public final Map<String, HunterFrontier> frontier = new HashMap<>();
+    public final Map<String, HunterFrontier> frontier = new LinkedHashMap<>();
     public final Map<String, HunterPortal> portals = new HashMap<>();
     final HunterPortalReadings portalReadings = new HunterPortalReadings();
     public final Map<String, HunterCheckRecord> checks = new HashMap<>();
@@ -175,6 +180,7 @@ public final class HunterGrid {
     public void putFrontier(HunterFrontier branch) {
         removeFrontier(branch.id());
         frontier.put(branch.id(), branch);
+        trailMap.enqueue(branch);
         region(HunterCell.x(branch.target()), HunterCell.z(branch.target())).frontier.add(branch.id());
         touch(HunterCell.x(branch.target()), HunterCell.z(branch.target()));
     }
@@ -244,7 +250,7 @@ public final class HunterGrid {
             region.nodes.stream().map(nodes::get).filter(value -> value != null).map(HunterNode::snapshot).toList(),
             localSegments, Set.copyOf(localTraversed), region.portals.stream().map(portals::get).filter(value -> value != null).toList(),
             region.states.clone(), region.firstSeen.clone(), region.lastSeen.clone(), region.arrivalMs.clone(), region.widths.clone(),
-            List.copyOf(region.signals.values()), region.signalKinds.clone(), region.checks.stream().map(checks::get).filter(value -> value != null).toList());
+            List.copyOf(region.signals.values()), region.signalKinds.clone(), region.checks.stream().map(checks::get).filter(value -> value != null).toList(), trailMap.snapshot(key));
     }
 
     public void install(HunterRegionSnapshot snapshot) {
@@ -252,6 +258,7 @@ public final class HunterGrid {
         if (regions.containsKey(key)) return;
         HunterRegion region = snapshot.region();
         regions.put(key, region);
+        trailMap.install(snapshot.trailMap(), key);
         snapshot.nodes().forEach(this::putNode);
         snapshot.segments().forEach(this::putSegment);
         snapshot.frontier().forEach(this::putFrontier);
@@ -269,6 +276,7 @@ public final class HunterGrid {
     public void evict(long key) {
         HunterRegion region = regions.get(key);
         if (region == null) return;
+        trailMap.evict(key);
         for (String id : new ArrayList<>(region.nodes)) removeNode(id, false);
         for (String id : new ArrayList<>(region.segments)) {
             segments.remove(id);

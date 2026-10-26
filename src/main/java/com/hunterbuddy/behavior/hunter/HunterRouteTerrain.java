@@ -19,7 +19,7 @@ final class HunterRouteTerrain implements HunterTrailCarrot.Terrain {
 
     @Override
     public boolean seen(int cellX, int cellZ) {
-        return route.navigation.era(route.runtime.regions().grid(), route.dimension(), cellX, cellZ) != ChunkEra.UNSEEN;
+        return !route.navigation.knowledge(route.runtime.regions().grid(), route.dimension(), HunterCell.key(cellX, cellZ)).open();
     }
 
     @Override

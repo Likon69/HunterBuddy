@@ -80,6 +80,8 @@ public final class HunterNavigation {
 
     void passageZones(List<HunterPassageZone> zones, Consumer<String> log) { chunks.passageZones(zones, log); }
 
+    public HunterCellKnowledge knowledge(HunterGrid grid, HunterDimension dimension, long cell) { return chunks.knowledge(grid, dimension, cell); }
+
     public ChunkEra era(HunterGrid grid, HunterDimension dimension, int x, int z) { return chunks.era(grid, dimension, x, z); }
 
     public boolean allowed(HunterGrid grid, HunterDimension dimension, int x, int z) { return chunks.allowed(grid, dimension, x, z); }

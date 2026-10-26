@@ -40,8 +40,6 @@ public final class HunterRoute {
     private static final long INVENTORY_FULL_LOG_TICKS = 60 * 20L;
     private static final long TRAIL_PROGRESS_TICKS = 60 * 20L;
     private static final int NEAREST_TRAIL_REACH = 64;
-    private static final int MIN_FRONTIER_BRANCH_SIZE = 3;
-    private static final double FRONTIER_HEADING_WINDOW = Math.toRadians(45);
     private static final long NOT_SEEN = -1;
     final HunterRouteRuntime runtime;
     final HunterSettings settings;
@@ -65,6 +63,7 @@ public final class HunterRoute {
     final HunterRegear regear;
     final HunterBranchLedger ledger = new HunterBranchLedger();
     final HunterBranchChoice choice = new HunterBranchChoice(this);
+    final HunterMovement movement = new HunterMovement(this);
     final HunterOwnPortals ownPortals = new HunterOwnPortals(this);
     final HunterLavaHazard lava = new HunterLavaHazard(this);
     final HunterSearchSlots search;
@@ -114,8 +113,6 @@ public final class HunterRoute {
     private HunterBlockedMove refusedFlight;
     private int flightAnchorAttempts;
     Long lastKnown;
-    HunterViewEnd lastViewEnd;
-    private boolean fallbackLogged;
     double heading;
     String result = "no private old trail available";
     String flightFailure;
@@ -371,21 +368,13 @@ public final class HunterRoute {
     }
 
     HunterEndCause viewEndCause() {
-        HunterVisibleTrail view = modernTrail == null ? null : modernTrail.view();
+        HunterMapView view = modernTrail == null ? null : modernTrail.view();
         if (view == null || view.hasVisibleContinuation()) return HunterEndCause.CONTINUES;
         if (modernTrail.unseenCorridor(this)) return HunterEndCause.CORRIDOR;
         if (view.endAtBorder() || modernTrail.unseenProbesPending(world)) return HunterEndCause.CONTINUES;
         if (modernTrail.probesConfirmed(this)) return HunterEndCause.OFF_TRAIL;
         if (!view.lost()) return view.endCause();
-        if (lastViewEnd != null) return HunterVisibleTrail.beyond(lastViewEnd.cap(), lastViewEnd.direction(), this::eraOf, this::inCorridor);
-        return lastKnown == null ? HunterEndCause.CONTINUES : beyondLastKnown();
-    }
-    private HunterEndCause beyondLastKnown() {
-        if (!fallbackLogged) {
-            fallbackLogged = true;
-            runtime.log("VIEW_END_FALLBACK=lastKnown branch=" + String.join(",", branchIds()));
-        }
-        return HunterVisibleTrail.beyond(lastKnown, heading, this::eraOf, this::inCorridor);
+        return HunterEndCause.CONTINUES;
     }
     private ChunkEra eraOf(long cell) {
         return navigation.era(runtime.regions().grid(), dimension, HunterCell.x(cell), HunterCell.z(cell));
@@ -590,6 +579,9 @@ public final class HunterRoute {
     }
 
     void clearBranch() {
+        HunterGrid mapGrid = runtime.regions().grid();
+        if (mapGrid != null) mapGrid.trailMap.release();
+        movement.reset();
         blockedMove = null;
         endSeenSince = NOT_SEEN;
         endLineReach();
@@ -600,8 +592,6 @@ public final class HunterRoute {
         eraAnchors.clear();
         anchorReturn = null;
         lastKnown = null;
-        lastViewEnd = null;
-        fallbackLogged = false;
         endCause = HunterEndCause.CONTINUES;
         crossingState.reset();
         frontier = null;
@@ -637,6 +627,8 @@ public final class HunterRoute {
 
     void select(HunterSegment chosen, double direction) {
         segment = chosen;
+        runtime.regions().grid().trailMap.release();
+        runtime.regions().grid().trailMap.select(chosen.id());
         choice.forgetUnknownFrontiers();
         heading = chosen.heading();
         if (Math.cos(heading - direction) < 0) heading += Math.PI;
@@ -699,13 +691,32 @@ public final class HunterRoute {
     int approachFailures(HunterNode node) { return approachFailures.getOrDefault(HunterCell.key(node.chunkX, node.chunkZ), 0); }
 
     double travelDistance(HunterGrid grid, double x, double z, long key) {
+        long current = HunterCell.key((int) Math.floor(x), (int) Math.floor(z));
+        if (grid != null && grid.trailMap.contains(current) && grid.trailMap.contains(key)) return graphDistance(grid, current, key);
         if (paths.straight(grid, dimension, x, z, key)) return distance(key);
         return paths.fieldLength(grid, dimension, x, z, key);
     }
 
     double travelDistance(HunterGrid grid, double x, double z, long key, Long2ByteMap cells) {
+        long current = HunterCell.key((int) Math.floor(x), (int) Math.floor(z));
+        if (grid != null && grid.trailMap.contains(current) && grid.trailMap.contains(key)) return graphDistance(grid, current, key);
         if (paths.straight(grid, dimension, x, z, key, cells)) return distance(key);
         return paths.fieldLength(grid, dimension, x, z, key);
+    }
+
+    private double graphDistance(HunterGrid grid, long from, long to) {
+        HunterPathResult<List<Long>> path = grid.trailMap.path(from, to, cell -> inCorridor(cell) || userPortalCell(cell));
+        return path instanceof HunterPathResult.Ready<List<Long>> ready ? HunterPolyline.length(ready.value()) : Double.POSITIVE_INFINITY;
+    }
+
+    boolean frontierTowardHighway(HunterFrontier frontier) {
+        HunterGrid grid = runtime.regions().grid();
+        HunterTrailMap.Branch branch = grid == null ? null : grid.trailMap.branch(frontier.segment());
+        List<Long> line = branch == null ? List.of(frontier.target(), navigation.ahead(frontier.target(), frontier.heading(), HunterPredictionAdvance.MAX_BLOCKS / 16))
+            : grid.trailMap.oriented(branch, frontier.target());
+        HunterTrailExclusions exclusions = trailExclusions();
+        return exclusions.towardHighway(line) || userPortalCell(frontier.target())
+            || line.size() > 1 && !exclusions.allowedStep(line.getFirst(), line.get(1));
     }
 
     String unreachableReason(long key) { return paths.blocked(); }
@@ -715,6 +726,11 @@ public final class HunterRoute {
         HunterGrid grid = runtime.regions().grid();
         double x = player.x() / 16;
         double z = player.z() / 16;
+        long current = HunterCell.key((int) Math.floor(x), (int) Math.floor(z));
+        if (grid != null && grid.trailMap.contains(current) && grid.trailMap.contains(key)) {
+            HunterPathResult<List<Long>> graph = grid.trailMap.path(current, key, cell -> inCorridor(cell) || userPortalCell(cell));
+            return graph.map(line -> line.get(Math.min(line.size() - 1, Math.max(1, (int) Math.ceil(settings.decimal("native-advance-distance") / 16)))));
+        }
         HunterKnownPaths.Travel previous = paths.current();
         HunterPathResult<HunterKnownPaths.Travel> result = paths.travel(new HunterPathQuery(grid, dimension, new HunterGroundPoint(x, z), key));
         if (result instanceof HunterPathResult.None<HunterKnownPaths.Travel> none)
@@ -831,7 +847,7 @@ public final class HunterRoute {
         confirmed = (confirmed || endPlace == HunterEndPlace.LOST) && confirmedTrailEnd();
         boolean hadBranch = segment != null || lastKnown != null;
         HunterGrid grid = runtime.regions().grid();
-        HunterVisibleTrail view = modernTrail == null ? null : modernTrail.view();
+        HunterMapView view = modernTrail == null ? null : modernTrail.view();
         if (view != null) addModernFrontiers(view);
         Long cap = view == null ? null : view.cap();
         HunterNode portal = endPlace == HunterEndPlace.NONE || cap == null ? null : skipMemory.portalNear(cap);
@@ -851,10 +867,10 @@ public final class HunterRoute {
 
     private record EndSpot(Long cell, String reason) {}
 
-    private String endDiagnostics(HunterVisibleTrail view) {
+    private String endDiagnostics(HunterMapView view) {
         String chosen = view == null || view.chosen() == null ? "none" : Long.toString(Math.round(Math.toDegrees(view.chosen().heading())));
         String probes = view == null ? "" : view.unseenProbes().stream()
-            .map(cell -> HunterCell.x(cell) + "," + HunterCell.z(cell) + " era=" + eraOf(cell)).collect(Collectors.joining("; "));
+            .map(cell -> HunterCell.x(cell) + "," + HunterCell.z(cell) + " knowledge=" + navigation.knowledge(runtime.regions().grid(), dimension, cell)).collect(Collectors.joining("; "));
         return " playerChunk=" + (player.feet().getX() >> 4) + "," + (player.feet().getZ() >> 4)
             + " chosen=" + chosen + " probes=[" + probes + "]";
     }
@@ -947,7 +963,7 @@ public final class HunterRoute {
     }
 
     private HunterFrontier requeuedBand() {
-        HunterVisibleTrail view = modernTrail == null ? null : modernTrail.view();
+        HunterMapView view = modernTrail == null ? null : modernTrail.view();
         long resume = view != null && view.target() != null ? view.target() : view != null && view.cap() != null ? view.cap() : lastKnown;
         String id = branchFrontier != null ? branchFrontier.id() : "modern:" + HunterCell.x(resume) + "," + HunterCell.z(resume);
         return new HunterFrontier(id, "", "", resume, heading, 1, player.epochMs());
@@ -1023,9 +1039,8 @@ public final class HunterRoute {
 
     void observeVisibleTrail(TickContext ctx) {
         if (modernTrail == null || !following()) return;
-        modernTrail.world(world);
         int radius = player.viewDistance();
-        modernTrail.noteHistory(new HunterViewHistory(eraAnchors.peekFirst(), crossingState.stable(), lastViewEnd));
+        modernTrail.route(this);
         if (modernTrail.observe(ctx, runtime.regions().grid(), dimension, navigation, radius, tuning())) {
             crossingState.observe(modernTrail.view().branches(), clockTick);
             noteUnseenAhead(modernTrail.view());
@@ -1037,12 +1052,12 @@ public final class HunterRoute {
     private static final int UNSEEN_LOG_TICKS = 20;
     private long unseenLoggedAt = -UNSEEN_LOG_TICKS;
 
-    private void noteUnseenAhead(HunterVisibleTrail view) {
+    private void noteUnseenAhead(HunterMapView view) {
         if ((!view.unseenAhead() && !modernTrail.unseenProbesUnloaded(world)) || clockTick - unseenLoggedAt < UNSEEN_LOG_TICKS) return;
         unseenLoggedAt = clockTick;
         String cells = view.unseenProbes().stream().map(cell -> {
             BlockPos point = navigation.point(cell, player.feet().getY());
-            return HunterCell.x(cell) + "," + HunterCell.z(cell) + " loaded=" + world.loaded(point) + " era=" + eraOf(cell);
+            return HunterCell.x(cell) + "," + HunterCell.z(cell) + " loaded=" + world.loaded(point) + " knowledge=" + navigation.knowledge(runtime.regions().grid(), dimension, cell);
         }).collect(java.util.stream.Collectors.joining("; "));
         runtime.log("UNSEEN_AHEAD from=" + view.probeOrigin() + " cells=[" + cells + "]");
     }
@@ -1053,13 +1068,13 @@ public final class HunterRoute {
         HunterViewEnd end = modernTrail.unseenOrigin(lastKnown);
         HunterGrid grid = runtime.regions().grid();
         if (modernTrail.view() != null) addModernFrontiers(modernTrail.view());
-        String id = "unseen:" + dimension + ":" + HunterCell.x(end.cap()) + "," + HunterCell.z(end.cap()) + ":" + player.epochMs();
-        HunterFrontier current = new HunterFrontier(id, "", "", end.cap(), end.direction(), 1, player.epochMs());
+        String identity = grid.trailMap.engaged();
+        String id = "unseen:" + (identity == null ? dimension + ":" + HunterCell.x(end.cap()) + "," + HunterCell.z(end.cap()) : identity);
+        HunterFrontier current = new HunterFrontier(id, "", java.util.Objects.toString(grid.trailMap.engaged(), ""), end.cap(), end.direction(), 1, player.epochMs());
         HunterFrontier deferred = deferredUnseenFrontier(grid, current);
         int count = ledger.deferUnseen(dimension, deferred, clockTick);
-        if (count >= HunterBranchLedger.MAX_UNSEEN_ENDS) finishUnseenEnd(deferred);
-        else parkUnseenEnd(grid, deferred);
-        runtime.log("BRANCH_END id=" + deferred.id() + " reason=unseen-after-advance confirmed=false attempt=" + count);
+        parkUnseenEnd(grid, deferred);
+        runtime.log("BRANCH_DEFERRED id=" + deferred.id() + " reason=unseen-after-advance confirmed=false attempt=" + count);
         clearBranch();
         ctx.progress("hunter unseen end deferred=" + deferred.id());
     }
@@ -1092,31 +1107,27 @@ public final class HunterRoute {
         runtime.log("FRONTIER_DEFERRED id=" + deferred.id() + " reason=unseen-end retryIn=" + HunterBranchLedger.UNSEEN_END_RETRY_TICKS);
     }
 
-    private void finishUnseenEnd(HunterFrontier deferred) {
-        runtime.regions().grid().removeFrontier(deferred.id());
-        choice.settle(deferred.id(), HunterBranchLedger.LOST, "unseen-after-advance");
-        settleBranch(HunterBranchLedger.LOST);
+    void addModernFrontiers(HunterMapView view) {
+        choice.forgetSavedFrontier();
     }
 
-    void addModernFrontiers(HunterVisibleTrail view) {
+    String operationPosition() {
         HunterGrid grid = runtime.regions().grid();
-        if (grid == null) return;
-        int radius = player.viewDistance();
-        for (HunterTrailBranch branch : view.otherBranches()) {
-            if (branch.size() < MIN_FRONTIER_BRANCH_SIZE || branch.towardHighway() || inCorridor(branch.cell())
-                || HunterExploration.visitedWithin(grid, branch.cell(), settings.integer("modern-visited-chunks"))) continue;
-            if (view.chosen() != null && Math.abs(Math.IEEEremainder(branch.heading() - view.chosen().heading(), 2 * Math.PI)) < FRONTIER_HEADING_WINDOW) continue;
-            if (knownModernFrontier(grid, branch, radius)) continue;
-            int x = HunterCell.x(branch.cell());
-            int z = HunterCell.z(branch.cell());
-            grid.putFrontier(new HunterFrontier("modern:" + x + "," + z, "", "", branch.cell(), branch.heading(), 1, player.epochMs()));
-        }
+        HunterMovement.Observation observed = movement.observed();
+        return " branch=" + (grid == null ? "none" : grid.trailMap.engaged()) + " cursor=" + (grid == null ? 0 : grid.trailMap.cursor())
+            + " arrival=" + (observed == null ? "none" : observed.outcome());
     }
 
-    private boolean knownModernFrontier(HunterGrid grid, HunterTrailBranch branch, int radius) {
-        return grid.frontier.values().stream().anyMatch(frontier -> frontier.segment().isEmpty()
-            && Math.hypot(HunterCell.x(frontier.target()) - HunterCell.x(branch.cell()), HunterCell.z(frontier.target()) - HunterCell.z(branch.cell())) < radius
-            && Math.abs(Math.IEEEremainder(frontier.heading() - branch.heading(), 2 * Math.PI)) < FRONTIER_HEADING_WINDOW);
+    HunterTrailExclusions trailExclusions() {
+        return new HunterTrailExclusions(dimension, settings.integer("modern-highway-corridor"), settings.decimal("highway-relevance-blocks"), this::userPortalCell);
+    }
+
+    boolean userPortalCell(long cell) {
+        HunterGrid grid = runtime.regions().grid();
+        if (grid == null) return false;
+        int x = HunterCell.x(cell);
+        int z = HunterCell.z(cell);
+        return grid.portalIndex.query(x, z, x, z).stream().anyMatch(portal -> userPortals.isUser(dimension, portal));
     }
 
     int escapeBudgetTicks() {
@@ -1166,11 +1177,9 @@ public final class HunterRoute {
         if (lastKnown == null || frontierChosen()) return;
         if (trailGainAt < 0 || trailObservedAt >= 0 && ctx.tick() - trailObservedAt > 40) trailGainAt = ctx.tick();
         trailObservedAt = ctx.tick();
-        if (Double.isNaN(trailStartX)) {
-            trailStartX = ctx.sensors().x();
-            trailStartZ = ctx.sensors().z();
-        }
-        trailMaximum = Math.max(trailMaximum, Math.hypot(ctx.sensors().x() - trailStartX, ctx.sensors().z() - trailStartZ) / 16);
+        double gained = modernTrail == null ? 0 : modernTrail.gain(ctx.tick());
+        if (gained <= 0) return;
+        trailMaximum += gained / 16;
         if (trailMaximum - trailProven < 1) return;
         trailProven = trailMaximum;
         trailGainAt = ctx.tick();

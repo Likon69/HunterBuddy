@@ -12,6 +12,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.util.math.BlockPos;
 
 public final class BaritoneBridge {
+    private final BaritoneCorridor corridor = new BaritoneCorridor();
     private final BaritoneEvents events = new BaritoneEvents();
     private final BaritoneGatePause gatePause = new BaritoneGatePause();
     private IBaritone baritone;
@@ -88,6 +89,13 @@ public final class BaritoneBridge {
         return current != null && current.getPlayerContext().player() != null
             && current.getPlayerContext().world().getRegistryKey().getValue().toString().equals("minecraft:the_nether") && current.getElytraProcess().isLoaded();
     }
+
+    public void pathCorridor(long[] cells) {
+        IBaritone current = instance();
+        if (current != null) corridor.update(current.getElytraProcess(), cells);
+    }
+
+    public void clearPathCorridor() { pathCorridor(new long[0]); }
 
     public void flyTo(BlockPos destination) { requireInstance().getElytraProcess().pathTo(destination); }
     public boolean elytraActive() {

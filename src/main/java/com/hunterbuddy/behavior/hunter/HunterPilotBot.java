@@ -88,6 +88,7 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
             }
         } finally {
             passage.clear();
+            baritone.clearPathCorridor();
             outputs.flight().releasePilot("bot:" + name());
             super.onStop(report);
         }

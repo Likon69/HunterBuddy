@@ -10,13 +10,13 @@ import com.hunterbuddy.behavior.core.TickContext;
 
 public final class HunterTransitToFrontier extends Action {
     private final HunterRoute route;
-    private final HunterAirArrival arrival;
+    private final HunterMovement arrival;
     private boolean reached;
 
     public HunterTransitToFrontier(HunterRoute route, int budget) {
         super("transit-to-frontier");
         this.route = route;
-        arrival = new HunterAirArrival(route);
+        arrival = route.movement;
         limit(budget);
     }
 
@@ -56,6 +56,9 @@ public final class HunterTransitToFrontier extends Action {
                 if (segment != null) route.select(segment, route.frontier.heading());
                 else route.selectBand(route.frontier.target(), route.frontier.heading());
             }
+            HunterTrailMap.Branch entered = grid.trailMap.branch(route.frontier.segment());
+            if (entered != null) grid.trailMap.enter(entered, route.frontier.target());
+            else grid.trailMap.release();
             route.endLineReach();
             if (route.ledger.unseen(route.frontier.id())) route.modernTrail.resumeUnseenEnd(new HunterViewEnd(route.frontier.target(), route.frontier.heading()));
             ctx.progress("hunter frontier reached=" + route.frontier.id());
@@ -65,4 +68,9 @@ public final class HunterTransitToFrontier extends Action {
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
     }
+    @Override
+    protected void onActionStop(TickContext ctx, com.hunterbuddy.behavior.core.ExitReason reason) {
+        if (reason == com.hunterbuddy.behavior.core.ExitReason.FAILED || reason == com.hunterbuddy.behavior.core.ExitReason.FAULT) route.movement.missed();
+    }
+
 }

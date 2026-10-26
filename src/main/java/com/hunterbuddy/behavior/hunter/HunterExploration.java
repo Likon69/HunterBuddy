@@ -12,16 +12,22 @@ public final class HunterExploration {
     private final HunterHighways highways = new HunterHighways();
 
     public void merge(HunterGrid grid, HunterTopologyResult result, HunterTuning tuning, int budget, long now, Consumer<String> log) {
+        grid.trailMap.residentRegions(grid.regions.keySet());
+        Map<String, String> aliases = grid.trailMap.consolidate(result, log);
         int interior = result.radius() - 18;
         Set<String> updated = new HashSet<>();
         Map<String, HunterSegment> incoming = new HashMap<>();
-        for (HunterSegment segment : result.segments()) {
+        for (HunterSegment observed : result.segments()) {
+            String identity = aliases.get(observed.id());
+            if (identity == null) continue;
+            HunterSegment segment = identified(observed, identity);
             long anchor = segment.centerline().get(segment.centerline().size() / 2);
             if (!grid.regions.containsKey(HunterRegion.key(HunterCell.x(anchor), HunterCell.z(anchor)))) continue;
             grid.putSegment(segment);
             incoming.put(segment.id(), segment);
         }
         for (HunterNode node : result.nodes()) {
+            node.segments = node.segments.stream().map(id -> aliases.getOrDefault(id, id)).toList();
             if (!grid.regions.containsKey(HunterRegion.key(node.chunkX, node.chunkZ))) continue;
             var incident = node.segments.stream().map(grid.segments::get).filter(segment -> segment != null).toList();
             if (node.kind != HunterNode.Kind.SQUARE && !incident.isEmpty()
@@ -30,7 +36,8 @@ public final class HunterExploration {
             HunterNode old = grid.nodeIndex.query(node.chunkX - reach, node.chunkZ - reach, node.chunkX + reach, node.chunkZ + reach).stream()
                 .filter(candidate -> candidate.kind == node.kind && candidate.square == node.square && candidate.era == node.era)
                 .filter(candidate -> node.kind == HunterNode.Kind.SQUARE ? overlaps(candidate, node)
-                    : Math.max(Math.abs(candidate.chunkX - node.chunkX), Math.abs(candidate.chunkZ - node.chunkZ)) <= 2)
+                    : !java.util.Collections.disjoint(candidate.segments, node.segments)
+                        && Math.max(Math.abs(candidate.chunkX - node.chunkX), Math.abs(candidate.chunkZ - node.chunkZ)) <= 2)
                 .max(Comparator.comparingInt(candidate -> candidate.side)).orElse(null);
             if (old != null && old.kind == HunterNode.Kind.SQUARE && old.side > node.side) { updated.add(old.id); continue; }
             if (old != null && old.side != node.side) {
@@ -87,6 +94,11 @@ public final class HunterExploration {
         });
         for (HunterSegment segment : incoming.values()) refresh(grid, result.dimension(), segment, tuning, now);
         bound(grid, budget);
+    }
+
+    private HunterSegment identified(HunterSegment segment, String id) {
+        return new HunterSegment(id, segment.centerline(), segment.era(), segment.heading(), segment.width(), segment.residual(),
+            segment.gaps(), segment.gapMedian(), segment.maxGap(), segment.observedAt(), segment.virginFraction());
     }
 
     private void logArrival(HunterNode node, Consumer<String> log) {

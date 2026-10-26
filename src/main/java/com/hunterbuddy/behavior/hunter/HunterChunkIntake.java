@@ -70,6 +70,7 @@ public final class HunterChunkIntake implements AutoCloseable {
     private void receive(WorldChunk chunk, boolean received) {
         if (closed.getAsBoolean() || !bind.getAsBoolean() || chunk.getWorld() != client.world) return;
         HunterGrid grid = regions.grid();
+        if (grid != null) grid.loaded(HunterCell.key(chunk.getPos().x, chunk.getPos().z));
         HunterCell known = grid == null ? null : grid.cell(chunk.getPos().x, chunk.getPos().z);
         if (!received && known != null && known.has(HunterCell.FIRST_RECEIPT)) return;
         if (perception.full(settings.integer("pending-chunks") - waiting.size())) { dropped++; return; }
