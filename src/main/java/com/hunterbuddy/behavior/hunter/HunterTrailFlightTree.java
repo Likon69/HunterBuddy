@@ -33,8 +33,8 @@ public final class HunterTrailFlightTree {
     private static Node nativeFlight(HunterRoute route, FlightPlan plan) {
         HunterFlightCarrot carrot = new HunterFlightCarrot(route);
         plan.observer = ctx -> carrot.observe(ctx.sensors(), plan);
-        return HunterNativeTravelTree.landing(
-            new HunterNativeCourse(plan, route.settings, carrot::desired, route.runtime::log, route.flightDistance));
+        HunterNativeCourse course = new HunterTrailCourse(route, plan, carrot::desired);
+        return HunterNativeTravelTree.landing(course);
     }
 
     private static Node classicBranch(HunterRoute route) {

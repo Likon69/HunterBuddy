@@ -16,6 +16,7 @@ public final class HunterRegionCache {
     private final Map<Address, CompletableFuture<HunterRegionSnapshot>> reads = new HashMap<>();
     private final Map<Address, Write> writes = new HashMap<>();
     private final Set<Address> failed = new HashSet<>();
+    private final Map<String, Long> resetRevisions = new HashMap<>();
 
     public HunterRegionCache(HunterMemoryStore store, HunterSettings settings, Consumer<String> log) {
         this.store = store;
@@ -24,6 +25,8 @@ public final class HunterRegionCache {
     }
 
     public boolean ready(String server, HunterDimension dimension, HunterGrid grid, int x, int z) {
+        if (!HunterRouteReset.beforePilotStateLoad(server).isDone()
+            || resetRevisions.getOrDefault(server, 0L) != HunterRouteReset.revision(server)) return false;
         long key = HunterRegion.key(x, z);
         if (grid.regions.containsKey(key)) return true;
         Address address = new Address(server, dimension, key);
@@ -35,6 +38,15 @@ public final class HunterRegionCache {
     }
 
     public void tick(HunterMemory memory, String server, HunterDimension dimension, int x, int z) {
+        CompletableFuture<Void> reset = HunterRouteReset.beforePilotStateLoad(server);
+        if (!reset.isDone()) { retire(server); return; }
+        reset.join();
+        long revision = HunterRouteReset.revision(server);
+        if (resetRevisions.getOrDefault(server, 0L) != revision) {
+            retire(server);
+            memory.retire(server);
+            resetRevisions.put(server, revision);
+        }
         for (var entry : new ArrayList<>(reads.entrySet())) {
             if (!entry.getValue().isDone()) continue;
             Address address = entry.getKey();
@@ -80,6 +92,7 @@ public final class HunterRegionCache {
     }
 
     private void save(String server, HunterDimension dimension, HunterGrid grid, long key) {
+        if (HunterRouteReset.inProgress(server) || resetRevisions.getOrDefault(server, 0L) != HunterRouteReset.revision(server)) return;
         Address address = new Address(server, dimension, key);
         HunterRegion region = grid.regions.get(key);
         if (writes.containsKey(address) || writes.size() >= settings.integer("region-loads") || region.savedRevision == region.revision) return;
@@ -87,6 +100,7 @@ public final class HunterRegionCache {
     }
 
     public void finish(String server, HunterDimension dimension, HunterGrid grid) {
+        if (HunterRouteReset.inProgress(server) || resetRevisions.getOrDefault(server, 0L) != HunterRouteReset.revision(server)) return;
         for (long key : grid.regions.keySet()) {
             HunterRegion region = grid.regions.get(key);
             if (region.savedRevision != region.revision) store.save(server, dimension, key, grid.snapshot(key));

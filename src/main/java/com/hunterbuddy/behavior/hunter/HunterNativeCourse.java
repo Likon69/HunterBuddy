@@ -1,17 +1,20 @@
 package com.hunterbuddy.behavior.hunter;
 
 import com.hunterbuddy.behavior.core.FailureCode;
+import com.hunterbuddy.behavior.core.Node;
 import com.hunterbuddy.behavior.core.Key;
 import com.hunterbuddy.behavior.core.Scope;
 import com.hunterbuddy.behavior.core.Sensors;
+import com.hunterbuddy.behavior.core.TickContext;
 import com.hunterbuddy.behavior.mc.FlightPlan;
+import com.hunterbuddy.behavior.nodes.BaritoneElytraTo;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.registry.tag.FluidTags;
 
-public final class HunterNativeCourse {
+public class HunterNativeCourse {
     public static final Key<String> FAILURE = new Key<>("hunter-native-failure", String.class, Scope.OWNER, false);
     public static final Key<BlockPos> DESTINATION = new Key<>("hunter-native-destination", BlockPos.class, Scope.OWNER, false);
     final FlightPlan plan;
@@ -43,6 +46,16 @@ public final class HunterNativeCourse {
         this.log = log;
         this.flightDistance = flightDistance;
         retargets = new HunterRetargetRule(settings);
+    }
+
+    Node flight() {
+        return new BaritoneElytraTo(DESTINATION, plan.baritone, plan.outputs, this::noteAirborne).limit(Integer.MAX_VALUE);
+    }
+
+    BlockPos nextTarget(HunterNativeTargetWait wait) { return wait.observe(destination.get()); }
+
+    String retargetReason(TickContext ctx, BlockPos desired, double heading) {
+        return retargets.reason(distanceToCommanded(ctx.sensors()), turnTo(heading), deviationFromCommanded(desired), ctx.tick());
     }
 
     boolean finished() { return arrived || failed() && !takeoffRecoveryDue(); }

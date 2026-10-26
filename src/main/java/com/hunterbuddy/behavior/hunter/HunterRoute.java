@@ -107,12 +107,14 @@ public final class HunterRoute {
     private String lineReach;
     boolean legRefused;
     BlockPos target;
+    private HunterGoalSource goalSource;
     private HunterBlockedMove blockedMove;
     private HunterBlockedMove anchoredFlight;
     private HunterBlockedMove attemptedFlightAnchor;
     private HunterBlockedMove refusedFlight;
     private int flightAnchorAttempts;
     Long lastKnown;
+    private BlockPos returnToTrail;
     double heading;
     String result = "no private old trail available";
     String flightFailure;
@@ -353,7 +355,7 @@ public final class HunterRoute {
     boolean publicLegRefused() { return legRefused; }
     boolean trailMemoryMissing() { return runtime.regions().grid() == null && following(); }
     boolean traceLost() {
-        return following() && trailGainAt >= 0 && routeTick - trailGainAt >= TRAIL_PROGRESS_TICKS;
+        return following() && modernTrail == null && trailGainAt >= 0 && routeTick - trailGainAt >= TRAIL_PROGRESS_TICKS;
     }
     boolean modernLost() {
         return !visibleContinuation() && confirmedTrailEnd() && modernTrail != null && following() && !modernTrail.unseenProbesPending(world) && !modernTrail.onlyTowardHighway()
@@ -585,6 +587,7 @@ public final class HunterRoute {
         blockedMove = null;
         endSeenSince = NOT_SEEN;
         endLineReach();
+        returnToTrail = null;
         stopPoint = null;
         branchFrontier = null;
         segment = null;
@@ -692,10 +695,17 @@ public final class HunterRoute {
     }
 
     void aim(long key, TickContext ctx) {
-        aim(navigation.point(key, player.feet().getY()), ctx);
+        aim(navigation.point(key, dimension == HunterDimension.NETHER ? Math.max(64, player.feet().getY()) : player.feet().getY()), ctx);
+    }
+
+    void noteGoal(HunterGoalSource source, BlockPos target) {
+        if (source == goalSource) return;
+        goalSource = source;
+        runtime.log("GOAL source=" + source + " target=" + target.getX() + "," + target.getY() + "," + target.getZ());
     }
 
     void aim(BlockPos destination, TickContext ctx) {
+        if (dimension == HunterDimension.NETHER && destination.getY() < 64) destination = new BlockPos(destination.getX(), 64, destination.getZ());
         checkRefusedFlight(destination);
         if (blockedMove != null && !blockedMove.matches(destination)) blockedMove = null;
         HunterGrid grid = runtime.regions().grid();
@@ -713,6 +723,9 @@ public final class HunterRoute {
         }
         if (attemptedFlightAnchor != null && !attemptedFlightAnchor.matches(destination)) resetFlightAnchor();
         target = destination;
+        if (search.active()) noteGoal(HunterGoalSource.SEARCH, target);
+        else if (frontierChosen() || returningToAnchor() || returnToTrailDue()) noteGoal(HunterGoalSource.BACKTRACK, target);
+        else if (!following()) noteGoal(HunterGoalSource.BRANCH, target);
         ctx.bb().set(ctx.owner(), TickContext.CURRENT_TARGET, "hunter " + stage() + " " + target.toShortString());
     }
 
@@ -776,6 +789,16 @@ public final class HunterRoute {
         }
         HunterKnownPaths.Travel previous = paths.current();
         HunterPathResult<HunterKnownPaths.Travel> result = paths.travel(new HunterPathQuery(grid, dimension, new HunterGroundPoint(x, z), key));
+        if (result instanceof HunterPathResult.None<HunterKnownPaths.Travel> && modernTrail != null && grid != null
+            && (!navigation.knowledge(grid, dimension, current).trail()
+                || modernTrail.view() != null && modernTrail.view().state() == HunterMapView.EndState.OFF_BRANCH)) {
+            modernTrail.route(this);
+            Long returnPoint = modernTrail.recoveryTarget(grid, dimension, navigation, player.x(), player.z());
+            if (returnPoint != null) {
+                returnToTrail = navigation.point(returnPoint, dimension == HunterDimension.NETHER ? Math.max(64, player.feet().getY()) : player.feet().getY());
+                return new HunterPathResult.Ready<>(returnPoint);
+            }
+        }
         if (result instanceof HunterPathResult.None<HunterKnownPaths.Travel> none)
             runtime.log("TRAVEL_UNREACHABLE key=" + HunterCell.x(key) + "," + HunterCell.z(key) + " reason=" + none.reason().label());
         if (!(result instanceof HunterPathResult.Ready<HunterKnownPaths.Travel> ready)) return result.map(travel -> key);
@@ -1061,6 +1084,12 @@ public final class HunterRoute {
         else if (endSeenSince == NOT_SEEN) endSeenSince = clockTick;
     }
 
+    BlockPos returnToTrail() { return returnToTrail; }
+
+    void clearReturnToTrail() { returnToTrail = null; }
+
+    boolean returnToTrailDue() { return returnToTrail != null; }
+
 
 
     boolean crossingDueNow() {
@@ -1081,12 +1110,14 @@ public final class HunterRoute {
     }
 
     boolean flyingAlongTrail() {
-        return !(modernTrail != null && modernTrail.returning()) && stopPoint == null && following();
+        return !(modernTrail != null && modernTrail.returning()) && stopPoint == null && returnToTrail == null && following();
     }
 
     double trailFlightDistance() {
         return settings.decimal(modernTrail != null && following() ? "modern-path-distance" : "native-path-distance");
     }
+
+    int cruiseY(List<HunterGroundPoint> path, int feetY) { return new HunterCruiseAltitude(world).choose(path, feetY); }
 
     String failure(TickContext ctx) { return ctx.bb().get(ctx.owner(), FAILURE).orElse("UNKNOWN: no recorded failure"); }
 
@@ -1113,52 +1144,6 @@ public final class HunterRoute {
             return HunterCell.x(cell) + "," + HunterCell.z(cell) + " loaded=" + world.loaded(point) + " knowledge=" + navigation.knowledge(runtime.regions().grid(), dimension, cell);
         }).collect(java.util.stream.Collectors.joining("; "));
         runtime.log("UNSEEN_AHEAD from=" + view.probeOrigin() + " cells=[" + cells + "]");
-    }
-
-    void deferUnseenEnd(TickContext ctx) {
-        if (modernTrail == null || !modernTrail.canDeferUnseen(ctx.sensors())) return;
-        if (confirmedTrailEnd()) { endBranch("loaded-after-advance", true, HunterEndPlace.LOST, ctx); return; }
-        if (visibleContinuation()) return;
-        HunterViewEnd end = modernTrail.unseenOrigin(lastKnown);
-        HunterGrid grid = runtime.regions().grid();
-        if (modernTrail.view() != null) addModernFrontiers(modernTrail.view());
-        String identity = grid.trailMap.engaged();
-        String id = "unseen:" + (identity == null ? dimension + ":" + HunterCell.x(end.cap()) + "," + HunterCell.z(end.cap()) : identity);
-        HunterFrontier current = new HunterFrontier(id, "", java.util.Objects.toString(grid.trailMap.engaged(), ""), end.cap(), end.direction(), 1, player.epochMs());
-        HunterFrontier deferred = deferredUnseenFrontier(grid, current);
-        int count = ledger.deferUnseen(dimension, deferred, clockTick);
-        parkUnseenEnd(grid, deferred);
-        runtime.log("BRANCH_DEFERRED id=" + deferred.id() + " reason=unseen-after-advance confirmed=false attempt=" + count);
-        clearBranch();
-        ctx.progress("hunter unseen end deferred=" + deferred.id());
-    }
-
-    private HunterFrontier deferredUnseenFrontier(HunterGrid grid, HunterFrontier current) {
-        HunterFrontier deferred = branchFrontier != null && ledger.unseen(branchFrontier.id())
-            ? branchFrontier : null;
-        if (deferred != null) {
-            HunterFrontier remembered = ledger.unseenFrontier(deferred.id());
-            if (remembered != null) deferred = remembered;
-            if (choice.sameUnseenEnd(current, deferred)) return deferred;
-            continueUnseenEnd(grid, deferred);
-        }
-        return ledger.unseenFrontiers(dimension).stream()
-            .filter(root -> !ledger.ended(dimension, root.id()))
-            .filter(root -> choice.sameUnseenEnd(current, root)).findFirst().orElse(current);
-    }
-
-    private void continueUnseenEnd(HunterGrid grid, HunterFrontier deferred) {
-        for (String id : ledger.unseenGroup(deferred.id())) grid.removeFrontier(id);
-        choice.settle(deferred.id(), HunterBranchLedger.CONTINUED, "trail-continued-beyond-unseen-end");
-        ledger.releaseUnseenGroup(deferred.id());
-    }
-
-    private void parkUnseenEnd(HunterGrid grid, HunterFrontier deferred) {
-        grid.putFrontier(deferred);
-        for (String id : branchIds()) choice.parkUnseenAlias(id, deferred);
-        for (HunterFrontier branch : List.copyOf(grid.frontier.values())) choice.linkUnseenAlias(branch);
-        choice.forgetSavedFrontier();
-        runtime.log("FRONTIER_DEFERRED id=" + deferred.id() + " reason=unseen-end retryIn=" + HunterBranchLedger.UNSEEN_END_RETRY_TICKS);
     }
 
     void addModernFrontiers(HunterMapView view) {

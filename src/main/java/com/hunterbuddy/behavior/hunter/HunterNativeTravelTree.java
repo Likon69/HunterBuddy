@@ -172,7 +172,7 @@ public final class HunterNativeTravelTree {
 
     private static Node nativeFlight(HunterNativeCourse course) {
         return new Timeout(Integer.MAX_VALUE, new WithLease(Set.of(Resource.BARITONE, Resource.ROCKETS), LeasePolicy.WAIT,
-            new BaritoneElytraTo(HunterNativeCourse.DESTINATION, course.plan.baritone, course.plan.outputs, course::noteAirborne).limit(Integer.MAX_VALUE)));
+            course.flight()));
     }
 
     private static Node flyWithBackgroundRetargeting(HunterNativeCourse course) {

@@ -12,13 +12,16 @@ final class HunterTipSearch {
     private static final int MAX_REACH_CHUNKS = 64;
     private static final int MAX_SEARCH_CELLS = 8192;
     private static final int MIN_LEAF_DEPTH = 8;
-    private static final double FORWARD_ANGLE = Math.toRadians(100);
     private final HunterTrailMap.View view;
     private final List<Long> line;
     private final Set<Long> excluded;
     private final double tangent;
     private final int leafDepth;
     private final double splitWidth;
+    private final double width;
+    private final Map<Long, Boolean> followed = new HashMap<>();
+    private final Map<Long, Boolean> entryBand = new HashMap<>();
+    private final HunterEntryBand entry;
 
     record Result(List<Long> path, int depth, boolean trailAhead, boolean open, long split, List<List<Long>> exits) {}
     private record Leaf(long cell, List<Long> path, int depth) {}
@@ -28,9 +31,12 @@ final class HunterTipSearch {
         this.line = line;
         this.excluded = new HashSet<>(excluded);
         this.excluded.addAll(line);
+        this.width = width;
+        entry = new HunterEntryBand(view, line, width);
         tangent = HunterPolyline.tangent(line);
         leafDepth = Math.max(MIN_LEAF_DEPTH, 2 * HunterTipReader.lobeReach(width));
         splitWidth = Math.max(1, width * 2);
+        excludeKnownBand();
     }
 
     Result read() {
@@ -49,13 +55,15 @@ final class HunterTipSearch {
             for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
                 if (dx == 0 && dz == 0) continue;
                 long cell = HunterCell.key(HunterCell.x(from) + dx, HunterCell.z(from) + dz);
-                if (!forward(cap, cell) || !view.exclusions().allowedStep(from, cell)) continue;
+                if (!withinReach(cap, cell) || !view.exclusions().allowedStep(from, cell)) continue;
+                if (excluded.contains(cell) || wasFollowed(cell) && HunterPolyline.distance(cap, cell) > width / 2) continue;
                 HunterCellKnowledge knowledge = view.knowledge(cell);
                 if (!knowledge.trail()) {
-                    if (!knowledge.fresh()) open = true;
+                    if (knowledge.open()) open = true;
                     if (knowledge.open()) unknown.add(from);
                     continue;
                 }
+                if (inEntryBand(cell)) continue;
                 if (!visited.add(cell)) continue;
                 parent.put(cell, from);
                 depth.put(cell, depth.get(from) + 1);
@@ -72,13 +80,11 @@ final class HunterTipSearch {
             leaves.add(new Leaf(cell, path(cap, cell, parent), distance));
         }
         if (leaves.isEmpty()) {
-            long deepest = depth.keySet().stream().max((a, b) -> Integer.compare(depth.get(a), depth.get(b))).orElse(cap);
-            return new Result(simplified(cap, path(cap, deepest, parent)), depth.getOrDefault(deepest, 0), deepest != cap, open, cap, List.of());
+            return continuation(cap, parent, depth, open);
         }
         List<List<Leaf>> groups = groups(leaves);
         if (groups.size() < 2) {
-            Leaf deepest = leaves.stream().max((a, b) -> compare(a, b)).orElseThrow();
-            return new Result(simplified(cap, deepest.path()), deepest.depth(), true, open, cap, List.of());
+            return continuation(cap, parent, depth, open);
         }
         List<Leaf> representatives = new ArrayList<>();
         for (List<Leaf> group : groups) {
@@ -86,8 +92,7 @@ final class HunterTipSearch {
             if (representatives.isEmpty() || representatives.stream().allMatch(existing -> separated(existing, candidate))) representatives.add(candidate);
         }
         if (representatives.size() < 2) {
-            Leaf deepest = leaves.stream().max(this::compare).orElseThrow();
-            return new Result(simplified(cap, deepest.path()), deepest.depth(), true, open, cap, List.of());
+            return continuation(cap, parent, depth, open);
         }
         int common = commonPrefix(representatives);
         long split = common == 0 ? cap : representatives.getFirst().path().get(common - 1);
@@ -118,7 +123,44 @@ final class HunterTipSearch {
     private int compare(Leaf a, Leaf b) {
         int distance = Integer.compare(a.depth(), b.depth());
         if (distance != 0) return distance;
-        return Double.compare(alignment(b.cell()), alignment(a.cell()));
+        return Double.compare(alignment(a.cell()), alignment(b.cell()));
+    }
+
+    private Result continuation(long cap, Map<Long, Long> parent, Map<Long, Integer> depth, boolean open) {
+        long target = depth.keySet().stream().filter(cell -> cell != cap && !wasFollowed(cell))
+            .max((a, b) -> {
+                int advance = Double.compare(progress(a), progress(b));
+                if (advance != 0) return advance;
+                int aligned = Double.compare(alignment(a), alignment(b));
+                return aligned != 0 ? aligned : Integer.compare(depth.get(a), depth.get(b));
+            }).orElse(cap);
+        return new Result(simplified(cap, path(cap, target, parent)), depth.getOrDefault(target, 0), target != cap, open, cap, List.of());
+    }
+
+    private double progress(long cell) {
+        return (HunterCell.x(cell) - HunterCell.x(line.getLast())) * Math.cos(tangent)
+            + (HunterCell.z(cell) - HunterCell.z(line.getLast())) * Math.sin(tangent);
+    }
+
+    private boolean wasFollowed(long cell) {
+        return followed.computeIfAbsent(cell, key -> view.grid().trailMap.followed(key, width));
+    }
+
+    private boolean inEntryBand(long cell) {
+        return entryBand.computeIfAbsent(cell, entry::contains);
+    }
+
+    private void excludeKnownBand() {
+        long cap = line.getLast();
+        int radius = (int) Math.ceil(width / 2);
+        for (long entry : line) {
+            if (HunterPolyline.distance(entry, cap) > MAX_REACH_CHUNKS + radius) continue;
+            for (int dx = -radius; dx <= radius; dx++) for (int dz = -radius; dz <= radius; dz++) {
+                if (Math.hypot(dx, dz) > width / 2) continue;
+                long cell = HunterCell.key(HunterCell.x(entry) + dx, HunterCell.z(entry) + dz);
+                if (HunterPolyline.distance(cell, cap) > width / 2) excluded.add(cell);
+            }
+        }
     }
 
     private double alignment(long cell) {
@@ -158,11 +200,11 @@ final class HunterTipSearch {
         return new ArrayList<>(result.reversed());
     }
 
-    private boolean forward(long cap, long cell) {
+    private boolean withinReach(long cap, long cell) {
         double dx = HunterCell.x(cell) - HunterCell.x(cap);
         double dz = HunterCell.z(cell) - HunterCell.z(cap);
         double distance = Math.hypot(dx, dz);
-        return distance <= MAX_REACH_CHUNKS && dx * Math.cos(tangent) + dz * Math.sin(tangent) >= distance * Math.cos(FORWARD_ANGLE);
+        return distance <= MAX_REACH_CHUNKS;
     }
 
     private List<Long> simplified(long cap, List<Long> path) {
@@ -176,7 +218,8 @@ final class HunterTipSearch {
             List<Long> leg = HunterTopology.interpolate(simple.get(i - 1), simple.get(i));
             long previous = leg.getFirst();
             for (long cell : leg.subList(1, leg.size())) {
-                if (!view.knowledge(cell).trail() || excluded.contains(cell) || !view.exclusions().allowedStep(previous, cell)) return List.copyOf(path);
+                if (!view.knowledge(cell).trail() || excluded.contains(cell) || inEntryBand(cell)
+                    || !view.exclusions().allowedStep(previous, cell)) return List.copyOf(path);
                 result.add(cell);
                 previous = cell;
             }

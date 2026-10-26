@@ -5,62 +5,81 @@ import com.hunterbuddy.behavior.core.FailureCode;
 import com.hunterbuddy.behavior.core.NodeResult;
 import com.hunterbuddy.behavior.core.OperationFailure;
 import com.hunterbuddy.behavior.core.Running;
-import com.hunterbuddy.behavior.core.Sensors;
 import com.hunterbuddy.behavior.core.Success;
 import com.hunterbuddy.behavior.core.TickContext;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterAdvanceUnseenTrail extends Action {
     private static final int MAX_BRANCH_SEED_WAIT_TICKS = 200;
+    private static final int MAX_SURVEY_TICKS = 600;
     private final HunterRoute route;
     private int branchSeedWaitTicks;
+    private int surveyTicks;
+    private Long surveyCap;
+    private String surveyBranch;
 
     public HunterAdvanceUnseenTrail(HunterRoute route) {
-        super("advance-unseen-trail");
+        super("survey-open-trail-neighborhood");
         this.route = route;
         limit(Integer.MAX_VALUE);
     }
 
     @Override
-    protected void onActionStart(TickContext ctx) { route.movement.reset(); branchSeedWaitTicks = 0; }
+    protected void onActionStart(TickContext ctx) { route.movement.reset(); branchSeedWaitTicks = 0; surveyCap = null; surveyBranch = null; resetSurvey(); }
 
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            var trail = route.modernTrail;
-            if (trail.probesConfirmed(route)) {
-                route.endBranch("loaded-after-advance", true, HunterEndPlace.LOST, ctx);
+            HunterModernTrail trail = route.modernTrail;
+            HunterMapView view = trail.view();
+            if (view == null || view.branchId() == null) {
+                if (++branchSeedWaitTicks >= MAX_BRANCH_SEED_WAIT_TICKS) return Success.INSTANCE;
+                return new Running("waiting for the existing trail branch view");
+            }
+            if (!java.util.Objects.equals(surveyCap, view.cap()) || !java.util.Objects.equals(surveyBranch, view.branchId())) {
+                if (surveyBranch != null) trail.resetUnseen();
+                resetSurvey();
+                surveyCap = view.cap();
+                surveyBranch = view.branchId();
+            }
+            if (view.hasVisibleContinuation()) {
+                resetSurvey();
+                trail.resetUnseen();
+                trail.noteVisibleFollow();
                 return Success.INSTANCE;
             }
-            if (route.visibleContinuation()) { trail.noteVisibleFollow(); return Success.INSTANCE; }
-            if (trail.view() == null || trail.view().branchId() == null) {
-                if (++branchSeedWaitTicks >= MAX_BRANCH_SEED_WAIT_TICKS) return Success.INSTANCE;
-                return new Running("waiting for a seeded trail branch");
+            if (view.state() != HunterMapView.EndState.WAIT && view.state() != HunterMapView.EndState.CLOSED) {
+                resetSurvey();
+                trail.resetUnseen();
+                return Success.INSTANCE;
             }
-            var destination = trail.advanceUnseen(ctx.sensors(), route.lastKnown, route.runtime::log);
-            route.movement.reached(destination, HunterMoveKind.UNSEEN);
-            if (trail.unseenAdvanceLimit(ctx.sensors())) {
-                if (!trail.view().trailAhead()) { trail.refresh(); route.observeVisibleTrail(ctx); }
-                if (route.visibleContinuation()) { trail.noteVisibleFollow(); return Success.INSTANCE; }
-                if (trail.canDeferUnseen(ctx.sensors())) { route.deferUnseenEnd(ctx); return Success.INSTANCE; }
+            if (trail.probesConfirmed(route)) {
+                route.endBranch("loaded-after-neighborhood-survey", true, HunterEndPlace.LOST, ctx);
+                return Success.INSTANCE;
             }
-            route.checkRejectedFlight(destination);
-            if (trail.unseenAdvanceExpired()) return expired(trail, destination, ctx.sensors());
-            route.heading = trail.unseenHeading();
-            route.aim(destination, ctx);
-            route.noteTrailEnd(HunterEndCause.CONTINUES);
-            return new Running("advancing within the unseen trail allowance");
+            if (view.state() == HunterMapView.EndState.WAIT) surveyTicks++;
+            if (view.state() == HunterMapView.EndState.WAIT && surveyTicks >= MAX_SURVEY_TICKS) {
+                resetSurvey();
+                trail.refresh();
+            }
+            return advance(ctx, trail);
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
     }
 
-    private NodeResult expired(HunterModernTrail trail, BlockPos destination, Sensors sensors) {
-        if (trail.restartAdvance()) {
-            route.movement.missed();
-            return new Running("restarting the advance that ran out of time");
+    private void resetSurvey() { surveyTicks = 0; }
+
+    private NodeResult advance(TickContext ctx, HunterModernTrail trail) {
+        BlockPos destination = trail.advanceUnseen(ctx.sensors(), route.lastKnown);
+        if (route.movement.reached(destination, HunterMoveKind.UNSEEN)) {
+            if (trail.view().state() == HunterMapView.EndState.WAIT) trail.nextUnseenProbe();
+            trail.refresh();
+            return new Running("checking the next direction around the open trail end");
         }
-        if (!sensors.gliding()) throw HunterPathReason.UNREACHABLE.failure();
-        route.noteBlockedFlight(destination, HunterPathReason.UNREACHABLE);
-        return new Running("the advance target is a blocked flight, the flight guard handles it");
+        route.checkRejectedFlight(destination);
+        route.heading = trail.unseenHeading();
+        route.aim(destination, ctx);
+        route.noteTrailEnd(HunterEndCause.CONTINUES);
+        return new Running("loading and inspecting chunks around the open trail end");
     }
 }

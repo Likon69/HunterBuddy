@@ -19,7 +19,7 @@ public final class HunterTrailMap {
     private static final double CURSOR_ASSIGNMENT_WEIGHT = 1000000;
     private static final int REGION_CHUNKS = 32;
     private static final int MATCH_CHUNKS = 1;
-    private static final double CURSOR_BACKTRACK_CELLS = 1;
+    private static final int FRONT_SCAN_CHUNKS = 12;
     private final Map<String, Branch> branches = new LinkedHashMap<>();
     private final Map<String, Junction> junctions = new LinkedHashMap<>();
     private final Map<String, Set<String>> covered = new HashMap<>();
@@ -38,6 +38,9 @@ public final class HunterTrailMap {
     private final Map<Long, Set<String>> junctionRegions = new HashMap<>();
     private final Map<String, Set<String>> branchJunctions = new HashMap<>();
     private final Map<String, Long> frontierRegions = new HashMap<>();
+    private HunterGroundPoint previousPlayer;
+    private double traveledSinceProjection;
+    private boolean offBranch;
     private final Set<Long> dirtyRegions = new HashSet<>();
     final HunterRouteTrace trace = new HunterRouteTrace(residentRegions::contains, dirtyRegions::add);
     private Consumer<String> log = line -> {};
@@ -159,11 +162,33 @@ public final class HunterTrailMap {
         if (previous == null || !cursors.containsKey(previous.id())) return;
         double prior = cursors.get(previous.id());
         HunterGroundPoint anchor = HunterPolyline.at(previous.line(), prior);
-        double baseline = HunterPolyline.project(branch.line(), anchor).cursor();
-        double projected = HunterPolyline.project(branch.line(), branch.id().equals(engaged) && player != null ? player : anchor).cursor();
+        double baseline = boundedProjection(branch, anchor, prior, traveledSinceProjection + 2);
+        double projected = boundedProjection(branch, branch.id().equals(engaged) && player != null ? player : anchor,
+            baseline, traveledSinceProjection + 2);
         int direction = directions.getOrDefault(branch.id(), 1);
-        double cursor = direction > 0 ? Math.max(baseline - CURSOR_BACKTRACK_CELLS, projected) : Math.min(baseline + CURSOR_BACKTRACK_CELLS, projected);
+        double cursor = direction > 0 ? Math.max(baseline, projected) : Math.min(baseline, projected);
         cursors.put(branch.id(), Math.clamp(cursor, 0, branch.line().size() - 1));
+    }
+
+    private double boundedProjection(Branch branch, HunterGroundPoint point, double cursor, double reach) {
+        int direction = directions.getOrDefault(branch.id(), 1);
+        int low = direction > 0 ? Math.max(0, (int) Math.floor(cursor)) : Math.max(0, (int) Math.floor(cursor - reach));
+        int high = direction > 0 ? Math.min(branch.line().size() - 2, (int) Math.ceil(cursor + reach))
+            : Math.min(branch.line().size() - 2, (int) Math.ceil(cursor));
+        double best = Double.POSITIVE_INFINITY, result = cursor;
+        for (int i = low; i <= high; i++) {
+            long a = branch.line().get(i), b = branch.line().get(i + 1);
+            double dx = HunterCell.x(b) - HunterCell.x(a), dz = HunterCell.z(b) - HunterCell.z(a);
+            double square = dx * dx + dz * dz;
+            double t = square == 0 ? 0 : Math.clamp(((point.x() - HunterCell.x(a) - .5) * dx
+                + (point.z() - HunterCell.z(a) - .5) * dz) / square, 0, 1);
+            double distance = Math.hypot(point.x() - HunterCell.x(a) - .5 - t * dx,
+                point.z() - HunterCell.z(a) - .5 - t * dz);
+            double at = i + t;
+            if (direction > 0 && (at < cursor || at > cursor + reach) || direction < 0 && (at > cursor || at < cursor - reach)) continue;
+            if (distance < best) { best = distance; result = at; }
+        }
+        return result;
     }
 
     private List<Long> availableRun(List<Long> line, LongPredicate allowed, long preferred) {
@@ -331,6 +356,11 @@ public final class HunterTrailMap {
 
     boolean covers(HunterGroundPoint player) { return nearest(player) != null; }
 
+    Long nearestCell(HunterGroundPoint point) {
+        Branch branch = nearest(point);
+        return branch == null ? null : branch.line().get(closest(branch.line(), point));
+    }
+
     private Branch nearest(HunterGroundPoint player) {
         return index.window((int) player.x(), (int) player.z(), LOCAL_WINDOW).stream()
             .map(branches::get).filter(java.util.Objects::nonNull)
@@ -366,7 +396,7 @@ public final class HunterTrailMap {
         if (id == null || !branches.containsKey(id)) return;
         enter(branches.get(id), entrance, heading);
     }
-    void release() { engaged = null; }
+    void release() { engaged = null; previousPlayer = null; traveledSinceProjection = 0; offBranch = false; }
     public String engaged() { return engaged; }
     public List<Branch> branches() { return List.copyOf(branches.values()); }
     List<Branch> around(int x, int z, int radius) { return index.window(x, z, radius).stream().map(branches::get).filter(java.util.Objects::nonNull).toList(); }
@@ -382,6 +412,7 @@ public final class HunterTrailMap {
     }
 
     double width() { Branch branch = branches.get(engaged); return branch == null ? 1 : branch.width(); }
+    boolean followed(long cell, double width) { return trace.followed(cell, width / 2); }
     double cursor() { Branch branch = branches.get(engaged); return branch == null ? 0 : abscissa(branch, cursors.getOrDefault(engaged, 0.0)); }
     double tangent() {
         Branch branch = branches.get(engaged);
@@ -399,25 +430,17 @@ public final class HunterTrailMap {
 
     double project(HunterGroundPoint player) {
         this.player = player;
+        if (previousPlayer != null) traveledSinceProjection += previousPlayer.distanceTo(player);
+        previousPlayer = player;
         Branch branch = branches.get(engaged);
         if (branch == null || branch.line().size() < 2) return 0;
         double old = cursors.getOrDefault(engaged, 0.0);
-        double best = Double.POSITIVE_INFINITY;
-        double cursor = old;
-        int start = Math.max(0, (int) old - LOCAL_WINDOW);
-        int end = Math.min(branch.line().size() - 2, (int) old + LOCAL_WINDOW);
-        for (int i = start; i <= end; i++) {
-            long a = branch.line().get(i);
-            long b = branch.line().get(i + 1);
-            double dx = HunterCell.x(b) - HunterCell.x(a);
-            double dz = HunterCell.z(b) - HunterCell.z(a);
-            double square = dx * dx + dz * dz;
-            double t = square == 0 ? 0 : Math.clamp(((player.x() - HunterCell.x(a) - .5) * dx + (player.z() - HunterCell.z(a) - .5) * dz) / square, 0, 1);
-            double distance = Math.hypot(player.x() - HunterCell.x(a) - .5 - t * dx, player.z() - HunterCell.z(a) - .5 - t * dz);
-            if (distance < best) { best = distance; cursor = i + t; }
-        }
+        double cursor = boundedProjection(branch, player, old, Math.max(2, traveledSinceProjection + 2));
+        double distance = HunterPolyline.at(branch.line(), cursor).distanceTo(player);
+        offBranch = distance > branch.width() / 2 + 2;
+        traveledSinceProjection = 0;
         cursors.put(engaged, cursor);
-        if (best > branch.width() / 2 + 1) return 0;
+        if (offBranch) return 0;
         Set<String> intervals = covered.computeIfAbsent(engaged, key -> new HashSet<>());
         double gain = 0;
         int from = (int) Math.ceil(Math.min(old, cursor) * 16);
@@ -425,6 +448,8 @@ public final class HunterTrailMap {
         for (int i = from; i < to; i++) if (intervals.add(interval(branch, i))) gain += (abscissa(branch, (i + 1) / 16.0) - abscissa(branch, i / 16.0));
         return gain;
     }
+
+    boolean offBranch() { return offBranch; }
 
     private static String interval(Branch branch, int interval) {
         int edge = interval / 16;
@@ -444,6 +469,16 @@ public final class HunterTrailMap {
         return List.copyOf(line);
     }
 
+    List<Long> behind(int chunks) {
+        Branch branch = branches.get(engaged);
+        if (branch == null) return List.of();
+        int step = -directions.getOrDefault(engaged, 1);
+        int at = Math.clamp((int) Math.round(cursors.getOrDefault(engaged, 0.0)), 0, branch.line().size() - 1);
+        List<Long> line = new ArrayList<>();
+        for (int i = at; i >= 0 && i < branch.line().size() && line.size() <= chunks; i += step) line.add(branch.line().get(i));
+        return List.copyOf(line);
+    }
+
     Tip readTip(View view) {
         Branch branch = branches.get(engaged);
         if (branch == null) return null;
@@ -456,34 +491,78 @@ public final class HunterTrailMap {
         searches.put(engaged, search);
         if (!search.exits().isEmpty() && search.split() == oriented.getLast()) publishSearchExits(branch, search);
         if (search.open() && tip.closed()) tip = new Tip(tip.cell(), tip.tangent(), tip.rays(), false);
-        Ray forward = tip.rays().getFirst();
-        if (forward.open() && forward.cells().isEmpty()) { tips.put(engaged, tip); return tip; }
         List<Long> supported = search.path();
-        boolean fork = !search.exits().isEmpty();
-        if (fork || search.depth() > HunterTipReader.lobeReach(branch.width())) {
-            List<Long> extension = new ArrayList<>();
-            for (long cell : supported) {
-                if (index.owner(cell) != null) break;
-                extension.add(cell);
-            }
-            if (fork ? !extension.isEmpty() : extension.size() > HunterTipReader.lobeReach(branch.width())) {
-                int direction = directions.getOrDefault(engaged, 1);
-                List<Long> line = new ArrayList<>(direction > 0 ? branch.line() : branch.line().reversed());
-                line.addAll(extension);
-                if (direction < 0) {
-                    line = new ArrayList<>(line.reversed());
-                }
-                Branch grown = new Branch(branch.id(), branch.parent(), line, branch.width());
-                if (!residentRegions.contains(grown.owner())) { tips.put(engaged, tip); return tip; }
-                if (direction < 0) cursors.computeIfPresent(engaged, (id, cursor) -> cursor + extension.size());
-                putBranch(grown);
-                log.accept("MAP_BRANCH_EXTENDED id=" + grown.id() + " cells=" + extension.size() + " tip=" + supported.getLast());
-                if (!search.exits().isEmpty()) publishSearchExits(grown, search);
-                tip = read(view, grown);
-            }
+        List<Long> extension = new ArrayList<>();
+        for (long cell : supported) {
+            if (index.owner(cell) != null) break;
+            if (followed(cell, branch.width())) continue;
+            extension.add(cell);
         }
+        logFront(view, oriented, extension.size());
+        if (!extension.isEmpty() && (search.exits().isEmpty() || extension.size() > HunterTipReader.lobeReach(branch.width()))) {
+            int direction = directions.getOrDefault(engaged, 1);
+            List<Long> line = new ArrayList<>(direction > 0 ? branch.line() : branch.line().reversed());
+            line.addAll(extension);
+            if (direction < 0) {
+                line = new ArrayList<>(line.reversed());
+            }
+            Branch grown = new Branch(branch.id(), branch.parent(), line, branch.width());
+            if (!residentRegions.contains(grown.owner())) { tips.put(engaged, tip); return tip; }
+            if (direction < 0) cursors.computeIfPresent(engaged, (id, cursor) -> cursor + extension.size());
+            putBranch(grown);
+            branch = grown;
+            log.accept("MAP_BRANCH_EXTENDED id=" + grown.id() + " cells=" + extension.size() + " tip=" + extension.getLast());
+            if (!search.exits().isEmpty()) publishSearchExits(grown, search);
+            tip = read(view, grown);
+        }
+        if (tip.closed()) publishObservedFrontiers(view, branch, tip);
         tips.put(engaged, tip);
         return tip;
+    }
+
+    private void publishObservedFrontiers(View view, Branch branch, Tip tip) {
+        List<Long> line = directions.getOrDefault(engaged, 1) > 0 ? branch.line() : branch.line().reversed();
+        int reach = Math.min(64, HunterTipReader.lobeReach(branch.width()) + 1);
+        HunterEntryBand entry = new HunterEntryBand(view, line, branch.width());
+        Set<Long> pending = new HashSet<>();
+        for (int dx = -reach; dx <= reach; dx++) for (int dz = -reach; dz <= reach; dz++) {
+            if (Math.hypot(dx, dz) > reach) continue;
+            long cell = HunterCell.key(HunterCell.x(tip.cell()) + dx, HunterCell.z(tip.cell()) + dz);
+            if (index.owner(cell) != null || followed(cell, branch.width()) || !view.knowledge(cell).trail()
+                || view.exclusions().forbidden(cell) || entry.contains(cell)) continue;
+            pending.add(cell);
+        }
+        while (!pending.isEmpty()) {
+            long anchor = pending.stream().mapToLong(Long::longValue).min().orElseThrow();
+            Set<Long> component = HunterTrailSeed.component(anchor, new HunterTrailSeed.Reach(tip.cell(), reach), pending::contains);
+            pending.removeAll(component);
+            if (view.grid().frontier.values().stream().anyMatch(frontier -> component.contains(frontier.target()))) continue;
+            long target = component.stream().max(Comparator.comparingDouble((Long cell) -> HunterPolyline.distance(tip.cell(), cell))
+                .thenComparingLong(Long::longValue)).orElseThrow();
+            double heading = Math.atan2(HunterCell.z(target) - HunterCell.z(tip.cell()), HunterCell.x(target) - HunterCell.x(tip.cell()));
+            HunterTrailSeed.Fit fit = HunterTrailSeed.fit(component, heading);
+            view.grid().putFrontier(new HunterFrontier("observed-trail:" + anchor, "", "", target,
+                fit == null ? heading : fit.direction().sense(), 1, System.currentTimeMillis()));
+        }
+    }
+
+    private void logFront(View view, List<Long> line, int grown) {
+        long cap = line.getLast();
+        double tangent = HunterPolyline.tangent(line);
+        if (!Double.isFinite(tangent)) return;
+        int trail = 0, pending = 0, unknown = 0, other = 0, farthest = 0;
+        for (int dx = -FRONT_SCAN_CHUNKS; dx <= FRONT_SCAN_CHUNKS; dx++) for (int dz = -FRONT_SCAN_CHUNKS; dz <= FRONT_SCAN_CHUNKS; dz++) {
+            double along = dx * Math.cos(tangent) + dz * Math.sin(tangent);
+            if (along <= 0) continue;
+            switch (view.knowledge(HunterCell.key(HunterCell.x(cap) + dx, HunterCell.z(cap) + dz)).state()) {
+                case TRAIL -> { trail++; farthest = Math.max(farthest, (int) Math.round(along)); }
+                case PENDING -> pending++;
+                case UNKNOWN -> unknown++;
+                default -> other++;
+            }
+        }
+        log.accept("TIP_FRONT grown=" + grown + " trailAhead=" + trail + " farthestTrail=" + farthest
+            + " pending=" + pending + " unknown=" + unknown + " other=" + other);
     }
 
     private void publishSearchExits(Branch parent, HunterTipSearch.Result search) {
@@ -494,6 +573,7 @@ public final class HunterTrailMap {
         for (List<Long> path : search.exits()) {
             List<Long> cells = new ArrayList<>(path);
             if (cells.size() < 2 || cells.getFirst() != search.split()) continue;
+            if (cells.stream().skip(1).allMatch(cell -> followed(cell, parent.width()))) continue;
             String id = parent.id() + ":fork:" + search.split() + ":" + number++;
             Branch exit = new Branch(id, parent.id(), cells, parent.width());
             if (!residentRegions.contains(exit.owner())) continue;
@@ -522,16 +602,24 @@ public final class HunterTrailMap {
             .filter(branch -> {
                 List<Long> line = oriented(branch, tip.cell());
                 return line.size() > 1 && exclusions.allowedStep(tip.cell(), line.getFirst())
-                    && exclusions.allowedStep(line.getFirst(), line.get(1)) && !exclusions.towardHighway(line);
+                    && exclusions.allowedStep(line.getFirst(), line.get(1)) && !exclusions.towardHighway(line)
+                    && line.stream().skip(1).anyMatch(cell -> !followed(cell, branch.width()));
             }).toList();
     }
 
-    Branch continuation(Tip tip, HunterTrailExclusions exclusions) {
+    Branch continuation(Tip tip, HunterTrailExclusions exclusions, double preferredHeading) {
         if (tip.rays().getFirst().open() && tip.rays().getFirst().cells().isEmpty()) return null;
         List<Branch> exits = exits(tip, exclusions);
         if (exits.isEmpty()) return null;
-        Branch straight = exits.stream().min(Comparator.comparingDouble(branch -> deviation(tip, branch))).orElseThrow();
-        return straight;
+        double best = exits.stream().mapToDouble(branch -> deviation(tip, branch)).min().orElseThrow();
+        return exits.stream().filter(branch -> deviation(tip, branch) <= best + Math.toRadians(2))
+            .min(Comparator.comparingDouble(branch -> headingDeviation(branch, tip.cell(), preferredHeading))).orElseThrow();
+    }
+
+    private double headingDeviation(Branch branch, long entrance, double heading) {
+        List<Long> line = oriented(branch, entrance);
+        double tangent = HunterPolyline.tangent(line.subList(0, Math.min(LOCAL_TANGENT_CELLS, line.size())));
+        return Math.abs(Math.IEEEremainder(tangent - heading, 2 * Math.PI));
     }
 
     private double deviation(Tip tip, Branch branch) {

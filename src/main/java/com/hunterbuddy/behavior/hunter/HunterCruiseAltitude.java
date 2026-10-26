@@ -6,7 +6,7 @@ import net.minecraft.util.math.BlockPos;
 
 final class HunterCruiseAltitude {
     private static final int PREFERRED_Y = 112;
-    private static final int MINIMUM_Y = 16;
+    private static final int MINIMUM_Y = 64;
     private static final int PREFERRED_LOW_Y = 104;
     private static final int PREFERRED_HIGH_Y = 120;
     private static final int CEILING_MARGIN_Y = 124;
@@ -16,7 +16,7 @@ final class HunterCruiseAltitude {
     HunterCruiseAltitude(WorldReader world) { this.world = world; }
 
     int choose(List<HunterGroundPoint> path, int feetY) {
-        int fallback = Math.clamp(feetY, MINIMUM_Y, PREFERRED_HIGH_Y);
+        int fallback = Math.max(feetY, MINIMUM_Y);
         try {
             HunterGroundPoint arrival = lastLoaded(path, fallback);
             if (arrival == null) return fallback;
@@ -27,8 +27,8 @@ final class HunterCruiseAltitude {
             for (int offset = PREFERRED_Y - PREFERRED_LOW_Y + 1; offset <= PREFERRED_Y - MINIMUM_Y; offset++) {
                 int lower = PREFERRED_Y - offset;
                 int upper = PREFERRED_Y + offset;
-                if (lower >= MINIMUM_Y && clear(arrival, lower)) return lower;
                 if (upper <= CEILING_MARGIN_Y && clear(arrival, upper)) return upper;
+                if (lower >= MINIMUM_Y && clear(arrival, lower)) return lower;
             }
         } catch (RuntimeException ex) { return fallback; }
         return fallback;

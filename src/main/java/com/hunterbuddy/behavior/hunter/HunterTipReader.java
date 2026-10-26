@@ -7,7 +7,7 @@ import java.util.Set;
 
 final class HunterTipReader {
     private static final int FAN_RAYS = 64;
-    private static final int OBSERVATION_MARGIN = 8;
+    private static final int OBSERVATION_MARGIN = 1;
     private static final int MAX_OBSERVATION_REACH = 64;
     private static final double BAND_CORNER_FACTOR = Math.sqrt(2);
     private final HunterTrailMap.View view;
@@ -36,8 +36,7 @@ final class HunterTipReader {
         excludeEntry(cap, tangent);
         List<HunterTrailMap.Ray> rays = new ArrayList<>();
         for (int i = 0; i < FAN_RAYS; i++) rays.add(ray(cap, tangent + i * 2 * Math.PI / FAN_RAYS));
-        boolean closed = rays.stream().allMatch(ray -> ray.termination() == HunterCellKnowledge.State.FRESH && HunterPolyline.distance(cap, ray.last()) <= lobeReach)
-            && closedNeighborhood(cap);
+        boolean closed = closedNeighborhood(cap);
         return new HunterTrailMap.Tip(cap, tangent, List.copyOf(rays), closed);
     }
 
@@ -66,6 +65,8 @@ final class HunterTipReader {
             if (excluded.contains(cell) || cell == last) continue;
             if (!view.exclusions().allowedStep(last, cell)) return new HunterTrailMap.Ray(last, List.copyOf(support), HunterCellKnowledge.State.OUTSIDE, heading);
             HunterCellKnowledge knowledge = view.knowledge(cell);
+            if (knowledge.trail() && view.grid().trailMap.followed(cell, width))
+                return new HunterTrailMap.Ray(last, List.copyOf(support), HunterCellKnowledge.State.OUTSIDE, heading);
             if (!knowledge.trail()) return new HunterTrailMap.Ray(last, List.copyOf(support), knowledge.state(), heading);
             support.add(cell);
             last = cell;
@@ -80,7 +81,7 @@ final class HunterTipReader {
             long cell = HunterCell.key(HunterCell.x(cap) + dx, HunterCell.z(cap) + dz);
             if (excluded.contains(cell)) continue;
             HunterCellKnowledge knowledge = view.knowledge(cell);
-            if (!knowledge.fresh() && !(knowledge.trail() && distance <= lobeReach)) return false;
+            if (knowledge.open()) return false;
         }
         return true;
     }

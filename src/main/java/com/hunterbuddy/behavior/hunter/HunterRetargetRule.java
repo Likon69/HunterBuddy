@@ -22,7 +22,7 @@ final class HunterRetargetRule {
         return spaced(tick) && (turnDegrees > settings.decimal("native-turn-angle") || farEnough(deviation));
     }
 
-    private boolean spaced(long tick) { return sentAt == NEVER || tick - sentAt >= settings.integer("native-retarget-min-ticks"); }
+    boolean spaced(long tick) { return sentAt == NEVER || tick - sentAt >= settings.integer("native-retarget-min-ticks"); }
 
     private boolean farEnough(double deviation) { return deviation >= settings.decimal("native-retarget-min-blocks"); }
 }

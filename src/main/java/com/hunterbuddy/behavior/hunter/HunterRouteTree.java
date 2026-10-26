@@ -60,6 +60,8 @@ public final class HunterRouteTree {
     }
 
     private static Node flightAnchorFailure(HunterRoute route) {
+        if (route.following() && (route.dimension() == HunterDimension.NETHER && route.world.feet().getY() < 64 || route.flightTargetRefused()))
+            return new HunterClearRefusedFlightTarget(route);
         if (!route.flightAnchorExhausted()) return noteRouteFailure(route, "FLIGHT_PATH_ANCHOR");
         return new Sequence("reject-flight-target-and-resume-route", fallback("FLIGHT_PATH_ANCHOR_EXIT",
             new Fail(FailureCode.REFUSED, "flight target refused after bounded air anchor attempts"), blockedFlightStageFallback(route)),
@@ -67,6 +69,7 @@ public final class HunterRouteTree {
     }
 
     private static Node blockedFlightStageFallback(HunterRoute route) {
+        if (route.following()) return new HunterClearRefusedFlightTarget(route);
         if (route.approachKey != null) return new HunterNoteApproachFailure(route);
         return route.frontierChosen() ? new HunterDeferFrontier(route) : endBranchAfterStage(route, route.stage());
     }
@@ -74,12 +77,14 @@ public final class HunterRouteTree {
     private static List<Node> relocating(HunterRoute route) {
         return List.of(
             crossingDueNow(route),
+            guard("return-to-known-trail", route::returnToTrailDue,
+                fallback("RETURN_TO_TRAIL", new HunterReturnToTrail(route), noteRouteFailure(route, "RETURN_TO_TRAIL"))),
             guard("anchor-return", route::returningToAnchor, fallback("RETURN", new Timeout(transitionTicks(route), new HunterReturnToAnchor(route)), endBranchAfterStage(route, "RETURN"))),
             guard("frontier-chosen", route::frontierChosen, fallback("TRANSIT", new Deferred("frontier-transit", () -> transitToFrontier(route)), new HunterDeferFrontier(route))),
             guard("branch-on-highway", route::branchOnHighway, fallback("ROUTE", new HunterDropHighwayBranch(route, "branch follows the highway"), noteRouteFailure(route, "ROUTE"))),
             inspectStopPoint(route),
-            guard("unseen-trail-ahead", route::unseenAdvanceDue, fallback("UNSEEN_ADVANCE",
-                new HunterAdvanceUnseenTrail(route), endBranchAfterStage(route, "UNSEEN_ADVANCE"))));
+            guard("unseen-trail-neighborhood", route::unseenAdvanceDue, fallback("UNSEEN_ADVANCE",
+                new HunterAdvanceUnseenTrail(route), noteRouteFailure(route, "UNSEEN_ADVANCE"))));
     }
 
     private static List<Node> endingTheTrail(HunterRoute route) {

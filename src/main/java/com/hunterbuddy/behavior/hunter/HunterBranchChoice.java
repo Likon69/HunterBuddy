@@ -17,11 +17,14 @@ final class HunterBranchChoice {
     private static final long TRAIL_COUNT_TICKS = 40;
     private static final int TRAIL_COUNT_ENTRIES = 256;
     private static final long MILLIS_PER_SECOND = 1000L;
+    private static final long OBSERVATION_HASH_FACTOR = 31;
+    private static final int MAX_END_OBSERVATION_REACH = 64;
     private final HunterRoute route;
     private final Map<String, Integer> attempts = new HashMap<>();
     private final Set<String> unknownFrontiers = new HashSet<>();
     private final Set<String> visitedFrontiers = new HashSet<>();
     private final Map<Long, long[]> trailCellCounts = new HashMap<>();
+    private final Map<String, EndObservation> endObservations = new HashMap<>();
     private CompletableFuture<HunterFrontier> saved;
     private long savedReadAt = Long.MIN_VALUE;
     private HunterFrontier next;
@@ -49,7 +52,10 @@ final class HunterBranchChoice {
 
     void noteFailure(String id) { route.ledger.noteFailure(id); }
 
-    void forgetUnknownFrontiers() { unknownFrontiers.clear(); }
+    void forgetUnknownFrontiers() {
+        unknownFrontiers.clear();
+        endObservations.clear();
+    }
 
     void forgetSavedFrontier() { saved = null; }
 
@@ -57,6 +63,7 @@ final class HunterBranchChoice {
         resuming = false;
         saved = null;
         next = null;
+        endObservations.clear();
     }
 
     HunterFrontier best() {
@@ -149,7 +156,8 @@ final class HunterBranchChoice {
     }
 
     private boolean retryReady(HunterFrontier branch) {
-        return !route.ledger.unseenAlias(branch.id()) && route.ledger.unseenRetryIn(branch.id(), route.clockTick()) == 0;
+        if (route.ledger.unseenAlias(branch.id()) || route.ledger.unseenRetryIn(branch.id(), route.clockTick()) > 0) return false;
+        return !route.ledger.unseen(branch.id()) || route.ledger.unseenChanged(branch.id(), endObservation(branch));
     }
 
     private boolean deferredCanonical(HunterFrontier branch) {
@@ -157,13 +165,34 @@ final class HunterBranchChoice {
     }
 
     private HunterFrontier deferredFallback() {
-        HunterFrontier found = bestAmong(this::deferredCanonical, branch -> attempts.getOrDefault(branch.id(), 0));
+        HunterFrontier found = bestAmong(branch -> deferredCanonical(branch) && retryReady(branch), branch -> attempts.getOrDefault(branch.id(), 0));
         if (found != null || fieldPending) return found;
         HunterGrid grid = route.runtime.regions().grid();
         return grid == null ? null : grid.frontier.values().stream().filter(this::deferredCanonical)
+            .filter(this::retryReady)
             .filter(branch -> !route.ledger.ended(route.dimension(), branch.id()))
             .min(Comparator.comparingInt((HunterFrontier branch) -> attempts.getOrDefault(branch.id(), 0))
                 .thenComparingDouble(branch -> route.distance(branch.target())).thenComparing(HunterFrontier::id)).orElse(null);
+    }
+
+    private Long endObservation(HunterFrontier frontier) {
+        EndObservation known = endObservations.get(frontier.id());
+        if (known != null && route.clockTick() - known.tick() < TRAIL_COUNT_TICKS) return known.signature();
+        HunterGrid grid = route.runtime.regions().grid();
+        HunterTrailMap.Branch branch = grid == null ? null : grid.trailMap.branch(frontier.segment());
+        if (branch == null) return null;
+        int reach = Math.min(MAX_END_OBSERVATION_REACH, HunterTipReader.lobeReach(branch.width()) + 1);
+        long signature = reach;
+        for (int dx = -reach; dx <= reach; dx++) for (int dz = -reach; dz <= reach; dz++) {
+            if (Math.hypot(dx, dz) > reach) continue;
+            int x = HunterCell.x(frontier.target()) + dx, z = HunterCell.z(frontier.target()) + dz;
+            if (!grid.regions.containsKey(HunterRegion.key(x, z))) return null;
+            ChunkEra era = route.navigation.era(grid, route.dimension(), x, z);
+            signature = OBSERVATION_HASH_FACTOR * signature + era.ordinal();
+        }
+        if (endObservations.size() >= TRAIL_COUNT_ENTRIES) endObservations.clear();
+        endObservations.put(frontier.id(), new EndObservation(route.clockTick(), signature));
+        return signature;
     }
 
     private void linkUnseenFrontiers() {
@@ -339,11 +368,16 @@ final class HunterBranchChoice {
         if (!resuming) route.ledger.parkedIds().stream().filter(id -> !route.ledger.woken(id, this::trailCellsNear)).forEach(excluded::add);
         excluded.addAll(unknownFrontiers);
         excluded.addAll(visitedFrontiers);
-        route.ledger.parkedIds().stream().filter(id -> route.ledger.unseenAlias(id) || route.ledger.unseenRetryIn(id, route.clockTick()) > 0).forEach(excluded::add);
+        route.ledger.parkedIds().stream().filter(id -> route.ledger.unseen(id) && !unseenReady(id)).forEach(excluded::add);
         if (grid == null) return excluded;
         for (String id : grid.traversed) { excluded.add(id + ":A"); excluded.add(id + ":B"); }
         grid.frontier.values().stream().filter(branch -> visitedBand(grid, branch)).forEach(branch -> excluded.add(branch.id()));
         return excluded;
+    }
+
+    private boolean unseenReady(String id) {
+        HunterFrontier frontier = route.ledger.unseenFrontier(id);
+        return frontier != null && !route.ledger.unseenAlias(id) && retryReady(frontier);
     }
 
     private boolean savedFrontierUsable() {
@@ -382,4 +416,6 @@ final class HunterBranchChoice {
     private record RatedFrontier(HunterFrontier branch, int attempts, double score, long order) {}
 
     private record FrontierCandidate(HunterFrontier branch, double bound, int rank) {}
+
+    private record EndObservation(long tick, long signature) {}
 }

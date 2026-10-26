@@ -35,7 +35,7 @@ final class HunterAirArrival {
             default -> Math.atan2(-dz, -dx);
         };
         if (distance <= route.settings.decimal("air-arrival-blocks")) reason = Reason.RADIUS;
-        else if (passed(dx, dz)) reason = Reason.PASSED;
+        else if (kind != HunterMoveKind.UNSEEN && passed(dx, dz)) reason = Reason.PASSED;
         if (reason == null) return false;
         route.finishFlightPoint();
         route.runtime.log("MOVE_ARRIVED kind=" + kind + " closest=" + closest + " reason=" + reason.label);

@@ -21,8 +21,7 @@ public class HunterRetargetNativePath extends Action {
 
     protected String retargetReason(TickContext ctx, BlockPos desired, double heading) {
         if (course.pendingReason != null) return null;
-        return course.retargets.reason(course.distanceToCommanded(ctx.sensors()), course.turnTo(heading),
-            course.deviationFromCommanded(desired), ctx.tick());
+        return course.retargetReason(ctx, desired, heading);
     }
 
     protected FailureCode unexpectedFailure() { return FailureCode.FAULT; }
@@ -33,7 +32,7 @@ public class HunterRetargetNativePath extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            BlockPos desired = targetWait.observe(course.destination.get());
+            BlockPos desired = course.nextTarget(targetWait);
             if (desired == null) return new Running("waiting for a known-terrain flight target");
             double heading = Math.atan2(desired.getZ() - ctx.sensors().z(), desired.getX() - ctx.sensors().x());
             String reason = retargetReason(ctx, desired, heading);

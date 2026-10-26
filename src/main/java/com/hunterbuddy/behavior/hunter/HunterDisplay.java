@@ -15,7 +15,6 @@ public final class HunterDisplay {
     private final HunterEvaluation evaluation;
     private final HunterWaypoints waypoints;
     private final HunterInfo info;
-    private final HunterMapPanel panel = new HunterMapPanel();
     private HunterRoute route;
     private List<String> checkLines = List.of();
     private boolean waypointEnabled;
@@ -29,6 +28,7 @@ public final class HunterDisplay {
         this.log = log;
         this.world = world;
         this.regions = regions;
+        HunterMapPanel.bind(settings, () -> world.dimension() == null ? null : HunterAtlasMaps.atlas(world.server(), world.dimension()));
         this.chunks = chunks;
         this.signals = signals;
         this.evaluation = evaluation;
@@ -52,14 +52,6 @@ public final class HunterDisplay {
             waypoints.sync(world.dimension(), regions.grid());
         } else regions.memory().server(world.server()).values().forEach(grid -> { grid.waypointChanges.clear(); grid.waypointRemoved.clear(); });
         waypointEnabled = settings.waypoints();
-    }
-
-    @meteordevelopment.orbit.EventHandler
-    private void renderPanel(meteordevelopment.meteorclient.events.render.Render2DEvent event) {
-        HunterGrid grid = regions.grid();
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (!settings.trailMap() || grid == null || client.player == null) return;
-        panel.draw(grid, client);
     }
 
     void atlas(long tick) { HunterAtlasMaps.observe(world, regions, route, tick); }

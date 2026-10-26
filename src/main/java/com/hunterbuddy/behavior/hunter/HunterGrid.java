@@ -13,9 +13,16 @@ import java.util.UUID;
 public final class HunterGrid {
     public final HunterTrailMap trailMap = new HunterTrailMap();
     private final Set<Long> loadedChunks = new HashSet<>();
-    public void loaded(long key) { loadedChunks.add(key); }
+    private long perceptionRevision;
+    public void loaded(long key) { if (loadedChunks.add(key)) perceptionRevision++; }
     public boolean isLoaded(long key) { return loadedChunks.contains(key); }
-    public void publishLoaded(Set<Long> keys) { loadedChunks.clear(); loadedChunks.addAll(keys); }
+    public long perceptionRevision() { return perceptionRevision; }
+    public void publishLoaded(Set<Long> keys) {
+        if (loadedChunks.equals(keys)) return;
+        loadedChunks.clear();
+        loadedChunks.addAll(keys);
+        perceptionRevision++;
+    }
     public final Map<Long, HunterRegion> regions = new LinkedHashMap<>();
     public final Map<String, HunterNode> nodes = new HashMap<>();
     public final Map<String, HunterSegment> segments = new HashMap<>();
@@ -50,6 +57,8 @@ public final class HunterGrid {
 
     public void put(HunterCell cell) {
         HunterRegion region = region(cell.x(), cell.z());
+        HunterCell previous = region.cell(cell.x(), cell.z());
+        if (previous == null || previous.era() != cell.era()) perceptionRevision++;
         region.put(cell);
         for (HunterSignal signal : List.copyOf(region.signals.values())) {
             if (signal.chunkX() != cell.x() || signal.chunkZ() != cell.z() || signal.era() != ChunkEra.UNSEEN) continue;

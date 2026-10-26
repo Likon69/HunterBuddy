@@ -94,6 +94,11 @@ public final class ElytraOutput {
     }
 
     public boolean owns() { return flight != Flight.NONE && mode != Mode.YIELDING; }
+
+    public void restart(Lease candidate, BlockPos target) {
+        if (lease == candidate && mode == Mode.ACTIVE && destination.equals(target)
+            && flight == Flight.NONE && !bridge.capture().inControl()) launch(target);
+    }
     public boolean attached() { return mode != Mode.IDLE; }
     public boolean noRockets() { return owns() && (!rockets || lease == null || lease.state() != LeaseState.GRANTED); }
     public boolean borrowed() { return mode == Mode.YIELDING; }

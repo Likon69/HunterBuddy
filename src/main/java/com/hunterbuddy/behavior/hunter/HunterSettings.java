@@ -24,8 +24,9 @@ public final class HunterSettings {
     private final Map<String, IntSupplier> integers = new HashMap<>();
     private final Map<String, DoubleSupplier> decimals = new HashMap<>();
     private Setting<Boolean> waypoints;
-    private Setting<Boolean> trailMap;
-    public boolean trailMap() { return trailMap != null && trailMap.get(); }
+    private Setting<Integer> legacyMapRadius;
+    private Setting<Integer> legacyMapSize;
+    private Setting<Boolean> legacyMapRotate;
     private Setting<Boolean> announcements;
     private Setting<Boolean> autopilot;
     private Setting<HunterEndAction> endAction;
@@ -51,10 +52,19 @@ public final class HunterSettings {
             "Reset route", () -> actionRunner.accept(HunterRouteReset::request)));
         endAction = group.add(new EnumSetting.Builder<HunterEndAction>().name("hunter-end-action")
             .description("Disconnect or stay connected after an explained HunterBot end.").defaultValue(HunterEndAction.DISCONNECT).build());
-        trailMap = group.add(new BoolSetting.Builder().name("hunter-trail-map").description("Draw the trail map panel at the top right: the followed branch, the other branches, the bot routes, open frontiers, closed ends and the player arrow.").defaultValue(false).build());
         group.add(new KeybindSetting.Builder().name("hunter-open-map").description("Open the global trail atlas. Drag to pan and scroll to zoom.").defaultValue(Keybind.none()).action(HunterMapScreen::open).build());
         group.add(new ButtonSetting("hunter-map-screen", "Open the global trail atlas.", "Open map", HunterMapScreen::open));
         group.add(new ButtonSetting("hunter-reset-map", "Clear only this server's global map atlas. Route reset keeps the atlas.", "Reset map", () -> actionRunner.accept(HunterAtlasMaps::resetCurrent)));
+        legacyMapRadius = group.add(new IntSetting.Builder().name("hunter-map-zoom").description("Previous minimap radius, used when creating its HUD element.")
+            .defaultValue(32).min(4).max(256).visible(() -> false).build());
+        legacyMapSize = group.add(new IntSetting.Builder().name("hunter-map-size").description("Previous minimap size, used when creating its HUD element.")
+            .defaultValue(192).min(96).max(512).visible(() -> false).build());
+        legacyMapRotate = group.add(new BoolSetting.Builder().name("hunter-map-rotate").description("Previous minimap rotation, used when creating its HUD element.")
+            .defaultValue(false).visible(() -> false).build());
+        group.add(new KeybindSetting.Builder().name("hunter-map-zoom-in").description("Zoom in on the minimap.")
+            .defaultValue(Keybind.none()).action(() -> HunterMapPanel.zoom(-4)).build());
+        group.add(new KeybindSetting.Builder().name("hunter-map-zoom-out").description("Zoom out on the minimap.")
+            .defaultValue(Keybind.none()).action(() -> HunterMapPanel.zoom(4)).build());
         declare(group);
     }
 
@@ -267,6 +277,10 @@ public final class HunterSettings {
 
     public int integer(String name) {
         return integers.get(name).getAsInt();
+    }
+
+    void initializeMap(HunterMapPanel panel) {
+        if (legacyMapSize != null) panel.initialize(legacyMapSize.get(), legacyMapRadius.get(), legacyMapRotate.get());
     }
 
     public double decimal(String name) {

@@ -24,6 +24,7 @@ public final class HunterTravelTree {
             plan.observer = ctx -> {
                 approach.aim(ctx.sensors());
                 plan.destination = approach.destination();
+                route.noteGoal(route.search.active() ? HunterGoalSource.SEARCH : HunterGoalSource.BRANCH, plan.destination);
             };
             return new Timeout(Integer.MAX_VALUE, nativeMode(route)
                 ? HunterNativeTravelTree.airborne(course(route, plan))
@@ -40,6 +41,7 @@ public final class HunterTravelTree {
             HunterRoute route = check.route;
             FlightPlan plan = plan(route, target);
             plan.cruiseThrough = true;
+            plan.observer = ctx -> route.noteGoal(HunterGoalSource.BRANCH, plan.destination);
             return HunterNativeTravelTree.portalLanding(course(route, plan), check);
         });
     }

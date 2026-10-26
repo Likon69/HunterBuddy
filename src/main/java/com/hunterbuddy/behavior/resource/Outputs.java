@@ -98,6 +98,7 @@ public final class Outputs {
         return Objects.requireNonNull(elytra).apply(lease, destination, rockets, takeoff);
     }
     public boolean ownElytra() { return elytra != null && elytra.owns(); }
+    public void restartElytra(String owner, BlockPos target) { Objects.requireNonNull(elytra).restart(requireLease(owner, Resource.BARITONE), target); }
     public boolean landingFlight() { return elytra != null && elytra.noRockets(); }
     public BlockPos lastGoal() { return baritoneOutput == null ? null : baritoneOutput.lastGoal(); }
 

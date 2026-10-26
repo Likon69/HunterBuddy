@@ -34,6 +34,7 @@ final class HunterMovement {
         if (observed != null && observed.outcome() == Outcome.EXHAUSTED) {
             throw new OperationFailure(FailureCode.UNREACHABLE, "movement goal missed " + MAX_ATTEMPTS + " times: " + goal.toShortString());
         }
+        if (observed != null && observed.outcome() == Outcome.ARRIVED) return true;
         if (arrival.reached(goal, kind)) { observe(Outcome.ARRIVED); return true; }
         return false;
     }

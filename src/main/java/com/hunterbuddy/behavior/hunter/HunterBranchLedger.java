@@ -22,6 +22,7 @@ final class HunterBranchLedger {
     static final int UNSEEN_END_RETRY_TICKS = 1200;
     private final Map<String, Integer> unseenEnds = new HashMap<>();
     private final Map<String, HunterFrontier> unseenFrontiers = new HashMap<>();
+    private final Map<String, Long> unseenObservations = new HashMap<>();
     private final Map<String, Parked> parked = new HashMap<>();
     private final Map<String, String> ends = new HashMap<>();
 
@@ -54,6 +55,7 @@ final class HunterBranchLedger {
             parked.remove(member);
             unseenEnds.remove(member);
             unseenFrontiers.remove(member);
+            unseenObservations.remove(member);
         }
     }
 
@@ -71,10 +73,10 @@ final class HunterBranchLedger {
         return known == null || !unseen(id) ? 0 : Math.max(0, UNSEEN_END_RETRY_TICKS - (tick - known.tick()));
     }
 
-    int deferUnseen(HunterDimension dimension, HunterFrontier frontier, long tick) {
-        park(dimension, frontier.id(), UNSEEN_END, tick, frontier.target(), 0);
-        unseenFrontiers.put(frontier.id(), frontier);
-        return unseenEnds.merge(frontier.id(), 1, Integer::sum);
+    boolean unseenChanged(String id, Long observation) {
+        String root = unseenRoot(id);
+        Parked known = parked.get(root);
+        return known != null && observation != null && !observation.equals(unseenObservations.get(root));
     }
 
     void attachUnseen(HunterDimension dimension, String id, HunterFrontier frontier, long tick) {
@@ -117,7 +119,7 @@ final class HunterBranchLedger {
     Map<String, HunterDeferral> deferrals(long clock) {
         Map<String, HunterDeferral> snapshot = new HashMap<>();
         parked.forEach((id, known) -> snapshot.put(id, new HunterDeferral(known.dimension(), known.reason(), Math.max(0, clock - known.tick()),
-            known.resumes(), known.failures(), known.target(), known.cells(), known.woken(), unseenEnds.getOrDefault(id, 0), unseenFrontier(id))));
+            known.resumes(), known.failures(), known.target(), known.cells(), known.woken(), unseenEnds.getOrDefault(id, 0), unseenFrontier(id), unseenObservations.get(id))));
         return snapshot;
     }
 
@@ -143,11 +145,13 @@ final class HunterBranchLedger {
         ends.clear();
         unseenEnds.clear();
         unseenFrontiers.clear();
+        unseenObservations.clear();
         deferrals.forEach((id, known) -> parked.put(id, new Parked(known.dimension(), known.reason(), clock - known.age(), known.resumes(), known.failures(),
             known.target(), known.cells(), known.woken())));
         ends.putAll(finished);
         deferrals.forEach((id, known) -> { if (known.unseenEnds() > 0) unseenEnds.put(id, known.unseenEnds()); });
         deferrals.forEach((id, known) -> { if (known.unseenFrontier() != null) unseenFrontiers.put(id, known.unseenFrontier()); });
+        deferrals.forEach((id, known) -> { if (known.unseenObservation() != null) unseenObservations.put(id, known.unseenObservation()); });
     }
 
     String summary(HunterDimension dimension, long crossed) {

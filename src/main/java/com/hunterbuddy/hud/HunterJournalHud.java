@@ -136,6 +136,13 @@ public class HunterJournalHud extends HudElement {
         super(INFO);
     }
 
+    public static void show() {
+        Hud hud = Hud.get();
+        if (hud == null) return;
+        for (HudElement element : hud) if (element instanceof HunterJournalHud) return;
+        hud.add(INFO, 10, 10);
+    }
+
     static HunterJournalHud find() {
         Hud hud = Hud.get();
         if (hud == null || !hud.active) return null;

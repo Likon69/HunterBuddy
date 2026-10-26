@@ -57,7 +57,7 @@ public final class HunterFoundWatch {
             attempted = null;
             saving = null;
             lastTick = -20;
-            loading = regions.loadPilotState();
+            loading = HunterRouteReset.beforePilotStateLoad(world.server()).thenCompose(ignored -> regions.loadPilotState());
         }
         return loading;
     }

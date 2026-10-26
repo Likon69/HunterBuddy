@@ -45,6 +45,14 @@ final class HunterRouteTrace {
         return found;
     }
 
+    boolean followed(long cell, double halfWidth) {
+        HunterGroundPoint point = HunterPolyline.point(cell);
+        if (recent.size() == 1 && point.distanceTo(HunterPolyline.point(recent.getFirst())) <= halfWidth) return true;
+        for (Piece piece : around(HunterCell.x(cell), HunterCell.z(cell), (int) Math.ceil(halfWidth)))
+            if (HunterPolyline.project(piece.line(), point).distance() <= halfWidth) return true;
+        return false;
+    }
+
     List<Piece> snapshot(long region) { return List.copyOf(owned.getOrDefault(region, List.of())); }
 
     void install(List<Piece> saved, long region) {
