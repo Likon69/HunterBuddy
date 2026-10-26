@@ -133,23 +133,34 @@ final class HunterFlightCarrot {
             List<Long> line = view == null ? List.of() : view.flightLine(256);
             if (view != null) line = route.modernTrail.flightLine(line);
             Set<Long> corridor = new HashSet<>();
+            HunterTrailExclusions exclusions = route.trailExclusions();
             for (long cell : band.cells(grid.trailMap, line)) {
-                if (route.navigation.knowledge(grid, route.dimension(), cell).trail()) corridor.add(cell);
+                if (!exclusions.forbidden(cell) && route.navigation.knowledge(grid, route.dimension(), cell).trail()) corridor.add(cell);
             }
             for (int i = 1; i < path.size(); i++) {
                 HunterGroundPoint a = path.get(i - 1), b = path.get(i);
                 int steps = Math.max(1, (int) Math.ceil(a.distanceTo(b) / 4));
                 for (int step = 0; step <= steps; step++) {
                     double t = (double) step / steps;
-                    long cell = HunterCell.key((int) Math.floor((a.x() + (b.x() - a.x()) * t) / 16),
-                        (int) Math.floor((a.z() + (b.z() - a.z()) * t) / 16));
-                    if (grid.isLoaded(cell)) corridor.add(cell);
+                    admit(corridor, HunterCell.key((int) Math.floor((a.x() + (b.x() - a.x()) * t) / 16),
+                        (int) Math.floor((a.z() + (b.z() - a.z()) * t) / 16)), grid, exclusions);
+                }
+                long from = HunterCell.key((int) Math.floor(a.x() / 16), (int) Math.floor(a.z() / 16));
+                long to = HunterCell.key((int) Math.floor(b.x() / 16), (int) Math.floor(b.z() / 16));
+                if (Math.abs(HunterCell.x(to) - HunterCell.x(from)) == 1 && Math.abs(HunterCell.z(to) - HunterCell.z(from)) == 1) {
+                    admit(corridor, HunterCell.key(HunterCell.x(to), HunterCell.z(from)), grid, exclusions);
+                    admit(corridor, HunterCell.key(HunterCell.x(from), HunterCell.z(to)), grid, exclusions);
                 }
             }
             route.baritone.pathCorridor(corridor.stream().mapToLong(Long::longValue).toArray());
         } else route.baritone.clearPathCorridor();
         logTrailCarrot(Math.hypot(carrot.getX() - sensors.x(), carrot.getZ() - sensors.z()), carrot);
         return new HunterPathResult.Ready<>(carrot);
+    }
+
+    private void admit(Set<Long> corridor, long cell, HunterGrid grid, HunterTrailExclusions exclusions) {
+        HunterCellKnowledge knowledge = route.navigation.knowledge(grid, route.dimension(), cell);
+        if (!exclusions.forbidden(cell) && (knowledge.trail() || knowledge.open())) corridor.add(cell);
     }
 
     private boolean openFollow() {
