@@ -50,9 +50,9 @@ public final class GateCombatRoutine extends CoreRoutine {
     @Override
     protected List<HookEntry> buildEntries(RoutineContext context) {
         Node flee = new Deferred("flee-from-known-attacker", () -> flee(context));
-        GateWait wait = new GateWait("combat gate", ctx -> ctx.sensors().combatTarget() || ctx.series().attackedWithin(100), 60_000, false);
-        HookEntry entry = entry(new Condition("combat target or recent attack", sensors -> !sensors.gliding() && !flee.active() && !flee.suspended()
-            && (sensors.combatTarget() || context.ticks().series().attackedWithin(100))), wait, false);
+        GateWait wait = new GateWait("combat gate", ctx -> ctx.sensors().combatTarget(), 60_000, false);
+        HookEntry entry = entry(new Condition("combat target while baritone is idle", sensors -> !sensors.gliding() && !flee.active() && !flee.suspended()
+            && sensors.combatTarget() && !outputs.ownBaritone()), wait, false);
         entry.guard().onFailureCooldown(200);
         Condition attackerPresent = new Condition("recent attacker still present", sensors -> !sensors.gliding() && world.available()
             && sensors.lastAttackerId() >= 0 && world.client().world.getEntityById(sensors.lastAttackerId()) != null

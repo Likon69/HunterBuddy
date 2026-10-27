@@ -32,7 +32,7 @@ public final class HunterSignalPerception implements AutoCloseable {
     public void capture(HunterSignalCapture capture, HunterSignalPolicy policy) {
         submit(() -> {
             if (!bind(capture.session())) return;
-            actions.record(capture, policy);
+            actions.record(capture);
             if (capture.kind() == null) return;
             if (actions.suppress(capture, policy)) { actions.remember(capture.entity()); return; }
             Set<UUID> ids = capture.entity() == null ? Set.of() : Set.of(capture.entity());
@@ -40,6 +40,8 @@ public final class HunterSignalPerception implements AutoCloseable {
                 capture.z(), capture.seenAt(), ChunkEra.UNSEEN, 1, ids, capture.note()))));
         });
     }
+
+    public void prune(long oldestPending, HunterSignalPolicy policy) { submit(() -> actions.prune(oldestPending, policy)); }
 
     public void chunks(int session, HunterDimension dimension, List<HunterSignal> signals, HunterSignalPolicy policy) {
         if (signals.isEmpty()) return;

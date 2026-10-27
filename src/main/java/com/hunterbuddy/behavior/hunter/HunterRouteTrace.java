@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -15,7 +16,9 @@ final class HunterRouteTrace {
     private final LongConsumer changed;
     private final HunterSpatialIndex<Piece> index = new HunterSpatialIndex<>();
     private final Map<Long, List<Piece>> owned = new HashMap<>();
+    private static final int HEADING_CELLS = 8;
     private final List<Long> recent = new ArrayList<>();
+    private final ArrayDeque<Long> history = new ArrayDeque<>();
     private Long previous;
 
     public record Piece(String id, List<Long> line) {
@@ -32,13 +35,22 @@ final class HunterRouteTrace {
         if (!recent.isEmpty() && recent.getLast() == cell) return;
         previous = recent.isEmpty() ? null : recent.getLast();
         recent.add(cell);
+        history.addLast(cell);
+        if (history.size() > HEADING_CELLS) history.removeFirst();
         if (recent.size() >= BATCH_CELLS) commit();
     }
 
     void end() {
         commit();
         recent.clear();
+        history.clear();
         previous = null;
+    }
+
+    double heading() {
+        if (history.size() < 3) return Double.NaN;
+        HunterGroundPoint from = HunterPolyline.point(history.getFirst()), to = HunterPolyline.point(history.getLast());
+        return Math.atan2(to.z() - from.z(), to.x() - from.x());
     }
 
     List<Piece> around(int x, int z, int radius) {

@@ -71,6 +71,7 @@ public final class HunterAdvanceUnseenTrail extends Action {
 
     private NodeResult advance(TickContext ctx, HunterModernTrail trail) {
         BlockPos destination = trail.advanceUnseen(ctx.sensors(), route.lastKnown);
+        if (destination == null) return fail(FailureCode.UNREACHABLE, "no observation point around the trail end avoids the forbidden zones");
         if (route.movement.reached(destination, HunterMoveKind.UNSEEN)) {
             if (trail.view().state() == HunterMapView.EndState.WAIT) trail.nextUnseenProbe();
             trail.refresh();

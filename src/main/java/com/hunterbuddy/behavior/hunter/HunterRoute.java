@@ -54,6 +54,7 @@ public final class HunterRoute {
     private final boolean paletteChunksEnabled;
     private Double startingHeading;
     HunterModernTrail modernTrail;
+    final HunterCourse course = new HunterCourse();
     final Deque<Long> eraAnchors = new ArrayDeque<>();
     Long anchorReturn;
     private HunterDimension dimension;
@@ -695,7 +696,7 @@ public final class HunterRoute {
     }
 
     void aim(long key, TickContext ctx) {
-        aim(navigation.point(key, dimension == HunterDimension.NETHER ? Math.max(64, player.feet().getY()) : player.feet().getY()), ctx);
+        aim(navigation.point(key, player.feet().getY()), ctx);
     }
 
     void noteGoal(HunterGoalSource source, BlockPos target) {
@@ -705,7 +706,6 @@ public final class HunterRoute {
     }
 
     void aim(BlockPos destination, TickContext ctx) {
-        if (dimension == HunterDimension.NETHER && destination.getY() < 64) destination = new BlockPos(destination.getX(), 64, destination.getZ());
         checkRefusedFlight(destination);
         if (blockedMove != null && !blockedMove.matches(destination)) blockedMove = null;
         HunterGrid grid = runtime.regions().grid();
@@ -795,7 +795,7 @@ public final class HunterRoute {
             modernTrail.route(this);
             Long returnPoint = modernTrail.recoveryTarget(grid, dimension, navigation, player.x(), player.z());
             if (returnPoint != null) {
-                returnToTrail = navigation.point(returnPoint, dimension == HunterDimension.NETHER ? Math.max(64, player.feet().getY()) : player.feet().getY());
+                returnToTrail = navigation.point(returnPoint, player.feet().getY());
                 return new HunterPathResult.Ready<>(returnPoint);
             }
         }

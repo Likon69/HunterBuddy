@@ -81,7 +81,7 @@ final class HunterTipReader {
             long cell = HunterCell.key(HunterCell.x(cap) + dx, HunterCell.z(cap) + dz);
             if (excluded.contains(cell)) continue;
             HunterCellKnowledge knowledge = view.knowledge(cell);
-            if (knowledge.trail() ? !view.grid().trailMap.followed(cell, width) : knowledge.state() != HunterCellKnowledge.State.FRESH) return false;
+            if (!knowledge.fresh() && !(knowledge.trail() && (distance <= lobeReach || view.grid().trailMap.followed(cell, width)))) return false;
         }
         return true;
     }

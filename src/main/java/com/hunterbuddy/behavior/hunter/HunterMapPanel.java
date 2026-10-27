@@ -78,7 +78,7 @@ public final class HunterMapPanel extends HudElement {
     public void render(HudRenderer renderer) {
         HunterSettings current = moduleSettings;
         HunterAtlas atlas = source.get();
-        if ((current == null || atlas == null || MeteorClient.mc.player == null) && !isInEditor()) {
+        if ((current == null || atlas == null || MeteorClient.mc.player == null || !HunterJournal.get().running()) && !isInEditor()) {
             setSize(0, 0);
             return;
         }

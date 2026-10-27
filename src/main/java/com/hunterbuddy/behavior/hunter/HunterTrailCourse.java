@@ -5,32 +5,54 @@ import com.hunterbuddy.behavior.core.Sensors;
 import com.hunterbuddy.behavior.core.TickContext;
 import com.hunterbuddy.behavior.mc.FlightPlan;
 import com.hunterbuddy.behavior.nodes.BaritoneElytraFollow;
+import com.hunterbuddy.behavior.nodes.Condition;
+import com.hunterbuddy.behavior.nodes.Guard;
+import com.hunterbuddy.behavior.nodes.ReactiveSelector;
+import java.util.Objects;
 import java.util.function.Supplier;
 import net.minecraft.util.math.BlockPos;
 
 final class HunterTrailCourse extends HunterNativeCourse {
-    private static final double BARITONE_LANDING_BLOCKS = 48;
+    static final double BARITONE_LANDING_BLOCKS = 48;
     private static final double TARGET_MARGIN_BLOCKS = 16;
     private static final double MIN_TARGET_CHANGE_BLOCKS = 8;
+    private static final int TRAIL_UPDATE_TICKS = 100;
+    private BlockPos staleCommand;
 
     HunterTrailCourse(HunterRoute route, FlightPlan plan, Supplier<BlockPos> destination) {
         super(plan, route.settings, destination, route.runtime::log, route.flightDistance);
     }
 
     @Override
-    Node flight() { return new BaritoneElytraFollow(DESTINATION, plan.baritone, plan.outputs, this::noteAirborne); }
+    Node flight() {
+        Condition commandCurrent = new Condition("trail goal commanded", sensors -> commandCurrent());
+        return new ReactiveSelector("trail-flight",
+            new Guard(commandCurrent, new BaritoneElytraFollow(DESTINATION, plan.baritone, plan.outputs, this::noteAirborne)),
+            new Guard(commandCurrent.not(), new HunterAwaitTrailGoal(this)));
+    }
+
+    void markCommandStale() { staleCommand = commanded; }
+
+    private boolean commandCurrent() {
+        BlockPos goal = destination.get();
+        return goal != null && (goal.equals(commanded) || !Objects.equals(commanded, staleCommand));
+    }
 
     @Override
     BlockPos nextTarget(HunterNativeTargetWait wait) { return destination.get(); }
+
+    static double landingRisk(Sensors sensors, HunterSettings settings) {
+        return BARITONE_LANDING_BLOCKS + TARGET_MARGIN_BLOCKS + Math.hypot(sensors.velocityX(), sensors.velocityZ()) * settings.integer("native-retarget-min-ticks");
+    }
 
     @Override
     String retargetReason(TickContext ctx, BlockPos desired, double heading) {
         if (!retargets.spaced(ctx.tick())) return null;
         if (ctx.sensors().onGround() && !desired.equals(commanded)) return "TRAIL_RESTART";
+        if (!desired.equals(commanded) && retargets.elapsed(ctx.tick(), TRAIL_UPDATE_TICKS)) return "TRAIL_UPDATE";
         if (deviationFromCommanded(desired) < MIN_TARGET_CHANGE_BLOCKS) return null;
         Sensors sensors = ctx.sensors();
-        double speed = Math.hypot(sensors.velocityX(), sensors.velocityZ());
-        double landingRisk = BARITONE_LANDING_BLOCKS + TARGET_MARGIN_BLOCKS + speed * settings.integer("native-retarget-min-ticks");
+        double landingRisk = landingRisk(sensors, settings);
         double distance = distanceToCommanded(sensors);
         if (distance <= landingRisk && deviationFromCommanded(desired) >= MIN_TARGET_CHANGE_BLOCKS)
             return "TRAIL_ADVANCED";

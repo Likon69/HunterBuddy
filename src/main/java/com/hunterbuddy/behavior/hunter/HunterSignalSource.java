@@ -158,7 +158,7 @@ public final class HunterSignalSource {
         if (current != null && current.dimension().openSky(pos.getY()) && state.getFluidState().isOf(Fluids.FLOWING_LAVA)) lava.add(pos.getX(), pos.getY(), pos.getZ());
     }
 
-    private void track(Frame frame, int id) { offer(entities, new Tracked(frame.session(), id, 0)); }
+    private void track(Frame frame, int id) { offer(entities, new Tracked(frame.session(), id, 0, System.currentTimeMillis())); }
 
     private <T> void offer(ArrayBlockingQueue<T> queue, T value) { if (!queue.offer(value)) dropped.incrementAndGet(); }
 
@@ -186,40 +186,55 @@ public final class HunterSignalSource {
         for (int id : Set.copyOf(ownProjectiles)) {
             Entity entity = client.world.getEntityById(id);
             if (entity == null || entity.isRemoved()) ownProjectiles.remove(id);
-            else capture(entity, current, policy);
+            else capture(entity, current, policy, System.currentTimeMillis());
         }
         int pendingEntities = Math.min(32, entities.size());
         for (int i = 0; i < pendingEntities; i++) {
-            Tracked tracked = entities.poll();
-            if (tracked == null) break;
+            Tracked tracked = entities.peek();
+            if (tracked == null || actionPendingBefore(tracked.seenAt())) break;
+            entities.poll();
             if (tracked.session() != current.session()) continue;
             Entity entity = client.world.getEntityById(tracked.id());
-            boolean captured = entity != null && capture(entity, current, policy);
+            boolean captured = entity != null && capture(entity, current, policy, tracked.seenAt());
             if (!captured && tracked.attempts() < 20 && (entity == null || entity instanceof TameableEntity
                 || entity instanceof AbstractHorseEntity || entity instanceof ZombifiedPiglinEntity)) {
-                offer(entities, new Tracked(tracked.session(), tracked.id(), tracked.attempts() + 1));
+                offer(entities, new Tracked(tracked.session(), tracked.id(), tracked.attempts() + 1, tracked.seenAt()));
             }
         }
         for (int i = 0; i < 32; i++) {
-            HunterSignalCapture container = containers.poll();
-            if (container == null) break;
+            HunterSignalCapture container = containers.peek();
+            if (container == null || actionPendingBefore(container.seenAt())) break;
+            containers.poll();
             processor.capture(container, policy);
         }
+        processor.prune(oldestPending(), policy);
     }
 
-    private boolean capture(Entity entity, Frame frame, HunterSignalPolicy policy) {
-        boolean mob = entity instanceof LivingEntity living && captureMob(living, frame, policy);
-        return captureKind(entity, frame, policy) || mob;
+    private boolean actionPendingBefore(long seenAt) {
+        HunterSignalCapture oldest = actions.peek();
+        return oldest != null && oldest.seenAt() <= seenAt + HunterOwnActions.ACTION_LEAD_MS;
     }
 
-    private boolean captureMob(LivingEntity entity, Frame frame, HunterSignalPolicy policy) {
+    private long oldestPending() {
+        long oldest = System.currentTimeMillis();
+        for (Tracked tracked : entities) oldest = Math.min(oldest, tracked.seenAt());
+        for (HunterSignalCapture container : containers) oldest = Math.min(oldest, container.seenAt());
+        return oldest;
+    }
+
+    private boolean capture(Entity entity, Frame frame, HunterSignalPolicy policy, long seenAt) {
+        boolean mob = entity instanceof LivingEntity living && captureMob(living, frame, policy, seenAt);
+        return captureKind(entity, frame, policy, seenAt) || mob;
+    }
+
+    private boolean captureMob(LivingEntity entity, Frame frame, HunterSignalPolicy policy, long seenAt) {
         if (entity instanceof PlayerEntity || entity == client.player.getVehicle()) return false;
         HunterMobFacts facts = view.facts(entity, System.currentTimeMillis());
         logExcludedCarry(entity, facts);
         boolean emitted = false;
         for (HunterSignal.Kind kind : reader.kinds(facts, frame.dimension(), entity.getBlockY())) {
             if (!firstReport(entity, kind)) continue;
-            processor.capture(mobCapture(entity, kind, facts, frame), policy);
+            processor.capture(mobCapture(entity, kind, facts, frame, seenAt), policy);
             emitted = true;
         }
         return emitted;
@@ -230,8 +245,8 @@ public final class HunterSignalSource {
         return reported.computeIfAbsent(entity.getUuid(), ignored -> EnumSet.noneOf(HunterSignal.Kind.class)).add(kind);
     }
 
-    private HunterSignalCapture mobCapture(LivingEntity entity, HunterSignal.Kind kind, HunterMobFacts facts, Frame frame) {
-        return new HunterSignalCapture(frame.session(), frame.dimension(), System.currentTimeMillis(), kind, null,
+    private HunterSignalCapture mobCapture(LivingEntity entity, HunterSignal.Kind kind, HunterMobFacts facts, Frame frame, long seenAt) {
+        return new HunterSignalCapture(frame.session(), frame.dimension(), seenAt, kind, null,
             entity.getBlockX(), entity.getBlockY(), entity.getBlockZ(), entity.getUuid(), false, note(kind, facts));
     }
 
@@ -259,7 +274,7 @@ public final class HunterSignalSource {
         excludedLogged.clear();
     }
 
-    private boolean captureKind(Entity entity, Frame frame, HunterSignalPolicy policy) {
+    private boolean captureKind(Entity entity, Frame frame, HunterSignalPolicy policy, long seenAt) {
         HunterSignal.Kind kind = null;
         boolean own = entity == client.player.getVehicle();
         if (entity instanceof ProjectileEntity projectile) {
@@ -283,7 +298,7 @@ public final class HunterSignalSource {
             kind = HunterSignal.Kind.PIGLIN;
         }
         if (kind == null && !own) return false;
-        processor.capture(new HunterSignalCapture(frame.session(), frame.dimension(), System.currentTimeMillis(), kind,
+        processor.capture(new HunterSignalCapture(frame.session(), frame.dimension(), seenAt, kind,
             own && entity instanceof ProjectileEntity ? HunterOwnActions.Action.USE : null,
             entity.getBlockX(), entity.getBlockY(), entity.getBlockZ(), entity.getUuid(), own), policy);
         return true;
@@ -292,5 +307,5 @@ public final class HunterSignalSource {
     public long dropped() { return dropped.get(); }
     public void clear() { frame = null; actions.clear(); entities.clear(); containers.clear(); ownProjectiles.clear(); forgetMobs(); }
     private record Frame(int session, HunterDimension dimension, int connection, int x, int y, int z) {}
-    private record Tracked(int session, int id, int attempts) {}
+    private record Tracked(int session, int id, int attempts, long seenAt) {}
 }

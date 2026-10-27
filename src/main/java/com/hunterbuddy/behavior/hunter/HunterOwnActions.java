@@ -8,12 +8,12 @@ import java.util.UUID;
 
 public final class HunterOwnActions {
     public enum Action { DROP, MINE, ATTACK, USE, OPEN, CLOSE }
+    static final long ACTION_LEAD_MS = 250;
     private final Deque<HunterSignalCapture> actions = new ArrayDeque<>();
     private final Set<UUID> ownEntities = new LinkedHashSet<>();
     private HunterSignalCapture container;
 
-    public void record(HunterSignalCapture capture, HunterSignalPolicy policy) {
-        prune(capture.seenAt(), policy);
+    public void record(HunterSignalCapture capture) {
         if (capture.entity() != null && capture.own()) {
             remember(capture.entity());
         }
@@ -31,11 +31,10 @@ public final class HunterOwnActions {
     }
 
     public boolean suppress(HunterSignal signal, HunterSignalPolicy policy) {
-        prune(signal.seenAt(), policy);
         if (signal.kind() == HunterSignal.Kind.CONTAINER_OPEN && container != null && distance(signal, container) <= 2) return true;
         for (HunterSignalCapture action : actions) {
             long elapsed = signal.seenAt() - action.seenAt();
-            if (elapsed < -250 || elapsed > policy.ownMs()) continue;
+            if (elapsed < -ACTION_LEAD_MS || elapsed > policy.ownMs()) continue;
             if (signal.kind() == HunterSignal.Kind.CONTAINER_OPEN) {
                 if (action.action() == Action.OPEN && distance(signal, action) <= 2) return true;
                 continue;
@@ -51,8 +50,8 @@ public final class HunterOwnActions {
         return Math.sqrt(Math.pow(signal.x() - action.x(), 2) + Math.pow(signal.y() - action.y(), 2) + Math.pow(signal.z() - action.z(), 2));
     }
 
-    private void prune(long now, HunterSignalPolicy policy) {
-        actions.removeIf(action -> now - action.seenAt() > policy.ownMs() + 1000);
+    public void prune(long oldestPending, HunterSignalPolicy policy) {
+        actions.removeIf(action -> action.seenAt() < oldestPending - policy.ownMs());
     }
 
     public void clear() { actions.clear(); ownEntities.clear(); container = null; }

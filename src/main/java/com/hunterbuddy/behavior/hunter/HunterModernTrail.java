@@ -127,7 +127,7 @@ public final class HunterModernTrail {
 
     boolean unseenProbesUnloaded(WorldReader world) { return view != null && view.unseenAhead(); }
     boolean unseenProbesPending(WorldReader world) { return view != null && view.unseenAhead(); }
-    boolean probesConfirmed(HunterRoute route) { return view != null && view.closed(); }
+    boolean probesConfirmed(HunterRoute route) { return view != null && view.closed() && !route.course.continuing(); }
 
     private void noteMapProgress(TickContext ctx, HunterGrid grid) {
         if (gainTick == ctx.tick()) return;
@@ -143,7 +143,7 @@ public final class HunterModernTrail {
     double gain(long tick) { return tick == gainTick ? gained : 0; }
 
     boolean unseenAdvanceDue(HunterRoute route) {
-        if (returning || view == null || view.branchId() == null) return false;
+        if (returning || view == null || view.branchId() == null || route.course.continuing()) return false;
         return (view.state() == HunterMapView.EndState.WAIT || view.state() == HunterMapView.EndState.CLOSED)
             && !unseenCorridor(route);
     }
@@ -191,9 +191,11 @@ public final class HunterModernTrail {
     BlockPos advanceUnseen(Sensors sensors, Long fallback) {
         HunterViewEnd currentEnd = advanceOrigin(fallback);
         if (unseenEnd != null && unseenEnd.cap() != currentEnd.cap()) resetUnseen();
-        if (unseenTarget != null) return unseenTarget;
         double speed = Math.hypot(sensors.velocityX(), sensors.velocityZ());
         double margin = 64 + speed * (route.settings.integer("native-retarget-min-ticks") + 2);
+        HunterGroundPoint player = new HunterGroundPoint(sensors.x(), sensors.z());
+        if (unseenTarget != null && observable(player, new HunterGroundPoint(unseenTarget.getX() + .5, unseenTarget.getZ() + .5), margin)) return unseenTarget;
+        if (unseenTarget != null) nextUnseenProbe();
         if (unseenEnd == null) unseenEnd = currentEnd;
         HunterGroundPoint origin = endPoint(unseenEnd);
         HunterGrid grid = route.runtime.regions().grid();
@@ -202,15 +204,27 @@ public final class HunterModernTrail {
         for (int candidate = 0; candidate < 4; candidate++) {
             double angle = unseenEnd.direction() + probeIndex * Math.PI / 2;
             HunterGroundPoint target = new HunterGroundPoint(origin.x() + Math.cos(angle) * reach, origin.z() + Math.sin(angle) * reach);
-            if (target.distanceTo(new HunterGroundPoint(sensors.x(), sensors.z())) <= margin) {
+            if (!observable(player, target, margin)) {
                 probeIndex = (probeIndex + 1) % 4;
                 continue;
             }
-            int y = route.cruiseY(List.of(new HunterGroundPoint(sensors.x(), sensors.z()), target), sensors.feetY());
+            int y = route.cruiseY(List.of(player, target), sensors.feetY());
             unseenTarget = BlockPos.ofFloored(target.x(), y, target.z());
             return unseenTarget;
         }
-        throw new IllegalStateException("No observation point outside the arrival radius");
+        return null;
+    }
+
+    private boolean observable(HunterGroundPoint player, HunterGroundPoint target, double margin) {
+        return target.distanceTo(player) > margin && !crossesForbidden(player, target);
+    }
+
+    private boolean crossesForbidden(HunterGroundPoint from, HunterGroundPoint to) {
+        HunterTrailExclusions exclusions = route.trailExclusions();
+        HunterGroundPoint start = new HunterGroundPoint(from.x() / BLOCKS_PER_CHUNK, from.z() / BLOCKS_PER_CHUNK);
+        HunterGroundPoint end = new HunterGroundPoint(to.x() / BLOCKS_PER_CHUNK, to.z() / BLOCKS_PER_CHUNK);
+        for (long cell : HunterCrossedCells.between(start, end)) if (exclusions.forbidden(cell)) return true;
+        return false;
     }
     void nextUnseenProbe() { probeIndex = (probeIndex + 1) % 4; unseenTarget = null; }
 

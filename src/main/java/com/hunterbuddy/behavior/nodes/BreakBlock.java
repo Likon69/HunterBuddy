@@ -100,17 +100,16 @@ public final class BreakBlock extends Action {
             return new Running("aligning visible mining look");
         }
         if (stage == Stage.READY) mining.prepare(ctx, pos);
-        if (mining.vanilla(pos)) {
-            if (mining.holdVanilla(ctx, pos)) stage = Stage.VANILLA;
-        } else {
+        if (stage != Stage.PACKET && mining.vanilla(pos) && mining.holdVanilla(ctx, pos)) stage = Stage.VANILLA;
+        else {
             mining.releaseClick();
-            if (stage == Stage.READY || outputs.nativeTick() - queuedAt >= 40) {
+            if (stage != Stage.PACKET || outputs.nativeTick() - queuedAt >= 40) {
                 mining.queue(ctx, pos, EnemyBlocks.facing(pos));
                 stage = Stage.PACKET;
                 queuedAt = outputs.nativeTick();
             }
         }
-        return new Running("mining block=" + pos);
+        return new Running("mining block=" + pos + " via=" + stage);
     }
 
     @Override

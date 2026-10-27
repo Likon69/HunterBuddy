@@ -398,6 +398,8 @@ public final class HunterTrailMap {
     }
     void release() { engaged = null; previousPlayer = null; traveledSinceProjection = 0; offBranch = false; }
     public String engaged() { return engaged; }
+    String owner(long cell) { return index.owner(cell); }
+    double travelHeading() { return trace.heading(); }
     public List<Branch> branches() { return List.copyOf(branches.values()); }
     List<Branch> around(int x, int z, int radius) { return index.window(x, z, radius).stream().map(branches::get).filter(java.util.Objects::nonNull).toList(); }
     public List<Junction> junctions() { return List.copyOf(junctions.values()); }
