@@ -66,7 +66,6 @@ final class HunterCourseSearch {
         }
 
         Step farthest(double heading) {
-            boolean seeding = course.size() < 2;
             Step best = null;
             int bestDepth = 1;
             double bestAlignment = Double.NEGATIVE_INFINITY;
@@ -74,7 +73,7 @@ final class HunterCourseSearch {
                 int depth = entry.getValue();
                 if (entry.getKey().gap() != 0 || depth < bestDepth) continue;
                 double alignment = alignment(entry.getKey().cell(), heading);
-                if (seeding && alignment < 0 || depth == bestDepth && alignment <= bestAlignment) continue;
+                if (alignment < 0 || depth == bestDepth && alignment <= bestAlignment) continue;
                 best = entry.getKey();
                 bestDepth = depth;
                 bestAlignment = alignment;

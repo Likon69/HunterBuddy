@@ -9,9 +9,11 @@ import java.util.Set;
 final class HunterCourse {
     static final int NONE = -1;
     private static final int KEPT_BEHIND_CELLS = 32;
+    private static final int PROJECTION_WINDOW_CELLS = 4;
     private final List<Long> cells = new ArrayList<>();
     private final Set<Long> members = new HashSet<>();
     private int index;
+    private int farthestGoal;
     private String branch;
     private boolean endOpen;
     private boolean continuing;
@@ -38,6 +40,7 @@ final class HunterCourse {
         cells.clear();
         members.clear();
         index = 0;
+        farthestGoal = 0;
         continuing = false;
     }
 
@@ -52,14 +55,16 @@ final class HunterCourse {
     private boolean cellsAhead() { return index < cells.size() - 1; }
 
     void advance(HunterGroundPoint player) {
-        while (index + 1 < cells.size() && distance(index + 1, player) < distance(index, player)) index++;
+        int last = Math.min(cells.size() - 1, index + PROJECTION_WINDOW_CELLS);
+        if (last > index) index += (int) HunterPolyline.project(cells.subList(index, last + 1), player).cursor();
         trim();
     }
 
-    private double distance(int at, HunterGroundPoint player) { return HunterPolyline.point(cells.get(at)).distanceTo(player); }
-
     int goal(HunterGroundPoint player, double risk) {
-        for (int i = cells.size() - 1; i > index; i--) if (HunterPolyline.point(cells.get(i)).distanceTo(player) > risk) return i;
+        int first = Math.max(index + 1, farthestGoal);
+        for (int i = cells.size() - 1; i >= first; i--) {
+            if (HunterPolyline.point(cells.get(i)).distanceTo(player) > risk) return farthestGoal = i;
+        }
         return NONE;
     }
 
@@ -81,5 +86,6 @@ final class HunterCourse {
         dropped.forEach(members::remove);
         dropped.clear();
         index -= drop;
+        farthestGoal = Math.max(0, farthestGoal - drop);
     }
 }
