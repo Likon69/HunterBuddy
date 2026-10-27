@@ -422,6 +422,15 @@ public final class HunterTrailMap {
             + (directions.getOrDefault(engaged, 1) < 0 ? Math.PI : 0);
     }
 
+    HunterBranchProgress progression() {
+        Branch branch = branches.get(engaged);
+        if (branch == null || branch.line().size() < 2 || !directions.containsKey(engaged)) return null;
+        int sense = directions.get(engaged);
+        double cursor = cursors.getOrDefault(engaged, 0.0);
+        List<Long> oriented = sense > 0 ? branch.line() : branch.line().reversed();
+        return new HunterBranchProgress(oriented, sense > 0 ? cursor : branch.line().size() - 1 - cursor, branch.width() / 2);
+    }
+
     private static double abscissa(Branch branch, double cursor) {
         double length = 0;
         int last = Math.min(branch.line().size() - 1, (int) cursor);

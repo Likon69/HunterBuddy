@@ -216,7 +216,13 @@ public final class HunterModernTrail {
     }
 
     private boolean observable(HunterGroundPoint player, HunterGroundPoint target, double margin) {
-        return target.distanceTo(player) > margin && !crossesForbidden(player, target);
+        return target.distanceTo(player) > margin && !crossesForbidden(player, target) && !behindOnBranch(target);
+    }
+
+    private boolean behindOnBranch(HunterGroundPoint target) {
+        HunterGrid grid = route.runtime.regions().grid();
+        HunterBranchProgress progress = grid == null ? null : grid.trailMap.progression();
+        return progress != null && progress.behind(target);
     }
 
     private boolean crossesForbidden(HunterGroundPoint from, HunterGroundPoint to) {

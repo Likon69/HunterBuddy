@@ -20,6 +20,19 @@ final class HunterCarrotPath {
         return total;
     }
 
+    static double distance(List<HunterGroundPoint> path, HunterGroundPoint point) {
+        double best = path.getFirst().distanceTo(point);
+        for (int i = 1; i < path.size(); i++) best = Math.min(best, distance(path.get(i - 1), path.get(i), point));
+        return best;
+    }
+
+    private static double distance(HunterGroundPoint a, HunterGroundPoint b, HunterGroundPoint point) {
+        double dx = b.x() - a.x(), dz = b.z() - a.z();
+        double square = dx * dx + dz * dz;
+        double t = square == 0 ? 0 : Math.clamp(((point.x() - a.x()) * dx + (point.z() - a.z()) * dz) / square, 0, 1);
+        return Math.hypot(point.x() - a.x() - t * dx, point.z() - a.z() - t * dz);
+    }
+
     static List<HunterGroundPoint> upTo(List<HunterGroundPoint> path, double distance) {
         List<HunterGroundPoint> kept = new ArrayList<>(List.of(path.getFirst()));
         double travelled = 0;

@@ -5,6 +5,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.LongPredicate;
 
 final class HunterCourse {
     static final int NONE = -1;
@@ -25,7 +26,6 @@ final class HunterCourse {
     int size() { return cells.size(); }
     int index() { return index; }
     boolean continuing() { return continuing; }
-    double tangent() { return HunterPolyline.tangent(cells); }
     List<Long> ahead(int last) { return List.copyOf(cells.subList(index, last + 1)); }
 
     void seed(String id, long cell) {
@@ -51,6 +51,11 @@ final class HunterCourse {
     }
 
     void judge() { continuing = cellsAhead() || endOpen; }
+    boolean passed(long playerCell, HunterGroundPoint player) {
+        if (cellsAhead()) return false;
+        if (cells.size() == 1) return playerCell != cells.getFirst();
+        return HunterPolyline.project(cells.subList(cells.size() - 2, cells.size()), player).cursor() >= 1;
+    }
 
     private boolean cellsAhead() { return index < cells.size() - 1; }
 
@@ -60,10 +65,11 @@ final class HunterCourse {
         trim();
     }
 
-    int goal(HunterGroundPoint player, double risk) {
+    int goal(HunterGroundPoint player, double risk, LongPredicate ahead) {
         int first = Math.max(index + 1, farthestGoal);
         for (int i = cells.size() - 1; i >= first; i--) {
-            if (HunterPolyline.point(cells.get(i)).distanceTo(player) > risk) return farthestGoal = i;
+            long cell = cells.get(i);
+            if (ahead.test(cell) && HunterPolyline.point(cell).distanceTo(player) > risk) return farthestGoal = i;
         }
         return NONE;
     }
