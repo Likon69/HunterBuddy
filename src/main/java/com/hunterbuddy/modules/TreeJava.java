@@ -170,6 +170,7 @@ public final class TreeJava extends Module {
         for (String bot : engine.bots().names()) {
             if (!bot.equals("farmerbuddy")) engine.bots().create(bot).onRegister(settings.createGroup("Bot: " + bot));
         }
+        hunterSettings.registerRegear(settings.createGroup("Regear"));
         engine.outputs().connect(new MovementOutput(baritone), new LookOutput(mc), new SlotOutput(mc), serverFacts::tick);
         engine.outputs().connectBaritone(new BaritoneOutput(baritone, engine.leases(), consumables, serverFacts::tick));
         engine.outputs().connectMinecraft(mining, placement);

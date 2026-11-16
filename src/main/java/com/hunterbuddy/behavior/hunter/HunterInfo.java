@@ -9,7 +9,7 @@ import java.util.Map;
 import net.minecraft.util.math.BlockPos;
 
 final class HunterInfo {
-    private static final HunterSupplyKind[] SHOWN = {HunterSupplyKind.ROCKETS, HunterSupplyKind.ELYTRAS, HunterSupplyKind.FOOD,
+    private static final HunterSupplyKind[] SHOWN = {HunterSupplyKind.ROCKETS, HunterSupplyKind.ELYTRAS, HunterSupplyKind.FOOD, HunterSupplyKind.TOTEMS,
         HunterSupplyKind.ENDER_CHESTS, HunterSupplyKind.OBSIDIAN};
 
     private final HunterSettings settings;

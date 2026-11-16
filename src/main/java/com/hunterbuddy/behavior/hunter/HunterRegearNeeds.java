@@ -19,15 +19,17 @@ public final class HunterRegearNeeds {
     List<HunterSupplyNeed> all(boolean withEnderChests) {
         boolean check = route.settings.autopilot();
         List<HunterSupplyNeed> needs = new ArrayList<>();
-        int rockets = route.settings.integer("regear-rockets");
+        int rockets = route.settings.integer("regear-rockets-min");
         needs.add(need(HunterSupplyKind.ROCKETS, rockets, Integer.MAX_VALUE));
-        int elytras = route.settings.integer("regear-elytras");
-        needs.add(need(HunterSupplyKind.ELYTRAS, elytras, elytras));
-        int food = route.settings.integer("regear-food");
-        needs.add(need(HunterSupplyKind.FOOD, Math.min(route.settings.integer("regear-food-min"), food), food));
+        int elytras = route.settings.integer("regear-elytras-goal");
+        needs.add(need(HunterSupplyKind.ELYTRAS, Math.min(route.settings.integer("regear-elytras-min"), elytras), elytras));
+        int gaps = route.settings.integer("regear-gaps-goal");
+        needs.add(need(HunterSupplyKind.FOOD, Math.min(route.settings.integer("regear-gaps-min"), gaps), gaps));
+        int totems = route.settings.integer("regear-totems-goal");
+        needs.add(need(HunterSupplyKind.TOTEMS, Math.min(route.settings.integer("regear-totems-min"), totems), totems));
         needs.add(need(HunterSupplyKind.CHESTPLATE, 1, 1));
         if (check) needs.add(need(HunterSupplyKind.LIGHTER, 1, 1));
-        if (check) needs.add(need(HunterSupplyKind.OBSIDIAN, obsidianTarget(), obsidianTarget()));
+        if (check) needs.add(need(HunterSupplyKind.OBSIDIAN, Math.min(route.settings.integer("regear-obsidian-min"), obsidianTarget()), obsidianTarget()));
         if (withEnderChests) needs.add(need(HunterSupplyKind.ENDER_CHESTS, enderChestFloor() + 1, enderChestFloor() + 1));
         return needs;
     }
@@ -59,7 +61,7 @@ public final class HunterRegearNeeds {
     }
 
     int obsidianTarget() {
-        return 14 + route.settings.integer("portal-obsidian-reserve");
+        return Math.max(route.settings.integer("regear-obsidian-goal"), 14 + route.settings.integer("portal-obsidian-reserve"));
     }
 
     int freeSlots() {
@@ -71,8 +73,12 @@ public final class HunterRegearNeeds {
         return 2 + (obsidian == 0 ? 1 : 0);
     }
 
+    static String inventoryFull(int free, int obsidian) {
+        return "inventory full: free=" + free + " reserve=" + reservedSlots(obsidian);
+    }
+
     static List<HunterSupplyNeed> nonRocketTargets(List<HunterSupplyNeed> needs) {
-        return List.of(HunterSupplyKind.ELYTRAS, HunterSupplyKind.CHESTPLATE, HunterSupplyKind.FOOD,
+        return List.of(HunterSupplyKind.ELYTRAS, HunterSupplyKind.CHESTPLATE, HunterSupplyKind.FOOD, HunterSupplyKind.TOTEMS,
             HunterSupplyKind.LIGHTER, HunterSupplyKind.ENDER_CHESTS, HunterSupplyKind.OBSIDIAN).stream()
             .flatMap(kind -> needs.stream().filter(need -> need.kind() == kind && need.missing() > 0)).toList();
     }

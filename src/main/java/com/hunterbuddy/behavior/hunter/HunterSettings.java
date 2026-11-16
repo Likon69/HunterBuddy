@@ -21,6 +21,8 @@ import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.settings.StringSetting;
 
 public final class HunterSettings {
+    static final String BUDGET_KM = "budget-km";
+    static final String BUDGET_HOURS = "budget-hours";
     private final Map<String, IntSupplier> integers = new HashMap<>();
     private final Map<String, DoubleSupplier> decimals = new HashMap<>();
     private Setting<Boolean> waypoints;
@@ -30,6 +32,7 @@ public final class HunterSettings {
     private Setting<Boolean> announcements;
     private Setting<Boolean> autopilot;
     private Setting<HunterEndAction> endAction;
+    private Setting<HunterTrailKind> trailKind;
     private Supplier<String> squareSides;
     private Supplier<String> passageSides;
     private Runnable modeChanged = () -> {};
@@ -38,6 +41,7 @@ public final class HunterSettings {
     public static HunterSettings defaults() {
         HunterSettings settings = new HunterSettings();
         settings.declare(null);
+        settings.registerRegear(null);
         return settings;
     }
 
@@ -52,6 +56,8 @@ public final class HunterSettings {
             "Reset route", () -> actionRunner.accept(HunterRouteReset::request)));
         endAction = group.add(new EnumSetting.Builder<HunterEndAction>().name("hunter-end-action")
             .description("Disconnect or stay connected after an explained HunterBot end.").defaultValue(HunterEndAction.DISCONNECT).build());
+        trailKind = group.add(new EnumSetting.Builder<HunterTrailKind>().name("hunter-trail-kind")
+            .description("Which trails to follow: both, only 1.12 old trails, or only modern stored trails.").defaultValue(HunterTrailKind.BOTH).build());
         group.add(new KeybindSetting.Builder().name("hunter-open-map").description("Open the global trail atlas. Drag to pan and scroll to zoom.").defaultValue(Keybind.none()).action(HunterMapScreen::open).build());
         group.add(new ButtonSetting("hunter-map-screen", "Open the global trail atlas.", "Open map", HunterMapScreen::open));
         group.add(new ButtonSetting("hunter-reset-map", "Clear only this server's global map atlas. Route reset keeps the atlas.", "Reset map", () -> actionRunner.accept(HunterAtlasMaps::resetCurrent)));
@@ -68,7 +74,30 @@ public final class HunterSettings {
         declare(group);
     }
 
+    public void registerRegear(SettingGroup group) {
+        integer(group, "regear-rockets-min", 128, 0, 4096, "Start regear below this many plain rockets and fill the inventory space allowed by the reserve.");
+        integer(group, "regear-elytras-min", 2, 0, 36, "Start regear below this many usable elytras, capped at the elytra goal.");
+        integer(group, "regear-elytras-goal", 2, 0, 36, "Refill usable elytras up to this amount.");
+        integer(group, "regear-gaps-min", 4, 0, 2304, "Start regear below this many enchanted golden apples, capped at the gaps goal.");
+        integer(group, "regear-gaps-goal", 16, 0, 2304, "Refill enchanted golden apples up to this amount.");
+        integer(group, "regear-totems-min", 0, 0, 36, "Start regear below this many totems of undying, capped at the totem goal.");
+        integer(group, "regear-totems-goal", 0, 0, 36, "Refill totems of undying up to this amount.");
+        integer(group, "regear-obsidian-min", 27, 0, 270, "Start regear below this many obsidian blocks, capped at the obsidian goal.");
+        integer(group, "regear-obsidian-goal", 128, 0, 270, "Refill obsidian to this amount without going below the portal budget and reserve.");
+        integer(group, "regear-ender-chests", 2, 2, 27, "Keep this many ender chests instead of consuming them during regear.");
+        integer(group, "regear-max-shulkers", 8, 1, 8, "Use at most this many supply shulkers in one regear.");
+        integer(group, "regear-rocket-shulkers", 3, 0, 8, "Use at most this many rocket supply shulkers in one regear.");
+        integer(group, "regear-seconds", 600, 60, 3600, "Allow this many seconds for one regear unit.");
+        integer(group, "regear-retry-seconds", 30, 1, 3600, "Wait this many seconds before retrying a failed regear when no equipment is left standing.");
+        integer(group, "regear-place-delay", 8, 0, 40, "Wait this many ticks between regear block placements.");
+        integer(group, "regear-open-delay", 10, 0, 40, "Wait this many ticks before opening a placed shulker or using an opened container.");
+        integer(group, "regear-return-attempts", 2, 1, 5, "Allow this many failed landings when flying back to the regear site.");
+        integer(group, "regear-return-max-drop", 6, 0, 24, "Allow a drop of at most this many blocks onto the box floor instead of placing an air anchor.");
+    }
+
     private void declare(SettingGroup group) {
+        integer(group, BUDGET_KM, 500, 1, 100000, "Stop and land after this many kilometres flown in one HunterBot run. Counted per run, not saved.");
+        integer(group, BUDGET_HOURS, 8, 1, 1000, "Stop and land after this many real hours in one HunterBot run. Counted per run, not saved.");
         decimal(group, "native-path-distance", 400, 100, 2000, "M: projected native elytra target distance along the trail heading.");
         decimal(group, "modern-heading-turn-limit", 45, 1, 180, "M: maximum modern trail heading change in degrees per second.");
         integer(group, "modern-probe-chunks", 32, 1, 256, "M: distance in chunks from a spent escape point beyond which the point is forgotten.");
@@ -84,7 +113,7 @@ public final class HunterSettings {
         decimal(group, "modern-path-distance", 400, 100, 2000, "M: projected modern trail flight target distance in blocks.");
         integer(group, "modern-follow-chunks", 6, 2, 32, "M: target distance in neighbor steps along the visible trail.");
         integer(group, "modern-memory-chunks", 64, 2, 256, "M: maximum distance in chunks to a forward trail continuation reachable through known terrain.");
-        integer(group, "overworld-cruise-y", 180, 64, 300, "M: Minimum classic cruise height in the Overworld.");
+        integer(group, "overworld-cruise-y", 150, 64, 300, "M: Overworld cruise height: the height of every native flight goal and the minimum classic cruise height.");
         decimal(group, "native-advance-distance", 160, 64, 350, "M: remaining target distance that advances a continuous native trail flight before landing.");
         decimal(group, "native-turn-angle", 20, 1, 90, "M: heading change in degrees that permits a new native flight target.");
         decimal(group, "native-arrival-distance", 96, 64, 160, "M: finite flight handoff distance before Baritone selects an internal landing destination.");
@@ -94,19 +123,11 @@ public final class HunterSettings {
         decimal(group, "air-arrival-blocks", 24, 4, 96, "M: horizontal distance in blocks at which a bot flying toward a point counts as arrived.");
         integer(group, "portal-passage-seconds", 30, 5, 120, "M: maximum armed dimension passage duration.");
         integer(group, "portal-stage-seconds", 120, 10, 600, "M: timeout for each portal check stage.");
-        integer(group, "portal-obsidian-reserve", 25, 25, 256, "M: obsidian retained beyond the fourteen-block portal budget; the frame uses ten blocks and the core requires at least 25 in reserve.");
+        integer(group, "portal-obsidian-reserve", 25, 25, 256, "Keep this many obsidian blocks beyond the fourteen-block portal budget.");
         integer(group, "portal-scan-budget", 4096, 256, 16384, "M: world blocks inspected per portal search tick.");
         integer(group, "fallback-reads", 2, 1, 16, "M: seen portals read per tick for the fallback platform signature.");
         integer(group, "fallback-retry-seconds", 30, 1, 600, "M: seconds a seen portal waits for its neighbouring chunks and classification before the fallback read is dropped.");
         integer(group, "fallback-pending", 64, 8, 1024, "Maximum seen portals waiting for the fallback platform read.");
-        integer(group, "regear-rockets", 128, 0, 4096, "M: plain firework rocket trigger threshold; regear fills rockets until the free inventory slot reserve is reached.");
-        integer(group, "regear-rocket-shulkers", 3, 0, 8, "M: maximum rocket supply shulker rounds in one regear.");
-        integer(group, "regear-max-shulkers", 8, 1, 8, "M: maximum supply shulker rounds in one regear.");
-        integer(group, "regear-elytras", 2, 0, 36, "M: usable elytras (more than 64 durability left) below which HunterBot regears and up to which it takes elytras.");
-        integer(group, "regear-food-min", 4, 0, 2304, "M: food items below which HunterBot regears; the regear then takes food up to regear-food.");
-        integer(group, "regear-food", 16, 0, 2304, "M: food items up to which a regear takes food.");
-        integer(group, "regear-return-attempts", 2, 1, 5, "M: flights back to the regear site that may land away from the box floor before the regear fails.");
-        integer(group, "regear-return-max-drop", 6, 0, 24, "M: blocks a bot returning to its regear box may free-fall onto the box floor instead of placing an anchor block.");
         integer(group, "lava-glide-min-height", 6, 1, 64, "M: blocks above the lava surface under which a falling bot stops trying to redeploy its elytra and places an obsidian block instead.");
         decimal(group, "lava-fall-min-speed", 0.5, 0.1, 4, "M: downward speed in blocks per tick above which a fall over lava counts as a real fall and takes the bot over from the route.");
         integer(group, "lava-fall-min-gap", 3, 1, 64, "M: blocks above the lava surface above which a fast fall over lava takes the bot over from the route.");
@@ -116,6 +137,7 @@ public final class HunterSettings {
         integer(group, "lava-glide-escape-ticks", 10, 1, 200, "M: consecutive ticks a gliding bot may stay in lava before the lava escape takes the flight over.");
         integer(group, "lava-anchor-margin", 8, 0, 64, "M: blocks above the lava surface at which the predicted anchor cell must lie for the chestplate cut over lava to be allowed.");
         integer(group, "steady-flight-max-ticks", 40, 1, 400, "M: ticks a step outside every flight may hold a steady glide before the bot anchors in the air and the step resumes standing.");
+        integer(group, "branch-request-ticks", 1200, 20, 72000, "M: ticks a placed branch request waits before it expires.");
         integer(group, "branch-failure-resumes", 3, 1, 20, "M: times the same branch may fail or stay unreachable before it ends as unreachable.");
         integer(group, "nether-lava-clearance", 24, 0, 96, "M: blocks above the lava surface under which a flight goal in the Nether is never placed.");
         integer(group, "trail-end-confirm-ticks", 10, 1, 200, "M: ticks a seen off-trail cell must block the trail carrot ahead before the branch ends at the visible trail end.");
@@ -125,14 +147,11 @@ public final class HunterSettings {
         integer(group, "user-portal-start-radius", 512, 16, 4096, "M: blocks around the pilot start inside which an active portal counts as the user's and is never crossed.");
         decimal(group, "user-portal-arrival-radius", 16, 1, 128, "M: blocks around the spawn position after the last dimension change inside which a portal is the user's arrival portal.");
         integer(group, "flight-retry-ticks", 40, 1, 1200, "M: ticks a bot standing after a failed flight waits before it flies the same branch again.");
+        integer(group, "stalled-wait-ticks", 1200, 60, 72000, "M: ticks a bot standing on the ground at its course end waits without moving, with nothing newly received and an unchanged course before the wait fails.");
+        integer(group, "stalled-move-blocks", 4, 1, 64, "M: blocks the player may drift while the stalled wait keeps counting.");
         integer(group, "lava-escape-retry-ticks", 20, 1, 200, "M: ticks spent swimming up and forward between two failed lava escape rounds.");
         integer(group, "lava-shore-reach", 2, 1, 4, "M: blocks around the bot searched for a dry standing cell when it is in lava.");
         integer(group, "lava-shore-scan", 256, 32, 4096, "M: cells inspected per tick by the dry standing cell search of a lava escape.");
-        integer(group, "regear-ender-chests", 2, 2, 27, "M: ender chests a regear keeps; the service and spare ender chests are consumed only while more than this many are carried, and the core keeps at least 2.");
-        integer(group, "regear-seconds", 600, 60, 3600, "M: timeout of one regear unit, from landing to the stored supply shulker and the collected obsidian.");
-        integer(group, "regear-place-delay", 8, 0, 40, "M: ticks between two block placements of a regear: box blocks, the service ender chest and the supply shulker.");
-        integer(group, "regear-open-delay", 10, 0, 40, "M: ticks between a confirmed container screen and its first click, and between a placed supply shulker and its opening.");
-        integer(group, "regear-retry-seconds", 30, 1, 3600, "M: seconds the regear stays off after a noted failure while no ender chest or supply shulker stands; the bot keeps doing what it was doing.");
         integer(group, "found-radius", 128, 16, 512, "M: radius in blocks of the evidence considered for a base or stash.");
         integer(group, "found-stash-storage", 3, 1, 256, "M: storage evidence required for a stash.");
         integer(group, "found-stash-shulkers", 1, 1, 256, "M: placed shulkers required among stash storage evidence.");
@@ -300,6 +319,7 @@ public final class HunterSettings {
     }
 
     public HunterEndAction endAction() { return endAction.get(); }
+    public HunterTrailKind trailKind() { return trailKind.get(); }
 
     public void actionRunner(Consumer<Runnable> runner) { actionRunner = runner; }
 
