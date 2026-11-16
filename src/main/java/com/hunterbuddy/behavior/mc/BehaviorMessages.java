@@ -33,6 +33,12 @@ public final class BehaviorMessages {
         }
     }
 
+    public void fileOnly(String message) {
+        Objects.requireNonNull(message);
+        try { log.accept("TreeJava: " + message); }
+        finally { flush(); }
+    }
+
     public void flush() {
         if (!chatAvailable.getAsBoolean()) return;
         while (!pending.isEmpty()) {

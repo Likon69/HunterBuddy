@@ -6,8 +6,8 @@ import java.util.Map;
 import java.util.HashMap;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
-import meteordevelopment.meteorclient.utils.player.ChatUtils;
 import net.minecraft.client.MinecraftClient;
+import meteordevelopment.meteorclient.utils.player.ChatUtils;
 
 final class HunterRouteReset {
     private static final String PENDING_MESSAGE = "ROUTE_RESET pending, applied at next join";

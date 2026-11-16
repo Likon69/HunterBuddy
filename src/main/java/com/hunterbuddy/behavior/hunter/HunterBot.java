@@ -75,7 +75,10 @@ public class HunterBot implements Bot {
     @Override
     public void onStart(BotContext context) {
         requireContext(context);
-        runtime = new HunterRuntime(settings, HunterBuddyAddon.LOG::info, message -> ChatUtils.info("%s", CoordinateCensor.apply(message)));
+        runtime = new HunterRuntime(settings, HunterBuddyAddon.LOG::info, message -> {
+            if (message.startsWith("HunterBot FOUND kind=BASE ") || message.startsWith("HunterBot FOUND kind=STASH "))
+                ChatUtils.info("%s", CoordinateCensor.apply(message));
+        });
         runtime.start();
     }
 

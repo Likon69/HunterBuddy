@@ -120,7 +120,7 @@ public final class TreeJava extends Module {
         .defaultValue(1).min(0).build());
     private final BehaviorMessages messages = new BehaviorMessages(text -> info("%s", CoordinateCensor.apply(text)), HunterBuddyAddon.LOG::info,
         () -> mc.world != null);
-    private final AlertPlugin alerts = new AlertPlugin(messages::alert, messages::stopped);
+    private final AlertPlugin alerts = new AlertPlugin(this::notifyBehavior, messages::stopped);
     private final JsonlSink jsonl = new JsonlSink(MeteorClient.FOLDER.toPath().resolve("hunterbuddy/bt"), fullTraceLog::get);
     private final BehaviorEngine engine = new BehaviorEngine(new Clock(), alerts::stopped,
         alerts::notify, new LogSink(HunterBuddyAddon.LOG::info, fullTraceLog::get), jsonl);
@@ -209,6 +209,13 @@ public final class TreeJava extends Module {
         MeteorClient.EVENT_BUS.subscribe(new BehaviorEvents(this));
     }
 
+    private void notifyBehavior(String message) {
+        boolean fault = message.startsWith("Inventory quarantined: ") || message.startsWith("Plugin ")
+            && (message.contains(" disabled: trace callback failed: ") || message.contains(" disabled: pulse failed: "));
+        if (engine.botName().equals("hunterbot") && !fault) messages.fileOnly(message);
+        else messages.alert(message);
+    }
+
     @Override
     public void onActivate() {
         try {
@@ -236,6 +243,7 @@ public final class TreeJava extends Module {
 
     private void runBotAction(Runnable action) {
         if (isActive() && engine.snapshot().state() != RootState.STOPPED) {
+            if (engine.botName().equals("hunterbot")) messages.fileOnly("stop TreeJava first");
             info("stop TreeJava first");
             return;
         }
