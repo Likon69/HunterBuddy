@@ -27,6 +27,7 @@ import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 import meteordevelopment.meteorclient.utils.world.TickRate;
 import meteordevelopment.orbit.EventHandler;
+import net.minecraft.client.gui.screen.ingame.InventoryScreen;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LivingEntity;
@@ -756,7 +757,7 @@ public class KillAuraPlus extends Module {
     private String runningReason() {
         if (!mc.player.isAlive() || mc.player.isSpectator()) return "dead";
         if (minHealth.get() > 0 && mc.player.getHealth() <= minHealth.get()) return "health";
-        if (mc.currentScreen != null) return "screen";
+        if (mc.player.currentScreenHandler != mc.player.playerScreenHandler || mc.currentScreen instanceof InventoryScreen) return "screen";
         if (pauseGliding.get() && mc.player.isGliding()) return "gliding";
         if (onlyOnClick.get() && !mc.options.attackKey.isPressed()) return "onlyOnClick";
         if (pauseMining.get() && mc.interactionManager != null && mc.interactionManager.isBreakingBlock()) return "mining";
@@ -982,6 +983,7 @@ public class KillAuraPlus extends Module {
      * the cursor, or with an empty weapon list, where anything at all would count as a weapon.
      */
     private void fetchWeapon(Entity target, int selected, long now) {
+        if (mc.currentScreen != null) return;
         if (now < nextFetchMs || weapons.get().isEmpty()) return;
         if (!mc.player.currentScreenHandler.getCursorStack().isEmpty()) return;
 
