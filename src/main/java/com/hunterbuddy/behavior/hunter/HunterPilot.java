@@ -64,6 +64,9 @@ final class HunterPilot {
     private final HunterForkExits forks;
     private final HunterReturnPick picker;
     private String returning;
+    private String departingFront;
+    private final Set<String> leftFronts = new HashSet<>();
+    private final Set<String> newExits = new HashSet<>();
     private long lastFront = NO_FRONT;
     private String foundFrontExit;
     private final HunterFrontGoal goals = new HunterFrontGoal();
@@ -151,7 +154,11 @@ final class HunterPilot {
 
     boolean noOpenExits(HunterDimension dimension) { return exits.open(dimension).isEmpty(); }
 
-    void restoreExits(List<HunterExit> saved) { exits.restore(saved); }
+    void restoreExits(List<HunterExit> saved) {
+        leftFronts.clear();
+        newExits.clear();
+        exits.restore(saved);
+    }
 
     private void trackStall() {
         boolean arrived = grounded && !reached.getOrDefault(memory, Set.of()).isEmpty() && player.distanceTo(HunterPolyline.point(route.course.end())) <= grid.trailMap.width() / 2 + 1;
@@ -257,11 +264,13 @@ final class HunterPilot {
     }
 
     private void adoptBranch(String engaged) {
+        newExits.clear();
         branch = engaged;
         route.course.rebind(engaged);
     }
 
     private void resetBranch(String engaged) {
+        newExits.clear();
         goals.reset();
         branch = engaged;
         memory = route.dimension() + ":" + branch;
@@ -360,12 +369,36 @@ final class HunterPilot {
         if (result.outcome() == HunterFrontPath.Outcome.FRONT && !returnKept) lastFront = result.path().getLast();
         if (reaching && !returnKept) endFoundReturn(result);
         if (reaching || !result.others().isEmpty()) {
+            Set<String> known = route.settings.exitsAtOnce() && reaching && returning == null
+                ? exits.snapshot().stream().map(HunterExit::id).collect(java.util.stream.Collectors.toSet()) : null;
             forks.register(route.dimension(), result);
+            if (known != null) exits.open(route.dimension()).stream().map(HunterExit::id).filter(id -> !known.contains(id)).forEach(newExits::add);
             closeReceived();
+        }
+        if (route.settings.exitsAtOnce() && reaching && returning == null && departingFront == null && !result.path().isEmpty()) {
+            HunterFrontPath.Found departure = exitAtOnce(result, here, terrain);
+            if (departure != result) return departure;
         }
         if (returnKept) return returnTo(result, here, terrain);
         if (result.outcome() == HunterFrontPath.Outcome.DEAD_END) return deadEnd(result, here, terrain);
         return result.outcome() == HunterFrontPath.Outcome.CLOSED ? returnTo(result, here, terrain) : result;
+    }
+
+    private HunterFrontPath.Found exitAtOnce(HunterFrontPath.Found result, long here, HunterFrontTerrain terrain) {
+        List<Long> front = forks.frontCells(result);
+        boolean other = exits.open(route.dimension()).stream().anyMatch(exit -> exit.status() == HunterExit.Status.EXPLORE && earlyExit(exit) && !exit.overlaps(front));
+        if (!other) return result;
+        String left = forks.registerFront(route.dimension(), result, here, front);
+        if (left == null) return result;
+        leftFronts.add(left);
+        if (exits.open(route.dimension()).stream().noneMatch(exit -> exit.status() == HunterExit.Status.EXPLORE && earlyExit(exit))) return result;
+        departingFront = left;
+        try { return returnTo(result, here, terrain); }
+        finally { departingFront = null; }
+    }
+
+    private boolean earlyExit(HunterExit exit) {
+        return newExits.contains(exit.id()) && !leftFronts.contains(exit.id());
     }
 
     private boolean keepsReturn(HunterFrontPath.Found result) {
@@ -380,6 +413,7 @@ final class HunterPilot {
     private void endFoundReturn(HunterFrontPath.Found result) {
         boolean frontFound = result.outcome() == HunterFrontPath.Outcome.FRONT;
         boolean returnEnded = frontFound && returning != null;
+        if (returning != null) newExits.clear();
         if (returnEnded) foundFrontExit = returning;
         endReturn(frontFound ? "front-found" : "reach-found");
     }
@@ -401,6 +435,7 @@ final class HunterPilot {
         closeReceived();
         if (returning != null && exits.byId(returning).filter(HunterExit::open).isEmpty()) endReturn("exit-closed");
         skipped.clear();
+        if (departingFront != null) skipped.add(departingFront);
         return pickReturn(closed, here, terrain);
     }
 
@@ -422,9 +457,11 @@ final class HunterPilot {
         HunterFrontPath.Found plan = new HunterFrontPath.Found(HunterFrontPath.Outcome.RETURN, pick.path(), false, List.of(), HunterFrontPath.NONE);
         if (goals.reachable(plan, terrain, this::unavailable)) {
             beginReturn(pick);
+            noteExitAtOnce(pick.exit());
             return plan;
         }
         if (within(pick.exit(), here)) {
+            noteExitAtOnce(pick.exit());
             arrive(pick.exit());
             return settle(HunterFrontPath.search(terrain, here, produced, route.acquisitionHeading()), here, terrain);
         }
@@ -432,6 +469,10 @@ final class HunterPilot {
         skipped.add(pick.exit().id());
         endReturn("no-goal");
         return pickReturn(closed, here, terrain);
+    }
+
+    private void noteExitAtOnce(HunterExit exit) {
+        if (departingFront != null) route.runtime.log("EXITS_AT_ONCE left=" + departingFront + " to=" + exit.id());
     }
 
     private void reachExit(long here) {
@@ -444,6 +485,7 @@ final class HunterPilot {
     }
 
     private void arrive(HunterExit exit) {
+        newExits.clear();
         exits.engage(exit.id());
         endReturn("reached");
     }
@@ -471,7 +513,8 @@ final class HunterPilot {
     }
 
     private List<HunterExit> openExits() {
-        return exits.open(route.dimension()).stream().filter(exit -> !skipped.contains(exit.id())).toList();
+        return exits.open(route.dimension()).stream().filter(exit -> !skipped.contains(exit.id()))
+            .filter(exit -> departingFront == null || earlyExit(exit)).toList();
     }
 
     private void beginReturn(HunterReturnPick.Pick pick) {

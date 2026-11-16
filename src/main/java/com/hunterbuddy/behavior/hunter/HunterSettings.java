@@ -31,6 +31,7 @@ public final class HunterSettings {
     private Setting<Boolean> legacyMapRotate;
     private Setting<Boolean> announcements;
     private Setting<Boolean> autopilot;
+    private Setting<Boolean> exitsAtOnce;
     private Setting<HunterEndAction> endAction;
     private Setting<HunterTrailKind> trailKind;
     private Supplier<String> squareSides;
@@ -52,6 +53,9 @@ public final class HunterSettings {
         autopilot = group.add(new BoolSetting.Builder().name("hunter-autopilot")
             .description("Follow old trails with the behavior flight stack. Changing mode restarts HunterBot and releases its previous controls.")
             .defaultValue(false).onChanged(value -> modeChanged.run()).build());
+        exitsAtOnce = group.add(new BoolSetting.Builder().name("exits-at-once")
+            .description("M: test only: leave the followed branch for an open exit as soon as one is registered; the left branch front becomes an exit")
+            .defaultValue(false).build());
         group.add(new ButtonSetting("hunter-reset-route", "Forget the current and recent trail routes, saved frontiers, the branch map, the bot routes, saved regear and visited trace in every saved region of this server while HunterBot is stopped.",
             "Reset route", () -> actionRunner.accept(HunterRouteReset::request)));
         endAction = group.add(new EnumSetting.Builder<HunterEndAction>().name("hunter-end-action")
@@ -317,6 +321,8 @@ public final class HunterSettings {
     public boolean autopilot() {
         return autopilot != null && autopilot.get();
     }
+
+    public boolean exitsAtOnce() { return exitsAtOnce != null && exitsAtOnce.get(); }
 
     public HunterEndAction endAction() { return endAction.get(); }
     public HunterTrailKind trailKind() { return trailKind.get(); }

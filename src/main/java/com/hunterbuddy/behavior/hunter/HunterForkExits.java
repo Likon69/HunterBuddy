@@ -37,6 +37,24 @@ final class HunterForkExits {
         }
     }
 
+    List<Long> frontCells(HunterFrontPath.Found found) {
+        long front = found.path().getLast();
+        Map<Long, HunterFrontPath.Other> pool = new LinkedHashMap<>();
+        found.others().forEach(other -> pool.put(other.cell(), other));
+        List<Long> cells = new ArrayList<>(List.of(front));
+        component(front, pool).forEach(other -> cells.add(other.cell()));
+        return cells;
+    }
+
+    String registerFront(HunterDimension dimension, HunterFrontPath.Found found, long here, List<Long> cells) {
+        long front = found.path().getLast();
+        List<Long> backbone = new ArrayList<>(found.path().reversed());
+        if (backbone.getLast() != here) backbone.add(here);
+        String origin = found.outcome() == HunterFrontPath.Outcome.REACH ? HunterFrontPath.BEYOND_VIEW : "fork";
+        exits.register(dimension, new HunterExitRegistry.Candidate(front, front, List.of(front), backbone, cells, origin));
+        return exits.open(dimension).stream().filter(exit -> exit.overlaps(cells)).map(HunterExit::id).findFirst().orElse(null);
+    }
+
     private static HunterExitRegistry.Candidate candidate(List<HunterFrontPath.Other> members) {
         HunterFrontPath.Other entry = members.stream().min(Comparator.comparingInt(HunterFrontPath.Other::depth).thenComparingLong(HunterFrontPath.Other::cell)).orElseThrow();
         List<Long> cells = new ArrayList<>(List.of(entry.cell()));
