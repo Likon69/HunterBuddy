@@ -49,7 +49,7 @@ public final class FlightLaunchPreparationTree {
             new WaitUntil(new Condition("native launch travel finished", sensors -> !plan.nativeMovement()), 100),
             new Deferred("prepare-supported-air-column", () -> switch (mode) {
                 case PILLAR -> new Sequence("prepare-disposable-block-and-rise",
-                    EquipmentTree.prepareHeld(new InventoryLayout(plan.world), plan.outputs.placement()::pillarItem,
+                    EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(plan.world), plan.outputs.placement()::pillarItem,
                         5, plan.outputs, plan.equipmentJournal),
                     new Timeout(1800, new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK, Resource.SLOT, Resource.INTERACT),
                         LeasePolicy.WAIT, new PillarUp(ctx -> ctx.bb().get(ctx.owner(), HEIGHT).orElseThrow(), plan.world, plan.outputs))));
@@ -64,7 +64,7 @@ public final class FlightLaunchPreparationTree {
     private static Node through(FlightPlan plan) {
         AtomicInteger target = new AtomicInteger();
         return new Sequence("prepare-disposable-block-and-climb-through",
-            EquipmentTree.prepareHeld(new InventoryLayout(plan.world), plan.outputs.placement()::pillarItem,
+            EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(plan.world), plan.outputs.placement()::pillarItem,
                 5, plan.outputs, plan.equipmentJournal),
             new InventoryMilestone("read-through-pillar-height", ctx -> target.set(ctx.bb().get(ctx.owner(), HEIGHT)
                 .orElseThrow(() -> new OperationFailure(FailureCode.NO_OPTION, "through-pillar height is missing")))),

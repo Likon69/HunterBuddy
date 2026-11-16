@@ -9,6 +9,8 @@ import com.hunterbuddy.behavior.mc.InventoryLayout;
 import com.hunterbuddy.behavior.mc.TemporaryEquipment;
 import com.hunterbuddy.behavior.mc.WorldReader;
 import com.hunterbuddy.behavior.nodes.BreakEquipment;
+import com.hunterbuddy.behavior.nodes.Condition;
+import com.hunterbuddy.behavior.nodes.Selector;
 import com.hunterbuddy.behavior.nodes.If;
 import com.hunterbuddy.behavior.nodes.InventoryMilestone;
 import com.hunterbuddy.behavior.nodes.PickupItem;
@@ -43,6 +45,14 @@ public final class EquipmentTree {
                 outputs.mining().forgetTemporaryBlock(equipment.pos());
                 if (equipment.enderChest()) outputs.mining().forgetTemporaryChest(equipment.pos());
             })));
+    }
+
+    public static Node prepareHeldKeepingHotbar(InventoryLayout layout, java.util.function.Predicate<net.minecraft.item.ItemStack> filter, int slot, Outputs outputs, EquipmentJournal journal) {
+        return new Selector("reuse-hotbar-or-prepare-held",
+            new Condition("matching-item-in-hotbar", sensors -> {
+                int found = layout.find(filter, 0);
+                return found >= 0 && found < 9;
+            }), prepareHeld(layout, filter, slot, outputs, journal)).propagateFailures();
     }
 
     public static Node prepareHeld(InventoryLayout layout, java.util.function.Predicate<net.minecraft.item.ItemStack> filter, int slot, Outputs outputs, EquipmentJournal journal) {
