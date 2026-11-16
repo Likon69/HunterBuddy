@@ -10,6 +10,11 @@ import java.util.Set;
 public final class HunterStopDetector {
     public List<HunterNode> detect(HunterDimension dimension, List<HunterSegment> segments, Map<Long, HunterCell> cells,
                                    Map<ChunkEra, Set<Long>> filled, int merge, HunterTuning tuning, long now) {
+        return detect(dimension, segments, cells, filled, merge, tuning, now, null);
+    }
+
+    List<HunterNode> detect(HunterDimension dimension, List<HunterSegment> segments, Map<Long, HunterCell> cells,
+                           Map<ChunkEra, Set<Long>> filled, int merge, HunterTuning tuning, long now, HunterTopologyTrace trace) {
         Map<HunterSegment, List<Sample>> profiles = new LinkedHashMap<>();
         Map<ChunkEra, List<Double>> widths = new EnumMap<>(ChunkEra.class);
         for (HunterSegment segment : segments) {
@@ -23,13 +28,27 @@ public final class HunterStopDetector {
             HunterSegment segment = entry.getKey();
             List<Sample> profile = entry.getValue();
             double base = HunterLineFit.median(widths.getOrDefault(segment.era(), List.of()));
+            HunterTopologyTrace.Stop stats = trace == null ? null : trace.era(segment.era()).stop;
+            if (stats != null) {
+                stats.base = base;
+                for (Sample sample : profile) if (sample.width() > 0) {
+                    stats.validSamples++;
+                    stats.maxWidth = Math.max(stats.maxWidth, sample.width());
+                }
+            }
             if (base == 0) continue;
             double limit = tuning.stopWidthFactor() * base;
             for (int start = 0; start < profile.size();) {
                 if (profile.get(start).width() <= limit) { start++; continue; }
                 int end = start + 1;
                 while (end < profile.size() && profile.get(end).width() > limit) end++;
-                if (end - start > 1 && length(profile, start, end) <= tuning.stopMaxLength()) {
+                double run = end - start > 1 ? length(profile, start, end) : 0;
+                if (stats != null) {
+                    double measured = end - start > 1 ? run : profile.size() > 1 ? length(profile, start, end) : 0;
+                    stats.longestRun = Math.max(stats.longestRun, measured);
+                    if (end - start > 1 && run > tuning.stopMaxLength()) stats.rejectLong++;
+                }
+                if (end - start > 1 && run <= tuning.stopMaxLength()) {
                     long first = profile.get(start).key();
                     long last = profile.get(end - 1).key();
                     int x = (int) Math.round((HunterCell.x(first) + (double) HunterCell.x(last)) / 2);

@@ -8,9 +8,14 @@ import java.util.Map;
 public final class HunterSquareDetector {
     public List<HunterNode> detect(HunterDimension dimension, Map<Long, HunterCell> cells, int x, int z,
                                    int radius, HunterTuning tuning, long now) {
+        return detect(dimension, cells, x, z, radius, tuning, now, null);
+    }
+
+    List<HunterNode> detect(HunterDimension dimension, Map<Long, HunterCell> cells, int x, int z,
+                            int radius, HunterTuning tuning, long now, HunterTopologyTrace trace) {
         List<Candidate> candidates = new ArrayList<>();
-        for (int side : tuning.squareSides()) scan(candidates, cells, x, z, radius, side, true, tuning);
-        scan(candidates, cells, x, z, radius, 7, false, tuning);
+        for (int side : tuning.squareSides()) scan(candidates, cells, x, z, radius, side, true, tuning, trace == null ? null : trace.square(true, side));
+        scan(candidates, cells, x, z, radius, 7, false, tuning, trace == null ? null : trace.square(false, 7));
         candidates.sort(Comparator.comparingInt(Candidate::side).reversed()
             .thenComparing(Comparator.comparingDouble(Candidate::isolation).reversed())
             .thenComparingInt(Candidate::x).thenComparingInt(Candidate::z));
@@ -33,7 +38,7 @@ public final class HunterSquareDetector {
     }
 
     private void scan(List<Candidate> candidates, Map<Long, HunterCell> cells, int cx, int cz,
-                      int radius, int side, boolean old, HunterTuning tuning) {
+                      int radius, int side, boolean old, HunterTuning tuning, HunterTopologyTrace.Square trace) {
         int size = radius * 2 + 1;
         int[][] matching = new int[size + 1][size + 1];
         int[][] known = new int[size + 1][size + 1];
@@ -47,14 +52,19 @@ public final class HunterSquareDetector {
         for (int x = 1; x + side < size; x++) for (int z = 1; z + side < size; z++) {
             int core = old ? side - 1 : side;
             if (sum(matching, x, z, core) != core * core) continue;
+            if (trace != null) trace.core++;
             int knownInterior = sum(known, x, z, side);
             if (knownInterior != side * side) continue;
+            if (trace != null) trace.interior++;
             int knownRing = sum(known, x - 1, z - 1, side + 2) - knownInterior;
             if (knownRing < tuning.minKnownPerimeter()) continue;
+            if (trace != null) trace.ring++;
             int matchingRing = sum(matching, x - 1, z - 1, side + 2) - sum(matching, x, z, side);
             double isolated = 1 - (double) matchingRing / knownRing;
-            if (isolated >= tuning.isolation()) candidates.add(new Candidate(cx - radius + x,
-                cz - radius + z, side, isolated, knownRing, old));
+            if (isolated >= tuning.isolation()) {
+                if (trace != null) trace.isolated++;
+                candidates.add(new Candidate(cx - radius + x, cz - radius + z, side, isolated, knownRing, old));
+            }
         }
     }
 

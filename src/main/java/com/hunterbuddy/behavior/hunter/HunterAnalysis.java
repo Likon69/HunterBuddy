@@ -5,6 +5,8 @@ import java.util.Deque;
 import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -31,6 +33,7 @@ public final class HunterAnalysis implements AutoCloseable {
     private Future<HunterTopologyResult> analysis;
     private Window analyzing;
     private long lastAnalysis;
+    private long analysisStartedAt;
 
     public HunterAnalysis(HunterSettings settings, Consumer<String> log, HunterWorldSession world, HunterRegionMemory regions) {
         this.settings = settings;
@@ -83,6 +86,7 @@ public final class HunterAnalysis implements AutoCloseable {
         Map<Long, HunterCell> cells = grid.cells(window.x(), window.z(), tuning.radius());
         int vd = grid.measuredVd;
         long now = System.currentTimeMillis();
+        analysisStartedAt = now;
         analysis = analyzer.submit(() -> new HunterTopology().analyze(window.dimension(), cells, window.x(), window.z(), vd, tuning, now));
     }
 
@@ -95,9 +99,12 @@ public final class HunterAnalysis implements AutoCloseable {
             Set<String> known = grid.trailMap.branches().stream().map(HunterTrailMap.Branch::id).collect(Collectors.toSet());
             exploration.merge(grid, ownPassages.exclude(result, regions.memory().server(analyzing.server())), settings.tuning(),
                 settings.integer("metadata-per-region"), System.currentTimeMillis(), log);
+            long mergedAt = System.currentTimeMillis();
             long created = grid.trailMap.branches().stream().filter(branch -> !known.contains(branch.id())).count();
             log.accept("HunterBot WINDOW_DONE x=" + result.centerX() + " z=" + result.centerZ() + " radius=" + result.radius()
-                + " segments=" + result.segments().size() + " branchesCreated=" + created);
+                + " segments=" + result.segments().size() + " branchesCreated=" + created
+                + " nodes=" + nodeCounts(result) + " dense=" + result.dense() + " analysisMs=" + (mergedAt - analysisStartedAt)
+                + (result.noSegment().isEmpty() ? "" : " noSegment=" + result.noSegment()) + result.trace());
             int previous = grid.measuredVd;
             exploration.measureVd(grid, settings.integer("min-width-samples"));
             if (grid.measuredVd != previous) log.accept("HunterBot MEASURED_VD dim=" + result.dimension() + " vd=" + grid.measuredVd
@@ -107,6 +114,16 @@ public final class HunterAnalysis implements AutoCloseable {
             log.accept("HunterBot WINDOW_DROPPED interrupted " + analyzing);
         } catch (ExecutionException | RuntimeException ex) { log.accept("HunterBot WINDOW_DROPPED " + analyzing + " reason=" + ex.getMessage()); }
         finally { analysis = null; analyzing = null; }
+    }
+
+    private static String nodeCounts(HunterTopologyResult result) {
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        for (String kind : List.of("STOP", "HUB", "FORK", "CROSSING", "END")) counts.put(kind, 0);
+        for (HunterNode node : result.nodes()) {
+            String kind = node.kind == HunterNode.Kind.SQUARE ? "SQUARE" + node.side : node.kind.name();
+            counts.merge(kind, 1, Integer::sum);
+        }
+        return counts.entrySet().stream().map(entry -> entry.getKey() + "=" + entry.getValue()).collect(Collectors.joining(","));
     }
 
     public void finish() { finishAnalysis(); }

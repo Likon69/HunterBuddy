@@ -11,7 +11,15 @@ public final class HunterLineFit {
     public record SpanQuery(LongFunction<ChunkEra> eras, ChunkEra era, LongPredicate filled, int gap, int limit) {}
 
     public HunterSegment fit(List<Long> line, Map<Long, HunterCell> cells, ChunkEra era, HunterTuning tuning, long now) {
-        if (line.size() < tuning.minHits()) return null;
+        return fit(line, cells, era, tuning, now, null);
+    }
+
+    HunterSegment fit(List<Long> line, Map<Long, HunterCell> cells, ChunkEra era, HunterTuning tuning, long now, HunterTopologyTrace.Fit trace) {
+        if (trace != null) trace.paths++;
+        if (line.size() < tuning.minHits()) {
+            if (trace != null) trace.hits++;
+            return null;
+        }
         double mx = line.stream().mapToInt(HunterCell::x).average().orElse(0);
         double mz = line.stream().mapToInt(HunterCell::z).average().orElse(0);
         double xx = 0;
@@ -38,13 +46,28 @@ public final class HunterLineFit {
             max = Math.max(max, along);
             residual = Math.max(residual, Math.abs(-dx * uz + dz * ux));
         }
-        if (max - min < tuning.minSpan() || residual > tuning.maxResidual()) return null;
+        if (max - min < tuning.minSpan() || residual > tuning.maxResidual()) {
+            if (trace != null) {
+                if (max - min < tuning.minSpan()) trace.span++;
+                else trace.residual++;
+            }
+            return null;
+        }
+        HunterTopologyTrace.Width cuts = trace == null ? null : new HunterTopologyTrace.Width();
         List<Double> widths = new ArrayList<>();
         for (int i = 2; i + 2 < line.size(); i += 2) {
-            double width = width(line.get(i), heading, cells, era);
+            double width = width(line.get(i), heading, cells, era, cuts);
             if (width > 0) widths.add(width);
         }
-        if (widths.isEmpty()) return null;
+        if (widths.isEmpty()) {
+            if (trace != null) {
+                trace.noWidth++;
+                trace.unseen += cuts.unseen;
+                trace.unbounded += cuts.unbounded;
+            }
+            return null;
+        }
+        if (trace != null) trace.ok++;
         List<Integer> gaps = gaps(line, cells, era);
         double gapMedian = median(gaps.stream().map(Number::doubleValue).toList());
         int angle = (int) Math.round(Math.toDegrees(heading) / 5);
@@ -58,7 +81,34 @@ public final class HunterLineFit {
                 / (double) Math.max(1, line.stream().map(cells::get).filter(cell -> cell != null && cell.era() == era).count()));
     }
 
+    public int farthest(List<Long> line) {
+        int farthest = 1;
+        double deviation = -1;
+        for (int i = 1; i < line.size() - 1; i++) {
+            double offset = chordOffset(line, i);
+            if (offset > deviation) {
+                deviation = offset;
+                farthest = i;
+            }
+        }
+        return farthest;
+    }
+
+    private static double chordOffset(List<Long> line, int index) {
+        long first = line.getFirst();
+        double chordX = HunterCell.x(line.getLast()) - HunterCell.x(first);
+        double chordZ = HunterCell.z(line.getLast()) - HunterCell.z(first);
+        double dx = HunterCell.x(line.get(index)) - HunterCell.x(first);
+        double dz = HunterCell.z(line.get(index)) - HunterCell.z(first);
+        double chord = Math.hypot(chordX, chordZ);
+        return chord < 1 ? Math.hypot(dx, dz) : Math.abs(dx * chordZ - dz * chordX) / chord;
+    }
+
     public double width(long key, double heading, Map<Long, HunterCell> cells, ChunkEra era) {
+        return width(key, heading, cells, era, null);
+    }
+
+    private double width(long key, double heading, Map<Long, HunterCell> cells, ChunkEra era, HunterTopologyTrace.Width trace) {
         double nx = -Math.sin(heading);
         double nz = Math.cos(heading);
         double total = 1;
@@ -71,14 +121,20 @@ public final class HunterLineFit {
                 if (next == previous) continue;
                 previous = next;
                 HunterCell cell = cells.get(next);
-                if (cell == null || cell.era() == ChunkEra.UNSEEN) return 0;
+                if (cell == null || cell.era() == ChunkEra.UNSEEN) {
+                    if (trace != null) trace.unseen++;
+                    return 0;
+                }
                 if (cell.era() != era) {
                     bounded = true;
                     break;
                 }
                 total++;
             }
-            if (!bounded) return 0;
+            if (!bounded) {
+                if (trace != null) trace.unbounded++;
+                return 0;
+            }
         }
         return total;
     }

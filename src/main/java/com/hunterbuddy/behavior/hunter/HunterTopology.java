@@ -20,8 +20,9 @@ public final class HunterTopology {
 
     public HunterTopologyResult analyze(HunterDimension dimension, Map<Long, HunterCell> cells,
                                          int x, int z, int vd, HunterTuning tuning, long now) {
+        HunterTopologyTrace trace = new HunterTopologyTrace(tuning, vd);
         List<HunterSegment> segments = new ArrayList<>();
-        List<HunterNode> nodes = new ArrayList<>(squares.detect(dimension, cells, x, z, tuning.radius(), tuning, now));
+        List<HunterNode> nodes = new ArrayList<>(squares.detect(dimension, cells, x, z, tuning.radius(), tuning, now, trace));
         for (HunterNode square : nodes) {
             if (square.square == HunterNode.Square.SQUARE_PORTAL_112) square.arrival = bumps.find(square, cells, vd == 0 ? 4 : vd);
         }
@@ -31,13 +32,17 @@ public final class HunterTopology {
         long known = cells.values().stream().filter(cell -> cell.era() != ChunkEra.UNSEEN).count();
         long old = cells.values().stream().filter(cell -> cell.era() == ChunkEra.OLD_112).count();
         boolean dense = known > 0 && (double) old / known > tuning.denseOldRatio();
+        boolean hasEraCells = false;
+        boolean hasSkeleton = false;
         for (ChunkEra era : List.of(ChunkEra.OLD_112, ChunkEra.MODERN_STORED)) {
             Set<Long> mask = new HashSet<>();
             cells.forEach((key, cell) -> { if (cell.era() == era) mask.add(key); });
+            hasEraCells |= !mask.isEmpty();
             Set<Long> holes = holes(cells, mask, tuning.stopMaxLength() * tuning.stopMaxLength());
             mask.addAll(holes);
             filled.put(era, holes);
             Set<Long> pixels = skeleton.thin(mask);
+            hasSkeleton |= !pixels.isEmpty();
             bridge(pixels, mask, vd, tuning);
             Map<Long, List<Long>> neighbors = new HashMap<>();
             for (long key : pixels) neighbors.put(key, skeleton.neighbors(pixels, key));
@@ -63,7 +68,7 @@ public final class HunterTopology {
                         current = after;
                     }
                     List<HunterSegment> fitted = new ArrayList<>();
-                    fitPieces(path, cells, era, tuning, now, fitted);
+                    fitPieces(path, cells, era, tuning, now, fitted, trace.era(era).initial, trace.era(era).recursive);
                     segments.addAll(fitted);
                     if (!fitted.isEmpty()) {
                         incident.computeIfAbsent(vertices.get(start), ignored -> new ArrayList<>()).add(fitted.getFirst());
@@ -80,7 +85,7 @@ public final class HunterTopology {
                 if (headings.size() >= tuning.hubSegments() && quadrants(headings) >= 3) kind = HunterNode.Kind.HUB;
                 else if (headings.size() >= 4) kind = HunterNode.Kind.CROSSING;
                 else if (headings.size() == 3) kind = HunterNode.Kind.FORK;
-                else if (headings.size() == 1 && confirmedEnd(center, connected.getFirst(), cells, era, vd, tuning)) kind = HunterNode.Kind.END;
+                else if (headings.size() == 1 && confirmedEnd(center, connected.getFirst(), cells, era, vd, tuning, trace.era(era).end)) kind = HunterNode.Kind.END;
                 if (kind != null) {
                     HunterNode node = new HunterNode(dimension, HunterCell.x(center), HunterCell.z(center), kind,
                         HunterNode.Square.NONE, 0, era, connected.stream().map(HunterSegment::id).toList(), now);
@@ -104,9 +109,11 @@ public final class HunterTopology {
         }
         if (!dense) {
             new HunterHubDetector().detect(nodes, segments, tuning, now);
-            nodes.addAll(new HunterStopDetector().detect(dimension, segments, cells, filled, vd == 0 ? 4 : vd, tuning, now));
+            nodes.addAll(new HunterStopDetector().detect(dimension, segments, cells, filled, vd == 0 ? 4 : vd, tuning, now, trace));
         }
-        return new HunterTopologyResult(dimension, x, z, tuning.radius(), List.copyOf(segments), List.copyOf(nodes), Map.copyOf(widths));
+        String noSegment = dense || !segments.isEmpty() ? "" : !hasEraCells ? "no-era-cells"
+            : !hasSkeleton ? "empty-skeleton" : "no-fitted-segments";
+        return new HunterTopologyResult(dimension, x, z, tuning.radius(), List.copyOf(segments), List.copyOf(nodes), Map.copyOf(widths), dense, noSegment, trace.describe());
     }
 
     private Set<Long> holes(Map<Long, HunterCell> cells, Set<Long> mask, int area) {
@@ -146,16 +153,17 @@ public final class HunterTopology {
     }
 
     private void fitPieces(List<Long> path, Map<Long, HunterCell> cells, ChunkEra era,
-                           HunterTuning tuning, long now, List<HunterSegment> result) {
-        HunterSegment fitted = fitter.fit(path, cells, era, tuning, now);
+                           HunterTuning tuning, long now, List<HunterSegment> result,
+                           HunterTopologyTrace.Fit trace, HunterTopologyTrace.Fit recursive) {
+        HunterSegment fitted = fitter.fit(path, cells, era, tuning, now, trace);
         if (fitted != null) {
             result.add(fitted);
             return;
         }
-        if (path.size() < 2 * tuning.minSpan()) return;
-        int middle = path.size() / 2;
-        fitPieces(path.subList(0, middle + 1), cells, era, tuning, now, result);
-        fitPieces(path.subList(middle, path.size()), cells, era, tuning, now, result);
+        if (path.size() < tuning.minSpan()) return;
+        int cut = fitter.farthest(path);
+        fitPieces(path.subList(0, cut + 1), cells, era, tuning, now, result, recursive, recursive);
+        fitPieces(path.subList(cut, path.size()), cells, era, tuning, now, result, recursive, recursive);
     }
 
     private Map<Long, Long> vertices(Map<Long, List<Long>> neighbors) {
@@ -267,13 +275,13 @@ public final class HunterTopology {
     }
 
     private boolean confirmedEnd(long center, HunterSegment segment, Map<Long, HunterCell> cells,
-                                  ChunkEra era, int vd, HunterTuning tuning) {
+                                  ChunkEra era, int vd, HunterTuning tuning, HunterTopologyTrace.End trace) {
         long other = distance(center, segment.centerline().getFirst()) > distance(center, segment.centerline().getLast())
             ? segment.centerline().getFirst() : segment.centerline().getLast();
         double dx = HunterCell.x(center) - HunterCell.x(other);
         double dz = HunterCell.z(center) - HunterCell.z(other);
         double length = Math.hypot(dx, dz);
-        if (length == 0) return false;
+        if (length == 0) { trace.zeroLength++; return false; }
         dx /= length;
         dz /= length;
         int tolerance = (int) Math.ceil(Math.max(tuning.minGap(), tuning.gapMultiplier() * segment.gapMedian()));
@@ -286,15 +294,16 @@ public final class HunterTopology {
                 int x = (int) Math.round(HunterCell.x(center) + dx * step - dz * lateral);
                 int z = (int) Math.round(HunterCell.z(center) + dz * step + dx * lateral);
                 HunterCell cell = cells.get(HunterCell.key(x, z));
-                if (cell == null || cell.era() == ChunkEra.UNSEEN) return false;
+                if (cell == null || cell.era() == ChunkEra.UNSEEN) { trace.unknown++; return false; }
                 continuation |= cell.era() == era;
             }
-            if (continuation && reachedBorder) return false;
+            if (continuation && reachedBorder) { trace.resumed++; return false; }
             if (!continuation) {
                 reachedBorder = true;
                 empty++;
             }
         }
+        if (empty <= tolerance) trace.notEnoughEmpty++;
         return empty > tolerance;
     }
 

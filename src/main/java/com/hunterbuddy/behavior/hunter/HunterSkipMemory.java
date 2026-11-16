@@ -21,20 +21,32 @@ public final class HunterSkipMemory {
     private final HunterMotifRetention motifs;
     private final Set<String> unknownPaths = new HashSet<>();
     private final Map<String, String> decided = new HashMap<>();
+    private final Map<String, String> notNow = new HashMap<>();
+    private final Map<String, HunterCrossingEligibility.Verdict> zoned = new HashMap<>();
+    private final HunterCrossingEligibility eligibility;
     private final Map<String, List<String>> classified = new HashMap<>();
     private long valuesAt = -VALUE_REFRESH_TICKS;
     private boolean postponed;
+    private boolean retentionSkipped;
+    private final Set<String> notRetained = new HashSet<>();
 
     HunterSkipMemory(HunterRoute route) {
         this.route = route;
         HunterMotifRules rules = new HunterMotifRules(route.settings);
+        eligibility = new HunterCrossingEligibility(route::overworldTrailExhausted);
         candidates = new HunterCandidates(route.settings, route.highways, rules, dimension -> route.runtime.regions().grid(dimension));
         motifs = new HunterMotifRetention(route, this, rules, new HunterMotifDetector(route.settings, route.highways, rules, exclusion));
     }
 
     void retain(long since) {
         HunterGrid grid = route.runtime.regions().grid();
-        if (grid == null || !route.following()) return;
+        if (!route.following()) {
+            if (!retentionSkipped) route.runtime.log("SKIP_RETAIN_SKIPPED reason=not-following");
+            retentionSkipped = true;
+            return;
+        }
+        retentionSkipped = false;
+        if (grid == null) return;
         retainTopology(grid, since);
         retainSeenPortals(grid);
         motifs.retain(grid);
@@ -43,21 +55,30 @@ public final class HunterSkipMemory {
 
     private void retainTopology(HunterGrid grid, long since) {
         for (HunterNode node : grid.nodes.values().stream().toList()) {
-            if (node.dimension != route.dimension() || node.kind != HunterNode.Kind.SQUARE && node.kind != HunterNode.Kind.STOP || node.seenAt < since) continue;
-            if (node.square == HunterNode.Square.SEEN_PORTAL && !usableSeenNode(node)) continue;
+            if (node.dimension != route.dimension() || node.kind != HunterNode.Kind.SQUARE && node.kind != HunterNode.Kind.STOP) continue;
+            if (node.seenAt < since) { noteNotRetained(node, "seenAt-before-since", since); continue; }
+            if (node.square == HunterNode.Square.SEEN_PORTAL && !usableSeenNode(node)) { noteNotRetained(node, "seen-portal-unusable", since); continue; }
             if (node.skip != null) { synchronize(node); continue; }
             if (oppositeCrossing(node)) {
+                noteNotRetained(node, "opposite-crossing", since);
                 node.skip = HunterNode.Skip.EXPLORED;
                 synchronize(node);
                 grid.touch(node.chunkX, node.chunkZ);
                 continue;
             }
-            if (route.highways.distance(node.dimension, node.x(), node.z()) <= route.tuning().highwayTolerance() || nearHub(grid, node)) continue;
+            if (route.highways.distance(node.dimension, node.x(), node.z()) <= route.tuning().highwayTolerance()) { noteNotRetained(node, "highway", since); continue; }
+            if (nearHub(grid, node)) { noteNotRetained(node, "near-hub", since); continue; }
             if (retained(node) == null) {
                 route.skips.add(node.snapshot());
                 route.runtime.log("SKIP_RETAINED kind=" + node.kind + " node=" + node.id + " dim=" + node.dimension + " side=" + node.side);
             } else synchronize(node);
         }
+    }
+
+    private void noteNotRetained(HunterNode node, String reason, long since) {
+        if (node.skip != null || retained(node) != null || !notRetained.add(node.id)) return;
+        route.runtime.log("SKIP_NOT_RETAINED kind=" + node.kind + " node=" + node.id + " reason=" + reason
+            + (reason.equals("seenAt-before-since") ? " ageMs=" + (since - node.seenAt) : ""));
     }
 
     boolean crossingPostponed() {
@@ -81,7 +102,13 @@ public final class HunterSkipMemory {
     }
 
     private boolean valued(HunterNode node) {
-        return node.dimension == route.dimension() && node.skip == null && !node.late && !always(node) && node.kind != HunterNode.Kind.END;
+        return node.dimension == route.dimension() && node.skip == null && !node.late && !always(node) && node.kind != HunterNode.Kind.END && eligible(node);
+    }
+
+    boolean eligible(HunterNode node) {
+        HunterCrossingEligibility.Verdict verdict = eligibility.of(node);
+        if (!verdict.equals(zoned.put(identity(node), verdict))) route.runtime.log("CROSSING_ZONE node=" + node.id + " zone=" + verdict.mode() + " eligible=" + verdict.eligible() + " reason=" + verdict.reason());
+        return verdict.eligible();
     }
 
     private static boolean always(HunterNode node) {
@@ -218,7 +245,7 @@ public final class HunterSkipMemory {
         if (route.crossingRefused) return null;
         refreshValuesWhenStale();
         HunterNode end = route.skips.stream().filter(node -> node.dimension == route.dimension() && node.skip == null && !node.late && node.confirmedEnd
-            && key(node).equals(route.endCandidate)).findFirst().orElse(null);
+            && key(node).equals(route.endCandidate) && eligible(node)).findFirst().orElse(null);
         if (end != null) return end;
         Long2ByteOpenHashMap cells = new Long2ByteOpenHashMap();
         return route.skips.stream().filter(node -> node.dimension == route.dimension() && node.skip == null && !node.late && crossable(node) && knownPath(node, cells))
@@ -227,17 +254,47 @@ public final class HunterSkipMemory {
 
     HunterNode nowBest() {
         synchronizeStatuses();
-        if (route.crossingRefused) return null;
+        if (route.crossingRefused) { noteNotNow("crossing-refused"); return null; }
         refreshValuesWhenStale();
         Long2ByteOpenHashMap cells = new Long2ByteOpenHashMap();
-        return route.skips.stream().filter(this::dueNow).filter(node -> knownPath(node, cells)).min(preference(cells)).orElse(null);
+        return route.skips.stream().filter(this::dueNow).filter(node -> knownNowPath(node, cells)).min(preference(cells)).orElse(null);
     }
 
     private boolean dueNow(HunterNode node) {
-        if (node.square == HunterNode.Square.SEEN_PORTAL && !usableSeenNode(node)) return false;
+        String reason = dueNowReason(node);
+        if (reason != null) noteNotNow(node, reason, "unknown");
+        return reason == null;
+    }
+
+    private String dueNowReason(HunterNode node) {
+        if (node.square == HunterNode.Square.SEEN_PORTAL && !usableSeenNode(node)) return "seen-portal-unusable";
         boolean decided = node.square == HunterNode.Square.SEEN_PORTAL || HunterCrossingValue.CROSS.equals(node.decision);
-        return node.dimension == route.dimension() && node.skip == null && !node.late && node.kind != HunterNode.Kind.END && decided
-            && route.distance(HunterCell.key(node.chunkX, node.chunkZ)) <= route.settings.integer("crossing-now-chunks");
+        if (node.dimension != route.dimension()) return "dimension";
+        if (node.skip != null) return "finished";
+        if (node.late) return "late";
+        if (node.kind == HunterNode.Kind.END) return "end";
+        if (!decided) return "decision";
+        if (!eligible(node)) return "ineligible";
+        if (route.distance(HunterCell.key(node.chunkX, node.chunkZ)) > route.settings.integer("crossing-now-chunks")) return "distance";
+        return null;
+    }
+
+    private boolean knownNowPath(HunterNode node, Long2ByteMap cells) {
+        boolean known = knownPath(node, cells);
+        if (!known) noteNotNow(node, "known-path", "false");
+        else notNow.remove(identity(node));
+        return known;
+    }
+
+    void noteNotNow(String reason) {
+        for (HunterNode node : route.skips) noteNotNow(node, reason, "unknown");
+    }
+
+    private void noteNotNow(HunterNode node, String reason, String knownPath) {
+        if (node.dimension != route.dimension() || node.skip != null || node.late || node.kind == HunterNode.Kind.END || !route.world.available()) return;
+        if (reason.equals(notNow.put(identity(node), reason))) return;
+        route.runtime.log("CROSS_NOT_NOW node=" + node.id + " reason=" + reason
+            + " distanceChunks=" + route.distance(HunterCell.key(node.chunkX, node.chunkZ)) + " knownPath=" + knownPath);
     }
 
     private Comparator<HunterNode> preference(Long2ByteMap cells) {
@@ -249,7 +306,7 @@ public final class HunterSkipMemory {
     }
 
     private boolean crossable(HunterNode node) {
-        if (node.kind == HunterNode.Kind.END && !node.confirmedEnd) return false;
+        if (node.kind == HunterNode.Kind.END && !node.confirmedEnd || !eligible(node)) return false;
         if (node.square == HunterNode.Square.SEEN_PORTAL && !usableSeenNode(node)) return false;
         return always(node) || HunterCrossingValue.CROSS.equals(node.decision);
     }
@@ -268,7 +325,7 @@ public final class HunterSkipMemory {
         if (route.crossingRefused) return null;
         Long2ByteOpenHashMap cells = new Long2ByteOpenHashMap();
         return route.skips.stream().filter(node -> node.dimension == route.dimension() && node.kind == HunterNode.Kind.END && node.confirmedEnd
-                && node.skip == null && node.late && knownPath(node, cells))
+                && node.skip == null && node.late && eligible(node) && knownPath(node, cells))
             .min(Comparator.<HunterNode>comparingInt(route::approachFailures)
                 .thenComparingDouble((HunterNode node) -> travelDistance(node, cells))
                 .thenComparing(node -> node.id)).orElse(null);
