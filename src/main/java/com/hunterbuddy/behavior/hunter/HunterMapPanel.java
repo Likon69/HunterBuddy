@@ -17,6 +17,8 @@ public final class HunterMapPanel extends HudElement {
     public static final HudElementInfo<HunterMapPanel> INFO = new HudElementInfo<>(HunterBuddyAddon.HUD_GROUP,
         "HunterMinimap", "Movable and resizable local Hunter trail minimap.", HunterMapPanel::new);
     private static final int HEADER = 22;
+    private static final int ACTIVITY_ROWS = 5;
+    private static final int ACTIVITY_LINE_HEIGHT = 12;
     private static final double PADDING = 7;
     private static final Color PANEL = new Color(12, 17, 25, 225);
     private static final Color FIELD = new Color(18, 26, 37, 245);
@@ -83,10 +85,11 @@ public final class HunterMapPanel extends HudElement {
             return;
         }
         double size = mapSize.get();
-        setSize(size, size + HEADER);
+        setSize(size, size + HEADER + PADDING * 2 + ACTIVITY_ROWS * ACTIVITY_LINE_HEIGHT);
         Plot plot = plot(size);
         drawFrame(renderer, size, plot);
         if (atlas != null) drawMap(renderer, atlas, plot);
+        drawActivity(renderer, size);
     }
 
     private record Plot(double left, double top, double size) {}
@@ -99,7 +102,7 @@ public final class HunterMapPanel extends HudElement {
     private Plot plot(double size) { return new Plot(x + PADDING, y + HEADER + PADDING, size - PADDING * 2); }
 
     private void drawFrame(HudRenderer renderer, double size, Plot plot) {
-        renderer.quad(x, y, size, size + HEADER, PANEL);
+        renderer.quad(x, y, size, size + HEADER + PADDING * 2 + ACTIVITY_ROWS * ACTIVITY_LINE_HEIGHT, PANEL);
         renderer.quad(x, y, size, ACCENT_HEIGHT, ACCENT);
         drawTitle(renderer, size);
         drawField(renderer, plot);
@@ -125,7 +128,17 @@ public final class HunterMapPanel extends HudElement {
         HunterAtlasData.Bounds screen = screen(plot);
         HunterAtlasCanvas canvas = HunterAtlasCanvas.drawingOn(new HunterAtlasMeteor(renderer, screen), view(screen));
         canvas.draw(atlas, 1, HunterAtlasCanvas.Layer.PRIMARY);
+        HunterActivity activity = HunterActivity.current();
+        canvas.activity(activity, activity.dimension());
         canvas.player(center(), heading());
+    }
+
+    private void drawActivity(HudRenderer renderer, double size) {
+        int row = 0;
+        for (String line : HunterActivity.current().lines()) {
+            double scale = Math.min(TITLE_SCALE_MAX, (size - PADDING * 2) / Math.max(1, renderer.textWidth(line, true, 1)));
+            renderer.text(line, x + PADDING, y + HEADER + size + row++ * ACTIVITY_LINE_HEIGHT, TITLE, true, scale);
+        }
     }
 
     private static HunterAtlasData.Bounds screen(Plot plot) {

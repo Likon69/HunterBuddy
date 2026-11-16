@@ -22,6 +22,11 @@ public final class HunterSkipMemory {
     private final Set<String> unknownPaths = new HashSet<>();
     private final Map<String, String> decided = new HashMap<>();
     private final Map<String, String> notNow = new HashMap<>();
+    private HunterNode observedNext;
+    private HunterNode observedBlocked;
+    private boolean multipleBlocked;
+    private String observedWait;
+    private HunterNode waitNode;
     private final Map<String, HunterCrossingEligibility.Verdict> zoned = new HashMap<>();
     private final HunterCrossingEligibility eligibility;
     private final Map<String, List<String>> classified = new HashMap<>();
@@ -257,7 +262,12 @@ public final class HunterSkipMemory {
         if (route.crossingRefused) { noteNotNow("crossing-refused"); return null; }
         refreshValuesWhenStale();
         Long2ByteOpenHashMap cells = new Long2ByteOpenHashMap();
-        return route.skips.stream().filter(this::dueNow).filter(node -> knownNowPath(node, cells)).min(preference(cells)).orElse(null);
+        observedBlocked = null;
+        multipleBlocked = false;
+        HunterNode next = route.skips.stream().filter(this::dueNow).filter(node -> knownNowPath(node, cells)).min(preference(cells)).orElse(null);
+        observedNext = next != null ? next : multipleBlocked ? null : observedBlocked;
+        if (next != null) observedWait = null;
+        return next;
     }
 
     private boolean dueNow(HunterNode node) {
@@ -281,20 +291,45 @@ public final class HunterSkipMemory {
 
     private boolean knownNowPath(HunterNode node, Long2ByteMap cells) {
         boolean known = knownPath(node, cells);
-        if (!known) noteNotNow(node, "known-path", "false");
+        if (!known) {
+            if (observedBlocked == null) observedBlocked = node;
+            else multipleBlocked = true;
+            noteNotNow(node, "known-path", "false");
+        }
         else notNow.remove(identity(node));
         return known;
     }
 
     void noteNotNow(String reason) {
+        observedNext = null;
         for (HunterNode node : route.skips) noteNotNow(node, reason, "unknown");
     }
 
     private void noteNotNow(HunterNode node, String reason, String knownPath) {
         if (node.dimension != route.dimension() || node.skip != null || node.late || node.kind == HunterNode.Kind.END || !route.world.available()) return;
+        if (HunterCrossingValue.CROSS.equals(node.decision) || node.square == HunterNode.Square.SEEN_PORTAL) { observedWait = reason; waitNode = node; }
         if (reason.equals(notNow.put(identity(node), reason))) return;
         route.runtime.log("CROSS_NOT_NOW node=" + node.id + " reason=" + reason
             + " distanceChunks=" + route.distance(HunterCell.key(node.chunkX, node.chunkZ)) + " knownPath=" + knownPath);
+    }
+
+    HunterNode activityNext() {
+        return observedNext != null && observedNext.dimension == route.dimension() && observedNext.skip == null && !observedNext.late
+            && (observedNext.square == HunterNode.Square.SEEN_PORTAL || HunterCrossingValue.CROSS.equals(observedNext.decision)) ? observedNext : null;
+    }
+
+    String activityWait() {
+        if (observedWait == null || waitNode == null || waitNode.dimension != route.dimension() || waitNode.skip != null || waitNode.late
+            || !(HunterCrossingValue.CROSS.equals(waitNode.decision) || waitNode.square == HunterNode.Square.SEEN_PORTAL)) return null;
+        return switch (observedWait) {
+            case "known-path" -> "path unknown";
+            case "distance" -> "portal is too far away";
+            case "postponed" -> "a player is nearby";
+            case "ineligible" -> "this crossing is not eligible";
+            case "open-crossing", "skip-selected", "approach-active" -> "another crossing is active";
+            case "crossing-refused" -> "crossing is currently refused";
+            default -> "waiting for a crossing decision";
+        };
     }
 
     private Comparator<HunterNode> preference(Long2ByteMap cells) {

@@ -58,6 +58,7 @@ public final class HunterRuntime implements AutoCloseable, HunterRouteRuntime {
 
     private boolean bind() {
         HunterWorldSession.Binding binding = world.bind();
+        if (binding.state() != HunterWorldSession.State.UNCHANGED) HunterJournal.get().activity(HunterActivity.WAITING);
         if (binding.state() == HunterWorldSession.State.UNAVAILABLE) {
             chunks.clear();
             signals.clear();

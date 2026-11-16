@@ -36,6 +36,7 @@ final class HunterMapScreen extends Screen {
     private final HunterMapMenu menu = new HunterMapMenu();
     private double scale = 1;
     private boolean history;
+    private int terrainRows;
     private ButtonWidget dimensionButton;
 
     private HunterMapScreen(String server, HunterDimension dimension) {
@@ -77,9 +78,10 @@ final class HunterMapScreen extends Screen {
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         context.fill(0, 0, width, height, BACKGROUND);
+        HunterAtlas atlas = HunterAtlasMaps.atlas(server, dimension);
+        terrainRows = (atlas.terrain().loading() ? 1 : 0) + (atlas.unavailable() ? 1 : 0);
         HunterAtlasCanvas canvas = canvas(context, mouseX, mouseY);
         drawMap(context, canvas);
-        HunterAtlas atlas = HunterAtlasMaps.atlas(server, dimension);
         panel(context, atlas);
         super.render(context, mouseX, mouseY, delta);
         if (!menu.isOpen() && mouseY >= TOP && mouseY < height - bottom()) {
@@ -98,6 +100,7 @@ final class HunterMapScreen extends Screen {
     private void drawMap(DrawContext context, HunterAtlasCanvas canvas) {
         context.enableScissor(0, TOP, width, Math.max(TOP + 1, height - bottom()));
         canvas.draw(HunterAtlasMaps.atlas(server, dimension), 1, HunterAtlasCanvas.Layer.PRIMARY);
+        canvas.activity(HunterActivity.current(server), dimension);
         drawPlayer(canvas);
         context.disableScissor();
     }
@@ -123,17 +126,18 @@ final class HunterMapScreen extends Screen {
         context.drawTextWithShadow(textRenderer, text, x + TOOLTIP_SWATCH, y, TEXT_COLOR);
     }
 
-    private int bottom() { return HunterMapLayout.bottom(textRenderer.fontHeight); }
+    private int bottom() { return HunterMapLayout.bottom(textRenderer.fontHeight) + terrainRows * textRenderer.fontHeight; }
 
     private void panel(DrawContext context, HunterAtlas atlas) {
-        HunterAtlasData.Activity activity = atlas.activity();
-        String action = activity.stage().isEmpty() ? "Idle" : activity.stage();
-        if (activity.search()) action = "Search";
-        if (atlas.terrain().loading()) action += " | Loading terrain";
-        if (atlas.unavailable()) action += " | Map data unavailable";
-        if (!activity.waiting().isEmpty()) action += " | " + activity.waiting();
-        String text = dimension.name() + " | " + action;
-        context.drawTextWithShadow(textRenderer, text, MARGIN, height - MARGIN - textRenderer.fontHeight, TEXT_COLOR);
+        int row = 0;
+        for (String line : HunterActivity.current(server).lines()) {
+            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(line, Math.max(0, width - MARGIN * 2)),
+                MARGIN, height - bottom() + MARGIN + row++ * textRenderer.fontHeight, TEXT_COLOR);
+        }
+        if (atlas.terrain().loading()) context.drawTextWithShadow(textRenderer, "Loading terrain",
+            MARGIN, height - bottom() + MARGIN + row++ * textRenderer.fontHeight, TEXT_COLOR);
+        if (atlas.unavailable()) context.drawTextWithShadow(textRenderer, "Map data unavailable",
+            MARGIN, height - bottom() + MARGIN + row * textRenderer.fontHeight, TEXT_COLOR);
     }
 
     private void order() {

@@ -87,6 +87,23 @@ final class HunterPilot {
     }
 
     boolean endConfirmed() { return endConfirmed; }
+    HunterActivity.Target activityTarget() {
+        return destination != null ? HunterActivity.Target.block(destination, "trail")
+            : goal == null ? null : HunterActivity.Target.cell(goal.target(), "trail");
+    }
+    boolean activityReturning() { return returning != null; }
+    String activityReason() {
+        if (returning != null) return "The current trail has no open front";
+        if (goal == null) return "Waiting for a usable trail goal";
+        return switch (found.outcome()) {
+            case FRONT -> "Unvisited trail ahead";
+            case REACH -> "Continuing to the known trail edge";
+            case RETURN -> "Returning to an open exit";
+            case DEAD_END -> "Checking the trail end";
+            case CLOSED -> "The known trail is finished";
+            default -> "Waiting for trail data";
+        };
+    }
 
     List<Long> returnPath() { return returning == null || found.outcome() != HunterFrontPath.Outcome.RETURN ? List.of() : List.copyOf(found.path()); }
     boolean endMode() {

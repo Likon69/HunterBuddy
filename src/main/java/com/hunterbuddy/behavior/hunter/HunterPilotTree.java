@@ -36,7 +36,8 @@ public final class HunterPilotTree {
             HunterTreeKit.fallback("FOUND", new HunterNoteFound(route), new HunterNoteRouteFailure(route, "FOUND")),
             HunterTreeKit.fallback("BUDGET", new HunterNoteBudgetSpent(route), new HunterNoteRouteFailure(route, "BUDGET")),
             HunterTreeKit.fallback("PERSIST", new HunterPersistPilotState(route), new HunterNoteRouteFailure(route, "PERSIST")),
-            HunterTreeKit.fallback("LAVA_WATCH", new HunterWatchLava(route), new HunterNoteRouteFailure(route, "LAVA_WATCH"))));
+            HunterTreeKit.fallback("LAVA_WATCH", new HunterWatchLava(route), new HunterNoteRouteFailure(route, "LAVA_WATCH")),
+            HunterTreeKit.fallback("ACTIVITY", new HunterObserveActivity(route), new HunterNoteRouteFailure(route, "ACTIVITY"))));
     }
 
     private static Node decide(HunterRoute route) {

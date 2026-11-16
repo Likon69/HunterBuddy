@@ -9,6 +9,7 @@ public final class HunterJournal {
 
     private final Ring[] rings = new Ring[HunterJournalTab.values().length];
     private volatile boolean running;
+    private volatile HunterActivity activity = HunterActivity.WAITING;
     private volatile List<HunterInfoRow> info = List.of();
 
     private HunterJournal() {
@@ -18,16 +19,19 @@ public final class HunterJournal {
     public static HunterJournal get() { return INSTANCE; }
 
     public boolean running() { return running; }
+    HunterActivity activity() { return activity; }
+    void activity(HunterActivity next) { activity = next; }
     public List<HunterInfoRow> info() { return info; }
     void info(List<HunterInfoRow> rows) { info = List.copyOf(rows); }
 
     public synchronized void begin() {
         for (Ring ring : rings) ring.clear();
         info = List.of();
+        activity = HunterActivity.WAITING;
         running = true;
     }
 
-    public void end() { running = false; }
+    public void end() { running = false; activity = HunterActivity.WAITING; }
 
     public synchronized void add(String line) {
         HunterJournalEntry entry = HunterJournalEntry.of(line);

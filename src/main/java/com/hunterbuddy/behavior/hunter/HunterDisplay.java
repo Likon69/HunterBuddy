@@ -38,6 +38,7 @@ public final class HunterDisplay {
 
     public void route(HunterRoute route) {
         this.route = route;
+        HunterJournal.get().activity(HunterActivity.WAITING);
         evaluation.route(route);
         chunks.userPortals(route == null ? null : route.userPortals);
     }

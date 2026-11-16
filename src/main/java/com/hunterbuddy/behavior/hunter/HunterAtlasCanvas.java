@@ -127,6 +127,27 @@ final class HunterAtlasCanvas {
 
     String hitReport() { return "nearest=" + (nearestId == null ? "none" : nearestId) + " distance=" + nearest + " radius=" + HOVER_PIXELS; }
 
+    void activity(HunterActivity state, HunterDimension dimension) {
+        if (state.dimension() != dimension) return;
+        diamond(state.next(), 0xff4ce4f5, false);
+        diamond(state.goal(), 0xffffffff, true);
+    }
+
+    private void diamond(HunterActivity.Target target, int color, boolean filled) {
+        if (target == null) return;
+        HunterGroundPoint at = point(target.x(), target.z());
+        int x = (int) Math.round(at.x()), y = (int) Math.round(at.z());
+        if (!inside(x, y)) return;
+        for (int dy = -4; dy <= 4; dy++) {
+            int half = 4 - Math.abs(dy);
+            if (filled) surface.box(x - half, y + dy, x + half + 1, y + dy + 1, color);
+            else {
+                surface.box(x - half, y + dy, x - half + 1, y + dy + 1, color);
+                surface.box(x + half, y + dy, x + half + 1, y + dy + 1, color);
+            }
+        }
+    }
+
     void player(HunterGroundPoint position, double direction) {
         HunterGroundPoint p = point(position.x(), position.z());
         double dx = Math.cos(direction), dy = Math.sin(direction);
