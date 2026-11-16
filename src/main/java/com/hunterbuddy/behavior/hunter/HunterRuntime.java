@@ -22,7 +22,7 @@ public final class HunterRuntime implements AutoCloseable, HunterRouteRuntime {
     private final HunterFallbackReader fallbacks;
     private final HunterFoundWatch found;
     private boolean closed;
-    private boolean journalShown;
+    private boolean mapShown;
 
     public HunterRuntime(HunterSettings settings, Consumer<String> sink, Consumer<String> announce) {
         this.settings = settings;
@@ -97,10 +97,9 @@ public final class HunterRuntime implements AutoCloseable, HunterRouteRuntime {
         if (closed) return;
         regions.load();
         boolean available = bind();
-        if (available && !journalShown) {
-            com.hunterbuddy.hud.HunterJournalHud.show();
+        if (available && !mapShown) {
             HunterMapPanel.show();
-            journalShown = true;
+            mapShown = true;
         }
         if (available && regions.memory() != null) {
             int x = client.player.getChunkPos().x;
