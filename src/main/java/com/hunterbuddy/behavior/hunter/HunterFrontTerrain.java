@@ -1,0 +1,55 @@
+package com.hunterbuddy.behavior.hunter;
+
+import java.util.List;
+import net.minecraft.server.network.ChunkFilter;
+
+final class HunterFrontTerrain implements HunterFrontPath.Terrain, HunterFrontGoal.Aim {
+    private static final int CELL_BLOCKS = 16;
+    private final HunterRoute route;
+    private final HunterGrid grid;
+    private final HunterTrailExclusions exclusions;
+    private final int radius;
+
+    HunterFrontTerrain(HunterRoute route, HunterGrid grid) {
+        this.route = route;
+        this.grid = grid;
+        exclusions = route.trailExclusions();
+        radius = Math.max(1, Math.min(HunterCourseSearch.VIEW_CHUNKS, route.player.viewDistance()));
+    }
+
+    @Override public boolean trail(long cell) { return route.fronts.trail(grid, route.dimension(), cell); }
+
+    @Override public boolean front(long cell) { return route.fronts.front(grid, route.dimension(), cell); }
+
+    @Override public boolean inside(long cell) { return route.fronts.inside(HunterCell.key(route.x(), route.z()), cell); }
+
+    @Override public boolean fresh(long cell) { return !grid.wasReceived(cell); }
+
+    @Override public boolean step(long from, long to) { return !exclusions.forbidden(to) && exclusions.allowedStep(from, to); }
+
+    @Override public boolean towardHighway(List<Long> line) { return exclusions.towardHighway(line); }
+
+    @Override public double travelHeading() { return grid.trailMap.settledHeading(); }
+
+    @Override public double blocks(long cell) {
+        return Math.hypot(route.player.x() - (HunterCell.x(cell) + .5) * CELL_BLOCKS, route.player.z() - (HunterCell.z(cell) + .5) * CELL_BLOCKS);
+    }
+
+    @Override public boolean view(long cell) { return inWindow(cell); }
+
+    boolean waiting() {
+        int reach = Math.min(radius, HunterTrailFronts.radius(grid, route.player.viewDistance()));
+        for (int dx = -reach; dx <= reach; dx++) for (int dz = -reach; dz <= reach; dz++) {
+            int x = route.x() + dx;
+            int z = route.z() + dz;
+            if (ChunkFilter.isWithinDistance(route.x(), route.z(), reach, x, z, false) && !grid.wasReceived(HunterCell.key(x, z))) return true;
+        }
+        return false;
+    }
+
+    @Override public boolean flown(long cell) { return grid.trailMap.followed(cell, grid.trailMap.width()); }
+
+    @Override public boolean inWindow(long cell) {
+        return Math.abs(HunterCell.x(cell) - route.x()) <= radius && Math.abs(HunterCell.z(cell) - route.z()) <= radius;
+    }
+}

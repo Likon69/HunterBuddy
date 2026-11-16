@@ -1,0 +1,86 @@
+package com.hunterbuddy.behavior.hunter;
+
+import com.hunterbuddy.behavior.nodes.BaritoneElytraTo;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.function.LongPredicate;
+
+final class HunterFrontGoal {
+    interface Aim {
+        double blocks(long cell);
+        boolean inWindow(long cell);
+        boolean trail(long cell);
+    }
+
+    static final String FRONT = "front";
+    static final String DEAD_END = "dead-end";
+
+    record Goal(long cell, int index, String reason, HunterFrontSection.Target centered) {
+        boolean onBranch() { return reason.equals(FRONT) || reason.equals(DEAD_END); }
+        long target() { return centered == null ? cell : centered.cell(); }
+
+        String sectionLog() {
+            return centered == null ? " cut=0 cutDx=unknown cutDz=unknown"
+                : String.format(Locale.ROOT, " cut=%d cutDx=%.3f cutDz=%.3f", centered.size(), centered.dx(), centered.dz());
+        }
+    }
+
+    Goal choose(HunterFrontPath.Found found, Aim aim, LongPredicate unavailable) {
+        Goal selected = selected(found, aim, unavailable);
+        if (selected == null || found.sections() == null) return selected;
+        HunterFrontSection.Target centered = found.sections().center(selected.cell(), found.path().get(selected.index()),
+            cell -> usable(cell, aim, unavailable));
+        return centered == null ? selected : new Goal(selected.cell(), selected.index(), selected.reason(), centered);
+    }
+
+    private Goal selected(HunterFrontPath.Found found, Aim aim, LongPredicate unavailable) {
+        List<Long> path = found.path();
+        for (int at = path.size() - 1; at >= 0; at--) {
+            Optional<Long> cell = target(path.get(at), aim, unavailable);
+            if (cell.isPresent()) return new Goal(cell.get(), at, reason(found), null);
+        }
+        return null;
+    }
+
+    boolean reachable(HunterFrontPath.Found found, Aim aim, LongPredicate unavailable) {
+        return selected(found, aim, unavailable) != null;
+    }
+
+    private static String reason(HunterFrontPath.Found found) {
+        return switch (found.outcome()) {
+            case FRONT -> FRONT;
+            case DEAD_END -> DEAD_END;
+            case RETURN -> "return";
+            default -> "beyond-reach";
+        };
+    }
+
+    private static Optional<Long> target(long cell, Aim aim, LongPredicate unavailable) {
+        if (aim.trail(cell)) return Optional.of(cell).filter(own -> usable(own, aim, unavailable));
+        return beside(cell, aim, unavailable).stream().min(Long::compare);
+    }
+
+    private static List<Long> beside(long cell, Aim aim, LongPredicate unavailable) {
+        List<Long> cells = new ArrayList<>();
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+            long next = HunterCell.key(HunterCell.x(cell) + dx, HunterCell.z(cell) + dz);
+            if (usable(next, aim, unavailable)) cells.add(next);
+        }
+        return cells;
+    }
+
+    private static boolean usable(long cell, Aim aim, LongPredicate unavailable) {
+        return aim.inWindow(cell) && aim.trail(cell) && aim.blocks(cell) > BaritoneElytraTo.ARRIVAL_RANGE && !unavailable.test(cell);
+    }
+
+    String refusals(HunterFrontPath.Found found, Aim aim, LongPredicate unavailable) {
+        List<Long> path = found.path();
+        long window = path.stream().filter(cell -> !aim.inWindow(cell)).count();
+        long near = path.stream().filter(cell -> aim.blocks(cell) <= BaritoneElytraTo.ARRIVAL_RANGE).count();
+        long off = path.stream().filter(cell -> !aim.trail(cell)).count();
+        long bare = path.stream().filter(cell -> !aim.trail(cell) && beside(cell, aim, unavailable).isEmpty()).count();
+        return "window=" + window + " near=" + near + " offTrail=" + off + " noBeside=" + bare + " unavailable=" + path.stream().filter(unavailable::test).count();
+    }
+}
