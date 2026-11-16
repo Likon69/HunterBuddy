@@ -262,6 +262,7 @@ final class HunterPilot {
     }
 
     private void resetBranch(String engaged) {
+        goals.reset();
         branch = engaged;
         memory = route.dimension() + ":" + branch;
         destination = null;
