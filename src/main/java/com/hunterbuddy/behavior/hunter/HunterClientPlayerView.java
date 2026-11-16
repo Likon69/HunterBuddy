@@ -37,6 +37,15 @@ public final class HunterClientPlayerView implements HunterPlayerView {
     public boolean loadedRadiusOne() { return world.loadedRadiusOne(); }
 
     @Override
+    public boolean underCeiling() { return world.available() && HunterDimension.hasCeiling(world); }
+
+    @Override
+    public HunterGroundBelow.Floor floorBelow(BlockPos feet) { return HunterGroundBelow.scan(world, feet); }
+
+    @Override
+    public boolean loaded(BlockPos point) { return world.loaded(point); }
+
+    @Override
     public boolean paletteChunksEnabled() { return HunterTrailChunks.enabled(); }
 
     @Override

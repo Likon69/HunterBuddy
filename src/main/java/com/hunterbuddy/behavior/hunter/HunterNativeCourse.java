@@ -54,6 +54,8 @@ public class HunterNativeCourse {
 
     BlockPos nextTarget(HunterNativeTargetWait wait) { return wait.observe(destination.get()); }
 
+    boolean initialTargetRequired() { return true; }
+
     String retargetReason(TickContext ctx, BlockPos desired, double heading) {
         return retargets.reason(distanceToCommanded(ctx.sensors()), turnTo(heading), deviationFromCommanded(desired), ctx.tick());
     }

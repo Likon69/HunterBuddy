@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.core;
 
+import com.hunterbuddy.behavior.bot.RestartLimit;
 import com.hunterbuddy.behavior.hooks.Hook;
 import com.hunterbuddy.behavior.nodes.ClearScope;
 import com.hunterbuddy.behavior.nodes.MarkFailed;
@@ -11,6 +12,7 @@ import com.hunterbuddy.behavior.nodes.Timeout;
 import com.hunterbuddy.behavior.trace.Kind;
 import com.hunterbuddy.behavior.trace.TraceReasons;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 public final class Recovery extends Composite {
     private int level;
@@ -21,8 +23,9 @@ public final class Recovery extends Composite {
     private final Node levelTwo;
     private final Node levelThree;
 
-    public Recovery(Node levelTwo, Node levelThree, Consumer<String> alert, RestartBudget restarts) {
-        this(new RecoveryContext(), levelTwo, levelThree, new SafeRestart(alert, restarts));
+    public Recovery(Node levelTwo, Node levelThree, Consumer<String> alert, RestartBudget restarts,
+                    Supplier<RestartLimit> limit) {
+        this(new RecoveryContext(), levelTwo, levelThree, new SafeRestart(alert, restarts, limit));
     }
 
     private Recovery(RecoveryContext target, Node levelTwo, Node levelThree, SafeRestart idle) {

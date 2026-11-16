@@ -18,7 +18,8 @@ public final class BaritoneElytraFollow extends BaritoneElytraAction {
 
     @Override
     protected NodeResult beforeCommand(TickContext ctx, BlockPos destination) {
-        if (ctx.sensors().onGround() && !ctx.sensors().gliding()) outputs.restartElytra(ctx.owner(), destination);
+        if (ctx.sensors().onGround() && !ctx.sensors().gliding()
+            && (lastCommanded == null || !lastCommanded.equals(destination))) outputs.restartElytra(ctx.owner(), destination);
         return null;
     }
 

@@ -6,6 +6,7 @@ import com.hunterbuddy.behavior.core.Sensors;
 import com.hunterbuddy.behavior.mc.FlightPlan;
 import com.hunterbuddy.behavior.nodes.Condition;
 import com.hunterbuddy.behavior.nodes.Deferred;
+import com.hunterbuddy.behavior.nodes.Delay;
 import com.hunterbuddy.behavior.nodes.Fail;
 import com.hunterbuddy.behavior.nodes.Guard;
 import com.hunterbuddy.behavior.nodes.RecordFailure;
@@ -24,6 +25,7 @@ import net.minecraft.util.math.BlockPos;
 
 final class HunterTreeKit {
     static final int TICKS_PER_SECOND = 20;
+    private static final int SERVICE_WAIT_TICKS = Integer.MAX_VALUE;
 
     private HunterTreeKit() {}
 
@@ -41,12 +43,17 @@ final class HunterTreeKit {
         return new Selector("fallback(" + label + ")", new RecordFailure(HunterRoute.FAILURE, branch), leaf);
     }
 
+    static Node service(String name, Guard work) {
+        return new ReactiveSelector(name, work,
+            guard("wait-until-" + name + "-eligible", () -> true, new Delay(SERVICE_WAIT_TICKS)));
+    }
+
     static Node checkFallback(String stage, Node branch, Node leaf) {
         return new Selector("fallback(" + stage + ")", new RecordFailure(HunterCheckContext.CHECK_FAILURE, branch), leaf);
     }
 
     static FlightPlan flightPlan(HunterRoute route, Supplier<BlockPos> destination) {
-        FlightPlan plan = new FlightPlan(destination, route.world::feet, false, route.world, route.baritone, route.outputs);
+        FlightPlan plan = new FlightPlan(destination, route.player::feet, false, route.world, route.baritone, route.outputs);
         plan.pilotClaimHeld = true;
         return plan;
     }
@@ -60,7 +67,7 @@ final class HunterTreeKit {
     }
 
     static Node heldGlide(HunterRoute route, Node waiting) {
-        FlightPlan hold = flightPlan(route, route.world::feet);
+        FlightPlan hold = flightPlan(route, route.player::feet);
         hold.equipmentJournal = route.journal;
         return new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK), LeasePolicy.WAIT, new SteadyFlight(hold, waiting));
     }

@@ -8,6 +8,7 @@ import baritone.api.process.IBaritoneProcess;
 import baritone.api.utils.IInputOverrideHandler;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.util.math.BlockPos;
 
@@ -17,6 +18,8 @@ public final class BaritoneBridge {
     private final BaritoneGatePause gatePause = new BaritoneGatePause();
     private IBaritone baritone;
     private boolean resolved;
+    private BooleanSupplier inNether = this::playerInNether;
+    private BooleanSupplier inOverworld = this::playerInOverworld;
 
     private IBaritone instance() {
         if (!resolved) {
@@ -86,8 +89,17 @@ public final class BaritoneBridge {
 
     public boolean elytraAvailable() {
         IBaritone current = instance();
-        return current != null && current.getPlayerContext().player() != null
-            && current.getPlayerContext().world().getRegistryKey().getValue().toString().equals("minecraft:the_nether") && current.getElytraProcess().isLoaded();
+        return current != null && (inNether.getAsBoolean() || inOverworld.getAsBoolean()) && current.getElytraProcess().isLoaded();
+    }
+
+    private boolean playerInNether() { return playerIn("minecraft:the_nether"); }
+
+    private boolean playerInOverworld() { return playerIn("minecraft:overworld"); }
+
+    private boolean playerIn(String dimension) {
+        IBaritone current = instance();
+        return current.getPlayerContext().player() != null
+            && current.getPlayerContext().world().getRegistryKey().getValue().toString().equals(dimension);
     }
 
     public void pathCorridor(long[] cells) {

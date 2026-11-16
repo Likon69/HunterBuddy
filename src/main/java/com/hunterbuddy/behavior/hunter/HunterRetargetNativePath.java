@@ -20,7 +20,7 @@ public class HunterRetargetNativePath extends Action {
     }
 
     protected String retargetReason(TickContext ctx, BlockPos desired, double heading) {
-        if (course.pendingReason != null) return null;
+        if (course.pendingReason != null && !(ctx.sensors().onGround() && !desired.equals(course.commanded))) return null;
         return course.retargetReason(ctx, desired, heading);
     }
 

@@ -33,6 +33,7 @@ public final class HunterNode {
     public boolean late;
     public boolean confirmedEnd;
     public Skip skip;
+    public transient long queuedAt;
     public transient long evaluatedAt;
     public transient double crossingRatio;
     transient HunterStopWidth stopWidth;
@@ -107,6 +108,7 @@ public final class HunterNode {
         copy.late = late;
         copy.confirmedEnd = confirmedEnd;
         copy.skip = skip;
+        copy.queuedAt = queuedAt;
         copy.crossingRatio = crossingRatio;
     }
 

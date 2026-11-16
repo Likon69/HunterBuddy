@@ -7,20 +7,56 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
 public final class HunterGrid {
     public final HunterTrailMap trailMap = new HunterTrailMap();
     private final Set<Long> loadedChunks = new HashSet<>();
+    private final HunterChunkBits received = new HunterChunkBits();
+    private final HunterChunkBits flown = new HunterChunkBits();
+    private boolean restored;
     private long perceptionRevision;
-    public void loaded(long key) { if (loadedChunks.add(key)) perceptionRevision++; }
+    private long portalEpoch;
+    private final Set<Long> changedRegions = new HashSet<>();
+    public void loaded(long key) {
+        received.add(key);
+        if (loadedChunks.add(key)) {
+            perceptionRevision++;
+            changedRegions.add(HunterRegion.key(HunterCell.x(key), HunterCell.z(key)));
+        }
+    }
     public boolean isLoaded(long key) { return loadedChunks.contains(key); }
+    public boolean wasReceived(long key) { return received.has(key); }
+    public boolean wasFlown(long key) { return flown.has(key); }
+    public void noteFlown(long key) { flown.add(key); }
+    public Optional<HunterGridBits> bits() {
+        if (!restored || !received.changed() && !flown.changed()) return Optional.empty();
+        return Optional.of(HunterGridBits.of(received.snapshot(), flown.snapshot()));
+    }
+    public void restoreBits(HunterGridBits bits) {
+        bits.regions().forEach(entry -> {
+            changedRegions.add(entry.key());
+            received.merge(entry.key(), entry.received());
+            flown.merge(entry.key(), entry.flown());
+        });
+        restored = true;
+    }
     public long perceptionRevision() { return perceptionRevision; }
+    public long portalEpoch() { return portalEpoch; }
+    public Set<Long> drainChangedRegions() {
+        Set<Long> drained = Set.copyOf(changedRegions);
+        changedRegions.clear();
+        return drained;
+    }
     public void publishLoaded(Set<Long> keys) {
         if (loadedChunks.equals(keys)) return;
+        for (long key : loadedChunks) if (!keys.contains(key)) changedRegions.add(HunterRegion.key(HunterCell.x(key), HunterCell.z(key)));
+        for (long key : keys) if (!loadedChunks.contains(key)) changedRegions.add(HunterRegion.key(HunterCell.x(key), HunterCell.z(key)));
         loadedChunks.clear();
         loadedChunks.addAll(keys);
+        keys.forEach(received::add);
         perceptionRevision++;
     }
     public final Map<Long, HunterRegion> regions = new LinkedHashMap<>();
@@ -58,7 +94,10 @@ public final class HunterGrid {
     public void put(HunterCell cell) {
         HunterRegion region = region(cell.x(), cell.z());
         HunterCell previous = region.cell(cell.x(), cell.z());
-        if (previous == null || previous.era() != cell.era()) perceptionRevision++;
+        if (previous == null || previous.era() != cell.era()) {
+            perceptionRevision++;
+            changedRegions.add(HunterRegion.key(cell.x(), cell.z()));
+        }
         region.put(cell);
         for (HunterSignal signal : List.copyOf(region.signals.values())) {
             if (signal.chunkX() != cell.x() || signal.chunkZ() != cell.z() || signal.era() != ChunkEra.UNSEEN) continue;
@@ -206,7 +245,9 @@ public final class HunterGrid {
     }
 
     public void putPortal(HunterPortal portal) {
-        removePortal(portal.id());
+        HunterPortal previous = portals.get(portal.id());
+        if (previous == null || !sameExclusionFields(previous, portal)) portalEpoch++;
+        dropPortal(portal.id());
         portals.put(portal.id(), portal);
         int x = (int) Math.floor(portal.x() / 16);
         int z = (int) Math.floor(portal.z() / 16);
@@ -216,6 +257,15 @@ public final class HunterGrid {
     }
 
     public void removePortal(String id) {
+        if (portals.containsKey(id)) portalEpoch++;
+        dropPortal(id);
+    }
+
+    private static boolean sameExclusionFields(HunterPortal first, HunterPortal second) {
+        return first.x() == second.x() && first.z() == second.z() && first.source() == second.source();
+    }
+
+    private void dropPortal(String id) {
         HunterPortal portal = portals.remove(id);
         if (portal == null) return;
         portalIndex.remove(id);
@@ -286,6 +336,7 @@ public final class HunterGrid {
         if (regions.containsKey(key)) return;
         HunterRegion region = snapshot.region();
         regions.put(key, region);
+        changedRegions.add(key);
         trailMap.install(snapshot.trailMap(), key);
         snapshot.nodes().forEach(this::putNode);
         snapshot.segments().forEach(this::putSegment);
@@ -304,6 +355,7 @@ public final class HunterGrid {
     public void evict(long key) {
         HunterRegion region = regions.get(key);
         if (region == null) return;
+        changedRegions.add(key);
         trailMap.evict(key);
         for (String id : new ArrayList<>(region.nodes)) removeNode(id, false);
         for (String id : new ArrayList<>(region.segments)) {

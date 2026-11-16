@@ -29,8 +29,9 @@ public final class HunterChooseSupplyShulker extends Action {
             if (regear.shulker != null) return Success.INSTANCE;
             List<ItemStack> contents = route.outputs.inventory().containerContents();
             int free = regear.needs.freeSlots();
-            if (free <= HunterRegearNeeds.reservedSlots(route.world.count(Items.OBSIDIAN))) {
-                return finishRounds(ctx, contents, free, "inventory reserve reached");
+            int obsidian = route.world.count(Items.OBSIDIAN);
+            if (free <= HunterRegearNeeds.reservedSlots(obsidian)) {
+                return finishRounds(ctx, contents, free, "inventory reserve reached", HunterRegearNeeds.inventoryFull(free, obsidian));
             }
             if (regear.rounds >= route.settings.integer("regear-max-shulkers")) {
                 return finishRounds(ctx, contents, free, "maximum shulker rounds reached");
@@ -79,6 +80,10 @@ public final class HunterChooseSupplyShulker extends Action {
     }
 
     private NodeResult finishRounds(TickContext ctx, List<ItemStack> contents, int free, String cause) {
+        return finishRounds(ctx, contents, free, cause, null);
+    }
+
+    private NodeResult finishRounds(TickContext ctx, List<ItemStack> contents, int free, String cause, String blocked) {
         HunterRegear regear = route.regear;
         List<String> missing = regear.needs.unmet().stream().filter(need -> need.kind() != HunterSupplyKind.OBSIDIAN)
             .map(need -> need.kind().label).toList();
@@ -87,7 +92,7 @@ public final class HunterChooseSupplyShulker extends Action {
             regear.roundsDone = true;
             regear.stored = true;
         } else {
-            regear.shortage = contents.stream().anyMatch(ShulkerSignature::isShulker)
+            regear.shortage = blocked != null ? blocked : contents.stream().anyMatch(ShulkerSignature::isShulker)
                 ? "supplies missing: " + String.join(", ", missing) : "no supply shulker";
             route.runtime.log("REGEAR_SUPPLIES_MISSING " + missing);
         }

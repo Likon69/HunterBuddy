@@ -7,11 +7,14 @@ import com.hunterbuddy.behavior.core.OperationFailure;
 import com.hunterbuddy.behavior.core.Running;
 import com.hunterbuddy.behavior.core.Success;
 import com.hunterbuddy.behavior.core.TickContext;
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 public final class HunterRestorePilotState extends Action {
     private final HunterRoute route;
     private CompletableFuture<HunterPilotState> loading;
+    private Map<HunterDimension, CompletableFuture<HunterGridBits>> bits;
 
     public HunterRestorePilotState(HunterRoute route) {
         super("restore-pilot-state");
@@ -23,24 +26,43 @@ public final class HunterRestorePilotState extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             if (route.runtime.world().server().isEmpty()) return new Running("waiting for hunter server binding");
-            if (loading == null) {
-                try { loading = route.runtime.found().loading(); }
-                catch (RuntimeException ex) {
-                    route.runtime.log("PILOT_STATE_UNREADABLE reason=" + ex.getMessage());
-                    loading = CompletableFuture.completedFuture(new HunterPilotState());
-                }
-            }
+            if (loading == null) loading = startLoading();
             if (!route.memoryLoaded() || !loading.isDone()) return new Running("waiting for hunter pilot state and memory");
-            HunterPilotState state;
-            try { state = loading.join(); }
-            catch (RuntimeException ex) {
-                route.runtime.log("PILOT_STATE_UNREADABLE reason=" + ex.getMessage());
-                state = new HunterPilotState();
-            }
+            if (!bitsRestored()) return new Running("waiting for hunter grid bits");
+            HunterPilotState state = loaded();
             route.restore(state);
             route.regear.restore(ctx, state.regearReset());
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
+    }
+
+    private CompletableFuture<HunterPilotState> startLoading() {
+        try { return route.runtime.found().loading(); }
+        catch (RuntimeException ex) {
+            route.runtime.log("PILOT_STATE_UNREADABLE reason=" + ex.getMessage());
+            return CompletableFuture.completedFuture(new HunterPilotState());
+        }
+    }
+
+    private HunterPilotState loaded() {
+        try { return loading.join(); }
+        catch (RuntimeException ex) {
+            route.runtime.log("PILOT_STATE_UNREADABLE reason=" + ex.getMessage());
+            return new HunterPilotState();
+        }
+    }
+
+    private boolean bitsRestored() {
+        if (bits == null) bits = loadBits();
+        if (!bits.values().stream().allMatch(CompletableFuture::isDone)) return false;
+        bits.forEach((dimension, future) -> route.runtime.regions().grid(dimension).restoreBits(future.join()));
+        return true;
+    }
+
+    private Map<HunterDimension, CompletableFuture<HunterGridBits>> loadBits() {
+        Map<HunterDimension, CompletableFuture<HunterGridBits>> loads = new EnumMap<>(HunterDimension.class);
+        for (HunterDimension dimension : HunterDimension.values()) loads.put(dimension, route.runtime.regions().loadBits(dimension));
+        return loads;
     }
 }

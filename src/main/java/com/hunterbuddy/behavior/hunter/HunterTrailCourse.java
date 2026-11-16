@@ -41,15 +41,24 @@ final class HunterTrailCourse extends HunterNativeCourse {
     @Override
     BlockPos nextTarget(HunterNativeTargetWait wait) { return destination.get(); }
 
+    @Override
+    boolean initialTargetRequired() { return false; }
+
+    private static boolean sameColumn(BlockPos first, BlockPos second) {
+        return first.getX() == second.getX() && first.getZ() == second.getZ();
+    }
+
     static double landingRisk(Sensors sensors, HunterSettings settings) {
         return BARITONE_LANDING_BLOCKS + TARGET_MARGIN_BLOCKS + Math.hypot(sensors.velocityX(), sensors.velocityZ()) * settings.integer("native-retarget-min-ticks");
     }
 
     @Override
     String retargetReason(TickContext ctx, BlockPos desired, double heading) {
+        if (commanded == null) return "TRAIL_INITIAL";
+        boolean moved = !sameColumn(desired, commanded) || desired.getY() >= commanded.getY() + HunterAirApproach.RETARGET_HEIGHT;
+        if (ctx.sensors().onGround() && moved) return "TRAIL_RESTART";
         if (!retargets.spaced(ctx.tick())) return null;
-        if (ctx.sensors().onGround() && !desired.equals(commanded)) return "TRAIL_RESTART";
-        if (!desired.equals(commanded) && retargets.elapsed(ctx.tick(), TRAIL_UPDATE_TICKS)) return "TRAIL_UPDATE";
+        if (moved && retargets.elapsed(ctx.tick(), TRAIL_UPDATE_TICKS)) return "TRAIL_UPDATE";
         if (deviationFromCommanded(desired) < MIN_TARGET_CHANGE_BLOCKS) return null;
         Sensors sensors = ctx.sensors();
         double landingRisk = landingRisk(sensors, settings);

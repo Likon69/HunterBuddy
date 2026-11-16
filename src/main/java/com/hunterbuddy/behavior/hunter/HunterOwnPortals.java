@@ -32,7 +32,7 @@ final class HunterOwnPortals {
         List<Reach> reaches = new ArrayList<>();
         for (HunterPortal portal : route.userPortals.returnable(route.dimension(), grid.portals.values()).stream()
             .sorted(Comparator.comparing(HunterPortal::id)).toList()) {
-            if (queued(portal)) continue;
+            if (queued(portal) || deepNether(portal)) continue;
             reaches.add(new Reach(portal, route.travelDistance(grid, route.player.feet().getX() / 16.0, route.player.feet().getZ() / 16.0, key(portal), cells)));
         }
         return reaches;
@@ -43,6 +43,7 @@ final class HunterOwnPortals {
         HunterNode node = node(portal);
         node.inspected = true;
         HunterNode stored = grid.nodes.getOrDefault(node.id, node);
+        stored.queuedAt = route.clockTick;
         if (stored == node) grid.putNode(stored);
         grid.touch(node.chunkX, node.chunkZ);
         route.skips.add(stored.snapshot());
@@ -51,16 +52,28 @@ final class HunterOwnPortals {
         return stored;
     }
 
+    private boolean deepNether(HunterPortal portal) {
+        return HunterCrossingZone.mode(route.dimension(), (int) Math.floor(portal.x()), (int) Math.floor(portal.z())) == HunterCrossingZone.Mode.DEEP_NETHER;
+    }
+
     private boolean queued(HunterPortal portal) {
-        String id = node(portal).id;
-        return route.skips.stream().anyMatch(known -> known.dimension == route.dimension() && known.id.equals(id));
+        HunterNode latest = latest(portal);
+        return latest != null && !(latest.skip == HunterNode.Skip.EXPLORED && route.ledger.parkedAfter(route.dimension(), latest.queuedAt));
+    }
+
+    private HunterNode latest(HunterPortal portal) {
+        int x = (int) Math.floor(portal.x() / 16);
+        int z = (int) Math.floor(portal.z() / 16);
+        return route.skips.stream().filter(known -> known.dimension == route.dimension() && known.square == HunterNode.Square.OWN_PORTAL
+            && known.chunkX == x && known.chunkZ == z).max(Comparator.comparingInt(known -> known.side)).orElse(null);
     }
 
     private HunterNode node(HunterPortal portal) {
         int x = (int) Math.floor(portal.x() / 16);
         int z = (int) Math.floor(portal.z() / 16);
+        HunterNode latest = latest(portal);
         HunterGrid grid = route.runtime.regions().grid();
-        return new HunterNode(route.dimension(), x, z, HunterNode.Kind.STOP, HunterNode.Square.OWN_PORTAL, 0,
+        return new HunterNode(route.dimension(), x, z, HunterNode.Kind.STOP, HunterNode.Square.OWN_PORTAL, latest == null ? 0 : latest.side + 1,
             route.navigation.era(grid, route.dimension(), x, z), List.of(), route.player.epochMs());
     }
 

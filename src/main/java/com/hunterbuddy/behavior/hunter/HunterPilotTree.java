@@ -34,6 +34,7 @@ public final class HunterPilotTree {
             decide(route),
             HunterTreeKit.fallback("PERCEIVE", new HunterPerceive(route), new HunterNoteRouteFailure(route, "PERCEIVE")),
             HunterTreeKit.fallback("FOUND", new HunterNoteFound(route), new HunterNoteRouteFailure(route, "FOUND")),
+            HunterTreeKit.fallback("BUDGET", new HunterNoteBudgetSpent(route), new HunterNoteRouteFailure(route, "BUDGET")),
             HunterTreeKit.fallback("PERSIST", new HunterPersistPilotState(route), new HunterNoteRouteFailure(route, "PERSIST")),
             HunterTreeKit.fallback("LAVA_WATCH", new HunterWatchLava(route), new HunterNoteRouteFailure(route, "LAVA_WATCH"))));
     }
@@ -53,7 +54,9 @@ public final class HunterPilotTree {
             endRun(route),
             crossAndEnd(route),
             regear(route),
+            resumeSuspended(route),
             searchForGroups(route),
+            relaunchWhenStalled(route),
             flyTrail(route),
             acquireTrail(route));
     }
@@ -82,6 +85,14 @@ public final class HunterPilotTree {
             HunterTreeKit.anchorIfGliding(route), StopBot.withReason(ExitReason.STOPPED, ctx -> route.result)), new HunterNoteRouteFailure(route, refusal.label())));
     }
 
+    private static Node relaunchWhenStalled(HunterRoute route) {
+        return guard("trail-follower-stalled", route::followerStalled, HunterTreeKit.fallback("STALL", new Sequence("relaunch-after-stall",
+            new HunterNoteStallRelaunch(route),
+            new Selector("end-the-branch-or-search", new Sequence("end-the-current-branch", new Condition("branch-present", sensors -> route.branchPresent()),
+                new HunterEndBranch(route, "stalled at course end", HunterEndPlace.STALLED)),
+                new HunterBeginGroupSearch(route, HunterSearchRequest.Reason.EXHAUSTED))), new HunterNoteRouteFailure(route, "STALL")));
+    }
+
     private static Node restoreState(HunterRoute route) {
         return guard("pilot-state-pending", route::pilotStatePending, HunterTreeKit.fallback("RESTORE",
             new Timeout(Integer.MAX_VALUE, HunterTreeKit.steadyFlight(route, new HunterRestorePilotState(route))), new HunterNoteRouteFailure(route, "RESTORE")));
@@ -89,7 +100,7 @@ public final class HunterPilotTree {
 
     private static Node endRun(HunterRoute route) {
         return guard("end-reached", route::endReached, HunterTreeKit.fallback("END_ACTION", new Sequence("report-end-and-stop",
-            cleanupBeforeEnd(route), reportEnd(route), retreatWhenFound(route), HunterTreeKit.anchorIfGliding(route), finishEndAction(route)),
+            cleanupBeforeEnd(route), writeUnexplored(route), reportEnd(route), retreatWhenFound(route), HunterTreeKit.anchorIfGliding(route), finishEndAction(route)),
             new HunterNoteRouteFailure(route, "END_ACTION")));
     }
 
@@ -99,6 +110,11 @@ public final class HunterPilotTree {
             HunterTreeKit.fallback("REGEAR_CLEANUP", new Deferred("cleanup-regear", () ->
                 new Timeout(HunterTreeKit.regearTicks(route), HunterRegearCleanupTree.build(route))),
                 new HunterNoteCleanupFailure(route, "UNIT"))), new Succeed());
+    }
+
+    private static Node writeUnexplored(HunterRoute route) {
+        return new Selector("finish-unexplored-file",
+            HunterTreeKit.fallback("UNEXPLORED", new HunterWriteUnexplored(route), new HunterNoteRouteFailure(route, "UNEXPLORED")), new Succeed());
     }
 
     private static Node reportEnd(HunterRoute route) {
@@ -135,6 +151,11 @@ public final class HunterPilotTree {
             .stayWhile(new Condition("until-finished", sensors -> true));
     }
 
+    private static Node resumeSuspended(HunterRoute route) {
+        return guard("branch-suspended-and-resumable", route::resumableAfterMissingData,
+            HunterTreeKit.fallback("RESUME", new HunterResumeBranch(route), new HunterNoteRouteFailure(route, "RESUME")));
+    }
+
     private static Node searchForGroups(HunterRoute route) {
         return guard("group-search-active", route.search::active,
             HunterTreeKit.fallback("SEARCH", HunterSearchTree.build(route), new HunterNoteRouteFailure(route, "SEARCH")));
@@ -154,7 +175,12 @@ public final class HunterPilotTree {
     }
 
     private static Node noTrailAtStart(HunterRoute route) {
-        return new Selector("acquisition-failure", new Sequence("no-trail-in-loaded-memory",
+        return new Selector("acquisition-failure", new Sequence("return-to-the-saved-anchor",
+            new HunterNoteAcquisitionFailure(route),
+            new Condition("memory-loaded", sensors -> route.memoryLoaded()),
+            new Condition("acquisition-expired", sensors -> route.acquisitionExpired()),
+            new Condition("saved-anchor-pending", sensors -> route.returnAnchorPending()), new HunterArmAnchorReturn(route)),
+            new Sequence("no-trail-in-loaded-memory",
             new HunterNoteAcquisitionFailure(route),
             new Condition("memory-loaded", sensors -> route.memoryLoaded()),
             new Condition("acquisition-expired", sensors -> route.acquisitionExpired()),

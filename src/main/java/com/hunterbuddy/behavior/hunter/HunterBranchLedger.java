@@ -16,9 +16,11 @@ final class HunterBranchLedger {
     static final String HIGHWAY = "HIGHWAY";
     static final String UNREACHABLE = "UNREACHABLE";
     static final String CROSSING_NOW = "CROSSING_NOW";
+    static final String REQUESTED = "REQUESTED";
     static final String UNSEEN_END = "UNSEEN_END";
     static final String LOST = "LOST";
     static final String CONTINUED = "CONTINUED";
+    static final String STALLED = "STALLED";
     static final int UNSEEN_END_RETRY_TICKS = 1200;
     private final Map<String, Integer> unseenEnds = new HashMap<>();
     private final Map<String, HunterFrontier> unseenFrontiers = new HashMap<>();
@@ -28,6 +30,7 @@ final class HunterBranchLedger {
 
     boolean parked(String id) { return parked.containsKey(id); }
     int parkedCount() { return parked.size(); }
+    boolean parkedAfter(HunterDimension current, long tick) { return parked.values().stream().anyMatch(known -> known.dimension() != current && known.tick() > tick); }
     long parkedOutside(HunterDimension current) { return parked.values().stream().filter(known -> known.dimension() != current).count(); }
     int resumes(String id) { Parked known = parked.get(id); return known == null ? 0 : known.resumes(); }
     String reason(String id) { Parked known = parked.get(id); return known == null ? "" : known.reason(); }
@@ -149,9 +152,6 @@ final class HunterBranchLedger {
         deferrals.forEach((id, known) -> parked.put(id, new Parked(known.dimension(), known.reason(), clock - known.age(), known.resumes(), known.failures(),
             known.target(), known.cells(), known.woken())));
         ends.putAll(finished);
-        deferrals.forEach((id, known) -> { if (known.unseenEnds() > 0) unseenEnds.put(id, known.unseenEnds()); });
-        deferrals.forEach((id, known) -> { if (known.unseenFrontier() != null) unseenFrontiers.put(id, known.unseenFrontier()); });
-        deferrals.forEach((id, known) -> { if (known.unseenObservation() != null) unseenObservations.put(id, known.unseenObservation()); });
     }
 
     String summary(HunterDimension dimension, long crossed) {

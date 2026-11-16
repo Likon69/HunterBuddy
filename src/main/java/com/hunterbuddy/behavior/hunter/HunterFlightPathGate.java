@@ -19,6 +19,7 @@ final class HunterFlightPathGate extends Decorator {
 
     @Override
     protected NodeResult onTick(TickContext ctx) {
+        if (route.flightPlan != null) route.flightPlan.observer.accept(ctx);
         control.release(ctx);
         if (route.blockedFlightControlRequired(ctx.sensors())) {
             child().halt(ctx, ExitReason.PREEMPTED);

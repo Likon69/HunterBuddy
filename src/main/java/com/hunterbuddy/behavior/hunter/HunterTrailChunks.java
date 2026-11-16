@@ -13,6 +13,7 @@ public final class HunterTrailChunks {
     private final Set<HunterPassageZone> used = ConcurrentHashMap.newKeySet();
     private volatile List<HunterPassageZone> zones = List.of();
     private volatile Consumer<String> log = line -> {};
+    private volatile HunterTrailKind kind = HunterTrailKind.BOTH;
 
     public HunterTrailChunks() { this(new HunterXaeroChunkFlags()); }
 
@@ -65,11 +66,11 @@ public final class HunterTrailChunks {
         HunterCell cell = grid == null ? null : grid.cell(x, z);
         boolean loaded = grid != null && grid.isLoaded(key);
         if (!loaded) return new HunterCellKnowledge(HunterCellKnowledge.State.UNKNOWN, HunterCellKnowledge.Source.UNOBSERVED, ChunkEra.UNSEEN);
-        if (flags.old(x, z, dimension)) return classified(ChunkEra.OLD_112, HunterCellKnowledge.Source.XAERO_OLD);
-        if (flags.fresh(x, z, dimension)) return classified(ChunkEra.MODERN_FRESH_MINE, HunterCellKnowledge.Source.XAERO_FRESH);
-        if (flags.stored(x, z, dimension)) return classified(ChunkEra.MODERN_STORED, HunterCellKnowledge.Source.XAERO_STORED);
+        if (flags.old(x, z, dimension)) return classified(admitted(ChunkEra.OLD_112), HunterCellKnowledge.Source.XAERO_OLD);
+        if (flags.fresh(x, z, dimension)) return classified(admitted(ChunkEra.MODERN_FRESH_MINE), HunterCellKnowledge.Source.XAERO_FRESH);
+        if (flags.stored(x, z, dimension)) return classified(admitted(ChunkEra.MODERN_STORED), HunterCellKnowledge.Source.XAERO_STORED);
         if (cell == null || cell.era() == ChunkEra.UNSEEN) return new HunterCellKnowledge(HunterCellKnowledge.State.PENDING, HunterCellKnowledge.Source.LOADED, ChunkEra.UNSEEN);
-        return classified(cell.era(), HunterCellKnowledge.Source.PALETTE);
+        return classified(admitted(cell.era()), HunterCellKnowledge.Source.PALETTE);
     }
 
     private static HunterCellKnowledge classified(ChunkEra era, HunterCellKnowledge.Source source) {
@@ -77,7 +78,26 @@ public final class HunterTrailChunks {
             : era == ChunkEra.MODERN_FRESH_MINE || era == ChunkEra.MODERN_FRESH_OTHER ? HunterCellKnowledge.State.FRESH : HunterCellKnowledge.State.OUTSIDE, source, era);
     }
 
+    public void kind(HunterTrailKind kind) { this.kind = Objects.requireNonNull(kind); }
+
+    private ChunkEra admitted(ChunkEra raw) { return kind.admits(raw) ? raw : ChunkEra.MODERN_UNCERTAIN; }
+
+    public boolean follows(ChunkEra era) { return admitted(era).trail(); }
+
+    public boolean neverLoaded(HunterGrid grid, HunterDimension dimension, int x, int z) {
+        if (grid == null || grid.isLoaded(HunterCell.key(x, z)) || grid.wasReceived(HunterCell.key(x, z))) return false;
+        return grid.cell(x, z) == null && era(grid, dimension, x, z) == ChunkEra.UNSEEN;
+    }
+
+    public boolean mapOpen() { return flags.mapOpen(); }
+
+    public int reliableRegions() { return flags.reliableRegions(); }
+
     public ChunkEra era(HunterGrid grid, HunterDimension dimension, int x, int z) {
+        return admitted(rawEra(grid, dimension, x, z));
+    }
+
+    private ChunkEra rawEra(HunterGrid grid, HunterDimension dimension, int x, int z) {
         HunterCell cell = grid == null ? null : grid.cell(x, z);
         if (flags.old(x, z, dimension) || cell != null && cell.era() == ChunkEra.OLD_112) return ChunkEra.OLD_112;
         if (flags.fresh(x, z, dimension)) return ChunkEra.MODERN_FRESH_MINE;

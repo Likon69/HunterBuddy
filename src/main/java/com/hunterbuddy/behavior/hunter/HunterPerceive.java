@@ -22,6 +22,7 @@ public final class HunterPerceive extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
+            route.pilot.noteMovement(ctx.sensors());
             route.runtime.tick(ctx.tick());
             route.clockTick = ctx.tick();
             route.regear.tick(ctx.tick(), ctx.sensors());

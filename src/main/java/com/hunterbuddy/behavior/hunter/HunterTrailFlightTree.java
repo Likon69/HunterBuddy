@@ -1,7 +1,6 @@
 package com.hunterbuddy.behavior.hunter;
 
 import com.hunterbuddy.behavior.core.Node;
-import com.hunterbuddy.behavior.core.Sensors;
 import com.hunterbuddy.behavior.mc.FlightPlan;
 import com.hunterbuddy.behavior.nodes.Condition;
 import com.hunterbuddy.behavior.nodes.Deferred;
@@ -11,14 +10,21 @@ import com.hunterbuddy.behavior.nodes.Parallel;
 import com.hunterbuddy.behavior.nodes.ParallelPolicy;
 import com.hunterbuddy.behavior.nodes.ReactiveSelector;
 import com.hunterbuddy.behavior.nodes.RestartPolicy;
-import com.hunterbuddy.behavior.nodes.Selector;
 import com.hunterbuddy.behavior.nodes.Sequence;
 import com.hunterbuddy.behavior.nodes.Timeout;
+import com.hunterbuddy.behavior.nodes.WaitUntil;
 import com.hunterbuddy.behavior.trees.FlyToTree;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Function;
 
 public final class HunterTrailFlightTree {
+    private static final int LANDING_WAIT_TICKS = 1200;
+
     private HunterTrailFlightTree() {}
+
+    private record Branch(String label, String flightName, Function<FlightPlan, Node> flight,
+                          Function<FlightPlan, List<Node>> services) {}
 
     public static Node build(HunterRoute route) {
         return new Timeout(Integer.MAX_VALUE, new ReactiveSelector("trail-flight",
@@ -27,7 +33,8 @@ public final class HunterTrailFlightTree {
     }
 
     private static Node nativeBranch(HunterRoute route) {
-        return branch(route, "native-mode", "native-trail-flight", plan -> nativeFlight(route, plan));
+        return branch(route, new Branch("native-mode", "native-trail-flight",
+            plan -> nativeFlight(route, plan), plan -> nativeServices(route)));
     }
 
     private static Node nativeFlight(HunterRoute route, FlightPlan plan) {
@@ -38,31 +45,60 @@ public final class HunterTrailFlightTree {
     }
 
     private static Node classicBranch(HunterRoute route) {
-        return branch(route, "classic-mode", "classic-trail-flight", FlyToTree::build);
+        return branch(route, new Branch("classic-mode", "classic-trail-flight", FlyToTree::build,
+            plan -> classicServices(route, plan)));
     }
 
-    private static Node branch(HunterRoute route, String label, String flightName, Function<FlightPlan, Node> flightOf) {
-        return HunterTreeKit.fallback(label, new Deferred(flightName, () -> {
-            FlightPlan plan = trailPlan(route);
-            HunterBlockedFlightControl control = new HunterBlockedFlightControl(route);
-            return new Timeout(Integer.MAX_VALUE, new Parallel("follow-flight", ParallelPolicy.MAIN, RestartPolicy.restart(Integer.MAX_VALUE),
-                new HunterFlightPathGate(route, new Deferred("flight-with-current-target", () -> flightOf.apply(plan)), control),
-                HunterTreeKit.fallback("OBSERVE_ROUTE", new HunterObserveRoute(route), new HunterNoteRouteFailure(route, "OBSERVE_ROUTE")),
-                HunterTreeKit.fallback("RETAIN_SKIPS", new HunterRetainSkipSquares(route), new HunterNoteRouteFailure(route, "RETAIN_SKIPS")),
-                HunterRouteTree.build(route),
-                HunterTreeKit.fallback("STEER", new HunterSteerFlight(route, plan), new HunterNoteRouteFailure(route, "STEER")),
-                HunterTreeKit.fallback("FLIGHT_CONTROL", control, new HunterNoteRouteFailure(route, "FLIGHT_CONTROL"))));
-        }), failureReaction(route, retryAfterFailure(route)));
+    private static Node branch(HunterRoute route, Branch branch) {
+        return HunterTreeKit.fallback(branch.label(), new Deferred(branch.flightName(), () -> followFlight(route, branch)),
+            failureReaction(route, retryAfterFailure(route)));
+    }
+
+    private static Node followFlight(HunterRoute route, Branch branch) {
+        FlightPlan plan = trailPlan(route);
+        HunterBlockedFlightControl control = new HunterBlockedFlightControl(route);
+        List<Node> children = new ArrayList<>();
+        children.add(new HunterFlightPathGate(route, branch.flight().apply(plan), control));
+        children.addAll(branch.services().apply(plan));
+        children.addAll(backgroundServices(route, control));
+        return new Timeout(Integer.MAX_VALUE, new Parallel("follow-flight", ParallelPolicy.MAIN,
+            RestartPolicy.restart(Integer.MAX_VALUE), children.toArray(Node[]::new)));
+    }
+
+    private static List<Node> nativeServices(HunterRoute route) {
+        return List.of(
+            HunterTreeKit.service("recover-flight-or-wait", HunterRouteTree.recoverFlightPath(route)),
+            settleRequest(route),
+            HunterTreeKit.service("cross-now-or-wait", HunterRouteTree.crossingDueNow(route)),
+            HunterTreeKit.service("end-trail-or-wait", new Guard(new Condition("end-mode", sensors -> route.pilot.endMode()), HunterRouteTree.end(route))));
+    }
+
+    private static Node settleRequest(HunterRoute route) {
+        return HunterTreeKit.service("settle-branch-request", new Guard(new Condition("request-reached", sensors -> route.requestReached()),
+            HunterTreeKit.fallback("REQUEST", new HunterEndBranchRequest(route), new HunterNoteRouteFailure(route, "REQUEST"))));
+    }
+
+    private static List<Node> classicServices(HunterRoute route, FlightPlan plan) {
+        return List.of(HunterRouteTree.build(route), settleRequest(route),
+            HunterTreeKit.fallback("STEER", new HunterSteerFlight(route, plan), new HunterNoteRouteFailure(route, "STEER")));
+    }
+
+    private static List<Node> backgroundServices(HunterRoute route, HunterBlockedFlightControl control) {
+        return List.of(
+            HunterTreeKit.fallback("OBSERVE_ROUTE", new HunterObserveRoute(route), new HunterNoteRouteFailure(route, "OBSERVE_ROUTE")),
+            HunterTreeKit.fallback("RETAIN_SKIPS", new HunterRetainSkipSquares(route), new HunterNoteRouteFailure(route, "RETAIN_SKIPS")),
+            HunterTreeKit.fallback("FLIGHT_CONTROL", control, new HunterNoteRouteFailure(route, "FLIGHT_CONTROL")));
     }
 
     private static Node retryAfterFailure(HunterRoute route) {
         return new Sequence("retry-after-flight-failure", new HunterRetryAfterFlightFailure(route),
-            new Selector("pause-on-ground-before-retry", new Condition("still-gliding", Sensors::gliding),
-                new Delay(route.settings.integer("flight-retry-ticks"))));
+            new Parallel("observe-during-flight-retry", ParallelPolicy.MAIN, RestartPolicy.restart(Integer.MAX_VALUE),
+                new WaitUntil(new Condition("grounded", sensors -> sensors.onGround() && !sensors.gliding()), LANDING_WAIT_TICKS,
+                    new Delay(route.settings.integer("flight-retry-ticks"))), new HunterObserveRoute(route)));
     }
 
     private static FlightPlan trailPlan(HunterRoute route) {
-        FlightPlan plan = HunterTreeKit.flightPlan(route, route.world::feet);
+        FlightPlan plan = HunterTreeKit.flightPlan(route, route.player::feet);
         plan.equipmentJournal = route.journal;
         plan.oneWay = true;
         if (route.dimension() == HunterDimension.OVERWORLD) plan.minimumCruiseY = route.settings.integer("overworld-cruise-y");

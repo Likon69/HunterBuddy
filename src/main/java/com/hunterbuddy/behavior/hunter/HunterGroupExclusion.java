@@ -2,18 +2,17 @@ package com.hunterbuddy.behavior.hunter;
 
 import java.util.HashSet;
 import java.util.Set;
+import java.util.function.Predicate;
 
 final class HunterGroupExclusion {
-    private final HunterDimension dimension;
-    private final HunterTuning tuning;
-    private final HunterHighways highways;
     private final Set<String> blocked;
+    private final Predicate<ChunkEra> follows;
+    private final Predicate<HunterSegment> onHighway;
 
-    HunterGroupExclusion(HunterDimension dimension, HunterTuning tuning, HunterHighways highways, Set<String> blocked) {
-        this.dimension = dimension;
-        this.tuning = tuning;
-        this.highways = highways;
+    HunterGroupExclusion(Set<String> blocked, Predicate<ChunkEra> follows, Predicate<HunterSegment> onHighway) {
         this.blocked = Set.copyOf(blocked);
+        this.follows = follows;
+        this.onHighway = onHighway;
     }
 
     static Set<String> blockedIds(HunterGroupCandidates candidates, Set<String> endedBranches, Set<String> rejected) {
@@ -27,7 +26,6 @@ final class HunterGroupExclusion {
     }
 
     boolean usable(HunterSegment segment) {
-        return segment.era().trail() && !segment.centerline().isEmpty() && !blocked.contains(segment.id())
-            && !highways.follows(dimension, segment, tuning);
+        return follows.test(segment.era()) && !segment.centerline().isEmpty() && !blocked.contains(segment.id()) && !onHighway.test(segment);
     }
 }

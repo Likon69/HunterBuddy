@@ -51,7 +51,7 @@ abstract class BaritoneElytraAction extends RocketAction {
             if (pos == null) return fail(FailureCode.NO_OPTION, "elytra destination missing");
             NodeResult completed = beforeCommand(ctx, pos);
             if (completed != null) return completed;
-            if (!bridge.elytraAvailable()) return fail(FailureCode.UNSUPPORTED, "Baritone elytra is supported only in the Nether");
+            if (!bridge.elytraAvailable()) return fail(FailureCode.UNSUPPORTED, "Baritone elytra is supported only in the Nether and the Overworld");
             String refusal = outputs.elytra(ctx.owner(), pos, true, ElytraTakeoff.BARITONE);
             if (refusal != null) return fail(FailureCode.REFUSED, refusal);
             lastCommanded = pos.toImmutable();
@@ -60,7 +60,7 @@ abstract class BaritoneElytraAction extends RocketAction {
                 takeoffReported = true;
                 airborne.run();
             }
-            if (++waiting > TAKEOFF_WAIT_TICKS && !outputs.ownElytra())
+            if (++waiting > TAKEOFF_WAIT_TICKS && !outputs.ownElytra() && !landing(ctx))
                 return fail(ctx.sensors().onGround() && !ctx.sensors().gliding() && nearStart(ctx)
                     ? FailureCode.TAKEOFF_FAILED : FailureCode.UNREACHABLE, "elytra process ended before arrival");
             return afterCommand(ctx, pos);
@@ -71,6 +71,8 @@ abstract class BaritoneElytraAction extends RocketAction {
     protected abstract NodeResult afterCommand(TickContext ctx, BlockPos destination);
 
     protected NodeResult beforeCommand(TickContext ctx, BlockPos destination) { return null; }
+
+    private boolean landing(TickContext ctx) { return flew && !ctx.sensors().gliding(); }
 
     protected boolean nearStart(TickContext ctx) {
         return Math.hypot(ctx.sensors().x() - startX, ctx.sensors().z() - startZ) < TAKEOFF_FAIL_RADIUS;

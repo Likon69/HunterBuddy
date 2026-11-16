@@ -9,6 +9,7 @@ public final class HunterRegion {
     private static final ChunkEra[] ERAS = ChunkEra.values();
     private static final PaletteState[] PALETTES = PaletteState.values();
     private static final HunterCell.Arrival[] ARRIVALS = HunterCell.Arrival.values();
+    public static final int CHUNKS = 32;
     public final int x;
     public final int z;
     public final short[] states;
@@ -41,11 +42,11 @@ public final class HunterRegion {
     }
 
     public static long key(int chunkX, int chunkZ) {
-        return HunterCell.key(Math.floorDiv(chunkX, 32), Math.floorDiv(chunkZ, 32));
+        return HunterCell.key(Math.floorDiv(chunkX, CHUNKS), Math.floorDiv(chunkZ, CHUNKS));
     }
 
     private int index(int chunkX, int chunkZ) {
-        return Math.floorMod(chunkZ, 32) * 32 + Math.floorMod(chunkX, 32);
+        return Math.floorMod(chunkZ, CHUNKS) * CHUNKS + Math.floorMod(chunkX, CHUNKS);
     }
 
     public HunterCell cell(int chunkX, int chunkZ) {

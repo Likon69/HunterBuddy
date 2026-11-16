@@ -11,7 +11,7 @@ import com.hunterbuddy.behavior.resource.Outputs;
 import net.minecraft.util.math.BlockPos;
 
 public final class BaritoneElytraTo extends BaritoneElytraAction {
-    private static final double ARRIVAL_RANGE = 48;
+    public static final double ARRIVAL_RANGE = 48;
 
     public BaritoneElytraTo(Key<BlockPos> destination, BaritoneBridge bridge, Outputs outputs) {
         this(destination, bridge, outputs, () -> {});

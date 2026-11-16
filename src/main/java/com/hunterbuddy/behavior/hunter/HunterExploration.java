@@ -151,6 +151,7 @@ public final class HunterExploration {
         grid.trailMap.residentRegions(grid.regions.keySet());
         if (jump) grid.trailMap.trace.end();
         grid.trailMap.trace.add(current);
+        path.forEach(grid::noteFlown);
         grid.saveMapChanges();
         for (long key : path) if (grid.regions.containsKey(HunterRegion.key(HunterCell.x(key), HunterCell.z(key)))) grid.visit(key);
         int x = HunterCell.x(current);

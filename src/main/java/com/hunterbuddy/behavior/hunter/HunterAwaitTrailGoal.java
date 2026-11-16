@@ -6,13 +6,12 @@ import com.hunterbuddy.behavior.core.Running;
 import com.hunterbuddy.behavior.core.TickContext;
 
 final class HunterAwaitTrailGoal extends Action {
-    private static final int GOAL_WAIT_TICKS = 600;
     private final HunterTrailCourse course;
 
     HunterAwaitTrailGoal(HunterTrailCourse course) {
         super("await-trail-goal");
         this.course = course;
-        limit(GOAL_WAIT_TICKS);
+        limit(Integer.MAX_VALUE);
     }
 
     @Override

@@ -25,7 +25,8 @@ public final class HunterAimNativePath extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             BlockPos desired = course.nextTarget(targetWait);
-            if (desired == null) return new Running("waiting for the first known-terrain flight target");
+            if (desired == null) return course.initialTargetRequired()
+                ? new Running("waiting for the first known-terrain flight target") : Success.INSTANCE;
             course.commanded = desired.toImmutable();
             course.commandedHeading = Math.atan2(desired.getZ() - ctx.sensors().z(), desired.getX() - ctx.sensors().x());
             course.pendingReason = "INITIAL";

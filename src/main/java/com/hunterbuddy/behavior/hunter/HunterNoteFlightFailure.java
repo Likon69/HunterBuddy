@@ -22,6 +22,7 @@ public final class HunterNoteFlightFailure extends Action {
             route.flightFailure = route.failure(ctx);
             var failure = RecordFailure.recorded(ctx, HunterRoute.FAILURE);
             route.flightFailureCode = failure == null ? FailureCode.FAULT : failure.code();
+            if (route.nativeMode() && !route.pilot.endMode()) route.pilot.noteFlightFailure();
             route.noteFailure(ctx, "FLIGHT");
             route.noteInventoryFull();
             return Success.INSTANCE;

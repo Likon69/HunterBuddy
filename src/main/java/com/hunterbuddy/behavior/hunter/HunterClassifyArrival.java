@@ -39,7 +39,7 @@ public final class HunterClassifyArrival extends Action {
                 if (signal.seenAt() >= check.departedAt) check.signals.merge(signal.kind(), signal.count(), Long::sum);
             }
             HunterPortalFrames.rememberOwn(route, check.targetDimension, portal);
-            route.runtime.log("PORTAL_CLASSIFIED check=" + check.id + " result=" + check.result + " flags=" + check.flags + " " + check.detail);
+            route.runtime.log("PORTAL_CLASSIFIED check=" + check.id + " result=" + check.result + " flags=" + check.flags + " " + check.detail + " floating=" + HunterPortalGeometry.floating(route.world, portal));
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }

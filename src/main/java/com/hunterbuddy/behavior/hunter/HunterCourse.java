@@ -5,27 +5,26 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
-import java.util.function.LongPredicate;
 
 final class HunterCourse {
-    static final int NONE = -1;
     private static final int KEPT_BEHIND_CELLS = 32;
     private static final int PROJECTION_WINDOW_CELLS = 4;
     private final List<Long> cells = new ArrayList<>();
     private final Set<Long> members = new HashSet<>();
     private int index;
-    private int farthestGoal;
     private String branch;
     private boolean endOpen;
     private boolean continuing;
 
     boolean empty() { return cells.isEmpty(); }
     boolean belongsTo(String id) { return Objects.equals(branch, id); }
+    String branchId() { return branch; }
     boolean contains(long cell) { return members.contains(cell); }
     long end() { return cells.getLast(); }
-    int size() { return cells.size(); }
     int index() { return index; }
+    List<Long> line() { return List.copyOf(cells); }
     boolean continuing() { return continuing; }
+    boolean endOpen() { return endOpen; }
     List<Long> ahead(int last) { return List.copyOf(cells.subList(index, last + 1)); }
 
     void seed(String id, long cell) {
@@ -36,11 +35,12 @@ final class HunterCourse {
         endOpen = true;
     }
 
+    void rebind(String id) { branch = id; }
+
     void clear() {
         cells.clear();
         members.clear();
         index = 0;
-        farthestGoal = 0;
         continuing = false;
     }
 
@@ -50,12 +50,22 @@ final class HunterCourse {
         endOpen = open;
     }
 
-    void judge() { continuing = cellsAhead() || endOpen; }
-    boolean passed(long playerCell, HunterGroundPoint player) {
-        if (cellsAhead()) return false;
-        if (cells.size() == 1) return playerCell != cells.getFirst();
-        return HunterPolyline.project(cells.subList(cells.size() - 2, cells.size()), player).cursor() >= 1;
+    List<Long> cutBack(int count) {
+        int keep = Math.max(1, cells.size() - count);
+        List<Long> tail = new ArrayList<>(cells.subList(keep, cells.size()));
+        tail.forEach(members::remove);
+        cells.subList(keep, cells.size()).clear();
+        index = Math.min(index, cells.size() - 1);
+        return tail;
     }
+
+    void restore(List<Long> tail, int formerIndex) {
+        cells.addAll(tail);
+        members.addAll(tail);
+        index = formerIndex;
+    }
+
+    void judge() { continuing = cellsAhead() || endOpen; }
 
     private boolean cellsAhead() { return index < cells.size() - 1; }
 
@@ -65,18 +75,14 @@ final class HunterCourse {
         trim();
     }
 
-    int goal(HunterGroundPoint player, double risk, LongPredicate ahead) {
-        int first = Math.max(index + 1, farthestGoal);
-        for (int i = cells.size() - 1; i >= first; i--) {
-            long cell = cells.get(i);
-            if (ahead.test(cell) && HunterPolyline.point(cell).distanceTo(player) > risk) return farthestGoal = i;
+    void advance(HunterGroundPoint player, double halfWidth) {
+        int last = Math.min(cells.size() - 1, index + PROJECTION_WINDOW_CELLS);
+        HunterPolyline.Projection local = HunterPolyline.project(cells.subList(index, last + 1), player);
+        if (local.distance() > halfWidth + 1) {
+            HunterPolyline.Projection joined = HunterPolyline.project(cells.subList(index, cells.size()), player);
+            if (joined.distance() <= halfWidth) index += (int) joined.cursor();
         }
-        return NONE;
-    }
-
-    boolean near(HunterGroundPoint player, double reach) {
-        for (int i = index; i < cells.size(); i++) if (HunterPolyline.point(cells.get(i)).distanceTo(player) <= reach) return true;
-        return false;
+        advance(player);
     }
 
     boolean beside(long cell, double reach) {
@@ -92,6 +98,5 @@ final class HunterCourse {
         dropped.forEach(members::remove);
         dropped.clear();
         index -= drop;
-        farthestGoal = Math.max(0, farthestGoal - drop);
     }
 }

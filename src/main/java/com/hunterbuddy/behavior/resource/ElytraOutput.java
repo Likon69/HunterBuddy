@@ -95,6 +95,12 @@ public final class ElytraOutput {
 
     public boolean owns() { return flight != Flight.NONE && mode != Mode.YIELDING; }
 
+    public boolean completed(BlockPos target) {
+        return target != null && target.equals(launched) && flight == Flight.NONE && !bridge.elytraActive();
+    }
+
+    public boolean launched(BlockPos target) { return target != null && target.equals(launched); }
+
     public void restart(Lease candidate, BlockPos target) {
         if (lease == candidate && mode == Mode.ACTIVE && destination.equals(target)
             && flight == Flight.NONE && !bridge.capture().inControl()) launch(target);
@@ -124,7 +130,6 @@ public final class ElytraOutput {
         if (flight == Flight.NONE && (bridge.capture().inControl() || bridge.capture().pathing() || bridge.capture().calcInProgress())) return false;
         if (mode == Mode.YIELDING) saveSettings();
         bridge.pause(false);
-        if (flight == Flight.NONE) launch(destination);
         mode = Mode.ACTIVE;
         return true;
     }

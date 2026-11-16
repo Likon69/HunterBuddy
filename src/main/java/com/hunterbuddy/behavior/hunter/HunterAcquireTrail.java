@@ -14,6 +14,7 @@ public final class HunterAcquireTrail extends Action {
     private static final int ARRIVAL_VIEW_WAIT_TICKS = 20 * 20;
     private static final double ARRIVAL_VIEW_LOADED_RATIO = 0.9;
     private long arrivalWaitStarted;
+    private boolean arrivalViewLogged;
     private final HunterRoute route;
 
     public HunterAcquireTrail(HunterRoute route) {
@@ -30,6 +31,7 @@ public final class HunterAcquireTrail extends Action {
     protected void onActionStart(TickContext ctx) {
         route.nothingToAcquire = false;
         arrivalWaitStarted = ctx.tick();
+        arrivalViewLogged = false;
     }
 
     @Override
@@ -38,8 +40,14 @@ public final class HunterAcquireTrail extends Action {
         try {
             HunterGrid grid = route.runtime.regions().grid();
             if (grid == null || !route.memoryLoaded()) return waiting(ctx, "waiting for regional memory and perception");
-            if (route.arrival && ctx.tick() - arrivalWaitStarted < ARRIVAL_VIEW_WAIT_TICKS && !arrivalViewReady(grid)) {
+            ArrivalView view = route.arrival && (ctx.tick() - arrivalWaitStarted < ARRIVAL_VIEW_WAIT_TICKS || !arrivalViewLogged) ? arrivalView(grid) : null;
+            if (view != null && ctx.tick() - arrivalWaitStarted < ARRIVAL_VIEW_WAIT_TICKS && !view.ready()) {
                 return waiting(ctx, "waiting for the arrival view to load");
+            }
+            if (view != null && !arrivalViewLogged) {
+                arrivalViewLogged = true;
+                route.runtime.log("ARRIVAL_VIEW seen=" + view.seen() + "/" + view.total() + " oldChunks=" + view.old() + "/" + view.total() + " genArrivals=" + view.generated()
+                    + " waited=" + (ctx.tick() - arrivalWaitStarted) + " ready=" + view.ready());
             }
             double heading = route.acquisitionHeading();
             HunterSegment segment = route.navigation.nearest(grid, route.dimension(), route.x(), route.z(), heading, route.tuning(), ChunkEra.OLD_112, route.arrival);
@@ -106,19 +114,29 @@ public final class HunterAcquireTrail extends Action {
         route.waiting(null, ctx.tick());
     }
 
-    private boolean arrivalViewReady(HunterGrid grid) {
+    private record ArrivalView(int seen, int total, int old, int generated) {
+        boolean ready() { return seen >= total * ARRIVAL_VIEW_LOADED_RATIO; }
+    }
+
+    private ArrivalView arrivalView(HunterGrid grid) {
         int radius = Math.max(0, route.player.viewDistance() - 1);
         int seen = 0;
         int total = 0;
+        int old = 0;
+        int generated = 0;
         for (int dx = -radius; dx <= radius; dx++) for (int dz = -radius; dz <= radius; dz++) {
             if (dx * dx + dz * dz > radius * radius) continue;
             int x = route.x() + dx;
             int z = route.z() + dz;
             total++;
-            var point = new BlockPos(x * 16 + 8, route.world.feet().getY(), z * 16 + 8);
-            if (route.world.loaded(point) && route.navigation.era(grid, route.dimension(), x, z) != ChunkEra.UNSEEN) seen++;
+            ChunkEra era = route.navigation.era(grid, route.dimension(), x, z);
+            if (era == ChunkEra.OLD_112) old++;
+            HunterCell cell = grid.cell(x, z);
+            if (cell != null && cell.arrival() == HunterCell.Arrival.GEN) generated++;
+            var point = new BlockPos(x * 16 + 8, route.player.feet().getY(), z * 16 + 8);
+            if (route.player.loaded(point) && era != ChunkEra.UNSEEN) seen++;
         }
-        return seen >= total * ARRIVAL_VIEW_LOADED_RATIO;
+        return new ArrivalView(seen, total, old, generated);
     }
 
     private void noteTrailAfterCrossing() {

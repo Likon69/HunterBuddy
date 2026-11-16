@@ -70,10 +70,19 @@ public final class HunterMemoryStore {
         return CompletableFuture.runAsync(() -> write(directory(server).resolve("pilot-state.json"), snapshot), WORKER);
     }
 
+    public CompletableFuture<HunterGridBits> loadBits(String server, HunterDimension dimension) {
+        return CompletableFuture.supplyAsync(() -> readBits(bitsPath(server, dimension)), WORKER);
+    }
+
+    public CompletableFuture<Void> saveBits(String server, HunterDimension dimension, HunterGridBits bits) {
+        return CompletableFuture.runAsync(() -> write(bitsPath(server, dimension), bits), WORKER);
+    }
+
     public CompletableFuture<Integer> clearRoutes(String server) {
         return CompletableFuture.supplyAsync(() -> {
             int cleared = 0;
             for (HunterDimension dimension : HunterDimension.values()) {
+                clearFlown(server, dimension);
                 Path directory = directory(server, dimension);
                 if (!Files.isDirectory(directory)) continue;
                 try (var files = Files.list(directory)) {
@@ -112,6 +121,28 @@ public final class HunterMemoryStore {
         if (values == null || values.isEmpty()) return false;
         snapshot.add(name, new JsonArray());
         return true;
+    }
+
+    private void clearFlown(String server, HunterDimension dimension) {
+        Path file = bitsPath(server, dimension);
+        if (Files.exists(file)) write(file, readBits(file).withoutFlown());
+    }
+
+    private HunterGridBits readBits(Path file) {
+        try {
+            if (!Files.exists(file)) return HunterGridBits.EMPTY;
+            try (var reader = Files.newBufferedReader(file)) {
+                HunterGridBits bits = gson.fromJson(reader, HunterGridBits.class);
+                if (bits == null) throw new IOException("Missing hunter grid bits");
+                return bits;
+            }
+        } catch (IOException | RuntimeException ex) {
+            String reason = ex.getMessage();
+            try { quarantine(file, ex); }
+            catch (RuntimeException preserve) { reason += "; " + preserve.getMessage(); }
+            log.accept("HunterBot BITS_UNREADABLE reason=" + reason);
+            return HunterGridBits.EMPTY;
+        }
     }
 
     private HunterPilotState readPilotState(Path file) {
@@ -295,6 +326,8 @@ public final class HunterMemoryStore {
             return path.resolveSibling("hunter-regions").resolve(hash);
         } catch (NoSuchAlgorithmException ex) { throw new IllegalStateException(ex); }
     }
+
+    private Path bitsPath(String server, HunterDimension dimension) { return directory(server).resolve("bits-" + dimension.name() + ".json"); }
 
     Path atlasPath(String server, HunterDimension dimension) { return directory(server).resolve("atlas-" + dimension.name() + ".hatlas"); }
 

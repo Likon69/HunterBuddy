@@ -21,6 +21,8 @@ final class HunterSearchSlots {
 
     boolean active() { return request.present(); }
 
+    boolean dataUnavailable() { return request.present() && request.get().reason() == HunterSearchRequest.Reason.DATA_UNAVAILABLE; }
+
     boolean stale(HunterDimension current) { return request.present() && request.get().dimension() != current; }
 
     boolean targetPresent() { return target.present(); }

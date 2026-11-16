@@ -11,6 +11,9 @@ public interface HunterPlayerView {
     int viewDistance();
     String dimensionKey();
     boolean loadedRadiusOne();
+    boolean underCeiling();
+    HunterGroundBelow.Floor floorBelow(BlockPos feet);
+    boolean loaded(BlockPos point);
     boolean paletteChunksEnabled();
     int obsidian();
     int usableFlintAndSteel();

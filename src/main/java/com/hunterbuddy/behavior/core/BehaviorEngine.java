@@ -6,6 +6,7 @@ import com.hunterbuddy.behavior.bot.BotRegistry;
 import com.hunterbuddy.behavior.bot.BotStats;
 import com.hunterbuddy.behavior.bot.BotStatus;
 import com.hunterbuddy.behavior.bot.LiveWorldBot;
+import com.hunterbuddy.behavior.bot.RestartLimit;
 import com.hunterbuddy.behavior.hooks.Contributor;
 import com.hunterbuddy.behavior.hooks.Hook;
 import com.hunterbuddy.behavior.hooks.HookEntry;
@@ -107,7 +108,8 @@ public final class BehaviorEngine {
         this.stopped = Objects.requireNonNull(stopped);
         this.alerts = Objects.requireNonNull(alerts);
         session = new SessionRoutine();
-        routines = new ArrayList<>(List.of(session, new DeathRoutine(), new IdleRoutine(alerts, restarts)));
+        routines = new ArrayList<>(List.of(session, new DeathRoutine(), new IdleRoutine(alerts, restarts,
+            () -> botContext == null ? RestartLimit.STOP : botContext.config().restartLimit())));
         List<TraceSink> allSinks = new ArrayList<>(List.of(sinks));
         allSinks.add(ring);
         Trace trace = new Trace(allSinks.toArray(TraceSink[]::new));
@@ -129,7 +131,7 @@ public final class BehaviorEngine {
             () -> botContext == null ? DeathPolicy.STOP : botContext.config().deathPolicy());
         for (Routine routine : routines) routine.entries(routineContext).forEach(hooks::insert);
         hooks.applyPendingChanges(ctx, true);
-        recovery = new Recovery(new Fail(FailureCode.NO_OPTION, "no simulated alternative"), new Succeed(), alerts, restarts);
+        recovery = new Recovery(new Fail(FailureCode.NO_OPTION, "no simulated alternative"), new Succeed(), alerts, restarts, () -> RestartLimit.STOP);
         root = new TreeRoot(ctx, hooks, recovery);
     }
 
@@ -184,7 +186,8 @@ public final class BehaviorEngine {
         List<HookEntry> mainEntries = entries.stream().filter(entry -> entry.hook() != Hook.RECOVERY).toList();
         List<ReactiveSelector> groups = new ArrayList<>();
         Recovery nextRecovery = new Recovery(
-            recoveryOptions(2, entries, groups), recoveryOptions(3, entries, groups), alerts, restarts);
+            recoveryOptions(2, entries, groups), recoveryOptions(3, entries, groups), alerts, restarts,
+            () -> botContext == null ? RestartLimit.STOP : botContext.config().restartLimit());
         List<HookEntry> candidate = new ArrayList<>(hooks.entries());
         candidate.addAll(mainEntries);
         TreeValidator.validate(candidate);

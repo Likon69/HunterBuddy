@@ -42,14 +42,20 @@ public final class HunterRegionMemory implements AutoCloseable, HunterRouteRegio
 
     public void finishPrevious(String previousServer, String nextServer) {
         if (memory != null && !previousServer.isEmpty()) {
-            memory.server(previousServer).forEach((dim, grid) -> cache.finish(previousServer, dim, grid));
+            memory.server(previousServer).forEach((dim, grid) -> {
+                cache.finish(previousServer, dim, grid);
+                saveBits(previousServer, dim, grid);
+            });
             if (!previousServer.equals(nextServer)) { cache.retire(previousServer); memory.retire(previousServer); }
         }
     }
 
     public void saveIfDue(long tick) {
         if (memory != null && tick - lastSave >= settings.integer("save-ticks")) {
-            if (!world.server().isEmpty()) memory.server(world.server()).forEach((dim, grid) -> cache.flush(world.server(), dim, grid));
+            if (!world.server().isEmpty()) memory.server(world.server()).forEach((dim, grid) -> {
+                cache.flush(world.server(), dim, grid);
+                saveBits(world.server(), dim, grid);
+            });
             if (saving.isDone()) {
                 try { saving.join(); } catch (RuntimeException ex) { log.accept("HunterBot SUMMARY_SAVE_FAILED " + ex.getMessage()); }
                 saving = store.save(memory.snapshot());
@@ -57,6 +63,17 @@ public final class HunterRegionMemory implements AutoCloseable, HunterRouteRegio
             lastSave = tick;
         }
     }
+
+    private void saveBits(String server, HunterDimension dimension, HunterGrid grid) {
+        if (HunterRouteReset.inProgress(server)) return;
+        grid.bits().ifPresent(bits -> store.saveBits(server, dimension, bits).exceptionally(ex -> {
+            log.accept("HunterBot BITS_SAVE_FAILED reason=" + ex.getMessage());
+            return null;
+        }));
+    }
+
+    @Override
+    public CompletableFuture<HunterGridBits> loadBits(HunterDimension dimension) { return store.loadBits(world.server(), dimension); }
 
     public boolean ready(HunterDimension dimension, HunterGrid grid, int x, int z) { return cache.ready(world.server(), dimension, grid, x, z); }
     public HunterMemory memory() { return memory; }
@@ -95,7 +112,10 @@ public final class HunterRegionMemory implements AutoCloseable, HunterRouteRegio
     @Override
     public void close() {
         if (memory != null) {
-            if (!world.server().isEmpty()) memory.server(world.server()).forEach((dim, grid) -> cache.finish(world.server(), dim, grid));
+            if (!world.server().isEmpty()) memory.server(world.server()).forEach((dim, grid) -> {
+                cache.finish(world.server(), dim, grid);
+                saveBits(world.server(), dim, grid);
+            });
             store.save(memory.snapshot());
         }
     }

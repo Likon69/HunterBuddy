@@ -9,7 +9,7 @@ import net.minecraft.util.math.BlockPos;
 final class HunterAirApproach {
     static final int AIR_DISTANCE = 16;
     private static final int RETARGET_BLOCKS = 8;
-    private static final int RETARGET_HEIGHT = 2;
+    static final int RETARGET_HEIGHT = 2;
     private final HunterRoute route;
     private final Supplier<BlockPos> target;
     private double directionX;
@@ -36,6 +36,12 @@ final class HunterAirApproach {
     BlockPos destination() { return Objects.requireNonNull(destination, "air approach is not aimed"); }
 
     BlockPos point() { return target.get(); }
+
+    BlockPos commanded() { return destination != null ? destination : target.get(); }
+
+    boolean dataSearchOffTrail() {
+        return route.search.dataUnavailable() && !route.dataFlightLineValid(route.player.x(), route.player.z(), commanded());
+    }
 
     double distance(Sensors sensors) { return horizontalDistance(sensors, target.get()); }
 

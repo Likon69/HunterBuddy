@@ -12,11 +12,24 @@ public final class HunterChooseReturn extends Action {
 
     public HunterChooseReturn(HunterRoute route) { super("choose-return-crossing"); this.route = route; }
 
+    private boolean deepNether(HunterCrossing crossing) {
+        HunterCheckPoint point = crossing.from() == route.dimension() ? crossing.source() : crossing.destination();
+        return HunterCrossingZone.mode(route.dimension(), point.block().getX(), point.block().getZ()) == HunterCrossingZone.Mode.DEEP_NETHER;
+    }
+
+    private NodeResult refuse(HunterCrossing crossing) {
+        route.crossingRefused = true;
+        route.crossingRefusal = "deep-nether";
+        route.runtime.log("CROSSING_RETURN_REFUSED crossing=" + crossing.id() + " reason=deep-nether");
+        return Success.INSTANCE;
+    }
+
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             HunterCrossing crossing = route.openCrossing();
             if (crossing == null) return fail(FailureCode.NO_OPTION, "no open crossing arrives in the current dimension");
+            if (deepNether(crossing)) return refuse(crossing);
             String tools = HunterPortalMaterials.toolsRefusal(route);
             String refusal = tools == null ? HunterPortalMaterials.refusal(route) : tools;
             if (refusal != null) {

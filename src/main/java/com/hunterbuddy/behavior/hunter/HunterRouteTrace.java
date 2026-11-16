@@ -47,6 +47,8 @@ final class HunterRouteTrace {
         previous = null;
     }
 
+    double settledHeading() { return history.size() == HEADING_CELLS ? heading() : Double.NaN; }
+
     double heading() {
         if (history.size() < 3) return Double.NaN;
         HunterGroundPoint from = HunterPolyline.point(history.getFirst()), to = HunterPolyline.point(history.getLast());

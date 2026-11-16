@@ -6,6 +6,7 @@ import com.hunterbuddy.behavior.bot.BotConfig;
 import com.hunterbuddy.behavior.bot.BotContext;
 import com.hunterbuddy.behavior.bot.BotStatus;
 import com.hunterbuddy.behavior.bot.CoordinateCensor;
+import com.hunterbuddy.behavior.bot.RestartLimit;
 import com.hunterbuddy.behavior.core.EvidenceKind;
 import com.hunterbuddy.behavior.core.Node;
 import com.hunterbuddy.behavior.core.ProgressPolicy;
@@ -68,7 +69,7 @@ public class HunterBot implements Bot {
     @Override
     public BotConfig config() {
         return new BotConfig(DeathPolicy.STOP, false,
-            new ProgressPolicy(EnumSet.allOf(EvidenceKind.class), Long.MAX_VALUE), 1200);
+            new ProgressPolicy(EnumSet.allOf(EvidenceKind.class), Long.MAX_VALUE), 1200, RestartLimit.WAIT);
     }
 
     @Override

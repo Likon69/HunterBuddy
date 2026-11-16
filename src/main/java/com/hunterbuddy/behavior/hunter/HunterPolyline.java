@@ -5,6 +5,8 @@ import java.util.List;
 
 final class HunterPolyline {
     private static final double SIMPLIFY_CHUNKS = 1;
+    private static final int TANGENT_TAIL_MAX = 16;
+    private static final int TANGENT_TAIL_MIN = 6;
     private HunterPolyline() {}
 
     static double length(List<Long> line) {
@@ -70,7 +72,8 @@ final class HunterPolyline {
         if (line.size() < 2) return Double.NaN;
         List<Long> simple = simplify(line);
         int start = line.lastIndexOf(simple.get(simple.size() - 2));
-        List<Long> tail = line.subList(Math.max(start, line.size() - 16), line.size());
+        int from = Math.min(Math.max(start, line.size() - TANGENT_TAIL_MAX), Math.max(0, line.size() - TANGENT_TAIL_MIN));
+        List<Long> tail = line.subList(from, line.size());
         long a = tail.getFirst();
         long b = tail.getLast();
         boolean vertical = Math.abs(HunterCell.z(b) - HunterCell.z(a)) > Math.abs(HunterCell.x(b) - HunterCell.x(a));

@@ -18,6 +18,7 @@ public final class HunterModernTrail {
     private static final int MAX_UNSEEN_ADVANCE_CHUNKS = 4;
     private static final int BLOCKS_PER_CHUNK = 16;
     private static final int CHUNK_CENTER = BLOCKS_PER_CHUNK / 2;
+    private static final long NOT_OFF_BRANCH = Long.MIN_VALUE;
     private HunterViewEnd unseenEnd;
     private BlockPos unseenTarget;
     private int probeIndex;
@@ -43,6 +44,7 @@ public final class HunterModernTrail {
     private long followTick = -1;
     private int escapes;
     private boolean offBranchLogged;
+    private long offBranchSince = NOT_OFF_BRANCH;
     private long gainTick = -1;
     private long followedGainTick = -1;
     private double gained;
@@ -67,7 +69,7 @@ public final class HunterModernTrail {
         if (view != null && observedCell != null && observedCell == cell && observedPerception == grid.perceptionRevision()
             && ctx.tick() - observedTick < OBSERVATION_TICKS) return false;
         forgetSpentIfFar(ctx, radius);
-        grid.trailMap.logger(route == null ? line -> {} : route.runtime::log);
+        grid.trailMap.logger(route == null ? line -> {} : route.runtime::log, ctx.tick());
         if (route != null && grid.trailMap.engaged() == null) route.retrySeed();
         viewInput = new HunterViewInput(ctx.sensors().x(), ctx.sensors().z(), steadyHeading(), radius);
         view = view(grid, dimension, navigation, viewInput);
@@ -76,6 +78,8 @@ public final class HunterModernTrail {
         if (offBranch && !offBranchLogged && route != null)
             route.runtime.log("OFF_BRANCH branch=" + view.branchId() + " cursor=" + Math.round(view.cursor()));
         offBranchLogged = offBranch;
+        if (offBranch) reengageWhenStuck(ctx, grid, navigation.era(grid, dimension, HunterCell.x(cell), HunterCell.z(cell)).trail());
+        else offBranchSince = NOT_OFF_BRANCH;
         if (Double.isFinite(view.averageHeading())) {
             if (arrival) trailHeading.reset(Math.toDegrees(view.averageHeading()) - 90);
             else setWanted(view.averageHeading());
@@ -86,6 +90,15 @@ public final class HunterModernTrail {
         observedPerception = grid.perceptionRevision();
         if (route != null) route.runtime.prioritizeTrailEnd(view.cap() != null ? view.cap() : cell);
         return true;
+    }
+
+    private void reengageWhenStuck(TickContext ctx, HunterGrid grid, boolean onTrail) {
+        if (offBranchSince == NOT_OFF_BRANCH) offBranchSince = ctx.tick();
+        long off = ctx.tick() - offBranchSince;
+        if (route == null || off < HunterTrailMap.REENGAGE_TICKS || !onTrail) return;
+        if (grid.trailMap.under(new HunterGroundPoint(viewInput.x() / 16, viewInput.z() / 16))) return;
+        route.reengageBranch(off);
+        offBranchSince = ctx.tick();
     }
 
     private HunterMapView view(HunterGrid grid, HunterDimension dimension, HunterNavigation navigation, HunterViewInput input) {

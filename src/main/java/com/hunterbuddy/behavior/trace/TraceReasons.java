@@ -6,6 +6,7 @@ public final class TraceReasons {
     public static final String ENTER = "enter";
     public static final String RECONNECTED = "reconnected";
     public static final String RESTART = "restart";
+    public static final String RESTART_WAIT = "restart-wait";
     public static final String STARTED = "started";
     public static final String SWITCHED = "switched";
     public static final String REFUSED = "refused";

@@ -69,7 +69,7 @@ final class HunterRouteReset {
         return store.loadPilotState(server).thenCompose(state -> store.savePilotState(server,
             new HunterPilotState(1, Map.of(), Map.of(), Map.of(), state.reportedSites(), state.skips().stream()
                 .filter(skip -> skip.status() == HunterNode.Skip.EXPLORED || skip.status() == HunterNode.Skip.FAILED).toList(),
-                List.of(), true, "", Map.of(), state.learning(), HunterSearchState.NONE, state.userPortals())))
+                List.of(), true, "", Map.of(), state.learning(), HunterSearchState.NONE, state.userPortals(), List.of())))
             .thenCompose(done -> store.clearRoutes(server)).thenApply(ignored -> null);
     }
 

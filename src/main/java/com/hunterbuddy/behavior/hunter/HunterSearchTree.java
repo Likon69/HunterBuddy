@@ -48,7 +48,8 @@ public final class HunterSearchTree {
 
     private static Node flyToTarget(HunterRoute route, HunterAirApproach toTarget) {
         Node flight = new Timeout(HunterTreeKit.ticks(route.settings.integer("group-flight-seconds")),
-            new Sequence("aim-then-fly-to-target-carrot-until-reached-guard", new HunterAimAirApproach(toTarget), HunterTravelTree.airborne(route, toTarget)));
+            guard("data-flight-line-on-trail", () -> !toTarget.dataSearchOffTrail(),
+                new Sequence("aim-then-fly-to-target-carrot-until-reached-guard", new HunterAimAirApproach(toTarget), HunterTravelTree.airborne(route, toTarget))));
         return guard("target-chosen", route.search::targetPresent, fallback("TARGET_FLIGHT", flight,
             HunterTrailFlightTree.failureReaction(route, new HunterRejectTarget(route, "FLIGHT_FAILED"))));
     }
@@ -91,7 +92,9 @@ public final class HunterSearchTree {
 
     private static Node planGroups(HunterRoute route) {
         int planTicks = HunterTreeKit.ticks(route.settings.integer("group-plan-seconds"));
-        Node plan = new Selector("groups-else-survey", new Timeout(planTicks, HunterTreeKit.steadyFlight(route, new HunterChooseGroup(route))), new HunterBeginSurvey(route));
+        Node plan = new Selector("groups-else-survey", new Timeout(planTicks, HunterTreeKit.steadyFlight(route, new HunterChooseGroup(route))),
+            guard("survey-allowed", () -> !route.search.dataUnavailable(), new HunterBeginSurvey(route)),
+            guard("data-search-without-group", route.search::dataUnavailable, new HunterEndDataSearch(route)));
         return guard("search-without-target", route.search::unplanned, fallback("PLAN", plan, noteFailure(route, "PLAN")));
     }
 

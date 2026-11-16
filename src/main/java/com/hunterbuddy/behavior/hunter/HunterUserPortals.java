@@ -18,6 +18,9 @@ final class HunterUserPortals {
     private final Start start;
     private final Set<String> marked = new TreeSet<>();
     private boolean startLeft;
+    private long markedEpoch;
+
+    record State(long marked, boolean startLeft, HunterWorldSession.Landing landing, double arrivalRadius, int startRadius) {}
 
     record Start(HunterDimension dimension, double x, double z) {}
 
@@ -32,10 +35,11 @@ final class HunterUserPortals {
         String key = dimension + SEPARATOR + portal.id();
         if (marked.contains(key)) return true;
         BlockPos point = HunterPortalGeometry.portalPoint(portal);
-        if (marked.contains(legacyKey(dimension, point))) { marked.add(key); return true; }
+        if (marked.contains(legacyKey(dimension, point))) { marked.add(key); markedEpoch++; return true; }
         String reason = reasonOf(dimension, portal);
         if (reason == null) return false;
         marked.add(key);
+        markedEpoch++;
         log.accept("PORTAL_USER id=" + portal.id() + " reason=" + reason);
         return true;
     }
@@ -55,11 +59,14 @@ final class HunterUserPortals {
         startLeft = start.dimension() != dimension || Math.hypot(x - start.x(), z - start.z()) > settings.integer("user-portal-start-radius");
     }
 
+    State state() { return new State(markedEpoch, startLeft, landing.get(), settings.decimal("user-portal-arrival-radius"), settings.integer("user-portal-start-radius")); }
+
     List<String> snapshot() { return List.copyOf(marked); }
 
     void restore(List<String> saved) {
         marked.clear();
         marked.addAll(saved);
+        markedEpoch++;
     }
 
     void migrate(HunterDimension dimension, HunterPortalShape shape) {
@@ -68,6 +75,7 @@ final class HunterUserPortals {
         for (int column = -1; column <= shape.width(); column++) {
             if (marked.contains(legacyKey(dimension, shape.base().offset(shape.along(), column)))) {
                 marked.add(key);
+                markedEpoch++;
                 log.accept("PORTAL_USER id=" + HunterPortalGeometry.frameId(shape) + " reason=LEGACY_MARK");
                 return;
             }

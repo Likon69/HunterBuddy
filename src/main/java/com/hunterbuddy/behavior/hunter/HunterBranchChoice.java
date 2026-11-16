@@ -20,6 +20,7 @@ final class HunterBranchChoice {
     private static final long OBSERVATION_HASH_FACTOR = 31;
     private static final int MAX_END_OBSERVATION_REACH = 64;
     private final HunterRoute route;
+    private final HunterFrontierReveal reveal;
     private final Map<String, Integer> attempts = new HashMap<>();
     private final Set<String> unknownFrontiers = new HashSet<>();
     private final Set<String> visitedFrontiers = new HashSet<>();
@@ -31,7 +32,10 @@ final class HunterBranchChoice {
     private boolean resuming;
     private boolean fieldPending;
 
-    HunterBranchChoice(HunterRoute route) { this.route = route; }
+    HunterBranchChoice(HunterRoute route) {
+        this.route = route;
+        reveal = new HunterFrontierReveal(route);
+    }
 
     HunterFrontier next() { return next; }
 
@@ -60,6 +64,7 @@ final class HunterBranchChoice {
     void forgetSavedFrontier() { saved = null; }
 
     void reset() {
+        reveal.reset();
         resuming = false;
         saved = null;
         next = null;
@@ -70,15 +75,42 @@ final class HunterBranchChoice {
         linkUnseenFrontiers();
         HunterFrontier waiting = branchParkedForCrossing();
         if (waiting != null) return waiting;
+        HunterFrontier requested = requestedFrontier();
+        if (requested != null) return requested;
         HunterFrontier found = resuming ? bestResumable() : bestFresh();
         return found != null || fieldPending ? found : lineReachBranch();
+    }
+
+    HunterBranchRequest.Reason requestRefusal(HunterGrid grid, String branchId) {
+        HunterFrontier frontier = frontierOf(grid, branchId);
+        if (frontier == null) return HunterBranchRequest.Reason.NO_FRONTIER;
+        if (requestEnded(frontier, branchId)) return HunterBranchRequest.Reason.ENDED;
+        if (!retryReady(frontier)) return HunterBranchRequest.Reason.RETRY_LATER;
+        if (route.frontierTowardHighway(frontier)) return HunterBranchRequest.Reason.TOWARD_HIGHWAY;
+        return knownFrontierPath(grid, frontier) ? null : HunterBranchRequest.Reason.NO_KNOWN_PATH;
+    }
+
+    private boolean requestEnded(HunterFrontier frontier, String branchId) {
+        return route.ledger.ended(route.dimension(), frontier.id()) || route.ledger.ended(route.dimension(), branchId);
+    }
+
+    private HunterFrontier frontierOf(HunterGrid grid, String branchId) {
+        return grid.frontier.values().stream().filter(frontier -> frontier.segment().equals(branchId)).findFirst().orElse(null);
+    }
+
+    private HunterFrontier requestedFrontier() {
+        HunterBranchRequest.Request request = route.request();
+        HunterGrid grid = route.runtime.regions().grid();
+        if (request == null || request.state() != HunterBranchRequest.State.ENGAGED || grid == null) return null;
+        String branchId = request.intent().branchId();
+        return requestRefusal(grid, branchId) == null ? frontierOf(grid, branchId) : null;
     }
 
     private HunterFrontier branchParkedForCrossing() {
         HunterGrid grid = route.runtime.regions().grid();
         if (grid == null || route.skip != null) return null;
         Set<String> waiting = route.ledger.parkedFor(route.dimension(), HunterBranchLedger.CROSSING_NOW);
-        return grid.frontier.values().stream().filter(branch -> waiting.contains(branch.id()) && !route.ledger.ended(route.dimension(), branch.id()))
+        return followableFrontiers(grid).stream().filter(branch -> waiting.contains(branch.id()) && !route.ledger.ended(route.dimension(), branch.id()))
             .filter(this::retryReady).filter(branch -> knownFrontierPath(grid, branch)).min(Comparator.comparing(HunterFrontier::id)).orElse(null);
     }
 
@@ -155,6 +187,15 @@ final class HunterBranchChoice {
         return !route.ledger.parked(branch.id()) || route.ledger.woken(branch.id(), this::trailCellsNear);
     }
 
+    private List<HunterFrontier> followableFrontiers(HunterGrid grid) {
+        return grid.frontier.values().stream().filter(branch -> followable(grid, branch)).toList();
+    }
+
+    private boolean followable(HunterGrid grid, HunterFrontier branch) {
+        HunterSegment segment = grid.segments.get(branch.segment());
+        return segment == null || !segment.era().trail() || route.navigation.trailChunks().follows(segment.era());
+    }
+
     private boolean retryReady(HunterFrontier branch) {
         if (route.ledger.unseenAlias(branch.id()) || route.ledger.unseenRetryIn(branch.id(), route.clockTick()) > 0) return false;
         return !route.ledger.unseen(branch.id()) || route.ledger.unseenChanged(branch.id(), endObservation(branch));
@@ -168,7 +209,7 @@ final class HunterBranchChoice {
         HunterFrontier found = bestAmong(branch -> deferredCanonical(branch) && retryReady(branch), branch -> attempts.getOrDefault(branch.id(), 0));
         if (found != null || fieldPending) return found;
         HunterGrid grid = route.runtime.regions().grid();
-        return grid == null ? null : grid.frontier.values().stream().filter(this::deferredCanonical)
+        return grid == null ? null : followableFrontiers(grid).stream().filter(this::deferredCanonical)
             .filter(this::retryReady)
             .filter(branch -> !route.ledger.ended(route.dimension(), branch.id()))
             .min(Comparator.comparingInt((HunterFrontier branch) -> attempts.getOrDefault(branch.id(), 0))
@@ -250,15 +291,18 @@ final class HunterBranchChoice {
     private List<RankedBranch> closeBranchesSettledByRule(HunterGrid grid, Predicate<HunterFrontier> eligible) {
         List<RankedBranch> open = new ArrayList<>();
         int rank = 0;
-        for (HunterFrontier branch : grid.frontier.values()) {
+        reveal.retain(grid);
+        for (HunterFrontier branch : followableFrontiers(grid)) {
             int originalRank = rank++;
-            if (!eligible.test(branch) || route.ledger.ended(route.dimension(), branch.id())) continue;
+            if (!eligible.test(branch) || route.ledger.ended(route.dimension(), branch.id()) || !revealing(grid, branch)) continue;
             Settlement rule = settlingRule(grid, branch);
             if (rule == null) open.add(new RankedBranch(branch, originalRank));
             else settle(branch.id(), rule.kind(), rule.reason());
         }
         return open;
     }
+
+    private boolean revealing(HunterGrid grid, HunterFrontier branch) { return route.ledger.unseen(branch.id()) || reveal.candidate(grid, branch); }
 
     private List<FrontierCandidate> candidates(List<RankedBranch> open) {
         int radius = route.paths.radius();
@@ -321,10 +365,16 @@ final class HunterBranchChoice {
 
     boolean unknownPath(HunterFrontier branch) { return unknownFrontiers.contains(branch.id()); }
 
+    boolean inaccessibleBranchRemains() {
+        HunterGrid grid = route.runtime.regions().grid();
+        return grid != null && grid.frontier.values().stream()
+            .anyMatch(branch -> unknownFrontiers.contains(branch.id()) && !route.ledger.ended(route.dimension(), branch.id()));
+    }
+
     private HunterFrontier lineReachBranch() {
         HunterGrid grid = route.runtime.regions().grid();
         if (grid == null || unknownFrontiers.isEmpty()) return null;
-        List<HunterFrontier> unknown = grid.frontier.values().stream()
+        List<HunterFrontier> unknown = followableFrontiers(grid).stream()
             .filter(branch -> unknownFrontiers.contains(branch.id()) && retryReady(branch) && !route.ledger.ended(route.dimension(), branch.id()))
             .sorted(Comparator.comparingDouble((HunterFrontier branch) -> route.distance(branch.target())).thenComparing(HunterFrontier::id)).toList();
         for (HunterFrontier branch : unknown) {
@@ -332,6 +382,7 @@ final class HunterBranchChoice {
                 settleUnreachable(branch);
                 continue;
             }
+            if (!route.navigation.knownLine(grid, route.dimension(), route.player.x() / 16, route.player.z() / 16, branch.target())) continue;
             if (!route.runtime.regions().loadAt(HunterCell.x(branch.target()), HunterCell.z(branch.target()))) {
                 fieldPending = true;
                 return null;

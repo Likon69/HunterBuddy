@@ -2,9 +2,11 @@ package com.hunterbuddy.behavior.hunter;
 
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.world.World;
+import xaeroplus.Globals;
 import xaeroplus.module.ModuleManager;
 import xaeroplus.module.impl.OldChunks;
 import xaeroplus.module.impl.PaletteNewChunks;
+import xaeroplus.util.GuiMapHelper;
 
 public final class HunterXaeroChunkFlags implements HunterChunkFlags {
     @Override
@@ -19,6 +21,16 @@ public final class HunterXaeroChunkFlags implements HunterChunkFlags {
         RegistryKey<World> key = dimension == HunterDimension.NETHER ? World.NETHER : World.OVERWORLD;
         PaletteNewChunks module = ModuleManager.getModule(PaletteNewChunks.class);
         return module != null && module.isNewChunk(x, z, key);
+    }
+
+    @Override
+    public boolean mapOpen() {
+        return GuiMapHelper.getGuiMap().isPresent();
+    }
+
+    @Override
+    public int reliableRegions() {
+        return Math.max(3, Globals.minimapScaleMultiplier);
     }
 
     @Override
