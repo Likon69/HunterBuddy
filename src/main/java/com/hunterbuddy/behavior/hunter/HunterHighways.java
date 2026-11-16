@@ -1,6 +1,11 @@
 package com.hunterbuddy.behavior.hunter;
 
+import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap;
+
 public final class HunterHighways {
+    private static final int DISTANCE_CACHE_ENTRIES = 65_536;
+    private final Long2DoubleOpenHashMap netherDistances = new Long2DoubleOpenHashMap();
+    private final Long2DoubleOpenHashMap otherDistances = new Long2DoubleOpenHashMap();
     private static final int[] RINGS = {200, 500, 750, 1000, 1500, 2000, 2500, 3131, 3500, 5000, 6250,
         7500, 10000, 12500, 15000, 20000, 25000, 50000, 55000, 62500, 75000, 100000, 125000, 250000,
         500000, 750000, 1000000, 1250000, 1568852, 1875000, 2500000, 3750000, 30000000};
@@ -98,6 +103,11 @@ public final class HunterHighways {
     }
 
     public double distance(HunterDimension dimension, long cell) {
-        return distance(dimension, HunterCell.x(cell) * 16.0 + 8, HunterCell.z(cell) * 16.0 + 8);
+        Long2DoubleOpenHashMap distances = dimension == HunterDimension.NETHER ? netherDistances : otherDistances;
+        if (distances.containsKey(cell)) return distances.get(cell);
+        double distance = distance(dimension, HunterCell.x(cell) * 16.0 + 8, HunterCell.z(cell) * 16.0 + 8);
+        if (distances.size() >= DISTANCE_CACHE_ENTRIES) distances.clear();
+        distances.put(cell, distance);
+        return distance;
     }
 }
