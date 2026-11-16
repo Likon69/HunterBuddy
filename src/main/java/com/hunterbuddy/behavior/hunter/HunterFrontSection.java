@@ -23,7 +23,7 @@ final class HunterFrontSection {
     private final Map<Long, Cut> cuts = new HashMap<>();
     private final Map<Long, Target> targets = new HashMap<>();
 
-    private record Cut(Set<Long> cells, int depth, int originX, int originZ, double meanX, double meanZ) {}
+    private record Cut(Set<Long> cells, int originX, int originZ, double meanX, double meanZ) {}
 
     HunterFrontSection(HunterFrontPath.Terrain terrain, long player, Map<Long, Long> parents, Map<Long, Integer> depths, Double heading) {
         this.terrain = terrain;
@@ -35,13 +35,13 @@ final class HunterFrontSection {
 
     Integer depth(long cell) { return depths.get(cell); }
 
-    Target center(long selected, long layerCell, LongPredicate usable, Long previous, Integer previousDepth) {
+    Target center(long selected, long layerCell, LongPredicate usable, Long previous) {
         Integer depth = depths.get(layerCell);
         if (depth == null || !depth.equals(depths.get(selected)) || !terrain.trail(selected) || !ahead(selected)) return null;
         Cut cut = cuts.get(selected);
         if (cut == null) cut = cut(selected, depth);
         Long target;
-        if (previous != null && previousDepth != null && cut.depth() == previousDepth && cut.cells().contains(previous) && usable.test(previous)) target = previous;
+        if (previous != null && cut.cells().contains(previous) && usable.test(previous)) target = previous;
         else {
             Cut section = cut;
             target = section.cells().stream().filter(usable::test).min(Comparator
@@ -77,7 +77,7 @@ final class HunterFrontSection {
         int originZ = HunterCell.z(selected);
         double meanX = section.stream().mapToDouble(cell -> (double) HunterCell.x(cell) - originX).average().orElseThrow();
         double meanZ = section.stream().mapToDouble(cell -> (double) HunterCell.z(cell) - originZ).average().orElseThrow();
-        Cut cut = new Cut(section, depth, originX, originZ, meanX, meanZ);
+        Cut cut = new Cut(section, originX, originZ, meanX, meanZ);
         for (long cell : section) cuts.put(cell, cut);
         return cut;
     }

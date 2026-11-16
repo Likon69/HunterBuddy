@@ -15,9 +15,8 @@ final class HunterFrontGoal {
     }
 
     private Long previousCenter;
-    private Integer previousDepth;
 
-    void reset() { previousCenter = null; previousDepth = null; }
+    void reset() { previousCenter = null; }
 
     static final String FRONT = "front";
     static final String DEAD_END = "dead-end";
@@ -36,10 +35,9 @@ final class HunterFrontGoal {
         Goal selected = selected(found, aim, unavailable);
         if (selected == null || found.sections() == null) { reset(); return selected; }
         HunterFrontSection.Target centered = found.sections().center(selected.cell(), found.path().get(selected.index()),
-            cell -> usable(cell, aim, unavailable), previousCenter, previousDepth);
+            cell -> usable(cell, aim, unavailable), previousCenter);
         if (centered == null) { reset(); return selected; }
         previousCenter = centered.cell();
-        previousDepth = found.sections().depth(centered.cell());
         return new Goal(selected.cell(), selected.index(), selected.reason(), centered);
     }
 
