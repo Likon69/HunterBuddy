@@ -9,6 +9,8 @@ import com.hunterbuddy.behavior.mc.InventoryTransaction;
 import com.hunterbuddy.behavior.mc.TemporaryEquipment;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -20,6 +22,7 @@ import net.minecraft.util.math.BlockPos;
 
 public final class HunterRegear {
     static final int PLATFORM_ATTEMPTS = 2;
+    static final int STEP_ATTEMPTS = 3;
     static final int MAX_FORGOTTEN_BOXES = 3;
     static final int MAX_SHULKER_RETURNS = 3;
     private static final int BOX_MISSED_TICKS = 100;
@@ -54,6 +57,9 @@ public final class HunterRegear {
     boolean roundsDone;
     final Set<BlockPos> rejectedBoxes = new HashSet<>();
     private int offFloorTicks;
+    private final Map<String, Integer> stepFailures = new HashMap<>();
+    private final Map<String, Integer> placementFailures = new HashMap<>();
+    private boolean spareConversionClosed;
     boolean started;
     boolean done;
     boolean suppliesTaken;
@@ -79,7 +85,7 @@ public final class HunterRegear {
     boolean wanted() { return route.regearRequested || needs.triggered() || route.flightReserveReached(); }
     boolean needed() { return box.known() || (paused() ? standing() : wanted() || cleanupNeeded()); }
     boolean paused() { return now < retryAt; }
-    boolean standing() { return started && !done && (service.placed || spare.placed) || shulkerStanding(); }
+    boolean standing() { return started && !done && (service.placed || spare.placed) || spareConversionClosed && spare.placed || shulkerStanding(); }
     boolean finished() { return (done || failure != null) && !box.known(); }
     boolean exitDue() { return (done || failure != null) && box.known() && !standing(); }
     boolean recoverDue() { return (done || failure != null) && box.known() && standing(); }
@@ -129,8 +135,24 @@ public final class HunterRegear {
 
     boolean breakPickaxeAvailable() { return route.world.countMatching(HunterRegear::breakPickaxe) > 0; }
 
+    private boolean lowBoxCase() {
+        if (needs.enderChests() <= needs.enderChestFloor() + 1 || !breakPickaxeAvailable()) return false;
+        List<HunterSupplyNeed> triggers = needs.triggers();
+        return boxShort() || !route.flightReserveReached() && triggers.size() == 1 && triggers.getFirst().kind() == HunterSupplyKind.OBSIDIAN;
+    }
+
+    private void chooseBoxShape() {
+        if (box.known() && !box.low && !box.built && !box.wallsStarted() && lowBoxCase()) box.low = true;
+    }
+
+    boolean lowBoxConversionDue() {
+        return boxBuilt() && box.low && !spareConversionClosed && !hasShortage() && (spare.running
+            || route.world.count(Items.OBSIDIAN) < needs.obsidianTarget()
+                && needs.enderChests() > needs.enderChestFloor() + 1 && breakPickaxeAvailable());
+    }
+
     boolean spareConversionDue() {
-        return !hasShortage() && (spare.running || (service.confirmed && route.settings.autopilot()
+        return !spareConversionClosed && !hasShortage() && (spare.running || (service.confirmed && route.settings.autopilot()
             && route.world.count(Items.OBSIDIAN) < needs.obsidianTarget()
             && needs.enderChests() > needs.enderChestFloor() + 1 && breakPickaxeAvailable()));
     }
@@ -138,11 +160,15 @@ public final class HunterRegear {
     String impossibleReason() {
         if (impossible != null) return impossible;
         if (boxShort()) return BOX_SHORTAGE;
+        if (boxBuilt() && box.low) return null;
         if (service.placed || service.present(route.world)) return null;
         if (!spareChestAvailable()) return "no spare ender chest";
         if (!breakPickaxeAvailable()) return "no pickaxe without silk touch";
         if (route.world.client().player.isGliding() && route.noChestplate()) return "no chestplate";
-        if (needs.freeSlots() < HunterRegearNeeds.reservedSlots(route.world.count(Items.OBSIDIAN))) return "no free inventory slot";
+        int free = needs.freeSlots();
+        int obsidian = route.world.count(Items.OBSIDIAN);
+        int needed = HunterRegearNeeds.reservedSlots(obsidian) + (box.known() ? 0 : 1);
+        if (free < needed) return HunterRegearNeeds.inventoryFull(free, obsidian);
         return null;
     }
 
@@ -152,7 +178,8 @@ public final class HunterRegear {
         if (done) return "done";
         if (awayFromSite()) return "RETURN_SITE";
         if (impossible()) return "EXHAUSTED: " + impossibleReason();
-        if (spareConversionDue()) return "SPARE";
+        if (lowBoxConversionDue() || spareConversionDue()) return "SPARE";
+        if (boxBuilt() && box.low) return "DONE";
         if (serviceChestBroken()) return "COLLECT";
         if (nextRoundDue()) return "NEXT_ROUND";
         if (shulkerStored()) return "BREAK";
@@ -171,6 +198,9 @@ public final class HunterRegear {
     void begin() {
         if (done && box.known()) return;
         if (done) clearProgress();
+        stepFailures.clear();
+        placementFailures.clear();
+        spareConversionClosed = false;
         dimension = route.world.identity().dimensionKey();
         done = false;
         failure = null;
@@ -189,6 +219,7 @@ public final class HunterRegear {
 
     void tick(long tick, Sensors sensors) {
         now = tick;
+        chooseBoxShape();
         offFloorTicks = box.known() && !box.built && !box.onFloor(sensors) ? offFloorTicks + 1 : 0;
     }
 
@@ -222,6 +253,24 @@ public final class HunterRegear {
         route.runtime.log("REGEAR_DONE obsidian=" + route.world.count(Items.OBSIDIAN) + " enderChests=" + needs.enderChests());
         save(ctx, "done");
     }
+
+    void stepFailed(TickContext ctx, String label) {
+        String reason = route.failure(ctx);
+        int attempt = stepFailures.merge(label, 1, Integer::sum);
+        if (boxBuilt() && attempt < STEP_ATTEMPTS) {
+            route.runtime.log("REGEAR_STEP_RETRY step=" + label + " attempt=" + attempt + "/" + STEP_ATTEMPTS + " reason=" + reason);
+            return;
+        }
+        route.noteFailure(ctx, "REGEAR_STEP");
+        if (boxBuilt() && label.equals("SPARE")) {
+            spareConversionClosed = true;
+            spare.running = false;
+            return;
+        }
+        fail(ctx, reason);
+    }
+
+    int placementFailed(String item) { return placementFailures.merge(item, 1, Integer::sum); }
 
     void fail(TickContext ctx, String reason) {
         releaseTool();
@@ -389,6 +438,9 @@ public final class HunterRegear {
     }
 
     private void clearProgress() {
+        stepFailures.clear();
+        placementFailures.clear();
+        spareConversionClosed = false;
         dimension = null;
         service.clear();
         spare.clear();

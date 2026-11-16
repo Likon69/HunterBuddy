@@ -119,7 +119,7 @@ public final class HunterBoxTree {
             if (!box.known()) return new Timeout(ticks, new HunterEndBox(route));
             Key<BlockPos> key = new Key<>("hunter-box-break", BlockPos.class, Scope.OWNER, false);
             List<Node> breaks = new ArrayList<>();
-            breaks.add(EquipmentTree.prepareHeld(new InventoryLayout(route.world), HunterRegear::obsidianPickaxe, PICKAXE_SLOT, route.outputs, route.journal));
+            breaks.add(EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(route.world), HunterRegear::obsidianPickaxe, PICKAXE_SLOT, route.outputs, route.journal));
             for (BlockPos pos : box.exitOrder()) breaks.add(breakCell(route, pos, key));
             return new Timeout(ticks, new Sequence("exit-box",
                 bestEffort("break-above-floor", new While(new Condition("on-box-floor", box::onFloor),
@@ -141,7 +141,7 @@ public final class HunterBoxTree {
             List<Node> cleanup = new ArrayList<>();
             cleanup.add(bestEffort("close-before-box-cleanup", ContainerTree.close(route.outputs)));
             if (box.placed.stream().anyMatch(pos -> !HunterMiningRule.supportsPlayer(route.world, pos))) {
-                cleanup.add(bestEffort("prepare-box-cleanup-pickaxe", EquipmentTree.prepareHeld(new InventoryLayout(route.world),
+                cleanup.add(bestEffort("prepare-box-cleanup-pickaxe", EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(route.world),
                     HunterRegear::obsidianPickaxe, PICKAXE_SLOT, route.outputs, route.journal)));
             }
             for (BlockPos pos : List.copyOf(box.placed)) cleanup.add(breakPlacedCell(route, pos, key));
@@ -247,7 +247,7 @@ public final class HunterBoxTree {
 
     static Node obsidianReady(HunterRoute route) {
         return new Selector("obsidian-in-hotbar", new Condition("obsidian-held", sensors -> route.world.findSlot(stack -> stack.isOf(Items.OBSIDIAN)) >= 0),
-            EquipmentTree.prepareHeld(new InventoryLayout(route.world), stack -> stack.isOf(Items.OBSIDIAN), OBSIDIAN_SLOT, route.outputs, route.journal))
+            EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(route.world), stack -> stack.isOf(Items.OBSIDIAN), OBSIDIAN_SLOT, route.outputs, route.journal))
             .propagateFailures();
     }
 

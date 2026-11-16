@@ -18,7 +18,7 @@ public final class HunterFailShulkerPlacement extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            route.regear.fail(ctx, "supply shulker could not be placed after " + HunterRegearTree.SHULKER_ATTEMPTS + " attempts");
+            route.regear.stepFailed(ctx, "PLACE_SHULKER");
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }

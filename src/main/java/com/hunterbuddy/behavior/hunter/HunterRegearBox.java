@@ -25,6 +25,7 @@ public final class HunterRegearBox {
     final Set<BlockPos> placed = new LinkedHashSet<>();
     BlockPos center;
     boolean built;
+    boolean low;
     boolean centered;
     int baseline;
     int lastMissing = Integer.MAX_VALUE;
@@ -48,12 +49,12 @@ public final class HunterRegearBox {
     }
 
     List<BlockPos> roof() {
-        return known() ? List.of(center.add(0, 3, 0), center.add(1, 3, 0), center.add(0, 3, 1), center.add(1, 3, 1)) : List.of();
+        return known() && !low ? List.of(center.add(0, 3, 0), center.add(1, 3, 0), center.add(0, 3, 1), center.add(1, 3, 1)) : List.of();
     }
 
     List<BlockPos> walls() {
         List<BlockPos> cells = ring(1);
-        cells.addAll(ring(2));
+        if (!low) cells.addAll(ring(2));
         return cells;
     }
 
@@ -65,6 +66,7 @@ public final class HunterRegearBox {
     }
 
     List<BlockPos> exitOrder() {
+        if (low) return ring(1).stream().filter(placed::contains).toList();
         List<BlockPos> cells = new ArrayList<>(roof());
         cells.addAll(ring(2));
         cells.addAll(ring(1));
@@ -145,6 +147,7 @@ public final class HunterRegearBox {
     void clear() {
         center = null;
         built = false;
+        low = false;
         centered = false;
         baseline = 0;
         lastMissing = Integer.MAX_VALUE;
@@ -157,6 +160,7 @@ public final class HunterRegearBox {
         JsonObject state = new JsonObject();
         if (known()) state.add("center", HunterRegearChest.position(center));
         state.addProperty("built", built);
+        state.addProperty("low", low);
         JsonArray positions = new JsonArray();
         placed.forEach(pos -> positions.add(HunterRegearChest.position(pos)));
         state.add("placed", positions);
@@ -168,6 +172,7 @@ public final class HunterRegearBox {
         if (state == null) return;
         center = state.has("center") ? HunterRegearChest.position(state.getAsJsonObject("center")) : null;
         built = state.get("built").getAsBoolean();
+        low = state.has("low") && state.get("low").getAsBoolean();
         state.getAsJsonArray("placed").forEach(entry -> placed.add(HunterRegearChest.position(entry.getAsJsonObject())));
     }
 

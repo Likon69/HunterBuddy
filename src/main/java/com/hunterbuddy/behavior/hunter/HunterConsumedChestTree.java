@@ -26,19 +26,21 @@ public final class HunterConsumedChestTree {
 
     static Node place(HunterRoute route, HunterRegearChest chest) {
         Key<BlockPos> key = new Key<>("hunter-regear-" + chest.name + "-chest", BlockPos.class, Scope.OWNER, false);
+        Node placement = new Timeout(100, new WithLease(Set.of(Resource.SLOT, Resource.LOOK, Resource.INTERACT), LeasePolicy.WAIT,
+            new PlaceBlock(key, stack -> stack.isOf(Items.ENDER_CHEST), true, route.world, route.outputs)));
+        if (chest == route.regear.spare) placement = HunterRegearTree.placementAttempt(route, "spare-chest", placement);
         return new Sequence("place-" + chest.name + "-chest",
             new SetValue<>(key, ctx -> chest.pos),
-            EquipmentTree.prepareHeld(new InventoryLayout(route.world), stack -> stack.isOf(Items.ENDER_CHEST), 4, route.outputs, route.journal),
+            EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(route.world), stack -> stack.isOf(Items.ENDER_CHEST), 4, route.outputs, route.journal),
             new HunterRequireSpareChest(route, chest),
-            new Timeout(100, new WithLease(Set.of(Resource.SLOT, Resource.LOOK, Resource.INTERACT), LeasePolicy.WAIT,
-                new PlaceBlock(key, stack -> stack.isOf(Items.ENDER_CHEST), true, route.world, route.outputs))),
+            placement,
             new HunterNoteChestPlaced(route, chest));
     }
 
     static Node breakChest(HunterRoute route, HunterRegearChest chest) {
         Key<BlockPos> key = new Key<>("hunter-regear-" + chest.name + "-chest-break", BlockPos.class, Scope.OWNER, false);
         return new Sequence("break-" + chest.name + "-chest",
-            EquipmentTree.prepareHeld(new InventoryLayout(route.world), HunterRegear::breakPickaxe, 5, route.outputs, route.journal),
+            EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(route.world), HunterRegear::breakPickaxe, 5, route.outputs, route.journal),
             new SetValue<>(key, ctx -> chest.pos),
             new Timeout(300, new WithLease(Set.of(Resource.MINING, Resource.SLOT, Resource.LOOK), LeasePolicy.WAIT,
                 new Sequence("mine-" + chest.name + "-chest", new HunterHoldBreakTool(route, chest),

@@ -2,12 +2,14 @@ package com.hunterbuddy.behavior.hunter;
 
 import static com.hunterbuddy.behavior.hunter.HunterTreeKit.guard;
 import com.hunterbuddy.behavior.core.Node;
+import com.hunterbuddy.behavior.core.FailureCode;
 import com.hunterbuddy.behavior.core.Sensors;
 import com.hunterbuddy.behavior.mc.InventoryLayout;
 import com.hunterbuddy.behavior.nodes.Condition;
 import com.hunterbuddy.behavior.nodes.Deferred;
 import com.hunterbuddy.behavior.nodes.Delay;
 import com.hunterbuddy.behavior.nodes.Guard;
+import com.hunterbuddy.behavior.nodes.Fail;
 import com.hunterbuddy.behavior.nodes.ReactiveSelector;
 import com.hunterbuddy.behavior.nodes.RepeatUntil;
 import com.hunterbuddy.behavior.nodes.Retry;
@@ -42,6 +44,10 @@ public final class HunterRegearTree {
             guard("recover-before-exit", regear::recoverDue, step(route, "RECOVER_ITEMS", new Deferred("recover-items", () -> HunterRecoverItemsTree.build(route)))),
             guard("exit-due", regear::exitDue, step(route, "EXIT", HunterBoxTree.exit(route))),
             guard("regear-impossible", regear::impossible, step(route, "EXHAUSTED", new HunterMarkResourcesExhausted(route, regear::impossibleReason))),
+            guard("low-box-conversion-due", regear::lowBoxConversionDue, step(route, "SPARE",
+                new Deferred("convert-spare-in-low-box", () -> new Timeout(HunterTreeKit.regearTicks(route),
+                    new Sequence("clear-and-convert-spare-in-low-box", HunterBoxTree.clearInterior(route), convertOneSpareChest(route)))))),
+            guard("low-box-conversion-finished", () -> regear.boxBuilt() && regear.box.low, new HunterMarkRegearDone(route)),
             guard("spare-conversion-due", regear::spareConversionDue, step(route, "SPARE", convertOneSpareChest(route))),
             guard("service-chest-broken", regear::serviceChestBroken, step(route, "COLLECT", new Sequence("collect-service-obsidian",
                 collectObsidian(route, regear.service), finishUnlessConversionDue(route)))),
@@ -76,12 +82,12 @@ public final class HunterRegearTree {
 
     static Node placeShulker(HunterRoute route) {
         return new Timeout(SHULKER_UNIT_TICKS, new Sequence("place-supply-shulker",
-            EquipmentTree.prepareHeld(new InventoryLayout(route.world), stack -> route.regear.shulker.signature().matches(stack), 8, route.outputs, route.journal),
+            EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(route.world), stack -> route.regear.shulker.signature().matches(stack), 8, route.outputs, route.journal),
             HunterBoxTree.recenter(route, HunterCenterOnBox.DONE_DISTANCE),
             new Selector("place-or-skip-supply-shulker",
                 new Retry(SHULKER_ATTEMPTS, 0, new Sequence("delay-and-place-shulker", placeDelay(route),
-                    new Deferred("place-shulker-once", () -> new Timeout(SHULKER_ATTEMPT_TICKS,
-                        EquipmentTree.place(route.regear.shulker, route.world, route.outputs))))),
+                    new Deferred("place-shulker-once", () -> placementAttempt(route, "shulker", new Timeout(SHULKER_ATTEMPT_TICKS,
+                        EquipmentTree.place(route.regear.shulker, route.world, route.outputs)))))),
                 new HunterFailShulkerPlacement(route))));
     }
 
@@ -132,7 +138,9 @@ public final class HunterRegearTree {
     private static Node convertOneSpareChest(HunterRoute route) {
         HunterRegearChest spare = route.regear.spare;
         return new Sequence("convert-one-spare-chest", new HunterBeginSpareConversion(route),
-            new Selector("reuse-spare-chest", new Condition("spare-already-placed", sensors -> spare.placed), HunterConsumedChestTree.place(route, spare)).propagateFailures(),
+            new Selector("reuse-spare-chest", new Condition("spare-already-placed", sensors -> spare.placed),
+                new Sequence("recenter-and-place-spare-chest", HunterBoxTree.recenter(route, HunterBoxTree.RECENTER_WITHIN),
+                    HunterConsumedChestTree.place(route, spare))).propagateFailures(),
             HunterConsumedChestTree.breakChest(route, spare), collectObsidian(route, spare), new HunterEndSpareConversion(route));
     }
 
@@ -161,13 +169,20 @@ public final class HunterRegearTree {
             step(route, "RETURN_SITE", HunterRegearReturnTree.build(route))).stayWhile(new Condition("until-regear-site-reached", sensors -> true));
     }
 
-    private static Node step(HunterRoute route, String label, Node branch) {
-        return HunterTreeKit.fallback("REGEAR_" + label, branch, new Selector("hand-over-in-lava-or-note-step-failure",
-            new Condition("in-lava-hands-over", Sensors::inLava), noteStepFailure(route)));
+    static Node placementAttempt(HunterRoute route, String item, Node placement) {
+        return HunterTreeKit.fallback("REGEAR_PLACE_" + item, placement,
+            new Sequence("note-failed-" + item + "-placement",
+                new Timeout(HunterTreeKit.regearTicks(route), new HunterNoteRegearPlacementFailure(route, item)),
+                new Fail(FailureCode.REFUSED, item + " placement attempt failed")));
     }
 
-    private static Node noteStepFailure(HunterRoute route) {
+    private static Node step(HunterRoute route, String label, Node branch) {
+        return HunterTreeKit.fallback("REGEAR_" + label, branch, new Selector("hand-over-in-lava-or-note-step-failure",
+            new Condition("in-lava-hands-over", Sensors::inLava), noteStepFailure(route, label)));
+    }
+
+    private static Node noteStepFailure(HunterRoute route, String label) {
         return new Sequence("recover-before-regear-step-failure", HunterRegearAirTree.recoverDrop(route),
-            new HunterNoteRegearFailure(route, "note-regear-step-failure", "REGEAR_STEP"));
+            new HunterNoteRegearStepFailure(route, label));
     }
 }

@@ -21,7 +21,9 @@ public final class HunterHoldBoxTool extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            route.regear.holdTool(pos, HunterBoxTree.PICKAXE_SLOT);
+            int slot = route.world.findSlot(HunterRegear::obsidianPickaxe);
+            if (slot < 0) return fail(FailureCode.MISSING_ITEM, "no obsidian pickaxe in the hotbar");
+            route.regear.holdTool(pos, slot);
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
