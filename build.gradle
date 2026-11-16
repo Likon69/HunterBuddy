@@ -86,4 +86,5 @@ dependencies {
 
 test {
     useJUnitPlatform()
+    classpath += sourceSets.main.compileClasspath
 }
