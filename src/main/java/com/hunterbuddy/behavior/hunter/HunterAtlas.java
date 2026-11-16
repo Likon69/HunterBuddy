@@ -18,7 +18,7 @@ final class HunterAtlas {
     static final String END_PREFIX = "end:";
     private final HunterAtlasFile file;
     private final HunterAtlasTerrain terrain;
-    private final HunterAtlasScene scenes = new HunterAtlasScene();
+    private HunterAtlasScene scenes = new HunterAtlasScene();
     private final Map<String, Double> branchWidths = new HashMap<>();
     private final List<HunterAtlasData.Bounds> watched = new ArrayList<>();
     private int fileKeysKnown = -1;
@@ -39,6 +39,7 @@ final class HunterAtlas {
     private final List<Save> saving = new ArrayList<>();
     private long savedAt;
     private Throwable failure;
+    private CompletableFuture<Void> resetting = CompletableFuture.completedFuture(null);
     private String followed;
     private HunterAtlasData.Mark publishedEnd;
     private volatile HunterAtlasData.Activity activity = HunterAtlasData.Activity.IDLE;
@@ -60,6 +61,7 @@ final class HunterAtlas {
     }
 
     void update() {
+        if (!resetting.isDone()) return;
         terrain.pump();
         poll();
         List<HunterAtlasData.Bounds> interests = scenes.interests();
@@ -87,6 +89,7 @@ final class HunterAtlas {
     void returnPath(List<Long> next) { if (!returnPath.equals(next)) sceneRevision++; returnPath = List.copyOf(next); }
 
     void observe(HunterGrid grid) {
+        if (!resetting.isDone()) return;
         if (observedGrid.get() != grid) {
             flownLines.clear();
             observedGrid = new WeakReference<>(grid);
@@ -176,6 +179,7 @@ final class HunterAtlas {
     void saveIfDue(long tick) { if (tick - savedAt >= SAVE_TICKS) { savedAt = tick; flush(); } }
 
     void flush() {
+        if (!resetting.isDone()) return;
         poll();
         Map<Long, HunterAtlasData.Tile> batch = new HashMap<>(dirty);
         Map<Long, Set<String>> gone = new HashMap<>();
@@ -202,14 +206,26 @@ final class HunterAtlas {
         saving.add(new Save(file.save(batch, Map.copyOf(removed)), batch, Map.copyOf(removed)));
     }
 
-    void reset() {
+    CompletableFuture<Void> reset() {
         tiles.clear(); loading.clear(); dirty.clear(); queuedLines.clear(); queuedMarks.clear(); recorded.clear(); saving.clear(); sceneRevision++;
         queuedRemovals.clear(); removals.clear(); flownLines.clear();
         observedGrid = new WeakReference<>(null);
         failure = null;
         followed = null;
         publishedEnd = null;
-        saving.add(new Save(file.clear(), Map.of(), Map.of()));
+        branchWidths.clear();
+        watched.clear();
+        fileKeysKnown = -1;
+        activity = HunterAtlasData.Activity.IDLE;
+        fates = HunterAtlasData.Fates.NONE;
+        returnPath = List.of();
+        scenes = new HunterAtlasScene();
+        sceneSource = null;
+        publishedRevision = -1;
+        terrainRevision = -1;
+        resetting = CompletableFuture.allOf(file.clear(), terrain.reset());
+        saving.add(new Save(resetting, Map.of(), Map.of()));
+        return resetting;
     }
 
     private Set<Long> keys() {

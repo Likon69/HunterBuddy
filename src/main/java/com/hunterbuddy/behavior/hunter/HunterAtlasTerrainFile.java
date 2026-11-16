@@ -15,10 +15,12 @@ final class HunterAtlasTerrainFile {
     private static final int MAGIC = 0x48435431;
     private static final int VERSION = 1;
     private final Path path;
+    private final Path resetMarker;
     private boolean writable;
 
     HunterAtlasTerrainFile(Path atlas) {
         path = atlas.resolveSibling(atlas.getFileName() + ".cells-v1");
+        resetMarker = path.resolveSibling(path.getFileName() + ".reset");
     }
 
     Map<Long, byte[]> load() throws IOException {
@@ -40,6 +42,20 @@ final class HunterAtlasTerrainFile {
         }
         writable = true;
         return tiles;
+    }
+
+    boolean importsAllowed() { return !Files.exists(resetMarker); }
+
+    void clear() throws IOException {
+        writable = false;
+        Files.createDirectories(path.getParent());
+        try (DataOutputStream output = new DataOutputStream(Files.newOutputStream(path,
+            StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE))) {
+            output.writeInt(MAGIC);
+            output.writeInt(VERSION);
+        }
+        Files.write(resetMarker, new byte[0], StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE);
+        writable = true;
     }
 
     void save(long key, byte[] cells) throws IOException {

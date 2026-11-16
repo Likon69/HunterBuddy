@@ -17,6 +17,8 @@ import java.util.Comparator;
 import java.util.Set;
 import java.util.HashSet;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -46,6 +48,7 @@ final class HunterAtlasTerrain {
     private final Map<Long, HunterGridBits.Entry> bits = new HashMap<>();
     private final AtomicBoolean busy = new AtomicBoolean();
     private volatile boolean ready;
+    private volatile boolean resetting;
     private volatile boolean failed;
     private volatile long revision;
     private boolean changed;
@@ -70,7 +73,7 @@ final class HunterAtlasTerrain {
     boolean loading() { return !ready || revision == 0 && busy.get(); }
 
     void observe(HunterGrid grid, HunterRoute route, int x, int z, int radius, long tick) {
-        if (grid == null) return;
+        if (resetting || grid == null) return;
         if (observed != grid) { captured.clear(); captureQueue.clear(); queued.clear(); loadedOnly.clear(); observed = grid; }
         if (tick % HunterAtlasMaps.OBSERVE_TICKS == 0) {
             int minX = Math.floorDiv(x - radius, 32), maxX = Math.floorDiv(x + radius, 32);
@@ -130,7 +133,7 @@ final class HunterAtlasTerrain {
     }
 
     void pump() {
-        if (!ready || !busy.compareAndSet(false, true)) return;
+        if (resetting || !ready || !busy.compareAndSet(false, true)) return;
         WORKER.execute(() -> {
             try {
                 for (Map.Entry<Long, byte[]> entry : List.copyOf(pending.entrySet())) {
@@ -146,9 +149,43 @@ final class HunterAtlasTerrain {
         });
     }
 
+    CompletableFuture<Void> reset() {
+        resetting = true;
+        ready = false;
+        pending.clear();
+        captured.clear();
+        captureQueue.clear();
+        queued.clear();
+        live.clear();
+        loadedOnly.clear();
+        observed = null;
+        published = Map.of();
+        revision++;
+        return CompletableFuture.runAsync(() -> {
+            try {
+                imports.clear();
+                bits.clear();
+                tiles.clear();
+                bounds = null;
+                changed = true;
+                failed = false;
+                saveFailed = false;
+                file.clear();
+            } catch (IOException ex) {
+                failed = true;
+                throw new CompletionException(ex);
+            } finally {
+                publishSnapshot();
+                ready = true;
+                resetting = false;
+            }
+        }, WORKER);
+    }
+
     private void load() {
         try { file.load().forEach((key, cells) -> publish(key, cells, false)); }
         catch (IOException | RuntimeException ex) { failed = true; }
+        if (!file.importsAllowed()) { publishSnapshot(); ready = true; return; }
         Gson gson = new Gson();
         Path bitsPath = atlasPath.resolveSibling("bits-" + dimension.name() + ".json");
         if (Files.exists(bitsPath)) {

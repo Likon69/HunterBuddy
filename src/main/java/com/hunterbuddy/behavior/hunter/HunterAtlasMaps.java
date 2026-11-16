@@ -2,6 +2,8 @@ package com.hunterbuddy.behavior.hunter;
 
 import java.nio.file.Path;
 import java.util.EnumMap;
+import java.util.ArrayList;
+import java.util.concurrent.CompletableFuture;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -83,6 +85,21 @@ final class HunterAtlasMaps {
         HunterBranchRequest.clear(server);
         Map<HunterDimension, HunterAtlas> maps = SERVERS.get(server);
         if (maps != null) maps.values().forEach(HunterAtlas::end);
+    }
+
+    static CompletableFuture<Void> reset(String server) {
+        CompletableFuture<Void> result = new CompletableFuture<>();
+        MinecraftClient.getInstance().execute(() -> {
+            try {
+                List<CompletableFuture<Void>> resets = new ArrayList<>();
+                for (HunterDimension dimension : HunterDimension.values()) resets.add(atlas(server, dimension).reset());
+                CompletableFuture.allOf(resets.toArray(CompletableFuture[]::new)).whenComplete((ignored, error) -> {
+                    if (error == null) result.complete(null);
+                    else result.completeExceptionally(error);
+                });
+            } catch (RuntimeException ex) { result.completeExceptionally(ex); }
+        });
+        return result;
     }
 
     static void resetCurrent() {
