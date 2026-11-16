@@ -1,7 +1,6 @@
 package com.hunterbuddy.behavior.hunter;
 
 import com.hunterbuddy.HunterBuddyAddon;
-import java.util.List;
 import java.util.function.Supplier;
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.settings.BoolSetting;
@@ -19,19 +18,21 @@ public final class HunterMapPanel extends HudElement {
         "HunterMinimap", "Movable and resizable local Hunter trail minimap.", HunterMapPanel::new);
     private static final int HEADER = 22;
     private static final double PADDING = 7;
-    private static final double TRAIL_STROKE_PIXELS = 2;
     private static final Color PANEL = new Color(12, 17, 25, 225);
     private static final Color FIELD = new Color(18, 26, 37, 245);
     private static final Color BORDER = new Color(75, 94, 116, 220);
-    private static final Color FOLLOWED = new Color(54, 235, 132, 255);
-    private static final Color BRANCH = new Color(115, 142, 166, 210);
-    private static final Color ROUTE = new Color(74, 177, 255, 230);
-    private static final Color CROSSING = new Color(189, 124, 255, 235);
-    private static final Color PLAYER = new Color(250, 252, 255, 255);
-    private static final Color ARROW_OUTLINE = new Color(8, 10, 14, 235);
-    private static final double ARROW_MIN_PIXELS = 10;
-    private static final double ARROW_SCALE = 0.075;
-    private static final double ARROW_OUTLINE_SCALE = 1.35;
+    private static final Color TITLE = new Color(250, 252, 255, 255);
+    private static final Color ACCENT = new Color(48, 215, 156, 255);
+    private static final Color SUBTITLE = new Color(166, 184, 202, 255);
+    private static final double ACCENT_HEIGHT = 2;
+    private static final double TITLE_SCALE_MAX = 0.85;
+    private static final double TITLE_MARGIN = 30;
+    private static final double TITLE_INSET = 9;
+    private static final double TITLE_TOP = 6;
+    private static final double BLOCKS_PER_CHUNK = 16;
+    private static final double HALF_TURN = Math.PI;
+    private static final double QUARTER_TURN = Math.PI / 2;
+    private static final double YAW_OFFSET_DEGREES = 90;
     private static volatile Supplier<HunterAtlas> source = () -> null;
     private static volatile HunterSettings moduleSettings;
     private final SettingGroup general = settings.getDefaultGroup();
@@ -76,129 +77,73 @@ public final class HunterMapPanel extends HudElement {
 
     @Override
     public void render(HudRenderer renderer) {
-        HunterSettings current = moduleSettings;
         HunterAtlas atlas = source.get();
-        if ((current == null || atlas == null || MeteorClient.mc.player == null || !HunterJournal.get().running()) && !isInEditor()) {
+        if (hidden(atlas)) {
             setSize(0, 0);
             return;
         }
         double size = mapSize.get();
-        int radius = mapRadius.get();
         setSize(size, size + HEADER);
+        Plot plot = plot(size);
+        drawFrame(renderer, size, plot);
+        if (atlas != null) drawMap(renderer, atlas, plot);
+    }
+
+    private record Plot(double left, double top, double size) {}
+
+    private boolean hidden(HunterAtlas atlas) {
+        boolean absent = moduleSettings == null || atlas == null || MeteorClient.mc.player == null || !HunterJournal.get().running();
+        return absent && !isInEditor();
+    }
+
+    private Plot plot(double size) { return new Plot(x + PADDING, y + HEADER + PADDING, size - PADDING * 2); }
+
+    private void drawFrame(HudRenderer renderer, double size, Plot plot) {
         renderer.quad(x, y, size, size + HEADER, PANEL);
-        renderer.quad(x, y, size, 2, new Color(48, 215, 156, 255));
-        String title = "HUNTER", label = radius + " chunks";
+        renderer.quad(x, y, size, ACCENT_HEIGHT, ACCENT);
+        drawTitle(renderer, size);
+        drawField(renderer, plot);
+    }
+
+    private void drawTitle(HudRenderer renderer, double size) {
+        String title = "HUNTER", label = mapRadius.get() + " chunks";
         double textWidth = renderer.textWidth(title, true, 1) + renderer.textWidth(label, true, 1);
-        double scale = Math.min(0.85, (size - 30) / Math.max(1, textWidth));
-        renderer.text(title, x + 9, y + 6, PLAYER, true, scale);
-        renderer.text(label, x + size - renderer.textWidth(label, true, scale) - 9,
-            y + 6, new Color(166, 184, 202, 255), true, scale);
-        double plot = size - PADDING * 2;
-        double plotX = x + PADDING, plotY = y + HEADER + PADDING;
-        renderer.quad(plotX, plotY, plot, plot, FIELD);
-        renderer.quad(plotX, plotY, plot, 1, BORDER);
-        renderer.quad(plotX, plotY + plot - 1, plot, 1, BORDER);
-        renderer.quad(plotX, plotY, 1, plot, BORDER);
-        renderer.quad(plotX + plot - 1, plotY, 1, plot, BORDER);
-        double centerX = MeteorClient.mc.player == null ? 0 : MeteorClient.mc.player.getX() / 16.0;
-        double centerZ = MeteorClient.mc.player == null ? 0 : MeteorClient.mc.player.getZ() / 16.0;
-        HunterAtlasData.Bounds bounds = new HunterAtlasData.Bounds(centerX - radius, centerZ - radius, centerX + radius, centerZ + radius);
-        Frame frame = new Frame(plotX, plotY, plot, radius, centerX, centerZ, mapRotate.get(),
-            MeteorClient.mc.player == null ? 0 : MeteorClient.mc.player.getYaw(), renderer);
-        List<HunterAtlasData.Tile> tiles = atlas == null ? List.of() : atlas.view(bounds);
-        for (HunterAtlasData.Tile tile : tiles) for (HunterAtlasData.Line line : tile.lines().values()) {
-            Color color = switch (line.kind()) {
-                case BRANCH -> line.id().equals(atlas.followed()) ? FOLLOWED
-                    : line.summary().state() == HunterAtlasData.State.CLOSED ? new Color(255, 86, 94, 240) : BRANCH;
-                case ROUTE -> ROUTE;
-                case CROSSING -> CROSSING;
-            };
-            for (List<Long> piece : line.levels().getFirst()) frame.line(piece, color);
-        }
-        for (HunterAtlasData.Tile tile : tiles) for (HunterAtlasData.Mark mark : tile.marks().values()) frame.mark(mark.cell(), new Color(mark.marker().color));
-        frame.player(MeteorClient.mc.player == null ? 0 : MeteorClient.mc.player.getYaw(), mapRotate.get());
+        double scale = Math.min(TITLE_SCALE_MAX, (size - TITLE_MARGIN) / Math.max(1, textWidth));
+        renderer.text(title, x + TITLE_INSET, y + TITLE_TOP, TITLE, true, scale);
+        renderer.text(label, x + size - renderer.textWidth(label, true, scale) - TITLE_INSET, y + TITLE_TOP, SUBTITLE, true, scale);
     }
 
-    private record Segment(double x1, double y1, double x2, double y2) {}
-
-    private static final class Frame {
-        private final double left, top, size, radius, centerX, centerZ, yaw;
-        private final boolean rotate;
-        private final HudRenderer renderer;
-
-        private Frame(double left, double top, double size, double radius, double centerX, double centerZ,
-                      boolean rotate, float yaw, HudRenderer renderer) {
-            this.left = left; this.top = top; this.size = size; this.radius = radius;
-            this.centerX = centerX; this.centerZ = centerZ; this.rotate = rotate;
-            this.yaw = Math.toRadians(yaw); this.renderer = renderer;
-        }
-
-        private double sx(long cell) {
-            double dx = HunterCell.x(cell) + .5 - centerX, dz = HunterCell.z(cell) + .5 - centerZ;
-            double horizontal = rotate ? -dx * Math.cos(yaw) - dz * Math.sin(yaw) : dx;
-            return left + size / 2 + horizontal * size / (2 * radius);
-        }
-
-        private double sy(long cell) {
-            double dx = HunterCell.x(cell) + .5 - centerX, dz = HunterCell.z(cell) + .5 - centerZ;
-            double vertical = rotate ? dx * Math.sin(yaw) - dz * Math.cos(yaw) : dz;
-            return top + size / 2 + vertical * size / (2 * radius);
-        }
-
-        private void line(List<Long> cells, Color color) {
-            for (int i = 1; i < cells.size(); i++) {
-                Segment visible = clip(new Segment(sx(cells.get(i - 1)), sy(cells.get(i - 1)), sx(cells.get(i)), sy(cells.get(i))));
-                if (visible != null) stroke(visible, color);
-            }
-        }
-
-        private void stroke(Segment segment, Color color) {
-            double dx = segment.x2 - segment.x1, dy = segment.y2 - segment.y1;
-            double length = Math.hypot(dx, dy);
-            if (length == 0) return;
-            double nx = -dy * TRAIL_STROKE_PIXELS / (2 * length), ny = dx * TRAIL_STROKE_PIXELS / (2 * length);
-            renderer.triangle(segment.x1 + nx, segment.y1 + ny, segment.x2 + nx, segment.y2 + ny,
-                segment.x1 - nx, segment.y1 - ny, color);
-            renderer.triangle(segment.x2 + nx, segment.y2 + ny, segment.x2 - nx, segment.y2 - ny,
-                segment.x1 - nx, segment.y1 - ny, color);
-        }
-
-        private void mark(long cell, Color color) {
-            double px = sx(cell), py = sy(cell);
-            if (px < left || px > left + size || py < top || py > top + size) return;
-            renderer.quad(px - 2, py - 2, 4, 4, color);
-        }
-
-        private void player(float playerYaw, boolean rotated) {
-            double heading = rotated ? -Math.PI / 2 : Math.toRadians(playerYaw + 90);
-            double length = Math.max(ARROW_MIN_PIXELS, size * ARROW_SCALE);
-            arrow(heading, length * ARROW_OUTLINE_SCALE, ARROW_OUTLINE);
-            arrow(heading, length, PLAYER);
-        }
-
-        private void arrow(double heading, double length, Color color) {
-            double cx = left + size / 2, cy = top + size / 2;
-            double dx = Math.cos(heading), dy = Math.sin(heading);
-            double tipX = cx + dx * length * 0.6, tipY = cy + dy * length * 0.6;
-            double backX = cx - dx * length * 0.4, backY = cy - dy * length * 0.4;
-            double notchX = cx - dx * length * 0.1, notchY = cy - dy * length * 0.1;
-            double half = length * 0.42;
-            renderer.triangle(tipX, tipY, backX - dy * half, backY + dx * half, notchX, notchY, color);
-            renderer.triangle(tipX, tipY, notchX, notchY, backX + dy * half, backY - dx * half, color);
-        }
-
-        private Segment clip(Segment segment) {
-            double dx = segment.x2 - segment.x1, dy = segment.y2 - segment.y1;
-            double[] p = {-dx, dx, -dy, dy};
-            double[] q = {segment.x1 - left, left + size - segment.x1, segment.y1 - top, top + size - segment.y1};
-            double enter = 0, leave = 1;
-            for (int side = 0; side < p.length; side++) {
-                if (p[side] == 0) { if (q[side] < 0) return null; continue; }
-                double at = q[side] / p[side];
-                if (p[side] < 0) enter = Math.max(enter, at); else leave = Math.min(leave, at);
-            }
-            return enter > leave ? null : new Segment(segment.x1 + enter * dx, segment.y1 + enter * dy,
-                segment.x1 + leave * dx, segment.y1 + leave * dy);
-        }
+    private void drawField(HudRenderer renderer, Plot plot) {
+        renderer.quad(plot.left(), plot.top(), plot.size(), plot.size(), FIELD);
+        renderer.quad(plot.left(), plot.top(), plot.size(), 1, BORDER);
+        renderer.quad(plot.left(), plot.top() + plot.size() - 1, plot.size(), 1, BORDER);
+        renderer.quad(plot.left(), plot.top(), 1, plot.size(), BORDER);
+        renderer.quad(plot.left() + plot.size() - 1, plot.top(), 1, plot.size(), BORDER);
     }
+
+    private void drawMap(HudRenderer renderer, HunterAtlas atlas, Plot plot) {
+        HunterAtlasData.Bounds screen = screen(plot);
+        HunterAtlasCanvas canvas = HunterAtlasCanvas.drawingOn(new HunterAtlasMeteor(renderer, screen), view(screen));
+        canvas.draw(atlas, 1, HunterAtlasCanvas.Layer.PRIMARY);
+        canvas.player(center(), heading());
+    }
+
+    private static HunterAtlasData.Bounds screen(Plot plot) {
+        return new HunterAtlasData.Bounds(plot.left(), plot.top(), plot.left() + plot.size(), plot.top() + plot.size());
+    }
+
+    private HunterAtlasCanvas.View view(HunterAtlasData.Bounds screen) {
+        return new HunterAtlasCanvas.View(center(), (screen.maxX() - screen.minX()) / (2 * mapRadius.get()), screen, rotation());
+    }
+
+    private HunterGroundPoint center() {
+        if (MeteorClient.mc.player == null) return new HunterGroundPoint(0, 0);
+        return new HunterGroundPoint(MeteorClient.mc.player.getX() / BLOCKS_PER_CHUNK, MeteorClient.mc.player.getZ() / BLOCKS_PER_CHUNK);
+    }
+
+    private float yaw() { return MeteorClient.mc.player == null ? 0 : MeteorClient.mc.player.getYaw(); }
+
+    private double rotation() { return mapRotate.get() ? HALF_TURN - Math.toRadians(yaw()) : HunterAtlasCanvas.NO_ROTATION; }
+
+    private double heading() { return mapRotate.get() ? -QUARTER_TURN : Math.toRadians(yaw() + YAW_OFFSET_DEGREES); }
 }

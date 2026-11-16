@@ -4,146 +4,159 @@ import java.util.List;
 import net.minecraft.client.gui.DrawContext;
 
 final class HunterAtlasCanvas {
-    private static final int FOLLOWED = 0xff36ff70;
-    private static final int ROUTE = 0xff85daff;
-    private static final int CROSSING = 0xffc69bff;
-    private static final int OVERLAY_ALPHA = 0x99000000;
-    private static final int MARK_PIXELS = 3;
+    static final double NO_ROTATION = 0;
+    static final int DASH_PIXELS = 5;
     private static final int HOVER_PIXELS = 6;
-    private static final int DASH_PIXELS = 5;
-    private static final double HUE_DIVISOR = 65536;
-    private final DrawContext context;
+    private static final HunterGroundPoint NOWHERE = new HunterGroundPoint(-1e9, -1e9);
+    private final Surface surface;
     private final View view;
     private final HunterGroundPoint mouse;
+    private final String selected;
     private Hover hover;
-    private double closest = HOVER_PIXELS;
+    private double nearest = Double.POSITIVE_INFINITY;
+    private String nearestId;
 
     enum Layer { PRIMARY, OVERLAY }
-    private enum Pattern { SOLID, DASHED }
-    record View(HunterGroundPoint center, double scale, HunterAtlasData.Bounds screen) {}
+    interface Surface {
+        void box(int left, int top, int right, int bottom, int color);
+        void line(Segment segment, int color, int width, int grow, boolean dashed);
+        void area(double x, double y, double width, double height, double rotation, int color);
+        void text(int x, int y, String text, int color);
+    }
+    record View(HunterGroundPoint center, double scale, HunterAtlasData.Bounds screen, double rotation, boolean history) {
+        View(HunterGroundPoint center, double scale, HunterAtlasData.Bounds screen, double rotation) { this(center, scale, screen, rotation, false); }
+    }
     record Segment(double x1, double y1, double x2, double y2) {}
-    private record Stroke(int color, int width, Pattern pattern) {}
-    record Hover(HunterAtlasData.Line line, String state) {}
+    record Hover(HunterAtlasData.Line line, String state, HunterAtlasData.Role role) {}
 
-    HunterAtlasCanvas(DrawContext context, View view, HunterGroundPoint mouse) {
-        this.context = context;
+    HunterAtlasCanvas(DrawContext context, View view, HunterGroundPoint mouse, String selected) {
+        this(new HunterAtlasPixels(context, view.screen()), view, mouse, selected);
+    }
+
+    private HunterAtlasCanvas(Surface surface, View view, HunterGroundPoint mouse, String selected) {
+        this.surface = surface;
         this.view = view;
         this.mouse = mouse;
+        this.selected = selected;
     }
 
+    static HunterAtlasCanvas drawingOn(Surface surface, View view) { return new HunterAtlasCanvas(surface, view, NOWHERE, null); }
     Hover hover() { return hover; }
+    String terrainLabel(HunterAtlas atlas) { HunterGroundPoint world = worldAt(mouse); return frame(atlas, 1).terrainAt(world.x(), world.z()); }
+    static int idColor(String id) { return java.awt.Color.HSBtoRGB((float) ((id.hashCode() & 0xffff) / 65536.0), .55f, .95f); }
 
     void draw(HunterAtlas atlas, double factor, Layer layer) {
-        HunterAtlasData.Bounds screen = view.screen();
-        HunterAtlasData.Bounds bounds = new HunterAtlasData.Bounds(
-            (view.center().x() - (screen.maxX() - screen.minX()) / 2 / view.scale()) / factor,
-            (view.center().z() - (screen.maxZ() - screen.minZ()) / 2 / view.scale()) / factor,
-            (view.center().x() + (screen.maxX() - screen.minX()) / 2 / view.scale()) / factor,
-            (view.center().z() + (screen.maxZ() - screen.minZ()) / 2 / view.scale()) / factor);
-        int detail = 0;
-        while (detail + 1 < HunterAtlasData.DETAIL_CHUNKS.length && HunterAtlasData.DETAIL_CHUNKS[detail + 1] * view.scale() * factor <= 1) detail++;
-        for (HunterAtlasData.Tile tile : atlas.view(bounds)) {
-            for (HunterAtlasData.Line line : tile.lines().values()) {
-                Stroke stroke = stroke(line, atlas.followed(), layer);
-                for (List<Long> path : line.levels().get(Math.min(detail, line.levels().size() - 1))) polyline(path, factor, stroke);
-                if (line.kind() == HunterAtlasData.Kind.BRANCH) inspect(line, factor, atlas.followed());
-            }
-            for (HunterAtlasData.Mark mark : tile.marks().values().stream().sorted(java.util.Comparator.comparingInt(mark -> mark.marker() == HunterAtlasData.Marker.USER_PORTAL ? 1 : 0)).toList()) mark(mark, factor, layer);
+        HunterAtlasScene.Frame frame = frame(atlas, factor);
+        for (HunterAtlasTerrainTile.Rect rect : frame.terrain()) {
+            HunterGroundPoint p = point(rect.x() * factor, rect.z() * factor);
+            double width = rect.width() * view.scale() * factor, height = rect.height() * view.scale() * factor;
+            if (p.x() + Math.hypot(width, height) < view.screen().minX() || p.x() - Math.hypot(width, height) > view.screen().maxX()
+                || p.z() + Math.hypot(width, height) < view.screen().minZ() || p.z() - Math.hypot(width, height) > view.screen().maxZ()) continue;
+            surface.area(p.x(), p.z(), width, height, view.rotation(), rect.color());
         }
+        for (HunterAtlasScene.Path path : frame.paths()) {
+            HunterAtlasScene.Hit hit = path.hit();
+            HunterGroundPoint a = point(hit.x1() * factor, hit.z1() * factor), b = point(hit.x2() * factor, hit.z2() * factor);
+            surface.line(new Segment(a.x(), a.z(), b.x(), b.z()), path.role().color, path.role() == HunterAtlasData.Role.RETURN ? 2 : 1, 0, path.role() == HunterAtlasData.Role.CROSSING);
+        }
+        for (HunterAtlasScene.Group group : frame.groups()) drawGroup(group, factor);
+        if (mouse != NOWHERE && layer == Layer.PRIMARY) hit(atlas);
     }
 
-    void player(HunterGroundPoint point, double direction) {
-        HunterGroundPoint screen = point(point.x(), point.z());
-        double dx = Math.cos(direction);
-        double dy = Math.sin(direction);
-        double x = screen.x();
-        double y = screen.z();
-        Stroke stroke = new Stroke(0xffffffff, 2, Pattern.SOLID);
-        raster(new Segment(x + dx * 7, y + dy * 7, x - dx * 4 - dy * 4, y - dy * 4 + dx * 4), stroke);
-        raster(new Segment(x + dx * 7, y + dy * 7, x - dx * 4 + dy * 4, y - dy * 4 - dx * 4), stroke);
-        raster(new Segment(x - dx * 4 - dy * 4, y - dy * 4 + dx * 4, x - dx * 4 + dy * 4, y - dy * 4 - dx * 4), stroke);
+    private void drawGroup(HunterAtlasScene.Group group, double factor) {
+        HunterGroundPoint p = point(group.x() * factor, group.z() * factor);
+        int x = (int) Math.round(p.x()), y = (int) Math.round(p.z());
+        if (!inside(x, y)) return;
+        if (group.marks().size() > 1) {
+            surface.box(x - 6, y - 5, x + 8, y + 6, 0xee18222e);
+            surface.text(x - 4, y - 4, group.marks().size() > 99 ? "99+" : Integer.toString(group.marks().size()), group.color());
+            return;
+        }
+        HunterAtlasData.Mark mark = group.marks().getFirst();
+        int color = mark.marker().color;
+        if (mark.marker() == HunterAtlasData.Marker.JUNCTION) { surface.box(x, y, x + 1, y + 1, color); return; }
+        if (mark.marker() == HunterAtlasData.Marker.USER_PORTAL || mark.marker() == HunterAtlasData.Marker.BOT_PORTAL || mark.marker() == HunterAtlasData.Marker.PORTAL) {
+            surface.box(x - 3, y - 4, x + 4, y - 3, color);
+            surface.box(x - 3, y + 3, x + 4, y + 4, color);
+            surface.box(x - 3, y - 3, x - 2, y + 3, color);
+            surface.box(x + 3, y - 3, x + 4, y + 3, color);
+        } else if (mark.marker() == HunterAtlasData.Marker.CHECK) {
+            surface.box(x - 3, y, x + 4, y + 1, color);
+            surface.box(x, y - 3, x + 1, y + 4, color);
+        } else surface.box(x - 2, y - 2, x + 3, y + 3, color);
     }
 
-    private void polyline(List<Long> path, double factor, Stroke stroke) {
-        for (int i = 1; i < path.size(); i++) raster(segment(path.get(i - 1), path.get(i), factor), stroke);
+    HunterAtlasScene.Group group(HunterAtlas atlas) {
+        HunterAtlasScene.Group closest = null;
+        double distance = HOVER_PIXELS + 2;
+        for (HunterAtlasScene.Group group : frame(atlas, 1).groups()) {
+            double next = point(group.x(), group.z()).distanceTo(mouse);
+            if (next < distance) { distance = next; closest = group; }
+        }
+        return closest;
     }
 
-    private void inspect(HunterAtlasData.Line line, double factor, String followed) {
-        for (List<Long> path : line.levels().getFirst()) for (int i = 1; i < path.size(); i++) {
-            Segment segment = segment(path.get(i - 1), path.get(i), factor);
-            double dx = segment.x2() - segment.x1();
-            double dy = segment.y2() - segment.y1();
-            double square = dx * dx + dy * dy;
-            double t = square == 0 ? 0 : Math.clamp(((mouse.x() - segment.x1()) * dx + (mouse.z() - segment.y1()) * dy) / square, 0, 1);
-            double distance = Math.hypot(mouse.x() - segment.x1() - t * dx, mouse.z() - segment.y1() - t * dy);
-            if (distance < closest) {
-                closest = distance;
-                hover = new Hover(line, line.id().equals(followed) ? "following" : switch (line.summary().state()) {
-                    case KNOWN -> "known";
-                    case CLOSED -> "finished";
-                    case FRONTIER -> "frontier";
-                });
+    Hover hit(HunterAtlas atlas) {
+        hover = null;
+        nearest = Double.POSITIVE_INFINITY;
+        HunterGroundPoint world = worldAt(mouse);
+        HunterAtlasScene.Frame frame = frame(atlas, 1);
+        boolean trail = frame.trailAt(world.x(), world.z());
+        for (HunterAtlasScene.Hit hit : frame.at(world.x(), world.z())) {
+            HunterGroundPoint a = point(hit.x1(), hit.z1()), b = point(hit.x2(), hit.z2());
+            double dx = b.x() - a.x(), dz = b.z() - a.z();
+            double square = dx * dx + dz * dz;
+            double t = square == 0 ? 0 : Math.clamp(((mouse.x() - a.x()) * dx + (mouse.z() - a.z()) * dz) / square, 0, 1);
+            double distance = Math.hypot(mouse.x() - a.x() - t * dx, mouse.z() - a.z() - t * dz);
+            if (distance < nearest || distance == nearest && hit.line().id().equals(selected)) {
+                nearest = distance;
+                nearestId = hit.line().id();
+                if (distance < HOVER_PIXELS || trail && distance <= hit.halfWidth() * view.scale()) hover = new Hover(hit.line(), hit.role().label, hit.role());
             }
         }
+        return hover;
     }
 
-    private void mark(HunterAtlasData.Mark mark, double factor, Layer layer) {
-        HunterGroundPoint point = point((HunterCell.x(mark.cell()) + .5) * factor, (HunterCell.z(mark.cell()) + .5) * factor);
-        int x = (int) Math.round(point.x());
-        int y = (int) Math.round(point.z());
-        int color = color(mark.marker().color, layer);
-        int size = mark.marker() == HunterAtlasData.Marker.JUNCTION ? 1 : MARK_PIXELS;
-        switch (mark.marker()) {
-            case USER_PORTAL -> {
-                context.fill(x - size, y - size, x + size + 1, y - size + 1, color);
-                context.fill(x - size, y + size, x + size + 1, y + size + 1, color);
-                context.fill(x - size, y - size, x - size + 1, y + size + 1, color);
-                context.fill(x + size, y - size, x + size + 1, y + size + 1, color);
-            }
-            case CHECK -> {
-                context.fill(x - size, y, x + size + 1, y + 1, color);
-                context.fill(x, y - size, x + 1, y + size + 1, color);
-            }
-            default -> context.fill(x - size, y - size, x + size + 1, y + size + 1, color);
-        }
+    HunterAtlasTarget target(HunterAtlas atlas) {
+        HunterAtlasScene.Group group = group(atlas);
+        if (group != null && group.marks().size() == 1) return HunterAtlasTarget.ofMark(group.marks().getFirst());
+        Hover branch = hit(atlas);
+        long cell = cellAt(mouse);
+        return branch == null ? HunterAtlasTarget.empty(cell) : HunterAtlasTarget.ofBranch(branch.line(), cell);
     }
 
-    private Stroke stroke(HunterAtlasData.Line line, String followed, Layer layer) {
-        int width = 1;
-        int color = switch (line.kind()) {
-            case ROUTE -> ROUTE;
-            case CROSSING -> CROSSING;
-            case BRANCH -> java.awt.Color.HSBtoRGB((float) ((line.id().hashCode() & 0xffff) / HUE_DIVISOR), .55f, .95f);
-        };
-        if (line.kind() == HunterAtlasData.Kind.BRANCH && line.id().equals(followed)) { color = FOLLOWED; width = 3; }
-        return new Stroke(color(color, layer), width, layer == Layer.OVERLAY || line.kind() == HunterAtlasData.Kind.CROSSING ? Pattern.DASHED : Pattern.SOLID);
+    String hitReport() { return "nearest=" + (nearestId == null ? "none" : nearestId) + " distance=" + nearest + " radius=" + HOVER_PIXELS; }
+
+    void player(HunterGroundPoint position, double direction) {
+        HunterGroundPoint p = point(position.x(), position.z());
+        double dx = Math.cos(direction), dy = Math.sin(direction);
+        int color = 0xffffffff;
+        surface.line(new Segment(p.x() + dx * 7, p.z() + dy * 7, p.x() - dx * 4 - dy * 4, p.z() - dy * 4 + dx * 4), color, 2, 0, false);
+        surface.line(new Segment(p.x() + dx * 7, p.z() + dy * 7, p.x() - dx * 4 + dy * 4, p.z() - dy * 4 - dx * 4), color, 2, 0, false);
+        surface.line(new Segment(p.x() - dx * 4 - dy * 4, p.z() - dy * 4 + dx * 4, p.x() - dx * 4 + dy * 4, p.z() - dy * 4 - dx * 4), color, 2, 0, false);
     }
 
-    private static int color(int color, Layer layer) { return layer == Layer.OVERLAY ? color & 0x00ffffff | OVERLAY_ALPHA : color; }
+    private HunterAtlasScene.Frame frame(HunterAtlas atlas, double factor) { return atlas.scene(bounds(factor), view.scale() * factor, view.history()); }
 
-    private Segment segment(long from, long to, double factor) {
-        HunterGroundPoint a = point((HunterCell.x(from) + .5) * factor, (HunterCell.z(from) + .5) * factor);
-        HunterGroundPoint b = point((HunterCell.x(to) + .5) * factor, (HunterCell.z(to) + .5) * factor);
-        return new Segment(a.x(), a.z(), b.x(), b.z());
+    private HunterAtlasData.Bounds bounds(double factor) {
+        double cos = Math.abs(Math.cos(view.rotation())), sin = Math.abs(Math.sin(view.rotation()));
+        double width = view.screen().maxX() - view.screen().minX(), height = view.screen().maxZ() - view.screen().minZ();
+        double halfX = (width * cos + height * sin) / 2 / view.scale(), halfZ = (height * cos + width * sin) / 2 / view.scale();
+        return new HunterAtlasData.Bounds((view.center().x() - halfX) / factor, (view.center().z() - halfZ) / factor,
+            (view.center().x() + halfX) / factor, (view.center().z() + halfZ) / factor);
     }
 
+    private HunterGroundPoint worldAt(HunterGroundPoint p) {
+        double x = p.x() - middleX(), z = p.z() - middleZ(), cos = Math.cos(view.rotation()), sin = Math.sin(view.rotation());
+        return new HunterGroundPoint(view.center().x() + (x * cos + z * sin) / view.scale(), view.center().z() + (z * cos - x * sin) / view.scale());
+    }
+
+    private long cellAt(HunterGroundPoint p) { HunterGroundPoint world = worldAt(p); return HunterCell.key((int) Math.floor(world.x()), (int) Math.floor(world.z())); }
+    private double middleX() { return (view.screen().minX() + view.screen().maxX()) / 2; }
+    private double middleZ() { return (view.screen().minZ() + view.screen().maxZ()) / 2; }
+    private boolean inside(double x, double y) { return x >= view.screen().minX() && x <= view.screen().maxX() && y >= view.screen().minZ() && y <= view.screen().maxZ(); }
     private HunterGroundPoint point(double x, double z) {
-        return new HunterGroundPoint((view.screen().minX() + view.screen().maxX()) / 2 + (x - view.center().x()) * view.scale(),
-            (view.screen().minZ() + view.screen().maxZ()) / 2 + (z - view.center().z()) * view.scale());
-    }
-
-    private void raster(Segment segment, Stroke stroke) {
-        double dx = segment.x2() - segment.x1();
-        double dy = segment.y2() - segment.y1();
-        double length = Math.max(Math.abs(dx), Math.abs(dy));
-        if (length < 1) return;
-        int samples = (int) Math.ceil(length);
-        for (int sample = 0; sample <= samples; sample++) {
-            if (stroke.pattern() == Pattern.DASHED && sample / DASH_PIXELS % 2 != 0) continue;
-            int x = (int) Math.round(segment.x1() + dx * sample / samples);
-            int y = (int) Math.round(segment.y1() + dy * sample / samples);
-            if (x < view.screen().minX() || x > view.screen().maxX() || y < view.screen().minZ() || y > view.screen().maxZ()) continue;
-            context.fill(x, y, x + stroke.width(), y + stroke.width(), stroke.color());
-        }
+        double dx = (x - view.center().x()) * view.scale(), dz = (z - view.center().z()) * view.scale();
+        return new HunterGroundPoint(middleX() + dx * Math.cos(view.rotation()) - dz * Math.sin(view.rotation()), middleZ() + dx * Math.sin(view.rotation()) + dz * Math.cos(view.rotation()));
     }
 }

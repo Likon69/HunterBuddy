@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter;
 
+import java.nio.file.Path;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
@@ -7,23 +8,34 @@ import java.util.Map;
 import net.minecraft.client.MinecraftClient;
 
 final class HunterAtlasMaps {
-    private static final int OBSERVE_TICKS = 20;
+    static final int OBSERVE_TICKS = 20;
     private static final int BLOCKS_PER_CHUNK = 16;
     private static final Map<String, Map<HunterDimension, HunterAtlas>> SERVERS = new HashMap<>();
     private HunterAtlasMaps() {}
 
     static HunterAtlas atlas(String server, HunterDimension dimension) {
         return SERVERS.computeIfAbsent(server, key -> new EnumMap<>(HunterDimension.class)).computeIfAbsent(dimension,
-            key -> new HunterAtlas(new HunterAtlasFile(HunterMemoryStore.open(line -> {}).atlasPath(server, dimension))));
+            key -> create(server, dimension));
+    }
+
+    private static HunterAtlas create(String server, HunterDimension dimension) {
+        Path path = HunterMemoryStore.open(line -> {}).atlasPath(server, dimension);
+        return new HunterAtlas(new HunterAtlasFile(path), path, dimension);
+    }
+
+    static void refresh(String server) {
+        Map<HunterDimension, HunterAtlas> maps = SERVERS.get(server);
+        if (maps != null) maps.values().forEach(HunterAtlas::update);
     }
 
     static void observe(HunterWorldSession world, HunterRegionMemory regions, HunterRoute route, long tick) {
         MinecraftClient client = MinecraftClient.getInstance();
-        HunterAtlas current = atlas(world.server(), world.dimension());
-        current.trace(HunterCell.key(client.player.getChunkPos().x, client.player.getChunkPos().z));
         for (HunterDimension dimension : HunterDimension.values()) {
             HunterAtlas map = atlas(world.server(), dimension);
             HunterGrid grid = regions.grid(dimension);
+            double projection = dimension == world.dimension() ? 1 : world.dimension().project(1);
+            map.terrain().observe(grid, route, (int) Math.floor(client.player.getX() * projection / BLOCKS_PER_CHUNK),
+                (int) Math.floor(client.player.getZ() * projection / BLOCKS_PER_CHUNK), client.options.getClampedViewDistance() + 2, tick);
             if (grid != null && tick % OBSERVE_TICKS == 0) {
                 map.observe(grid);
                 markers(world.server(), grid, dimension, route);
@@ -68,6 +80,7 @@ final class HunterAtlasMaps {
     }
 
     static void end(String server) {
+        HunterBranchRequest.clear(server);
         Map<HunterDimension, HunterAtlas> maps = SERVERS.get(server);
         if (maps != null) maps.values().forEach(HunterAtlas::end);
     }

@@ -2,6 +2,7 @@ package com.hunterbuddy.behavior.hunter;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 final class HunterAtlasData {
     static final int REGION_CHUNKS = 32;
@@ -18,6 +19,25 @@ final class HunterAtlasData {
         final int color;
         final String label;
         Marker(int color, String label) { this.color = color; this.label = label; }
+    }
+
+    enum Role {
+        ACTIVE(0xff36ff70, "Active"), TO_EXPLORE(0xffffd24a, "To explore"), EXPLORED(0xff6f8296, "Explored"), PARKED(0xffff9b52, "Parked"),
+        RETURN(0xff4de1ff, "Return"), ROUTE(0xff85daff, "Bot route"), CROSSING(0xffc69bff, "Crossing");
+
+        final int color;
+        final String label;
+        Role(int color, String label) { this.color = color; this.label = label; }
+    }
+
+    record Activity(String bot, String stage, String waiting, String target, boolean search, String portal, int requestTicks) {
+        static final Activity IDLE = new Activity("", "", "", null, false, "", 0);
+
+        static Activity elsewhere(String bot) { return new Activity(bot, "", "", null, false, "", 0); }
+    }
+
+    record Fates(Set<String> parked, Set<String> ended) {
+        static final Fates NONE = new Fates(Set.of(), Set.of());
     }
 
     record Summary(double blocks, State state) {}

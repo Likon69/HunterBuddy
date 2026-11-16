@@ -54,7 +54,7 @@ final class HunterAtlasFile {
         }, WORKER);
     }
 
-    CompletableFuture<Void> save(Map<Long, HunterAtlasData.Tile> changed) {
+    CompletableFuture<Void> save(Map<Long, HunterAtlasData.Tile> changed, Map<Long, Set<String>> removed) {
         return CompletableFuture.runAsync(() -> {
             opening.join();
             Map<Long, HunterAtlasData.Tile> merged = new HashMap<>();
@@ -64,6 +64,7 @@ final class HunterAtlasFile {
                 Map<String, HunterAtlasData.Mark> marks = new HashMap<>(previous.marks());
                 lines.putAll(item.getValue().lines());
                 marks.putAll(item.getValue().marks());
+                for (String key : removed.getOrDefault(item.getKey(), Set.of())) if (!item.getValue().marks().containsKey(key)) marks.remove(key);
                 merged.put(item.getKey(), new HunterAtlasData.Tile(lines, marks));
             }
             write(merged, index.keySet());

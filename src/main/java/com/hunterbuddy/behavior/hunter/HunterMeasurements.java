@@ -15,6 +15,12 @@ public final class HunterMeasurements {
     private long carrotCount;
     private long carrotNanos;
     private long carrotWorst;
+    private long atlasCount;
+    private long atlasNanos;
+    private long atlasWorst;
+    private long frontsCount;
+    private long frontsNanos;
+    private long frontsWorst;
     private long tipSearchCount;
     private long tipSearchNanos;
     private long tipSearchWorst;
@@ -29,6 +35,18 @@ public final class HunterMeasurements {
         carrotCount++;
         carrotNanos += nanos;
         carrotWorst = Math.max(carrotWorst, nanos);
+    }
+
+    public void atlas(long nanos) {
+        atlasCount++;
+        atlasNanos += nanos;
+        atlasWorst = Math.max(atlasWorst, nanos);
+    }
+
+    public void fronts(long nanos) {
+        frontsCount++;
+        frontsNanos += nanos;
+        frontsWorst = Math.max(frontsWorst, nanos);
     }
 
     public void tipSearch(long nanos) {
@@ -49,11 +67,13 @@ public final class HunterMeasurements {
     }
 
     public String timing() {
-        return String.format(Locale.ROOT, "CHUNK_TIMING capture_avg=%.3fms capture_worst=%.3fms scan_avg=%.3fms scan_worst=%.3fms carrot_avg=%.3fms carrot_worst=%.3fms tip_search_avg=%.3fms tip_search_worst=%.3fms",
+        return String.format(Locale.ROOT, "CHUNK_TIMING capture_avg=%.3fms capture_worst=%.3fms scan_avg=%.3fms scan_worst=%.3fms carrot_avg=%.3fms carrot_worst=%.3fms tip_search_avg=%.3fms tip_search_worst=%.3fms fronts_avg=%.3fms fronts_worst=%.3fms atlas_avg=%.3fms atlas_worst=%.3fms",
             captureNanos / Math.max(1.0, captureCount) / 1e6, captureWorst / 1e6,
             scanNanos / Math.max(1.0, scanCount) / 1e6, scanWorst / 1e6,
             carrotNanos / Math.max(1.0, carrotCount) / 1e6, carrotWorst / 1e6,
-            tipSearchNanos / Math.max(1.0, tipSearchCount) / 1e6, tipSearchWorst / 1e6);
+            tipSearchNanos / Math.max(1.0, tipSearchCount) / 1e6, tipSearchWorst / 1e6,
+            frontsNanos / Math.max(1.0, frontsCount) / 1e6, frontsWorst / 1e6,
+            atlasNanos / Math.max(1.0, atlasCount) / 1e6, atlasWorst / 1e6);
     }
 
     public String era(ChunkEra era) {

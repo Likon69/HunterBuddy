@@ -54,7 +54,16 @@ public final class HunterDisplay {
         waypointEnabled = settings.waypoints();
     }
 
-    void atlas(long tick) { HunterAtlasMaps.observe(world, regions, route, tick); }
+    void atlas(long tick) {
+        long started = System.nanoTime();
+        try {
+            HunterAtlasMaps.observe(world, regions, route, tick);
+            HunterAtlasStatus.publishAll(world, regions, route, tick);
+            HunterAtlasMaps.refresh(world.server());
+        } finally {
+            regions.grid().measurements.atlas(System.nanoTime() - started);
+        }
+    }
 
     public void metricsIfDue(long tick) {
         censusIfDue(tick);
