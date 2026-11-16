@@ -8,14 +8,22 @@ import com.hunterbuddy.behavior.core.Success;
 import com.hunterbuddy.behavior.core.TickContext;
 import com.hunterbuddy.behavior.mc.FlightPlan;
 import com.hunterbuddy.behavior.mc.FlightTerrain;
+import java.util.function.Predicate;
+import net.minecraft.util.math.BlockPos;
 
 public final class ConfirmFlightArrival extends Action {
     private final FlightPlan plan;
+    private final Predicate<BlockPos> landing;
     private int stable;
 
     public ConfirmFlightArrival(FlightPlan plan) {
+        this(plan, point -> FlightTerrain.landing(point, plan.world));
+    }
+
+    public ConfirmFlightArrival(FlightPlan plan, Predicate<BlockPos> landing) {
         super("confirm-dry-flight-arrival");
         this.plan = plan;
+        this.landing = landing;
         limit(100);
     }
 
@@ -31,7 +39,7 @@ public final class ConfirmFlightArrival extends Action {
             return new Running("waiting for grounded landing evidence");
         }
         if (ctx.sensors().inWater() || plan.landing == null || plan.distance(plan.landing) > 12
-            || !FlightTerrain.landing(plan.world.feet(), plan.world)) {
+            || !landing.test(plan.world.feet())) {
             return fail(FailureCode.UNREACHABLE, "landing missed the selected dry flat point; choose the next candidate");
         }
         if (!ctx.monitor().samplesValid(ctx.tick())) stable = 0;

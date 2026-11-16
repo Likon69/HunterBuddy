@@ -11,14 +11,22 @@ import com.hunterbuddy.behavior.mc.FlightPlan;
 import com.hunterbuddy.behavior.mc.FlightTerrain;
 import com.hunterbuddy.behavior.resource.MovementIntent;
 import java.util.List;
+import java.util.function.Predicate;
+import net.minecraft.util.math.BlockPos;
 
 public final class Touchdown extends Action {
     private final FlightPlan plan;
+    private final Predicate<BlockPos> landing;
     private final Node redeploy;
 
     public Touchdown(FlightPlan plan) {
+        this(plan, point -> FlightTerrain.landing(point, plan.world));
+    }
+
+    public Touchdown(FlightPlan plan, Predicate<BlockPos> landing) {
         super("touchdown");
         this.plan = plan;
+        this.landing = landing;
         redeploy = new Timeout(200, new RedeployGlide(plan.world, plan.outputs));
         limit(400);
     }
@@ -35,7 +43,7 @@ public final class Touchdown extends Action {
             NodeResult result = redeploy.execute(ctx);
             return result instanceof Success ? new Running("glide redeployed during touchdown") : result;
         }
-        if (plan.landing == null || !FlightTerrain.landing(plan.landing, plan.world)) {
+        if (plan.landing == null || !landing.test(plan.landing)) {
             return fail(FailureCode.UNREACHABLE, "landing point changed; use KeepFlying fallback");
         }
         if (plan.nativeMovement()) return new Running("waiting for Baritone to release its flight controls");

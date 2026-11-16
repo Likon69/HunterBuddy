@@ -26,7 +26,6 @@ import com.hunterbuddy.behavior.nodes.Succeed;
 import com.hunterbuddy.behavior.nodes.Timeout;
 import com.hunterbuddy.behavior.nodes.Touchdown;
 import com.hunterbuddy.behavior.nodes.While;
-import com.hunterbuddy.behavior.nodes.WaitUntil;
 import com.hunterbuddy.behavior.nodes.WithLease;
 import com.hunterbuddy.behavior.resource.LeasePolicy;
 import com.hunterbuddy.behavior.resource.Resource;
@@ -55,29 +54,25 @@ public final class HunterNativeTravelTree {
     }
 
     static Node portalLanding(HunterNativeCourse course, HunterCheckContext check) {
-        return new Timeout(Integer.MAX_VALUE, FlightScope.unmeasured(course.plan, new Sequence("native-portal-flight",
-            FlightEquipmentTree.wear(course.plan, true), FlightEquipmentTree.rockets(course.plan),
-            new HunterAimNativePath(course), portalFlightUntilGround(course, check))));
-    }
-
-    private static Node portalFlightUntilGround(HunterNativeCourse course, HunterCheckContext check) {
-        return new WithLease(Set.of(Resource.BARITONE, Resource.ROCKETS), LeasePolicy.WAIT,
-            new Sequence("keep-native-control-until-ground", new HunterRequirePortalFlightBudget(check), nativePortalResult(course), awaitPortalGround()));
-    }
-
-    private static Node nativePortalResult(HunterNativeCourse course) {
-        return new Selector("native-result-after-landing", nativePortalAttempt(course),
-            new Sequence("land-before-reporting-failure", awaitPortalGround(),
-                new Fail(FailureCode.UNREACHABLE, "native portal flight failed")));
+        FlightPlan plan = course.plan;
+        return new Timeout(HunterReusedPortalTree.REACH_TICKS, FlightScope.unmeasured(plan, new Sequence("native-portal-flight",
+            new HunterRequirePortalFlightBudget(check), FlightEquipmentTree.wear(plan, true), FlightEquipmentTree.rockets(plan),
+            new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK), LeasePolicy.WAIT,
+                new SteadyFlight(plan, new HunterFindNativeLandingFloor(course, check))),
+            new HunterAimNativePath(course), new ReactiveSelector("approach-selected-portal-floor",
+                held(new Condition("portal-landing-due", course::landingDue), new Sequence("land-at-selected-portal-floor",
+                    new HunterHandOffToLanding(course), new Landing(new Timeout(HunterTreeKit.ticks(course.settings.integer("portal-stage-seconds")),
+                        new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK), LeasePolicy.WAIT, new Sequence("touch-down-at-portal",
+                            new Timeout(TOUCHDOWN_TICKS, new Touchdown(plan, point -> HunterPortalLandingFloor.allowed(plan.world, point))),
+                            new Timeout(CONFIRM_TICKS, new ConfirmFlightArrival(plan, point -> HunterPortalLandingFloor.allowed(plan.world, point))))))))),
+                new Guard(new Condition("approaching-portal-floor", sensors -> !course.launched && !course.landingDue(sensors)),
+                    new Sequence("fly-until-portal-handoff", nativePortalAttempt(course),
+                        new Fail(FailureCode.UNREACHABLE, "native portal flight ended before the selected landing handoff")))))));
     }
 
     private static Node nativePortalAttempt(HunterNativeCourse course) {
-        return new RecordFailure(HunterCheckContext.CHECK_FAILURE, new Timeout(HunterReusedPortalTree.REACH_TICKS,
-            new BaritoneElytraTo(HunterNativeCourse.DESTINATION, course.plan.baritone, course.plan.outputs, course::noteAirborne)));
-    }
-
-    private static Node awaitPortalGround() {
-        return new WaitUntil(new Condition("native-portal-on-ground", sensors -> sensors.onGround() && !sensors.gliding()), Integer.MAX_VALUE);
+        return new WithLease(Set.of(Resource.BARITONE, Resource.ROCKETS), LeasePolicy.WAIT,
+            new BaritoneElytraTo(HunterNativeCourse.DESTINATION, course.plan.baritone, course.plan.outputs, course::noteAirborne));
     }
 
     private static Node build(HunterNativeCourse course, Function<HunterNativeCourse, Node> flyPath) {
@@ -111,7 +106,7 @@ public final class HunterNativeTravelTree {
     }
 
     private static Node preparePillarBlock(HunterNativeCourse course) {
-        return EquipmentTree.prepareHeld(new InventoryLayout(course.plan.world),
+        return EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(course.plan.world),
             stack -> stack.isOf(Items.OBSIDIAN), TAKEOFF_BLOCK_SLOT, course.plan.outputs, course.plan.equipmentJournal);
     }
 
@@ -176,8 +171,8 @@ public final class HunterNativeTravelTree {
     }
 
     private static Node flyWithBackgroundRetargeting(HunterNativeCourse course) {
-        return new Parallel("native-path-with-retargeting", ParallelPolicy.MAIN, RestartPolicy.ONCE,
-            nativeFlight(course), fallback(course, new HunterRetargetNativePath(course)));
+        return new Parallel("native-path-with-retargeting", ParallelPolicy.ALL, RestartPolicy.ONCE,
+            fallback(course, new HunterRetargetNativePath(course)), nativeFlight(course));
     }
 
     private static Node flyWithRetargetingAsPeer(HunterNativeCourse course) {

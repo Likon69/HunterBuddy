@@ -1,8 +1,10 @@
 package com.hunterbuddy.behavior.hunter;
 
+import com.hunterbuddy.behavior.core.FailureCode;
 import com.hunterbuddy.behavior.core.Node;
 import com.hunterbuddy.behavior.mc.FlightPlan;
 import com.hunterbuddy.behavior.nodes.Deferred;
+import com.hunterbuddy.behavior.nodes.Fail;
 import com.hunterbuddy.behavior.nodes.Timeout;
 import com.hunterbuddy.behavior.trees.FlyToTree;
 import java.util.function.Supplier;
@@ -14,11 +16,15 @@ public final class HunterTravelTree {
     private HunterTravelTree() {}
 
     public static boolean nativeMode(HunterRoute route) {
-        return route.world.available() && HunterDimension.hasCeiling(route.world) && route.world.feet().getY() < NETHER_ROOF_Y;
+        return route.player.underCeiling() && route.player.feet().getY() < NETHER_ROOF_Y
+            || route.dimension() == HunterDimension.OVERWORLD && route.baritone.elytraAvailable();
     }
 
     static Node airborne(HunterRoute route, HunterAirApproach approach) {
         return new Timeout(Integer.MAX_VALUE, new Deferred("hunter-select-flight-backend", () -> {
+            if (route.search.dataUnavailable() && nativeMode(route)) {
+                return new Fail(FailureCode.REFUSED, "data search refuses the native course: Baritone chooses its own path");
+            }
             FlightPlan plan = plan(route, approach::destination);
             plan.cruiseThrough = true;
             plan.observer = ctx -> {
@@ -40,7 +46,6 @@ public final class HunterTravelTree {
         return new Deferred("native-portal-landing", () -> {
             HunterRoute route = check.route;
             FlightPlan plan = plan(route, target);
-            plan.cruiseThrough = true;
             plan.observer = ctx -> route.noteGoal(HunterGoalSource.BRANCH, plan.destination);
             return HunterNativeTravelTree.portalLanding(course(route, plan), check);
         });

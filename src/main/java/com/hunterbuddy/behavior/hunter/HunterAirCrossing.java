@@ -105,7 +105,7 @@ final class HunterAirCrossing {
     }
 
     private static Node holdChestPiece(HunterCheckContext check) {
-        return EquipmentTree.prepareHeld(new InventoryLayout(check.route.world),
+        return EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(check.route.world),
                 stack -> GliderSwap.isChestPiece(stack) && !stack.willBreakNextUse(), CHEST_SLOT, check.route.outputs, check.route.journal);
     }
 

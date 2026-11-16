@@ -14,6 +14,7 @@ import com.hunterbuddy.behavior.nodes.ReactiveSelector;
 import com.hunterbuddy.behavior.nodes.RepeatUntil;
 import com.hunterbuddy.behavior.nodes.RestartPolicy;
 import com.hunterbuddy.behavior.nodes.Sequence;
+import com.hunterbuddy.behavior.nodes.Selector;
 import com.hunterbuddy.behavior.nodes.Timeout;
 import com.hunterbuddy.behavior.nodes.WaitUntil;
 import com.hunterbuddy.behavior.nodes.WithLease;
@@ -73,8 +74,11 @@ public final class HunterPortalPassageTree {
     private static Node enterWalk(Passage passage) {
         HunterCheckContext check = passage.check();
         return new Deferred("choose-portal-entry-walk", () -> new Timeout(passage.stepTicks(),
-            passage.aerialEntry() ? manualAerialEntry(passage)
-                : GroundTravel.withoutBreaking(check.portal(passage.target()).base(), check.route.baritone, check.route.outputs)));
+            new Selector("inside-or-enter-opening",
+                new Condition("already-inside-opening", sensors -> check.portal(passage.target()).contains(check.route.world.feet())
+                    && HunterPortalShape.portal(check.route.world, check.route.world.feet())),
+                passage.aerialEntry() ? manualAerialEntry(passage)
+                    : GroundTravel.withoutBreaking(check.portal(passage.target()).base(), check.route.baritone, check.route.outputs))));
     }
 
     private static Node manualAerialEntry(Passage passage) {

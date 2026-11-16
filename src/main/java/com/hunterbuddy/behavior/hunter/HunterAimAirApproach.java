@@ -18,6 +18,9 @@ public final class HunterAimAirApproach extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             approach.aim(ctx.sensors());
+            if (approach.dataSearchOffTrail()) {
+                return fail(FailureCode.REFUSED, "data search flight command is not on a straight line over the trail");
+            }
             return Success.INSTANCE;
         } catch (RuntimeException ex) {
             return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName()));

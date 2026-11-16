@@ -7,6 +7,7 @@ import com.hunterbuddy.behavior.core.OperationFailure;
 import com.hunterbuddy.behavior.core.Sensors;
 import com.hunterbuddy.behavior.core.TickContext;
 import java.util.Locale;
+import net.minecraft.util.math.BlockPos;
 
 public final class HunterPassedWithoutCut extends Action {
     private final HunterCheckContext check;
@@ -21,17 +22,35 @@ public final class HunterPassedWithoutCut extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            check.route.runtime.log(report(ctx.sensors()));
+            check.route.runtime.log(report(ctx));
             return fail(FailureCode.UNREACHABLE, "air crossing passed its target or stopped before cutting");
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
     }
 
-    private String report(Sensors sensors) {
+    private String report(TickContext ctx) {
+        Sensors sensors = ctx.sensors();
         HunterAirApproach approach = leg.approach();
         boolean safeToCut = HunterGroundBelow.safeToCut(check.route.world, sensors);
-        return String.format(Locale.ROOT, "PASSED_WITHOUT_CUT check=%s player=%.1f,%.1f,%.1f target=%s distance=%.1f lateral=%.1f gliding=%b safeToCut=%b stopped=%b",
+        BlockPos predicted = HunterDropPhysics.predict(sensors).cell();
+        HunterGroundBelow.Floor under = HunterGroundBelow.scan(check.route.world, HunterDropPhysics.Motion.of(sensors).feet());
+        HunterGroundBelow.Floor ahead = HunterGroundBelow.scan(check.route.world, new BlockPos(predicted.getX(), sensors.feetY(), predicted.getZ()));
+        BlockPos nativeGoal = ctx.bb().get(ctx.owner(), HunterNativeCourse.DESTINATION).orElse(null);
+        return String.format(Locale.ROOT, "PASSED_WITHOUT_CUT check=%s player=%.1f,%.1f,%.1f target=%s distance=%.1f lateral=%.1f gliding=%b safeToCut=%b stopped=%b passed=%b own=%b inLava=%b velocity=%.3f,%.3f,%.3f floor=%s predictedFloor=%s predictedDelta=%.1f,%.1f desiredDelta=%s nativeDelta=%s",
             check.id, sensors.x(), sensors.y(), sensors.z(), HunterCellText.of(approach.point()), approach.distance(sensors),
-            approach.lateral(sensors), sensors.gliding(), safeToCut, leg.watch().stopped());
+            approach.lateral(sensors), sensors.gliding(), safeToCut, leg.watch().stopped(), approach.passed(sensors), check.route.outputs.ownElytra(),
+            sensors.inLava(), sensors.velocityX(), sensors.velocityY(), sensors.velocityZ(), floorText(under, sensors), floorText(ahead, sensors),
+            predicted.getX() + 0.5 - sensors.x(), predicted.getZ() + 0.5 - sensors.z(), delta(approach.commanded(), sensors), delta(nativeGoal, sensors));
+    }
+
+    private static String floorText(HunterGroundBelow.Floor floor, Sensors sensors) {
+        if (floor == null) return "unknown";
+        String kind = floor.lava() ? "lava" : floor.solid() ? "solid" : "fluid";
+        return String.format(Locale.ROOT, "%s:%.1f", kind, sensors.y() - floor.cell().getY() - 1);
+    }
+
+    private static String delta(BlockPos point, Sensors sensors) {
+        return point == null ? "unknown" : String.format(Locale.ROOT, "%.1f,%.1f,%.1f",
+            point.getX() + 0.5 - sensors.x(), point.getY() - sensors.y(), point.getZ() + 0.5 - sensors.z());
     }
 }
