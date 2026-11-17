@@ -1,6 +1,9 @@
 package com.hunterbuddy.behavior.hunter;
 
 import com.hunterbuddy.behavior.core.Node;
+import com.hunterbuddy.behavior.nodes.Condition;
+import com.hunterbuddy.behavior.nodes.Selector;
+import com.hunterbuddy.behavior.trees.ContainerTree;
 import com.hunterbuddy.behavior.mc.InventoryBridge;
 import com.hunterbuddy.behavior.nodes.Sequence;
 import com.hunterbuddy.behavior.nodes.Timeout;
@@ -28,6 +31,13 @@ public final class HunterTakeSuppliesTree {
             steps.add(new Timeout(ticks, new WithLease(Set.of(Resource.INVENTORY), LeasePolicy.WAIT,
                 new TransferItems(inventory, () -> take.transaction(inventory), null, route.journal,
                     "supply " + take.kind().label + " x" + take.count(), null, ctx -> route.regear.noteShulkerContents(ctx)))));
+        }
+        int worn = route.world.countMatching(HunterSupplyKind::wornElytra);
+        if (worn > 0 && route.regear.roundKind == HunterSupplyKind.ELYTRAS) {
+            budget += 1_200;
+            steps.add(new Selector("deposit-worn-elytras-or-keep-them", ContainerTree.deposit(route.outputs, HunterSupplyKind::wornElytra, route.journal, "return worn elytras"),
+                new Condition("keep-worn-elytras", sensors -> true)));
+            route.runtime.log("REGEAR_ELYTRA_SWAP worn=" + worn + " taken=" + takes.stream().filter(take -> take.kind() == HunterSupplyKind.ELYTRAS).mapToInt(HunterSupplyTake::count).sum());
         }
         steps.add(new HunterConfirmSupplies(route));
         route.runtime.log("REGEAR_TAKE_PLAN " + takes.stream().map(take -> take.kind().label + "x" + take.count() + "@" + take.slot()).toList());
