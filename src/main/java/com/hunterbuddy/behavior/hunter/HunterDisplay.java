@@ -28,7 +28,10 @@ public final class HunterDisplay {
         this.log = log;
         this.world = world;
         this.regions = regions;
-        HunterMapPanel.bind(settings, () -> world.dimension() == null ? null : HunterAtlasMaps.atlas(world.server(), world.dimension()));
+        HunterMapPanel.bind(settings, () -> world.dimension() == null ? null : HunterAtlasMaps.atlas(world.server(), world.dimension()), nanos -> {
+            HunterGrid grid = regions.grid();
+            if (grid != null) grid.measurements.panel(nanos);
+        });
         this.chunks = chunks;
         this.signals = signals;
         this.evaluation = evaluation;

@@ -1314,6 +1314,11 @@ public final class HunterRoute {
         if (grid != null) grid.measurements.carrot(nanos);
     }
 
+    void noteTiming(java.util.function.ObjLongConsumer<HunterMeasurements> note, long value) {
+        HunterGrid grid = runtime.regions().grid();
+        if (grid != null) note.accept(grid.measurements, value);
+    }
+
     boolean flyingAlongTrail() {
         return !(modernTrail != null && modernTrail.returning()) && stopPoint == null && returnToTrail == null && following();
     }

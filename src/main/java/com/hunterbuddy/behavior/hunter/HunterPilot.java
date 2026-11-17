@@ -152,9 +152,13 @@ final class HunterPilot {
 
     private void evaluateCourse(Sensors sensors) {
         prepareFlightFacts(sensors);
+        long extending = System.nanoTime();
         extendCourse();
+        route.noteTiming(HunterMeasurements::extend, System.nanoTime() - extending);
         if (!projectCourse()) return;
+        long selecting = System.nanoTime();
         updateCandidates();
+        route.noteTiming(HunterMeasurements::candidates, System.nanoTime() - selecting);
         trackStall();
         trackWait();
     }
@@ -810,7 +814,9 @@ final class HunterPilot {
         if (!seedCourse(course)) return;
         course.advance(player, grid.trailMap.width() / 2);
         Set<Long> selectedLine = selectedFlightLine();
+        int walked = 0;
         for (int segment = 0; segment < radius * 2; segment++) {
+            walked++;
             HunterCourseSearch.Found found = search.extend(course, extensionRules(selectedLine));
             searchRefusals.add(found.refusals() + " appended=" + found.chain().size() + " open=" + found.open());
             course.extend(found.chain(), found.open());
@@ -820,6 +826,7 @@ final class HunterPilot {
             }
             noteAppend(found);
         }
+        route.noteTiming(HunterMeasurements::walks, walked);
         course.advance(player, grid.trailMap.width() / 2);
     }
 

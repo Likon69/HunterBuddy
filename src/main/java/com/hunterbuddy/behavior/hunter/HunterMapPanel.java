@@ -3,6 +3,7 @@ package com.hunterbuddy.behavior.hunter;
 import com.hunterbuddy.HunterBuddyAddon;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.LongConsumer;
 import java.util.function.Supplier;
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.settings.BoolSetting;
@@ -38,6 +39,7 @@ public final class HunterMapPanel extends HudElement {
     private static final double QUARTER_TURN = Math.PI / 2;
     private static final double YAW_OFFSET_DEGREES = 90;
     private static volatile Supplier<HunterAtlas> source = () -> null;
+    private static volatile LongConsumer timing = nanos -> { };
     private static volatile HunterSettings moduleSettings;
     private final SettingGroup general = settings.getDefaultGroup();
     private final Setting<Integer> mapSize = general.add(new IntSetting.Builder().name("size")
@@ -66,9 +68,10 @@ public final class HunterMapPanel extends HudElement {
             meteordevelopment.meteorclient.systems.hud.YAnchor.Top);
     }
 
-    static void bind(HunterSettings mapSettings, Supplier<HunterAtlas> atlas) {
+    static void bind(HunterSettings mapSettings, Supplier<HunterAtlas> atlas, LongConsumer renderTiming) {
         moduleSettings = mapSettings;
         source = atlas;
+        timing = renderTiming;
     }
 
     static void zoom(int amount) {
@@ -81,6 +84,15 @@ public final class HunterMapPanel extends HudElement {
 
     @Override
     public void render(HudRenderer renderer) {
+        long started = System.nanoTime();
+        try {
+            draw(renderer);
+        } finally {
+            timing.accept(System.nanoTime() - started);
+        }
+    }
+
+    private void draw(HudRenderer renderer) {
         HunterAtlas atlas = source.get();
         if (hidden(atlas)) {
             setSize(0, 0);

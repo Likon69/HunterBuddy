@@ -24,6 +24,24 @@ public final class HunterMeasurements {
     private long tipSearchCount;
     private long tipSearchNanos;
     private long tipSearchWorst;
+    private final Stat pilot = new Stat();
+    private final Stat extend = new Stat();
+    private final Stat candidates = new Stat();
+    private final Stat chosen = new Stat();
+    private final Stat walks = new Stat();
+    private final Stat panel = new Stat();
+
+    public void pilot(long nanos) { pilot.add(nanos); }
+
+    public void extend(long nanos) { extend.add(nanos); }
+
+    public void candidates(long nanos) { candidates.add(nanos); }
+
+    public void chosen(long nanos) { chosen.add(nanos); }
+
+    public void walks(long count) { walks.add(count); }
+
+    public void panel(long nanos) { panel.add(nanos); }
 
     public void capture(long nanos) {
         captureCount++;
@@ -67,13 +85,16 @@ public final class HunterMeasurements {
     }
 
     public String timing() {
-        return String.format(Locale.ROOT, "CHUNK_TIMING capture_avg=%.3fms capture_worst=%.3fms scan_avg=%.3fms scan_worst=%.3fms carrot_avg=%.3fms carrot_worst=%.3fms tip_search_avg=%.3fms tip_search_worst=%.3fms fronts_avg=%.3fms fronts_worst=%.3fms atlas_avg=%.3fms atlas_worst=%.3fms",
+        return String.format(Locale.ROOT, "CHUNK_TIMING capture_avg=%.3fms capture_worst=%.3fms scan_avg=%.3fms scan_worst=%.3fms carrot_avg=%.3fms carrot_worst=%.3fms tip_search_avg=%.3fms tip_search_worst=%.3fms fronts_avg=%.3fms fronts_worst=%.3fms atlas_avg=%.3fms atlas_worst=%.3fms pilot_avg=%.3fms pilot_worst=%.3fms extend_avg=%.3fms extend_worst=%.3fms candidates_avg=%.3fms candidates_worst=%.3fms chosen_avg=%.3fms chosen_worst=%.3fms walks_avg=%.2f walks_worst=%d panel_avg=%.3fms panel_worst=%.3fms",
             captureNanos / Math.max(1.0, captureCount) / 1e6, captureWorst / 1e6,
             scanNanos / Math.max(1.0, scanCount) / 1e6, scanWorst / 1e6,
             carrotNanos / Math.max(1.0, carrotCount) / 1e6, carrotWorst / 1e6,
             tipSearchNanos / Math.max(1.0, tipSearchCount) / 1e6, tipSearchWorst / 1e6,
             frontsNanos / Math.max(1.0, frontsCount) / 1e6, frontsWorst / 1e6,
-            atlasNanos / Math.max(1.0, atlasCount) / 1e6, atlasWorst / 1e6);
+            atlasNanos / Math.max(1.0, atlasCount) / 1e6, atlasWorst / 1e6,
+            pilot.average() / 1e6, pilot.worst / 1e6, extend.average() / 1e6, extend.worst / 1e6,
+            candidates.average() / 1e6, candidates.worst / 1e6, chosen.average() / 1e6, chosen.worst / 1e6,
+            walks.average(), walks.worst, panel.average() / 1e6, panel.worst / 1e6);
     }
 
     public String era(ChunkEra era) {
@@ -98,6 +119,20 @@ public final class HunterMeasurements {
 
     public void restore(Map<ChunkEra, Totals> saved) {
         if (saved != null) eras.putAll(saved);
+    }
+
+    private static final class Stat {
+        private long count;
+        private long total;
+        private long worst;
+
+        void add(long value) {
+            count++;
+            total += value;
+            worst = Math.max(worst, value);
+        }
+
+        double average() { return total / Math.max(1.0, count); }
     }
 
     public record Sample(int matches, int compared, int agedFires, long scanNanos) {

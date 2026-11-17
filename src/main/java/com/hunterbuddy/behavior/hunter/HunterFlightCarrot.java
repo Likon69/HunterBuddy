@@ -52,11 +52,15 @@ final class HunterFlightCarrot {
         long started = System.nanoTime();
         try {
             activePlan = plan;
+            long evaluating = System.nanoTime();
             route.pilot.evaluate(sensors);
+            route.noteTiming(HunterMeasurements::pilot, System.nanoTime() - evaluating);
             boolean following = !route.pilot.endMode();
             if (following) route.target = null;
             if (!plan.cruiseThrough) route.baritone.clearPathCorridor();
+            long choosing = System.nanoTime();
             HunterPathResult<BlockPos> carrot = chosenCarrot(sensors, plan);
+            route.noteTiming(HunterMeasurements::chosen, System.nanoTime() - choosing);
             if (carrot instanceof HunterPathResult.Ready<BlockPos> ready) {
                 BlockPos cleared = lavaCleared(outOfBlocks(ready.value()), sensors);
                 desired = cleared;
