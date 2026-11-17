@@ -1,6 +1,8 @@
 package com.hunterbuddy.behavior.hunter;
 
 import com.hunterbuddy.HunterBuddyAddon;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Supplier;
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.settings.BoolSetting;
@@ -16,21 +18,21 @@ import meteordevelopment.meteorclient.utils.render.color.Color;
 public final class HunterMapPanel extends HudElement {
     public static final HudElementInfo<HunterMapPanel> INFO = new HudElementInfo<>(HunterBuddyAddon.HUD_GROUP,
         "HunterMinimap", "Movable and resizable local Hunter trail minimap.", HunterMapPanel::new);
-    private static final int HEADER = 22;
     private static final int ACTIVITY_ROWS = 5;
     private static final int ACTIVITY_LINE_HEIGHT = 12;
-    private static final double PADDING = 7;
-    private static final Color PANEL = new Color(12, 17, 25, 225);
-    private static final Color FIELD = new Color(18, 26, 37, 245);
-    private static final Color BORDER = new Color(75, 94, 116, 220);
-    private static final Color TITLE = new Color(250, 252, 255, 255);
-    private static final Color ACCENT = new Color(48, 215, 156, 255);
-    private static final Color SUBTITLE = new Color(166, 184, 202, 255);
-    private static final double ACCENT_HEIGHT = 2;
-    private static final double TITLE_SCALE_MAX = 0.85;
-    private static final double TITLE_MARGIN = 30;
-    private static final double TITLE_INSET = 9;
-    private static final double TITLE_TOP = 6;
+    private static final double PADDING = 5;
+    private static final double ACTION_HEIGHT = 22;
+    private static final double OVERLAY_INSET = 3;
+    private static final double OVERLAY_PADDING = 4;
+    private static final double PLAYER_CLEARANCE = 8;
+    private static final double TEXT_SCALE = 0.8;
+    private static final Color PANEL = new Color(7, 13, 23, 250);
+    private static final Color FIELD = new Color(10, 19, 31, 255);
+    private static final Color BORDER = new Color(63, 119, 151, 255);
+    private static final Color TITLE = new Color(241, 249, 255, 255);
+    private static final Color ACCENT = new Color(63, 235, 188, 255);
+    private static final Color SUBTITLE = new Color(180, 204, 224, 255);
+    private static final Color OVERLAY = new Color(7, 15, 27, 235);
     private static final double BLOCKS_PER_CHUNK = 16;
     private static final double HALF_TURN = Math.PI;
     private static final double QUARTER_TURN = Math.PI / 2;
@@ -85,7 +87,7 @@ public final class HunterMapPanel extends HudElement {
             return;
         }
         double size = mapSize.get();
-        setSize(size, size + HEADER + PADDING * 2 + ACTIVITY_ROWS * ACTIVITY_LINE_HEIGHT);
+        setSize(size, size);
         Plot plot = plot(size);
         drawFrame(renderer, size, plot);
         if (atlas != null) drawMap(renderer, atlas, plot);
@@ -99,21 +101,11 @@ public final class HunterMapPanel extends HudElement {
         return absent && !isInEditor();
     }
 
-    private Plot plot(double size) { return new Plot(x + PADDING, y + HEADER + PADDING, size - PADDING * 2); }
+    private Plot plot(double size) { return new Plot(x + PADDING, y + PADDING, size - PADDING * 2); }
 
     private void drawFrame(HudRenderer renderer, double size, Plot plot) {
-        renderer.quad(x, y, size, size + HEADER + PADDING * 2 + ACTIVITY_ROWS * ACTIVITY_LINE_HEIGHT, PANEL);
-        renderer.quad(x, y, size, ACCENT_HEIGHT, ACCENT);
-        drawTitle(renderer, size);
+        renderer.quad(x, y, size, size, PANEL);
         drawField(renderer, plot);
-    }
-
-    private void drawTitle(HudRenderer renderer, double size) {
-        String title = "HUNTER", label = mapRadius.get() + " chunks";
-        double textWidth = renderer.textWidth(title, true, 1) + renderer.textWidth(label, true, 1);
-        double scale = Math.min(TITLE_SCALE_MAX, (size - TITLE_MARGIN) / Math.max(1, textWidth));
-        renderer.text(title, x + TITLE_INSET, y + TITLE_TOP, TITLE, true, scale);
-        renderer.text(label, x + size - renderer.textWidth(label, true, scale) - TITLE_INSET, y + TITLE_TOP, SUBTITLE, true, scale);
     }
 
     private void drawField(HudRenderer renderer, Plot plot) {
@@ -134,11 +126,31 @@ public final class HunterMapPanel extends HudElement {
     }
 
     private void drawActivity(HudRenderer renderer, double size) {
-        int row = 0;
-        for (String line : HunterActivity.current().lines()) {
-            double scale = Math.min(TITLE_SCALE_MAX, (size - PADDING * 2) / Math.max(1, renderer.textWidth(line, true, 1)));
-            renderer.text(line, x + PADDING, y + HEADER + size + row++ * ACTIVITY_LINE_HEIGHT, TITLE, true, scale);
+        List<String> lines = new ArrayList<>(HunterActivity.current().lines());
+        if (lines.size() > ACTIVITY_ROWS) lines.removeIf(line -> line.startsWith("Why: "));
+        if (lines.isEmpty()) return;
+        double left = x + PADDING + OVERLAY_INSET;
+        double width = size - PADDING * 2 - OVERLAY_INSET * 2;
+        renderer.quad(left, y + PADDING + OVERLAY_INSET, width, ACTION_HEIGHT, OVERLAY);
+        renderer.quad(left, y + PADDING + OVERLAY_INSET, 2, ACTION_HEIGHT, ACCENT);
+        drawLine(renderer, lines.getFirst(), left + 7, y + PADDING + 9, width - 14, ACCENT);
+        int rows = Math.min(lines.size() - 1, Math.min(ACTIVITY_ROWS - 1,
+            Math.max(2, (int) ((size / 2 - PADDING - OVERLAY_INSET - OVERLAY_PADDING * 2 - PLAYER_CLEARANCE) / ACTIVITY_LINE_HEIGHT))));
+        if (rows == 0) return;
+        double top = y + size - PADDING - OVERLAY_INSET - rows * ACTIVITY_LINE_HEIGHT - OVERLAY_PADDING * 2;
+        renderer.quad(left, top, width, rows * ACTIVITY_LINE_HEIGHT + OVERLAY_PADDING * 2, OVERLAY);
+        renderer.quad(left, top, width, 1, BORDER);
+        for (int row = 0; row < rows; row++) {
+            int index = row == rows - 1 && lines.size() - 1 > rows ? lines.size() - 1 : row + 1;
+            String line = lines.get(index);
+            Color color = line.startsWith("Crossing waits:") ? ACCENT : row == 0 ? TITLE : SUBTITLE;
+            drawLine(renderer, line, left + 5, top + 5 + row * ACTIVITY_LINE_HEIGHT, width - 10, color);
         }
+    }
+
+    private void drawLine(HudRenderer renderer, String line, double left, double top, double width, Color color) {
+        double scale = Math.min(TEXT_SCALE, width / Math.max(1, renderer.textWidth(line, true, 1)));
+        renderer.text(line, left, top, color, true, scale);
     }
 
     private static HunterAtlasData.Bounds screen(Plot plot) {

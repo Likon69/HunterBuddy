@@ -11,7 +11,7 @@ final class HunterAtlasTerrainTile {
     static final byte TRAIL = 2;
     static final byte COVERED = 3;
     static final byte FLOWN = 4;
-    private static final int[] COLORS = {0, 0xff18222e, 0xff66849c, 0xff536780, 0xff52786b};
+    private static final int[] COLORS = {0, 0xff172333, 0xff60c5ee, 0xff5266b8, 0xff32bc99};
     private final long key;
     private final byte[] cells;
     private final List<List<Rect>> levels;
