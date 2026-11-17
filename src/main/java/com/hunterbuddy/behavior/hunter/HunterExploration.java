@@ -39,6 +39,10 @@ public final class HunterExploration {
                     : !java.util.Collections.disjoint(candidate.segments, node.segments)
                         && Math.max(Math.abs(candidate.chunkX - node.chunkX), Math.abs(candidate.chunkZ - node.chunkZ)) <= 2)
                 .max(Comparator.comparingInt(candidate -> candidate.side)).orElse(null);
+            if (node.kind == HunterNode.Kind.SQUARE && !ringResident(grid, node)) {
+                if (old != null) updated.add(old.id);
+                continue;
+            }
             if (old != null && old.kind == HunterNode.Kind.SQUARE && old.side > node.side) { updated.add(old.id); continue; }
             if (old != null && old.side != node.side) {
                 if (old.measured) grid.squareCounts.computeIfPresent(old.side, (side, count) -> Math.max(0, count - 1));
@@ -108,6 +112,13 @@ public final class HunterExploration {
     private void logPassage(HunterNode node, Consumer<String> log) {
         log.accept("HunterBot PASSAGE_SQUARE dim=" + node.dimension + " side=" + node.side + " center=" + (int) node.x() + "," + (int) node.z()
             + " estimate=true");
+    }
+
+    private static boolean ringResident(HunterGrid grid, HunterNode node) {
+        int far = node.side;
+        for (int dx : new int[] {-1, far}) for (int dz : new int[] {-1, far})
+            if (!grid.regions.containsKey(HunterRegion.key(node.squareMinX + dx, node.squareMinZ + dz))) return false;
+        return true;
     }
 
     private boolean overlaps(HunterNode a, HunterNode b) {

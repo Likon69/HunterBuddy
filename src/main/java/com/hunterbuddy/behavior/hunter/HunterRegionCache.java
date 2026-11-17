@@ -81,7 +81,10 @@ public final class HunterRegionCache {
                 Math.hypot(entry.getValue().x - regionX, entry.getValue().z - regionZ)).reversed()).toList();
         for (var entry : farthest) {
             Address address = new Address(server, dimension, entry.getKey());
-            if (entry.getValue().savedRevision == entry.getValue().revision && !writes.containsKey(address)) grid.evict(entry.getKey());
+            if (entry.getValue().savedRevision == entry.getValue().revision && !writes.containsKey(address)) {
+                grid.evict(entry.getKey());
+                log.accept("HunterBot REGION_EVICTED region=" + entry.getValue().x + "," + entry.getValue().z + " resident=" + grid.regions.size());
+            }
             else save(server, dimension, grid, entry.getKey());
         }
         for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) ready(server, dimension, grid, (regionX + dx) * 32, (regionZ + dz) * 32);
