@@ -5,6 +5,8 @@ import java.util.Locale;
 import java.util.Map;
 
 public final class HunterMeasurements {
+    private static final long SLOW_TICK_NANOS = 25_000_000L;
+    private static final long SLOW_TICK_SPACING_MS = 1_000L;
     private final Map<ChunkEra, Totals> eras = new EnumMap<>(ChunkEra.class);
     private long captureCount;
     private long captureNanos;
@@ -30,18 +32,58 @@ public final class HunterMeasurements {
     private final Stat chosen = new Stat();
     private final Stat walks = new Stat();
     private final Stat panel = new Stat();
+    private final Stat regions = new Stat();
+    private long tickPilot;
+    private long tickExtend;
+    private long tickCandidates;
+    private long tickChosen;
+    private long tickRegions;
+    private long tickScan;
+    private long lastSlowTickMs;
 
-    public void pilot(long nanos) { pilot.add(nanos); }
+    public void pilot(long nanos) {
+        pilot.add(nanos);
+        tickPilot = nanos;
+    }
 
-    public void extend(long nanos) { extend.add(nanos); }
+    public void extend(long nanos) {
+        extend.add(nanos);
+        tickExtend = nanos;
+    }
 
-    public void candidates(long nanos) { candidates.add(nanos); }
+    public void candidates(long nanos) {
+        candidates.add(nanos);
+        tickCandidates = nanos;
+    }
 
-    public void chosen(long nanos) { chosen.add(nanos); }
+    public void chosen(long nanos) {
+        chosen.add(nanos);
+        tickChosen = nanos;
+    }
 
     public void walks(long count) { walks.add(count); }
 
     public void panel(long nanos) { panel.add(nanos); }
+
+    public void regions(long nanos) {
+        regions.add(nanos);
+        tickRegions += nanos;
+    }
+
+    public String slowTick(long carrotNanos, long nowMs) {
+        long total = carrotNanos + tickRegions + tickScan;
+        String line = total < SLOW_TICK_NANOS || nowMs - lastSlowTickMs < SLOW_TICK_SPACING_MS ? null : String.format(Locale.ROOT,
+            "SLOW_TICK total=%.1fms pilot=%.1fms extend=%.1fms candidates=%.1fms chosen=%.1fms regions=%.1fms scan=%.1fms",
+            total / 1e6, tickPilot / 1e6, tickExtend / 1e6, tickCandidates / 1e6, tickChosen / 1e6, tickRegions / 1e6, tickScan / 1e6);
+        if (line != null) lastSlowTickMs = nowMs;
+        tickPilot = 0;
+        tickExtend = 0;
+        tickCandidates = 0;
+        tickChosen = 0;
+        tickRegions = 0;
+        tickScan = 0;
+        return line;
+    }
 
     public void capture(long nanos) {
         captureCount++;
@@ -81,11 +123,12 @@ public final class HunterMeasurements {
         totals.agedFires += sample.agedFires();
         scanCount++;
         scanNanos += sample.scanNanos();
+        tickScan += sample.scanNanos();
         scanWorst = Math.max(scanWorst, sample.scanNanos());
     }
 
     public String timing() {
-        return String.format(Locale.ROOT, "CHUNK_TIMING capture_avg=%.3fms capture_worst=%.3fms scan_avg=%.3fms scan_worst=%.3fms carrot_avg=%.3fms carrot_worst=%.3fms tip_search_avg=%.3fms tip_search_worst=%.3fms fronts_avg=%.3fms fronts_worst=%.3fms atlas_avg=%.3fms atlas_worst=%.3fms pilot_avg=%.3fms pilot_worst=%.3fms extend_avg=%.3fms extend_worst=%.3fms candidates_avg=%.3fms candidates_worst=%.3fms chosen_avg=%.3fms chosen_worst=%.3fms walks_avg=%.2f walks_worst=%d panel_avg=%.3fms panel_worst=%.3fms",
+        return String.format(Locale.ROOT, "CHUNK_TIMING capture_avg=%.3fms capture_worst=%.3fms scan_avg=%.3fms scan_worst=%.3fms carrot_avg=%.3fms carrot_worst=%.3fms tip_search_avg=%.3fms tip_search_worst=%.3fms fronts_avg=%.3fms fronts_worst=%.3fms atlas_avg=%.3fms atlas_worst=%.3fms pilot_avg=%.3fms pilot_worst=%.3fms extend_avg=%.3fms extend_worst=%.3fms candidates_avg=%.3fms candidates_worst=%.3fms chosen_avg=%.3fms chosen_worst=%.3fms walks_avg=%.2f walks_worst=%d panel_avg=%.3fms panel_worst=%.3fms regions_avg=%.3fms regions_worst=%.3fms",
             captureNanos / Math.max(1.0, captureCount) / 1e6, captureWorst / 1e6,
             scanNanos / Math.max(1.0, scanCount) / 1e6, scanWorst / 1e6,
             carrotNanos / Math.max(1.0, carrotCount) / 1e6, carrotWorst / 1e6,
@@ -94,7 +137,7 @@ public final class HunterMeasurements {
             atlasNanos / Math.max(1.0, atlasCount) / 1e6, atlasWorst / 1e6,
             pilot.average() / 1e6, pilot.worst / 1e6, extend.average() / 1e6, extend.worst / 1e6,
             candidates.average() / 1e6, candidates.worst / 1e6, chosen.average() / 1e6, chosen.worst / 1e6,
-            walks.average(), walks.worst, panel.average() / 1e6, panel.worst / 1e6);
+            walks.average(), walks.worst, panel.average() / 1e6, panel.worst / 1e6, regions.average() / 1e6, regions.worst / 1e6);
     }
 
     public String era(ChunkEra era) {

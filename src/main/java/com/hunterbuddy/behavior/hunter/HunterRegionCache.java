@@ -83,7 +83,7 @@ public final class HunterRegionCache {
             Address address = new Address(server, dimension, entry.getKey());
             if (entry.getValue().savedRevision == entry.getValue().revision && !writes.containsKey(address)) {
                 grid.evict(entry.getKey());
-                log.accept("HunterBot REGION_EVICTED region=" + entry.getValue().x + "," + entry.getValue().z + " resident=" + grid.regions.size());
+                log.accept("HunterBot REGION_EVICTED region=" + entry.getValue().x + "," + entry.getValue().z + " dim=" + dimension + " resident=" + grid.regions.size());
             }
             else save(server, dimension, grid, entry.getKey());
         }

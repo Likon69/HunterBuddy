@@ -35,9 +35,15 @@ public final class HunterRegionMemory implements AutoCloseable, HunterRouteRegio
     }
 
     public void tick(int x, int z) {
-        cache.tick(memory, world.server(), world.dimension(), x, z);
-        cache.tick(memory, world.server(), world.dimension().opposite(), (int) Math.floor(world.dimension().project(client.player.getX()) / 16),
-            (int) Math.floor(world.dimension().project(client.player.getZ()) / 16));
+        long started = System.nanoTime();
+        try {
+            cache.tick(memory, world.server(), world.dimension(), x, z);
+            cache.tick(memory, world.server(), world.dimension().opposite(), (int) Math.floor(world.dimension().project(client.player.getX()) / 16),
+                (int) Math.floor(world.dimension().project(client.player.getZ()) / 16));
+        } finally {
+            HunterGrid grid = grid();
+            if (grid != null) grid.measurements.regions(System.nanoTime() - started);
+        }
     }
 
     public void finishPrevious(String previousServer, String nextServer) {
