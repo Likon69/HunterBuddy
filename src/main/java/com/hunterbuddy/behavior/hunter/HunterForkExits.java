@@ -26,14 +26,22 @@ final class HunterForkExits {
         register(dimension, found, Set.of());
     }
 
-    private void register(HunterDimension dimension, HunterFrontPath.Found found, Set<String> preserved) {
+    List<List<HunterFrontPath.Other>> groups(HunterFrontPath.Found found) {
         Map<Long, HunterFrontPath.Other> pool = new LinkedHashMap<>();
         found.others().forEach(other -> pool.put(other.cell(), other));
         if (!found.path().isEmpty()) component(found.path().getLast(), pool);
+        List<List<HunterFrontPath.Other>> groups = new ArrayList<>();
         while (!pool.isEmpty()) {
             HunterFrontPath.Other head = pool.remove(pool.keySet().iterator().next());
             List<HunterFrontPath.Other> members = component(head.cell(), pool);
             members.add(head);
+            groups.add(members);
+        }
+        return groups;
+    }
+
+    private void register(HunterDimension dimension, HunterFrontPath.Found found, Set<String> preserved) {
+        for (List<HunterFrontPath.Other> members : groups(found)) {
             HunterExitRegistry.Candidate candidate = candidate(members);
             if (!candidate.beyondView() && towardHighway.test(candidate.fragment())) {
                 log.accept("EXIT_REFUSED branch=" + dimension + ":" + HunterExitRegistry.text(candidate.attach()) + ":" + HunterExitRegistry.text(candidate.entry()) + " reason=toward-highway cells=" + candidate.cells().size());

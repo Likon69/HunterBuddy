@@ -63,6 +63,7 @@ final class HunterPilot {
     private final HunterExitRegistry exits;
     private final HunterForkExits forks;
     private final HunterReturnPick picker;
+    private final HunterContinueBeyond beyond;
     private String returning;
     private String departingFront;
     private final Set<String> leftFronts = new HashSet<>();
@@ -96,6 +97,7 @@ final class HunterPilot {
         exits = new HunterExitRegistry(message -> route.runtime.log(message), cell -> !touchesUnreceived(cell));
         forks = new HunterForkExits(exits, message -> route.runtime.log(message), line -> route.trailExclusions().towardHighway(line));
         picker = new HunterReturnPick(message -> route.runtime.log(message));
+        beyond = new HunterContinueBeyond(message -> route.runtime.log(message));
     }
 
     boolean endConfirmed() { return endConfirmed; }
@@ -387,10 +389,10 @@ final class HunterPilot {
                 abortPeek("exit-unavailable");
                 return HunterFrontPath.NOWHERE;
             }
-            if (!within(target.get(), here)) return returnTo(result, here, terrain);
+            if (!within(target.get(), here)) return returnTo(result, here, terrain, "peek");
             if (!peek.back()) {
                 if (!finishPeek(result, target.get(), here)) return HunterFrontPath.NOWHERE;
-                return returnTo(result, here, terrain);
+                return returnTo(result, here, terrain, "peek");
             }
             arrive(target.get());
         }
@@ -409,9 +411,9 @@ final class HunterPilot {
             HunterFrontPath.Found departure = exitAtOnce(result, here, terrain);
             if (departure != result) return departure;
         }
-        if (returnKept) return returnTo(result, here, terrain);
+        if (returnKept) return returnTo(result, here, terrain, "kept");
         if (result.outcome() == HunterFrontPath.Outcome.DEAD_END) return deadEnd(result, here, terrain);
-        return result.outcome() == HunterFrontPath.Outcome.CLOSED ? returnTo(result, here, terrain) : result;
+        return result.outcome() == HunterFrontPath.Outcome.CLOSED ? returnTo(result, here, terrain, "closed") : result;
     }
 
     private HunterFrontPath.Found exitAtOnce(HunterFrontPath.Found result, long here, HunterFrontTerrain terrain) {
@@ -423,7 +425,7 @@ final class HunterPilot {
         leftFronts.add(left);
         if (exits.open(route.dimension()).stream().noneMatch(exit -> exit.status() == HunterExit.Status.EXPLORE && earlyExit(exit))) return result;
         departingFront = left;
-        try { return returnTo(result, here, terrain); }
+        try { return returnTo(result, here, terrain, "closed"); }
         finally { departingFront = null; }
     }
 
@@ -456,17 +458,31 @@ final class HunterPilot {
         long end = found.path().getLast();
         if (!isReached(end) && HunterFrontPath.cellsApart(end, here) > marginCells() && goals.reachable(found, terrain, this::unavailable)) return found;
         reached.computeIfAbsent(memory, key -> new HashSet<>()).add(end);
-        return returnTo(new HunterFrontPath.Found(HunterFrontPath.Outcome.CLOSED, List.of(), false, found.others(), found.census()), here, terrain);
+        return returnTo(new HunterFrontPath.Found(HunterFrontPath.Outcome.CLOSED, List.of(), false, found.others(), found.census()), here, terrain, "dead-end");
     }
 
-    private HunterFrontPath.Found returnTo(HunterFrontPath.Found closed, long here, HunterFrontTerrain terrain) {
+    private HunterFrontPath.Found returnTo(HunterFrontPath.Found closed, long here, HunterFrontTerrain terrain, String cause) {
+        returnCause = cause;
+        returnCensus = closed.census();
         reachExit(here);
         if (returning == null) closeReached(here);
         closeReceived();
         if (returning != null && exits.byId(returning).filter(HunterExit::open).isEmpty()) endReturn("exit-closed");
         skipped.clear();
         if (departingFront != null && (peek == null || !peek.back())) skipped.add(departingFront);
-        return pickReturn(closed, here, terrain);
+        List<HunterExit> ahead = continuation(closed, here);
+        Optional<HunterReturnPick.Pick> onward = ahead.isEmpty() ? Optional.empty() : picker.pick(ahead, returning, here, returnTerrain());
+        return onward.isPresent() ? follow(onward.get(), closed, here, terrain) : pickReturn(closed, here, terrain);
+    }
+
+    private List<HunterExit> continuation(HunterFrontPath.Found closed, long here) {
+        if (returning != null || peek != null) return List.of();
+        return beyond.narrow(forks.groups(closed), openExits(), here, grid.trailMap.followedHeading(), midView(),
+            Math.toRadians(route.settings.decimal("crossing-angle")));
+    }
+
+    private int midView() {
+        return Math.max(1, HunterTrailFronts.radius(grid, route.player.viewDistance()) / 2);
     }
 
     private HunterFrontPath.Found pickReturn(HunterFrontPath.Found closed, long here, HunterFrontTerrain terrain) {
@@ -613,7 +629,9 @@ final class HunterPilot {
         HunterExit exit = pick.exit();
         if (exit.id().equals(returning)) return;
         returning = exit.id();
-        route.runtime.log("RETURN_BEGIN exit=" + exit.id() + " attach=" + HunterExitRegistry.text(exit.attach()) + " path=" + pick.path().size());
+        route.runtime.log("RETURN_BEGIN exit=" + exit.id() + " attach=" + HunterExitRegistry.text(exit.attach()) + " path=" + pick.path().size()
+            + " reason=" + returnCause + " heading=" + HunterContinueBeyond.degrees(cellOf(player), pick.path(), midView(), grid.trailMap.followedHeading())
+            + " near=" + returnCensus.view() + " far=" + returnCensus.far());
         noteKept(exit);
     }
 
@@ -623,13 +641,19 @@ final class HunterPilot {
         returning = null;
     }
 
+    private String returnCause = "closed";
+    private HunterFrontPath.Census returnCensus = HunterFrontPath.NONE;
+    private String searchKey = "";
+    private static final int PASS_TICKS = 4;
+    private long searchedAt = -PASS_TICKS;
+    private long extendedAt = -PASS_TICKS;
     private int searchRuns;
 
     private void produce() {
         long started = System.nanoTime();
         long here = cellOf(player);
         HunterFrontTerrain terrain = new HunterFrontTerrain(route, grid);
-        if (grid.perceptionRevision() != foundRevision || here != foundCell) search(terrain, here);
+        if ((grid.perceptionRevision() != foundRevision || here != foundCell) && route.clockTick - searchedAt >= PASS_TICKS) search(terrain, here);
         decide(terrain);
         if (goal == null && retryable()) {
             long refreshing = System.nanoTime();
@@ -663,11 +687,22 @@ final class HunterPilot {
 
     private void search(HunterFrontTerrain terrain, long here) {
         long searching = System.nanoTime();
+        searchedAt = route.clockTick;
         searchRuns++;
-        searched = settle(HunterFrontPath.search(terrain, here, produced, route.acquisitionHeading()), here, terrain);
+        HunterFrontPath.Found raw = HunterFrontPath.search(terrain, here, produced, route.acquisitionHeading());
+        noteSearch(raw, System.nanoTime() - searching);
+        searched = settle(raw, here, terrain);
         route.noteTiming(HunterMeasurements::search, System.nanoTime() - searching);
         foundRevision = grid.perceptionRevision();
         foundCell = here;
+    }
+
+    private void noteSearch(HunterFrontPath.Found raw, long nanos) {
+        String key = raw.outcome() + ":" + raw.census().view() + ":" + raw.census().far() + ":" + raw.census().edges();
+        if (key.equals(searchKey)) return;
+        searchKey = key;
+        route.runtime.log("FRONT_SEARCH outcome=" + raw.outcome() + " near=" + raw.census().view() + " beyond=" + raw.census().far()
+            + " edges=" + raw.census().edges() + " visited=" + raw.census().visited() + String.format(java.util.Locale.ROOT, " ms=%.1f", nanos / 1e6));
     }
 
     private void noteDecision() {
@@ -828,6 +863,14 @@ final class HunterPilot {
         HunterCourse course = route.course;
         if (!seedCourse(course)) return;
         course.advance(player, grid.trailMap.width() / 2);
+        if (route.clockTick - extendedAt >= PASS_TICKS) {
+            extendedAt = route.clockTick;
+            extendAhead(course);
+        }
+        course.advance(player, grid.trailMap.width() / 2);
+    }
+
+    private void extendAhead(HunterCourse course) {
         Set<Long> selectedLine = selectedFlightLine();
         int walked = 0;
         for (int segment = 0; segment < radius * 2; segment++) {
@@ -842,7 +885,6 @@ final class HunterPilot {
             noteAppend(found);
         }
         route.noteTiming(HunterMeasurements::walks, walked);
-        course.advance(player, grid.trailMap.width() / 2);
     }
 
     private void noteAppend(HunterCourseSearch.Found found) {

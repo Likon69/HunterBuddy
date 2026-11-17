@@ -45,6 +45,7 @@ public final class HunterTrailMap {
     private double traveledSinceProjection;
     private boolean offBranch;
     private double crossingAngle = Math.PI / 2;
+    private String refusedPair = "";
     private final Set<Long> dirtyRegions = new HashSet<>();
     final HunterRouteTrace trace = new HunterRouteTrace(residentRegions::contains, dirtyRegions::add);
     private Consumer<String> log = line -> {};
@@ -238,6 +239,7 @@ public final class HunterTrailMap {
 
     private void setEngaged(String id) {
         engaged = id;
+        refusedPair = "";
         for (String stale : outsideResidentRegions()) {
             long owner = branches.get(stale).owner();
             removeGeometry(stale);
@@ -507,6 +509,7 @@ public final class HunterTrailMap {
         if (cursors.containsKey(under.id()) && directions.containsKey(under.id())) resume(under.id(), entrance, trace.heading());
         else enter(under, entrance, trace.heading());
         offBranch = false;
+        refusedPair = "";
         logHandOff(from, under, entrance);
     }
 
@@ -520,7 +523,13 @@ public final class HunterTrailMap {
         if (from == null || heading == null || !trailAhead()) return false;
         double tangent = localTangent(under, closest(under.line(), HunterPolyline.point(entrance)));
         boolean joined = junctions.values().stream().anyMatch(junction -> touches(junction, from.id()) && touches(junction, under.id()));
-        return !joined && Math.abs(Math.IEEEremainder(tangent - heading, Math.PI)) >= crossingAngle;
+        double angle = Math.abs(Math.IEEEremainder(tangent - heading, Math.PI));
+        boolean refused = !joined && angle >= crossingAngle;
+        if (refused && !refusedPair.equals(from.id() + ">" + under.id())) {
+            refusedPair = from.id() + ">" + under.id();
+            log.accept("HANDOFF_REFUSED from=" + from.id() + " to=" + under.id() + " angle=" + Math.round(Math.toDegrees(angle)));
+        }
+        return refused;
     }
 
     private void logHandOff(Branch from, Branch to, long entrance) {

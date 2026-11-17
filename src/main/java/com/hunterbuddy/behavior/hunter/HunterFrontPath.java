@@ -17,7 +17,7 @@ final class HunterFrontPath {
 
     record Other(long cell, long attach, int depth, List<Long> fragment, List<Long> backbone, String origin) {}
 
-    record Census(int view, int far, int edges) {}
+    record Census(int view, int far, int edges, int visited) {}
 
     record Found(Outcome outcome, List<Long> path, boolean tie, List<Other> others, Census census, HunterFrontSection sections) {
         Found(Outcome outcome, List<Long> path, boolean tie, List<Other> others, Census census) {
@@ -39,7 +39,7 @@ final class HunterFrontPath {
     }
 
     static final int SAME_FRONT_CELLS = 1;
-    static final Census NONE = new Census(0, 0, 0);
+    static final Census NONE = new Census(0, 0, 0, 0);
     static final Found NOWHERE = new Found(Outcome.LOST, List.of(), false, List.of(), NONE);
     private final Terrain terrain;
     private final long player;
@@ -105,7 +105,7 @@ final class HunterFrontPath {
     private Found outcome() {
         List<Long> near = fronts.keySet().stream().filter(terrain::view).toList();
         List<Other> beyond = fronts.keySet().stream().filter(cell -> !terrain.view(cell)).map(this::beyond).toList();
-        Census census = new Census(near.size(), beyond.size(), edges.size());
+        Census census = new Census(near.size(), beyond.size(), edges.size(), parent.size());
         if (!near.isEmpty()) return found(Outcome.FRONT, near, beyond, census);
         if (!edges.isEmpty()) return found(Outcome.REACH, List.copyOf(edges.keySet()), beyond, census);
         return closed(beyond, census);

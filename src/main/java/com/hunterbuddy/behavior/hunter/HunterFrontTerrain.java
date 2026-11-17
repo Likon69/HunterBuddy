@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter;
 
+import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
 import java.util.List;
 import net.minecraft.server.network.ChunkFilter;
 
@@ -9,6 +10,10 @@ final class HunterFrontTerrain implements HunterFrontPath.Terrain, HunterFrontGo
     private final HunterGrid grid;
     private final HunterTrailExclusions exclusions;
     private final int radius;
+    private static final byte UNKNOWN = 0;
+    private static final byte ALLOWED = 1;
+    private static final byte FORBIDDEN = 2;
+    private final Long2ByteOpenHashMap forbidden = new Long2ByteOpenHashMap();
 
     HunterFrontTerrain(HunterRoute route, HunterGrid grid) {
         this.route = route;
@@ -25,7 +30,16 @@ final class HunterFrontTerrain implements HunterFrontPath.Terrain, HunterFrontGo
 
     @Override public boolean fresh(long cell) { return !grid.wasReceived(cell); }
 
-    @Override public boolean step(long from, long to) { return !exclusions.forbidden(to) && exclusions.allowedStep(from, to); }
+    @Override public boolean step(long from, long to) { return !forbidden(to) && exclusions.allowedStep(from, to); }
+
+    private boolean forbidden(long cell) {
+        byte known = forbidden.get(cell);
+        if (known == UNKNOWN) {
+            known = exclusions.forbidden(cell) ? FORBIDDEN : ALLOWED;
+            forbidden.put(cell, known);
+        }
+        return known == FORBIDDEN;
+    }
 
     @Override public boolean towardHighway(List<Long> line) { return exclusions.towardHighway(line); }
 
