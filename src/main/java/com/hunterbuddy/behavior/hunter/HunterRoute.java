@@ -792,11 +792,15 @@ public final class HunterRoute {
         Set<Long> cells = HunterTrailSeed.component(center, reach, trail);
         Set<Long> corridor = followed == null ? Set.of()
             : HunterTrailSeed.component(center, reach, trail.and(HunterTrailSeed.corridor(center, followed, grid.trailMap.width() / 2)));
-        boolean continues = followed != null && HunterTrailSeed.reachesAhead(corridor, reach);
-        Double toward = continues ? followed : towardFront(grid, center);
+        Double toward = towardFront(grid, center);
         if (toward == null) { runtime.log("MAP_SEED_SKIPPED reason=no-front-or-hold cells=" + cells.size() + " " + seedCensus(grid, center)); return null; }
-        HunterTrailSeed.Fit fit = HunterTrailSeed.fit(continues ? corridor : cells, toward, continues);
+        HunterTrailSeed.Fit fit = HunterTrailSeed.fit(cells, toward);
         if (fit == null) { runtime.log("MAP_SEED_SKIPPED reason=insufficient-known-trail cells=" + cells.size()); return null; }
+        boolean continues = followed != null && HunterTrailSeed.reachesAhead(corridor, reach)
+            && HunterTrailSeed.apart(fit.direction().axis(), followed, Math.toRadians(settings.decimal("crossing-angle")));
+        HunterTrailSeed.Fit aligned = continues ? HunterTrailSeed.fit(corridor, followed, true) : null;
+        if (aligned != null) fit = aligned;
+        continues = aligned != null;
         HunterTrailMap.Branch seeded = grid.trailMap.seed(fit.line(), fit.width(), here);
         if (seeded == null) { runtime.log("MAP_SEED_SKIPPED reason=seed-region-or-overlap " + seedCensus(grid, center)); return null; }
         runtime.log("MAP_SEED id=" + seeded.id() + " cells=" + fit.cells() + " line=" + seeded.line().size() + " width=" + fit.width()

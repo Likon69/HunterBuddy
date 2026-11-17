@@ -28,6 +28,10 @@ final class HunterTrailSeed {
         };
     }
 
+    static boolean apart(double axis, double heading, double angle) {
+        return Math.abs(Math.IEEEremainder(axis - heading, Math.PI)) >= angle;
+    }
+
     static boolean reachesAhead(Set<Long> cells, Reach reach) {
         return cells.stream().anyMatch(cell -> HunterPolyline.distance(cell, reach.origin()) >= reach.radius() / CONTINUATION_DIVISOR);
     }
