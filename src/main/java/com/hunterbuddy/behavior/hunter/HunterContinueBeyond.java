@@ -12,24 +12,24 @@ final class HunterContinueBeyond {
 
     HunterContinueBeyond(Consumer<String> log) { this.log = log; }
 
-    List<HunterExit> narrow(List<List<HunterFrontPath.Other>> groups, List<HunterExit> open, long here, Double followed, int midView, double angle) {
+    List<HunterExit> narrow(List<List<HunterFrontPath.Other>> groups, List<HunterExit> open, long here, double followed, String source, int midView, double angle) {
         boolean single = groups.size() == 1;
         List<Candidate> candidates = new ArrayList<>();
         for (List<HunterFrontPath.Other> members : groups) {
             HunterFrontPath.Other entry = members.stream().min(Comparator.comparingInt(HunterFrontPath.Other::depth)).orElseThrow();
-            double relative = followed == null ? Double.NaN : Math.abs(Math.IEEEremainder(heading(here, path(entry), midView) - followed, 2 * Math.PI));
+            double relative = Math.abs(Math.IEEEremainder(heading(here, path(entry), midView) - followed, 2 * Math.PI));
             if (single || relative <= angle) candidates.add(new Candidate(members, entry.depth(), relative));
         }
         Candidate chosen = candidates.stream().min(Comparator.comparingInt(Candidate::depth)).orElse(null);
         if (chosen == null) return List.of();
-        log.accept("CONTINUE_BEYOND chosen=" + (Double.isNaN(chosen.relative()) ? "unknown" : Math.round(Math.toDegrees(chosen.relative())))
+        log.accept("CONTINUE_BEYOND chosen=" + Math.round(Math.toDegrees(chosen.relative())) + " source=" + source
             + " depth=" + chosen.depth() + " candidates=" + candidates.size() + " groups=" + groups.size() + " reason=" + (single ? "single" : "aligned"));
         List<Long> cells = chosen.members().stream().map(HunterFrontPath.Other::cell).toList();
         return open.stream().filter(exit -> exit.overlaps(cells)).toList();
     }
 
-    static String degrees(long here, List<Long> path, int midView, Double followed) {
-        if (followed == null || path.isEmpty()) return "unknown";
+    static String degrees(long here, List<Long> path, int midView, double followed) {
+        if (path.isEmpty()) return "unknown";
         return String.valueOf(Math.round(Math.toDegrees(Math.abs(Math.IEEEremainder(heading(here, path, midView) - followed, 2 * Math.PI)))));
     }
 

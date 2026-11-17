@@ -477,8 +477,13 @@ final class HunterPilot {
 
     private List<HunterExit> continuation(HunterFrontPath.Found closed, long here) {
         if (returning != null || peek != null) return List.of();
-        return beyond.narrow(forks.groups(closed), openExits(), here, grid.trailMap.followedHeading(), midView(),
+        return beyond.narrow(forks.groups(closed), openExits(), here, carriedHeading(), grid.trailMap.followedHeading() == null ? "start" : "flown", midView(),
             Math.toRadians(route.settings.decimal("crossing-angle")));
+    }
+
+    private double carriedHeading() {
+        Double flown = grid.trailMap.followedHeading();
+        return flown != null ? flown : route.acquisitionHeading();
     }
 
     private int midView() {
@@ -630,7 +635,7 @@ final class HunterPilot {
         if (exit.id().equals(returning)) return;
         returning = exit.id();
         route.runtime.log("RETURN_BEGIN exit=" + exit.id() + " attach=" + HunterExitRegistry.text(exit.attach()) + " path=" + pick.path().size()
-            + " reason=" + returnCause + " heading=" + HunterContinueBeyond.degrees(cellOf(player), pick.path(), midView(), grid.trailMap.followedHeading())
+            + " reason=" + returnCause + " heading=" + HunterContinueBeyond.degrees(cellOf(player), pick.path(), midView(), carriedHeading())
             + " near=" + returnCensus.view() + " far=" + returnCensus.far());
         noteKept(exit);
     }
