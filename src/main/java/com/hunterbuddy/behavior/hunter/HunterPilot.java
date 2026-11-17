@@ -67,6 +67,15 @@ final class HunterPilot {
     private String departingFront;
     private final Set<String> leftFronts = new HashSet<>();
     private final Set<String> newExits = new HashSet<>();
+    private final Set<String> peekedExits = new HashSet<>();
+    private final Set<String> peekBranches = new HashSet<>();
+    private Peek peek;
+
+    private record Peek(String exit, String front, long started, String result, boolean received, int newExits) {
+        boolean back() { return result != null; }
+        String target() { return back() ? front : exit; }
+        Peek returnToFront(String kind, boolean loaded, int discovered) { return new Peek(exit, front, started, kind, loaded, discovered); }
+    }
     private long lastFront = NO_FRONT;
     private String foundFrontExit;
     private final HunterFrontGoal goals = new HunterFrontGoal();
@@ -157,6 +166,9 @@ final class HunterPilot {
     void restoreExits(List<HunterExit> saved) {
         leftFronts.clear();
         newExits.clear();
+        peekedExits.clear();
+        peekBranches.clear();
+        peek = null;
         exits.restore(saved);
     }
 
@@ -270,6 +282,7 @@ final class HunterPilot {
     }
 
     private void resetBranch(String engaged) {
+        if (!sameDimension()) abortPeek("dimension-changed");
         newExits.clear();
         goals.reset();
         branch = engaged;
@@ -364,6 +377,19 @@ final class HunterPilot {
     }
 
     private HunterFrontPath.Found settle(HunterFrontPath.Found result, long here, HunterFrontTerrain terrain) {
+        if (peek != null) {
+            Optional<HunterExit> target = exits.byId(peek.target()).filter(HunterExit::open);
+            if (target.isEmpty()) {
+                abortPeek("exit-unavailable");
+                return HunterFrontPath.NOWHERE;
+            }
+            if (!within(target.get(), here)) return returnTo(result, here, terrain);
+            if (!peek.back()) {
+                if (!finishPeek(result, target.get(), here)) return HunterFrontPath.NOWHERE;
+                return returnTo(result, here, terrain);
+            }
+            arrive(target.get());
+        }
         boolean reaching = result.outcome() == HunterFrontPath.Outcome.FRONT || result.outcome() == HunterFrontPath.Outcome.REACH;
         boolean returnKept = keepsReturn(result);
         if (result.outcome() == HunterFrontPath.Outcome.FRONT && !returnKept) lastFront = result.path().getLast();
@@ -398,7 +424,7 @@ final class HunterPilot {
     }
 
     private boolean earlyExit(HunterExit exit) {
-        return newExits.contains(exit.id()) && !leftFronts.contains(exit.id());
+        return newExits.contains(exit.id()) && !leftFronts.contains(exit.id()) && !peekedExits.contains(exit.id());
     }
 
     private boolean keepsReturn(HunterFrontPath.Found result) {
@@ -435,13 +461,17 @@ final class HunterPilot {
         closeReceived();
         if (returning != null && exits.byId(returning).filter(HunterExit::open).isEmpty()) endReturn("exit-closed");
         skipped.clear();
-        if (departingFront != null) skipped.add(departingFront);
+        if (departingFront != null && (peek == null || !peek.back())) skipped.add(departingFront);
         return pickReturn(closed, here, terrain);
     }
 
     private HunterFrontPath.Found pickReturn(HunterFrontPath.Found closed, long here, HunterFrontTerrain terrain) {
         Optional<HunterReturnPick.Pick> pick = picker.pick(openExits(), returning, here, returnTerrain());
         if (pick.isPresent()) return follow(pick.get(), closed, here, terrain);
+        if (peek != null) {
+            abortPeek("no-path");
+            return HunterFrontPath.NOWHERE;
+        }
         if (returning == null) return exhausted(closed);
         skipped.add(returning);
         endReturn("no-path");
@@ -458,6 +488,10 @@ final class HunterPilot {
         if (goals.reachable(plan, terrain, this::unavailable)) {
             beginReturn(pick);
             noteExitAtOnce(pick.exit());
+            if (peek != null && within(pick.exit(), here)) {
+                arrive(pick.exit());
+                return settle(HunterFrontPath.search(terrain, here, produced, route.acquisitionHeading()), here, terrain);
+            }
             return plan;
         }
         if (within(pick.exit(), here)) {
@@ -466,13 +500,59 @@ final class HunterPilot {
             return settle(HunterFrontPath.search(terrain, here, produced, route.acquisitionHeading()), here, terrain);
         }
         route.runtime.log("RETURN_REFUSED exit=" + pick.exit().id() + " reason=no-goal");
+        if (peek != null) {
+            abortPeek("no-goal");
+            return HunterFrontPath.NOWHERE;
+        }
         skipped.add(pick.exit().id());
         endReturn("no-goal");
         return pickReturn(closed, here, terrain);
     }
 
     private void noteExitAtOnce(HunterExit exit) {
-        if (departingFront != null) route.runtime.log("EXITS_AT_ONCE left=" + departingFront + " to=" + exit.id());
+        if (departingFront == null || peek != null) return;
+        peek = new Peek(exit.id(), departingFront, route.clockTick, null, false, 0);
+        peekedExits.add(exit.id());
+        route.runtime.log("EXITS_AT_ONCE left=" + departingFront + " to=" + exit.id());
+        route.runtime.log("PEEK_BEGIN id=" + exit.id() + " from=" + departingFront);
+    }
+
+    private boolean finishPeek(HunterFrontPath.Found result, HunterExit exit, long here) {
+        if (result.outcome() != HunterFrontPath.Outcome.FRONT && result.outcome() != HunterFrontPath.Outcome.REACH
+            && result.outcome() != HunterFrontPath.Outcome.DEAD_END && result.outcome() != HunterFrontPath.Outcome.CLOSED) {
+            abortPeek("search-" + result.outcome().name().toLowerCase(Locale.ROOT));
+            return false;
+        }
+        Optional<HunterExit> front = exits.byId(peek.front()).filter(HunterExit::open);
+        if (front.isEmpty()) {
+            abortPeek("exit-unavailable");
+            return false;
+        }
+        boolean received = exit.cells().stream().noneMatch(this::touchesUnreceived);
+        if (received) exits.close(exit.id(), "peek-received");
+        else {
+            peekBranches.add(exit.id());
+            exits.release(exit.id());
+        }
+        int discovered = forks.registerBeyond(route.dimension(), result, exit, front.get(), here);
+        String kind = received && discovered == 0 ? "zone" : "branch";
+        peek = peek.returnToFront(kind, received, discovered);
+        newExits.clear();
+        endReturn("peek-inspected");
+        return true;
+    }
+
+    private void abortPeek(String reason) {
+        if (peek == null) return;
+        route.runtime.log("PEEK_ABORT id=" + peek.exit() + " reason=" + reason + " ticks=" + (route.clockTick - peek.started()));
+        peek = null;
+        newExits.clear();
+        endReturn("peek-aborted");
+    }
+
+    private boolean reservedForPeek(HunterExit exit) {
+        return exit.id().equals(departingFront) || peekBranches.contains(exit.id())
+            || peek != null && (exit.id().equals(peek.exit()) || exit.id().equals(peek.front()));
     }
 
     private void reachExit(long here) {
@@ -485,6 +565,14 @@ final class HunterPilot {
     }
 
     private void arrive(HunterExit exit) {
+        if (peek != null) {
+            if (!peek.back()) return;
+            route.runtime.log("PEEK_END id=" + peek.exit() + " result=" + peek.result() + " ticks=" + (route.clockTick - peek.started())
+                + " received=" + peek.received() + " newExits=" + peek.newExits());
+            peek = null;
+            departingFront = null;
+        }
+        peekBranches.remove(exit.id());
         newExits.clear();
         exits.engage(exit.id());
         endReturn("reached");
@@ -493,11 +581,11 @@ final class HunterPilot {
     private int marginCells() { return (int) Math.ceil(margin / CELL_BLOCKS); }
 
     private void closeReached(long here) {
-        exits.open(route.dimension()).stream().filter(exit -> exit.cells().contains(here)).map(HunterExit::id).forEach(exits::close);
+        exits.open(route.dimension()).stream().filter(exit -> !reservedForPeek(exit)).filter(exit -> exit.cells().contains(here)).map(HunterExit::id).forEach(exits::close);
     }
 
     private void closeReceived() {
-        exits.open(route.dimension()).stream().filter(exit -> exit.cells().stream().noneMatch(this::touchesUnreceived))
+        exits.open(route.dimension()).stream().filter(exit -> !reservedForPeek(exit)).filter(exit -> exit.cells().stream().noneMatch(this::touchesUnreceived))
             .map(HunterExit::id).forEach(id -> exits.close(id, "received"));
     }
 
@@ -514,7 +602,7 @@ final class HunterPilot {
 
     private List<HunterExit> openExits() {
         return exits.open(route.dimension()).stream().filter(exit -> !skipped.contains(exit.id()))
-            .filter(exit -> departingFront == null || earlyExit(exit)).toList();
+            .filter(exit -> peek != null ? exit.id().equals(peek.target()) : departingFront == null || earlyExit(exit)).toList();
     }
 
     private void beginReturn(HunterReturnPick.Pick pick) {

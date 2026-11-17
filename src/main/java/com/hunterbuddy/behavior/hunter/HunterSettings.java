@@ -54,7 +54,7 @@ public final class HunterSettings {
             .description("Follow old trails with the behavior flight stack. Changing mode restarts HunterBot and releases its previous controls.")
             .defaultValue(false).onChanged(value -> modeChanged.run()).build());
         exitsAtOnce = group.add(new BoolSetting.Builder().name("exits-at-once")
-            .description("M: test only: leave the followed branch for an open exit as soon as one is registered; the left branch front becomes an exit")
+            .description("M: test only: inspect a new open exit once, then return to the left branch front")
             .defaultValue(false).build());
         group.add(new ButtonSetting("hunter-reset-route", "Forget the current and recent trail routes, saved frontiers, the branch map, the bot routes, saved regear and visited trace in every saved region of this server while HunterBot is stopped.",
             "Reset route", () -> actionRunner.accept(HunterRouteReset::request)));

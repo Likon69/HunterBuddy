@@ -47,21 +47,26 @@ final class HunterExitRegistry {
     }
 
     void register(HunterDimension dimension, Candidate candidate) {
-        Optional<HunterExit> known = exits.values().stream().filter(exit -> exit.dimension() == dimension && exit.open() && exit.overlaps(candidate.cells())).findFirst();
-        if (known.isPresent()) merge(known.get(), candidate);
-        else absorbOrCreate(dimension, candidate);
+        register(dimension, candidate, Set.of());
     }
 
-    private void absorbOrCreate(HunterDimension dimension, Candidate candidate) {
-        List<HunterExit> touching = touching(dimension, candidate);
+    void register(HunterDimension dimension, Candidate candidate, Set<String> preserved) {
+        Optional<HunterExit> known = exits.values().stream().filter(exit -> !preserved.contains(exit.id())
+            && exit.dimension() == dimension && exit.open() && exit.overlaps(candidate.cells())).findFirst();
+        if (known.isPresent()) merge(known.get(), candidate);
+        else absorbOrCreate(dimension, candidate, preserved);
+    }
+
+    private void absorbOrCreate(HunterDimension dimension, Candidate candidate, Set<String> preserved) {
+        List<HunterExit> touching = touching(dimension, candidate, preserved);
         if (!touching.isEmpty()) absorb(touching, candidate);
         else create(dimension, candidate);
     }
 
-    private List<HunterExit> touching(HunterDimension dimension, Candidate candidate) {
+    private List<HunterExit> touching(HunterDimension dimension, Candidate candidate, Set<String> preserved) {
         Set<Long> reach = new HashSet<>();
         Stream.concat(candidate.cells().stream(), candidate.fragment().stream()).forEach(cell -> neighbourhood(cell, reach));
-        return exits.values().stream().filter(exit -> exit.dimension() == dimension && exit.open()
+        return exits.values().stream().filter(exit -> !preserved.contains(exit.id()) && exit.dimension() == dimension && exit.open()
             && Stream.concat(exit.cells().stream(), exit.fragment().stream()).anyMatch(reach::contains)).toList();
     }
 

@@ -3,9 +3,11 @@ package com.hunterbuddy.behavior.hunter;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
@@ -21,6 +23,10 @@ final class HunterForkExits {
     }
 
     void register(HunterDimension dimension, HunterFrontPath.Found found) {
+        register(dimension, found, Set.of());
+    }
+
+    private void register(HunterDimension dimension, HunterFrontPath.Found found, Set<String> preserved) {
         Map<Long, HunterFrontPath.Other> pool = new LinkedHashMap<>();
         found.others().forEach(other -> pool.put(other.cell(), other));
         if (!found.path().isEmpty()) component(found.path().getLast(), pool);
@@ -33,8 +39,37 @@ final class HunterForkExits {
                 log.accept("EXIT_REFUSED branch=" + dimension + ":" + HunterExitRegistry.text(candidate.attach()) + ":" + HunterExitRegistry.text(candidate.entry()) + " reason=toward-highway cells=" + candidate.cells().size());
                 continue;
             }
-            exits.register(dimension, candidate);
+            exits.register(dimension, candidate, preserved);
         }
+    }
+
+    int registerBeyond(HunterDimension dimension, HunterFrontPath.Found found, HunterExit inspected, HunterExit front, long here) {
+        Set<String> known = new HashSet<>();
+        exits.snapshot().forEach(exit -> known.add(exit.id()));
+        List<HunterFrontPath.Other> observations = new ArrayList<>(found.others());
+        if (!found.path().isEmpty() && (found.outcome() == HunterFrontPath.Outcome.FRONT || found.outcome() == HunterFrontPath.Outcome.REACH)) {
+            String origin = found.outcome() == HunterFrontPath.Outcome.REACH ? HunterFrontPath.BEYOND_VIEW : "fork";
+            observations.add(new HunterFrontPath.Other(found.path().getLast(), here, found.path().size(), found.path(), List.of(here), origin));
+        }
+        List<HunterFrontPath.Other> beyond = new ArrayList<>();
+        for (HunterFrontPath.Other other : observations) {
+            List<Long> path = new ArrayList<>(other.backbone().reversed());
+            path.addAll(other.fragment());
+            int at = lastIntersection(path, inspected.cells());
+            if (at <= lastIntersection(path, front.cells()) || at == path.size() - 1) continue;
+            beyond.add(new HunterFrontPath.Other(other.cell(), path.get(at), other.depth(),
+                path.subList(at, path.size()), path.subList(0, at + 1).reversed(), other.origin()));
+        }
+        register(dimension, new HunterFrontPath.Found(found.outcome(), List.of(front.entry()), found.tie(), beyond, found.census()),
+            Set.of(inspected.id(), front.id()));
+        return (int) exits.open(dimension).stream().filter(exit -> !known.contains(exit.id())
+            && !exit.id().equals(inspected.id()) && !exit.id().equals(front.id())).count();
+    }
+
+    private static int lastIntersection(List<Long> path, List<Long> cells) {
+        int last = -1;
+        for (int at = 0; at < path.size(); at++) if (cells.contains(path.get(at))) last = at;
+        return last;
     }
 
     List<Long> frontCells(HunterFrontPath.Found found) {
