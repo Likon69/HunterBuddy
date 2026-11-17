@@ -24,7 +24,11 @@ public final class JsonlSink implements TraceSink {
     private final AtomicLong dropped = new AtomicLong();
     private final AtomicLong written = new AtomicLong();
     private volatile String error;
-    private String bot = "lab";
+    private String bot = "engine";
+
+    public JsonlSink(Path directory) {
+        this(directory, () -> false);
+    }
 
     public JsonlSink(Path directory, BooleanSupplier fullTrace) {
         this.directory = Objects.requireNonNull(directory);

@@ -1,9 +1,7 @@
-package com.hunterbuddy.behavior.lab;
+package com.hunterbuddy.behavior.core;
 
-import com.hunterbuddy.behavior.core.Sensors;
-
-public final class SimulatedSensors {
-    private SimulatedSensors() {
+public final class InitialSensors {
+    private InitialSensors() {
     }
 
     public static Sensors idle() {

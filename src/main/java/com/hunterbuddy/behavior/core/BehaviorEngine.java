@@ -11,9 +11,6 @@ import com.hunterbuddy.behavior.hooks.Contributor;
 import com.hunterbuddy.behavior.hooks.Hook;
 import com.hunterbuddy.behavior.hooks.HookEntry;
 import com.hunterbuddy.behavior.hooks.TreeHooks;
-import com.hunterbuddy.behavior.lab.LabBot;
-import com.hunterbuddy.behavior.lab.LiveLabBot;
-import com.hunterbuddy.behavior.lab.SimulatedSensors;
 import com.hunterbuddy.behavior.mc.ResumeGate;
 import com.hunterbuddy.behavior.nodes.Fail;
 import com.hunterbuddy.behavior.nodes.ReactiveSelector;
@@ -78,7 +75,7 @@ public final class BehaviorEngine {
     private final RingSink ring = new RingSink();
     private final Consumer<StopReport> stopped;
     private final Deque<Runnable> pending = new ArrayDeque<>();
-    private final Sensors sensors = SimulatedSensors.idle();
+    private final Sensors sensors = InitialSensors.idle();
     private Bot bot;
     private Bot lifecycleBot;
     private Callback callback = Callback.NONE;
@@ -151,7 +148,7 @@ public final class BehaviorEngine {
     }
 
     public void switchBot(Bot next) {
-        switchBot(next, next instanceof LabBot ? "simulated" : worldKey);
+        switchBot(next, worldKey);
     }
 
     public void switchBot(Bot next, String key) {
@@ -171,7 +168,7 @@ public final class BehaviorEngine {
 
     private void checkBot(Bot next) {
         Objects.requireNonNull(next);
-        if (!(next instanceof LiveLabBot) && !bots.names().contains(next.name())) {
+        if (!bots.names().contains(next.name())) {
             throw new IllegalArgumentException("Bot not registered: " + next.name());
         }
     }
