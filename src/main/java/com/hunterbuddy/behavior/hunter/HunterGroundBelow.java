@@ -47,7 +47,7 @@ final class HunterGroundBelow {
         return !sensors.inLava() && drySolid(floor) && drySolid(predicted);
     }
 
-    private static boolean drySolid(Floor floor) { return floor != null && floor.solid() && !floor.lava(); }
+    static boolean drySolid(Floor floor) { return floor != null && floor.solid() && !floor.lava(); }
 
     static boolean hasLavaNearPlatform(WorldReader world, BlockPos platform) {
         for (int dx = PLATFORM_SCAN_MIN; dx <= PLATFORM_SCAN_MAX; dx++) {

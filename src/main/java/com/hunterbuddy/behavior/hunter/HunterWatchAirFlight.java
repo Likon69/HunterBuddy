@@ -18,6 +18,8 @@ public final class HunterWatchAirFlight extends Action {
 
     boolean stopped() { return owned && !route.outputs.ownElytra(); }
 
+    void handOff() { owned = false; }
+
     @Override
     protected void onActionStart(TickContext ctx) { owned = false; }
 

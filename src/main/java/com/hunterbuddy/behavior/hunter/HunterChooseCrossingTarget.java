@@ -26,7 +26,7 @@ public final class HunterChooseCrossingTarget extends Action {
             if (check.aim.untried()) beginFlight(ctx.sensors());
             chooseReusedPortal(grid, trail);
             BlockPos target = check.reused.present() ? aboveReusedPortal(grid, trail) : shiftedTarget(grid, trail);
-            if (target == null) return fail(FailureCode.UNREACHABLE, "no untried crossing cell on the trail");
+            if (target == null) return fail(FailureCode.UNREACHABLE, "no untried loaded trail cell with dry solid ground");
             check.aim.aimAt(target);
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
@@ -79,10 +79,11 @@ public final class HunterChooseCrossingTarget extends Action {
     private BlockPos shiftedTarget(HunterGrid grid, HunterTrailChunks trail) {
         int y = check.originDimension == HunterDimension.NETHER ? Math.max(NETHER_MIN_Y, check.aim.flightY()) : check.aim.flightY();
         BlockPos source = check.source.block();
-        boolean sourceOnTrail = check.aim.first() && trail.allowed(grid, check.originDimension, source.getX() >> 4, source.getZ() >> 4);
+        boolean sourceOnTrail = check.aim.first() && trail.era(grid, check.originDimension, source.getX() >> 4, source.getZ() >> 4).trail();
         BlockPos candidate = new BlockPos(source.getX(), y, source.getZ());
-        if (sourceOnTrail && HunterGroundBelow.targetAllowed(check.route.world, candidate)) return candidate;
+        if (sourceOnTrail && HunterGroundBelow.drySolid(HunterGroundBelow.scan(check.route.world, candidate))) return candidate;
         return new HunterCrossingTargets(grid, check.originDimension, trail, check.route.world)
-            .shiftTarget(source, check.aim.tried(), check.aim.arrivalHeading(), y);
+            .shiftTarget(source, check.aim.tried(), check.aim.arrivalHeading(), y,
+                point -> HunterGroundBelow.drySolid(HunterGroundBelow.scan(check.route.world, point)));
     }
 }

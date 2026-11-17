@@ -1,0 +1,33 @@
+package com.hunterbuddy.behavior.hunter;
+
+import com.hunterbuddy.behavior.core.Action;
+import com.hunterbuddy.behavior.core.FailureCode;
+import com.hunterbuddy.behavior.core.NodeResult;
+import com.hunterbuddy.behavior.core.Success;
+import com.hunterbuddy.behavior.core.TickContext;
+
+final class HunterHandOffToAirApproach extends Action {
+    private final HunterCheckContext check;
+    private final HunterAirLeg leg;
+    private final HunterNativeCourse course;
+
+    HunterHandOffToAirApproach(HunterCheckContext check, HunterAirLeg leg, HunterNativeCourse course) {
+        super("hand-off-to-local-air-approach");
+        this.check = check;
+        this.leg = leg;
+        this.course = course;
+    }
+
+    @Override
+    protected NodeResult onActionTick(TickContext ctx) {
+        try {
+            course.launched = true;
+            leg.watch().handOff();
+            check.route.runtime.log("AIR_APPROACH_HANDOFF check=" + check.id + " attempt=" + check.aim.attemptNumber()
+                + " distance=" + leg.approach().distance(ctx.sensors()));
+            return Success.INSTANCE;
+        } catch (RuntimeException ex) {
+            return fail(FailureCode.FAULT, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName()));
+        }
+    }
+}

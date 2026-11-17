@@ -88,11 +88,11 @@ final class HunterAirCrossing {
         return guard("crossing-point-not-reached", () -> true,
             checkFallback("NAVIGATE", new Sequence("navigate-crossing-in-air",
                 new HunterBeginStage(check, "NAVIGATE"), HunterAirDropTree.restoreElytraFlight(check.route, check.drop),
-                new Timeout(step, reachAirPoint(check, site, failure))),
+                new Timeout(step, reachAirPoint(check, site, step, failure))),
                 shiftOrAbort(check, "NAVIGATE", failure)));
     }
 
-    private static Node reachAirPoint(HunterCheckContext check, HunterCrossingDropSite site, HunterCheckRecord.Result failure) {
+    private static Node reachAirPoint(HunterCheckContext check, HunterCrossingDropSite site, int step, HunterCheckRecord.Result failure) {
         HunterAirLeg leg = new HunterAirLeg(new HunterAirApproach(check.route, check.aim::target), new HunterWatchAirFlight(check.route), site::cutReady);
         return new Sequence("reach-air-crossing-point",
             new HunterAimAirApproach(leg.approach()),
@@ -101,7 +101,7 @@ final class HunterAirCrossing {
                 new Guard(new Condition("predicted-anchor-ready", site::cutReady),
                     checkFallback("ARRIVAL", new HunterNoteCheckArea(check), HunterCrossingFailures.fail(check, "ARRIVAL", failure))),
                 new Guard(new Condition("crossing-target-without-cut", leg::passedWithoutCut), abandonPassedTarget(check, leg, failure)),
-                new Guard(new Condition("fly-to-crossing", leg::flying), flyAndPredictDrop(check, leg, failure))));
+                new Guard(new Condition("fly-to-crossing", leg::flying), flyAndPredictDrop(check, leg, step, failure))));
     }
 
     private static Node holdChestPiece(HunterCheckContext check) {
@@ -113,9 +113,9 @@ final class HunterAirCrossing {
         return checkFallback("NAVIGATE", new HunterPassedWithoutCut(check, leg), shiftOrAbort(check, "NAVIGATE", failure));
     }
 
-    private static Node flyAndPredictDrop(HunterCheckContext check, HunterAirLeg leg, HunterCheckRecord.Result failure) {
+    private static Node flyAndPredictDrop(HunterCheckContext check, HunterAirLeg leg, int step, HunterCheckRecord.Result failure) {
         return checkFallback("NAVIGATE", new Parallel("fly-and-predict-portal-drop", ParallelPolicy.ALL, RestartPolicy.ONCE,
-            HunterTravelTree.airborne(check.route, leg.approach()), leg.watch(), new HunterAimPortalDrop(check)),
+            HunterTravelTree.crossingAirborne(check, leg, step), leg.watch(), new HunterAimPortalDrop(check)),
             shiftOrAbort(check, "NAVIGATE", failure));
     }
 }
