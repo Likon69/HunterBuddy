@@ -70,6 +70,7 @@ public final class HunterModernTrail {
             && ctx.tick() - observedTick < OBSERVATION_TICKS) return false;
         forgetSpentIfFar(ctx, radius);
         grid.trailMap.logger(route == null ? line -> {} : route.runtime::log, ctx.tick());
+        grid.trailMap.crossingAngle(settings.decimal("crossing-angle"));
         if (route != null && grid.trailMap.engaged() == null) route.retrySeed();
         viewInput = new HunterViewInput(ctx.sensors().x(), ctx.sensors().z(), steadyHeading(), radius);
         view = view(grid, dimension, navigation, viewInput);

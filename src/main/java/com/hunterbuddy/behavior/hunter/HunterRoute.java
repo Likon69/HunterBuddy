@@ -31,6 +31,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiPredicate;
 import java.util.function.BooleanSupplier;
+import java.util.function.LongPredicate;
 import java.util.stream.Collectors;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.util.math.BlockPos;
@@ -779,29 +780,34 @@ public final class HunterRoute {
         return found.others().stream().min(Comparator.comparingInt(HunterFrontPath.Other::depth)).map(HunterFrontPath.Other::cell);
     }
 
-    private HunterTrailMap.Branch seedBranch(long center, BiPredicate<HunterTrailMap, HunterGroundPoint> alreadyCovered, String coveredReason) {
+    private HunterTrailMap.Branch seedBranch(long center, BiPredicate<HunterTrailMap, HunterGroundPoint> alreadyCovered, String coveredReason, Double followed) {
         HunterGrid grid = runtime.regions().grid();
         HunterGroundPoint here = new HunterGroundPoint(player.x() / 16, player.z() / 16);
         if (grid == null) { runtime.log("MAP_SEED_SKIPPED reason=grid-unavailable"); return null; }
         if (alreadyCovered.test(grid.trailMap, here)) { runtime.log("MAP_SEED_SKIPPED reason=" + coveredReason); return null; }
         grid.trailMap.residentRegions(grid.regions.keySet());
         HunterTrailExclusions exclusions = trailExclusions();
-        Set<Long> cells = HunterTrailSeed.component(center, new HunterTrailSeed.Reach(HunterCell.key(x(), z()), player.viewDistance()),
-            cell -> eraOf(cell).trail() && !exclusions.forbidden(cell));
-        Double toward = towardFront(grid, center);
+        HunterTrailSeed.Reach reach = new HunterTrailSeed.Reach(HunterCell.key(x(), z()), player.viewDistance());
+        LongPredicate trail = cell -> eraOf(cell).trail() && !exclusions.forbidden(cell);
+        Set<Long> cells = HunterTrailSeed.component(center, reach, trail);
+        Set<Long> corridor = followed == null ? Set.of()
+            : HunterTrailSeed.component(center, reach, trail.and(HunterTrailSeed.corridor(center, followed, grid.trailMap.width())));
+        boolean continues = HunterTrailSeed.reachesEdge(corridor, reach);
+        Double toward = continues ? followed : towardFront(grid, center);
         if (toward == null) { runtime.log("MAP_SEED_SKIPPED reason=no-front-or-hold cells=" + cells.size() + " " + seedCensus(grid, center)); return null; }
-        HunterTrailSeed.Fit fit = HunterTrailSeed.fit(cells, toward);
+        HunterTrailSeed.Fit fit = HunterTrailSeed.fit(continues ? corridor : cells, toward);
         if (fit == null) { runtime.log("MAP_SEED_SKIPPED reason=insufficient-known-trail cells=" + cells.size()); return null; }
         HunterTrailMap.Branch seeded = grid.trailMap.seed(fit.line(), fit.width(), here);
         if (seeded == null) { runtime.log("MAP_SEED_SKIPPED reason=seed-region-or-overlap " + seedCensus(grid, center)); return null; }
         runtime.log("MAP_SEED id=" + seeded.id() + " cells=" + fit.cells() + " line=" + seeded.line().size() + " width=" + fit.width()
             + " axis=" + Math.round(Math.toDegrees(fit.direction().axis())) + " sense=" + Math.round(Math.toDegrees(fit.direction().sense()))
-            + " toward=" + Math.round(Math.toDegrees(toward)));
+            + " toward=" + Math.round(Math.toDegrees(toward))
+            + " followed=" + (followed == null ? "none" : Math.round(Math.toDegrees(followed))) + " corridor=" + corridor.size() + " continues=" + continues);
         return seeded;
     }
 
     private void seedBranch(long center) {
-        seedBranch(center, HunterTrailMap::covers, "branch-already-covers-player");
+        seedBranch(center, HunterTrailMap::covers, "branch-already-covers-player", null);
     }
 
     void reengageBranch(long offTicks) {
@@ -809,7 +815,8 @@ public final class HunterRoute {
         long center = HunterCell.key(x(), z());
         if (grid == null || !eraOf(center).trail()) return;
         String from = grid.trailMap.engaged();
-        HunterTrailMap.Branch seeded = seedBranch(center, HunterTrailMap::under, "branch-under-player");
+        Double followed = modernTrail != null && Double.isFinite(modernTrail.steadyHeading()) ? modernTrail.steadyHeading() : null;
+        HunterTrailMap.Branch seeded = seedBranch(center, HunterTrailMap::under, "branch-under-player", followed);
         if (seeded != null) runtime.log("MAP_REENGAGE from=" + from + " to=" + seeded.id() + " offTicks=" + offTicks);
     }
 

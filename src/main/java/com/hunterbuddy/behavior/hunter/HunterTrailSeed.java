@@ -19,6 +19,18 @@ final class HunterTrailSeed {
 
     private HunterTrailSeed() {}
 
+    static LongPredicate corridor(long origin, double heading, double halfWidth) {
+        return cell -> {
+            double dx = HunterCell.x(cell) - HunterCell.x(origin);
+            double dz = HunterCell.z(cell) - HunterCell.z(origin);
+            return dx * Math.cos(heading) + dz * Math.sin(heading) >= 0 && Math.abs(dz * Math.cos(heading) - dx * Math.sin(heading)) <= halfWidth;
+        };
+    }
+
+    static boolean reachesEdge(Set<Long> cells, Reach reach) {
+        return cells.stream().anyMatch(cell -> HunterPolyline.distance(cell, reach.origin()) >= reach.radius() - 1);
+    }
+
     static Set<Long> component(long center, Reach reach, LongPredicate trail) {
         Set<Long> found = new HashSet<>();
         Deque<Long> pending = new ArrayDeque<>();

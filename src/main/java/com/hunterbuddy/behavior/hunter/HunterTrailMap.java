@@ -44,6 +44,7 @@ public final class HunterTrailMap {
     private HunterGroundPoint previousPlayer;
     private double traveledSinceProjection;
     private boolean offBranch;
+    private double crossingAngle = Math.PI / 2;
     private final Set<Long> dirtyRegions = new HashSet<>();
     final HunterRouteTrace trace = new HunterRouteTrace(residentRegions::contains, dirtyRegions::add);
     private Consumer<String> log = line -> {};
@@ -54,6 +55,7 @@ public final class HunterTrailMap {
     long revision() { return revision; }
     Branch branch(String id) { return id == null ? null : branches.get(id); }
     void logger(Consumer<String> sink, long tick) { log = sink; logTick = tick; }
+    void crossingAngle(double degrees) { crossingAngle = Math.toRadians(degrees); }
     Set<Long> dirtyRegions() { Set<Long> result = Set.copyOf(dirtyRegions); dirtyRegions.clear(); return result; }
 
     void enqueue(HunterFrontier frontier) {
@@ -501,10 +503,19 @@ public final class HunterTrailMap {
         if (HunterPolyline.project(under.line(), player).distance() > under.width() / 2) return;
         Branch from = branches.get(engaged);
         long entrance = under.line().get(closest(under.line(), player));
+        if (crossesFollowed(from, under, entrance)) return;
         if (cursors.containsKey(under.id()) && directions.containsKey(under.id())) resume(under.id(), entrance, trace.heading());
         else enter(under, entrance, trace.heading());
         offBranch = false;
         logHandOff(from, under, entrance);
+    }
+
+    private boolean crossesFollowed(Branch from, Branch under, long entrance) {
+        double heading = trace.heading();
+        if (from == null || !Double.isFinite(heading) || !trailAhead()) return false;
+        double tangent = localTangent(under, closest(under.line(), HunterPolyline.point(entrance)));
+        boolean joined = junctions.values().stream().anyMatch(junction -> touches(junction, from.id()) && touches(junction, under.id()));
+        return !joined && Math.abs(Math.IEEEremainder(tangent - heading, Math.PI)) >= crossingAngle;
     }
 
     private void logHandOff(Branch from, Branch to, long entrance) {
