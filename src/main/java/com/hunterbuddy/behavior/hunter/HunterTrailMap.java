@@ -510,9 +510,14 @@ public final class HunterTrailMap {
         logHandOff(from, under, entrance);
     }
 
+    Double followedHeading() {
+        double heading = trace.settledHeading();
+        return Double.isFinite(heading) ? heading : null;
+    }
+
     private boolean crossesFollowed(Branch from, Branch under, long entrance) {
-        double heading = trace.heading();
-        if (from == null || !Double.isFinite(heading) || !trailAhead()) return false;
+        Double heading = followedHeading();
+        if (from == null || heading == null || !trailAhead()) return false;
         double tangent = localTangent(under, closest(under.line(), HunterPolyline.point(entrance)));
         boolean joined = junctions.values().stream().anyMatch(junction -> touches(junction, from.id()) && touches(junction, under.id()));
         return !joined && Math.abs(Math.IEEEremainder(tangent - heading, Math.PI)) >= crossingAngle;

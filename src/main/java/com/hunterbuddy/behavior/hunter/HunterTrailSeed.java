@@ -12,6 +12,7 @@ import java.util.function.ToIntFunction;
 final class HunterTrailSeed {
     private static final int SAMPLE_LIMIT = 96;
     private static final int MIN_LINE_CELLS = 2;
+    private static final int CONTINUATION_DIVISOR = 2;
 
     record Reach(long origin, int radius) {}
     record Direction(double axis, double sense) {}
@@ -27,8 +28,8 @@ final class HunterTrailSeed {
         };
     }
 
-    static boolean reachesEdge(Set<Long> cells, Reach reach) {
-        return cells.stream().anyMatch(cell -> HunterPolyline.distance(cell, reach.origin()) >= reach.radius() - 1);
+    static boolean reachesAhead(Set<Long> cells, Reach reach) {
+        return cells.stream().anyMatch(cell -> HunterPolyline.distance(cell, reach.origin()) >= reach.radius() / CONTINUATION_DIVISOR);
     }
 
     static Set<Long> component(long center, Reach reach, LongPredicate trail) {
@@ -48,10 +49,13 @@ final class HunterTrailSeed {
     }
 
     static Fit fit(Set<Long> cells, double look) {
-        List<Long> sample = sample(cells);
+        return fit(cells, look, false);
+    }
+
+    static Fit fit(Set<Long> cells, double look, boolean aligned) {
         boolean vertical = extent(cells, HunterCell::z) > extent(cells, HunterCell::x);
-        double axis = HunterPolyline.axis(sample, vertical);
-        double sense = Math.IEEEremainder(Math.cos(axis - look) < 0 ? axis + Math.PI : axis, 2 * Math.PI);
+        double axis = aligned ? look : HunterPolyline.axis(sample(cells), vertical);
+        double sense = Math.IEEEremainder(!aligned && Math.cos(axis - look) < 0 ? axis + Math.PI : axis, 2 * Math.PI);
         double cosine = Math.cos(sense);
         double sine = Math.sin(sense);
         double offset = HunterLineFit.median(cells.stream().map(cell -> HunterCell.z(cell) * cosine - HunterCell.x(cell) * sine).toList());

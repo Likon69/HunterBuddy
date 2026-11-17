@@ -623,21 +623,33 @@ final class HunterPilot {
         returning = null;
     }
 
+    private int searchRuns;
+
     private void produce() {
         long started = System.nanoTime();
         long here = cellOf(player);
         HunterFrontTerrain terrain = new HunterFrontTerrain(route, grid);
         if (grid.perceptionRevision() != foundRevision || here != foundCell) search(terrain, here);
         decide(terrain);
-        if (goal == null && retryable()) refresh(terrain, here);
+        if (goal == null && retryable()) {
+            long refreshing = System.nanoTime();
+            refresh(terrain, here);
+            route.noteTiming(HunterMeasurements::refresh, System.nanoTime() - refreshing);
+        }
         if (goal != null) produced = goal;
+        long refusing = System.nanoTime();
         refusals = goal == null ? goals.refusals(found, terrain, this::unavailable) : "";
+        route.noteTiming(HunterMeasurements::refusals, System.nanoTime() - refusing);
+        route.noteTiming(HunterMeasurements::searches, searchRuns);
+        searchRuns = 0;
         grid.measurements.fronts(System.nanoTime() - started);
     }
 
     private void decide(HunterFrontTerrain terrain) {
+        long deciding = System.nanoTime();
         found = searched;
         goal = goals.choose(found, terrain, this::unavailable);
+        route.noteTiming(HunterMeasurements::decide, System.nanoTime() - deciding);
     }
 
     private boolean retryable() {
@@ -650,7 +662,10 @@ final class HunterPilot {
     }
 
     private void search(HunterFrontTerrain terrain, long here) {
+        long searching = System.nanoTime();
+        searchRuns++;
         searched = settle(HunterFrontPath.search(terrain, here, produced, route.acquisitionHeading()), here, terrain);
+        route.noteTiming(HunterMeasurements::search, System.nanoTime() - searching);
         foundRevision = grid.perceptionRevision();
         foundCell = here;
     }

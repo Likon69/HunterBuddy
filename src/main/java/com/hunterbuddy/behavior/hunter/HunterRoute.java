@@ -791,11 +791,11 @@ public final class HunterRoute {
         LongPredicate trail = cell -> eraOf(cell).trail() && !exclusions.forbidden(cell);
         Set<Long> cells = HunterTrailSeed.component(center, reach, trail);
         Set<Long> corridor = followed == null ? Set.of()
-            : HunterTrailSeed.component(center, reach, trail.and(HunterTrailSeed.corridor(center, followed, grid.trailMap.width())));
-        boolean continues = HunterTrailSeed.reachesEdge(corridor, reach);
+            : HunterTrailSeed.component(center, reach, trail.and(HunterTrailSeed.corridor(center, followed, grid.trailMap.width() / 2)));
+        boolean continues = followed != null && HunterTrailSeed.reachesAhead(corridor, reach);
         Double toward = continues ? followed : towardFront(grid, center);
         if (toward == null) { runtime.log("MAP_SEED_SKIPPED reason=no-front-or-hold cells=" + cells.size() + " " + seedCensus(grid, center)); return null; }
-        HunterTrailSeed.Fit fit = HunterTrailSeed.fit(continues ? corridor : cells, toward);
+        HunterTrailSeed.Fit fit = HunterTrailSeed.fit(continues ? corridor : cells, toward, continues);
         if (fit == null) { runtime.log("MAP_SEED_SKIPPED reason=insufficient-known-trail cells=" + cells.size()); return null; }
         HunterTrailMap.Branch seeded = grid.trailMap.seed(fit.line(), fit.width(), here);
         if (seeded == null) { runtime.log("MAP_SEED_SKIPPED reason=seed-region-or-overlap " + seedCensus(grid, center)); return null; }
@@ -815,7 +815,7 @@ public final class HunterRoute {
         long center = HunterCell.key(x(), z());
         if (grid == null || !eraOf(center).trail()) return;
         String from = grid.trailMap.engaged();
-        Double followed = modernTrail != null && Double.isFinite(modernTrail.steadyHeading()) ? modernTrail.steadyHeading() : null;
+        Double followed = grid.trailMap.followedHeading();
         HunterTrailMap.Branch seeded = seedBranch(center, HunterTrailMap::under, "branch-under-player", followed);
         if (seeded != null) runtime.log("MAP_REENGAGE from=" + from + " to=" + seeded.id() + " offTicks=" + offTicks);
     }
