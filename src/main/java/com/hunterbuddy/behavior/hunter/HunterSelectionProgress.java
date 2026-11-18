@@ -1,0 +1,34 @@
+package com.hunterbuddy.behavior.hunter;
+
+import com.hunterbuddy.behavior.core.Sensors;
+
+final class HunterSelectionProgress {
+    private final HunterRoute route;
+    private String branch;
+    private long since;
+    private double x;
+    private double z;
+    private boolean relaunched;
+    private long lastSeen = Long.MIN_VALUE;
+
+    HunterSelectionProgress(HunterRoute route) { this.route = route; }
+
+    boolean relaunched() { return relaunched; }
+
+    boolean stalled(Sensors sensors) {
+        if (!route.selection.accessing() && !route.selection.following()) return false;
+        String id = route.selection.plan().current().id();
+        if (route.clockTick - lastSeen > 1) restart(sensors);
+        lastSeen = route.clockTick;
+        double moved = Math.hypot(sensors.x() - x, sensors.z() - z);
+        if (!id.equals(branch)) { branch = id; relaunched = false; restart(sensors); }
+        else if (moved > route.settings.integer("stalled-move-blocks")) restart(sensors);
+        return route.clockTick - since >= route.settings.integer("stalled-wait-ticks");
+    }
+
+    int stalledTicks() { return (int) (route.clockTick - since); }
+
+    void relaunch(Sensors sensors) { relaunched = true; restart(sensors); }
+
+    private void restart(Sensors sensors) { since = route.clockTick; x = sensors.x(); z = sensors.z(); }
+}

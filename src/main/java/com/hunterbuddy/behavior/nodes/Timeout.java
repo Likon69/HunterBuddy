@@ -9,13 +9,19 @@ import com.hunterbuddy.behavior.core.TickContext;
 
 public final class Timeout extends Decorator {
     private final int limit;
+    private final String reason;
     private int ticks;
     private boolean resume;
 
     public Timeout(int ticks, Node child) {
+        this(ticks, null, child);
+    }
+
+    public Timeout(int ticks, String reason, Node child) {
         super("timeout(" + ticks + ")", child);
         if (ticks < 1) throw new IllegalArgumentException("Timeout must be positive");
         limit = ticks;
+        this.reason = reason;
     }
 
     @Override
@@ -28,7 +34,7 @@ public final class Timeout extends Decorator {
     protected NodeResult onTick(TickContext ctx) {
         if (ticks++ >= limit) {
             child().halt(ctx, ExitReason.ABORTED);
-            return fail(FailureCode.TIMEOUT, "limit=" + limit);
+            return fail(FailureCode.TIMEOUT, reason == null ? "limit=" + limit : reason);
         }
         return child().execute(ctx);
     }
