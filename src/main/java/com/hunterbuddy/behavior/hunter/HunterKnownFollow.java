@@ -13,6 +13,7 @@ final class HunterKnownFollow {
     private static final int SHORT_ID = 8;
     private final Consumer<String> log;
     private final Set<Long> followed = new HashSet<>();
+    private final Set<String> gapped = new HashSet<>();
     private String previousBranch;
     private Long previousCell;
     private String logged = "";
@@ -29,6 +30,7 @@ final class HunterKnownFollow {
 
     void clear() {
         followed.clear();
+        gapped.clear();
         previousBranch = null;
         previousCell = null;
         stopped = "";
@@ -68,16 +70,22 @@ final class HunterKnownFollow {
     Optional<HunterFrontPath.Found> selected(String id, List<Long> onward, HunterFrontTerrain terrain) {
         if (onward.size() == 1) return path(id, onward.getFirst(), onward, terrain, onward.getFirst(), plan -> true);
         List<Long> ahead = new ArrayList<>();
-        String refusal = "gap-or-out-of-view";
+        String refusal = "out-of-view";
+        int gaps = 0;
         for (int at = 1; at < onward.size(); at++) {
             long cell = onward.get(at);
             if (!terrain.inWindow(cell)) { refusal = "out-of-view"; break; }
-            if (!terrain.trail(cell)) { refusal = "gap"; break; }
             if (!terrain.step(onward.get(at - 1), cell)) { refusal = "forbidden-step"; break; }
+            if (!terrain.trail(cell)) gaps++;
             ahead.add(cell);
         }
+        noteGaps(id, gaps);
         if (ahead.isEmpty()) return stop(refusal, 0);
         return path(id, onward.getFirst(), ahead, terrain, onward.getFirst(), plan -> plan.path().size() > 1);
+    }
+
+    private void noteGaps(String id, int gaps) {
+        if (gaps > 0 && gapped.add(id)) log.accept("SELECTION_GAP id=" + id + " cells=" + gaps);
     }
 
     private Optional<HunterFrontPath.Found> path(String id, long start, List<Long> fresh, HunterFrontTerrain terrain,

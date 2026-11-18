@@ -52,7 +52,10 @@ final class HunterMapOrders {
 
     static boolean selectionPending(String server) { Order order = next(server); return order != null && order.kind() == Kind.FOLLOW_SELECTION; }
     static Order peekSelection(String server) { return selectionPending(server) ? next(server) : null; }
-    static boolean otherPending(String server) { Order order = next(server); return order != null && order.kind() != Kind.FOLLOW_SELECTION; }
+    static boolean otherPending(String server) {
+        Queue<Order> queue = PENDING.get(String.valueOf(server));
+        return queue != null && queue.stream().anyMatch(order -> order.kind() == Kind.CANCEL || goes(order) && order.kind() != Kind.FOLLOW_SELECTION);
+    }
     static boolean cancelPending(String server) { Order order = next(server); return order != null && order.kind() == Kind.CANCEL; }
 
     static Order takeSelection(String server) {

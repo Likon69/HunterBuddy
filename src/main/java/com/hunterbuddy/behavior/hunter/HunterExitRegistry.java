@@ -21,6 +21,8 @@ final class HunterExitRegistry {
     private final Map<String, HunterExit> exits = new LinkedHashMap<>();
     private final Consumer<String> log;
     private final LongPredicate explored;
+    private int created;
+    private int forgottenOldest;
 
     record Candidate(long attach, long entry, List<Long> fragment, List<Long> backbone, List<Long> cells, String origin) {
         boolean beyondView() { return origin.equals(HunterFrontPath.BEYOND_VIEW); }
@@ -30,6 +32,10 @@ final class HunterExitRegistry {
         this.log = log;
         this.explored = explored;
     }
+
+    int created() { return created; }
+    int forgottenOldest() { return forgottenOldest; }
+    int open() { return (int) openCount(); }
 
     List<HunterExit> snapshot() { return List.copyOf(exits.values()); }
 
@@ -148,6 +154,7 @@ final class HunterExitRegistry {
         String id = dimension + ":" + text(candidate.attach()) + ":" + text(minimum);
         HunterExit exit = new HunterExit(id, dimension, candidate.attach(), entryAmong(stored, candidate.entry()), candidate.fragment(), stored, candidate.backbone(), HunterExit.Status.EXPLORE);
         exits.put(id, exit);
+        created++;
         note(exit, "new", "noted", candidate.origin() + " entry=" + text(exit.entry()) + " cells=" + candidate.cells().size() + " stored=" + stored.size()
             + " fragment=" + candidate.fragment().size() + " backbone=" + candidate.backbone().size());
         box(exit, "create");
@@ -180,7 +187,7 @@ final class HunterExitRegistry {
 
     private void forgetOldestWhenFull() {
         if (openCount() < CAPACITY) return;
-        exits.values().stream().filter(exit -> exit.status() == HunterExit.Status.EXPLORE).map(HunterExit::id).findFirst().ifPresent(oldest -> close(oldest, "forgotten-oldest capacity=" + CAPACITY));
+        exits.values().stream().filter(exit -> exit.status() == HunterExit.Status.EXPLORE).map(HunterExit::id).findFirst().ifPresent(oldest -> { forgottenOldest++; close(oldest, "forgotten-oldest capacity=" + CAPACITY); });
     }
 
     void release(String id) {

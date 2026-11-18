@@ -160,6 +160,7 @@ final class HunterPilot {
         List<HunterMapOrders.Order> held = new ArrayList<>();
         for (HunterMapOrders.Order order : HunterMapOrders.drain(server)) {
             if (order.kind() == HunterMapOrders.Kind.FOLLOW_SELECTION) { held.add(order); continue; }
+            if (order.kind() == HunterMapOrders.Kind.FORGET_POINT || order.kind() == HunterMapOrders.Kind.FORGET_VISIBLE) { forget(server, order); continue; }
             if (route.selection.active()) { held.add(order); continue; }
             if (waiting && order.kind() != HunterMapOrders.Kind.CANCEL) {
                 held.add(order);
@@ -485,6 +486,10 @@ final class HunterPilot {
         resetBranch(id);
         known.clear();
     }
+
+    int exitsCreated() { return exits.created(); }
+    int exitsForgotten() { return exits.forgottenOldest(); }
+    int exitsOpen() { return exits.open(); }
 
     void observeSelectionExits() {
         grid = route.runtime.regions().grid();

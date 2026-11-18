@@ -32,6 +32,7 @@ final class HunterBeginSelectionBranch extends Action {
                 branch = reading.join().get(step.id());
             }
             if (branch == null) return fail(FailureCode.UNREACHABLE, "branch no longer available");
+            route.selection.prepared(step, branch);
             List<Long> line = step.reverse() ? branch.line().reversed() : branch.line();
             int start = line.indexOf(step.start()), end = line.indexOf(step.end());
             if (start < 0 || end <= start) return fail(FailureCode.UNREACHABLE, "planned branch endpoints no longer available");

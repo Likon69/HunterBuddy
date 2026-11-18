@@ -21,6 +21,7 @@ final class HunterObserveSelectionExits extends Action {
             if (grid != null && ctx.tick() - searchedAt >= HunterPilot.PASS_TICKS && (revision != grid.perceptionRevision() || here != cell)) {
                 long started = System.nanoTime();
                 route.pilot.observeSelectionExits();
+                route.selection.noteExitLimit();
                 route.noteTiming(HunterMeasurements::search, System.nanoTime() - started);
                 revision = grid.perceptionRevision();
                 here = cell;

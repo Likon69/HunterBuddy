@@ -1,6 +1,7 @@
 package com.hunterbuddy.behavior.hunter;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -13,7 +14,10 @@ final class HunterSelectionRun {
     private HunterSelectionPlan plan;
     private Phase phase = Phase.PENDING;
     private List<Long> line = List.of();
-    private Set<Long> cells = Set.of();
+    private final Set<Long> corridor = new HashSet<>();
+    private int createdAtStart;
+    private int forgottenAtStart;
+    private boolean limitShown;
     private HunterFollowGoal goal;
     private int budget;
 
@@ -26,7 +30,7 @@ final class HunterSelectionRun {
     boolean following() { return active() && !finished() && phase == Phase.FOLLOW; }
     HunterSelectionPlan plan() { return plan; }
     List<Long> line() { return line; }
-    boolean contains(long cell) { return cells.contains(cell); }
+    boolean contains(long cell) { return corridor.contains(cell); }
     HunterTrailMap.Branch branch(String id) { return prepared.get(id); }
     HunterFollowGoal goal() { return goal; }
     int budget() { return budget; }
@@ -43,8 +47,13 @@ final class HunterSelectionRun {
         prepared.clear();
         prepared.putAll(branches);
         line = List.of();
-        cells = Set.of();
         goal = null;
+        corridor.clear();
+        prepared.forEach((id, branch) -> plan.steps().stream().filter(step -> step.id().equals(id) && step.start() != null)
+            .forEach(step -> corridor.addAll(HunterSelectionCorridor.of(branch, step))));
+        createdAtStart = route.pilot.exitsCreated();
+        forgottenAtStart = route.pilot.exitsForgotten();
+        limitShown = false;
         show("selection planned " + plan.steps().size(), true);
     }
 
@@ -61,11 +70,24 @@ final class HunterSelectionRun {
 
     void access(List<Long> cells) {
         line = List.copyOf(cells);
-        this.cells = Set.copyOf(cells);
         budget = route.budgetTicks(HunterPolyline.length(line) * 16
             + Math.hypot(route.player.x() - (HunterCell.x(line.getFirst()) + .5) * 16, route.player.z() - (HunterCell.z(line.getFirst()) + .5) * 16));
         phase = Phase.ACCESS;
         goal = null;
+    }
+
+    void prepared(HunterSelectionPlan.Step step, HunterTrailMap.Branch branch) {
+        if (prepared.put(step.id(), branch) == null) corridor.addAll(HunterSelectionCorridor.of(branch, step));
+    }
+
+    void noteExitLimit() {
+        if (!active() || limitShown || route.pilot.exitsForgotten() == forgottenAtStart) return;
+        limitShown = true;
+        show("exit limit reached: oldest forgotten", true);
+    }
+
+    private void logExits() {
+        route.runtime.log("SELECTION_EXITS added=" + (route.pilot.exitsCreated() - createdAtStart) + " open=" + route.pilot.exitsOpen());
     }
 
     void follow() { phase = Phase.FOLLOW; }
@@ -82,7 +104,6 @@ final class HunterSelectionRun {
         plan = plan.next();
         phase = Phase.PENDING;
         line = List.of();
-        cells = Set.of();
         goal = null;
         show(reason == null ? "selection " + Math.min(plan.index() + 1, plan.steps().size()) + "/" + plan.steps().size()
             : "skipped " + number + ": " + reason, true);
@@ -92,20 +113,22 @@ final class HunterSelectionRun {
         if (!active()) return;
         show("selection " + reason, false);
         route.runtime.log("SELECTION_CANCEL reason=" + reason);
+        logExits();
+        corridor.clear();
         plan = null;
         prepared.clear();
         line = List.of();
-        cells = Set.of();
         goal = null;
     }
 
     void complete() {
         show("done: selection followed", false);
         route.runtime.log("SELECTION_DONE");
+        logExits();
+        corridor.clear();
         plan = null;
         prepared.clear();
         line = List.of();
-        cells = Set.of();
         goal = null;
     }
 
