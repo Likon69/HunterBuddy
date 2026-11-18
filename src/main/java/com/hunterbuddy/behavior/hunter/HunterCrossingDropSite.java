@@ -42,6 +42,7 @@ final class HunterCrossingDropSite implements HunterDropSite {
 
     private boolean withinCutDistance(Sensors sensors) {
         BlockPos target = check.aim.target();
-        return Math.hypot(target.getX() + 0.5 - sensors.x(), target.getZ() + 0.5 - sensors.z()) <= HunterAirApproach.AIR_DISTANCE;
+        return Math.hypot(target.getX() + 0.5 - sensors.x(), target.getZ() + 0.5 - sensors.z())
+            <= check.route.settings.decimal("native-arrival-distance");
     }
 }
