@@ -151,6 +151,7 @@ final class HunterPilot {
         for (HunterMapOrders.Order order : HunterMapOrders.drain(server)) {
             switch (order.kind()) {
                 case GO_POINT -> goOrder(order.exits().getFirst());
+                case GO_CELL -> goCell(order.dimension(), order.cell());
                 case CANCEL -> cancelOrder();
                 default -> forget(server, order);
             }
@@ -169,11 +170,31 @@ final class HunterPilot {
         route.runtime.log("MAP_ORDER kind=" + order.kind().label + " points=" + forgotten);
     }
 
+    private void goCell(HunterDimension dimension, long cell) {
+        String id = dimension + ":cell:" + HunterExitRegistry.text(cell);
+        String refusal = dimension != route.dimension() ? "other-dimension" : !route.trailCell(cell) ? "not-trail" : route.trailExclusions().forbidden(cell) ? "toward-highway" : null;
+        if (refusal != null) noteOrder(id, "refused", refusal);
+        else {
+            String user = exits.registerUser(dimension, cell);
+            replaceOrder(user);
+            forced = user;
+        }
+    }
+
     private void goOrder(String id) {
         HunterExit exit = exits.byId(id).orElse(null);
         String refusal = exit == null ? "unknown-point" : exit.dimension() != route.dimension() ? "other-dimension" : !exit.open() ? "closed" : null;
         if (refusal != null) noteOrder(id, "refused", refusal);
-        else forced = id;
+        else {
+            replaceOrder(id);
+            forced = id;
+        }
+    }
+
+    private void replaceOrder(String next) {
+        if (forced == null || forced.equals(next)) return;
+        releaseUser(forced);
+        noteOrder(forced, "cancelled", "replaced");
     }
 
     private void cancelOrder() {
@@ -181,6 +202,7 @@ final class HunterPilot {
         String id = forced;
         forced = null;
         if (id.equals(returning)) endReturn("order-cancelled");
+        releaseUser(id);
         noteOrder(id, "cancelled", "");
     }
 
@@ -198,10 +220,15 @@ final class HunterPilot {
         if (busy == null && returning != null && !returning.equals(forced)) endReturn("order-preempted");
     }
 
+    private void releaseUser(String id) {
+        if (exits.byId(id).filter(HunterExitRegistry::user).isPresent()) exits.close(id, "user-done");
+    }
+
     private boolean forcedActive() { return forced != null && route.orderBusy() == null; }
 
     private void finishOrder(String id, String state, String reason) {
         forced = null;
+        releaseUser(id);
         noteOrder(id, state, reason);
     }
 
@@ -243,7 +270,7 @@ final class HunterPilot {
         peekedExits.clear();
         peekBranches.clear();
         peek = null;
-        exits.restore(saved);
+        exits.restore(saved.stream().filter(exit -> !HunterExitRegistry.user(exit)).toList());
     }
 
     private void trackStall() {
@@ -539,7 +566,7 @@ final class HunterPilot {
     }
 
     private HunterFrontPath.Found returnTo(HunterFrontPath.Found closed, long here, HunterFrontTerrain terrain, String cause) {
-        returnCause = forcedActive() ? "order" : cause;
+        returnCause = cause;
         returnCensus = closed.census();
         reachExit(here);
         if (returning == null) closeReached(here);
@@ -686,11 +713,11 @@ final class HunterPilot {
     private int marginCells() { return (int) Math.ceil(margin / CELL_BLOCKS); }
 
     private void closeReached(long here) {
-        exits.open(route.dimension()).stream().filter(exit -> !reservedForPeek(exit)).filter(exit -> exit.cells().contains(here)).map(HunterExit::id).forEach(exits::close);
+        exits.open(route.dimension()).stream().filter(exit -> !reservedForPeek(exit) && !HunterExitRegistry.user(exit)).filter(exit -> exit.cells().contains(here)).map(HunterExit::id).forEach(exits::close);
     }
 
     private void closeReceived() {
-        exits.open(route.dimension()).stream().filter(exit -> !reservedForPeek(exit)).filter(exit -> exit.cells().stream().noneMatch(this::touchesUnreceived))
+        exits.open(route.dimension()).stream().filter(exit -> !reservedForPeek(exit) && !HunterExitRegistry.user(exit)).filter(exit -> exit.cells().stream().noneMatch(this::touchesUnreceived))
             .map(HunterExit::id).forEach(id -> exits.close(id, "received"));
     }
 
@@ -707,7 +734,7 @@ final class HunterPilot {
 
     private List<HunterExit> openExits() {
         if (forcedActive()) return exits.open(route.dimension()).stream().filter(exit -> exit.id().equals(forced) && !skipped.contains(exit.id())).toList();
-        return exits.open(route.dimension()).stream().filter(exit -> !skipped.contains(exit.id()))
+        return exits.open(route.dimension()).stream().filter(exit -> !skipped.contains(exit.id()) && !HunterExitRegistry.user(exit))
             .filter(exit -> peek != null ? exit.id().equals(peek.target()) : departingFront == null || earlyExit(exit)).toList();
     }
 
@@ -716,7 +743,7 @@ final class HunterPilot {
         if (exit.id().equals(returning)) return;
         returning = exit.id();
         route.runtime.log("RETURN_BEGIN exit=" + exit.id() + " attach=" + HunterExitRegistry.text(exit.attach()) + " path=" + pick.path().size()
-            + " reason=" + returnCause + " heading=" + HunterContinueBeyond.degrees(cellOf(player), pick.path(), midView(), carriedHeading())
+            + " reason=" + (exit.id().equals(forced) ? "order" : returnCause) + " heading=" + HunterContinueBeyond.degrees(cellOf(player), pick.path(), midView(), carriedHeading())
             + " near=" + returnCensus.view() + " far=" + returnCensus.far());
         noteKept(exit);
     }

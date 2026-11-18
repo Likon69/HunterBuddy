@@ -9,6 +9,7 @@ final class HunterMapMenuEntries {
         void explore(HunterAtlasData.Line line);
         void forget(HunterAtlasData.Mark mark);
         void go(HunterAtlasData.Mark mark);
+        void goCell(HunterAtlasTarget target);
         boolean orderActive();
         void forgetVisible();
         void cancel();
@@ -32,8 +33,8 @@ final class HunterMapMenuEntries {
     private static List<Entry> specific(HunterAtlasTarget target, Actions actions) {
         return switch (target.kind()) {
             case MARK -> target.mark().id().startsWith(HunterAtlas.EXIT_PREFIX) ? withCancel(actions, new Entry("Go here and follow", () -> actions.go(target.mark())), new Entry("Forget this point", () -> actions.forget(target.mark()))) : List.of();
-            case BRANCH -> List.of(new Entry("Explore branch", () -> actions.explore(target.line())), new Entry("Cancel order", actions::cancel));
-            case EMPTY -> withCancel(actions, new Entry("Center on me", actions::center), new Entry("Fit atlas", actions::fit), new Entry("Forget visible points", actions::forgetVisible),
+            case BRANCH -> List.of(new Entry("Explore branch", () -> actions.explore(target.line())), new Entry("Go here and follow", () -> actions.goCell(target)), new Entry("Cancel order", actions::cancel));
+            case EMPTY -> withCancel(actions, new Entry("Go here and follow", () -> actions.goCell(target)), new Entry("Center on me", actions::center), new Entry("Fit atlas", actions::fit), new Entry("Forget visible points", actions::forgetVisible),
                 new Entry("Dimensions: " + actions.dimensionsLabel(), actions::cycleDimensions));
         };
     }

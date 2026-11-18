@@ -143,7 +143,7 @@ final class HunterMapScreen extends Screen {
     private void order() {
         HunterAtlas atlas = HunterAtlasMaps.atlas(server, dimension);
         HunterBranchRequest.Reason refusal = HunterBranchRequest.entryRefusal(atlas.activity(), dimension.name(), selected.id(), atlas.followed());
-        if (refusal == null) HunterBranchRequest.place(intent(), atlas.activity().requestTicks());
+        if (refusal == null) HunterBranchRequest.place(intent(), atlas.activity().requestTicks()).waiting(HunterBranchRequest.entryWait(atlas.activity()));
         else HunterBranchRequest.reject(server, refusal);
     }
 
@@ -200,6 +200,11 @@ final class HunterMapScreen extends Screen {
         @Override
         public void go(HunterAtlasData.Mark mark) {
             HunterMapOrders.place(server, new HunterMapOrders.Order(HunterMapOrders.Kind.GO_POINT, List.of(mark.id().substring(HunterAtlas.EXIT_PREFIX.length()))));
+        }
+
+        @Override
+        public void goCell(HunterAtlasTarget target) {
+            HunterMapOrders.place(server, new HunterMapOrders.Order(HunterMapOrders.Kind.GO_CELL, List.of(), dimension, target.cell()));
         }
 
         @Override

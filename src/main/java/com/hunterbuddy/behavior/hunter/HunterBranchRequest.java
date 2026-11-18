@@ -19,10 +19,11 @@ final class HunterBranchRequest {
 
     static final class Request {
         private final Intent intent;
-        private final long placedAt;
+        private volatile long placedAt;
         private final long limitMillis;
         private volatile State state = State.PLACED;
         private volatile Reason reason;
+        private volatile Reason waiting;
 
         private Request(Intent intent, int limitTicks) {
             this.intent = intent;
@@ -34,6 +35,11 @@ final class HunterBranchRequest {
         State state() { return state == State.PLACED && expired() ? State.EXPIRED : state; }
         Reason reason() { return state() == State.EXPIRED ? Reason.EXPIRED : reason; }
         boolean active() { return state() == State.PLACED || state() == State.ENGAGED; }
+        Reason waiting() { return waiting; }
+        void waiting(Reason why) {
+            if (waiting != null && why == null) placedAt = System.currentTimeMillis();
+            waiting = why;
+        }
         void engage() { state = State.ENGAGED; }
         void finish() { state = State.DONE; }
         void cancel() { state = State.CANCELLED; }
@@ -43,7 +49,7 @@ final class HunterBranchRequest {
             state = State.REFUSED;
         }
 
-        private boolean expired() { return System.currentTimeMillis() - placedAt >= limitMillis; }
+        private boolean expired() { return waiting == null && System.currentTimeMillis() - placedAt >= limitMillis; }
     }
 
     private HunterBranchRequest() {}
@@ -75,9 +81,10 @@ final class HunterBranchRequest {
 
     static Reason entryRefusal(HunterAtlasData.Activity activity, String dimension, String branchId, String followed) {
         if (!activity.bot().equals(dimension)) return Reason.OTHER_DIMENSION;
-        if (!activity.stage().equals(FOLLOWING)) return Reason.NOT_FOLLOWING;
         return branchId.equals(followed) ? Reason.ALREADY_FOLLOWED : null;
     }
+
+    static Reason entryWait(HunterAtlasData.Activity activity) { return activity.stage().equals(FOLLOWING) ? null : Reason.NOT_FOLLOWING; }
 
     static String describe(String server) {
         String order = orderText(current(server));
@@ -87,6 +94,7 @@ final class HunterBranchRequest {
 
     private static String orderText(Request request) {
         if (request == null) return NONE;
+        if (request.state() == State.PLACED && request.waiting() != null) return "waiting: " + request.waiting();
         return request.state() + " " + shortId(request.intent().branchId()) + reasonSuffix(request);
     }
 

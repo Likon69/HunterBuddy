@@ -17,6 +17,7 @@ final class HunterExitRegistry {
     static final int CAPACITY = 256;
     private static final int STORED_CELLS = 512;
     private static final int CLOSED_HISTORY = 4096;
+    private static final String USER = "user:";
     private final Map<String, HunterExit> exits = new LinkedHashMap<>();
     private final Consumer<String> log;
     private final LongPredicate explored;
@@ -163,6 +164,16 @@ final class HunterExitRegistry {
             case CLOSED -> "closed";
             case FORGOTTEN -> "forgotten";
         };
+    }
+
+    static boolean user(HunterExit exit) { return exit.id().startsWith(exit.dimension() + ":" + USER); }
+
+    String registerUser(HunterDimension dimension, long cell) {
+        String id = dimension + ":" + USER + text(cell);
+        HunterExit exit = new HunterExit(id, dimension, cell, cell, List.of(), List.of(cell), List.of(), HunterExit.Status.EXPLORE);
+        exits.put(id, exit);
+        note(exit, "new", "noted", "user entry=" + text(cell));
+        return id;
     }
 
     static String text(long cell) { return HunterCell.x(cell) + "," + HunterCell.z(cell); }

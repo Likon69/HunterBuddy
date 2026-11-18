@@ -9,14 +9,16 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 
 final class HunterMapOrders {
     enum Kind {
-        FORGET_POINT("forget-point"), FORGET_VISIBLE("forget-visible"), GO_POINT("go-point"), CANCEL("cancel");
+        FORGET_POINT("forget-point"), FORGET_VISIBLE("forget-visible"), GO_POINT("go-point"), GO_CELL("go-cell"), CANCEL("cancel");
 
         final String label;
 
         Kind(String label) { this.label = label; }
     }
 
-    record Order(Kind kind, List<String> exits) {}
+    record Order(Kind kind, List<String> exits, HunterDimension dimension, long cell) {
+        Order(Kind kind, List<String> exits) { this(kind, exits, null, 0); }
+    }
 
     private record Applied(int points, long at) {}
 
@@ -29,8 +31,13 @@ final class HunterMapOrders {
     private HunterMapOrders() {}
 
     static void place(String server, Order order) {
-        PENDING.computeIfAbsent(String.valueOf(server), key -> new ConcurrentLinkedQueue<>()).add(order);
+        Queue<Order> queue = PENDING.computeIfAbsent(String.valueOf(server), key -> new ConcurrentLinkedQueue<>());
+        if (order.kind() == Kind.CANCEL && queue.removeIf(HunterMapOrders::goes)) GO.remove(String.valueOf(server));
+        queue.add(order);
+        if (goes(order)) go(server, "queued", true);
     }
+
+    private static boolean goes(Order order) { return order.kind() == Kind.GO_POINT || order.kind() == Kind.GO_CELL; }
 
     static List<Order> drain(String server) {
         Queue<Order> queue = PENDING.get(String.valueOf(server));
@@ -45,6 +52,12 @@ final class HunterMapOrders {
 
     static void go(String server, String text, boolean active) {
         GO.put(String.valueOf(server), new Go(text, active, System.currentTimeMillis()));
+    }
+
+    static void clear(String server) {
+        PENDING.remove(String.valueOf(server));
+        APPLIED.remove(String.valueOf(server));
+        GO.remove(String.valueOf(server));
     }
 
     static void release(String server) {

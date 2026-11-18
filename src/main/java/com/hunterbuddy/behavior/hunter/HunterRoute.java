@@ -1241,7 +1241,12 @@ public final class HunterRoute {
 
     boolean requestDue() {
         HunterBranchRequest.Request request = request();
-        return request != null && request.state() == HunterBranchRequest.State.PLACED && following();
+        if (request == null || request.state() != HunterBranchRequest.State.PLACED) return false;
+        HunterBranchRequest.Reason busy = busyReason(request.intent());
+        boolean occupied = busy != null && busy != HunterBranchRequest.Reason.OTHER_DIMENSION;
+        HunterBranchRequest.Reason waiting = occupied ? busy : following() ? null : HunterBranchRequest.Reason.NOT_FOLLOWING;
+        request.waiting(waiting);
+        return waiting == null;
     }
 
     boolean requestReached() {
@@ -1282,6 +1287,8 @@ public final class HunterRoute {
     }
 
     private boolean portalBusy() { return skip != null || approachKey != null; }
+
+    boolean trailCell(long cell) { return eraOf(cell).trail(); }
 
     String orderBusy() {
         HunterBranchRequest.Reason busy = busyReason(dimension);

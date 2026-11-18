@@ -83,6 +83,7 @@ final class HunterAtlasMaps {
 
     static void end(String server) {
         HunterBranchRequest.clear(server);
+        HunterMapOrders.clear(server);
         Map<HunterDimension, HunterAtlas> maps = SERVERS.get(server);
         if (maps != null) maps.values().forEach(HunterAtlas::end);
     }
