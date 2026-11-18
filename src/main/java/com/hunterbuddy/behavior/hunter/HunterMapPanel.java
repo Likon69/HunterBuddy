@@ -35,6 +35,7 @@ public final class HunterMapPanel extends HudElement {
     private static final Color SUBTITLE = new Color(180, 204, 224, 255);
     private static final Color OVERLAY = new Color(7, 15, 27, 235);
     private static final double BLOCKS_PER_CHUNK = 16;
+    private final HunterHighwayLines highwayLines = new HunterHighwayLines();
     private static final double HALF_TURN = Math.PI;
     private static final double QUARTER_TURN = Math.PI / 2;
     private static final double YAW_OFFSET_DEGREES = 90;
@@ -131,10 +132,17 @@ public final class HunterMapPanel extends HudElement {
     private void drawMap(HudRenderer renderer, HunterAtlas atlas, Plot plot) {
         HunterAtlasData.Bounds screen = screen(plot);
         HunterAtlasCanvas canvas = HunterAtlasCanvas.drawingOn(new HunterAtlasMeteor(renderer, screen), view(screen));
+        HunterDimension current = currentDimension();
+        if (current != null) canvas.highways(highwayLines, current);
         canvas.draw(atlas, 1, HunterAtlasCanvas.Layer.PRIMARY);
         HunterActivity activity = HunterActivity.current();
         canvas.activity(activity, activity.dimension());
         canvas.player(center(), heading());
+    }
+
+    private static HunterDimension currentDimension() {
+        net.minecraft.client.MinecraftClient client = net.minecraft.client.MinecraftClient.getInstance();
+        return client.world == null ? null : HunterDimension.from(client.world.getRegistryKey().getValue().toString());
     }
 
     private void drawActivity(HudRenderer renderer, double size) {

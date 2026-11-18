@@ -57,8 +57,8 @@ final class HunterAtlas {
 
     HunterAtlasTerrain terrain() { return terrain; }
 
-    HunterAtlasScene.Frame scene(HunterAtlasData.Bounds bounds, double scale, boolean history) {
-        return scenes.request(bounds, scale, history);
+    HunterAtlasScene.Frame scene(HunterAtlasData.Bounds bounds, double scale, boolean history, boolean overlay) {
+        return scenes.request(bounds, scale, history, overlay);
     }
 
     void update() {

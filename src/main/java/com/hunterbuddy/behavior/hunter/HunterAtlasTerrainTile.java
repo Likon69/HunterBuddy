@@ -42,6 +42,11 @@ final class HunterAtlasTerrainTile {
     }
 
     long key() { return key; }
+
+    byte strongest() {
+        for (byte state = FLOWN; state >= TRAIL; state--) if (counts[state] + counts[state + OLD_SHIFT] > 0) return state;
+        return UNKNOWN;
+    }
     byte[] cells() { return cells.clone(); }
     byte[] ages() { return ages.clone(); }
     byte cell(int index) { return cells[index]; }

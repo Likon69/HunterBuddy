@@ -28,6 +28,9 @@ final class HunterMapScreen extends Screen {
     private static final double BLOCKS_PER_CHUNK = 16;
     private final String server;
     private HunterDimension dimension;
+    private final HunterDimension home;
+    private int dimensionMode;
+    private final HunterHighwayLines highwayLines = new HunterHighwayLines();
     private HunterGroundPoint center;
     private HunterGroundPoint drag;
     private HunterGroundPoint press;
@@ -39,6 +42,9 @@ final class HunterMapScreen extends Screen {
     private static final String[] LEGEND = {"Old trail", "Modern trail", "Flown", "Received", "Fresh (other)"};
     private static final int[] LEGEND_COLORS = {5, 2, 4, 3, 8};
     private static final int MAX_FORGET_REGIONS = 256;
+    private static final String[] MODES = {"current", "other", "both"};
+    private static final int OTHER = 1;
+    private static final int BOTH = 2;
     private int forgetPending = -1;
     private String crossPending;
     private Click menuClick;
@@ -49,6 +55,7 @@ final class HunterMapScreen extends Screen {
         super(Text.literal("HunterBot atlas"));
         this.server = server;
         this.dimension = dimension;
+        home = dimension;
         centerOnPlayer();
     }
 
@@ -62,10 +69,7 @@ final class HunterMapScreen extends Screen {
     @Override
     protected void init() {
         int buttonWidth = Math.max(40, (width - MARGIN * 2 - 18) / 4);
-        dimensionButton = addDrawableChild(ButtonWidget.builder(Text.literal(dimension.name()), button -> {
-            cycleDimensions();
-            button.setMessage(Text.literal(dimension.name()));
-        }).dimensions(MARGIN, MARGIN, buttonWidth, 20).build());
+        dimensionButton = addDrawableChild(ButtonWidget.builder(Text.literal(dimensionLabel()), button -> cycleDimensions()).dimensions(MARGIN, MARGIN, buttonWidth, 20).build());
         addDrawableChild(ButtonWidget.builder(Text.literal("Center"), button -> centerOnPlayer()).dimensions(MARGIN + buttonWidth + 6, MARGIN, buttonWidth, 20).build());
         addDrawableChild(ButtonWidget.builder(Text.literal("History: " + (history ? "on" : "off")), button -> {
             history = !history;
@@ -105,7 +109,11 @@ final class HunterMapScreen extends Screen {
 
     private void drawMap(DrawContext context, HunterAtlasCanvas canvas) {
         context.enableScissor(0, TOP, width, Math.max(TOP + 1, height - bottom()));
-        canvas.draw(HunterAtlasMaps.atlas(server, dimension), 1, HunterAtlasCanvas.Layer.PRIMARY);
+        HunterAtlas atlas = HunterAtlasMaps.atlas(server, dimension);
+        canvas.highways(highwayLines, dimension);
+        canvas.drawTerrain(atlas, 1);
+        if (dimensionMode == BOTH) canvas.overlay(HunterAtlasMaps.atlas(server, dimension.opposite()), dimension.opposite().project(1));
+        canvas.drawLines(atlas, 1, HunterAtlasCanvas.Layer.PRIMARY);
         canvas.activity(HunterActivity.current(server), dimension);
         drawPlayer(canvas);
         context.disableScissor();
@@ -302,7 +310,7 @@ final class HunterMapScreen extends Screen {
         public void fit() { HunterMapScreen.this.fit(); }
 
         @Override
-        public String dimensionsLabel() { return dimension.name(); }
+        public String dimensionsLabel() { return MODES[dimensionMode]; }
 
         @Override
         public void cycleDimensions() { HunterMapScreen.this.cycleDimensions(); }
@@ -314,12 +322,17 @@ final class HunterMapScreen extends Screen {
     }
 
     private void cycleDimensions() {
-        HunterDimension next = dimension.opposite();
-        center = new HunterGroundPoint(dimension.project(center.x()), dimension.project(center.z()));
-        dimension = next;
-        if (dimensionButton != null) dimensionButton.setMessage(Text.literal(dimension.name()));
-        selected = null;
+        dimensionMode = (dimensionMode + 1) % MODES.length;
+        HunterDimension next = dimensionMode == OTHER ? home.opposite() : home;
+        if (next != dimension) {
+            center = new HunterGroundPoint(dimension.project(center.x()), dimension.project(center.z()));
+            dimension = next;
+            selected = null;
+        }
+        if (dimensionButton != null) dimensionButton.setMessage(Text.literal(dimensionLabel()));
     }
+
+    private String dimensionLabel() { return "Dimension: " + MODES[dimensionMode]; }
 
     private void openGroup(HunterAtlasScene.Group group, int page, int x, int y) {
         List<HunterMapMenuEntries.Entry> entries = new ArrayList<>();

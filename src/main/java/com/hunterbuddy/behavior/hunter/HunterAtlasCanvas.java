@@ -9,6 +9,8 @@ final class HunterAtlasCanvas {
     private static final int HOVER_PIXELS = 6;
     private static final int ARROW_MARGIN = 6;
     private static final int ARROW_STEPS = 6;
+    private static final int HIGHWAY_COLOR = 0x66a0a0a0;
+    private static final int PALE_ALPHA = 0x66000000;
     private static final HunterGroundPoint NOWHERE = new HunterGroundPoint(-1e9, -1e9);
     private final Surface surface;
     private final View view;
@@ -17,6 +19,7 @@ final class HunterAtlasCanvas {
     private Hover hover;
     private double nearest = Double.POSITIVE_INFINITY;
     private String nearestId;
+    private List<Segment> highwayLines = List.of();
 
     enum Layer { PRIMARY, OVERLAY }
     interface Surface {
@@ -47,14 +50,40 @@ final class HunterAtlasCanvas {
     String terrainLabel(HunterAtlas atlas) { HunterGroundPoint world = worldAt(mouse); return frame(atlas, 1).terrainAt(world.x(), world.z()); }
     static int idColor(String id) { return java.awt.Color.HSBtoRGB((float) ((id.hashCode() & 0xffff) / 65536.0), .55f, .95f); }
 
+    void highways(HunterHighwayLines lines, HunterDimension dimension) { highwayLines = lines.within(dimension, bounds(1)); }
+
+    void overlay(HunterAtlas other, double factor) {
+        HunterAtlasScene.Frame frame = frame(other, factor, true);
+        for (HunterAtlasTerrainTile.Rect rect : frame.trails()) area(rect, factor, rect.color() & 0xffffff | PALE_ALPHA);
+        for (HunterAtlasScene.Path path : frame.paths()) {
+            HunterAtlasScene.Hit hit = path.hit();
+            HunterGroundPoint a = point(hit.x1() * factor, hit.z1() * factor), b = point(hit.x2() * factor, hit.z2() * factor);
+            surface.line(new Segment(a.x(), a.z(), b.x(), b.z()), path.role().color & 0xffffff | PALE_ALPHA, 1, 0, true);
+        }
+    }
+
+    private void area(HunterAtlasTerrainTile.Rect rect, double factor, int color) {
+        HunterGroundPoint p = point(rect.x() * factor, rect.z() * factor);
+        double width = rect.width() * view.scale() * factor, height = rect.height() * view.scale() * factor;
+        if (p.x() + Math.hypot(width, height) < view.screen().minX() || p.x() - Math.hypot(width, height) > view.screen().maxX()
+            || p.z() + Math.hypot(width, height) < view.screen().minZ() || p.z() - Math.hypot(width, height) > view.screen().maxZ()) return;
+        surface.area(p.x(), p.z(), width, height, view.rotation(), color);
+    }
+
     void draw(HunterAtlas atlas, double factor, Layer layer) {
-        HunterAtlasScene.Frame frame = frame(atlas, factor);
-        for (HunterAtlasTerrainTile.Rect rect : frame.terrain()) {
-            HunterGroundPoint p = point(rect.x() * factor, rect.z() * factor);
-            double width = rect.width() * view.scale() * factor, height = rect.height() * view.scale() * factor;
-            if (p.x() + Math.hypot(width, height) < view.screen().minX() || p.x() - Math.hypot(width, height) > view.screen().maxX()
-                || p.z() + Math.hypot(width, height) < view.screen().minZ() || p.z() - Math.hypot(width, height) > view.screen().maxZ()) continue;
-            surface.area(p.x(), p.z(), width, height, view.rotation(), rect.color());
+        drawTerrain(atlas, factor);
+        drawLines(atlas, factor, layer);
+    }
+
+    void drawTerrain(HunterAtlas atlas, double factor) {
+        for (HunterAtlasTerrainTile.Rect rect : frame(atlas, factor, false).terrain()) area(rect, factor, rect.color());
+    }
+
+    void drawLines(HunterAtlas atlas, double factor, Layer layer) {
+        HunterAtlasScene.Frame frame = frame(atlas, factor, false);
+        for (Segment line : highwayLines) {
+            HunterGroundPoint a = point(line.x1(), line.y1()), b = point(line.x2(), line.y2());
+            surface.line(new Segment(a.x(), a.z(), b.x(), b.z()), HIGHWAY_COLOR, 1, 0, false);
         }
         for (HunterAtlasScene.Path path : frame.paths()) {
             HunterAtlasScene.Hit hit = path.hit();
@@ -174,7 +203,9 @@ final class HunterAtlasCanvas {
         surface.line(new Segment(p.x() - dx * 4 - dy * 4, p.z() - dy * 4 + dx * 4, p.x() - dx * 4 + dy * 4, p.z() - dy * 4 - dx * 4), color, 2, 0, false);
     }
 
-    private HunterAtlasScene.Frame frame(HunterAtlas atlas, double factor) { return atlas.scene(bounds(factor), view.scale() * factor, view.history()); }
+    private HunterAtlasScene.Frame frame(HunterAtlas atlas, double factor) { return frame(atlas, factor, false); }
+
+    private HunterAtlasScene.Frame frame(HunterAtlas atlas, double factor, boolean overlay) { return atlas.scene(bounds(factor), view.scale() * factor, view.history() && !overlay, overlay); }
 
     private HunterAtlasData.Bounds bounds(double factor) {
         double cos = Math.abs(Math.cos(view.rotation())), sin = Math.abs(Math.sin(view.rotation()));

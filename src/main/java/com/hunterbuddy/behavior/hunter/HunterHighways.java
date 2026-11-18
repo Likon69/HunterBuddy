@@ -1,6 +1,8 @@
 package com.hunterbuddy.behavior.hunter;
 
 import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap;
+import java.util.ArrayList;
+import java.util.List;
 
 public final class HunterHighways {
     private static final int DISTANCE_CACHE_ENTRIES = 65_536;
@@ -51,6 +53,58 @@ public final class HunterHighways {
                 best = Math.min(best, segment(x, z, 50000 * side, 50000 * direction, 50000 * side, 125000 * direction));
         }
         return best;
+    }
+
+    public List<double[]> segments(HunterDimension dimension, double minX, double minZ, double maxX, double maxZ) {
+        List<double[]> found = new ArrayList<>();
+        double far = 1e9;
+        clip(found, minX, minZ, maxX, maxZ, 0, -far, 0, far);
+        clip(found, minX, minZ, maxX, maxZ, -far, 0, far, 0);
+        clip(found, minX, minZ, maxX, maxZ, -far, -far, far, far);
+        clip(found, minX, minZ, maxX, maxZ, -far, far, far, -far);
+        if (dimension != HunterDimension.NETHER) return found;
+        for (int radius : RINGS) {
+            clip(found, minX, minZ, maxX, maxZ, -radius, -radius, radius, -radius);
+            clip(found, minX, minZ, maxX, maxZ, radius, -radius, radius, radius);
+            clip(found, minX, minZ, maxX, maxZ, radius, radius, -radius, radius);
+            clip(found, minX, minZ, maxX, maxZ, -radius, radius, -radius, -radius);
+        }
+        for (int radius : DIAMONDS) {
+            clip(found, minX, minZ, maxX, maxZ, radius, 0, 0, radius);
+            clip(found, minX, minZ, maxX, maxZ, 0, radius, -radius, 0);
+            clip(found, minX, minZ, maxX, maxZ, -radius, 0, 0, -radius);
+            clip(found, minX, minZ, maxX, maxZ, 0, -radius, radius, 0);
+        }
+        for (int coordinate = -50000; coordinate < 50000; coordinate += 5000) {
+            if (coordinate == 0) continue;
+            clip(found, minX, minZ, maxX, maxZ, coordinate, -50000, coordinate, 50000);
+            clip(found, minX, minZ, maxX, maxZ, -50000, coordinate, 50000, coordinate);
+        }
+        for (int side : new int[]{-1, 1}) for (int direction : new int[]{-1, 1}) {
+            clip(found, minX, minZ, maxX, maxZ, 50000 * direction, 50000 * side, 125000 * direction, 50000 * side);
+            clip(found, minX, minZ, maxX, maxZ, 50000 * side, 50000 * direction, 50000 * side, 125000 * direction);
+        }
+        return found;
+    }
+
+    private static void clip(List<double[]> found, double minX, double minZ, double maxX, double maxZ, double x1, double z1, double x2, double z2) {
+        double dx = x2 - x1;
+        double dz = z2 - z1;
+        double[] limits = {x1 - minX, maxX - x1, z1 - minZ, maxZ - z1};
+        double[] deltas = {-dx, dx, -dz, dz};
+        double enter = 0;
+        double leave = 1;
+        for (int side = 0; side < limits.length; side++) {
+            if (deltas[side] == 0) {
+                if (limits[side] < 0) return;
+                continue;
+            }
+            double at = limits[side] / deltas[side];
+            if (deltas[side] < 0) enter = Math.max(enter, at);
+            else leave = Math.min(leave, at);
+        }
+        if (enter >= leave) return;
+        found.add(new double[]{x1 + enter * dx, z1 + enter * dz, x1 + leave * dx, z1 + leave * dz});
     }
 
     public boolean near(HunterDimension dimension, long cell, double tolerance) {
