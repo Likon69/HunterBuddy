@@ -57,7 +57,11 @@ final class HunterGroundBelow {
     }
 
     static boolean targetCuttable(WorldReader world, BlockPos point, double fallToAnchor, int lavaMargin) {
-        return cuttable(scan(world, point), (int) Math.floor(point.getY() - fallToAnchor), lavaMargin);
+        return columnCuttable(world.loaded(point), scan(world, point), (int) Math.floor(point.getY() - fallToAnchor), lavaMargin);
+    }
+
+    static boolean columnCuttable(boolean loaded, Floor floor, int fallY, int lavaMargin) {
+        return !loaded || cuttable(floor, fallY, lavaMargin);
     }
 
     static boolean cuttable(Floor floor, int fallY, int lavaMargin) {
