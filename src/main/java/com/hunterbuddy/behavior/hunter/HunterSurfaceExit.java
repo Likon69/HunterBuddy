@@ -22,8 +22,8 @@ final class HunterSurfaceExit {
 
     static Node build(HunterRoute route) {
         Node exit = new Sequence("reach-overworld-surface",
-            new WaitUntil(new Condition("arrival-column-loaded", sensors -> route.world.available()
-                && route.world.loaded(route.world.feet())), HunterTreeKit.ticks(route.settings.integer("acquire-seconds"))),
+            new WaitUntil(new Condition("arrival-surface-columns-loaded", sensors -> columnsLoaded(route)),
+                HunterTreeKit.ticks(route.settings.integer("acquire-seconds"))),
             new Selector("already-outside-or-walk-to-surface",
                 new Condition("already-at-surface", sensors -> atSurface(route)),
                 new Sequence("walk-to-surface-without-breaking",
@@ -40,7 +40,9 @@ final class HunterSurfaceExit {
             new Deferred("dig-to-nearest-loaded-surface", () -> {
                 BlockPos here = route.world.feet();
                 BlockPos target = surfaceGoals(route).stream().min(Comparator.comparingDouble(here::getSquaredDistance)).orElse(null);
-                return GroundTravel.build(target, 0, route.baritone, route.outputs);
+                return target == null
+                    ? GroundTravel.vertical(here.withY(Math.min(route.world.topY() - 2, Math.max(here.getY() + 1, route.world.terrainTopY(here)))), route.baritone, route.outputs)
+                    : GroundTravel.build(target, 0, route.baritone, route.outputs);
             }),
             new Condition("surface-reached", sensors -> atSurface(route)));
     }
@@ -67,5 +69,16 @@ final class HunterSurfaceExit {
             }
         }
         return goals;
+    }
+
+    private static boolean columnsLoaded(HunterRoute route) {
+        if (!route.world.available()) return false;
+        BlockPos here = route.world.feet();
+        for (int dx = -RADIUS; dx <= RADIUS; dx += STEP) {
+            for (int dz = -RADIUS; dz <= RADIUS; dz += STEP) {
+                if (!route.world.loaded(here.add(dx, 0, dz))) return false;
+            }
+        }
+        return true;
     }
 }

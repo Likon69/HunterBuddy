@@ -398,6 +398,13 @@ public final class HunterTrailMap {
             .min(Comparator.comparingDouble(candidate -> candidate.line().stream().mapToDouble(cell -> distance(player, cell)).min().orElseThrow())).orElse(null);
     }
 
+    Branch nearest(HunterGroundPoint point, int radius) {
+        return branches.values().stream()
+            .filter(candidate -> HunterPolyline.project(candidate.line(), point).distance() <= radius)
+            .min(Comparator.comparingDouble((Branch candidate) -> HunterPolyline.project(candidate.line(), point).distance())
+                .thenComparing(Branch::id)).orElse(null);
+    }
+
     Branch seed(List<Long> line, double width, HunterGroundPoint player) {
         List<Long> run = availableRun(line, cell -> true, line.get(closest(line, player)));
         if (run.size() < 2) return null;

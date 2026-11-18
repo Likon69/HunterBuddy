@@ -311,6 +311,8 @@ final class HunterPilot {
         crossActive = false;
         crossSelected = false;
         crossText = "cross portal";
+        crossFrom = route.dimension();
+        route.stayAfterUserCrossing = false;
     }
 
     private void crossCellOrder(HunterMapOrders.Order order) {
@@ -340,16 +342,21 @@ final class HunterPilot {
         crossActive = false;
         crossSelected = false;
         crossText = "cross here";
+        crossFrom = route.dimension();
+        route.stayAfterUserCrossing = false;
         route.crossHeadingNode = node.id;
-        route.crossHeading = crossHeading(order, cell);
         HunterTrailMap.Branch branch = order.exits().isEmpty() ? null : grid.trailMap.branch(order.exits().getFirst());
+        if (branch == null) branch = grid.trailMap.nearest(new HunterGroundPoint(HunterCell.x(cell) + .5, HunterCell.z(cell) + .5),
+            HunterTrailFronts.radius(grid, route.player.viewDistance()));
+        route.crossHeading = crossHeading(branch, cell);
         if (branch != null) route.planLine(branch.line(), route.dimension(), route.crossHeading, cell);
         else route.clearPlannedLine();
+        if (branch == null) route.lineText = "no branch here: no line";
     }
 
-    private double crossHeading(HunterMapOrders.Order order, long cell) {
+    private double crossHeading(HunterTrailMap.Branch branch, long cell) {
         double approach = Math.atan2(HunterCell.z(cell) - route.z(), HunterCell.x(cell) - route.x());
-        double tangent = order.exits().isEmpty() ? Double.NaN : grid.trailMap.tangentAt(order.exits().getFirst(), cell);
+        double tangent = branch == null ? Double.NaN : grid.trailMap.tangentAt(branch.id(), cell);
         if (!Double.isFinite(tangent)) return approach;
         return Math.cos(tangent - approach) < 0 ? tangent + Math.PI : tangent;
     }
@@ -362,11 +369,15 @@ final class HunterPilot {
 
     private void driveCrossing() {
         if (crossing == null) return;
+        if (crossActive && route.dimension() != crossFrom && route.crossings.stream()
+            .anyMatch(known -> known.from() == crossFrom && known.to() == route.dimension() && known.candidate().equals(crossNode))) {
+            finishCrossing("done", "crossed");
+            return;
+        }
         boolean selected = route.skip != null && route.skip.skipNode.id.equals(crossNode);
         if (selected) {
             if (!crossSelected) route.crossingFailure = null;
             crossSelected = true;
-            crossFrom = route.dimension();
             noteCrossing(crossing, "accepted", route.lineText.isEmpty() ? "crossing in progress" : "crossing in progress (" + route.lineText + ")");
         } else if (crossSelected) finishCrossing(route.dimension() != crossFrom ? "done" : "refused", route.dimension() != crossFrom ? "crossed" : crossFailureText("crossing failed"));
         else if (crossActive && route.crossingRefused) finishCrossing("refused", String.valueOf(route.crossingRefusal));
@@ -391,6 +402,8 @@ final class HunterPilot {
     private String crossFailureText(String fallback) {
         return route.crossingFailure != null ? "crossing failed: " + route.crossingFailure : fallback;
     }
+
+    boolean crossingOrdered(HunterNode node) { return crossing != null && node.id.equals(crossNode); }
 
     private HunterNode crossCurrent() {
         if (crossUserNode != null) return crossUserNode;

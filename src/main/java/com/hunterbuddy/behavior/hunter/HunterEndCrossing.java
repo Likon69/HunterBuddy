@@ -87,6 +87,7 @@ public final class HunterEndCrossing extends Action {
         }
         if (current == HunterDimension.OVERWORLD && current != check.originDimension) route.surfaceExitPending = true;
         if (!check.returning() && current != check.originDimension) {
+            if (check.skipNode.user() || route.pilot.crossingOrdered(check.skipNode)) route.stayAfterUserCrossing = true;
             route.clearBranch();
             route.acquired = false;
             if (check.skipNode.id.equals(route.crossHeadingNode)) {

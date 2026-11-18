@@ -5,6 +5,7 @@ import baritone.api.pathing.goals.GoalBlock;
 import baritone.api.pathing.goals.GoalComposite;
 import baritone.api.pathing.goals.GoalNear;
 import baritone.api.pathing.goals.GoalXZ;
+import baritone.api.pathing.goals.GoalYLevel;
 import com.hunterbuddy.behavior.core.FailureCode;
 import com.hunterbuddy.behavior.core.Key;
 import com.hunterbuddy.behavior.core.Node;
@@ -35,6 +36,10 @@ public final class GroundTravel {
 
     public static Node horizontal(BlockPos pos, BaritoneBridge bridge, Outputs outputs) {
         return goal(new Target(new GoalXZ(pos.getX(), pos.getZ()), pos, null), Edit.BREAK, bridge, outputs);
+    }
+
+    public static Node vertical(BlockPos pos, BaritoneBridge bridge, Outputs outputs) {
+        return goal(new Target(new GoalYLevel(pos.getY()), pos, null), Edit.BREAK, bridge, outputs);
     }
 
     public static Node withoutBreaking(BlockPos pos, BaritoneBridge bridge, Outputs outputs) {
