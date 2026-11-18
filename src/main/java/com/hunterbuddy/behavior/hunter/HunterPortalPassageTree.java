@@ -15,6 +15,7 @@ import com.hunterbuddy.behavior.nodes.RepeatUntil;
 import com.hunterbuddy.behavior.nodes.RestartPolicy;
 import com.hunterbuddy.behavior.nodes.Sequence;
 import com.hunterbuddy.behavior.nodes.Selector;
+import com.hunterbuddy.behavior.nodes.Succeed;
 import com.hunterbuddy.behavior.nodes.Timeout;
 import com.hunterbuddy.behavior.nodes.WaitUntil;
 import com.hunterbuddy.behavior.nodes.WithLease;
@@ -43,12 +44,15 @@ public final class HunterPortalPassageTree {
         boolean entering = target == check.targetDimension;
         Passage passage = new Passage(check, target, entering ? "ENTER" : "RETURN",
             entering ? HunterCheckRecord.Result.ABORTED : HunterCheckRecord.Result.FAILED_RETURN);
-        return new RepeatUntil("passage-confirmed", () -> check.passageConfirmed(target), PASSAGE_REPEATS, new ReactiveSelector("portal-passage",
+        return new RepeatUntil("passage-confirmed", () -> check.passageConfirmed(target), entering ? Integer.MAX_VALUE : PASSAGE_REPEATS,
+            new ReactiveSelector("portal-passage",
             guard("passage-arrived", check::passageArrived, passage.fallback(new HunterConfirmArrival(check, target))),
             guard("passage-expired", check::passageExpired, passage.fallback(new Fail(FailureCode.TIMEOUT, "armed portal passage expired"))),
             guard("cooldown-outside-portal", check::cooldownOutsidePortal, passage.fallback(waitCooldownOver(passage))),
             guard("cooldown-inside-portal", check::cooldownInsidePortal, passage.fallback(leavePortalForCooldown(passage))),
-            guard("ready-to-enter", () -> true, passage.fallback(walkInAndWaitForArrivalGuard(passage)))));
+            guard("ready-to-enter", () -> true, entering
+                ? new Selector("retry-entry-until-stage-timeout", walkInAndWaitForArrivalGuard(passage), new Succeed())
+                : passage.fallback(walkInAndWaitForArrivalGuard(passage)))));
     }
 
     private static Node waitCooldownOver(Passage passage) {
@@ -78,7 +82,9 @@ public final class HunterPortalPassageTree {
                 new Condition("already-inside-opening", sensors -> check.portal(passage.target()).contains(check.route.world.feet())
                     && HunterPortalShape.portal(check.route.world, check.route.world.feet())),
                 passage.aerialEntry() ? manualAerialEntry(passage)
-                    : GroundTravel.withoutBreaking(check.portal(passage.target()).base(), check.route.baritone, check.route.outputs))));
+                    : HunterPortalWalkTrace.build(check, "walk-to-opening", () -> check.portal(passage.target()).base(),
+                        GroundTravel.withoutBreaking(check.portal(passage.target()).base(), check.route.baritone, check.route.outputs)))
+                .propagateFailures()));
     }
 
     private static Node manualAerialEntry(Passage passage) {
@@ -92,8 +98,9 @@ public final class HunterPortalPassageTree {
 
     private static Node walk(Passage passage, String name, Supplier<BlockPos> point) {
         HunterCheckContext check = passage.check();
-        return new Deferred(name, () -> new Timeout(WALK_TICKS, passage.aerialEntry()
-            ? new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK), LeasePolicy.WAIT, new HunterStepOnto(check, point))
-            : GroundTravel.withoutBreaking(point.get(), check.route.baritone, check.route.outputs)));
+        return new Deferred(name, () -> new Timeout(passage.stepTicks(), HunterPortalWalkTrace.build(check, name, point,
+            new Timeout(WALK_TICKS, passage.aerialEntry()
+                ? new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK), LeasePolicy.WAIT, new HunterStepOnto(check, point))
+                : GroundTravel.withoutBreaking(point.get(), check.route.baritone, check.route.outputs)))));
     }
 }

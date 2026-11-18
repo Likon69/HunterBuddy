@@ -21,7 +21,7 @@ public final class HunterArmPassage extends Action {
         try {
             var route = check.route;
             HunterPortalShape portal = check.portal(target);
-            if (!route.passage.armed() && portal.contains(route.world.feet()) && HunterPortalShape.portal(route.world, route.world.feet()) && route.passage.arm(target)
+            if (!route.passage.armed() && check.portalContact() && route.passage.arm(target)
                 && target == check.targetDimension) {
                 check.departedAt = System.currentTimeMillis();
                 check.source = new HunterCheckPoint(route.world.client().player.getX(), route.world.client().player.getY(), route.world.client().player.getZ());

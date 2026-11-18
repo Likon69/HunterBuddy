@@ -95,7 +95,11 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
     }
 
     @Override
-    public WorldIdentity identity() { identity = passage.follow(identity); return identity; }
+    public WorldIdentity identity() {
+        boolean entering = route != null && route.skip != null && "ENTER".equals(route.skip.stages.current());
+        identity = passage.follow(identity, entering);
+        return identity;
+    }
 
     @Override
     public Set<Resource> resources() {

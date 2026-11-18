@@ -33,8 +33,8 @@ public final class HunterAwaitAnchor extends Action {
             if (!crossing) {
                 var floor = HunterGroundBelow.scan(route.world, HunterDropPhysics.Motion.of(sensors).feet());
                 if (floor != null && floor.lava()) return fail(FailureCode.REFUSED, "lava under the drop");
+                if (!HunterGroundBelow.safeDuringFall(route.world, sensors, route.settings.integer("lava-anchor-margin"))) return fail(FailureCode.REFUSED, "lava under the falling anchor");
             }
-            if (!HunterGroundBelow.safeDuringFall(route.world, sensors, route.settings.integer("lava-anchor-margin"))) return fail(FailureCode.REFUSED, "lava under the falling anchor");
             if (anchorMoment(HunterDropPhysics.Motion.of(sensors))) return Success.INSTANCE;
             return new Running("falling to the build height limit");
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }

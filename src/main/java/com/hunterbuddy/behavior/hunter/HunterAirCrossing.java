@@ -40,7 +40,6 @@ final class HunterAirCrossing {
                 findFrameSite(check, step, failure),
                 readSeenPortal(check, step, failure),
                 standOnGroundAtNewSite(check, site, failure),
-                anchorAtCrossingPoint(check, site, failure),
                 chooseTarget(check, step, failure),
                 navigateToCrossingPoint(check, site, step, failure))));
         check.approachTicks = approach::remainingTicks;
@@ -72,10 +71,11 @@ final class HunterAirCrossing {
     }
 
     private static Node anchorAtCrossingPoint(HunterCheckContext check, HunterCrossingDropSite site, HunterCheckRecord.Result failure) {
-        return guard("at-crossing-point", check::readyToAnchor,
+        return new Guard(new Condition("predicted-anchor-ready", site::cutReady),
             checkFallback("PLATFORM", new Sequence("anchor-crossing-in-air",
-                new HunterBeginStage(check, "PLATFORM"), HunterAirAnchorTree.build(check.route, check.drop, site)),
-                shiftOrAbort(check, "PLATFORM", failure)));
+                new HunterNoteCheckArea(check), new HunterBeginStage(check, "PLATFORM"),
+                HunterAirAnchorTree.build(check.route, check.drop, site)), shiftOrAbort(check, "PLATFORM", failure)))
+            .stayWhile(new Condition("cut-committed-or-ready", sensors -> check.drop.cut != null || site.cutReady(sensors)));
     }
 
     private static Node chooseTarget(HunterCheckContext check, int step, HunterCheckRecord.Result failure) {
@@ -99,16 +99,14 @@ final class HunterAirCrossing {
             new HunterAimAirApproach(leg.approach()),
             HunterTreeKit.steadyFlight(check.route, holdChestPiece(check)),
             new ReactiveSelector("fly-to-air-point",
-                new Guard(new Condition("predicted-anchor-ready", site::cutReady),
-                    checkFallback("ARRIVAL", new HunterNoteCheckArea(check), HunterCrossingFailures.fail(check, "ARRIVAL", failure))),
-                new Guard(new Condition("crossing-target-without-cut", sensors -> !awaitingRetryTakeoff(check, leg, sensors)
-                    && leg.passedWithoutCut(sensors)), abandonPassedTarget(check, leg, failure)),
-                new Guard(new Condition("fly-to-crossing", sensors -> awaitingRetryTakeoff(check, leg, sensors)
-                    || leg.flying(sensors)), flyAndPredictDrop(check, leg, failure))));
+                anchorAtCrossingPoint(check, site, failure),
+                new Guard(new Condition("crossing-flight-ended", sensors -> !sensors.gliding() && !awaitingTakeoff(leg, sensors)),
+                    abandonPassedTarget(check, leg, failure)),
+                new Guard(new Condition("fly-to-crossing", sensors -> true), flyAndPredictDrop(check, leg, failure))));
     }
 
-    private static boolean awaitingRetryTakeoff(HunterCheckContext check, HunterAirLeg leg, Sensors sensors) {
-        return !check.aim.first() && !sensors.gliding() && !leg.watch().glided();
+    private static boolean awaitingTakeoff(HunterAirLeg leg, Sensors sensors) {
+        return !sensors.gliding() && !leg.watch().glided();
     }
 
     private static Node holdChestPiece(HunterCheckContext check) {

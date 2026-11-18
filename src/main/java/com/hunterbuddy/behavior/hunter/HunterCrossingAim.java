@@ -11,6 +11,7 @@ final class HunterCrossingAim {
     private int flightY;
     private double arrivalHeading;
     private int attempt;
+    private long lastShiftAt;
 
     BlockPos target() { return target; }
     int flightY() { return flightY; }
@@ -40,7 +41,10 @@ final class HunterCrossingAim {
 
     void adjustAltitude(BlockPos point) { target = point; }
 
-    void shift() {
+    boolean shiftReady(long now) { return first() || now - lastShiftAt >= 1_000_000_000L; }
+
+    void shift(long now) {
+        lastShiftAt = now;
         attempt++;
         target = null;
     }

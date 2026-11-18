@@ -20,6 +20,10 @@ public final class HunterBeginStage extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             check.begin(stage);
+            if ("ENTER".equals(stage) && check.route.passage.expect(check.targetDimension)) {
+                if (check.departedAt == 0) check.departedAt = System.currentTimeMillis();
+                check.route.runtime.log("PASSAGE_ARMED check=" + check.id + " target=" + check.targetDimension);
+            }
             ctx.progress("hunter portal check stage=" + stage);
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }

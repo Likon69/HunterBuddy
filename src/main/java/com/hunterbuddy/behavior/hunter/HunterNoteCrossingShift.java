@@ -4,6 +4,7 @@ import com.hunterbuddy.behavior.core.Action;
 import com.hunterbuddy.behavior.core.FailureCode;
 import com.hunterbuddy.behavior.core.NodeResult;
 import com.hunterbuddy.behavior.core.OperationFailure;
+import com.hunterbuddy.behavior.core.Running;
 import com.hunterbuddy.behavior.core.Success;
 import com.hunterbuddy.behavior.core.TickContext;
 
@@ -15,9 +16,11 @@ public final class HunterNoteCrossingShift extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
+            long now = System.nanoTime();
+            if (!check.aim.shiftReady(now)) return new Running("waiting before the next crossing shift");
             String reason = ctx.bb().get(ctx.owner(), HunterCheckContext.CHECK_FAILURE).orElse("missing crossing failure");
             check.reused.carryToNextAttempt();
-            check.aim.shift();
+            check.aim.shift(now);
             check.route.runtime.log("PORTAL_SHIFT check=" + check.id + " attempt=" + check.aim.attemptNumber() + " reason=" + reason);
             check.route.runtime.log("CROSSING_DIAG phase=shift attempt=" + check.aim.attemptNumber() + " " + check.takeDiag(reason));
             check.drop.clear();

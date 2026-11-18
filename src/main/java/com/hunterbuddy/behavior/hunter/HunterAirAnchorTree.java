@@ -29,15 +29,16 @@ final class HunterAirAnchorTree {
 
     static Node build(HunterRoute route, HunterDropFlight drop, HunterDropSite site) {
         return new Timeout(PLATFORM_TICKS, new Sequence("platform-in-air",
-            new Condition("drop-column-allowed", site::dropColumnAllowed),
-            new Condition("no-lava-near-drop", sensors -> noLavaBelow(route)),
+            new Condition("drop-column-allowed", sensors -> site.crossing() || site.dropColumnAllowed(sensors)),
+            new Condition("no-lava-near-drop", sensors -> site.crossing() || noLavaBelow(route)),
             HunterAirDropTree.equipChestplate(route, drop, site::cutReady, site.crossing()),
             dropOntoSupport(route, site)));
     }
 
     private static Node dropOntoSupport(HunterRoute route, HunterDropSite site) {
-        return new While(new Condition("no-lava-during-drop", sensors -> HunterGroundBelow.safeDuringFall(route.world, sensors, route.settings.integer("lava-anchor-margin"))),
-            chooseSupport(route, site));
+        Node support = chooseSupport(route, site);
+        return site.crossing() ? support : new While(new Condition("no-lava-during-drop",
+            sensors -> HunterGroundBelow.safeDuringFall(route.world, sensors, route.settings.integer("lava-anchor-margin"))), support);
     }
 
     private static Node chooseSupport(HunterRoute route, HunterDropSite site) {
@@ -73,8 +74,8 @@ final class HunterAirAnchorTree {
 
     private static Node placeOnce(HunterRoute route, HunterDropSite site, Key<BlockPos> anchor) {
         return new Sequence("place-anchor",
-            new Condition("anchor-column-allowed", site::dropColumnAllowed),
-            new Condition("no-lava-near-anchor", sensors -> noLavaBelow(route)),
+            new Condition("anchor-column-allowed", sensors -> site.crossing() || site.dropColumnAllowed(sensors)),
+            new Condition("no-lava-near-anchor", sensors -> site.crossing() || noLavaBelow(route)),
             leasedPlacement(route, anchor),
             site.noteAnchor().apply(anchor));
     }
@@ -84,7 +85,7 @@ final class HunterAirAnchorTree {
             new HunterPlaceUnderFall(route, anchor)));
     }
 
-    private static boolean noLavaBelow(HunterRoute route) {
+    static boolean noLavaBelow(HunterRoute route) {
         return !HunterRegearBox.lavaNear(route.world, route.world.feet(), LAVA_SCAN_FROM, LAVA_SCAN_TO);
     }
 }
