@@ -9,7 +9,7 @@ import java.util.Set;
 import java.util.function.Supplier;
 
 final class HunterMapSelectionPanel implements HunterMapSidePanel {
-    private record Key(List<String> ids, List<HunterSelectionPlan.Step> steps, int index, Map<String, String> skipped) {}
+    private record Key(List<String> ids, List<HunterSelectionPlan.Step> steps, int index, Map<String, String> skipped, boolean censored) {}
 
     private static final int MAX_LISTED = 6;
     private static final int SHORT_ID = 12;
@@ -44,7 +44,7 @@ final class HunterMapSelectionPanel implements HunterMapSidePanel {
         HunterSelectionView.View view = plan.get();
         HunterSelectionPlan accepted = view != null && view.plan().dimension() == dimension.get() ? view.plan() : null;
         Key next = new Key(List.copyOf(selected), accepted == null ? List.of() : accepted.steps(), accepted == null ? 0 : accepted.index(),
-            view == null ? Map.of() : view.skipped());
+            view == null ? Map.of() : view.skipped(), CoordinateCensor.active());
         if (!next.equals(key)) {
             key = next;
             rows = build(next, accepted != null);
@@ -63,7 +63,7 @@ final class HunterMapSelectionPanel implements HunterMapSidePanel {
         for (int number = 0; number < Math.min(MAX_LISTED, order.size()); number++) {
             String id = order.get(number);
             String skipped = state.skipped().get(id);
-            String text = (accepted && number == state.index() ? "> " : "") + (number + 1) + ". " + CoordinateCensor.apply(id.substring(0, Math.min(SHORT_ID, id.length())))
+            String text = (accepted && number == state.index() ? "> " : "") + (number + 1) + ". " + (state.censored() ? "branch" : id.substring(0, Math.min(SHORT_ID, id.length())))
                 + (chunks.containsKey(id) ? String.format(Locale.ROOT, "  %.1f ch", chunks.get(id)) : "") + (skipped == null ? "" : "  " + skipped);
             built.add(HunterMapPanelRow.text(text, skipped == null ? HunterMapPanelRow.TEXT : HunterMapPanelRow.WARM));
         }

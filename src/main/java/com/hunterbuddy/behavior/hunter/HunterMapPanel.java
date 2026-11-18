@@ -1,6 +1,7 @@
 package com.hunterbuddy.behavior.hunter;
 
 import com.hunterbuddy.HunterBuddyAddon;
+import com.hunterbuddy.behavior.bot.CoordinateCensor;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.LongConsumer;
@@ -147,7 +148,8 @@ public final class HunterMapPanel extends HudElement {
     }
 
     private void drawActivity(HudRenderer renderer, double size) {
-        List<String> lines = new ArrayList<>(HunterActivity.current().lines());
+        List<String> lines = new ArrayList<>(HunterBotPause.paused() ? List.of("Paused by user") : HunterActivity.current().lines());
+        lines.replaceAll(CoordinateCensor::apply);
         if (lines.size() > ACTIVITY_ROWS) lines.removeIf(line -> line.startsWith("Why: "));
         if (lines.isEmpty()) return;
         double left = x + PADDING + OVERLAY_INSET;

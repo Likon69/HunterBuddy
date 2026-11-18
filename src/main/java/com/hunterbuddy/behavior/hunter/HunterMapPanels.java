@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter;
 
+import com.hunterbuddy.behavior.bot.CoordinateCensor;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.font.TextRenderer;
@@ -61,7 +62,7 @@ final class HunterMapPanels {
             context.fill(item.x() + 4, y, item.x() + item.width() - 4, y + height - 1, BORDER);
             context.fill(item.x() + 5, y + 1, item.x() + item.width() - 5, y + height - 2, hovered ? HOVER : BUTTON);
         } else if (hovered) context.fill(item.x() + 1, y, item.x() + item.width() - 1, y + height, HOVER);
-        context.drawTextWithShadow(text, text.trimToWidth(row.text(), item.width() - 14), item.x() + 7, y + 2, row.color());
+        context.drawTextWithShadow(text, text.trimToWidth(CoordinateCensor.apply(row.text()), item.width() - 14), item.x() + 7, y + 2, row.color());
     }
 
     private int rowHeight(TextRenderer text) { return text.fontHeight + 4; }

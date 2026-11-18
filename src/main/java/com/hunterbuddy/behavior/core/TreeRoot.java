@@ -273,8 +273,8 @@ public final class TreeRoot {
             .filter(entry -> !sensors.gliding() || entry.hook() == Hook.REGEAR)
             .filter(entry -> entry.guard().cooledDown(ctx.tick()) && entry.guard().eligible(ctx)).findFirst().orElse(null) : session;
         List<GateOwner> activeGates = ctx.gates().active().stream()
-            .filter(owner -> !sensors.gliding() || owner.hook() == Hook.REGEAR)
-            .filter(owner -> !gateCoolingDown(owner.hook())).toList();
+            .filter(owner -> owner.user() || !sensors.gliding() || owner.hook() == Hook.REGEAR)
+            .filter(owner -> owner.user() || !gateCoolingDown(owner.hook())).toList();
         if (gate != null || !activeGates.isEmpty()) {
             pause(gate, sensors, activeGates);
             return;

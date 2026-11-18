@@ -79,7 +79,7 @@ public final class TreeJava extends Module {
     private final FarmerZoneLookup farmerZoneLookup = new FarmerZoneLookup(farmerWaypoints, farmerSettings::zone);
     private final Setting<Boolean> censorCoords = general.add(new BoolSetting.Builder()
         .name("censor-coords").description("Hide coordinates on screen (TreeJava HUD, HunterBot journal HUD and chat messages) while streaming; log files keep them.")
-        .defaultValue(false).build());
+        .defaultValue(true).build());
     private final Setting<Boolean> hud = general.add(new BoolSetting.Builder()
         .name("hud").description("Show the registered TreeJava behavior HUD.").defaultValue(true).build());
     private final Setting<Integer> rocketReserve = general.add(new IntSetting.Builder()
@@ -112,11 +112,14 @@ public final class TreeJava extends Module {
     private final Map<Hook, Setting<GateMode>> routineSelection = new EnumMap<>(Hook.class);
     private final Map<String, Setting<Boolean>> pluginSelection = new java.util.LinkedHashMap<>();
     private String requestedBot;
+    private volatile boolean userPaused;
     private StopReport disconnectedStop;
 
     public TreeJava() {
         super(HunterBuddyAddon.HUNT_CATEGORY, "TreeJava", "Run HunterBot or FarmerBuddy behavior trees.");
         CoordinateCensor.source(censorCoords::get);
+        CoordinateCensor.sink(censorCoords::set);
+        engine.gates().userPause(() -> userPaused);
         runInMainMenu = true;
         autoSubscribe = false;
         engine.bots().register("farmerbuddy", () -> new FarmerBuddyBot(farmerSettings, farmerCatalog, world, baritone, engine.outputs(), farmerWaypoints));
@@ -184,6 +187,7 @@ public final class TreeJava extends Module {
 
     @Override
     public void onActivate() {
+        userPaused = false;
         try {
             String name = requestedBot == null ? selectedBot.get() : requestedBot;
             if (!engine.bots().names().contains(name)) throw new IllegalArgumentException("unknown bot: " + name);
@@ -198,6 +202,7 @@ public final class TreeJava extends Module {
 
     @Override
     public void onDeactivate() {
+        userPaused = false;
         engine.stopBot(ExitReason.STOPPED, "TreeJava disabled");
     }
 
@@ -391,6 +396,28 @@ public final class TreeJava extends Module {
         if (world.legacyRegear()) { flight.cancel(); return; }
         engine.tickPost();
         finishStopped();
+    }
+
+    public boolean userPaused() {
+        return userPaused;
+    }
+
+    public boolean pauseAvailable() {
+        return isActive() && engine.snapshot().state() != RootState.STOPPED;
+    }
+
+    public String pauseRefusal() {
+        if (!pauseAvailable()) return "pause: module is off";
+        if (mc.player == null || mc.player.isGliding()) return "pause: land first";
+        return null;
+    }
+
+    public void pauseByUser() {
+        if (pauseRefusal() == null) userPaused = true;
+    }
+
+    public void resumeFromUser() {
+        userPaused = false;
     }
 
     public boolean censorCoordsEnabled() {

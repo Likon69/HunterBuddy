@@ -1,6 +1,7 @@
 package com.hunterbuddy.behavior.bot;
 
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
 public final class CoordinateCensor {
@@ -9,11 +10,20 @@ public final class CoordinateCensor {
     private static final Pattern CHUNKS = Pattern.compile("(?::-?\\d{4,}){2}");
     private static final Pattern PACKED = Pattern.compile("\\b(returnTo|key|cell|lastKnown)=-?\\d{6,}");
     private static BooleanSupplier enabledSource;
+    private static Consumer<Boolean> enabledSink;
 
     private CoordinateCensor() {}
 
     public static void source(BooleanSupplier enabled) {
         enabledSource = enabled;
+    }
+
+    public static void sink(Consumer<Boolean> enabled) {
+        enabledSink = enabled;
+    }
+
+    public static void toggle() {
+        if (enabledSink != null) enabledSink.accept(!active());
     }
 
     public static boolean active() {

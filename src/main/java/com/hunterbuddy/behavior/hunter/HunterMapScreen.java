@@ -48,6 +48,8 @@ final class HunterMapScreen extends Screen {
     private final HunterMapLayersMenu layersMenu = new HunterMapLayersMenu(layers);
     private final HunterMapLegend legend = new HunterMapLegend();
     private HunterMapToolbar toolbar;
+    private final HunterMapPauseButton pauseButton = new HunterMapPauseButton();
+    private boolean copyPending;
     private HunterMapPanels panels;
     private final MenuActions menuActions = new MenuActions();
     private boolean followBot;
@@ -82,7 +84,8 @@ final class HunterMapScreen extends Screen {
             new HunterMapButton(() -> "Center", () -> false, this::centerOnPlayer),
             new HunterMapButton(() -> "Follow bot", () -> followBot, () -> followBot = !followBot),
             new HunterMapButton(() -> "Layers", layersMenu::isOpen, () -> { legend.close(); layersMenu.toggle(toolbar.left(4), toolbar.bottom() + 2, textRenderer); }),
-            new HunterMapButton(() -> "?", legend::isOpen, () -> { layersMenu.close(); legend.toggle(toolbar.left(5), toolbar.bottom() + 2); })), textRenderer);
+            new HunterMapButton(() -> "?", legend::isOpen, () -> { layersMenu.close(); legend.toggle(toolbar.left(5), toolbar.bottom() + 2); }),
+            new HunterMapButton(() -> "Hide coordinates", CoordinateCensor::active, CoordinateCensor::toggle)), textRenderer);
         buildPanels();
     }
 
@@ -122,6 +125,7 @@ final class HunterMapScreen extends Screen {
         panels.draw(context, mouseX, mouseY, width, height - bottom(), textRenderer);
         super.render(context, mouseX, mouseY, delta);
         toolbar.draw(context, mouseX, mouseY);
+        pauseButton.draw(context, textRenderer, width, mouseX, mouseY);
         layersMenu.draw(context, mouseX, mouseY, textRenderer);
         legend.draw(context, textRenderer);
         if (!menu.isOpen() && !layersMenu.isOpen() && !legend.isOpen() && !panels.contains(mouseX, mouseY) && mouseY >= TOP && mouseY < height - bottom()) {
@@ -170,7 +174,7 @@ final class HunterMapScreen extends Screen {
     private void tooltip(DrawContext context, HunterAtlasCanvas.Hover hover, HunterGroundPoint mouse) {
         String id = hover.line().id();
         double width = HunterAtlasMaps.atlas(server, dimension).width(id);
-        shortTooltip(context, CoordinateCensor.apply(shortId(CoordinateCensor.apply(id)) + " | " + hover.role().label + (width > 0 ? " | width " + Math.round(width) + " chunks" : "")), (int) mouse.x(), (int) mouse.z(), HunterAtlasCanvas.idColor(id));
+        shortTooltip(context, CoordinateCensor.apply((CoordinateCensor.active() ? "branch" : shortId(id)) + " | " + hover.role().label + (width > 0 ? " | width " + Math.round(width) + " chunks" : "")), (int) mouse.x(), (int) mouse.z(), HunterAtlasCanvas.idColor(id));
     }
 
     private static String markText(HunterAtlas atlas, HunterAtlasData.Mark mark) {
@@ -178,7 +182,8 @@ final class HunterMapScreen extends Screen {
         return note.isEmpty() ? mark.marker().label : mark.marker().label + " | " + note;
     }
 
-    private void shortTooltip(DrawContext context, String text, int mouseX, int mouseY, int color) {
+    private void shortTooltip(DrawContext context, String shown, int mouseX, int mouseY, int color) {
+        String text = CoordinateCensor.apply(shown);
         int x = Math.clamp(mouseX + 12, MARGIN, Math.max(MARGIN, width - textRenderer.getWidth(text) - MARGIN - TOOLTIP_SWATCH));
         int y = Math.clamp(mouseY + 12, TOP, Math.max(TOP, height - bottom() - textRenderer.fontHeight - MARGIN));
         context.fill(x - TOOLTIP_PADDING, y - TOOLTIP_PADDING, x + TOOLTIP_SWATCH + textRenderer.getWidth(text) + TOOLTIP_PADDING, y + textRenderer.fontHeight + TOOLTIP_PADDING, 0xee172437);
@@ -192,9 +197,9 @@ final class HunterMapScreen extends Screen {
     private void panel(DrawContext context, HunterAtlas atlas) {
         int row = 0;
         HunterActivity activity = HunterActivity.current(server);
-        List<String> lines = panels.expanded(0, width) ? List.of(activity.action() + " | Why: " + activity.reason()) : activity.lines();
+        List<String> lines = HunterBotPause.paused() ? List.of("Paused by user") : panels.expanded(0, width) ? List.of(activity.action() + " | Why: " + activity.reason()) : activity.lines();
         for (String line : lines) {
-            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(line, Math.max(0, width - MARGIN * 2)),
+            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(CoordinateCensor.apply(line), Math.max(0, width - MARGIN * 2)),
                 MARGIN, height - bottom() + MARGIN + row++ * textRenderer.fontHeight, TEXT_COLOR);
         }
         if (atlas.terrain().loading()) context.drawTextWithShadow(textRenderer, "Loading terrain",
@@ -206,7 +211,7 @@ final class HunterMapScreen extends Screen {
             MARGIN, height - bottom() + MARGIN + row++ * textRenderer.fontHeight, TEXT_COLOR);
         HunterSelectionView.View selection = HunterSelectionView.get(server);
         if (selection != null) context.drawTextWithShadow(textRenderer,
-            textRenderer.trimToWidth(selection.text(), Math.max(0, width - MARGIN * 2)),
+            textRenderer.trimToWidth(CoordinateCensor.apply(selection.text()), Math.max(0, width - MARGIN * 2)),
             MARGIN, height - bottom() + MARGIN + row++ * textRenderer.fontHeight, TEXT_COLOR);
     }
 
@@ -410,7 +415,16 @@ final class HunterMapScreen extends Screen {
         public void cycleDimensions() { flipDimension(); }
 
         @Override
+        public String copyLabel() { return CoordinateCensor.active() && copyPending ? "Confirm: copy coordinates" : "Copy coordinates"; }
+
+        @Override
         public void copy(HunterAtlasTarget target) {
+            if (CoordinateCensor.active() && !copyPending) {
+                copyPending = true;
+                openMenu(menuClick);
+                return;
+            }
+            copyPending = false;
             MinecraftClient.getInstance().keyboard.setClipboard(target.blockX() + " " + target.blockZ());
         }
     }
@@ -428,7 +442,7 @@ final class HunterMapScreen extends Screen {
         List<HunterMapMenuEntries.Entry> entries = new ArrayList<>();
         int first = page * 8, end = Math.min(group.marks().size(), first + 8);
         for (HunterAtlasData.Mark mark : group.marks().subList(first, end)) {
-            entries.add(new HunterMapMenuEntries.Entry(CoordinateCensor.apply(mark.marker().label + " " + HunterCell.x(mark.cell()) * 16 + ", " + HunterCell.z(mark.cell()) * 16), () -> {
+            entries.add(new HunterMapMenuEntries.Entry(CoordinateCensor.active() ? mark.marker().label : mark.marker().label + " " + HunterCell.x(mark.cell()) * 16 + ", " + HunterCell.z(mark.cell()) * 16, () -> {
                 center = new HunterGroundPoint(HunterCell.x(mark.cell()) + .5, HunterCell.z(mark.cell()) + .5);
                 scale = Math.max(4, scale);
             }));
@@ -450,7 +464,7 @@ final class HunterMapScreen extends Screen {
     public boolean mouseClicked(Click click, boolean doubled) {
         if (menu.mouseClicked(click, doubled)) return true;
         if (layersMenu.click(click) || legend.click(click, textRenderer)) return true;
-        if (toolbar.click(click)) return true;
+        if (toolbar.click(click) || pauseButton.click(click, textRenderer, width)) return true;
         if (panels.click(click, width, textRenderer)) return true;
         if (inMapArea(click) && (click.button() == 0 || click.button() == RIGHT_BUTTON)) {
             HunterAtlasCanvas probe = new HunterAtlasCanvas(null, view(), new HunterGroundPoint(click.x(), click.y()), selected);
@@ -461,7 +475,7 @@ final class HunterMapScreen extends Screen {
                 return true;
             }
         }
-        if (click.button() == RIGHT_BUTTON && inMapArea(click)) { forgetPending = -1; forgetVisiblePending = -1; crossPending = null; menuClick = click; openMenu(click); return true; }
+        if (click.button() == RIGHT_BUTTON && inMapArea(click)) { forgetPending = -1; forgetVisiblePending = -1; crossPending = null; copyPending = false; menuClick = click; openMenu(click); return true; }
         if (super.mouseClicked(click, doubled)) return true;
         if (!pressesMap(click)) return false;
         drag = new HunterGroundPoint(click.x(), click.y());

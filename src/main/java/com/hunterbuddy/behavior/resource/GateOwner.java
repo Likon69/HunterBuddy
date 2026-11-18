@@ -12,6 +12,12 @@ public record GateOwner(String name, Hook hook, Set<Resource> resources, GatePol
         Objects.requireNonNull(policy);
     }
 
+    public static final String USER_PAUSE = "User pause";
+
+    public boolean user() {
+        return name.equals(USER_PAUSE);
+    }
+
     public String owner() {
         return "gate:" + name;
     }
