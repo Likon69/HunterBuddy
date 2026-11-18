@@ -9,7 +9,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 
 final class HunterMapOrders {
     enum Kind {
-        FORGET_POINT("forget-point"), FORGET_VISIBLE("forget-visible"), GO_POINT("go-point"), GO_CELL("go-cell"), CANCEL("cancel");
+        FORGET_POINT("forget-point"), FORGET_VISIBLE("forget-visible"), GO_POINT("go-point"), GO_CELL("go-cell"), CROSS_PORTAL("cross-portal"), CANCEL("cancel");
 
         final String label;
 
@@ -34,10 +34,10 @@ final class HunterMapOrders {
         Queue<Order> queue = PENDING.computeIfAbsent(String.valueOf(server), key -> new ConcurrentLinkedQueue<>());
         if (order.kind() == Kind.CANCEL && queue.removeIf(HunterMapOrders::goes)) GO.remove(String.valueOf(server));
         queue.add(order);
-        if (goes(order)) go(server, "queued", true);
+        if (goes(order)) go(server, (order.kind() == Kind.CROSS_PORTAL ? "cross portal" : "go to point") + ": queued", true);
     }
 
-    private static boolean goes(Order order) { return order.kind() == Kind.GO_POINT || order.kind() == Kind.GO_CELL; }
+    private static boolean goes(Order order) { return order.kind() == Kind.GO_POINT || order.kind() == Kind.GO_CELL || order.kind() == Kind.CROSS_PORTAL; }
 
     static List<Order> drain(String server) {
         Queue<Order> queue = PENDING.get(String.valueOf(server));
@@ -71,7 +71,7 @@ final class HunterMapOrders {
 
     static String describe(String server, long millis) {
         Go go = GO.get(String.valueOf(server));
-        if (go != null && (go.active() || System.currentTimeMillis() - go.at() < millis)) return "go to point: " + go.text();
+        if (go != null && (go.active() || System.currentTimeMillis() - go.at() < millis)) return go.text();
         Applied applied = APPLIED.get(String.valueOf(server));
         if (applied != null && System.currentTimeMillis() - applied.at() < millis) return "forgot " + applied.points() + " point(s)";
         return HunterBranchRequest.current(server) == null ? null : HunterBranchRequest.describe(server);

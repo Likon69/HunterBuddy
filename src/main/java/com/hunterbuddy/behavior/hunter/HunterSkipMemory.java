@@ -245,9 +245,24 @@ public final class HunterSkipMemory {
         }
     }
 
+    private String forcedKey;
+
+    private boolean forced(HunterNode node) { return forcedKey != null && key(node).equals(forcedKey); }
+
+    void force(HunterNode node) { forcedKey = node == null ? null : key(node); }
+
+    String refusal(HunterNode node) {
+        HunterCrossingEligibility.Verdict verdict = eligibility.of(node);
+        if (!verdict.eligible()) return verdict.reason();
+        if (node.square == HunterNode.Square.SEEN_PORTAL && !usableSeenNode(node)) return "seen-portal-unusable";
+        return knownPath(node, new Long2ByteOpenHashMap()) ? null : "no-known-path";
+    }
+
     HunterNode best() {
         synchronizeStatuses();
         if (route.crossingRefused) return null;
+        HunterNode forced = forcedKey == null ? null : route.skips.stream().filter(known -> key(known).equals(forcedKey)).findFirst().orElse(null);
+        if (forced != null && forced.skip == null && forced.dimension == route.dimension()) return forced;
         refreshValuesWhenStale();
         HunterNode end = route.skips.stream().filter(node -> node.dimension == route.dimension() && node.skip == null && !node.late && node.confirmedEnd
             && key(node).equals(route.endCandidate) && eligible(node)).findFirst().orElse(null);
@@ -264,7 +279,8 @@ public final class HunterSkipMemory {
         Long2ByteOpenHashMap cells = new Long2ByteOpenHashMap();
         observedBlocked = null;
         multipleBlocked = false;
-        HunterNode next = route.skips.stream().filter(this::dueNow).filter(node -> knownNowPath(node, cells)).min(preference(cells)).orElse(null);
+        HunterNode next = route.skips.stream().filter(this::dueNow).filter(node -> knownNowPath(node, cells))
+            .min(Comparator.comparing((HunterNode node) -> !forced(node)).thenComparing(preference(cells))).orElse(null);
         observedNext = next != null ? next : multipleBlocked ? null : observedBlocked;
         if (next != null) observedWait = null;
         return next;
@@ -285,7 +301,7 @@ public final class HunterSkipMemory {
         if (node.kind == HunterNode.Kind.END) return "end";
         if (!decided) return "decision";
         if (!eligible(node)) return "ineligible";
-        if (route.distance(HunterCell.key(node.chunkX, node.chunkZ)) > route.settings.integer("crossing-now-chunks")) return "distance";
+        if (!forced(node) && route.distance(HunterCell.key(node.chunkX, node.chunkZ)) > route.settings.integer("crossing-now-chunks")) return "distance";
         return null;
     }
 

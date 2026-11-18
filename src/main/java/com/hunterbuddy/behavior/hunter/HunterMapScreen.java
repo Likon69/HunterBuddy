@@ -40,6 +40,7 @@ final class HunterMapScreen extends Screen {
     private static final int[] LEGEND_COLORS = {5, 2, 4, 3, 8};
     private static final int MAX_FORGET_REGIONS = 256;
     private int forgetPending = -1;
+    private String crossPending;
     private Click menuClick;
     private int terrainRows;
     private ButtonWidget dimensionButton;
@@ -272,6 +273,20 @@ final class HunterMapScreen extends Screen {
         }
 
         @Override
+        public String crossLabel(HunterAtlasData.Mark mark) { return mark.id().equals(crossPending) ? "Confirm: cross this portal" : "Cross here"; }
+
+        @Override
+        public void crossPortal(HunterAtlasData.Mark mark) {
+            if (!mark.id().equals(crossPending)) {
+                crossPending = mark.id();
+                openMenu(menuClick);
+                return;
+            }
+            crossPending = null;
+            HunterMapOrders.place(server, new HunterMapOrders.Order(HunterMapOrders.Kind.CROSS_PORTAL, List.of(mark.id()), dimension, 0));
+        }
+
+        @Override
         public boolean orderActive() { return HunterMapOrders.active(server) || HunterBranchRequest.current(server) != null && HunterBranchRequest.current(server).active(); }
 
         @Override
@@ -333,7 +348,7 @@ final class HunterMapScreen extends Screen {
             HunterAtlasScene.Group group = probe.group(HunterAtlasMaps.atlas(server, dimension));
             if (group != null && group.marks().size() > 1) { openGroup(group, 0, (int) click.x(), (int) click.y()); return true; }
         }
-        if (click.button() == RIGHT_BUTTON && inMapArea(click)) { forgetPending = -1; menuClick = click; openMenu(click); return true; }
+        if (click.button() == RIGHT_BUTTON && inMapArea(click)) { forgetPending = -1; crossPending = null; menuClick = click; openMenu(click); return true; }
         if (super.mouseClicked(click, doubled)) return true;
         if (!pressesMap(click)) return false;
         drag = new HunterGroundPoint(click.x(), click.y());

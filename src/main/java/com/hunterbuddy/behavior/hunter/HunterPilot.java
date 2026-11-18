@@ -152,7 +152,11 @@ final class HunterPilot {
             switch (order.kind()) {
                 case GO_POINT -> goOrder(order.exits().getFirst());
                 case GO_CELL -> goCell(order.dimension(), order.cell());
-                case CANCEL -> cancelOrder();
+                case CROSS_PORTAL -> crossOrder(order);
+                case CANCEL -> {
+                    cancelOrder();
+                    cancelCrossing();
+                }
                 default -> forget(server, order);
             }
         }
@@ -177,8 +181,65 @@ final class HunterPilot {
         else {
             String user = exits.registerUser(dimension, cell);
             replaceOrder(user);
+            cancelCrossing();
             forced = user;
         }
+    }
+
+    private void crossOrder(HunterMapOrders.Order order) {
+        String id = order.exits().getFirst();
+        HunterNode node = order.dimension() != route.dimension() ? null : route.skips.stream().filter(known -> id.equals(known.portalFrame) && known.dimension == route.dimension() && known.skip == null).findFirst().orElse(null);
+        String refusal = order.dimension() != route.dimension() ? "other-dimension" : node == null ? "node-not-found" : HunterPortalMaterials.refusal(route);
+        if (refusal == null) refusal = route.skipMemory.refusal(node);
+        if (refusal != null) {
+            noteCrossing(id, "refused", refusal);
+            return;
+        }
+        cancelOrder();
+        cancelCrossing();
+        crossing = id;
+        crossNode = node.id;
+        crossActive = false;
+    }
+
+    private void driveCrossing() {
+        if (crossing == null) return;
+        if (route.skip != null && route.skip.skipNode.id.equals(crossNode)) finishCrossing("done", "");
+        else if (crossActive && route.crossingRefused) finishCrossing("refused", String.valueOf(route.crossingRefusal));
+        else if (crossCurrent() == null || crossCurrent().skip != null) finishCrossing("refused", "node-gone");
+        else if (!crossActive) {
+            String busy = route.orderBusy();
+            if (busy != null) {
+                noteCrossing(crossing, "waiting", busy);
+                return;
+            }
+            route.skipMemory.force(crossCurrent());
+            crossActive = true;
+            noteCrossing(crossing, "accepted", "");
+        }
+    }
+
+    private HunterNode crossCurrent() {
+        return route.skips.stream().filter(known -> known.dimension == route.dimension() && known.id.equals(crossNode)).findFirst().orElse(null);
+    }
+
+    private void cancelCrossing() {
+        if (crossing != null) finishCrossing("cancelled", "");
+    }
+
+    private void finishCrossing(String state, String reason) {
+        String id = crossing;
+        crossing = null;
+        route.skipMemory.force(null);
+        noteCrossing(id, state, reason);
+    }
+
+    private void noteCrossing(String id, String state, String reason) {
+        String key = id + ":" + state + ":" + reason;
+        if (key.equals(crossNote)) return;
+        crossNote = key;
+        route.runtime.log("MAP_ORDER kind=cross-portal portal=" + id + " state=" + state + " reason=" + (reason.isEmpty() ? "none" : reason));
+        HunterMapOrders.go(route.runtime.world().server(), "cross portal: " + (reason.isEmpty() ? state : state + ": " + reason), state.equals("accepted") || state.equals("waiting"));
     }
 
     private void goOrder(String id) {
@@ -187,6 +248,7 @@ final class HunterPilot {
         if (refusal != null) noteOrder(id, "refused", refusal);
         else {
             replaceOrder(id);
+            cancelCrossing();
             forced = id;
         }
     }
@@ -207,8 +269,9 @@ final class HunterPilot {
     }
 
     private void driveOrder() {
+        driveCrossing();
         if (forced == null) {
-            HunterMapOrders.release(route.runtime.world().server());
+            if (crossing == null) HunterMapOrders.release(route.runtime.world().server());
             return;
         }
         if (exits.byId(forced).filter(HunterExit::open).isEmpty()) {
@@ -237,7 +300,7 @@ final class HunterPilot {
         if (key.equals(orderNote)) return;
         orderNote = key;
         route.runtime.log("MAP_ORDER kind=go-point exit=" + id + " state=" + state + " reason=" + (reason.isEmpty() ? "none" : reason));
-        HunterMapOrders.go(route.runtime.world().server(), reason.isEmpty() ? state : state + ": " + reason, state.equals("accepted") || state.equals("waiting"));
+        HunterMapOrders.go(route.runtime.world().server(), "go to point: " + (reason.isEmpty() ? state : state + ": " + reason), state.equals("accepted") || state.equals("waiting"));
     }
 
     void noteMovement(Sensors sensors) {
@@ -756,6 +819,10 @@ final class HunterPilot {
     }
 
     private String forced;
+    private String crossing;
+    private String crossNode;
+    private boolean crossActive;
+    private String crossNote = "";
     private String orderNote = "";
     private String returnCause = "closed";
     private HunterFrontPath.Census returnCensus = HunterFrontPath.NONE;
