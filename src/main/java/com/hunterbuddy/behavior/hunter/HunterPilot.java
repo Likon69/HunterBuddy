@@ -159,7 +159,7 @@ final class HunterPilot {
         if (!waiting) waitingNoted.clear();
         List<HunterMapOrders.Order> held = new ArrayList<>();
         for (HunterMapOrders.Order order : HunterMapOrders.drain(server)) {
-            if (order.kind() == HunterMapOrders.Kind.FOLLOW_SELECTION) { held.add(order); continue; }
+            if (order.selection()) { held.add(order); continue; }
             if (order.kind() == HunterMapOrders.Kind.FORGET_POINT || order.kind() == HunterMapOrders.Kind.FORGET_VISIBLE) { forget(server, order); continue; }
             if (route.selection.active()) { held.add(order); continue; }
             if (waiting && order.kind() != HunterMapOrders.Kind.CANCEL) {
@@ -323,7 +323,17 @@ final class HunterPilot {
         route.stayAfterUserCrossing = false;
     }
 
-    private void crossCellOrder(HunterMapOrders.Order order) {
+    String crossSelectionOrder(HunterMapOrders.Order cellOrder, List<HunterLineTrack> tracks, String text) {
+        selectionTracks = tracks;
+        selectionText = text;
+        try {
+            return crossCellOrder(cellOrder);
+        } finally {
+            selectionTracks = null;
+        }
+    }
+
+    private String crossCellOrder(HunterMapOrders.Order order) {
         long cell = order.cell();
         String id = order.dimension() + ":cross-cell:" + HunterExitRegistry.text(cell);
         String refusal = order.dimension() != route.dimension() ? "other-dimension" : !route.trailCell(cell) ? "not-trail"
@@ -337,9 +347,9 @@ final class HunterPilot {
             refusal = route.skipMemory.refusal(node);
         }
         if (refusal != null) {
-            crossText = "cross here";
+            crossText = selectionTracks == null ? "cross here" : "cross and follow selection";
             noteCrossing(id, "refused", refusal);
-            return;
+            return refusal;
         }
         cancelOrder();
         cancelCrossing();
@@ -349,7 +359,7 @@ final class HunterPilot {
         crossNode = node.id;
         crossActive = false;
         crossSelected = false;
-        crossText = "cross here";
+        crossText = selectionTracks == null ? "cross here" : "cross and follow selection";
         crossFrom = route.dimension();
         route.stayAfterUserCrossing = false;
         route.crossHeadingNode = node.id;
@@ -357,9 +367,11 @@ final class HunterPilot {
         if (branch == null) branch = grid.trailMap.nearest(new HunterGroundPoint(HunterCell.x(cell) + .5, HunterCell.z(cell) + .5),
             HunterTrailFronts.radius(grid, route.player.viewDistance()));
         route.crossHeading = crossHeading(branch, cell);
-        if (branch != null) route.planLine(branch.line(), route.dimension(), route.crossHeading, cell);
+        if (selectionTracks != null) route.planTracks(selectionTracks, HunterLineTracks.heading(selectionTracks.getFirst()), selectionText);
+        else if (branch != null) route.planLine(branch.id(), branch.line(), route.dimension(), route.crossHeading, cell);
         else route.clearPlannedLine();
-        if (branch == null) route.lineText = "no branch here: no line";
+        if (branch == null && selectionTracks == null) route.lineText = "no branch here: no line";
+        return null;
     }
 
     private double crossHeading(HunterTrailMap.Branch branch, long cell) {
@@ -438,7 +450,7 @@ final class HunterPilot {
         String key = id + ":" + state + ":" + reason;
         if (key.equals(crossNote)) return;
         crossNote = key;
-        route.runtime.log("MAP_ORDER kind=" + (crossText.equals("cross here") ? "cross-cell" : "cross-portal") + " portal=" + id + " state=" + state + " reason=" + (reason.isEmpty() ? "none" : reason));
+        route.runtime.log("MAP_ORDER kind=" + (crossText.equals("cross portal") ? "cross-portal" : "cross-cell") + " portal=" + id + " state=" + state + " reason=" + (reason.isEmpty() ? "none" : reason));
         HunterMapOrders.go(route.runtime.world().server(), crossText + ": " + (reason.isEmpty() ? state : state + ": " + reason), state.equals("accepted") || state.equals("waiting"));
     }
 
@@ -1165,6 +1177,8 @@ final class HunterPilot {
     private HunterNode crossUserNode;
     private HunterDimension crossFrom;
     private String crossText = "cross portal";
+    private List<HunterLineTrack> selectionTracks;
+    private String selectionText = "";
     private String crossNote = "";
     private String orderNote = "";
     private boolean orderHeld;

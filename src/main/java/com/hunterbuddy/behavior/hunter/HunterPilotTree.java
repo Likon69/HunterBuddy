@@ -53,6 +53,7 @@ public final class HunterPilotTree {
                 "refuse-no-chestplate-and-stop", "finish-no-chestplate-report", "REFUSE_CHESTPLATE", CHESTPLATE_MESSAGE)),
             restoreState(route),
             HunterSelectionTree.orders(route),
+            HunterSelectionTree.crossOrders(route),
             endRun(route),
             crossAndEnd(route),
             HunterSurfaceExit.build(route),

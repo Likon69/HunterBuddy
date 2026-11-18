@@ -9,7 +9,7 @@ import java.util.Set;
 import java.util.function.Supplier;
 
 final class HunterMapSelectionPanel implements HunterMapSidePanel {
-    private record Key(List<String> ids, List<HunterSelectionPlan.Step> steps, int index, Map<String, String> skipped, boolean censored) {}
+    private record Key(List<String> ids, List<HunterSelectionPlan.Step> steps, int index, Map<String, String> skipped, boolean censored, List<String> coverage) {}
 
     private static final int MAX_LISTED = 6;
     private static final int SHORT_ID = 12;
@@ -20,17 +20,21 @@ final class HunterMapSelectionPanel implements HunterMapSidePanel {
     private final Supplier<HunterDimension> dimension;
     private final Runnable follow;
     private final Runnable clear;
+    private final Runnable crossFollow;
+    private final Supplier<List<String>> coverage;
     private Key key;
     private List<HunterMapPanelRow> rows = List.of();
 
     HunterMapSelectionPanel(Set<String> selected, Map<String, Double> chunks, Supplier<HunterSelectionView.View> plan,
-                            Supplier<HunterDimension> dimension, Runnable follow, Runnable clear) {
+                            Supplier<HunterDimension> dimension, Runnable follow, Runnable clear, Runnable crossFollow, Supplier<List<String>> coverage) {
         this.selected = selected;
         this.chunks = chunks;
         this.plan = plan;
         this.dimension = dimension;
         this.follow = follow;
         this.clear = clear;
+        this.crossFollow = crossFollow;
+        this.coverage = coverage;
     }
 
     @Override public String title() { return "Selection"; }
@@ -44,7 +48,7 @@ final class HunterMapSelectionPanel implements HunterMapSidePanel {
         HunterSelectionView.View view = plan.get();
         HunterSelectionPlan accepted = view != null && view.plan().dimension() == dimension.get() ? view.plan() : null;
         Key next = new Key(List.copyOf(selected), accepted == null ? List.of() : accepted.steps(), accepted == null ? 0 : accepted.index(),
-            view == null ? Map.of() : view.skipped(), CoordinateCensor.active());
+            view == null ? Map.of() : view.skipped(), CoordinateCensor.active(), coverage.get());
         if (!next.equals(key)) {
             key = next;
             rows = build(next, accepted != null);
@@ -70,7 +74,9 @@ final class HunterMapSelectionPanel implements HunterMapSidePanel {
         if (order.size() > MAX_LISTED) built.add(HunterMapPanelRow.text("+" + (order.size() - MAX_LISTED) + " more", HunterMapPanelRow.DIM));
         built.add(HunterMapPanelRow.button("Follow selection", follow));
         built.add(HunterMapPanelRow.button("Clear", clear));
-        built.add(HunterMapPanelRow.disabled("Cross and follow (coming soon)"));
+        built.add(HunterMapPanelRow.button("Cross and follow", crossFollow));
+        if (!state.coverage().isEmpty()) built.add(HunterMapPanelRow.text("Not covered (track: cells)", HunterMapPanelRow.WARM));
+        state.coverage().forEach(line -> built.add(HunterMapPanelRow.text(line, HunterMapPanelRow.WARM)));
         return List.copyOf(built);
     }
 }

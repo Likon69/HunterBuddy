@@ -92,7 +92,7 @@ final class HunterMapScreen extends Screen {
     private void buildPanels() {
         panels = new HunterMapPanels(List.of(
             new HunterMapBotPanel(() -> HunterActivity.current(server)),
-            new HunterMapSelectionPanel(selected, selectedLengths, () -> HunterSelectionView.get(server), () -> dimension, menuActions::followSelection, this::clearSelection),
+            new HunterMapSelectionPanel(selected, selectedLengths, () -> HunterSelectionView.get(server), () -> dimension, menuActions::followSelection, this::clearSelection, menuActions::crossFollowSelection, () -> HunterLineCoverage.panel(server)),
             new HunterMapFoundPanel(() -> HunterAtlasMaps.atlas(server, dimension), () -> dimension, layers, this::goTo)));
     }
 
@@ -290,6 +290,10 @@ final class HunterMapScreen extends Screen {
 
     private final class MenuActions implements HunterMapMenuEntries.Actions {
         @Override public int selectionCount() { return selected.size(); }
+
+        @Override public void crossFollowSelection() {
+            HunterMapOrders.place(server, new HunterMapOrders.Order(HunterMapOrders.Kind.CROSS_SELECTION, List.copyOf(selected), dimension, 0));
+        }
 
         @Override public void followSelection() {
             HunterMapOrders.place(server, new HunterMapOrders.Order(HunterMapOrders.Kind.FOLLOW_SELECTION, List.copyOf(selected), dimension, 0));

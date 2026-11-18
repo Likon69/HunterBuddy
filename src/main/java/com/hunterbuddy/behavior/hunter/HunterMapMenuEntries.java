@@ -28,6 +28,7 @@ final class HunterMapMenuEntries {
         void copy(HunterAtlasTarget target);
         int selectionCount();
         void followSelection();
+        void crossFollowSelection();
     }
 
     record Entry(String label, Runnable action) {}
@@ -37,6 +38,7 @@ final class HunterMapMenuEntries {
     static List<Entry> of(HunterAtlasTarget target, Actions actions) {
         List<Entry> entries = new ArrayList<>(specific(target, actions));
         if (actions.selectionCount() > 0) entries.add(new Entry("Follow selection (" + actions.selectionCount() + ")", actions::followSelection));
+        if (actions.selectionCount() > 0) entries.add(new Entry("Cross and follow selection (" + actions.selectionCount() + ")", actions::crossFollowSelection));
         entries.add(new Entry(actions.copyLabel(), () -> actions.copy(target)));
         return entries.stream().map(entry -> logged(target, entry)).toList();
     }
