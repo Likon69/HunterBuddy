@@ -38,13 +38,19 @@ public final class EquipmentTree {
         Key<BlockPos> key = new Key<>("temporary-break-" + equipment.pos().toShortString(), BlockPos.class, Scope.OWNER, false);
         return new Timeout(800, new Sequence("recover-equipment", new SetValue<>(key, ctx -> equipment.pos()),
             new WithLease(Set.of(Resource.MINING), LeasePolicy.WAIT, new BreakEquipment(equipment, key, world, outputs)),
-            new PickupItem(equipment.pos(), stack -> equipment.filter().test(stack), equipment::beforePickup,
-                equipment.enderChest() ? "ender-chest" : "shulker", world, baritone, outputs, journal),
+            pickup(equipment, world, baritone, outputs, journal),
             new InventoryMilestone("equipment-picked-up", ctx -> {
-                equipment.pickedUp(ctx);
+                if (equipment.enderChest()) equipment.pickedUp(ctx);
+                else equipment.pickedUpShulker(ctx, outputs.inventory());
                 outputs.mining().forgetTemporaryBlock(equipment.pos());
                 if (equipment.enderChest()) outputs.mining().forgetTemporaryChest(equipment.pos());
             })));
+    }
+
+    public static Node pickup(TemporaryEquipment equipment, WorldReader world, BaritoneBridge baritone, Outputs outputs, EquipmentJournal journal) {
+        return new PickupItem(equipment.pos(), stack -> equipment.filter().test(stack), equipment::beforePickup,
+            equipment.enderChest() ? "ender-chest" : "shulker", world, baritone, outputs, journal,
+            pos -> true, pos -> pos, () -> equipment.shulkerReceived(outputs.inventory()));
     }
 
     public static Node prepareHeldKeepingHotbar(InventoryLayout layout, java.util.function.Predicate<net.minecraft.item.ItemStack> filter, int slot, Outputs outputs, EquipmentJournal journal) {

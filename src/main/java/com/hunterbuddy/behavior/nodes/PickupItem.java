@@ -22,6 +22,7 @@ import com.hunterbuddy.behavior.resource.Resource;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.IntSupplier;
 import java.util.function.Predicate;
@@ -38,6 +39,7 @@ public final class PickupItem extends Action {
     private final Function<BlockPos, BlockPos> pickupPoint;
     private final BlockPos origin;
     private final IntSupplier baseline;
+    private final BooleanSupplier alternateReceipt;
     private final EquipmentJournal journal;
     private final String label;
     private final Node travel;
@@ -59,12 +61,19 @@ public final class PickupItem extends Action {
     public PickupItem(BlockPos origin, Predicate<ItemStack> filter, IntSupplier baseline, String label,
                       WorldReader world, BaritoneBridge baritone, Outputs outputs, EquipmentJournal journal, Predicate<BlockPos> allowed,
                       Function<BlockPos, BlockPos> pickupPoint) {
+        this(origin, filter, baseline, label, world, baritone, outputs, journal, allowed, pickupPoint, () -> false);
+    }
+
+    public PickupItem(BlockPos origin, Predicate<ItemStack> filter, IntSupplier baseline, String label,
+                      WorldReader world, BaritoneBridge baritone, Outputs outputs, EquipmentJournal journal, Predicate<BlockPos> allowed,
+                      Function<BlockPos, BlockPos> pickupPoint, BooleanSupplier alternateReceipt) {
         super("pickup-expected-item");
         this.origin = origin;
         this.filter = filter;
         this.allowed = allowed;
         this.pickupPoint = pickupPoint;
         this.baseline = baseline;
+        this.alternateReceipt = alternateReceipt;
         this.label = label;
         this.world = world;
         this.outputs = outputs;
@@ -82,7 +91,8 @@ public final class PickupItem extends Action {
 
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
-        if (outputs.inventory().confirmedCount(filter) > baseline.getAsInt() && world.countMatching(filter) > baseline.getAsInt()) {
+        if (outputs.inventory().confirmedCount(filter) > baseline.getAsInt() && world.countMatching(filter) > baseline.getAsInt()
+            || alternateReceipt.getAsBoolean()) {
             journal.milestone(ctx, label + " picked-up at=" + origin.toShortString());
             return Success.INSTANCE;
         }

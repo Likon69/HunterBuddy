@@ -1,6 +1,8 @@
 package com.hunterbuddy.behavior.mc;
 
 import com.hunterbuddy.behavior.core.TickContext;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Predicate;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
@@ -15,6 +17,7 @@ public final class TemporaryEquipment {
     private ShulkerSignature signature;
     private WorldIdentity placedWorld;
     private int beforePickup;
+    private List<ItemStack> shulkersBeforeBreak;
     private boolean placed;
     private boolean broken;
     private boolean placementRequested;
@@ -102,6 +105,13 @@ public final class TemporaryEquipment {
         breakRequested = true;
         inventory.observePlayer();
         beforePickup = world.countMatching(filter());
+        if (!enderChest) {
+            shulkersBeforeBreak = new ArrayList<>();
+            for (int slot = 0; slot < 36; slot++) {
+                ItemStack stack = world.client().player.getInventory().getStack(slot);
+                if (signature().matchesItem(stack)) shulkersBeforeBreak.add(stack.copy());
+            }
+        }
         milestone(ctx, "breaking");
     }
 
@@ -132,6 +142,42 @@ public final class TemporaryEquipment {
     public void pickedUp(TickContext ctx) {
         if (world.countMatching(filter()) != beforePickup + 1) throw new
             IllegalStateException("temporary equipment recovery count is ambiguous");
+        confirmPickup(ctx);
+    }
+
+    public boolean shulkerReceived(InventoryBridge inventory) {
+        return returnedShulker(inventory) != null;
+    }
+
+    public void pickedUpShulker(TickContext ctx, InventoryBridge inventory) {
+        ItemStack returned = returnedShulker(inventory);
+        if (returned == null) {
+            pickedUp(ctx);
+            return;
+        }
+        signature = ShulkerSignature.of(returned, world);
+        confirmPickup(ctx);
+    }
+
+    private ItemStack returnedShulker(InventoryBridge inventory) {
+        if (!broken || shulkersBeforeBreak == null) return null;
+        Predicate<ItemStack> sameBox = signature()::matchesItem;
+        if (world.countMatching(sameBox) <= shulkersBeforeBreak.size()
+            || inventory.confirmedCount(sameBox) <= shulkersBeforeBreak.size()) return null;
+        ItemStack returned = null;
+        for (int slot = 0; slot < 36; slot++) {
+            ItemStack stack = world.client().player.getInventory().getStack(slot);
+            if (!sameBox.test(stack)) continue;
+            Predicate<ItemStack> sameContents = other -> ItemStack.areItemsAndComponentsEqual(stack, other);
+            long before = shulkersBeforeBreak.stream().filter(sameContents).count();
+            if (world.countMatching(sameContents) <= before || inventory.confirmedCount(sameContents) <= before) continue;
+            if (returned != null && !sameContents.test(returned)) return null;
+            returned = stack;
+        }
+        return returned;
+    }
+
+    private void confirmPickup(TickContext ctx) {
         placed = false;
         pickupConfirmed = true;
         milestone(ctx, "picked-up");

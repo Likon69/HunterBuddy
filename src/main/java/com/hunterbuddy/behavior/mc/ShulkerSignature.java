@@ -50,8 +50,12 @@ public final class ShulkerSignature {
     }
 
     public boolean matches(ItemStack stack) {
-        return isShulker(stack) && Registries.ITEM.getId(stack.getItem()).toString().equals(item)
+        return matchesItem(stack)
             && contents.equals(ContainerComponent.fromStacks(stack.getOrDefault(DataComponentTypes.CONTAINER, ContainerComponent.DEFAULT).stream().toList()));
+    }
+
+    boolean matchesItem(ItemStack stack) {
+        return isShulker(stack) && Registries.ITEM.getId(stack.getItem()).toString().equals(item);
     }
 
     public boolean empty() { return contents.streamNonEmpty().findAny().isEmpty(); }

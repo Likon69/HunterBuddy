@@ -16,7 +16,7 @@ public final class HunterNoteShulkerRecovered extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             var shulker = route.regear.shulker;
-            shulker.pickedUp(ctx);
+            shulker.pickedUpShulker(ctx, route.outputs.inventory());
             route.outputs.mining().forgetTemporaryBlock(shulker.pos());
             route.regear.save(ctx, "shulker-picked-up");
             return Success.INSTANCE;
