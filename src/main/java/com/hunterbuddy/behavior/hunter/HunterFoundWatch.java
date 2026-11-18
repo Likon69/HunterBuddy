@@ -2,7 +2,9 @@ package com.hunterbuddy.behavior.hunter;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Queue;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -29,6 +31,9 @@ public final class HunterFoundWatch {
     private HunterPilotState attempted;
     private HunterFoundSite latest;
     private long lastTick = -20;
+    private final Queue<HunterSignal> fresh = new ConcurrentLinkedQueue<>();
+    private double playerX;
+    private double playerZ;
     private long savedAt;
 
     public HunterFoundWatch(HunterSettings settings, HunterWorldSession world, HunterRegionMemory regions,
@@ -43,6 +48,7 @@ public final class HunterFoundWatch {
     }
 
     public void follow(Supplier<HunterSegment> value, BooleanSupplier restored) { trail = value; ready = restored; }
+    public void notice(HunterSignal signal) { fresh.add(signal); }
     public void ignore(Predicate<HunterSignal> value) { ignored = value; }
     public HunterFoundSite latest() { return latest; }
     public List<HunterFoundSite> reported() { return List.copyOf(reported); }
@@ -75,16 +81,23 @@ public final class HunterFoundWatch {
         }
         saveShadow(tick);
         if (!ready.getAsBoolean()) return;
+        playerX = x;
+        playerZ = z;
+        HunterGrid grid = regions.grid();
+        if (grid != null) for (HunterSignal signal = fresh.poll(); signal != null; signal = fresh.poll()) judge(grid, signal.x() + .5, signal.z() + .5, "signal", tick);
         if (tick - lastTick < 20) return;
         lastTick = tick;
-        HunterGrid grid = regions.grid();
-        if (grid == null) return;
+        if (grid != null) judge(grid, x, z, "player", tick);
+    }
+
+    private void judge(HunterGrid grid, double centerX, double centerZ, String seed, long tick) {
         HunterSegment segment = trail.get();
-        HunterFoundSite found = detector.detect(world.dimension(), grid, x, z, System.currentTimeMillis(), segment, settings,
+        HunterFoundSite found = detector.detect(world.dimension(), grid, centerX, centerZ, System.currentTimeMillis(), segment, settings,
             signal -> ignored.test(signal) || passages.near(world.dimension(), signal, regions.memory().server(world.server()), restored.crossings()));
         if (found == null || known(found)) return;
         String message = "FOUND kind=" + found.kind() + " dim=" + found.dimension() + " center=" + found.center()
-            + " evidence=" + found.evidenceText() + " branch=" + (segment == null ? "none" : segment.id());
+            + " evidence=" + found.evidenceText() + " branch=" + (segment == null ? "none" : segment.id())
+            + " seed=" + seed + " distance=" + Math.round(Math.hypot(found.x() - playerX, found.z() - playerZ));
         log.accept(message);
         announce.accept("HunterBot " + message);
         pin.accept(found);

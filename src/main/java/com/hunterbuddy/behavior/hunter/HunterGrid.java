@@ -120,7 +120,7 @@ public final class HunterGrid {
         if (old != null) signal = old.merge(signal);
         if (old == null) {
             if (region.signals.size() >= limit) {
-                region.signals.values().stream().sorted(java.util.Comparator.comparingLong(HunterSignal::seenAt))
+                region.signals.values().stream().filter(kept -> !kept.kind().lasting()).sorted(java.util.Comparator.comparingLong(HunterSignal::seenAt))
                     .limit(region.signals.size() - limit + 1).toList().forEach(oldest -> {
                         region.signals.remove(oldest.key());
                         oldest.entities().forEach(id -> entitySignals.remove(new EntityKind(id, oldest.kind())));

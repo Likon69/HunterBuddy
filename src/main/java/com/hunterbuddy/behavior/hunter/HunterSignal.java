@@ -38,6 +38,13 @@ public record HunterSignal(Kind kind, int x, int y, int z, long seenAt, ChunkEra
         Kind(int defaultWeight, boolean live) { this.defaultWeight = defaultWeight; this.live = live; }
 
         public String slug() { return name().toLowerCase(Locale.ROOT).replace('_', '-'); }
+
+        public boolean lasting() {
+            return switch (this) {
+                case BED, SIGN, FRAME, ARMOR_STAND, TAMED, CHEST, SHULKER, CONTAINER_OPEN -> true;
+                default -> false;
+            };
+        }
     }
 
     private static final Map<String, Kind> KINDS = Arrays.stream(Kind.values())

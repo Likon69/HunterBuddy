@@ -27,7 +27,10 @@ public final class HunterSignalIntake implements AutoCloseable {
         signalSource = new HunterSignalSource(client, signalPerception, settings, log);
     }
 
+    private Consumer<HunterSignal> fresh = signal -> { };
+
     public HunterSignalSource source() { return signalSource; }
+    public void fresh(Consumer<HunterSignal> value) { fresh = value; }
     public void poll() { signalSource.poll(); }
     public void bind() { signalSource.bind(world.session(), world.dimension()); }
     public void clear() { signalSource.clear(); }
@@ -56,7 +59,10 @@ public final class HunterSignalIntake implements AutoCloseable {
             HunterCell cell = grid.cell(signal.chunkX(), signal.chunkZ());
             HunterSignal current = signal.era() == ChunkEra.UNSEEN && cell != null ? signal.withEra(cell.era()) : signal;
             if (ownChunks.excludes(current, world.dimension(), grid)) continue;
-            if (grid.putSignal(current, policy.regionLimit())) log.accept(newSignalLine(current, policy));
+            if (grid.putSignal(current, policy.regionLimit())) {
+                log.accept(newSignalLine(current, policy));
+                if (current.kind().lasting()) fresh.accept(current);
+            }
         }
         if (!blocked.isEmpty()) {
             if (passes < settings.integer("waiting-passes") && waitingSignals.size() < settings.integer("pending-signals")) {
