@@ -251,6 +251,14 @@ public final class HunterSkipMemory {
 
     void force(HunterNode node) { forcedKey = node == null ? null : key(node); }
 
+    boolean orderedUserDueNow() {
+        if (forcedKey == null) return false;
+        HunterNode node = route.skips.stream().filter(candidate -> candidate.user() && forced(candidate)).findFirst().orElse(null);
+        if (node == null) return false;
+        synchronizeStatuses();
+        return dueNowReason(node) == null && knownPath(node, new Long2ByteOpenHashMap());
+    }
+
     String refusal(HunterNode node) {
         HunterCrossingEligibility.Verdict verdict = eligibility.of(node);
         if (!verdict.eligible()) return verdict.reason();

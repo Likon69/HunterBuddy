@@ -210,7 +210,7 @@ final class HunterPilot {
             refuseOrder(id, "busy: flying the crossing line", cross);
             return false;
         }
-        if (route.following()) return true;
+        if (cross || route.following()) return true;
         boolean parked = route.requestParked();
         if (parked && route.resumeFollowing()) return true;
         refuseOrder(id, !route.acquired ? "not following a trail yet" : parked ? "no trail to resume from" : route.frontierChosen() ? "busy: transit to a frontier" : route.returningToAnchor() ? "busy: anchor return" : "busy: not following a trail", cross);

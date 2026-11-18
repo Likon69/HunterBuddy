@@ -1349,7 +1349,8 @@ public final class HunterRoute {
 
 
     boolean crossingDueNow() {
-        String reason = lineActive() ? "line-active" : !following() ? "not-following" : crossingRefused ? "crossing-refused"
+        String reason = lineActive() ? "line-active" : !following() && !skipMemory.orderedUserDueNow() ? "not-following"
+            : crossingRefused ? "crossing-refused"
             : skip != null ? "skip-selected" : approachKey != null ? "approach-active" : openCrossing() != null ? "open-crossing"
             : skipMemory.crossingPostponed() ? "postponed" : null;
         if (reason != null) {
