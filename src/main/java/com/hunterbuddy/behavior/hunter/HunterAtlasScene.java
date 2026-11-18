@@ -50,15 +50,15 @@ final class HunterAtlasScene {
         }
         List<Hit> at(double x, double z) { return hits.getOrDefault(bucket(x, z, hitStep), List.of()); }
     }
-    private record Key(int minX, int minZ, int maxX, int maxZ, int level, int markers, boolean history, boolean overlay) {
+    private record Key(int minX, int minZ, int maxX, int maxZ, int level, int markers, boolean history, boolean overlay, int hidden) {
         HunterAtlasData.Bounds bounds() { return new HunterAtlasData.Bounds(minX * 32.0, minZ * 32.0, (maxX + 1.0) * 32, (maxZ + 1.0) * 32); }
     }
 
-    Frame request(HunterAtlasData.Bounds bounds, double scale, boolean history, boolean overlay) {
+    Frame request(HunterAtlasData.Bounds bounds, double scale, boolean history, boolean overlay, int hidden) {
         int level = Math.clamp((int) Math.ceil(Math.log(1 / scale) / Math.log(2)), 0, 24);
         int markers = Math.clamp((int) Math.ceil(Math.log(12 / scale) / Math.log(2)), -4, 28);
         Key key = new Key((int) Math.floor(bounds.minX() / 32), (int) Math.floor(bounds.minZ() / 32),
-            (int) Math.floor(bounds.maxX() / 32), (int) Math.floor(bounds.maxZ() / 32), level, markers, history, overlay);
+            (int) Math.floor(bounds.maxX() / 32), (int) Math.floor(bounds.maxZ() / 32), level, markers, history, overlay, hidden);
         if (requested.add(key)) {
             pending.add(key);
             interests.add(key.bounds());
@@ -108,7 +108,7 @@ final class HunterAtlasScene {
         for (HunterAtlasData.Tile tile : source.tiles()) {
             for (HunterAtlasData.Mark mark : key.overlay() ? List.<HunterAtlasData.Mark>of() : tile.marks().values()) {
                 double x = HunterCell.x(mark.cell()) + .5, z = HunterCell.z(mark.cell()) + .5;
-                if (inside(bounds, x, z)) marks.put(mark.marker() + ":" + mark.id() + ":" + mark.cell(), mark);
+                if ((key.hidden() >> mark.marker().ordinal() & 1) == 0 && inside(bounds, x, z)) marks.put(mark.marker() + ":" + mark.id() + ":" + mark.cell(), mark);
             }
             for (HunterAtlasData.Line line : tile.lines().values()) {
                 HunterAtlasData.Role role = role(source, line);

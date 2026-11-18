@@ -15,7 +15,10 @@ final class HunterAtlasCanvas {
     private static final int ARROW_STEPS = 6;
     private static final int HIGHWAY_COLOR = 0x66a0a0a0;
     private static final int PALE_ALPHA = 0x66000000;
-    private static final int SELECTED_COLOR = 0xffffff00;
+    private static final int SELECTED_COLOR = 0xffff3fb4;
+    private static final int SELECTED_WIDTH = 4;
+    private static final int STEP_RADIUS = 8;
+    private static final int STEP_FILL = 0xff172437;
     private static final HunterGroundPoint NOWHERE = new HunterGroundPoint(-1e9, -1e9);
     private final Surface surface;
     private final View view;
@@ -33,8 +36,8 @@ final class HunterAtlasCanvas {
         void area(double x, double y, double width, double height, double rotation, int color);
         void text(int x, int y, String text, int color);
     }
-    record View(HunterGroundPoint center, double scale, HunterAtlasData.Bounds screen, double rotation, boolean history) {
-        View(HunterGroundPoint center, double scale, HunterAtlasData.Bounds screen, double rotation) { this(center, scale, screen, rotation, false); }
+    record View(HunterGroundPoint center, double scale, HunterAtlasData.Bounds screen, double rotation, boolean history, int hiddenMarkers) {
+        View(HunterGroundPoint center, double scale, HunterAtlasData.Bounds screen, double rotation) { this(center, scale, screen, rotation, false, 0); }
     }
     record Segment(double x1, double y1, double x2, double y2) {}
     record Hover(HunterAtlasData.Line line, String state, HunterAtlasData.Role role) {}
@@ -102,7 +105,7 @@ final class HunterAtlasCanvas {
                 if (!selected.contains(hit.line().id())) continue;
                 HunterGroundPoint a = point(hit.x1() * factor, hit.z1() * factor), b = point(hit.x2() * factor, hit.z2() * factor);
                 Segment segment = new Segment(a.x(), a.z(), b.x(), b.z());
-                if (highlighted.add(segment)) surface.line(segment, SELECTED_COLOR, 3, 0, false);
+                if (highlighted.add(segment)) surface.line(segment, SELECTED_COLOR, SELECTED_WIDTH, 0, false);
             }
         }
         for (HunterAtlasScene.Group group : frame.groups()) drawGroup(group, factor);
@@ -129,7 +132,8 @@ final class HunterAtlasCanvas {
         } else if (mark.marker() == HunterAtlasData.Marker.CHECK) {
             surface.box(x - 3, y, x + 4, y + 1, color);
             surface.box(x, y - 3, x + 1, y + 4, color);
-        } else surface.box(x - 2, y - 2, x + 3, y + 3, color);
+        } else if (mark.marker() == HunterAtlasData.Marker.FRONTIER) disc(x, y, 3, color);
+        else surface.box(x - 2, y - 2, x + 3, y + 3, color);
     }
 
     void selectionPlan(HunterSelectionView.View selection, HunterDimension dimension) {
@@ -142,13 +146,21 @@ final class HunterAtlasCanvas {
             HunterGroundPoint p = point(HunterCell.x(step.start()) + .5, HunterCell.z(step.start()) + .5);
             String skipped = selection.skipped().get(step.id());
             int offset = offsets.getOrDefault(step.start(), 0);
-            offsets.put(step.start(), offset + (skipped == null ? 14 : 28));
-            int x = (int) Math.round(p.x()) + 5, y = (int) Math.round(p.z()) - 12 - offset;
+            offsets.put(step.start(), offset + (skipped == null ? 20 : 34));
+            int x = (int) Math.round(p.x()) + 12, y = (int) Math.round(p.z()) - 14 - offset;
             if (!inside(x, y)) continue;
             String number = Integer.toString(index + 1);
-            surface.box(x - 2, y - 2, x + number.length() * 6 + 2, y + 10, 0xff172437);
-            surface.text(x, y, number, SELECTED_COLOR);
-            if (skipped != null) surface.text(x, y + 12, skipped, 0xffff9977);
+            disc(x, y, STEP_RADIUS, SELECTED_COLOR);
+            disc(x, y, STEP_RADIUS - 2, STEP_FILL);
+            surface.text(x - number.length() * 3 + 1, y - 3, number, 0xffffffff);
+            if (skipped != null) surface.text(x - STEP_RADIUS, y + STEP_RADIUS + 2, skipped, 0xffff9977);
+        }
+    }
+
+    private void disc(int cx, int cy, int radius, int color) {
+        for (int dy = -radius; dy <= radius; dy++) {
+            int half = (int) Math.round(Math.sqrt((double) radius * radius - (double) dy * dy));
+            surface.box(cx - half, cy + dy, cx + half + 1, cy + dy + 1, color);
         }
     }
 
@@ -240,7 +252,7 @@ final class HunterAtlasCanvas {
 
     private HunterAtlasScene.Frame frame(HunterAtlas atlas, double factor) { return frame(atlas, factor, false); }
 
-    private HunterAtlasScene.Frame frame(HunterAtlas atlas, double factor, boolean overlay) { return atlas.scene(bounds(factor), view.scale() * factor, view.history() && !overlay, overlay); }
+    private HunterAtlasScene.Frame frame(HunterAtlas atlas, double factor, boolean overlay) { return atlas.scene(bounds(factor), view.scale() * factor, view.history() && !overlay, overlay, overlay ? 0 : view.hiddenMarkers()); }
 
     private HunterAtlasData.Bounds bounds(double factor) {
         double cos = Math.abs(Math.cos(view.rotation())), sin = Math.abs(Math.sin(view.rotation()));

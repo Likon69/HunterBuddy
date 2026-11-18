@@ -17,6 +17,7 @@ final class HunterMapMenuEntries {
         String forgetExploredLabel();
         void forgetExplored();
         boolean orderActive();
+        String forgetVisibleLabel();
         void forgetVisible();
         void cancel();
         void center();
@@ -43,7 +44,7 @@ final class HunterMapMenuEntries {
         return switch (target.kind()) {
             case MARK -> target.mark().id().startsWith(HunterAtlas.EXIT_PREFIX) ? withCancel(actions, new Entry("Go here and follow", () -> actions.go(target.mark())), new Entry("Forget this point", () -> actions.forget(target.mark()))) : target.mark().marker() == HunterAtlasData.Marker.PORTAL ? withCancel(actions, new Entry(actions.crossLabel(target.mark()), () -> actions.crossPortal(target.mark()))) : List.of();
             case BRANCH -> List.of(new Entry("Explore branch", () -> actions.explore(target.line())), new Entry("Go here and follow", () -> actions.goCell(target)), new Entry(actions.crossCellLabel(target), () -> actions.crossCell(target)), new Entry("Cancel order", actions::cancel));
-            case EMPTY -> withCancel(actions, new Entry("Go here and follow", () -> actions.goCell(target)), new Entry(actions.crossCellLabel(target), () -> actions.crossCell(target)), new Entry("Center on me", actions::center), new Entry("Fit atlas", actions::fit), new Entry("Forget visible points", actions::forgetVisible), new Entry(actions.forgetExploredLabel(), actions::forgetExplored),
+            case EMPTY -> withCancel(actions, new Entry("Go here and follow", () -> actions.goCell(target)), new Entry(actions.crossCellLabel(target), () -> actions.crossCell(target)), new Entry("Center on me", actions::center), new Entry("Fit atlas", actions::fit), new Entry(actions.forgetVisibleLabel(), actions::forgetVisible), new Entry(actions.forgetExploredLabel(), actions::forgetExplored),
                 new Entry("Dimensions: " + actions.dimensionsLabel(), actions::cycleDimensions));
         };
     }
