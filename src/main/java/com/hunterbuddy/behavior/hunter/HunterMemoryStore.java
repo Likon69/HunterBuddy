@@ -14,6 +14,7 @@ import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Set;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -58,6 +59,10 @@ public final class HunterMemoryStore {
 
     public CompletableFuture<Map<String, HunterTrailMap.Branch>> selectionBranches(String server, HunterDimension dimension, Set<String> ids) {
         return CompletableFuture.supplyAsync(() -> HunterSelectionBranches.read(directory(server, dimension), ids, gson, log), WORKER);
+    }
+
+    public CompletableFuture<Map<String, List<HunterLineBit>>> selectionBits(String server, HunterDimension dimension, Set<String> ids) {
+        return CompletableFuture.supplyAsync(() -> HunterSelectionBits.read(directory(server, dimension), ids, gson, log), WORKER);
     }
 
     public CompletableFuture<Void> save(String server, HunterDimension dimension, long key, HunterRegionSnapshot snapshot) {

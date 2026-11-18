@@ -115,6 +115,19 @@ public final class HunterRegionMemory implements AutoCloseable, HunterRouteRegio
         });
     }
 
+    @Override public CompletableFuture<Map<String, List<HunterLineBit>>> selectionBits(List<String> ids) {
+        Map<String, List<HunterLineBit>> resident = HunterRouteRegions.super.selectionBits(ids).join();
+        HunterGrid grid = grid();
+        Set<String> missing = new HashSet<>(ids);
+        missing.removeIf(id -> grid != null && grid.trailMap.branch(id) != null);
+        if (missing.isEmpty()) return CompletableFuture.completedFuture(resident);
+        return store.selectionBits(world.server(), world.dimension(), Set.copyOf(missing)).thenApply(saved -> {
+            Map<String, List<HunterLineBit>> merged = new HashMap<>(saved);
+            resident.forEach((id, found) -> { if (!found.isEmpty()) merged.put(id, found); });
+            return Map.copyOf(merged);
+        });
+    }
+
     public CompletableFuture<HunterFrontier> savedFrontier(double x, double z, Set<String> excluded) {
         return store.frontier(world.server(), world.dimension(), x, z, Set.copyOf(excluded));
     }

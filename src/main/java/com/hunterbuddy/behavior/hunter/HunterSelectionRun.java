@@ -95,7 +95,8 @@ final class HunterSelectionRun {
 
     void advance(String reason) {
         int number = plan.index() + 1;
-        prepared.remove(plan.current().id());
+        String finished = plan.current().id();
+        if (plan.steps().stream().skip(plan.index() + 1).noneMatch(step -> step.id().equals(finished))) prepared.remove(finished);
         if (reason == null) route.runtime.log("SELECTION_BRANCH " + number + "/" + plan.steps().size() + " id=" + plan.current().id() + " done");
         else {
             route.runtime.log("SELECTION_SKIP " + number + " id=" + plan.current().id() + " reason=" + reason);

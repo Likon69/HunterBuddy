@@ -18,6 +18,12 @@ public interface HunterRouteRegions {
         }
         return CompletableFuture.completedFuture(Map.copyOf(found));
     }
+    default CompletableFuture<Map<String, List<HunterLineBit>>> selectionBits(List<String> ids) {
+        Map<String, List<HunterLineBit>> found = new HashMap<>();
+        HunterGrid grid = grid();
+        if (grid != null) for (String id : ids) found.put(id, grid.trailMap.bits(id));
+        return CompletableFuture.completedFuture(Map.copyOf(found));
+    }
     HunterMemory memory();
     CompletableFuture<Void> savePilotState(HunterPilotState snapshot);
     CompletableFuture<Void> savePilotState(String server, HunterPilotState snapshot);

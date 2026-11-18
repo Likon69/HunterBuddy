@@ -22,7 +22,9 @@ final class HunterLineTracks {
         for (HunterSelectionPlan.Step step : plan.steps()) {
             HunterTrailMap.Branch branch = branches.get(step.id());
             if (step.start() == null || branch == null) continue;
-            tracks.add(of(step.id(), step.reverse() ? branch.line().reversed() : branch.line(), from, spacing));
+            List<Long> oriented = step.reverse() ? branch.line().reversed() : branch.line();
+            int first = oriented.indexOf(step.start()), last = oriented.indexOf(step.end());
+            tracks.add(of(step.id(), first >= 0 && last > first ? oriented.subList(first, last + 1) : oriented, from, spacing));
         }
         return List.copyOf(tracks);
     }

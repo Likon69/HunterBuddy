@@ -24,6 +24,7 @@ public final class HunterTrailMap {
     private static final int FRONT_SCAN_CHUNKS = 12;
     private static final int TIP_FRONT_LOG_TICKS = 20;
     private final Map<String, Branch> branches = new LinkedHashMap<>();
+    private final HunterTrailBits bits = new HunterTrailBits();
     private final Map<String, Junction> junctions = new LinkedHashMap<>();
     private final Map<String, Set<String>> covered = new HashMap<>();
     private final Map<String, Double> cursors = new HashMap<>();
@@ -79,7 +80,7 @@ public final class HunterTrailMap {
     }
     public record Saved(List<Branch> branches, Map<String, Set<String>> covered, Map<String, Double> cursors,
                         Map<String, Integer> directions, Map<String, Long> frontierOrder, List<Junction> junctions,
-                        List<HunterRouteTrace.Piece> traces) {}
+                        List<HunterRouteTrace.Piece> traces, List<HunterLineBit> bits) {}
     public record Ray(long last, List<Long> cells, HunterCellKnowledge.State termination, double direction) {
         boolean open() { return termination == HunterCellKnowledge.State.UNKNOWN || termination == HunterCellKnowledge.State.PENDING; }
     }
@@ -139,6 +140,7 @@ public final class HunterTrailMap {
                 + " cells=" + line.size() + " length=" + HunterPolyline.length(line) + " width=" + branch.width());
         }
         for (String id : affected) if (!branches.containsKey(id)) forgetBranch(id);
+        keepBits(result);
         consolidateJunctions(result, aliases);
         reconnect(result);
         return aliases;
@@ -217,6 +219,16 @@ public final class HunterTrailMap {
         return best;
     }
 
+    private void keepBits(HunterTopologyResult result) {
+        for (HunterLineBit bit : HunterBitAttach.of(result.refused() == null ? List.of() : result.refused(), branches, index, MATCH_CHUNKS)) {
+            if (!bits.put(bit)) continue;
+            dirtyRegions.add(branches.get(bit.branch()).owner());
+            log.accept("MAP_BIT branch=" + bit.branch() + " cells=" + bit.path().size() + " blocks=" + Math.round(bit.blocks()) + " outside=" + bit.outside());
+        }
+    }
+
+    List<HunterLineBit> bits(String id) { return bits.of(id); }
+
     private void putBranch(Branch branch) {
         Branch previous = branches.put(branch.id(), branch);
         if (previous != null) { index.remove(previous); dirtyRegions.add(previous.owner()); }
@@ -255,6 +267,7 @@ public final class HunterTrailMap {
 
     private void forgetBranch(String id) {
         covered.remove(id);
+        bits.forget(id);
         extended.remove(id);
         cursors.remove(id);
         directions.remove(id);
@@ -958,7 +971,7 @@ public final class HunterTrailMap {
         });
         List<Junction> localJunctions = junctionRegions.getOrDefault(region, Set.of()).stream().map(junctions::get).toList();
         return new Saved(local, Map.copyOf(intervals), Map.copyOf(positions), Map.copyOf(orientation), Map.copyOf(queue), localJunctions,
-            trace.snapshot(region));
+            trace.snapshot(region), bits.of(local.stream().map(Branch::id).collect(java.util.stream.Collectors.toSet())));
     }
 
     void install(Saved saved, long region) {
@@ -980,6 +993,7 @@ public final class HunterTrailMap {
         });
         nextFrontier = frontierOrder.values().stream().mapToLong(Long::longValue).max().orElse(nextFrontier);
         if (saved.junctions() != null) saved.junctions().forEach(this::putJunction);
+        if (saved.bits() != null) saved.bits().forEach(bit -> { if (bit.path().size() >= 2 && branches.containsKey(bit.branch())) bits.put(bit); });
         trace.install(saved.traces(), region);
     }
     void evict(long region) {
