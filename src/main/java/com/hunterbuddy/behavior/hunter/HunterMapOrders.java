@@ -9,7 +9,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 
 final class HunterMapOrders {
     enum Kind {
-        FORGET_POINT("forget-point"), FORGET_VISIBLE("forget-visible");
+        FORGET_POINT("forget-point"), FORGET_VISIBLE("forget-visible"), GO_POINT("go-point"), CANCEL("cancel");
 
         final String label;
 
@@ -20,8 +20,11 @@ final class HunterMapOrders {
 
     private record Applied(int points, long at) {}
 
+    private record Go(String text, boolean active, long at) {}
+
     private static final Map<String, Queue<Order>> PENDING = new ConcurrentHashMap<>();
     private static final Map<String, Applied> APPLIED = new ConcurrentHashMap<>();
+    private static final Map<String, Go> GO = new ConcurrentHashMap<>();
 
     private HunterMapOrders() {}
 
@@ -40,7 +43,22 @@ final class HunterMapOrders {
         APPLIED.put(String.valueOf(server), new Applied(points, System.currentTimeMillis()));
     }
 
+    static void go(String server, String text, boolean active) {
+        GO.put(String.valueOf(server), new Go(text, active, System.currentTimeMillis()));
+    }
+
+    static void release(String server) {
+        GO.computeIfPresent(String.valueOf(server), (key, go) -> go.active() ? null : go);
+    }
+
+    static boolean active(String server) {
+        Go go = GO.get(String.valueOf(server));
+        return go != null && go.active();
+    }
+
     static String describe(String server, long millis) {
+        Go go = GO.get(String.valueOf(server));
+        if (go != null && (go.active() || System.currentTimeMillis() - go.at() < millis)) return "go to point: " + go.text();
         Applied applied = APPLIED.get(String.valueOf(server));
         if (applied != null && System.currentTimeMillis() - applied.at() < millis) return "forgot " + applied.points() + " point(s)";
         return HunterBranchRequest.current(server) == null ? null : HunterBranchRequest.describe(server);

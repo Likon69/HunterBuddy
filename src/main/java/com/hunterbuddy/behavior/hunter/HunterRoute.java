@@ -1283,8 +1283,15 @@ public final class HunterRoute {
 
     private boolean portalBusy() { return skip != null || approachKey != null; }
 
-    private HunterBranchRequest.Reason busyReason(HunterBranchRequest.Intent intent) {
-        if (intent.dimension() != dimension) return HunterBranchRequest.Reason.OTHER_DIMENSION;
+    String orderBusy() {
+        HunterBranchRequest.Reason busy = busyReason(dimension);
+        return busy == null ? null : busy.name();
+    }
+
+    private HunterBranchRequest.Reason busyReason(HunterBranchRequest.Intent intent) { return busyReason(intent.dimension()); }
+
+    private HunterBranchRequest.Reason busyReason(HunterDimension target) {
+        if (target != dimension) return HunterBranchRequest.Reason.OTHER_DIMENSION;
         if (portalBusy()) return HunterBranchRequest.Reason.PORTAL_BUSY;
         if (search.active()) return HunterBranchRequest.Reason.SEARCH_ACTIVE;
         return regear.needed() ? HunterBranchRequest.Reason.REGEAR_DUE : null;

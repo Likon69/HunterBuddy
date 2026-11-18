@@ -198,7 +198,18 @@ final class HunterMapScreen extends Screen {
         }
 
         @Override
-        public void cancel() { HunterBranchRequest.cancel(server); }
+        public void go(HunterAtlasData.Mark mark) {
+            HunterMapOrders.place(server, new HunterMapOrders.Order(HunterMapOrders.Kind.GO_POINT, List.of(mark.id().substring(HunterAtlas.EXIT_PREFIX.length()))));
+        }
+
+        @Override
+        public boolean orderActive() { return HunterMapOrders.active(server) || HunterBranchRequest.current(server) != null && HunterBranchRequest.current(server).active(); }
+
+        @Override
+        public void cancel() {
+            HunterBranchRequest.cancel(server);
+            HunterMapOrders.place(server, new HunterMapOrders.Order(HunterMapOrders.Kind.CANCEL, List.of()));
+        }
 
         @Override
         public void center() { centerOnPlayer(); }

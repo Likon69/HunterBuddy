@@ -8,6 +8,8 @@ final class HunterMapMenuEntries {
     interface Actions {
         void explore(HunterAtlasData.Line line);
         void forget(HunterAtlasData.Mark mark);
+        void go(HunterAtlasData.Mark mark);
+        boolean orderActive();
         void forgetVisible();
         void cancel();
         void center();
@@ -29,11 +31,17 @@ final class HunterMapMenuEntries {
 
     private static List<Entry> specific(HunterAtlasTarget target, Actions actions) {
         return switch (target.kind()) {
-            case MARK -> target.mark().id().startsWith(HunterAtlas.EXIT_PREFIX) ? List.of(new Entry("Forget this point", () -> actions.forget(target.mark()))) : List.of();
+            case MARK -> target.mark().id().startsWith(HunterAtlas.EXIT_PREFIX) ? withCancel(actions, new Entry("Go here and follow", () -> actions.go(target.mark())), new Entry("Forget this point", () -> actions.forget(target.mark()))) : List.of();
             case BRANCH -> List.of(new Entry("Explore branch", () -> actions.explore(target.line())), new Entry("Cancel order", actions::cancel));
-            case EMPTY -> List.of(new Entry("Center on me", actions::center), new Entry("Fit atlas", actions::fit), new Entry("Forget visible points", actions::forgetVisible),
+            case EMPTY -> withCancel(actions, new Entry("Center on me", actions::center), new Entry("Fit atlas", actions::fit), new Entry("Forget visible points", actions::forgetVisible),
                 new Entry("Dimensions: " + actions.dimensionsLabel(), actions::cycleDimensions));
         };
+    }
+
+    private static List<Entry> withCancel(Actions actions, Entry... entries) {
+        List<Entry> all = new ArrayList<>(List.of(entries));
+        if (actions.orderActive()) all.add(new Entry("Cancel order", actions::cancel));
+        return all;
     }
 
     private static Entry logged(HunterAtlasTarget target, Entry entry) {
