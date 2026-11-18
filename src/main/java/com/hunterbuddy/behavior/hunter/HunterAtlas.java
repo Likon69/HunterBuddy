@@ -20,6 +20,7 @@ final class HunterAtlas {
     private final HunterAtlasTerrain terrain;
     private HunterAtlasScene scenes = new HunterAtlasScene();
     private final Map<String, Double> branchWidths = new HashMap<>();
+    private final Map<String, String> notes = new java.util.concurrent.ConcurrentHashMap<>();
     private final List<HunterAtlasData.Bounds> watched = new ArrayList<>();
     private int fileKeysKnown = -1;
     private long sceneRevision;
@@ -139,6 +140,12 @@ final class HunterAtlas {
         }
     }
 
+    void note(String id, String text) { notes.put(id, text); }
+
+    String note(String id) { return notes.getOrDefault(id, ""); }
+
+    double width(String id) { return branchWidths.getOrDefault(id, 0.0); }
+
     void mark(HunterAtlasData.Mark mark) {
         long tile = HunterAtlasData.tile(mark.cell());
         String key = key(mark);
@@ -214,6 +221,7 @@ final class HunterAtlas {
         followed = null;
         publishedEnd = null;
         branchWidths.clear();
+        notes.clear();
         watched.clear();
         fileKeysKnown = -1;
         activity = HunterAtlasData.Activity.IDLE;

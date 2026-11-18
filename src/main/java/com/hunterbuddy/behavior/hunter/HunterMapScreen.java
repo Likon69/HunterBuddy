@@ -91,7 +91,7 @@ final class HunterMapScreen extends Screen {
         super.render(context, mouseX, mouseY, delta);
         if (!menu.isOpen() && mouseY >= TOP && mouseY < height - bottom()) {
             HunterAtlasScene.Group group = canvas.group(atlas);
-            if (group != null) shortTooltip(context, group.marks().size() == 1 ? group.marks().getFirst().marker().label : group.marks().size() + " objects | Click to expand", mouseX, mouseY, group.color());
+            if (group != null) shortTooltip(context, group.marks().size() == 1 ? markText(atlas, group.marks().getFirst()) : group.marks().size() + " objects | Click to expand", mouseX, mouseY, group.color());
             else if (canvas.hover() != null) tooltip(context, canvas.hover(), new HunterGroundPoint(mouseX, mouseY));
             else shortTooltip(context, canvas.terrainLabel(atlas), mouseX, mouseY, TEXT_COLOR);
         }
@@ -120,7 +120,13 @@ final class HunterMapScreen extends Screen {
 
     private void tooltip(DrawContext context, HunterAtlasCanvas.Hover hover, HunterGroundPoint mouse) {
         String id = hover.line().id();
-        shortTooltip(context, CoordinateCensor.apply(shortId(CoordinateCensor.apply(id)) + " | " + hover.role().label), (int) mouse.x(), (int) mouse.z(), HunterAtlasCanvas.idColor(id));
+        double width = HunterAtlasMaps.atlas(server, dimension).width(id);
+        shortTooltip(context, CoordinateCensor.apply(shortId(CoordinateCensor.apply(id)) + " | " + hover.role().label + (width > 0 ? " | width " + Math.round(width) + " chunks" : "")), (int) mouse.x(), (int) mouse.z(), HunterAtlasCanvas.idColor(id));
+    }
+
+    private static String markText(HunterAtlas atlas, HunterAtlasData.Mark mark) {
+        String note = atlas.note(mark.id());
+        return note.isEmpty() ? mark.marker().label : mark.marker().label + " | " + note;
     }
 
     private void shortTooltip(DrawContext context, String text, int mouseX, int mouseY, int color) {

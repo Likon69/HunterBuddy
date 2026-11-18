@@ -321,7 +321,16 @@ public final class HunterSkipMemory {
     String activityWait() {
         if (observedWait == null || waitNode == null || waitNode.dimension != route.dimension() || waitNode.skip != null || waitNode.late
             || !(HunterCrossingValue.CROSS.equals(waitNode.decision) || waitNode.square == HunterNode.Square.SEEN_PORTAL)) return null;
-        return switch (observedWait) {
+        return reasonText(observedWait);
+    }
+
+    String activityReason(HunterNode node) {
+        String reason = notNow.get(identity(node));
+        return reason == null ? null : reasonText(reason);
+    }
+
+    private static String reasonText(String reason) {
+        return switch (reason) {
             case "known-path" -> "path unknown";
             case "distance" -> "portal is too far away";
             case "postponed" -> "a player is nearby";

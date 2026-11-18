@@ -32,6 +32,7 @@ public final class HunterFoundWatch {
     private HunterFoundSite latest;
     private long lastTick = -20;
     private final Queue<HunterSignal> fresh = new ConcurrentLinkedQueue<>();
+    private final java.util.Map<String, String> seeds = new java.util.concurrent.ConcurrentHashMap<>();
     private double playerX;
     private double playerZ;
     private long savedAt;
@@ -49,6 +50,7 @@ public final class HunterFoundWatch {
 
     public void follow(Supplier<HunterSegment> value, BooleanSupplier restored) { trail = value; ready = restored; }
     public void notice(HunterSignal signal) { fresh.add(signal); }
+    public String seed(HunterFoundSite site) { return seeds.getOrDefault(site.waypoint(), ""); }
     public void ignore(Predicate<HunterSignal> value) { ignored = value; }
     public HunterFoundSite latest() { return latest; }
     public List<HunterFoundSite> reported() { return List.copyOf(reported); }
@@ -95,6 +97,7 @@ public final class HunterFoundWatch {
         HunterFoundSite found = detector.detect(world.dimension(), grid, centerX, centerZ, System.currentTimeMillis(), segment, settings,
             signal -> ignored.test(signal) || passages.near(world.dimension(), signal, regions.memory().server(world.server()), restored.crossings()));
         if (found == null || known(found)) return;
+        seeds.put(found.waypoint(), seed);
         String message = "FOUND kind=" + found.kind() + " dim=" + found.dimension() + " center=" + found.center()
             + " evidence=" + found.evidenceText() + " branch=" + (segment == null ? "none" : segment.id())
             + " seed=" + seed + " distance=" + Math.round(Math.hypot(found.x() - playerX, found.z() - playerZ));

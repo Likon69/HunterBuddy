@@ -7,6 +7,8 @@ final class HunterAtlasCanvas {
     static final double NO_ROTATION = 0;
     static final int DASH_PIXELS = 5;
     private static final int HOVER_PIXELS = 6;
+    private static final int ARROW_MARGIN = 6;
+    private static final int ARROW_STEPS = 6;
     private static final HunterGroundPoint NOWHERE = new HunterGroundPoint(-1e9, -1e9);
     private final Surface surface;
     private final View view;
@@ -133,11 +135,26 @@ final class HunterAtlasCanvas {
         diamond(state.goal(), 0xffffffff, true);
     }
 
+    private void arrow(int x, int y, int color) {
+        double dx = x - middleX(), dz = y - middleZ();
+        double reach = Math.min(view.screen().maxX() - view.screen().minX(), view.screen().maxZ() - view.screen().minZ()) / 2 - ARROW_MARGIN;
+        double scale = reach / Math.max(Math.abs(dx), Math.abs(dz));
+        double length = Math.hypot(dx, dz);
+        for (int step = 0; step < ARROW_STEPS; step++) {
+            int half = (ARROW_STEPS - step) / 2;
+            int px = (int) Math.round(middleX() + dx * scale - dx / length * step * 2), pz = (int) Math.round(middleZ() + dz * scale - dz / length * step * 2);
+            surface.box(px - half, pz - half, px + half + 1, pz + half + 1, color);
+        }
+    }
+
     private void diamond(HunterActivity.Target target, int color, boolean filled) {
         if (target == null) return;
         HunterGroundPoint at = point(target.x(), target.z());
         int x = (int) Math.round(at.x()), y = (int) Math.round(at.z());
-        if (!inside(x, y)) return;
+        if (!inside(x, y)) {
+            if (filled) arrow(x, y, color);
+            return;
+        }
         for (int dy = -4; dy <= 4; dy++) {
             int half = 4 - Math.abs(dy);
             if (filled) surface.box(x - half, y + dy, x + half + 1, y + dy + 1, color);

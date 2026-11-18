@@ -14,7 +14,7 @@ final class HunterAtlasData {
     enum Marker {
         BOT_PORTAL(0xffba7bff, "Bot portal"), USER_PORTAL(0xffff9838, "User portal"), PORTAL(0xffddbaff, "Seen portal"),
         CANDIDATE(0xff42ded1, "Base candidate"), CHECK(0xffff8ac6, "Check"), CLOSED(0xffff4545, "Closed end"),
-        FRONTIER(0xffffdf45, "Frontier"), JUNCTION(0xffc0c9d2, "Junction");
+        FRONTIER(0xffffdf45, "Frontier"), JUNCTION(0xffc0c9d2, "Junction"), BASE(0xffff2a2a, "Found base");
 
         final int color;
         final String label;

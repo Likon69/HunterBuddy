@@ -39,7 +39,28 @@ final class HunterAtlasStatus {
         map.activity(botHere ? activity() : HunterAtlasData.Activity.elsewhere(world.dimension().name()));
         map.returnPath(botHere ? route.pilot.returnPath() : List.of());
         publishExits(map, grid, dimension);
+        publishFound(map, dimension);
+        publishNodes(map, grid, dimension);
         if (botHere) publishEnd(map);
+    }
+
+    private void publishFound(HunterAtlas map, HunterDimension dimension) {
+        for (HunterFoundSite site : route.runtime.found().reported()) {
+            if (site.dimension() != dimension) continue;
+            String id = "found:" + site.waypoint();
+            String seed = route.runtime.found().seed(site);
+            map.mark(new HunterAtlasData.Mark(id, HunterAtlasData.Marker.BASE, HunterCell.key(Math.floorDiv((int) Math.round(site.x()), 16), Math.floorDiv((int) Math.round(site.z()), 16))));
+            map.note(id, site.kind() + " | " + site.evidenceText() + (seed.isEmpty() ? "" : " | seed=" + seed));
+        }
+    }
+
+    private void publishNodes(HunterAtlas map, HunterGrid grid, HunterDimension dimension) {
+        for (HunterNode node : grid.nodes.values()) if (node.score > 0) map.note(node.id, describe(node, route.skipMemory.activityReason(node)));
+    }
+
+    private static String describe(HunterNode node, String reason) {
+        String what = node.kind == HunterNode.Kind.SQUARE ? "Portal square " + node.side + "x" + node.side : node.kind.name();
+        return what + " | decision " + node.decision + (reason == null ? "" : " | " + reason);
     }
 
     private void publishExits(HunterAtlas map, HunterGrid grid, HunterDimension dimension) {

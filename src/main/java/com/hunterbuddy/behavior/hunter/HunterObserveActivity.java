@@ -86,6 +86,8 @@ final class HunterObserveActivity extends Action {
         lines.add(next == null ? "Next: unknown" : "Next: " + next.label() + ", " + relative(next, ctx));
         String order = HunterMapOrders.describe(route.runtime.world().server(), route.settings.integer("branch-request-ticks") * MILLIS_PER_TICK);
         if (order != null) lines.add("Order: " + order);
+        String stack = route.crossings.stream().map(pending -> label(pending.from()) + " \u2192 " + label(pending.to())).collect(java.util.stream.Collectors.joining(", "));
+        if (!stack.isEmpty()) lines.add("Stack: " + stack + " (return by arrival portal)");
         if (regear) lines.add("Regear: obsidian " + route.world.count(Items.OBSIDIAN) + "/" + route.regear.needs.obsidianTarget());
         String crossingWait = route.skipMemory.activityWait();
         lines.add("Why: " + reason);
@@ -94,6 +96,8 @@ final class HunterObserveActivity extends Action {
         HunterJournal.get().activity(new HunterActivity(route.runtime.world().server(), route.dimension(),
             System.identityHashCode(route.world.client().world), ctx.tick(), id, action, reason, goal, next, lines));
     }
+
+    private static String label(HunterDimension dimension) { return dimension.name().charAt(0) + dimension.name().substring(1).toLowerCase(Locale.ROOT); }
 
     private static String relative(HunterActivity.Target target, TickContext ctx) {
         if (target == null) return "unknown";
