@@ -284,6 +284,21 @@ final class HunterMapScreen extends Screen {
         public String crossLabel(HunterAtlasData.Mark mark) { return mark.id().equals(crossPending) ? "Confirm: cross this portal" : "Cross here"; }
 
         @Override
+        public String crossCellLabel(HunterAtlasTarget target) { return ("cell:" + target.cell()).equals(crossPending) ? "Confirm: cross here" : "Cross here"; }
+
+        @Override
+        public void crossCell(HunterAtlasTarget target) {
+            String key = "cell:" + target.cell();
+            if (!key.equals(crossPending)) {
+                crossPending = key;
+                openMenu(menuClick);
+                return;
+            }
+            crossPending = null;
+            HunterMapOrders.place(server, new HunterMapOrders.Order(HunterMapOrders.Kind.CROSS_CELL, target.line() == null ? List.of() : List.of(target.line().id()), dimension, target.cell()));
+        }
+
+        @Override
         public void crossPortal(HunterAtlasData.Mark mark) {
             if (!mark.id().equals(crossPending)) {
                 crossPending = mark.id();

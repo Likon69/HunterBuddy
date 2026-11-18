@@ -9,7 +9,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 
 final class HunterMapOrders {
     enum Kind {
-        FORGET_POINT("forget-point"), FORGET_VISIBLE("forget-visible"), GO_POINT("go-point"), GO_CELL("go-cell"), CROSS_PORTAL("cross-portal"), CANCEL("cancel");
+        FORGET_POINT("forget-point"), FORGET_VISIBLE("forget-visible"), GO_POINT("go-point"), GO_CELL("go-cell"), CROSS_PORTAL("cross-portal"), CROSS_CELL("cross-cell"), CANCEL("cancel");
 
         final String label;
 
@@ -34,10 +34,10 @@ final class HunterMapOrders {
         Queue<Order> queue = PENDING.computeIfAbsent(String.valueOf(server), key -> new ConcurrentLinkedQueue<>());
         if (order.kind() == Kind.CANCEL && queue.removeIf(HunterMapOrders::goes)) GO.remove(String.valueOf(server));
         queue.add(order);
-        if (goes(order)) go(server, (order.kind() == Kind.CROSS_PORTAL ? "cross portal" : "go to point") + ": queued", true);
+        if (goes(order)) go(server, (order.kind() == Kind.CROSS_PORTAL ? "cross portal" : order.kind() == Kind.CROSS_CELL ? "cross here" : "go to point") + ": queued", true);
     }
 
-    private static boolean goes(Order order) { return order.kind() == Kind.GO_POINT || order.kind() == Kind.GO_CELL || order.kind() == Kind.CROSS_PORTAL; }
+    private static boolean goes(Order order) { return order.kind() == Kind.GO_POINT || order.kind() == Kind.GO_CELL || order.kind() == Kind.CROSS_PORTAL || order.kind() == Kind.CROSS_CELL; }
 
     static List<Order> drain(String server) {
         Queue<Order> queue = PENDING.get(String.valueOf(server));

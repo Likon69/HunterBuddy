@@ -117,7 +117,7 @@ public final class HunterSkipMemory {
     }
 
     private static boolean always(HunterNode node) {
-        return node.kind == HunterNode.Kind.END && node.confirmedEnd || node.square == HunterNode.Square.SEEN_PORTAL || node.square == HunterNode.Square.OWN_PORTAL;
+        return node.kind == HunterNode.Kind.END && node.confirmedEnd || node.square == HunterNode.Square.SEEN_PORTAL || node.square == HunterNode.Square.OWN_PORTAL || node.user();
     }
 
     private void assess(HunterNode node, Long2ByteMap cells) {
@@ -400,7 +400,7 @@ public final class HunterSkipMemory {
                 node.late = current.late;
                 node.confirmedEnd |= current.confirmedEnd;
             }
-            if (node.skip == null && oppositeCrossing(node)) {
+            if (node.skip == null && !node.user() && oppositeCrossing(node)) {
                 node.skip = HunterNode.Skip.EXPLORED;
                 if (current != null) { current.skip = node.skip; grid.touch(node.chunkX, node.chunkZ); }
             }

@@ -589,6 +589,11 @@ public final class HunterTrailMap {
         return branch.line().subList(Math.min(from, current), Math.max(from, current) + 1);
     }
 
+    double tangentAt(String id, long cell) {
+        Branch branch = branches.get(id);
+        return branch == null ? Double.NaN : localTangent(branch, closest(branch.line(), HunterPolyline.point(cell)));
+    }
+
     void orient(String id, long end) {
         Branch branch = branches.get(id);
         if (branch == null || player == null) return;

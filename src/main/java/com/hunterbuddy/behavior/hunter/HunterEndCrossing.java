@@ -88,7 +88,10 @@ public final class HunterEndCrossing extends Action {
         if (!check.returning() && current != check.originDimension) {
             route.clearBranch();
             route.acquired = false;
-            route.arrival = true;
+            if (check.skipNode.id.equals(route.crossHeadingNode)) {
+                route.beginArrivalAcquisition(route.crossHeading);
+                route.crossHeadingNode = null;
+            } else route.arrival = true;
         }
         route.passage.clear();
         if (!check.returning()) route.closePortalCorridor(check.skipNode, check.result.toString());

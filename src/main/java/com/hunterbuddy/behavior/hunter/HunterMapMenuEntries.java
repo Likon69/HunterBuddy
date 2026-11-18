@@ -11,6 +11,8 @@ final class HunterMapMenuEntries {
         void go(HunterAtlasData.Mark mark);
         void goCell(HunterAtlasTarget target);
         String crossLabel(HunterAtlasData.Mark mark);
+        String crossCellLabel(HunterAtlasTarget target);
+        void crossCell(HunterAtlasTarget target);
         void crossPortal(HunterAtlasData.Mark mark);
         String forgetExploredLabel();
         void forgetExplored();
@@ -37,8 +39,8 @@ final class HunterMapMenuEntries {
     private static List<Entry> specific(HunterAtlasTarget target, Actions actions) {
         return switch (target.kind()) {
             case MARK -> target.mark().id().startsWith(HunterAtlas.EXIT_PREFIX) ? withCancel(actions, new Entry("Go here and follow", () -> actions.go(target.mark())), new Entry("Forget this point", () -> actions.forget(target.mark()))) : target.mark().marker() == HunterAtlasData.Marker.PORTAL ? withCancel(actions, new Entry(actions.crossLabel(target.mark()), () -> actions.crossPortal(target.mark()))) : List.of();
-            case BRANCH -> List.of(new Entry("Explore branch", () -> actions.explore(target.line())), new Entry("Go here and follow", () -> actions.goCell(target)), new Entry("Cancel order", actions::cancel));
-            case EMPTY -> withCancel(actions, new Entry("Go here and follow", () -> actions.goCell(target)), new Entry("Center on me", actions::center), new Entry("Fit atlas", actions::fit), new Entry("Forget visible points", actions::forgetVisible), new Entry(actions.forgetExploredLabel(), actions::forgetExplored),
+            case BRANCH -> List.of(new Entry("Explore branch", () -> actions.explore(target.line())), new Entry("Go here and follow", () -> actions.goCell(target)), new Entry(actions.crossCellLabel(target), () -> actions.crossCell(target)), new Entry("Cancel order", actions::cancel));
+            case EMPTY -> withCancel(actions, new Entry("Go here and follow", () -> actions.goCell(target)), new Entry(actions.crossCellLabel(target), () -> actions.crossCell(target)), new Entry("Center on me", actions::center), new Entry("Fit atlas", actions::fit), new Entry("Forget visible points", actions::forgetVisible), new Entry(actions.forgetExploredLabel(), actions::forgetExplored),
                 new Entry("Dimensions: " + actions.dimensionsLabel(), actions::cycleDimensions));
         };
     }

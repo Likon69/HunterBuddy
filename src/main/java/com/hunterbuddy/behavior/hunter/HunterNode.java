@@ -33,6 +33,7 @@ public final class HunterNode {
     public boolean late;
     public boolean confirmedEnd;
     public Skip skip;
+    public static final String USER_FRAME = "user:";
     public transient long queuedAt;
     public transient long evaluatedAt;
     public transient double crossingRatio;
@@ -74,6 +75,8 @@ public final class HunterNode {
     }
 
     HunterNode withPortalFrame(String frame) { return new HunterNode(this, frame); }
+
+    boolean user() { return portalFrame != null && portalFrame.startsWith(USER_FRAME); }
 
     public double z() {
         return chunkZ * 16.0 + 8;

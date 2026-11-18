@@ -99,6 +99,8 @@ public final class HunterRoute {
     final HunterPendingResult pending = new HunterPendingResult();
     String endCandidate = "";
     boolean arrival;
+    String crossHeadingNode;
+    double crossHeading;
     HunterCheckContext skip;
     boolean crossingRefused;
     String crossingRefusal;
@@ -546,7 +548,7 @@ public final class HunterRoute {
     HunterPilotState pilotState() {
         Map<HunterDimension, HunterBranchState> snapshot = new EnumMap<>(branches);
         if (dimension != null && !dataSuspended) snapshot.put(dimension, branchState());
-        return new HunterPilotState(1, choice.attempts(), ledger.deferrals(clockTick), snapshot, runtime.found().reported(), skips.stream().map(node -> HunterSkip.at(node, clockTick)).toList(), crossings, false, endCandidate, ledger.ends(), learningState(), search.state(), userPortals.snapshot(), pilot.exitState());
+        return new HunterPilotState(1, choice.attempts(), ledger.deferrals(clockTick), snapshot, runtime.found().reported(), skips.stream().filter(node -> !node.user()).map(node -> HunterSkip.at(node, clockTick)).toList(), crossings, false, endCandidate, ledger.ends(), learningState(), search.state(), userPortals.snapshot(), pilot.exitState());
     }
 
     private HunterLearningState learningState() {

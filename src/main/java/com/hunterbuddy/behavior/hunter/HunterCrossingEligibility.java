@@ -20,6 +20,7 @@ final class HunterCrossingEligibility {
 
     private Verdict overworld(HunterNode node) {
         HunterCrossingZone.Mode mode = HunterCrossingZone.Mode.OVERWORLD_TRAIL_END;
+        if (node.user()) return new Verdict(mode, true, "user-order");
         if (!existingPortal(node)) return new Verdict(mode, false, "overworld-needs-existing-portal");
         if (!trailExhausted.getAsBoolean()) return new Verdict(mode, false, "overworld-trail-not-exhausted");
         return new Verdict(mode, true, "overworld-portal-at-trail-end");
