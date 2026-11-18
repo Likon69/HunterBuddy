@@ -7,6 +7,7 @@ import static com.hunterbuddy.behavior.hunter.HunterTreeKit.guard;
 import com.hunterbuddy.behavior.core.Key;
 import com.hunterbuddy.behavior.core.Node;
 import com.hunterbuddy.behavior.core.Scope;
+import com.hunterbuddy.behavior.core.Sensors;
 import com.hunterbuddy.behavior.mc.InventoryLayout;
 import com.hunterbuddy.behavior.nodes.Condition;
 import com.hunterbuddy.behavior.nodes.Guard;
@@ -100,8 +101,14 @@ final class HunterAirCrossing {
             new ReactiveSelector("fly-to-air-point",
                 new Guard(new Condition("predicted-anchor-ready", site::cutReady),
                     checkFallback("ARRIVAL", new HunterNoteCheckArea(check), HunterCrossingFailures.fail(check, "ARRIVAL", failure))),
-                new Guard(new Condition("crossing-target-without-cut", leg::passedWithoutCut), abandonPassedTarget(check, leg, failure)),
-                new Guard(new Condition("fly-to-crossing", leg::flying), flyAndPredictDrop(check, leg, failure))));
+                new Guard(new Condition("crossing-target-without-cut", sensors -> !awaitingRetryTakeoff(check, leg, sensors)
+                    && leg.passedWithoutCut(sensors)), abandonPassedTarget(check, leg, failure)),
+                new Guard(new Condition("fly-to-crossing", sensors -> awaitingRetryTakeoff(check, leg, sensors)
+                    || leg.flying(sensors)), flyAndPredictDrop(check, leg, failure))));
+    }
+
+    private static boolean awaitingRetryTakeoff(HunterCheckContext check, HunterAirLeg leg, Sensors sensors) {
+        return !check.aim.first() && !sensors.gliding() && !leg.watch().glided();
     }
 
     private static Node holdChestPiece(HunterCheckContext check) {

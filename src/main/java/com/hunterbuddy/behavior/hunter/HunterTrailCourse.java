@@ -18,16 +18,18 @@ final class HunterTrailCourse extends HunterNativeCourse {
     private static final double MIN_TARGET_CHANGE_BLOCKS = 8;
     private static final int TRAIL_UPDATE_TICKS = 100;
     private BlockPos staleCommand;
+    private final HunterRoute route;
 
     HunterTrailCourse(HunterRoute route, FlightPlan plan, Supplier<BlockPos> destination) {
         super(plan, route.settings, destination, route.runtime::log, route.flightDistance);
+        this.route = route;
     }
 
     @Override
     Node flight() {
         Condition commandCurrent = new Condition("trail goal commanded", sensors -> commandCurrent());
         return new ReactiveSelector("trail-flight",
-            new Guard(commandCurrent, new BaritoneElytraFollow(DESTINATION, plan.baritone, plan.outputs, this::noteAirborne)),
+            new Guard(commandCurrent, new BaritoneElytraFollow(DESTINATION, plan.baritone, plan.outputs, this::noteAirborne, route::frontierChosen)),
             new Guard(commandCurrent.not(), new HunterAwaitTrailGoal(this)));
     }
 

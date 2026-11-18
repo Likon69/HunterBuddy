@@ -9,6 +9,7 @@ import com.hunterbuddy.behavior.core.TickContext;
 public final class HunterWatchAirFlight extends Action {
     private final HunterRoute route;
     private boolean owned;
+    private boolean glided;
 
     public HunterWatchAirFlight(HunterRoute route) {
         super("watch-air-flight-control");
@@ -17,19 +18,21 @@ public final class HunterWatchAirFlight extends Action {
     }
 
     boolean stopped() { return owned && !route.outputs.ownElytra(); }
+    boolean glided() { return glided; }
 
     void handOff() { owned = false; }
 
     @Override
-    protected void onActionStart(TickContext ctx) { owned = false; }
+    protected void onActionStart(TickContext ctx) { owned = false; glided = false; }
 
     @Override
-    protected void onReset() { owned = false; }
+    protected void onReset() { owned = false; glided = false; }
 
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             owned |= route.outputs.ownElytra();
+            glided |= ctx.sensors().gliding();
             return new Running("watching air flight control before arrival");
         } catch (RuntimeException ex) {
             return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName()));

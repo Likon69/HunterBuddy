@@ -53,18 +53,18 @@ final class HunterAirAnchorTree {
     private static Node placeAnchor(HunterRoute route, HunterDropSite site) {
         Key<BlockPos> anchor = new Key<>("hunter-box-anchor", BlockPos.class, Scope.OWNER, false);
         return new Sequence("air-anchor-in-burst",
-            awaitWithPlacementReady(route),
+            awaitWithPlacementReady(route, site.crossing()),
             HunterBoxTree.obsidianReady(route),
             placeOnce(route, site, anchor));
     }
 
-    private static Node awaitWithPlacementReady(HunterRoute route) {
+    private static Node awaitWithPlacementReady(HunterRoute route, boolean crossing) {
         return new Timeout(SUPPORT_TICKS, new Parallel("await-anchor-with-placement-ready", ParallelPolicy.MAIN, RestartPolicy.ONCE,
-            awaitAnchor(route), holdPlacementReady(route)));
+            awaitAnchor(route, crossing), holdPlacementReady(route)));
     }
 
-    private static Node awaitAnchor(HunterRoute route) {
-        return new WithLease(Set.of(Resource.MOVEMENT), LeasePolicy.WAIT, new HunterAwaitAnchor(route));
+    private static Node awaitAnchor(HunterRoute route, boolean crossing) {
+        return new WithLease(Set.of(Resource.MOVEMENT), LeasePolicy.WAIT, new HunterAwaitAnchor(route, crossing));
     }
 
     private static Node holdPlacementReady(HunterRoute route) {

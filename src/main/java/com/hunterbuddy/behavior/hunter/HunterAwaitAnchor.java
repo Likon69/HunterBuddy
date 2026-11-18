@@ -13,10 +13,12 @@ import net.minecraft.util.math.BlockPos;
 public final class HunterAwaitAnchor extends Action {
     private static final int BUILD_LIMIT_MARGIN = 10;
     private final HunterRoute route;
+    private final boolean crossing;
 
-    public HunterAwaitAnchor(HunterRoute route) {
+    public HunterAwaitAnchor(HunterRoute route, boolean crossing) {
         super("await-anchor-moment");
         this.route = route;
+        this.crossing = crossing;
         limit(600);
     }
 
@@ -28,8 +30,10 @@ public final class HunterAwaitAnchor extends Action {
             if (HunterGroundBelow.dryFloorUnderfoot(route.world)) return Success.INSTANCE;
             if (sensors.onGround() && HunterGroundBelow.drySupportUnderfoot(route.world)) return Success.INSTANCE;
             if (sensors.onGround()) return fail(FailureCode.CONDITION_FALSE, "touched down before the anchor was placed");
-            var floor = HunterGroundBelow.scan(route.world, HunterDropPhysics.Motion.of(sensors).feet());
-            if (floor != null && floor.lava()) return fail(FailureCode.REFUSED, "lava under the drop");
+            if (!crossing) {
+                var floor = HunterGroundBelow.scan(route.world, HunterDropPhysics.Motion.of(sensors).feet());
+                if (floor != null && floor.lava()) return fail(FailureCode.REFUSED, "lava under the drop");
+            }
             if (!HunterGroundBelow.safeDuringFall(route.world, sensors, route.settings.integer("lava-anchor-margin"))) return fail(FailureCode.REFUSED, "lava under the falling anchor");
             if (anchorMoment(HunterDropPhysics.Motion.of(sensors))) return Success.INSTANCE;
             return new Running("falling to the build height limit");
