@@ -32,9 +32,12 @@ public final class HunterNoteStanding extends Action {
                     + " offset=" + Math.hypot(block.getX() - check.aim.target().getX(), block.getZ() - check.aim.target().getZ()));
                 logged = true;
             }
-            if (ctx.sensors().onGround() && !check.route.world.feet().down().equals(block)) return fail(FailureCode.UNREACHABLE, "touched down away from the crossing anchor");
-            if (!ctx.sensors().onGround()) return new Running("waiting to stand on the crossing anchor");
-            check.platform.standOn(block.toImmutable());
+            if (!ctx.sensors().onGround()) return new Running("waiting to stand after the crossing drop");
+            BlockPos support = check.route.world.feet().down();
+            if (!support.equals(block) && !HunterGroundBelow.dryFloorUnderfoot(check.route.world)) {
+                return fail(FailureCode.UNREACHABLE, "touched down without safe support near the crossing anchor");
+            }
+            check.platform.standOn(support.toImmutable());
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
