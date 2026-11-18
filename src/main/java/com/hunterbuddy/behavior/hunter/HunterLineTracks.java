@@ -14,7 +14,7 @@ final class HunterLineTracks {
         List<Long> cells = projected(oriented, factor);
         List<Long> vertices = projected(HunterPolyline.simplify(oriented, ERROR_CELLS), factor);
         if (factor < 1) vertices = spaced(vertices, spacing);
-        return new HunterLineTrack(id, cells, vertices);
+        return new HunterLineTrack(id, cells, resampled(vertices, Math.max(factor, spacing)));
     }
 
     static List<HunterLineTrack> of(HunterSelectionPlan plan, Map<String, HunterTrailMap.Branch> branches, HunterDimension from, double spacing) {
@@ -59,5 +59,22 @@ final class HunterLineTracks {
         for (long cell : vertices) if (kept.isEmpty() || HunterPolyline.distance(cell, kept.getLast()) > spacing) kept.add(cell);
         if (kept.getLast() != vertices.getLast()) kept.add(vertices.getLast());
         return kept;
+    }
+
+    private static List<Long> resampled(List<Long> vertices, double step) {
+        List<Long> result = new ArrayList<>();
+        for (long cell : vertices) {
+            if (!result.isEmpty()) {
+                long from = result.getLast();
+                int parts = (int) Math.ceil(HunterPolyline.distance(from, cell) / step);
+                for (int part = 1; part < parts; part++) {
+                    double t = (double) part / parts;
+                    long mid = HunterCell.key((int) Math.round(HunterCell.x(from) + (HunterCell.x(cell) - HunterCell.x(from)) * t), (int) Math.round(HunterCell.z(from) + (HunterCell.z(cell) - HunterCell.z(from)) * t));
+                    if (result.getLast() != mid) result.add(mid);
+                }
+            }
+            if (result.isEmpty() || result.getLast() != cell) result.add(cell);
+        }
+        return result;
     }
 }

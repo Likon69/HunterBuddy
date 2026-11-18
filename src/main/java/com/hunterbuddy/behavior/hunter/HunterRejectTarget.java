@@ -22,7 +22,8 @@ public final class HunterRejectTarget extends Action {
         try {
             HunterSearchTarget refused = route.search.target.get();
             if (refused.kind() == HunterSearchTarget.Kind.USER_LINE) {
-                route.skipLineVertex(reason);
+                if ("FLIGHT_FAILED".equals(reason)) route.failLineVertex(reason);
+                else route.skipLineVertex(reason, 0);
                 return Success.INSTANCE;
             }
             route.runtime.log("SEARCH_TARGET_REJECTED kind=" + refused.kind() + " id=" + refused.id() + " reason=" + reason);

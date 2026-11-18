@@ -114,6 +114,9 @@ public final class HunterRoute {
     final HunterLineCoverage coverage = new HunterLineCoverage();
     List<Long> lineCells = List.of();
     int lineIndex;
+    private int failedTrack = -1;
+    private int failedIndex = -1;
+    private long coverageMarkedAt;
     double lineHeading;
     String lineText = "";
     HunterSearchState lineSnapshot;
@@ -179,6 +182,7 @@ public final class HunterRoute {
     void advanceLine() {
         coverage.mark(lineTrack, this::chunkLoaded);
         lineIndex++;
+        failedTrack = -1;
         skipForbiddenVertices();
         while (lineIndex >= lineCells.size()) {
             coverage.endTrack(lineTrack, runtime::log);
@@ -239,9 +243,28 @@ public final class HunterRoute {
         advanceLine();
     }
 
-    void skipLineVertex(String reason) {
-        runtime.log("LINE_SKIP reason=" + reason + " vertex=" + lineIndex);
+    void skipLineVertex(String reason, int attempt) {
+        runtime.log("LINE_SKIP reason=" + reason + " attempt=" + attempt + " vertex=" + lineIndex);
+        failedTrack = -1;
         advanceLine();
+    }
+
+    void failLineVertex(String reason) {
+        if (failedTrack == lineTrack && failedIndex == lineIndex) {
+            skipLineVertex(reason, 2);
+            return;
+        }
+        failedTrack = lineTrack;
+        failedIndex = lineIndex;
+        runtime.log("LINE_RETRY reason=" + reason + " attempt=1 vertex=" + lineIndex);
+        long vertex = lineCells.get(lineIndex);
+        search.target.set(new HunterSearchTarget(HunterSearchTarget.Kind.USER_LINE, dimension, HunterCell.x(vertex), HunterCell.z(vertex), "line:" + lineTrack + ":" + lineIndex, List.of("line")));
+    }
+
+    void markLineCoverage() {
+        if (!lineActive() || clockTick - coverageMarkedAt < HunterPilot.PASS_TICKS) return;
+        coverageMarkedAt = clockTick;
+        coverage.markNear(lineTrack, player.x() / 16, player.z() / 16, player.viewDistance(), this::chunkLoaded);
     }
 
     void cancelLine() {

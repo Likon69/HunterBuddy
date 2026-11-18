@@ -38,6 +38,10 @@ final class HunterLineCoverage {
         for (long cell : tracks.get(track).cells()) if (!done.contains(cell) && loaded.test(cell)) done.add(cell);
     }
 
+    void markNear(int track, double x, double z, double radius, LongPredicate loaded) {
+        mark(track, cell -> Math.hypot(HunterCell.x(cell) - x, HunterCell.z(cell) - z) <= radius && loaded.test(cell));
+    }
+
     long percent(int track) {
         int total = tracks.get(track).cells().size();
         return total == 0 ? 100 : Math.round(100.0 * covered.get(track).size() / total);
