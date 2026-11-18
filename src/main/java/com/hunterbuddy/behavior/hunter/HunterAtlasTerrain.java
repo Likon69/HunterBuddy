@@ -135,6 +135,22 @@ final class HunterAtlasTerrain {
         captured.put(key, new Stamp(region, region.revision, local ? grid.perceptionRevision() : -1));
     }
 
+    void forgetExplored(HunterGridBits.Rect zone) {
+        WORKER.execute(() -> {
+            for (HunterAtlasTerrainTile tile : List.copyOf(tiles.values())) {
+                byte[] lowered = HunterAtlasTerrainTile.forgotten(tile.key(), tile.cells(), zone);
+                if (lowered == null) continue;
+                tiles.put(tile.key(), new HunterAtlasTerrainTile(tile.key(), lowered, tile.ages()));
+                changed = true;
+                if (!saveFailed) {
+                    try { file.save(tile.key(), lowered); }
+                    catch (IOException ex) { saveFailed = true; }
+                }
+            }
+            publishSnapshot();
+        });
+    }
+
     void pump() {
         if (resetting || !ready || !busy.compareAndSet(false, true)) return;
         WORKER.execute(() -> {

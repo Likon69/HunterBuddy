@@ -64,6 +64,17 @@ final class HunterAtlasTerrainTile {
 
     static int swatch(int palette) { return COLORS[palette]; }
 
+    static byte[] forgotten(long key, byte[] cells, HunterGridBits.Rect zone) {
+        byte[] lowered = cells.clone();
+        boolean changed = false;
+        for (int index = 0; index < lowered.length; index++) {
+            if (lowered[index] <= TRAIL || !zone.contains(HunterCell.x(key) * HunterRegion.CHUNKS + index % HunterRegion.CHUNKS, HunterCell.z(key) * HunterRegion.CHUNKS + index / HunterRegion.CHUNKS)) continue;
+            lowered[index] = TRAIL;
+            changed = true;
+        }
+        return changed ? lowered : null;
+    }
+
     static void merge(byte[] cells, byte[] ages, HunterAtlasTerrainTile previous) {
         for (int index = 0; index < cells.length; index++) {
             if (cells[index] == UNKNOWN) {

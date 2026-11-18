@@ -123,6 +123,44 @@ public final class HunterMemoryStore {
         return true;
     }
 
+    public CompletableFuture<int[]> forgetExplored(String server, HunterDimension dimension, HunterGridBits.Rect zone) {
+        return CompletableFuture.supplyAsync(() -> {
+            Path file = bitsPath(server, dimension);
+            HunterGridBits bits = readBits(file).withoutExplored(zone);
+            if (bits.forgotten().size() >= HunterGridBits.MAX_ZONES) log.accept("HunterBot FORGOTTEN_ZONE_DROPPED limit=" + HunterGridBits.MAX_ZONES);
+            write(file, bits.withZone(zone));
+            int regions = 0, cells = 0;
+            for (int rx = Math.floorDiv(zone.minX(), HunterRegion.CHUNKS); rx <= Math.floorDiv(zone.maxX(), HunterRegion.CHUNKS); rx++) {
+                for (int rz = Math.floorDiv(zone.minZ(), HunterRegion.CHUNKS); rz <= Math.floorDiv(zone.maxZ(), HunterRegion.CHUNKS); rz++) {
+                    Path region = regionPath(server, dimension, HunterCell.key(rx, rz));
+                    int cleared = Files.exists(region) ? clearVisited(region, rx, rz, zone) : 0;
+                    if (cleared > 0) regions++;
+                    cells += cleared;
+                }
+            }
+            return new int[] {regions, cells};
+        }, WORKER);
+    }
+
+    private int clearVisited(Path file, int rx, int rz, HunterGridBits.Rect zone) {
+        JsonObject snapshot;
+        try (var reader = Files.newBufferedReader(file)) {
+            snapshot = JsonParser.parseReader(reader).getAsJsonObject();
+        } catch (IOException | RuntimeException ex) { throw new IllegalStateException("Cannot forget explored cells in " + file, ex); }
+        JsonArray states = snapshot.getAsJsonArray("states");
+        if (states == null || states.size() != 1024) throw new IllegalStateException("Invalid hunter region states in " + file);
+        int cleared = 0;
+        int mask = HunterCell.VISITED << 8;
+        for (int index = 0; index < states.size(); index++) {
+            int state = states.get(index).getAsInt();
+            if ((state & mask) == 0 || !zone.contains(rx * HunterRegion.CHUNKS + index % HunterRegion.CHUNKS, rz * HunterRegion.CHUNKS + index / HunterRegion.CHUNKS)) continue;
+            states.set(index, new JsonPrimitive((short) (state & ~mask)));
+            cleared++;
+        }
+        if (cleared > 0) write(file, snapshot);
+        return cleared;
+    }
+
     private void clearFlown(String server, HunterDimension dimension) {
         Path file = bitsPath(server, dimension);
         if (Files.exists(file)) write(file, readBits(file).withoutFlown());

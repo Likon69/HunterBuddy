@@ -38,6 +38,9 @@ final class HunterMapScreen extends Screen {
     private boolean history;
     private static final String[] LEGEND = {"Old trail", "Modern trail", "Flown", "Received", "Fresh (other)"};
     private static final int[] LEGEND_COLORS = {5, 2, 4, 3, 8};
+    private static final int MAX_FORGET_REGIONS = 256;
+    private int forgetPending = -1;
+    private Click menuClick;
     private int terrainRows;
     private ButtonWidget dimensionButton;
 
@@ -167,6 +170,18 @@ final class HunterMapScreen extends Screen {
 
     private static String shortId(String id) { return id.substring(0, Math.min(SHORT_ID, id.length())); }
 
+    private HunterGridBits.Rect visibleZone() {
+        HunterAtlasData.Bounds screen = view().screen();
+        double halfX = (screen.maxX() - screen.minX()) / 2 / scale, halfZ = (screen.maxZ() - screen.minZ()) / 2 / scale;
+        return new HunterGridBits.Rect((int) Math.floor(center.x() - halfX), (int) Math.floor(center.x() + halfX), (int) Math.floor(center.z() - halfZ), (int) Math.floor(center.z() + halfZ));
+    }
+
+    private int visibleRegions() {
+        HunterGridBits.Rect zone = visibleZone();
+        return (Math.floorDiv(zone.maxX(), HunterRegion.CHUNKS) - Math.floorDiv(zone.minX(), HunterRegion.CHUNKS) + 1)
+            * (Math.floorDiv(zone.maxZ(), HunterRegion.CHUNKS) - Math.floorDiv(zone.minZ(), HunterRegion.CHUNKS) + 1);
+    }
+
     private HunterAtlasCanvas.View view() {
         HunterAtlasData.Bounds screen = new HunterAtlasData.Bounds(0, TOP, width, Math.max(TOP + 1, height - bottom()));
         return new HunterAtlasCanvas.View(center, scale, screen, HunterAtlasCanvas.NO_ROTATION, history);
@@ -217,6 +232,37 @@ final class HunterMapScreen extends Screen {
         @Override
         public void goCell(HunterAtlasTarget target) {
             HunterMapOrders.place(server, new HunterMapOrders.Order(HunterMapOrders.Kind.GO_CELL, List.of(), dimension, target.cell()));
+        }
+
+        @Override
+        public String forgetExploredLabel() {
+            int regions = visibleRegions();
+            if (HunterJournal.get().running()) return "Forget explored here (stop the bot first)";
+            if (regions > MAX_FORGET_REGIONS) return "Forget explored here (zoom in: " + regions + " > " + MAX_FORGET_REGIONS + " regions)";
+            return forgetPending == regions ? "Confirm: forget explored (" + regions + " regions)" : "Forget explored here";
+        }
+
+        @Override
+        public void forgetExplored() {
+            int regions = visibleRegions();
+            if (HunterJournal.get().running() || regions > MAX_FORGET_REGIONS) return;
+            if (forgetPending != regions) {
+                forgetPending = regions;
+                openMenu(menuClick);
+                return;
+            }
+            forgetPending = -1;
+            HunterGridBits.Rect zone = visibleZone();
+            HunterAtlasTerrain terrain = HunterAtlasMaps.atlas(server, dimension).terrain();
+            HunterMemoryStore.open(HunterBuddyAddon.LOG::info).forgetExplored(server, dimension, zone).whenComplete((counts, error) -> {
+                if (error != null) {
+                    Throwable cause = error.getCause() == null ? error : error.getCause();
+                    HunterBuddyAddon.LOG.info("HunterBot MAP_ORDER kind=forget-explored state=failed reason=" + cause.getMessage());
+                    return;
+                }
+                terrain.forgetExplored(zone);
+                HunterBuddyAddon.LOG.info("HunterBot MAP_ORDER kind=forget-explored regions=" + counts[0] + " cells=" + counts[1]);
+            });
         }
 
         @Override
@@ -281,7 +327,7 @@ final class HunterMapScreen extends Screen {
             HunterAtlasScene.Group group = probe.group(HunterAtlasMaps.atlas(server, dimension));
             if (group != null && group.marks().size() > 1) { openGroup(group, 0, (int) click.x(), (int) click.y()); return true; }
         }
-        if (click.button() == RIGHT_BUTTON && inMapArea(click)) { openMenu(click); return true; }
+        if (click.button() == RIGHT_BUTTON && inMapArea(click)) { forgetPending = -1; menuClick = click; openMenu(click); return true; }
         if (super.mouseClicked(click, doubled)) return true;
         if (!pressesMap(click)) return false;
         drag = new HunterGroundPoint(click.x(), click.y());

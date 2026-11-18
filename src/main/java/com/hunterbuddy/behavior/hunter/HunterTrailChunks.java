@@ -86,7 +86,7 @@ public final class HunterTrailChunks {
 
     public boolean neverLoaded(HunterGrid grid, HunterDimension dimension, int x, int z) {
         if (grid == null || grid.isLoaded(HunterCell.key(x, z)) || grid.wasReceived(HunterCell.key(x, z))) return false;
-        return grid.cell(x, z) == null && era(grid, dimension, x, z) == ChunkEra.UNSEEN;
+        return grid.forgotten(x, z) || grid.cell(x, z) == null && era(grid, dimension, x, z) == ChunkEra.UNSEEN;
     }
 
     public boolean mapOpen() { return flags.mapOpen(); }
