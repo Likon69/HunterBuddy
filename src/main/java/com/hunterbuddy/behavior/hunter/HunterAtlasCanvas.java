@@ -1,6 +1,8 @@
 package com.hunterbuddy.behavior.hunter;
 
 import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
 import net.minecraft.client.gui.DrawContext;
 
 final class HunterAtlasCanvas {
@@ -11,11 +13,12 @@ final class HunterAtlasCanvas {
     private static final int ARROW_STEPS = 6;
     private static final int HIGHWAY_COLOR = 0x66a0a0a0;
     private static final int PALE_ALPHA = 0x66000000;
+    private static final int SELECTED_COLOR = 0xffffff00;
     private static final HunterGroundPoint NOWHERE = new HunterGroundPoint(-1e9, -1e9);
     private final Surface surface;
     private final View view;
     private final HunterGroundPoint mouse;
-    private final String selected;
+    private final Set<String> selected;
     private Hover hover;
     private double nearest = Double.POSITIVE_INFINITY;
     private String nearestId;
@@ -34,18 +37,19 @@ final class HunterAtlasCanvas {
     record Segment(double x1, double y1, double x2, double y2) {}
     record Hover(HunterAtlasData.Line line, String state, HunterAtlasData.Role role) {}
 
-    HunterAtlasCanvas(DrawContext context, View view, HunterGroundPoint mouse, String selected) {
+    HunterAtlasCanvas(DrawContext context, View view, HunterGroundPoint mouse, Set<String> selected) {
         this(new HunterAtlasPixels(context, view.screen()), view, mouse, selected);
     }
 
-    private HunterAtlasCanvas(Surface surface, View view, HunterGroundPoint mouse, String selected) {
+    private HunterAtlasCanvas(Surface surface, View view, HunterGroundPoint mouse, Set<String> selected) {
         this.surface = surface;
         this.view = view;
         this.mouse = mouse;
-        this.selected = selected;
+        this.selected = Set.copyOf(selected);
     }
 
-    static HunterAtlasCanvas drawingOn(Surface surface, View view) { return new HunterAtlasCanvas(surface, view, NOWHERE, null); }
+    static HunterAtlasCanvas drawingOn(Surface surface, View view) { return drawingOn(surface, view, Set.of()); }
+    static HunterAtlasCanvas drawingOn(Surface surface, View view, Set<String> selected) { return new HunterAtlasCanvas(surface, view, NOWHERE, selected); }
     Hover hover() { return hover; }
     String terrainLabel(HunterAtlas atlas) { HunterGroundPoint world = worldAt(mouse); return frame(atlas, 1).terrainAt(world.x(), world.z()); }
     static int idColor(String id) { return java.awt.Color.HSBtoRGB((float) ((id.hashCode() & 0xffff) / 65536.0), .55f, .95f); }
@@ -89,6 +93,15 @@ final class HunterAtlasCanvas {
             HunterAtlasScene.Hit hit = path.hit();
             HunterGroundPoint a = point(hit.x1() * factor, hit.z1() * factor), b = point(hit.x2() * factor, hit.z2() * factor);
             surface.line(new Segment(a.x(), a.z(), b.x(), b.z()), path.role().color, path.role() == HunterAtlasData.Role.RETURN ? 2 : 1, 0, path.role() == HunterAtlasData.Role.CROSSING);
+        }
+        if (!selected.isEmpty()) {
+            Set<Segment> highlighted = new HashSet<>();
+            for (List<HunterAtlasScene.Hit> bucket : frame.hits().values()) for (HunterAtlasScene.Hit hit : bucket) {
+                if (!selected.contains(hit.line().id())) continue;
+                HunterGroundPoint a = point(hit.x1() * factor, hit.z1() * factor), b = point(hit.x2() * factor, hit.z2() * factor);
+                Segment segment = new Segment(a.x(), a.z(), b.x(), b.z());
+                if (highlighted.add(segment)) surface.line(segment, SELECTED_COLOR, 3, 0, false);
+            }
         }
         for (HunterAtlasScene.Group group : frame.groups()) drawGroup(group, factor);
         if (mouse != NOWHERE && layer == Layer.PRIMARY) hit(atlas);
@@ -139,7 +152,7 @@ final class HunterAtlasCanvas {
             double square = dx * dx + dz * dz;
             double t = square == 0 ? 0 : Math.clamp(((mouse.x() - a.x()) * dx + (mouse.z() - a.z()) * dz) / square, 0, 1);
             double distance = Math.hypot(mouse.x() - a.x() - t * dx, mouse.z() - a.z() - t * dz);
-            if (distance < nearest || distance == nearest && hit.line().id().equals(selected)) {
+            if (distance < nearest || distance == nearest && selected.contains(hit.line().id())) {
                 nearest = distance;
                 nearestId = hit.line().id();
                 if (distance < HOVER_PIXELS || trail && distance <= hit.halfWidth() * view.scale()) hover = new Hover(hit.line(), hit.role().label, hit.role());

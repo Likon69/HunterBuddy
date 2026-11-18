@@ -131,8 +131,8 @@ public final class HunterMapPanel extends HudElement {
 
     private void drawMap(HudRenderer renderer, HunterAtlas atlas, Plot plot) {
         HunterAtlasData.Bounds screen = screen(plot);
-        HunterAtlasCanvas canvas = HunterAtlasCanvas.drawingOn(new HunterAtlasMeteor(renderer, screen), view(screen));
         HunterDimension current = currentDimension();
+        HunterAtlasCanvas canvas = HunterAtlasCanvas.drawingOn(new HunterAtlasMeteor(renderer, screen), view(screen), HunterMapScreen.selected(current));
         if (current != null) canvas.highways(highwayLines, current);
         canvas.draw(atlas, 1, HunterAtlasCanvas.Layer.PRIMARY);
         HunterActivity activity = HunterActivity.current();
