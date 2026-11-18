@@ -48,6 +48,8 @@ final class HunterMapScreen extends Screen {
     private final HunterMapLayersMenu layersMenu = new HunterMapLayersMenu(layers);
     private final HunterMapLegend legend = new HunterMapLegend();
     private HunterMapToolbar toolbar;
+    private HunterMapPanels panels;
+    private final MenuActions menuActions = new MenuActions();
     private boolean followBot;
     private int forgetVisiblePending = -1;
     private static final String HINT = "Click: select branch · Ctrl+click: add/remove · Right-click: menu";
@@ -81,6 +83,25 @@ final class HunterMapScreen extends Screen {
             new HunterMapButton(() -> "Follow bot", () -> followBot, () -> followBot = !followBot),
             new HunterMapButton(() -> "Layers", layersMenu::isOpen, () -> { legend.close(); layersMenu.toggle(toolbar.left(4), toolbar.bottom() + 2, textRenderer); }),
             new HunterMapButton(() -> "?", legend::isOpen, () -> { layersMenu.close(); legend.toggle(toolbar.left(5), toolbar.bottom() + 2); })), textRenderer);
+        buildPanels();
+    }
+
+    private void buildPanels() {
+        panels = new HunterMapPanels(List.of(
+            new HunterMapBotPanel(() -> HunterActivity.current(server)),
+            new HunterMapSelectionPanel(selected, selectedLengths, () -> HunterSelectionView.get(server), () -> dimension, menuActions::followSelection, this::clearSelection),
+            new HunterMapFoundPanel(() -> HunterAtlasMaps.atlas(server, dimension), () -> dimension, layers, this::goTo)));
+    }
+
+    private void goTo(HunterAtlasData.Mark mark) {
+        center = new HunterGroundPoint(HunterCell.x(mark.cell()) + .5, HunterCell.z(mark.cell()) + .5);
+        scale = Math.max(4, scale);
+        followBot = false;
+    }
+
+    private void clearSelection() {
+        selected.clear();
+        selectedLengths.clear();
     }
 
     @Override
@@ -98,11 +119,12 @@ final class HunterMapScreen extends Screen {
         HunterAtlasCanvas canvas = canvas(context, mouseX, mouseY);
         drawMap(context, canvas);
         panel(context, atlas);
+        panels.draw(context, mouseX, mouseY, width, height - bottom(), textRenderer);
         super.render(context, mouseX, mouseY, delta);
         toolbar.draw(context, mouseX, mouseY);
         layersMenu.draw(context, mouseX, mouseY, textRenderer);
         legend.draw(context, textRenderer);
-        if (!menu.isOpen() && !layersMenu.isOpen() && !legend.isOpen() && mouseY >= TOP && mouseY < height - bottom()) {
+        if (!menu.isOpen() && !layersMenu.isOpen() && !legend.isOpen() && !panels.contains(mouseX, mouseY) && mouseY >= TOP && mouseY < height - bottom()) {
             HunterAtlasScene.Group group = canvas.group(atlas);
             if (group != null) shortTooltip(context, group.marks().size() == 1 ? markText(atlas, group.marks().getFirst()) : group.marks().size() + " objects | Click to expand", mouseX, mouseY, group.color());
             else {
@@ -169,7 +191,9 @@ final class HunterMapScreen extends Screen {
 
     private void panel(DrawContext context, HunterAtlas atlas) {
         int row = 0;
-        for (String line : HunterActivity.current(server).lines()) {
+        HunterActivity activity = HunterActivity.current(server);
+        List<String> lines = panels.expanded(0, width) ? List.of(activity.action() + " | Why: " + activity.reason()) : activity.lines();
+        for (String line : lines) {
             context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(line, Math.max(0, width - MARGIN * 2)),
                 MARGIN, height - bottom() + MARGIN + row++ * textRenderer.fontHeight, TEXT_COLOR);
         }
@@ -427,6 +451,7 @@ final class HunterMapScreen extends Screen {
         if (menu.mouseClicked(click, doubled)) return true;
         if (layersMenu.click(click) || legend.click(click, textRenderer)) return true;
         if (toolbar.click(click)) return true;
+        if (panels.click(click, width, textRenderer)) return true;
         if (inMapArea(click) && (click.button() == 0 || click.button() == RIGHT_BUTTON)) {
             HunterAtlasCanvas probe = new HunterAtlasCanvas(null, view(), new HunterGroundPoint(click.x(), click.y()), selected);
             HunterAtlasScene.Group group = probe.group(HunterAtlasMaps.atlas(server, dimension));
@@ -479,7 +504,7 @@ final class HunterMapScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
-        if (y < TOP || y >= height - bottom()) return super.mouseScrolled(x, y, horizontal, vertical);
+        if (y < TOP || y >= height - bottom() || panels.contains(x, y)) return super.mouseScrolled(x, y, horizontal, vertical);
         double next = Math.clamp(scale * Math.pow(ZOOM_FACTOR, vertical), MIN_SCALE, MAX_SCALE);
         double screenX = x - width / 2.0;
         double screenY = y - (TOP + height - bottom()) / 2.0;

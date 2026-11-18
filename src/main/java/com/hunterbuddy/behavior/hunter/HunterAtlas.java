@@ -26,6 +26,7 @@ final class HunterAtlas {
     private long sceneRevision;
     private long publishedRevision = -1;
     private long terrainRevision = -1;
+    private long marksRevision;
     private HunterAtlasScene.Source sceneSource;
     private final Map<Long, HunterAtlasData.Tile> tiles = new HashMap<>();
     private final Map<Long, CompletableFuture<HunterAtlasData.Tile>> loading = new HashMap<>();
@@ -146,7 +147,10 @@ final class HunterAtlas {
 
     double width(String id) { return branchWidths.getOrDefault(id, 0.0); }
 
+    long marksRevision() { return marksRevision; }
+
     void mark(HunterAtlasData.Mark mark) {
+        marksRevision++;
         long tile = HunterAtlasData.tile(mark.cell());
         String key = key(mark);
         Set<String> gone = queuedRemovals.get(tile);
@@ -156,6 +160,7 @@ final class HunterAtlas {
     }
 
     void unmark(HunterAtlasData.Mark mark) {
+        marksRevision++;
         long tile = HunterAtlasData.tile(mark.cell());
         String key = key(mark);
         Map<String, HunterAtlasData.Mark> queued = queuedMarks.get(tile);
@@ -214,7 +219,7 @@ final class HunterAtlas {
     }
 
     CompletableFuture<Void> reset() {
-        tiles.clear(); loading.clear(); dirty.clear(); queuedLines.clear(); queuedMarks.clear(); recorded.clear(); saving.clear(); sceneRevision++;
+        tiles.clear(); loading.clear(); dirty.clear(); queuedLines.clear(); queuedMarks.clear(); recorded.clear(); saving.clear(); sceneRevision++; marksRevision++;
         queuedRemovals.clear(); removals.clear(); flownLines.clear();
         observedGrid = new WeakReference<>(null);
         failure = null;
@@ -251,7 +256,7 @@ final class HunterAtlas {
             try {
                 HunterAtlasData.Tile tile = item.getValue().join();
                 tiles.put(item.getKey(), tile);
-                sceneRevision++;
+                sceneRevision++; marksRevision++;
                 dropLegacyMarks(item.getKey(), tile);
             }
             catch (RuntimeException ex) { failure = ex; }
@@ -270,7 +275,7 @@ final class HunterAtlas {
             marks.keySet().removeAll(gone);
             marks.putAll(queuedMarks.getOrDefault(key, Map.of()));
             HunterAtlasData.Tile next = new HunterAtlasData.Tile(lines, marks);
-            if (!next.equals(tile)) { tiles.put(key, next); dirty.put(key, next); sceneRevision++; }
+            if (!next.equals(tile)) { tiles.put(key, next); dirty.put(key, next); sceneRevision++; marksRevision++; }
             if (!gone.isEmpty()) removals.computeIfAbsent(key, ignored -> new HashSet<>()).addAll(gone);
             queuedLines.remove(key); queuedMarks.remove(key); queuedRemovals.remove(key);
         }

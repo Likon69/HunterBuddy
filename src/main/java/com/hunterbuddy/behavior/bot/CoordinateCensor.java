@@ -16,6 +16,10 @@ public final class CoordinateCensor {
         enabledSource = enabled;
     }
 
+    public static boolean active() {
+        return enabledSource != null && enabledSource.getAsBoolean();
+    }
+
     public static String apply(String text) {
         if (enabledSource == null || !enabledSource.getAsBoolean()) return text;
         String result = COMMAS.matcher(text).replaceAll("***");
