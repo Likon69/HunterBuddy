@@ -794,7 +794,7 @@ public final class HunterRoute {
             : HunterTrailSeed.component(center, reach, trail.and(HunterTrailSeed.corridor(center, followed, grid.trailMap.width() / 2)));
         Double toward = towardFront(grid, center);
         if (toward == null) { runtime.log("MAP_SEED_SKIPPED reason=no-front-or-hold cells=" + cells.size() + " " + seedCensus(grid, center)); return null; }
-        HunterTrailSeed.Fit fit = HunterTrailSeed.fit(cells, toward);
+        HunterTrailSeed.Fit fit = HunterTrailSeed.fit(cells, grid.trailMap.followedHeading() == null ? acquisitionHeading() : toward);
         if (fit == null) { runtime.log("MAP_SEED_SKIPPED reason=insufficient-known-trail cells=" + cells.size()); return null; }
         boolean continues = followed != null && HunterTrailSeed.reachesAhead(corridor, reach)
             && HunterTrailSeed.apart(fit.direction().axis(), followed, Math.toRadians(settings.decimal("crossing-angle")));
@@ -805,7 +805,7 @@ public final class HunterRoute {
         if (seeded == null) { runtime.log("MAP_SEED_SKIPPED reason=seed-region-or-overlap " + seedCensus(grid, center)); return null; }
         runtime.log("MAP_SEED id=" + seeded.id() + " cells=" + fit.cells() + " line=" + seeded.line().size() + " width=" + fit.width()
             + " axis=" + Math.round(Math.toDegrees(fit.direction().axis())) + " sense=" + Math.round(Math.toDegrees(fit.direction().sense()))
-            + " toward=" + Math.round(Math.toDegrees(toward))
+            + " toward=" + Math.round(Math.toDegrees(toward)) + " look=" + Math.round(Math.toDegrees(acquisitionHeading()))
             + " followed=" + (followed == null ? "none" : Math.round(Math.toDegrees(followed))) + " corridor=" + corridor.size() + " continues=" + continues);
         return seeded;
     }

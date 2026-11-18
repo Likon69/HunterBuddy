@@ -246,7 +246,7 @@ final class HunterMapScreen extends Screen {
 
         @Override
         public void goCell(HunterAtlasTarget target) {
-            HunterMapOrders.place(server, new HunterMapOrders.Order(HunterMapOrders.Kind.GO_CELL, List.of(), dimension, target.cell()));
+            HunterMapOrders.place(server, new HunterMapOrders.Order(HunterMapOrders.Kind.GO_CELL, target.line() == null ? List.of() : List.of(target.line().id()), dimension, target.cell()));
         }
 
         @Override

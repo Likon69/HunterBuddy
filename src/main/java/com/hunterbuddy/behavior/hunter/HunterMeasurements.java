@@ -36,6 +36,7 @@ public final class HunterMeasurements {
     private final Stat decide = new Stat();
     private final Stat refresh = new Stat();
     private final Stat refusals = new Stat();
+    private final Stat pick = new Stat();
     private final Stat searches = new Stat();
     private final Stat regions = new Stat();
     private long tickPilot;
@@ -94,6 +95,8 @@ public final class HunterMeasurements {
         refusals.add(nanos);
         tickRefusals += nanos;
     }
+
+    public void pick(long nanos) { pick.add(nanos); }
 
     public void searches(long count) {
         searches.add(count);
@@ -169,7 +172,7 @@ public final class HunterMeasurements {
     }
 
     public String timing() {
-        return String.format(Locale.ROOT, "CHUNK_TIMING capture_avg=%.3fms capture_worst=%.3fms scan_avg=%.3fms scan_worst=%.3fms carrot_avg=%.3fms carrot_worst=%.3fms tip_search_avg=%.3fms tip_search_worst=%.3fms fronts_avg=%.3fms fronts_worst=%.3fms atlas_avg=%.3fms atlas_worst=%.3fms pilot_avg=%.3fms pilot_worst=%.3fms extend_avg=%.3fms extend_worst=%.3fms candidates_avg=%.3fms candidates_worst=%.3fms chosen_avg=%.3fms chosen_worst=%.3fms walks_avg=%.2f walks_worst=%d panel_avg=%.3fms panel_worst=%.3fms regions_avg=%.3fms regions_worst=%.3fms search_avg=%.3fms search_worst=%.3fms decide_avg=%.3fms decide_worst=%.3fms refresh_avg=%.3fms refresh_worst=%.3fms refusals_avg=%.3fms refusals_worst=%.3fms searches_avg=%.2f searches_worst=%d",
+        return String.format(Locale.ROOT, "CHUNK_TIMING capture_avg=%.3fms capture_worst=%.3fms scan_avg=%.3fms scan_worst=%.3fms carrot_avg=%.3fms carrot_worst=%.3fms tip_search_avg=%.3fms tip_search_worst=%.3fms fronts_avg=%.3fms fronts_worst=%.3fms atlas_avg=%.3fms atlas_worst=%.3fms pilot_avg=%.3fms pilot_worst=%.3fms extend_avg=%.3fms extend_worst=%.3fms candidates_avg=%.3fms candidates_worst=%.3fms chosen_avg=%.3fms chosen_worst=%.3fms walks_avg=%.2f walks_worst=%d panel_avg=%.3fms panel_worst=%.3fms regions_avg=%.3fms regions_worst=%.3fms search_avg=%.3fms search_worst=%.3fms decide_avg=%.3fms decide_worst=%.3fms refresh_avg=%.3fms refresh_worst=%.3fms refusals_avg=%.3fms refusals_worst=%.3fms searches_avg=%.2f searches_worst=%d pick_avg=%.3fms pick_worst=%.3fms",
             captureNanos / Math.max(1.0, captureCount) / 1e6, captureWorst / 1e6,
             scanNanos / Math.max(1.0, scanCount) / 1e6, scanWorst / 1e6,
             carrotNanos / Math.max(1.0, carrotCount) / 1e6, carrotWorst / 1e6,
@@ -180,7 +183,7 @@ public final class HunterMeasurements {
             candidates.average() / 1e6, candidates.worst / 1e6, chosen.average() / 1e6, chosen.worst / 1e6,
             walks.average(), walks.worst, panel.average() / 1e6, panel.worst / 1e6, regions.average() / 1e6, regions.worst / 1e6,
             search.average() / 1e6, search.worst / 1e6, decide.average() / 1e6, decide.worst / 1e6, refresh.average() / 1e6, refresh.worst / 1e6,
-            refusals.average() / 1e6, refusals.worst / 1e6, searches.average(), searches.worst);
+            refusals.average() / 1e6, refusals.worst / 1e6, searches.average(), searches.worst, pick.average() / 1e6, pick.worst / 1e6);
     }
 
     public String era(ChunkEra era) {

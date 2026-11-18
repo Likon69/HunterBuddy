@@ -1,0 +1,88 @@
+package com.hunterbuddy.behavior.hunter;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
+
+final class HunterKnownFollow {
+    private static final int SHORT_ID = 8;
+    private final Consumer<String> log;
+    private final Set<Long> followed = new HashSet<>();
+    private String previousBranch;
+    private Long previousCell;
+    private String logged = "";
+    private boolean active;
+    private String stopped = "";
+
+    HunterKnownFollow(Consumer<String> log) { this.log = log; }
+
+    boolean active() { return active; }
+
+    String stopped() { return stopped; }
+
+    void clearStopped() { stopped = ""; }
+
+    void clear() {
+        followed.clear();
+        previousBranch = null;
+        previousCell = null;
+        stopped = "";
+        active = false;
+    }
+
+    void advance(HunterTrailMap map) {
+        String id = map.engaged();
+        if (id == null) {
+            previousBranch = null;
+            return;
+        }
+        followed.addAll(map.cellsBetween(id.equals(previousBranch) ? previousCell : null));
+        previousBranch = id;
+        previousCell = map.cursorCell();
+    }
+
+    void frontFound() {
+        if (!active) return;
+        active = false;
+        note("front", () -> "KNOWN_STOP reason=front-found ahead=0");
+    }
+
+    Optional<HunterFrontPath.Found> plan(HunterTrailMap map, HunterFrontTerrain terrain, long here, int radius, Predicate<HunterFrontPath.Found> usable) {
+        String id = map.engaged();
+        if (id == null) return stop("no-branch", 0);
+        if (map.offBranch()) return stop("off-branch", 0);
+        List<Long> onward = map.onward(2 * radius);
+        List<Long> ahead = new ArrayList<>();
+        for (int at = 1; at < onward.size() && terrain.trail(onward.get(at)); at++) ahead.add(onward.get(at));
+        if (ahead.isEmpty()) return stop("gap", 0);
+        List<Long> fresh = ahead.stream().takeWhile(cell -> !followed.contains(cell)).toList();
+        if (fresh.isEmpty() || fresh.size() < ahead.stream().filter(cell -> !followed.contains(cell)).count()) return stop("already-followed", ahead.size());
+        List<Long> path = new ArrayList<>(List.of(onward.getFirst()));
+        path.addAll(fresh.stream().takeWhile(terrain::inWindow).toList());
+        HunterFrontPath.Found plan = new HunterFrontPath.Found(HunterFrontPath.Outcome.REACH, path, false, List.of(), HunterFrontPath.NONE);
+        if (!usable.test(plan)) return stop("within-arrival", fresh.size());
+        active = true;
+        stopped = "";
+        note("follow:" + id, () -> "KNOWN_FOLLOW branch=" + id.substring(0, Math.min(SHORT_ID, id.length())) + " ahead=" + fresh.size()
+            + " target=" + HunterFrontPath.cellsApart(path.getLast(), here));
+        return Optional.of(plan);
+    }
+
+    private Optional<HunterFrontPath.Found> stop(String reason, int ahead) {
+        active = false;
+        stopped = reason;
+        note("stop:" + reason, () -> "KNOWN_STOP reason=" + reason + " ahead=" + ahead);
+        return Optional.empty();
+    }
+
+    private void note(String key, Supplier<String> line) {
+        if (key.equals(logged)) return;
+        logged = key;
+        log.accept(line.get());
+    }
+}

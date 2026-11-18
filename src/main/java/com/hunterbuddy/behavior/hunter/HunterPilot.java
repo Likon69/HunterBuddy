@@ -64,6 +64,7 @@ final class HunterPilot {
     private final HunterForkExits forks;
     private final HunterReturnPick picker;
     private final HunterContinueBeyond beyond;
+    private final HunterKnownFollow known;
     private String returning;
     private String departingFront;
     private final Set<String> leftFronts = new HashSet<>();
@@ -98,6 +99,7 @@ final class HunterPilot {
         forks = new HunterForkExits(exits, message -> route.runtime.log(message), line -> route.trailExclusions().towardHighway(line));
         picker = new HunterReturnPick(message -> route.runtime.log(message));
         beyond = new HunterContinueBeyond(message -> route.runtime.log(message));
+        known = new HunterKnownFollow(message -> route.runtime.log(message));
     }
 
     boolean endConfirmed() { return endConfirmed; }
@@ -151,7 +153,7 @@ final class HunterPilot {
         for (HunterMapOrders.Order order : HunterMapOrders.drain(server)) {
             switch (order.kind()) {
                 case GO_POINT -> goOrder(order.exits().getFirst());
-                case GO_CELL -> goCell(order.dimension(), order.cell());
+                case GO_CELL -> goCell(order.dimension(), order.cell(), order.exits().isEmpty() ? null : order.exits().getFirst());
                 case CROSS_PORTAL -> crossOrder(order);
                 case CANCEL -> {
                     cancelOrder();
@@ -174,7 +176,7 @@ final class HunterPilot {
         route.runtime.log("MAP_ORDER kind=" + order.kind().label + " points=" + forgotten);
     }
 
-    private void goCell(HunterDimension dimension, long cell) {
+    private void goCell(HunterDimension dimension, long cell, String branch) {
         String id = dimension + ":cell:" + HunterExitRegistry.text(cell);
         String refusal = dimension != route.dimension() ? "other-dimension" : !route.trailCell(cell) ? "not-trail" : route.trailExclusions().forbidden(cell) ? "toward-highway" : null;
         if (refusal != null) noteOrder(id, "refused", refusal);
@@ -183,6 +185,7 @@ final class HunterPilot {
             replaceOrder(user);
             cancelCrossing();
             forced = user;
+            forcedBranch = branch;
         }
     }
 
@@ -250,6 +253,7 @@ final class HunterPilot {
             replaceOrder(id);
             cancelCrossing();
             forced = id;
+            forcedBranch = null;
         }
     }
 
@@ -263,6 +267,8 @@ final class HunterPilot {
         if (forced == null) return;
         String id = forced;
         forced = null;
+        forcedBranch = null;
+        orderLeftFront = null;
         if (id.equals(returning)) endReturn("order-cancelled");
         releaseUser(id);
         noteOrder(id, "cancelled", "");
@@ -289,7 +295,24 @@ final class HunterPilot {
 
     private boolean forcedActive() { return forced != null && route.orderBusy() == null; }
 
+    private void orientOnArrival(String branchId) {
+        HunterTrailMap.Branch branch = grid.trailMap.branch(branchId);
+        if (branch == null) return;
+        Optional<HunterExit> left = orderLeftFront == null ? Optional.empty() : exits.byId(orderLeftFront);
+        long end = NO_FRONT;
+        for (String suffix : List.of(":A", ":B")) {
+            HunterFrontier open = grid.frontier.get(branchId + suffix);
+            if (open == null || route.ledger.ended(route.dimension(), open.id())) continue;
+            if (left.isPresent() && left.get().overlaps(List.of(open.target()))) continue;
+            if (end == NO_FRONT || HunterFrontPath.cellsApart(open.target(), cellOf(player)) > HunterFrontPath.cellsApart(end, cellOf(player))) end = open.target();
+        }
+        if (end != NO_FRONT) grid.trailMap.orient(branchId, end);
+    }
+
     private void finishOrder(String id, String state, String reason) {
+        if ("done".equals(state) && forcedBranch != null) orientOnArrival(forcedBranch);
+        forcedBranch = null;
+        if (!"done".equals(state)) orderLeftFront = null;
         forced = null;
         releaseUser(id);
         noteOrder(id, state, reason);
@@ -329,6 +352,7 @@ final class HunterPilot {
 
     void restoreExits(List<HunterExit> saved) {
         leftFronts.clear();
+        known.clear();
         newExits.clear();
         peekedExits.clear();
         peekBranches.clear();
@@ -541,6 +565,7 @@ final class HunterPilot {
     }
 
     private HunterFrontPath.Found settle(HunterFrontPath.Found result, long here, HunterFrontTerrain terrain) {
+        if (result.outcome() == HunterFrontPath.Outcome.FRONT) known.frontFound();
         if (peek != null) {
             Optional<HunterExit> target = exits.byId(peek.target()).filter(HunterExit::open);
             if (target.isEmpty()) {
@@ -579,7 +604,7 @@ final class HunterPilot {
     }
 
     private HunterFrontPath.Found forcedDeparture(HunterFrontPath.Found result, long here, HunterFrontTerrain terrain) {
-        forks.registerFront(route.dimension(), result, here, forks.frontCells(result));
+        orderLeftFront = forks.registerFront(route.dimension(), result, here, forks.frontCells(result));
         return returnTo(result, here, terrain, "order");
     }
 
@@ -631,21 +656,69 @@ final class HunterPilot {
     private HunterFrontPath.Found returnTo(HunterFrontPath.Found closed, long here, HunterFrontTerrain terrain, String cause) {
         returnCause = cause;
         returnCensus = closed.census();
+        String orderId = returning;
+        boolean wasOrder = returning != null && returning.equals(forced);
         reachExit(here);
+        boolean arrived = wasOrder && returning == null;
         if (returning == null) closeReached(here);
         closeReceived();
         if (returning != null && exits.byId(returning).filter(HunterExit::open).isEmpty()) endReturn("exit-closed");
         skipped.clear();
         if (departingFront != null && (peek == null || !peek.back())) skipped.add(departingFront);
+        Optional<HunterFrontPath.Found> following = followKnown(here, terrain, cause, arrived);
+        if (following.isPresent()) {
+            if (arrived) route.runtime.log("ORDER_ARRIVAL used=known angle=" + branchAngle(following.get(), here));
+            return following.get();
+        }
+        if (arrived && known.stopped().equals("already-followed")) noteOrder(orderId, "done", "branch already followed this session");
+        if (arrived) {
+            boolean reaching = closed.outcome() == HunterFrontPath.Outcome.FRONT || closed.outcome() == HunterFrontPath.Outcome.REACH;
+            String angle = branchAngle(closed, here);
+            route.runtime.log("ORDER_ARRIVAL used=" + (reaching ? "front" : "fallback") + " angle=" + angle);
+            if (reaching && !closed.path().isEmpty()) route.runtime.log("ORDER_FRONTS view=" + closed.census().view() + " angles=" + frontAngles(closed, here));
+            if (reaching) return closed;
+        }
         List<HunterExit> ahead = continuation(closed, here);
-        Optional<HunterReturnPick.Pick> onward = ahead.isEmpty() ? Optional.empty() : picker.pick(ahead, returning, here, returnTerrain());
+        Optional<HunterReturnPick.Pick> onward = ahead.isEmpty() ? Optional.empty() : timedPick(ahead, here);
         return onward.isPresent() ? follow(onward.get(), closed, here, terrain) : pickReturn(closed, here, terrain);
+    }
+
+    private Optional<HunterReturnPick.Pick> timedPick(List<HunterExit> targets, long here) {
+        long started = System.nanoTime();
+        Optional<HunterReturnPick.Pick> pick = picker.pick(targets, returning, here, returnTerrain());
+        if (forcedActive()) route.noteTiming(HunterMeasurements::pick, System.nanoTime() - started);
+        return pick;
+    }
+
+    private String frontAngles(HunterFrontPath.Found result, long here) {
+        double tangent = grid.trailMap.tangent();
+        double base = Double.isFinite(tangent) ? tangent : route.acquisitionHeading();
+        int radius = HunterTrailFronts.radius(grid, route.player.viewDistance());
+        List<Long> fronts = new ArrayList<>(List.of(result.path().getLast()));
+        result.others().stream().map(HunterFrontPath.Other::cell).filter(cell -> HunterFrontPath.cellsApart(cell, here) <= radius).forEach(fronts::add);
+        return fronts.stream().map(cell -> Math.round(Math.toDegrees(Math.abs(Math.IEEEremainder(Math.atan2(HunterCell.z(cell) - HunterCell.z(here), HunterCell.x(cell) - HunterCell.x(here)) - base, 2 * Math.PI))))
+            + (orderLeftFront != null && exits.byId(orderLeftFront).filter(exit -> exit.overlaps(List.of(cell))).isPresent() ? "L" : "")).toList().toString();
+    }
+
+    private String branchAngle(HunterFrontPath.Found result, long here) {
+        double tangent = grid.trailMap.tangent();
+        if (result.path().isEmpty() || !Double.isFinite(tangent)) return "na";
+        long goal = result.path().getLast();
+        double heading = Math.atan2(HunterCell.z(goal) - HunterCell.z(here), HunterCell.x(goal) - HunterCell.x(here));
+        return String.valueOf(Math.round(Math.toDegrees(Math.abs(Math.IEEEremainder(heading - tangent, 2 * Math.PI)))));
+    }
+
+    private Optional<HunterFrontPath.Found> followKnown(long here, HunterFrontTerrain terrain, String cause, boolean arrived) {
+        if (returning != null || peek != null || forcedActive() || crossing != null || !arrived && !"closed".equals(cause) && !"dead-end".equals(cause)) {
+            known.clearStopped();
+            return Optional.empty();
+        }
+        return known.plan(grid.trailMap, terrain, here, HunterTrailFronts.radius(grid, route.player.viewDistance()), plan -> goals.reachable(plan, terrain, this::unavailable));
     }
 
     private List<HunterExit> continuation(HunterFrontPath.Found closed, long here) {
         if (returning != null || peek != null || forcedActive()) return List.of();
-        return beyond.narrow(forks.groups(closed), openExits(), here, carriedHeading(), grid.trailMap.followedHeading() == null ? "start" : "flown", midView(),
-            Math.toRadians(route.settings.decimal("crossing-angle")));
+        return beyond.narrow(forks.groups(closed), openExits().stream().filter(exit -> !exit.id().equals(orderLeftFront)).toList(), here, grid.trailMap.establishedTangent(), grid.trailMap.followedHeading(), route.acquisitionHeading(), midView());
     }
 
     private double carriedHeading() {
@@ -658,14 +731,14 @@ final class HunterPilot {
     }
 
     private HunterFrontPath.Found pickReturn(HunterFrontPath.Found closed, long here, HunterFrontTerrain terrain) {
-        Optional<HunterReturnPick.Pick> pick = picker.pick(openExits(), returning, here, returnTerrain());
+        Optional<HunterReturnPick.Pick> pick = timedPick(openExits(), here);
         if (pick.isPresent()) return follow(pick.get(), closed, here, terrain);
         if (peek != null) {
             abortPeek("no-path");
             return HunterFrontPath.NOWHERE;
         }
         if (returning == null) {
-            if (forcedActive()) finishOrder(forced, "refused", "no-path");
+            if (forcedActive()) finishOrder(forced, "refused", "no flown path to this point yet");
             return exhausted(closed);
         }
         skipped.add(returning);
@@ -805,6 +878,7 @@ final class HunterPilot {
         HunterExit exit = pick.exit();
         if (exit.id().equals(returning)) return;
         returning = exit.id();
+        if (exit.id().equals(orderLeftFront)) orderLeftFront = null;
         route.runtime.log("RETURN_BEGIN exit=" + exit.id() + " attach=" + HunterExitRegistry.text(exit.attach()) + " path=" + pick.path().size()
             + " reason=" + (exit.id().equals(forced) ? "order" : returnCause) + " heading=" + HunterContinueBeyond.degrees(cellOf(player), pick.path(), midView(), carriedHeading())
             + " near=" + returnCensus.view() + " far=" + returnCensus.far());
@@ -819,6 +893,8 @@ final class HunterPilot {
     }
 
     private String forced;
+    private String forcedBranch;
+    private String orderLeftFront;
     private String crossing;
     private String crossNode;
     private boolean crossActive;
@@ -860,7 +936,7 @@ final class HunterPilot {
     }
 
     private boolean retryable() {
-        return found.outcome() == HunterFrontPath.Outcome.DEAD_END || found.outcome() == HunterFrontPath.Outcome.RETURN;
+        return found.outcome() == HunterFrontPath.Outcome.DEAD_END || found.outcome() == HunterFrontPath.Outcome.RETURN || known.active();
     }
 
     private void refresh(HunterFrontTerrain terrain, long here) {
@@ -872,6 +948,7 @@ final class HunterPilot {
         long searching = System.nanoTime();
         searchedAt = route.clockTick;
         searchRuns++;
+        if (returning == null && peek == null && !endMode()) known.advance(grid.trailMap);
         HunterFrontPath.Found raw = HunterFrontPath.search(terrain, here, produced, route.acquisitionHeading());
         noteSearch(raw, System.nanoTime() - searching);
         searched = settle(raw, here, terrain);
