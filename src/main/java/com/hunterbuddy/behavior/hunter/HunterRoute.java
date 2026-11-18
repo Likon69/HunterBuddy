@@ -169,6 +169,7 @@ public final class HunterRoute {
         }
         while (start < lineCells.size() - 1 && Math.cos(Math.atan2(HunterCell.z(lineCells.get(start)) - z, HunterCell.x(lineCells.get(start)) - x) - lineHeading) < 0) start++;
         lineSnapshot = search.state();
+        pilot.beginLineTrails();
         search.begin(new HunterSearchRequest(dimension, clockTick, HunterSearchRequest.Reason.USER_LINE));
         lineIndex = start - 1;
         runtime.log("LINE_BEGIN vertices=" + lineCells.size() + " start=" + start);
@@ -205,6 +206,8 @@ public final class HunterRoute {
     }
 
     void dropLine(String why) {
+        pilot.observeLineTrails();
+        runtime.log("LINE_END trailsSeen=" + pilot.lineTrailsSeen() + " reason=" + why);
         HunterSearchState saved = lineSnapshot;
         lineSnapshot = null;
         search.end(why);
@@ -220,7 +223,6 @@ public final class HunterRoute {
         dropLine(text.startsWith("done") ? "LINE_FLOWN" : "LINE_CANCELLED");
         beginArrivalAcquisition(cap);
         HunterMapOrders.go(runtime.world().server(), "cross here: " + text, false);
-        runtime.log("LINE_END " + text);
     }
     HunterCheckContext skip;
     boolean crossingRefused;

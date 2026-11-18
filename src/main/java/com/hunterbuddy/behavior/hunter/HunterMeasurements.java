@@ -37,6 +37,7 @@ public final class HunterMeasurements {
     private final Stat refresh = new Stat();
     private final Stat refusals = new Stat();
     private final Stat pick = new Stat();
+    private final Stat lineTrails = new Stat();
     private final Stat searches = new Stat();
     private final Stat regions = new Stat();
     private long tickPilot;
@@ -97,6 +98,8 @@ public final class HunterMeasurements {
     }
 
     public void pick(long nanos) { pick.add(nanos); }
+
+    public void lineTrails(long nanos) { lineTrails.add(nanos); }
 
     public void searches(long count) {
         searches.add(count);
@@ -183,7 +186,8 @@ public final class HunterMeasurements {
             candidates.average() / 1e6, candidates.worst / 1e6, chosen.average() / 1e6, chosen.worst / 1e6,
             walks.average(), walks.worst, panel.average() / 1e6, panel.worst / 1e6, regions.average() / 1e6, regions.worst / 1e6,
             search.average() / 1e6, search.worst / 1e6, decide.average() / 1e6, decide.worst / 1e6, refresh.average() / 1e6, refresh.worst / 1e6,
-            refusals.average() / 1e6, refusals.worst / 1e6, searches.average(), searches.worst, pick.average() / 1e6, pick.worst / 1e6);
+            refusals.average() / 1e6, refusals.worst / 1e6, searches.average(), searches.worst, pick.average() / 1e6, pick.worst / 1e6)
+            + String.format(Locale.ROOT, " line_trails_avg=%.3fms line_trails_worst=%.3fms", lineTrails.average() / 1e6, lineTrails.worst / 1e6);
     }
 
     public String era(ChunkEra era) {

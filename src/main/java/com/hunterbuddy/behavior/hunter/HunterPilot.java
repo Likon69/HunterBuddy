@@ -62,6 +62,7 @@ final class HunterPilot {
     private boolean relocation;
     private final HunterExitRegistry exits;
     private final HunterForkExits forks;
+    private final HunterLineTrails lineTrails;
     private final HunterReturnPick picker;
     private final HunterContinueBeyond beyond;
     private final HunterKnownFollow known;
@@ -97,6 +98,8 @@ final class HunterPilot {
         diagnostics = new HunterPilotDiagnostics(route);
         exits = new HunterExitRegistry(message -> route.runtime.log(message), cell -> !touchesUnreceived(cell));
         forks = new HunterForkExits(exits, message -> route.runtime.log(message), line -> route.trailExclusions().towardHighway(line));
+        lineTrails = new HunterLineTrails(exits, forks, message -> route.runtime.log(message),
+            line -> route.trailExclusions().permitted(line).size() == line.size());
         picker = new HunterReturnPick(message -> route.runtime.log(message));
         beyond = new HunterContinueBeyond(message -> route.runtime.log(message));
         known = new HunterKnownFollow(message -> route.runtime.log(message));
@@ -541,6 +544,23 @@ final class HunterPilot {
     }
 
     List<HunterExit> exitState() { return exits.snapshot(); }
+
+    void beginLineTrails() { lineTrails.begin(HunterCell.key(route.x(), route.z())); }
+
+    int lineTrailsSeen() { return lineTrails.count(); }
+
+    void observeLineTrails() {
+        if (!route.lineActive() || route.runtime.world().dimension() != route.dimension()) return;
+        grid = route.runtime.regions().grid();
+        if (grid == null || route.lineCells.size() < 2) return;
+        long started = System.nanoTime();
+        try {
+            lineTrails.observe(grid, route.dimension(), route.lineCells, route.lineCells.get(Math.clamp(route.lineIndex, 0, route.lineCells.size() - 1)),
+                HunterCell.key(route.x(), route.z()), HunterTrailFronts.radius(grid, route.player.viewDistance()), route.settings.decimal("crossing-angle"));
+        } finally {
+            route.noteTiming(HunterMeasurements::lineTrails, System.nanoTime() - started);
+        }
+    }
 
     boolean noOpenExits(HunterDimension dimension) { return exits.open(dimension).isEmpty(); }
 
