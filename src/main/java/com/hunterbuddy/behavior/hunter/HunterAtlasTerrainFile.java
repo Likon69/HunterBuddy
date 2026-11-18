@@ -6,6 +6,7 @@ import java.io.EOFException;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.HashMap;
 import java.util.Map;
@@ -31,19 +32,45 @@ final class HunterAtlasTerrainFile {
         Map<Long, byte[]> tiles = new HashMap<>();
         agesWritable = !Files.exists(agesPath);
         if (agesWritable) return tiles;
+        boolean intact = false;
         try (DataInputStream input = new DataInputStream(Files.newInputStream(agesPath))) {
             if (input.readInt() != MAGIC_AGES || input.readInt() != VERSION) return tiles;
-            while (input.available() > 0) {
+            intact = true;
+            while (intact && input.available() > 0) {
                 long key = input.readLong();
                 byte[] ages = input.readNBytes(HunterRegion.CHUNKS * HunterRegion.CHUNKS);
                 CRC32 checksum = new CRC32();
                 checksum.update(ages);
-                if (ages.length != HunterRegion.CHUNKS * HunterRegion.CHUNKS || input.readInt() != (int) checksum.getValue() || !valid(ages)) return tiles;
-                tiles.put(key, ages);
+                intact = ages.length == HunterRegion.CHUNKS * HunterRegion.CHUNKS && input.readInt() == (int) checksum.getValue() && valid(ages);
+                if (intact) tiles.put(key, ages);
             }
-            agesWritable = true;
-        } catch (IOException | RuntimeException ex) { return tiles; }
+        } catch (IOException | RuntimeException ex) { intact = false; }
+        agesWritable = intact || rewriteAges(tiles);
         return tiles;
+    }
+
+    private boolean rewriteAges(Map<Long, byte[]> tiles) {
+        Path temporary = agesPath.resolveSibling(agesPath.getFileName() + ".tmp");
+        try {
+            try (DataOutputStream output = new DataOutputStream(Files.newOutputStream(temporary, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE))) {
+                output.writeInt(MAGIC_AGES);
+                output.writeInt(VERSION);
+                for (Map.Entry<Long, byte[]> tile : tiles.entrySet()) writeAges(output, tile.getKey(), tile.getValue());
+            }
+            Files.move(temporary, agesPath, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            return true;
+        } catch (IOException | RuntimeException ex) {
+            try { Files.deleteIfExists(temporary); } catch (IOException ignored) { }
+            return false;
+        }
+    }
+
+    private static void writeAges(DataOutputStream output, long key, byte[] ages) throws IOException {
+        output.writeLong(key);
+        output.write(ages);
+        CRC32 checksum = new CRC32();
+        checksum.update(ages);
+        output.writeInt((int) checksum.getValue());
     }
 
     private static boolean valid(byte[] ages) {
@@ -63,11 +90,7 @@ final class HunterAtlasTerrainFile {
             boolean header = !Files.exists(agesPath);
             try (DataOutputStream output = new DataOutputStream(Files.newOutputStream(agesPath, StandardOpenOption.CREATE, StandardOpenOption.APPEND))) {
                 if (header) { output.writeInt(MAGIC_AGES); output.writeInt(VERSION); }
-                output.writeLong(key);
-                output.write(ages);
-                CRC32 checksum = new CRC32();
-                checksum.update(ages);
-                output.writeInt((int) checksum.getValue());
+                writeAges(output, key, ages);
             }
         } catch (IOException ex) { agesWritable = false; }
     }
