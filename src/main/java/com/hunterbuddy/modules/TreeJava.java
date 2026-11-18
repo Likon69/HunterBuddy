@@ -129,13 +129,11 @@ public final class TreeJava extends Module {
             if (isActive() && selectedBot.get().equals("hunterbot")) switchBot("hunterbot");
         }));
         engine.botSession(jsonl::session);
-        List<SettingGroup> farmerStepGroups = new ArrayList<>();
-        for (int i = 1; i <= FarmerSettings.MAX_STEPS; i++) farmerStepGroups.add(settings.createGroup("FarmerBuddy: step " + i));
-        farmerSettings.register(farmerStepGroups, settings.createGroup("FarmerBuddy: base"));
         for (String bot : engine.bots().names()) {
             if (!bot.equals("farmerbuddy")) engine.bots().create(bot).onRegister(settings.createGroup("Bot: " + bot));
         }
         hunterSettings.registerRegear(settings.createGroup("Regear"));
+        MeteorClient.EVENT_BUS.subscribe(new com.hunterbuddy.behavior.hunter.HunterMapKey(hunterSettings));
         engine.outputs().connect(new MovementOutput(baritone), new LookOutput(mc), new SlotOutput(mc), serverFacts::tick);
         engine.outputs().connectBaritone(new BaritoneOutput(baritone, engine.leases(), consumables, serverFacts::tick));
         engine.outputs().connectMinecraft(mining, placement);
@@ -165,6 +163,9 @@ public final class TreeJava extends Module {
                 .description("Enable this behavior plugin.").defaultValue(true).onChanged(value -> applyPlugin(name, value)).build()));
         }
         alerts.enabledWhen(() -> engine.plugins().enabled("alerts"));
+        List<SettingGroup> farmerStepGroups = new ArrayList<>();
+        for (int i = 1; i <= FarmerSettings.MAX_STEPS; i++) farmerStepGroups.add(settings.createGroup("FarmerBuddy: step " + i, false));
+        farmerSettings.register(farmerStepGroups, settings.createGroup("FarmerBuddy: base", false));
         ServerSlot.get();
         MeteorClient.EVENT_BUS.subscribe(serverFacts);
         MeteorClient.EVENT_BUS.subscribe(mining);

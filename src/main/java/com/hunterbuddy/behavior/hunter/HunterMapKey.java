@@ -1,0 +1,28 @@
+package com.hunterbuddy.behavior.hunter;
+
+import meteordevelopment.meteorclient.events.meteor.KeyEvent;
+import meteordevelopment.meteorclient.events.meteor.MouseClickEvent;
+import meteordevelopment.meteorclient.utils.misc.input.KeyAction;
+import meteordevelopment.orbit.EventHandler;
+import meteordevelopment.orbit.EventPriority;
+import net.minecraft.client.MinecraftClient;
+
+public final class HunterMapKey {
+    private final HunterSettings settings;
+
+    public HunterMapKey(HunterSettings settings) { this.settings = settings; }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    private void onKey(KeyEvent event) {
+        if (event.action == KeyAction.Release && settings.mapKey().matches(event.input)) open();
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    private void onMouseClick(MouseClickEvent event) {
+        if (event.action == KeyAction.Release && settings.mapKey().matches(event.input)) open();
+    }
+
+    private void open() {
+        if (MinecraftClient.getInstance().currentScreen == null) HunterMapScreen.open();
+    }
+}

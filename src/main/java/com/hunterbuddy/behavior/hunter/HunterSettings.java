@@ -25,6 +25,7 @@ public final class HunterSettings {
     static final String BUDGET_HOURS = "budget-hours";
     private final Map<String, IntSupplier> integers = new HashMap<>();
     private final Map<String, DoubleSupplier> decimals = new HashMap<>();
+    private Setting<Keybind> mapKey;
     private Setting<Boolean> waypoints;
     private Setting<Integer> legacyMapRadius;
     private Setting<Integer> legacyMapSize;
@@ -46,6 +47,8 @@ public final class HunterSettings {
         return settings;
     }
 
+    public Keybind mapKey() { return mapKey == null ? Keybind.none() : mapKey.get(); }
+
     public void register(SettingGroup group) {
         if (waypoints != null) return;
         waypoints = group.add(new BoolSetting.Builder().name("hunter-waypoints").description("Publish only confirmed topology nodes to Xaero.").defaultValue(true).build());
@@ -62,7 +65,7 @@ public final class HunterSettings {
             .description("Disconnect or stay connected after an explained HunterBot end.").defaultValue(HunterEndAction.DISCONNECT).build());
         trailKind = group.add(new EnumSetting.Builder<HunterTrailKind>().name("hunter-trail-kind")
             .description("Which trails to follow: both, only 1.12 old trails, or only modern stored trails.").defaultValue(HunterTrailKind.BOTH).build());
-        group.add(new KeybindSetting.Builder().name("hunter-open-map").description("Open the global trail atlas. Drag to pan and scroll to zoom.").defaultValue(Keybind.none()).action(HunterMapScreen::open).build());
+        mapKey = group.add(new KeybindSetting.Builder().name("hunter-open-map").description("Open the global trail atlas, even while the module is off. Drag to pan and scroll to zoom.").defaultValue(Keybind.none()).build());
         group.add(new ButtonSetting("hunter-map-screen", "Open the global trail atlas.", "Open map", HunterMapScreen::open));
         group.add(new ButtonSetting("hunter-reset-map", "Clear only this server's global map atlas. Route reset keeps the atlas.", "Reset map", () -> actionRunner.accept(HunterAtlasMaps::resetCurrent)));
         legacyMapRadius = group.add(new IntSetting.Builder().name("hunter-map-zoom").description("Previous minimap radius, used when creating its HUD element.")
