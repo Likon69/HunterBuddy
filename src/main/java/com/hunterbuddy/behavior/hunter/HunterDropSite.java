@@ -11,6 +11,8 @@ interface HunterDropSite {
 
     boolean cutReady(Sensors sensors);
 
+    default boolean crossing() { return false; }
+
     boolean existingSupport();
 
     Node standOnExistingSupport();

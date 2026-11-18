@@ -100,6 +100,14 @@ public final class HunterRoute {
     String endCandidate = "";
     boolean arrival;
     String crossHeadingNode;
+    String crossingFailure;
+
+    private boolean startWindow = true;
+
+    boolean deferOrders() {
+        if (lastKnown != null || acquired || acquireFailure != null || nothingToAcquire || search.active() || frontierChosen() || anchorReturn != null || lineActive()) startWindow = false;
+        return startWindow;
+    }
     double crossHeading;
     List<Long> lineCells = List.of();
     int lineIndex;
@@ -1522,9 +1530,7 @@ public final class HunterRoute {
 
     String operationPosition() {
         HunterGrid grid = runtime.regions().grid();
-        HunterMovement.Observation observed = movement.observed();
-        return " branch=" + (grid == null ? "none" : grid.trailMap.engaged()) + " cursor=" + (grid == null ? 0 : grid.trailMap.cursor())
-            + " arrival=" + (observed == null ? "none" : observed.outcome());
+        return " branch=" + (grid == null ? "none" : grid.trailMap.engaged()) + " cursor=" + (grid == null ? 0 : grid.trailMap.cursor());
     }
 
     HunterTrailExclusions trailExclusions() {

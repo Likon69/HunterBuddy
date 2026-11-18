@@ -23,15 +23,25 @@ public final class HunterPassedWithoutCut extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             check.route.runtime.log(report(ctx));
-            return fail(FailureCode.UNREACHABLE, "air crossing passed its target or stopped before cutting");
+            String figures = cutFigures(ctx.sensors());
+            check.route.runtime.log("PASSED_WITHOUT_CUT_FIGURES check=" + check.id + " " + figures);
+            String reason = "air crossing passed its target or stopped before cutting";
+            check.diag = HunterCrossingDiag.cut(reason, leg.approach().point(), check.route.player.feet(), figures, HunterCrossingDiag.bot(ctx.sensors()));
+            return fail(FailureCode.UNREACHABLE, reason);
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
+    }
+
+    private String cutFigures(Sensors sensors) {
+        HunterGroundBelow.Floor under = HunterGroundBelow.scan(check.route.world, HunterDropPhysics.Motion.of(sensors).feet());
+        return "anchorY=" + HunterDropPhysics.predict(sensors).cell().getY() + " lavaY=" + (under != null && under.lava() ? String.valueOf(under.cell().getY()) : "none")
+            + " margin=" + check.route.settings.integer("lava-anchor-margin") + " flightY=" + check.aim.flightY();
     }
 
     private String report(TickContext ctx) {
         Sensors sensors = ctx.sensors();
         HunterAirApproach approach = leg.approach();
-        boolean safeToCut = HunterGroundBelow.safeToCut(check.route.world, sensors);
+        boolean safeToCut = HunterGroundBelow.cutForCrossing(check.route.world, sensors, check.route.settings.integer("lava-anchor-margin"));
         BlockPos predicted = HunterDropPhysics.predict(sensors).cell();
         HunterGroundBelow.Floor under = HunterGroundBelow.scan(check.route.world, HunterDropPhysics.Motion.of(sensors).feet());
         HunterGroundBelow.Floor ahead = HunterGroundBelow.scan(check.route.world, new BlockPos(predicted.getX(), sensors.feetY(), predicted.getZ()));

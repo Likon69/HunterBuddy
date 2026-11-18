@@ -38,6 +38,7 @@ public final class ReactiveSelector extends Composite {
     @Override
     protected NodeResult onTick(TickContext ctx) {
         successfulHook = null;
+        String lastFailure = null;
         int candidate = firstEligible(ctx, 0, selected < 0 ? children().size() : selected + 1);
         if (selected < 0) {
             for (int i = 0; i < children().size(); i++) {
@@ -62,6 +63,7 @@ public final class ReactiveSelector extends Composite {
                 successfulHook = guard.hook();
                 return result;
             }
+            lastFailure = ((Failure) result).reason();
             guard.failedAt(ctx.tick());
             if (hookRoot && guard.hook() == Hook.BOT && result instanceof Failure failure && failure.code() == FailureCode.UNREACHABLE) {
                 return failure;
@@ -71,7 +73,7 @@ public final class ReactiveSelector extends Composite {
             }
             candidate = firstEligible(ctx, candidate + 1, children().size());
         }
-        return fail(FailureCode.NO_OPTION, name());
+        return fail(FailureCode.NO_OPTION, lastFailure == null ? name() : name() + ": " + lastFailure);
     }
 
     private int firstEligible(TickContext ctx, int from, int to) {

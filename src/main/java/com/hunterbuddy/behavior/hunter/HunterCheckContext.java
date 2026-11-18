@@ -117,6 +117,14 @@ public final class HunterCheckContext {
         }
     }
 
+    String diag = "";
+
+    String takeDiag(String fallback) {
+        String line = diag.isEmpty() ? "reason=" + fallback + " target=unknown" : diag;
+        diag = "";
+        return line;
+    }
+
     void abort(String reason, HunterCheckRecord.Result failure) {
         if (reused.present() && aim.lastAttemptUsed()) route.failedPortals.add(HunterPortalGeometry.portalKey(originDimension, reused.portal()));
         failedStage = stages.current();
@@ -124,6 +132,8 @@ public final class HunterCheckContext {
         result = failure; detail = reason;
         fatal |= route.runtime.world().dimension() != originDimension || failure == HunterCheckRecord.Result.FAILED_RETURN;
         route.runtime.log("PORTAL_ABORT check=" + id + " result=" + result + " reason=" + reason);
+        route.runtime.log("CROSSING_DIAG phase=abort check=" + id + " " + takeDiag(reason));
+        route.crossingFailure = reason;
     }
 
     public boolean started() { return stages.started(); }

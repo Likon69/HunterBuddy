@@ -19,6 +19,7 @@ public final class HunterNoteCrossingShift extends Action {
             check.reused.carryToNextAttempt();
             check.aim.shift();
             check.route.runtime.log("PORTAL_SHIFT check=" + check.id + " attempt=" + check.aim.attemptNumber() + " reason=" + reason);
+            check.route.runtime.log("CROSSING_DIAG phase=shift attempt=" + check.aim.attemptNumber() + " " + check.takeDiag(reason));
             check.drop.clear();
             check.platform.leave();
             check.site = null;

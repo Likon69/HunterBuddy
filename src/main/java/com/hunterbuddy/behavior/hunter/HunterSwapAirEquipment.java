@@ -23,12 +23,18 @@ public final class HunterSwapAirEquipment extends Action {
     private final HunterDropFlight drop;
     private final HunterAirEquipment equipment;
     private final Predicate<Sensors> ready;
+    private final boolean crossing;
     private ItemStack expected;
     private long version;
 
-    HunterSwapAirEquipment(HunterRoute route, HunterDropFlight drop, HunterAirEquipment equipment, Predicate<Sensors> ready) {
+    HunterSwapAirEquipment(HunterRoute route, HunterDropFlight drop, HunterAirEquipment equipment, Predicate<Sensors> ready, boolean crossing) {
         super(equipment.leafName);
-        this.route = route; this.drop = drop; this.equipment = equipment; this.ready = ready;
+        this.route = route; this.drop = drop; this.equipment = equipment; this.ready = ready; this.crossing = crossing;
+    }
+
+    private boolean cutAllowed(Sensors sensors) {
+        int margin = route.settings.integer("lava-anchor-margin");
+        return crossing ? HunterGroundBelow.cutForCrossing(route.world, sensors, margin) : HunterGroundBelow.cutForRegear(route.world, sensors, margin);
     }
 
     @Override
@@ -50,7 +56,7 @@ public final class HunterSwapAirEquipment extends Action {
                 return new Running("waiting for confirmed air equipment exchange");
             }
             if (equipment.wearable(worn) && route.outputs.inventory().confirmedChest(worn)) return Success.INSTANCE;
-            if (!glider && (!HunterGroundBelow.safeToCut(route.world, ctx.sensors()) || !ready.test(ctx.sensors()))) {
+            if (!glider && (!cutAllowed(ctx.sensors()) || !ready.test(ctx.sensors()))) {
                 return fail(FailureCode.REFUSED, "drop cutoff is no longer safe or aligned");
             }
             if (!player.isCreative() && EnchantmentHelper.hasAnyEnchantmentsWith(worn, EnchantmentEffectComponentTypes.PREVENT_ARMOR_CHANGE)) {

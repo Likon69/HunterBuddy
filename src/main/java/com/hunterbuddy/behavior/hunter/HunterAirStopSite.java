@@ -23,7 +23,7 @@ final class HunterAirStopSite implements HunterDropSite {
     @Override
     public boolean cutReady(Sensors sensors) {
         BlockPos target = point.get();
-        return sensors.gliding() && HunterGroundBelow.safeToCut(route.world, sensors)
+        return sensors.gliding() && HunterGroundBelow.cutForRegear(route.world, sensors, route.settings.integer("lava-anchor-margin"))
             && Math.hypot(target.getX() + 0.5 - sensors.x(), target.getZ() + 0.5 - sensors.z()) <= HunterAirApproach.AIR_DISTANCE;
     }
 

@@ -14,6 +14,9 @@ public final class HunterChooseCrossingTarget extends Action {
     private static final int NETHER_MAX_Y = 116;
     private static final double MIN_ARRIVAL_SPEED = 0.05;
     private final HunterCheckContext check;
+    private BlockPos lastCandidate;
+    private int examined;
+    private int dry;
 
     public HunterChooseCrossingTarget(HunterCheckContext check) { super("choose-crossing-target"); this.check = check; }
 
@@ -25,12 +28,23 @@ public final class HunterChooseCrossingTarget extends Action {
             HunterTrailChunks trail = check.route.navigation.trailChunks();
             if (check.aim.untried()) beginFlight(ctx.sensors());
             chooseReusedPortal(grid, trail);
-            BlockPos target = check.reused.present() ? aboveReusedPortal(grid, trail) : shiftedTarget(grid, trail);
-            if (target == null) return fail(FailureCode.UNREACHABLE, "no untried loaded trail cell with dry solid ground");
+            BlockPos target = check.reused.present() ? aboveReusedPortal(grid, trail) : shiftedTarget(grid, trail, ctx.sensors());
+            if (target == null) {
+                String refusal = HunterCrossingDiag.refusal(check.route.world, lastCandidate);
+                check.diag = HunterCrossingDiag.line(refusal, lastCandidate, check.route.player.feet(), examined, dry,
+                    lastCandidate == null ? "none" : HunterCrossingDiag.under(check.route.world, lastCandidate), HunterCrossingDiag.bot(ctx.sensors()));
+                return fail(FailureCode.UNREACHABLE, refusal);
+            }
             check.aim.aimAt(target);
             return Success.INSTANCE;
-        } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
-        catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
+        } catch (OperationFailure ex) {
+            check.diag = HunterCrossingDiag.line(ex.getMessage(), lastCandidate, check.route.player.feet(), examined, dry, "unknown", HunterCrossingDiag.bot(ctx.sensors()));
+            return fail(ex.code(), ex.getMessage());
+        } catch (RuntimeException ex) {
+            String reason = java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName());
+            check.diag = HunterCrossingDiag.line(reason, lastCandidate, check.route.player.feet(), examined, dry, "unknown", HunterCrossingDiag.bot(ctx.sensors()));
+            return fail(FailureCode.REFUSED, reason);
+        }
     }
 
     private void beginFlight(Sensors sensors) {
@@ -76,14 +90,22 @@ public final class HunterChooseCrossingTarget extends Action {
         return new BlockPos(point.getX(), check.aim.flightY(), point.getZ());
     }
 
-    private BlockPos shiftedTarget(HunterGrid grid, HunterTrailChunks trail) {
+    private BlockPos shiftedTarget(HunterGrid grid, HunterTrailChunks trail, Sensors sensors) {
         int y = check.originDimension == HunterDimension.NETHER ? Math.max(NETHER_MIN_Y, check.aim.flightY()) : check.aim.flightY();
         BlockPos source = check.source.block();
         boolean sourceOnTrail = check.aim.first() && trail.era(grid, check.originDimension, source.getX() >> 4, source.getZ() >> 4).trail();
         BlockPos candidate = new BlockPos(source.getX(), y, source.getZ());
-        if (sourceOnTrail && HunterGroundBelow.drySolid(HunterGroundBelow.scan(check.route.world, candidate))) return candidate;
-        return new HunterCrossingTargets(grid, check.originDimension, trail, check.route.world)
-            .shiftTarget(source, check.aim.tried(), check.aim.arrivalHeading(), y,
-                point -> HunterGroundBelow.drySolid(HunterGroundBelow.scan(check.route.world, point)));
+        lastCandidate = candidate;
+        examined = 0;
+        dry = 0;
+        int margin = check.route.settings.integer("lava-anchor-margin");
+        double fall = HunterDropPhysics.predict(sensors).fall();
+        if (sourceOnTrail && HunterGroundBelow.targetCuttable(check.route.world, candidate, fall, margin)) return candidate;
+        HunterCrossingTargets targets = new HunterCrossingTargets(grid, check.originDimension, trail, check.route.world);
+        BlockPos shifted = targets.shiftTarget(source, check.aim.tried(), check.aim.arrivalHeading(), y,
+            point -> HunterGroundBelow.targetCuttable(check.route.world, point, fall, margin));
+        examined = targets.examined();
+        dry = targets.dry();
+        return shifted;
     }
 }

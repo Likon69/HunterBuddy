@@ -40,14 +40,29 @@ final class HunterGroundBelow {
             && !hasLavaNearPlatform(world, floor);
     }
 
-    static boolean safeToCut(WorldReader world, Sensors sensors) {
+    static boolean cutForRegear(WorldReader world, Sensors sensors, int lavaMargin) {
         Floor floor = scan(world, HunterDropPhysics.Motion.of(sensors).feet());
         BlockPos cell = HunterDropPhysics.predict(sensors).cell();
         Floor predicted = scan(world, new BlockPos(cell.getX(), sensors.feetY(), cell.getZ()));
-        return !sensors.inLava() && drySolid(floor) && drySolid(predicted);
+        return !sensors.inLava() && regearCuttable(floor, predicted);
     }
 
-    static boolean drySolid(Floor floor) { return floor != null && floor.solid() && !floor.lava(); }
+    static boolean regearCuttable(Floor floor, Floor predicted) { return drySolid(floor) && drySolid(predicted); }
+
+    private static boolean drySolid(Floor floor) { return floor != null && floor.solid() && !floor.lava(); }
+
+    static boolean cutForCrossing(WorldReader world, Sensors sensors, int lavaMargin) {
+        Floor floor = scan(world, HunterDropPhysics.Motion.of(sensors).feet());
+        return !sensors.inLava() && cuttable(floor, HunterDropPhysics.predict(sensors).cell().getY(), lavaMargin);
+    }
+
+    static boolean targetCuttable(WorldReader world, BlockPos point, double fallToAnchor, int lavaMargin) {
+        return cuttable(scan(world, point), (int) Math.floor(point.getY() - fallToAnchor), lavaMargin);
+    }
+
+    static boolean cuttable(Floor floor, int fallY, int lavaMargin) {
+        return floor != null && (floor.solid() || floor.lava() && fallY >= floor.cell().getY() + 1 + lavaMargin);
+    }
 
     static boolean hasLavaNearPlatform(WorldReader world, BlockPos platform) {
         for (int dx = PLATFORM_SCAN_MIN; dx <= PLATFORM_SCAN_MAX; dx++) {

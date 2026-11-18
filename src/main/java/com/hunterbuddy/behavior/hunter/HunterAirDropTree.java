@@ -33,18 +33,18 @@ final class HunterAirDropTree {
     private HunterAirDropTree() {}
 
     static Node equipElytra(HunterRoute route, HunterDropFlight drop) {
-        return exchange(route, drop, HunterAirEquipment.ELYTRA, sensors -> true);
+        return exchange(route, drop, HunterAirEquipment.ELYTRA, sensors -> true, false);
     }
 
-    static Node equipChestplate(HunterRoute route, HunterDropFlight drop, Predicate<Sensors> ready) {
-        return exchange(route, drop, HunterAirEquipment.CHESTPLATE, ready);
+    static Node equipChestplate(HunterRoute route, HunterDropFlight drop, Predicate<Sensors> ready, boolean crossing) {
+        return exchange(route, drop, HunterAirEquipment.CHESTPLATE, ready, crossing);
     }
 
-    private static Node exchange(HunterRoute route, HunterDropFlight drop, HunterAirEquipment equipment, Predicate<Sensors> ready) {
+    private static Node exchange(HunterRoute route, HunterDropFlight drop, HunterAirEquipment equipment, Predicate<Sensors> ready, boolean crossing) {
         return new Timeout(EXCHANGE_TICKS, new Sequence(equipment.treeName,
             HunterTreeKit.heldGlide(route, EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(route.world), equipment::wearable, equipment.slot, route.outputs, route.journal)),
             new Timeout(SWAP_TICKS, new WithLease(Set.of(Resource.MOVEMENT, Resource.SLOT, Resource.INTERACT), LeasePolicy.WAIT,
-                new HunterSwapAirEquipment(route, drop, equipment, ready)))));
+                new HunterSwapAirEquipment(route, drop, equipment, ready, crossing)))));
     }
 
     static boolean needsRecovery(HunterDropFlight drop, Sensors sensors, BlockPos anchor, BlockPos stand) {

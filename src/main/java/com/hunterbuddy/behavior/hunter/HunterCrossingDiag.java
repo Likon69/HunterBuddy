@@ -1,0 +1,52 @@
+package com.hunterbuddy.behavior.hunter;
+
+import com.hunterbuddy.behavior.core.Sensors;
+import com.hunterbuddy.behavior.mc.WorldReader;
+import java.util.Locale;
+import net.minecraft.block.Blocks;
+import net.minecraft.registry.Registries;
+import net.minecraft.registry.tag.FluidTags;
+import net.minecraft.util.math.BlockPos;
+
+final class HunterCrossingDiag {
+    private HunterCrossingDiag() {}
+
+    static String line(String reason, BlockPos target, BlockPos player, int examined, int dry, String under, String bot) {
+        String where = target == null ? "none" : (target.getX() - player.getX()) + "," + (target.getY() - player.getY()) + "," + (target.getZ() - player.getZ());
+        return "reason=" + reason + " target=" + where + " trailCells=" + examined + " cuttable=" + dry + " under=" + under + " bot=" + bot;
+    }
+
+    static String cut(String reason, BlockPos target, BlockPos player, String figures, String bot) {
+        return "reason=" + reason + " target=" + (target.getX() - player.getX()) + "," + (target.getY() - player.getY()) + "," + (target.getZ() - player.getZ()) + " " + figures + " bot=" + bot;
+    }
+
+    static String bot(Sensors sensors) {
+        return String.format(Locale.ROOT, "gliding=%s y=%d speed=%.2f vy=%.2f", sensors.gliding(), sensors.feetY(),
+            Math.hypot(sensors.velocityX(), sensors.velocityZ()), sensors.velocityY());
+    }
+
+    static String refusal(WorldReader world, BlockPos point) {
+        if (point == null) return "no untried trail cell for the crossing target";
+        return refusalOf(HunterGroundBelow.scan(world, point));
+    }
+
+    static String refusalOf(HunterGroundBelow.Floor floor) {
+        if (floor == null) return "crossing target over void or unloaded ground";
+        if (floor.lava()) return "crossing target above lava";
+        if (!floor.solid()) return "crossing target above water";
+        return "no untried trail cell where the cut is allowed";
+    }
+
+    static String under(WorldReader world, BlockPos point) {
+        for (int y = point.getY() - 1; y >= world.bottomY(); y--) {
+            BlockPos probe = new BlockPos(point.getX(), y, point.getZ());
+            int drop = point.getY() - y;
+            if (!world.inBounds(probe) || !world.loaded(probe)) return "nothing found unloaded depth=" + drop;
+            var state = world.state(probe);
+            String block = Registries.BLOCK.getId(state.getBlock()).getPath();
+            if (!state.getFluidState().isEmpty()) return (state.isOf(Blocks.LAVA) || state.getFluidState().isIn(FluidTags.LAVA) ? "lava " : "fluid ") + block + " first=" + drop;
+            if (!state.isReplaceable()) return "solid " + block + " first=" + drop;
+        }
+        return "nothing found depth=" + (point.getY() - world.bottomY());
+    }
+}

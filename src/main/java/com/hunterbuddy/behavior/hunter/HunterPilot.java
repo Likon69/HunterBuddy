@@ -150,7 +150,15 @@ final class HunterPilot {
 
     private void applyMapOrders() {
         String server = route.runtime.world().server();
+        boolean waiting = route.deferOrders();
+        if (!waiting) waitingNoted.clear();
+        List<HunterMapOrders.Order> held = new ArrayList<>();
         for (HunterMapOrders.Order order : HunterMapOrders.drain(server)) {
+            if (waiting && order.kind() != HunterMapOrders.Kind.CANCEL) {
+                held.add(order);
+                noteWaiting(server, order);
+                continue;
+            }
             switch (order.kind()) {
                 case GO_POINT -> {
                     if (resumedForOrder(order.exits().getFirst())) goOrder(order.exits().getFirst());
@@ -171,7 +179,17 @@ final class HunterPilot {
                 default -> forget(server, order);
             }
         }
+        HunterMapOrders.requeue(server, held);
+        orderHeld = !held.isEmpty();
         driveOrder();
+    }
+
+    private void noteWaiting(String server, HunterMapOrders.Order order) {
+        if (!waitingNoted.add(order)) return;
+        String label = order.kind() == HunterMapOrders.Kind.CROSS_PORTAL ? "cross portal" : order.kind() == HunterMapOrders.Kind.CROSS_CELL ? "cross here" : order.kind() == HunterMapOrders.Kind.GO_POINT || order.kind() == HunterMapOrders.Kind.GO_CELL ? "go to point" : null;
+        if (label == null) return;
+        route.runtime.log("MAP_ORDER kind=" + order.kind().label + " state=waiting reason=not following a trail yet");
+        HunterMapOrders.go(server, label + ": waiting: not following a trail yet", true);
     }
 
     private void forget(String server, HunterMapOrders.Order order) {
@@ -195,7 +213,7 @@ final class HunterPilot {
         if (route.following()) return true;
         boolean parked = route.requestParked();
         if (parked && route.resumeFollowing()) return true;
-        refuseOrder(id, parked ? "no trail to resume from" : route.frontierChosen() ? "busy: transit to a frontier" : route.returningToAnchor() ? "busy: anchor return" : "busy: not following a trail", cross);
+        refuseOrder(id, !route.acquired ? "not following a trail yet" : parked ? "no trail to resume from" : route.frontierChosen() ? "busy: transit to a frontier" : route.returningToAnchor() ? "busy: anchor return" : "busy: not following a trail", cross);
         return false;
     }
 
@@ -346,12 +364,13 @@ final class HunterPilot {
         if (crossing == null) return;
         boolean selected = route.skip != null && route.skip.skipNode.id.equals(crossNode);
         if (selected) {
+            if (!crossSelected) route.crossingFailure = null;
             crossSelected = true;
             crossFrom = route.dimension();
             noteCrossing(crossing, "accepted", route.lineText.isEmpty() ? "crossing in progress" : "crossing in progress (" + route.lineText + ")");
-        } else if (crossSelected) finishCrossing(route.dimension() != crossFrom ? "done" : "refused", route.dimension() != crossFrom ? "crossed" : "crossing failed");
+        } else if (crossSelected) finishCrossing(route.dimension() != crossFrom ? "done" : "refused", route.dimension() != crossFrom ? "crossed" : crossFailureText("crossing failed"));
         else if (crossActive && route.crossingRefused) finishCrossing("refused", String.valueOf(route.crossingRefusal));
-        else if (crossCurrent() == null || crossCurrent().skip != null) finishCrossing("refused", "node-gone");
+        else if (crossCurrent() == null || crossCurrent().skip != null) finishCrossing("refused", crossFailureText("node-gone"));
         else if (!crossActive) {
             String busy = route.orderBusy();
             if (busy != null) {
@@ -367,6 +386,10 @@ final class HunterPilot {
             crossActive = true;
             noteCrossing(crossing, "accepted", route.lineText);
         }
+    }
+
+    private String crossFailureText(String fallback) {
+        return route.crossingFailure != null ? "crossing failed: " + route.crossingFailure : fallback;
     }
 
     private HunterNode crossCurrent() {
@@ -432,7 +455,7 @@ final class HunterPilot {
     private void driveOrder() {
         driveCrossing();
         if (forced == null) {
-            if (crossing == null) HunterMapOrders.release(route.runtime.world().server());
+            if (crossing == null && !orderHeld) HunterMapOrders.release(route.runtime.world().server());
             return;
         }
         if (exits.byId(forced).filter(HunterExit::open).isEmpty()) {
@@ -1075,6 +1098,8 @@ final class HunterPilot {
     private String crossText = "cross portal";
     private String crossNote = "";
     private String orderNote = "";
+    private boolean orderHeld;
+    private final java.util.Set<HunterMapOrders.Order> waitingNoted = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
     private String returnCause = "closed";
     private HunterFrontPath.Census returnCensus = HunterFrontPath.NONE;
     private String searchKey = "";

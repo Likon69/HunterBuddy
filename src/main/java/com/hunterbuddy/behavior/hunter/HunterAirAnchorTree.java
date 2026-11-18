@@ -31,7 +31,7 @@ final class HunterAirAnchorTree {
         return new Timeout(PLATFORM_TICKS, new Sequence("platform-in-air",
             new Condition("drop-column-allowed", site::dropColumnAllowed),
             new Condition("no-lava-near-drop", sensors -> noLavaBelow(route)),
-            HunterAirDropTree.equipChestplate(route, drop, site::cutReady),
+            HunterAirDropTree.equipChestplate(route, drop, site::cutReady, site.crossing()),
             dropOntoSupport(route, site)));
     }
 

@@ -49,7 +49,16 @@ final class HunterCrossingTargets {
         return shiftTarget(source, tried, heading, y, point -> HunterGroundBelow.targetAllowed(world, point));
     }
 
+    private int examined;
+    private int dry;
+
+    int examined() { return examined; }
+
+    int dry() { return dry; }
+
     BlockPos shiftTarget(BlockPos source, List<BlockPos> tried, double heading, int y, Predicate<BlockPos> allowed) {
+        examined = 0;
+        dry = 0;
         BlockPos best = null;
         boolean bestForward = false;
         int bestDistance = Integer.MAX_VALUE;
@@ -61,7 +70,9 @@ final class HunterCrossingTargets {
             if (!trail.era(grid, dimension, x, z).trail()
                 || tried.stream().anyMatch(pos -> Math.hypot(x - (pos.getX() >> 4), z - (pos.getZ() >> 4)) < SHIFT_SEPARATION)) continue;
             BlockPos candidate = new BlockPos(x * 16 + 8, y, z * 16 + 8);
+            examined++;
             if (!allowed.test(candidate)) continue;
+            dry++;
             boolean forward = dx * Math.cos(heading) + dz * Math.sin(heading) > 0;
             if (distance < bestDistance || distance == bestDistance && forward && !bestForward) {
                 best = candidate;

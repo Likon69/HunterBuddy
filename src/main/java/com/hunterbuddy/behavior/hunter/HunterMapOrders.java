@@ -30,6 +30,11 @@ final class HunterMapOrders {
 
     private HunterMapOrders() {}
 
+    static void requeue(String server, List<Order> orders) {
+        if (orders.isEmpty()) return;
+        PENDING.computeIfAbsent(String.valueOf(server), key -> new ConcurrentLinkedQueue<>()).addAll(orders);
+    }
+
     static void place(String server, Order order) {
         Queue<Order> queue = PENDING.computeIfAbsent(String.valueOf(server), key -> new ConcurrentLinkedQueue<>());
         if (order.kind() == Kind.CANCEL && queue.removeIf(HunterMapOrders::goes)) GO.remove(String.valueOf(server));
