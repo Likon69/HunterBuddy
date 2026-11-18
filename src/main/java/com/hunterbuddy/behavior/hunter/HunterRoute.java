@@ -114,6 +114,7 @@ public final class HunterRoute {
     double lineHeading;
     String lineText = "";
     HunterSearchState lineSnapshot;
+    boolean surfaceExitPending;
 
     boolean lineActive() { return lineSnapshot != null; }
 
@@ -644,6 +645,7 @@ public final class HunterRoute {
 
     void switchDimension(HunterDimension nextDimension) {
         HunterDimension previous = dimension;
+        surfaceExitPending = false;
         if (previous != null) branches.put(previous, branchState());
         clearBranch();
         resetFlightAnchor();

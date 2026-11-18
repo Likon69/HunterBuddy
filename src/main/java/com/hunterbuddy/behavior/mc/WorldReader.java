@@ -177,9 +177,13 @@ public final class WorldReader {
     public BlockPos surface(int x, int z) {
         BlockPos column = new BlockPos(x, feet().getY(), z);
         if (!loaded(column)) return null;
-        BlockPos point = new BlockPos(x, client.world.getTopY(Heightmap.Type.MOTION_BLOCKING, x, z), z);
+        BlockPos point = new BlockPos(x, terrainTopY(column), z);
         if (!inBounds(point.up(2)) || !state(point).isAir() || !state(point.up()).isAir() || !state(point.up(2)).isAir()) return null;
         return state(point.down()).getFluidState().isEmpty() && !cleared(point.down()) ? point : null;
+    }
+
+    public int terrainTopY(BlockPos column) {
+        return loaded(column) ? client.world.getTopY(Heightmap.Type.MOTION_BLOCKING, column.getX(), column.getZ()) : bottomY();
     }
 
     public boolean matchesSlot(int slot, Predicate<ItemStack> filter) {

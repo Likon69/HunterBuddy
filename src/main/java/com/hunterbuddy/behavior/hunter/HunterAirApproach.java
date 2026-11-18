@@ -31,6 +31,7 @@ final class HunterAirApproach {
 
     boolean followLine(Sensors sensors) {
         if (!searchTarget || !route.lineActive() || distance(sensors) > route.settings.decimal("air-arrival-blocks") && !passed(sensors)) return true;
+        if (HunterSearchTree.overworldLine(route) && !sensors.gliding()) return true;
         route.advanceLine();
         if (!route.search.targetPresent()) return false;
         aimed = false;
@@ -89,6 +90,10 @@ final class HunterAirApproach {
         double lead = Math.max(route.settings.decimal("native-path-distance"), route.settings.decimal("native-min-carrot"));
         double x = point.getX() + 0.5 + directionX * lead;
         double z = point.getZ() + 0.5 + directionZ * lead;
+        if (searchTarget && HunterSearchTree.overworldLine(route)) {
+            BlockPos goal = BlockPos.ofFloored(x, point.getY(), z);
+            return goal.withY(Math.max(point.getY(), HunterSearchTree.overworldLineHeight(route, goal)));
+        }
         List<HunterGroundPoint> path = List.of(new HunterGroundPoint(sensors.x(), sensors.z()), new HunterGroundPoint(x, z));
         return BlockPos.ofFloored(x, route.lavaClearance.raise(point.getY(), sensors.feetY(), path), z);
     }

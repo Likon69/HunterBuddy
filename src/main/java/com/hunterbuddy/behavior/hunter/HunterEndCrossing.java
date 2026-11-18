@@ -85,6 +85,7 @@ public final class HunterEndCrossing extends Action {
             route.switchDimension(current);
             if (check.returning()) route.markAcquired();
         }
+        if (current == HunterDimension.OVERWORLD && current != check.originDimension) route.surfaceExitPending = true;
         if (!check.returning() && current != check.originDimension) {
             route.clearBranch();
             route.acquired = false;

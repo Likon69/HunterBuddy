@@ -54,6 +54,7 @@ public final class HunterPilotTree {
             restoreState(route),
             endRun(route),
             crossAndEnd(route),
+            HunterSurfaceExit.build(route),
             regear(route),
             resumeSuspended(route),
             searchForGroups(route),

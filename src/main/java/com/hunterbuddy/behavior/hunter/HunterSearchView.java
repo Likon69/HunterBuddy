@@ -22,7 +22,7 @@ final class HunterSearchView {
     boolean targetPassed(Sensors sensors) { return route.search.targetPresent() && !route.lineActive() && targetApproach.passed(sensors); }
 
     boolean lineVertexReached(Sensors sensors) {
-        return route.lineActive() && route.search.targetPresent() && !sensors.gliding()
+        return route.lineActive() && route.search.targetPresent() && !sensors.gliding() && !HunterSearchTree.overworldLine(route)
             && (targetApproach.distance(sensors) <= route.settings.decimal("air-arrival-blocks") || targetApproach.passed(sensors));
     }
 

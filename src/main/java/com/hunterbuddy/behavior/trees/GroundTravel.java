@@ -2,6 +2,7 @@ package com.hunterbuddy.behavior.trees;
 
 import baritone.api.pathing.goals.Goal;
 import baritone.api.pathing.goals.GoalBlock;
+import baritone.api.pathing.goals.GoalComposite;
 import baritone.api.pathing.goals.GoalNear;
 import baritone.api.pathing.goals.GoalXZ;
 import com.hunterbuddy.behavior.core.FailureCode;
@@ -38,6 +39,12 @@ public final class GroundTravel {
 
     public static Node withoutBreaking(BlockPos pos, BaritoneBridge bridge, Outputs outputs) {
         return goal(new Target(new GoalBlock(pos), pos, null), Edit.NONE, bridge, outputs);
+    }
+
+    public static Node withoutBreaking(List<BlockPos> positions, BaritoneBridge bridge, Outputs outputs) {
+        if (positions.isEmpty()) return new Fail(FailureCode.UNREACHABLE, "no loaded dry surface exit");
+        Goal[] goals = positions.stream().map(GoalBlock::new).toArray(Goal[]::new);
+        return goal(new Target(new GoalComposite(goals), positions.getFirst(), null), Edit.NONE, bridge, outputs);
     }
 
     public static Node placingWithoutBreaking(BlockPos pos, List<Item> items, BaritoneBridge bridge, Outputs outputs) {

@@ -11,6 +11,7 @@ import net.minecraft.util.math.BlockPos;
 
 public final class HunterChooseCrossingTarget extends Action {
     private static final int NETHER_MIN_Y = 40;
+    private static final int NETHER_MIN_BUILD_Y = 80;
     private static final int NETHER_MAX_Y = 116;
     private static final double MIN_ARRIVAL_SPEED = 0.05;
     private final HunterCheckContext check;
@@ -91,7 +92,7 @@ public final class HunterChooseCrossingTarget extends Action {
     }
 
     private BlockPos shiftedTarget(HunterGrid grid, HunterTrailChunks trail, Sensors sensors) {
-        int y = check.originDimension == HunterDimension.NETHER ? Math.max(NETHER_MIN_Y, check.aim.flightY()) : check.aim.flightY();
+        int y = check.originDimension == HunterDimension.NETHER ? Math.max(NETHER_MIN_BUILD_Y, check.aim.flightY()) : check.aim.flightY();
         BlockPos source = check.source.block();
         boolean sourceOnTrail = check.aim.first() && trail.era(grid, check.originDimension, source.getX() >> 4, source.getZ() >> 4).trail();
         BlockPos candidate = new BlockPos(source.getX(), y, source.getZ());

@@ -13,16 +13,18 @@ import com.hunterbuddy.behavior.nodes.RestartPolicy;
 import com.hunterbuddy.behavior.nodes.Selector;
 import com.hunterbuddy.behavior.nodes.Sequence;
 import com.hunterbuddy.behavior.nodes.Timeout;
+import net.minecraft.util.math.BlockPos;
 
 public final class HunterSearchTree {
     private static final int UNBOUNDED = Integer.MAX_VALUE;
     private static final int LOWEST_TARGET_Y = 16;
     private static final int HIGHEST_TARGET_Y = 120;
+    private static final int LINE_TERRAIN_CLEARANCE = 16;
 
     private HunterSearchTree() {}
 
     public static Node build(HunterRoute route) {
-        HunterAirApproach toTarget = new HunterAirApproach(route, () -> route.search.target.get().point(flightHeight(route)), true);
+        HunterAirApproach toTarget = new HunterAirApproach(route, () -> targetPoint(route), true);
         HunterAirApproach alongSurvey = new HunterAirApproach(route, () -> route.search.survey.get().end(flightHeight(route)));
         HunterSearchView view = new HunterSearchView(route, toTarget);
         return new Timeout(UNBOUNDED, new ReactiveSelector("group-search",
@@ -104,6 +106,20 @@ public final class HunterSearchTree {
     }
 
     private static int flightHeight(HunterRoute route) { return Math.clamp(route.player.feet().getY(), LOWEST_TARGET_Y, HIGHEST_TARGET_Y); }
+
+    private static BlockPos targetPoint(HunterRoute route) {
+        BlockPos point = route.search.target.get().point(flightHeight(route));
+        return overworldLine(route) ? point.withY(overworldLineHeight(route, point)) : point;
+    }
+
+    static boolean overworldLine(HunterRoute route) {
+        return route.dimension() == HunterDimension.OVERWORLD && route.lineActive();
+    }
+
+    static int overworldLineHeight(HunterRoute route, BlockPos point) {
+        int terrain = Math.max(route.world.terrainTopY(route.player.feet()), route.world.terrainTopY(point));
+        return Math.min(route.world.topY() - 2, Math.max(route.settings.integer("overworld-cruise-y"), terrain + LINE_TERRAIN_CLEARANCE));
+    }
 
     private static Node noteFailure(HunterRoute route, String stage) { return new HunterNoteRouteFailure(route, stage); }
 }
