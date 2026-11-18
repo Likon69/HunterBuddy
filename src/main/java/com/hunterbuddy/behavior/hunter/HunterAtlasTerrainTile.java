@@ -11,20 +11,31 @@ final class HunterAtlasTerrainTile {
     static final byte TRAIL = 2;
     static final byte COVERED = 3;
     static final byte FLOWN = 4;
-    private static final int[] COLORS = {0, 0xff172333, 0xff60c5ee, 0xff5266b8, 0xff32bc99};
+    static final byte AGE_NONE = 0;
+    static final byte AGE_OLD = 1;
+    static final byte AGE_MODERN = 2;
+    static final byte AGE_FRESH = 3;
+    private static final int[] COLORS = {0, 0xff172333, 0xff60c5ee, 0xff5266b8, 0xff32bc99, 0xfff0a030, 0xffa86a2a, 0xffc9c24a, 0xff3e5873};
+    private static final int OLD_SHIFT = 3;
+    private static final int FRESH_COLOR = 8;
+    static final int PALETTE = COLORS.length;
     private final long key;
     private final byte[] cells;
+    private final byte[] ages;
     private final List<List<Rect>> levels;
     private final int[] counts;
 
     record Rect(double x, double z, double width, double height, int color) {}
     private record Run(int x, int width, int color) {}
 
-    HunterAtlasTerrainTile(long key, byte[] cells) {
+    HunterAtlasTerrainTile(long key, byte[] cells) { this(key, cells, new byte[cells.length]); }
+
+    HunterAtlasTerrainTile(long key, byte[] cells, byte[] ages) {
         this.key = key;
         this.cells = cells.clone();
-        counts = new int[COLORS.length];
-        for (byte cell : cells) counts[cell]++;
+        this.ages = ages.clone();
+        counts = new int[PALETTE];
+        for (int index = 0; index < cells.length; index++) counts[palette(cells[index], ages[index])]++;
         List<List<Rect>> built = new ArrayList<>();
         for (int step = 1; step <= HunterRegion.CHUNKS; step *= 2) built.add(build(step));
         levels = List.copyOf(built);
@@ -32,7 +43,49 @@ final class HunterAtlasTerrainTile {
 
     long key() { return key; }
     byte[] cells() { return cells.clone(); }
+    byte[] ages() { return ages.clone(); }
     byte cell(int index) { return cells[index]; }
+    byte age(int index) { return ages[index]; }
+    String describe(int index) { return label(cells[index], ages[index]); }
+
+    static int palette(byte state, byte age) {
+        if (state == OUTSIDE) return age == AGE_FRESH ? FRESH_COLOR : OUTSIDE;
+        return age == AGE_OLD && state >= TRAIL ? state + OLD_SHIFT : state;
+    }
+
+    static byte age(ChunkEra era) {
+        return switch (era) {
+            case OLD_112 -> AGE_OLD;
+            case MODERN_STORED -> AGE_MODERN;
+            case MODERN_FRESH_OTHER -> AGE_FRESH;
+            default -> AGE_NONE;
+        };
+    }
+
+    static int swatch(int palette) { return COLORS[palette]; }
+
+    static void merge(byte[] cells, byte[] ages, HunterAtlasTerrainTile previous) {
+        for (int index = 0; index < cells.length; index++) {
+            if (cells[index] == UNKNOWN) {
+                cells[index] = previous.cell(index);
+                ages[index] = previous.age(index);
+                continue;
+            }
+            if (cells[index] >= TRAIL && previous.cell(index) >= TRAIL) cells[index] = (byte) Math.max(cells[index], previous.cell(index));
+            if (ages[index] == AGE_NONE) ages[index] = previous.age(index);
+        }
+    }
+
+    static String label(byte state, byte age) {
+        String suffix = switch (age) {
+            case AGE_OLD -> " | Old 1.12";
+            case AGE_MODERN -> " | Modern";
+            case AGE_FRESH -> " | Fresh, loaded by another player";
+            default -> "";
+        };
+        return label(state) + suffix;
+    }
+
     static String label(byte state) {
         return switch (state) {
             case OUTSIDE -> "Known terrain";
@@ -90,8 +143,11 @@ final class HunterAtlasTerrainTile {
     }
 
     private int block(int x, int z, int step) {
-        int[] counts = new int[COLORS.length];
-        for (int dz = 0; dz < step; dz++) for (int dx = 0; dx < step; dx++) counts[cells[(z + dz) * 32 + x + dx]]++;
+        int[] counts = new int[PALETTE];
+        for (int dz = 0; dz < step; dz++) for (int dx = 0; dx < step; dx++) {
+            int index = (z + dz) * 32 + x + dx;
+            counts[palette(cells[index], ages[index])]++;
+        }
         return color(counts, (long) step * step);
     }
 }

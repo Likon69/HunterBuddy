@@ -46,7 +46,7 @@ final class HunterAtlasScene {
         String terrainAt(double x, double z) {
             int cx = (int) Math.floor(x), cz = (int) Math.floor(z);
             HunterAtlasTerrainTile tile = tiles.get(HunterRegion.key(cx, cz));
-            return HunterAtlasTerrainTile.label(tile == null ? HunterAtlasTerrainTile.UNKNOWN : tile.cell(Math.floorMod(cz, 32) * 32 + Math.floorMod(cx, 32)));
+            return tile == null ? HunterAtlasTerrainTile.label(HunterAtlasTerrainTile.UNKNOWN) : tile.describe(Math.floorMod(cz, 32) * 32 + Math.floorMod(cx, 32));
         }
         List<Hit> at(double x, double z) { return hits.getOrDefault(bucket(x, z, hitStep), List.of()); }
     }
@@ -142,7 +142,7 @@ final class HunterAtlasScene {
             if (key.level() < 5) rectangles.addAll(tile.level(key.level()));
             else {
                 long bucket = HunterCell.key(Math.floorDiv(x * 32, step), Math.floorDiv(z * 32, step));
-                long[] counts = coarse.computeIfAbsent(bucket, ignored -> new long[5]);
+                long[] counts = coarse.computeIfAbsent(bucket, ignored -> new long[HunterAtlasTerrainTile.PALETTE]);
                 int[] add = tile.counts();
                 for (int state = 0; state < counts.length; state++) counts[state] += add[state];
             }

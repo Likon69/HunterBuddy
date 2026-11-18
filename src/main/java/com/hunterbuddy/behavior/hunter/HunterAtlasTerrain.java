@@ -37,7 +37,7 @@ final class HunterAtlasTerrain {
     private final Path atlasPath;
     private final HunterDimension dimension;
     private final Map<Long, HunterAtlasTerrainTile> tiles = new ConcurrentHashMap<>();
-    private final Map<Long, byte[]> pending = new ConcurrentHashMap<>();
+    private final Map<Long, Capture> pending = new ConcurrentHashMap<>();
     private final Map<Long, Stamp> captured = new HashMap<>();
     private final Queue<Long> captureQueue = new ArrayDeque<>();
     private final Set<Long> queued = new HashSet<>();
@@ -57,6 +57,7 @@ final class HunterAtlasTerrain {
     private HunterGrid observed;
 
     private record Stamp(HunterRegion region, long revision, long receipt) {}
+    private record Capture(byte[] cells, byte[] ages) {}
     private record RegionImport(Path path, int attempts, long retryAt) {}
 
     HunterAtlasTerrain(Path atlasPath, HunterDimension dimension) {
@@ -105,6 +106,7 @@ final class HunterAtlasTerrain {
 
     private void capture(HunterGrid grid, HunterRoute route, HunterRegion region, long key, int x, int z, int radius) {
         byte[] cells = new byte[32 * 32];
+        byte[] ages = new byte[32 * 32];
         for (int index = 0; index < cells.length; index++) {
             int cx = region.x * 32 + index % 32, cz = region.z * 32 + index / 32;
             long cell = HunterCell.key(cx, cz);
@@ -124,9 +126,10 @@ final class HunterAtlasTerrain {
             cells[index] = !trail ? HunterAtlasTerrainTile.OUTSIDE
                 : grid.wasFlown(cell) || remembered != null && remembered.has(HunterCell.VISITED) ? HunterAtlasTerrainTile.FLOWN
                 : grid.wasReceived(cell) ? HunterAtlasTerrainTile.COVERED : HunterAtlasTerrainTile.TRAIL;
+            ages[index] = HunterAtlasTerrainTile.age(era);
         }
         live.add(key);
-        pending.put(key, cells);
+        pending.put(key, new Capture(cells, ages));
         boolean local = region.x >= Math.floorDiv(x - radius, 32) && region.x <= Math.floorDiv(x + radius, 32)
             && region.z >= Math.floorDiv(z - radius, 32) && region.z <= Math.floorDiv(z + radius, 32);
         captured.put(key, new Stamp(region, region.revision, local ? grid.perceptionRevision() : -1));
@@ -136,7 +139,7 @@ final class HunterAtlasTerrain {
         if (resetting || !ready || !busy.compareAndSet(false, true)) return;
         WORKER.execute(() -> {
             try {
-                for (Map.Entry<Long, byte[]> entry : List.copyOf(pending.entrySet())) {
+                for (Map.Entry<Long, Capture> entry : List.copyOf(pending.entrySet())) {
                     if (pending.remove(entry.getKey(), entry.getValue())) publish(entry.getKey(), entry.getValue(), true);
                 }
                 for (int count = 0; count < IMPORT_BATCH && !imports.isEmpty(); count++) {
@@ -183,8 +186,9 @@ final class HunterAtlasTerrain {
     }
 
     private void load() {
-        try { file.load().forEach((key, cells) -> publish(key, cells, false)); }
+        try { file.load().forEach((key, cells) -> publish(key, new Capture(cells, new byte[cells.length]), false)); }
         catch (IOException | RuntimeException ex) { failed = true; }
+        file.loadAges().forEach(this::overlay);
         if (!file.importsAllowed()) { publishSnapshot(); ready = true; return; }
         Gson gson = new Gson();
         Path bitsPath = atlasPath.resolveSibling("bits-" + dimension.name() + ".json");
@@ -201,6 +205,13 @@ final class HunterAtlasTerrain {
         }
         publishSnapshot();
         ready = true;
+    }
+
+    private void overlay(long key, byte[] ages) {
+        HunterAtlasTerrainTile tile = tiles.get(key);
+        if (tile == null) return;
+        tiles.put(key, new HunterAtlasTerrainTile(key, tile.cells(), ages));
+        changed = true;
     }
 
     private void importRegion(RegionImport importing) {
@@ -224,6 +235,7 @@ final class HunterAtlasTerrain {
             HunterAtlasTerrainTile current = tiles.get(key);
             byte[] existing = current == null || !live.contains(key) ? null : current.cells();
             byte[] cells = new byte[1024];
+            byte[] ages = new byte[1024];
             HunterGridBits.Entry saved = bits.get(key);
             ChunkEra[] eras = ChunkEra.values();
             for (int index = 0; index < cells.length; index++) {
@@ -234,9 +246,10 @@ final class HunterAtlasTerrain {
                 boolean received = saved != null && bit(saved.received(), index);
                 cells[index] = !eras[kind - 1].trail() ? HunterAtlasTerrainTile.OUTSIDE : flown ? HunterAtlasTerrainTile.FLOWN
                     : received ? HunterAtlasTerrainTile.COVERED : HunterAtlasTerrainTile.TRAIL;
+                ages[index] = HunterAtlasTerrainTile.age(eras[kind - 1]);
             }
             if (existing != null) for (int index = 0; index < cells.length; index++) if (existing[index] != HunterAtlasTerrainTile.UNKNOWN) cells[index] = existing[index];
-            publish(key, cells, true);
+            publish(key, new Capture(cells, ages), true);
         } catch (IOException | RuntimeException ex) {
             int attempts = importing.attempts() + 1;
             if (attempts < IMPORT_ATTEMPTS) imports.add(new RegionImport(path, attempts, System.nanoTime() + IMPORT_RETRY_DELAY_NANOS));
@@ -253,31 +266,31 @@ final class HunterAtlasTerrain {
         changed = false;
     }
 
-    private void publish(long key, byte[] next, boolean save) {
+    private void publish(long key, Capture next, boolean save) {
         HunterAtlasTerrainTile previous = tiles.get(key);
-        byte[] merged = next.clone();
+        byte[] merged = next.cells().clone();
+        byte[] mergedAges = next.ages().clone();
+        boolean cellsChanged = true;
         if (previous != null) {
-            byte[] old = previous.cells();
-            for (int index = 0; index < merged.length; index++) {
-                if (merged[index] == HunterAtlasTerrainTile.UNKNOWN) merged[index] = old[index];
-                else if (merged[index] >= HunterAtlasTerrainTile.TRAIL && old[index] >= HunterAtlasTerrainTile.TRAIL) merged[index] = (byte) Math.max(merged[index], old[index]);
-            }
-            if (Arrays.equals(old, merged)) return;
+            HunterAtlasTerrainTile.merge(merged, mergedAges, previous);
+            cellsChanged = !Arrays.equals(previous.cells(), merged);
+            if (!cellsChanged && Arrays.equals(previous.ages(), mergedAges)) return;
         }
         if (previous == null) {
             boolean known = false;
             for (byte cell : merged) if (cell != HunterAtlasTerrainTile.UNKNOWN) { known = true; break; }
             if (!known) return;
         }
-        tiles.put(key, new HunterAtlasTerrainTile(key, merged));
+        tiles.put(key, new HunterAtlasTerrainTile(key, merged, mergedAges));
         double x = HunterCell.x(key) * 32.0, z = HunterCell.z(key) * 32.0;
         HunterAtlasData.Bounds current = bounds;
         bounds = current == null ? new HunterAtlasData.Bounds(x, z, x + 32, z + 32)
             : new HunterAtlasData.Bounds(Math.min(current.minX(), x), Math.min(current.minZ(), z), Math.max(current.maxX(), x + 32), Math.max(current.maxZ(), z + 32));
         changed = true;
         if (save && !saveFailed) {
-            try { file.save(key, merged); }
+            try { if (cellsChanged) file.save(key, merged); }
             catch (IOException ex) { saveFailed = true; }
+            file.saveAges(key, mergedAges);
         }
     }
 }

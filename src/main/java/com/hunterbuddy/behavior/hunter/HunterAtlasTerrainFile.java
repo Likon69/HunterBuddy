@@ -14,13 +14,62 @@ import java.util.zip.CRC32;
 final class HunterAtlasTerrainFile {
     private static final int MAGIC = 0x48435431;
     private static final int VERSION = 1;
+    private static final int MAGIC_AGES = 0x48435432;
     private final Path path;
     private final Path resetMarker;
+    private final Path agesPath;
     private boolean writable;
+    private boolean agesWritable;
 
     HunterAtlasTerrainFile(Path atlas) {
         path = atlas.resolveSibling(atlas.getFileName() + ".cells-v1");
         resetMarker = path.resolveSibling(path.getFileName() + ".reset");
+        agesPath = atlas.resolveSibling(atlas.getFileName() + ".cells-v2");
+    }
+
+    Map<Long, byte[]> loadAges() {
+        Map<Long, byte[]> tiles = new HashMap<>();
+        agesWritable = !Files.exists(agesPath);
+        if (agesWritable) return tiles;
+        try (DataInputStream input = new DataInputStream(Files.newInputStream(agesPath))) {
+            if (input.readInt() != MAGIC_AGES || input.readInt() != VERSION) return tiles;
+            while (input.available() > 0) {
+                long key = input.readLong();
+                byte[] ages = input.readNBytes(HunterRegion.CHUNKS * HunterRegion.CHUNKS);
+                CRC32 checksum = new CRC32();
+                checksum.update(ages);
+                if (ages.length != HunterRegion.CHUNKS * HunterRegion.CHUNKS || input.readInt() != (int) checksum.getValue() || !valid(ages)) return tiles;
+                tiles.put(key, ages);
+            }
+            agesWritable = true;
+        } catch (IOException | RuntimeException ex) { return tiles; }
+        return tiles;
+    }
+
+    private static boolean valid(byte[] ages) {
+        for (byte age : ages) if (age < 0 || age > HunterAtlasTerrainTile.AGE_FRESH) return false;
+        return true;
+    }
+
+    private static boolean any(byte[] ages) {
+        for (byte age : ages) if (age != 0) return true;
+        return false;
+    }
+
+    void saveAges(long key, byte[] ages) {
+        if (!agesWritable || !any(ages)) return;
+        try {
+            Files.createDirectories(agesPath.getParent());
+            boolean header = !Files.exists(agesPath);
+            try (DataOutputStream output = new DataOutputStream(Files.newOutputStream(agesPath, StandardOpenOption.CREATE, StandardOpenOption.APPEND))) {
+                if (header) { output.writeInt(MAGIC_AGES); output.writeInt(VERSION); }
+                output.writeLong(key);
+                output.write(ages);
+                CRC32 checksum = new CRC32();
+                checksum.update(ages);
+                output.writeInt((int) checksum.getValue());
+            }
+        } catch (IOException ex) { agesWritable = false; }
     }
 
     Map<Long, byte[]> load() throws IOException {
@@ -55,7 +104,9 @@ final class HunterAtlasTerrainFile {
             output.writeInt(VERSION);
         }
         Files.write(resetMarker, new byte[0], StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE);
+        Files.deleteIfExists(agesPath);
         writable = true;
+        agesWritable = true;
     }
 
     void save(long key, byte[] cells) throws IOException {

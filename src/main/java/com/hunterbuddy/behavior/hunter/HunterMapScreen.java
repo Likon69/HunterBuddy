@@ -36,6 +36,8 @@ final class HunterMapScreen extends Screen {
     private final HunterMapMenu menu = new HunterMapMenu();
     private double scale = 1;
     private boolean history;
+    private static final String[] LEGEND = {"Old trail", "Modern trail", "Flown", "Received", "Fresh (other)"};
+    private static final int[] LEGEND_COLORS = {5, 2, 4, 3, 8};
     private int terrainRows;
     private ButtonWidget dimensionButton;
 
@@ -79,7 +81,7 @@ final class HunterMapScreen extends Screen {
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         context.fill(0, 0, width, height, BACKGROUND);
         HunterAtlas atlas = HunterAtlasMaps.atlas(server, dimension);
-        terrainRows = (atlas.terrain().loading() ? 1 : 0) + (atlas.unavailable() ? 1 : 0);
+        terrainRows = 1 + (atlas.terrain().loading() ? 1 : 0) + (atlas.unavailable() ? 1 : 0);
         HunterAtlasCanvas canvas = canvas(context, mouseX, mouseY);
         drawMap(context, canvas);
         panel(context, atlas);
@@ -137,7 +139,17 @@ final class HunterMapScreen extends Screen {
         if (atlas.terrain().loading()) context.drawTextWithShadow(textRenderer, "Loading terrain",
             MARGIN, height - bottom() + MARGIN + row++ * textRenderer.fontHeight, TEXT_COLOR);
         if (atlas.unavailable()) context.drawTextWithShadow(textRenderer, "Map data unavailable",
-            MARGIN, height - bottom() + MARGIN + row * textRenderer.fontHeight, TEXT_COLOR);
+            MARGIN, height - bottom() + MARGIN + row++ * textRenderer.fontHeight, TEXT_COLOR);
+        legend(context, height - bottom() + MARGIN + row * textRenderer.fontHeight);
+    }
+
+    private void legend(DrawContext context, int y) {
+        int x = MARGIN;
+        for (int index = 0; index < LEGEND.length; index++) {
+            context.fill(x, y + 1, x + textRenderer.fontHeight - 2, y + textRenderer.fontHeight - 1, HunterAtlasTerrainTile.swatch(LEGEND_COLORS[index]));
+            context.drawTextWithShadow(textRenderer, LEGEND[index], x + textRenderer.fontHeight, y, TEXT_COLOR);
+            x += textRenderer.fontHeight + textRenderer.getWidth(LEGEND[index]) + MARGIN;
+        }
     }
 
     private void order() {
