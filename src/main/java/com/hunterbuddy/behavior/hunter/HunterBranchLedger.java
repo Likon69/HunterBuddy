@@ -100,6 +100,10 @@ final class HunterBranchLedger {
 
     int failures(String id) { Parked known = parked.get(id); return known == null ? 0 : known.failures(); }
 
+    void release(HunterDimension dimension, String reason) {
+        parked.values().removeIf(known -> known.dimension() == dimension && known.reason().equals(reason));
+    }
+
     void resume(String id) {
         Parked known = parked.get(id);
         if (known != null) parked.put(id, new Parked(known.dimension(), known.reason(), known.tick(), known.resumes() + 1, known.failures(), known.target(), known.cells(), false));

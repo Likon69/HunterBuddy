@@ -1311,14 +1311,25 @@ public final class HunterRoute {
         return choice.requestRefusal(grid, intent.branchId());
     }
 
+    boolean requestParked() { return !ledger.parkedFor(dimension, HunterBranchLedger.REQUESTED).isEmpty(); }
+
+    boolean resumeFollowing() {
+        ledger.release(dimension, HunterBranchLedger.REQUESTED);
+        runtime.log("REQUEST_RESUMED case=" + applyBranch() + " following=" + following());
+        return following();
+    }
+
     void refuseRequest(HunterBranchRequest.Request request, HunterBranchRequest.Reason reason) {
+        boolean engaged = request.state() == HunterBranchRequest.State.ENGAGED;
         request.refuse(reason);
+        if (engaged) resumeFollowing();
         runtime.log("REQUEST_REFUSED branch=" + request.intent().branchId() + " reason=" + reason);
     }
 
     private void parkForRequest(HunterBranchRequest.Request request) {
         request.engage();
         runtime.log("REQUEST_ENGAGED branch=" + request.intent().branchId());
+        branches.put(dimension, branchState());
         postpone(HunterBranchLedger.REQUESTED, " request=" + request.intent().branchId());
         clearBranch();
     }

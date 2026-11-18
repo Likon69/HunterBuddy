@@ -43,7 +43,10 @@ final class HunterFrontTerrain implements HunterFrontPath.Terrain, HunterFrontGo
 
     @Override public boolean towardHighway(List<Long> line) { return exclusions.towardHighway(line); }
 
-    @Override public double travelHeading() { return grid.trailMap.settledHeading(); }
+    @Override public double travelHeading() {
+        double click = route.pilot.clickHeading();
+        return Double.isFinite(click) ? click : grid.trailMap.settledHeading();
+    }
 
     @Override public double blocks(long cell) {
         return Math.hypot(route.player.x() - (HunterCell.x(cell) + .5) * CELL_BLOCKS, route.player.z() - (HunterCell.z(cell) + .5) * CELL_BLOCKS);
