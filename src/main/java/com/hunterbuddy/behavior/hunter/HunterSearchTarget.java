@@ -6,7 +6,7 @@ import net.minecraft.util.math.BlockPos;
 public record HunterSearchTarget(Kind kind, HunterDimension dimension, int chunkX, int chunkZ, String id, List<String> members) {
     static final int MAX_MEMBERS = 64;
 
-    public enum Kind { ISLAND, CONVERGE, PARALLEL }
+    public enum Kind { ISLAND, CONVERGE, PARALLEL, USER_LINE }
 
     public HunterSearchTarget {
         members = members == null ? List.of() : List.copyOf(members);

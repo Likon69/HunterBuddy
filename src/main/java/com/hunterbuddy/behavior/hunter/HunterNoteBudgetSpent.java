@@ -19,6 +19,7 @@ public final class HunterNoteBudgetSpent extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
+            if (route.lineActive()) return new Running("counting the run budget");
             if (route.player.present()) route.budget.spend(route.player.x(), route.player.z(), System.currentTimeMillis());
             if (route.end == null) endIfExhausted();
             return new Running("counting the run budget");

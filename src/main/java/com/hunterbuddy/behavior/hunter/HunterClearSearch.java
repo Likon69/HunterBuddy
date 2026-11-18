@@ -18,7 +18,8 @@ public final class HunterClearSearch extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            route.search.end("DIMENSION_CHANGED");
+            if (route.lineActive()) route.abandonLine("DIMENSION_CHANGED");
+            else route.search.end("DIMENSION_CHANGED");
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }

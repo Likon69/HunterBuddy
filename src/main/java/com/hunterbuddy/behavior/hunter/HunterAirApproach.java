@@ -12,18 +12,31 @@ final class HunterAirApproach {
     static final int RETARGET_HEIGHT = 2;
     private final HunterRoute route;
     private final Supplier<BlockPos> target;
+    private final boolean searchTarget;
     private double directionX;
     private double directionZ;
     private boolean aimed;
     private boolean refined;
     private BlockPos destination;
 
-    HunterAirApproach(HunterRoute route, Supplier<BlockPos> target) {
+    HunterAirApproach(HunterRoute route, Supplier<BlockPos> target) { this(route, target, false); }
+
+    HunterAirApproach(HunterRoute route, Supplier<BlockPos> target, boolean searchTarget) {
         this.route = route;
         this.target = target;
+        this.searchTarget = searchTarget;
     }
 
     void reset() { aimed = false; refined = false; destination = null; }
+
+    boolean followLine(Sensors sensors) {
+        if (!searchTarget || !route.lineActive() || distance(sensors) > route.settings.decimal("air-arrival-blocks") && !passed(sensors)) return true;
+        route.advanceLine();
+        if (!route.search.targetPresent()) return false;
+        aimed = false;
+        refined = false;
+        return true;
+    }
 
     void aim(Sensors sensors) {
         BlockPos point = target.get();

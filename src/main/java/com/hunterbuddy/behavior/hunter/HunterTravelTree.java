@@ -58,6 +58,7 @@ public final class HunterTravelTree {
         FlightPlan plan = plan(route, approach::destination);
         plan.cruiseThrough = true;
         plan.observer = ctx -> {
+            if (!approach.followLine(ctx.sensors())) return;
             approach.aim(ctx.sensors());
             plan.destination = approach.destination();
             route.noteGoal(route.search.active() ? HunterGoalSource.SEARCH : HunterGoalSource.BRANCH, plan.destination);

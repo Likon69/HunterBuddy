@@ -89,7 +89,8 @@ public final class HunterEndCrossing extends Action {
             route.clearBranch();
             route.acquired = false;
             if (check.skipNode.id.equals(route.crossHeadingNode)) {
-                route.beginArrivalAcquisition(route.crossHeading);
+                if (route.linePlanned()) route.beginLine();
+                else route.beginArrivalAcquisition(route.crossHeading);
                 route.crossHeadingNode = null;
             } else route.arrival = true;
         }

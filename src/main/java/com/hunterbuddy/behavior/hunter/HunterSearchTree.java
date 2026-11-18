@@ -22,11 +22,11 @@ public final class HunterSearchTree {
     private HunterSearchTree() {}
 
     public static Node build(HunterRoute route) {
-        HunterAirApproach toTarget = new HunterAirApproach(route, () -> route.search.target.get().point(flightHeight(route)));
+        HunterAirApproach toTarget = new HunterAirApproach(route, () -> route.search.target.get().point(flightHeight(route)), true);
         HunterAirApproach alongSurvey = new HunterAirApproach(route, () -> route.search.survey.get().end(flightHeight(route)));
         HunterSearchView view = new HunterSearchView(route, toTarget);
         return new Timeout(UNBOUNDED, new ReactiveSelector("group-search",
-            staleSearch(route), reachedTarget(route, view), passedTarget(route, view), flyToTarget(route, toTarget),
+            staleSearch(route), lineVertex(route, view), reachedTarget(route, view), passedTarget(route, view), flyToTarget(route, toTarget),
             sightedGroup(route), crossedTrail(route), surveyLengthReached(route, view), surveyFlight(route, alongSurvey),
             knownIsland(route), planGroups(route)));
     }
@@ -34,6 +34,11 @@ public final class HunterSearchTree {
     private static Node staleSearch(HunterRoute route) {
         return guard("stale-search", () -> route.search.stale(route.dimension()),
             fallback("SEARCH_CLEAR", new HunterClearSearch(route), noteFailure(route, "SEARCH_CLEAR")));
+    }
+
+    private static Node lineVertex(HunterRoute route, HunterSearchView view) {
+        return new Guard(new Condition("line-vertex-reached", view::lineVertexReached),
+            fallback("LINE_STEP", new HunterAdvanceLine(route), noteFailure(route, "LINE_STEP")));
     }
 
     private static Node reachedTarget(HunterRoute route, HunterSearchView view) {

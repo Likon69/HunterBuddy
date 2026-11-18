@@ -163,6 +163,7 @@ final class HunterPilot {
                     if (resumedForOrder(order.dimension() + ":cross-cell:" + HunterExitRegistry.text(order.cell()), true)) crossCellOrder(order);
                 }
                 case CANCEL -> {
+                    route.cancelLine();
                     clearClick("cancel");
                     cancelOrder();
                     cancelCrossingByUser();
@@ -187,6 +188,10 @@ final class HunterPilot {
     private boolean resumedForOrder(String id) { return resumedForOrder(id, false); }
 
     private boolean resumedForOrder(String id, boolean cross) {
+        if (route.lineActive()) {
+            refuseOrder(id, "busy: flying the crossing line", cross);
+            return false;
+        }
         if (route.following()) return true;
         boolean parked = route.requestParked();
         if (parked && route.resumeFollowing()) return true;
@@ -319,6 +324,9 @@ final class HunterPilot {
         crossText = "cross here";
         route.crossHeadingNode = node.id;
         route.crossHeading = crossHeading(order, cell);
+        HunterTrailMap.Branch branch = order.exits().isEmpty() ? null : grid.trailMap.branch(order.exits().getFirst());
+        if (branch != null) route.planLine(branch.line(), route.dimension(), route.crossHeading, cell);
+        else route.clearPlannedLine();
     }
 
     private double crossHeading(HunterMapOrders.Order order, long cell) {
@@ -340,7 +348,7 @@ final class HunterPilot {
         if (selected) {
             crossSelected = true;
             crossFrom = route.dimension();
-            noteCrossing(crossing, "accepted", "crossing in progress");
+            noteCrossing(crossing, "accepted", route.lineText.isEmpty() ? "crossing in progress" : "crossing in progress (" + route.lineText + ")");
         } else if (crossSelected) finishCrossing(route.dimension() != crossFrom ? "done" : "refused", route.dimension() != crossFrom ? "crossed" : "crossing failed");
         else if (crossActive && route.crossingRefused) finishCrossing("refused", String.valueOf(route.crossingRefusal));
         else if (crossCurrent() == null || crossCurrent().skip != null) finishCrossing("refused", "node-gone");
@@ -357,7 +365,7 @@ final class HunterPilot {
             }
             route.skipMemory.force(crossCurrent());
             crossActive = true;
-            noteCrossing(crossing, "accepted", "");
+            noteCrossing(crossing, "accepted", route.lineText);
         }
     }
 
@@ -376,6 +384,7 @@ final class HunterPilot {
         crossSelected = false;
         crossUserNode = null;
         route.crossHeadingNode = null;
+        if (!route.lineActive()) route.clearPlannedLine();
         route.skips.removeIf(known -> known.user());
         route.skipMemory.force(null);
         noteCrossing(id, state, reason);
@@ -502,6 +511,8 @@ final class HunterPilot {
     void restoreExits(List<HunterExit> saved) {
         leftFronts.clear();
         known.clear();
+        if (route.lineActive()) route.abandonLine("RESTORE");
+        else route.clearPlannedLine();
         route.crossHeadingNode = null;
         clearClick("restore");
         newExits.clear();

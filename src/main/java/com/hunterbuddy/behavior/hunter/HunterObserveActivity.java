@@ -60,6 +60,7 @@ final class HunterObserveActivity extends Action {
                 case EXHAUSTED -> "The known trail is finished";
                 case NO_TRAIL_AT_START -> "No trail at the starting point";
                 case DATA_UNAVAILABLE -> "Trail data is unavailable";
+                case USER_LINE -> "Flying the crossing line";
             };
             HunterSearchTarget target = route.search.target.get();
             if (target != null) goal = HunterActivity.Target.cell(HunterCell.key(target.chunkX(), target.chunkZ()), "trail");

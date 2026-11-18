@@ -101,6 +101,117 @@ public final class HunterRoute {
     boolean arrival;
     String crossHeadingNode;
     double crossHeading;
+    List<Long> lineCells = List.of();
+    int lineIndex;
+    double lineHeading;
+    String lineText = "";
+    HunterSearchState lineSnapshot;
+
+    boolean lineActive() { return lineSnapshot != null; }
+
+    boolean linePlanned() { return !lineCells.isEmpty(); }
+
+    void planLine(List<Long> cells, HunterDimension from, double heading, long click) {
+        double factor = from.project(1);
+        List<Long> projected = new ArrayList<>();
+        for (long cell : cells) {
+            long next = HunterCell.key((int) Math.round(HunterCell.x(cell) * factor), (int) Math.round(HunterCell.z(cell) * factor));
+            if (projected.isEmpty() || projected.getLast() != next) projected.add(next);
+        }
+        long clicked = HunterCell.key((int) Math.round(HunterCell.x(click) * factor), (int) Math.round(HunterCell.z(click) * factor));
+        int near = nearestIndex(projected, clicked);
+        long before = projected.get(Math.max(0, near - 1)), after = projected.get(Math.min(projected.size() - 1, near + 1));
+        if (Math.cos(Math.atan2(HunterCell.z(after) - HunterCell.z(before), HunterCell.x(after) - HunterCell.x(before)) - heading) < 0) java.util.Collections.reverse(projected);
+        projected = new ArrayList<>(projected.subList(nearestIndex(projected, clicked), projected.size()));
+        double spacing = settings.decimal("air-arrival-blocks") / 16;
+        List<Long> kept = new ArrayList<>();
+        for (long cell : projected) {
+            if (kept.isEmpty() || Math.hypot(HunterCell.x(cell) - HunterCell.x(kept.getLast()), HunterCell.z(cell) - HunterCell.z(kept.getLast())) > spacing) kept.add(cell);
+        }
+        if (kept.getLast() != projected.getLast()) kept.add(projected.getLast());
+        lineCells = List.copyOf(kept);
+        double length = 0;
+        for (int at = 1; at < kept.size(); at++) length += Math.hypot(HunterCell.x(kept.get(at)) - HunterCell.x(kept.get(at - 1)), HunterCell.z(kept.get(at)) - HunterCell.z(kept.get(at - 1)));
+        lineText = "line: " + Math.round(length) + " chunks, other half not flown";
+        lineHeading = heading;
+    }
+
+    private static int nearestIndex(List<Long> cells, long target) {
+        int best = 0;
+        for (int at = 1; at < cells.size(); at++) {
+            if (Math.hypot(HunterCell.x(cells.get(at)) - HunterCell.x(target), HunterCell.z(cells.get(at)) - HunterCell.z(target))
+                < Math.hypot(HunterCell.x(cells.get(best)) - HunterCell.x(target), HunterCell.z(cells.get(best)) - HunterCell.z(target))) best = at;
+        }
+        return best;
+    }
+
+    void clearPlannedLine() {
+        lineCells = List.of();
+        lineText = "";
+    }
+
+    void beginLine() {
+        double x = player.x() / 16;
+        double z = player.z() / 16;
+        int start = 0;
+        for (int at = 1; at < lineCells.size(); at++) {
+            if (Math.hypot(HunterCell.x(lineCells.get(at)) - x, HunterCell.z(lineCells.get(at)) - z) < Math.hypot(HunterCell.x(lineCells.get(start)) - x, HunterCell.z(lineCells.get(start)) - z)) start = at;
+        }
+        while (start < lineCells.size() - 1 && Math.cos(Math.atan2(HunterCell.z(lineCells.get(start)) - z, HunterCell.x(lineCells.get(start)) - x) - lineHeading) < 0) start++;
+        lineSnapshot = search.state();
+        search.begin(new HunterSearchRequest(dimension, clockTick, HunterSearchRequest.Reason.USER_LINE));
+        lineIndex = start - 1;
+        runtime.log("LINE_BEGIN vertices=" + lineCells.size() + " start=" + start);
+        advanceLine();
+    }
+
+    void advanceLine() {
+        lineIndex++;
+        while (lineIndex < lineCells.size() && trailExclusions().forbidden(lineCells.get(lineIndex))) {
+            runtime.log("LINE_SKIP reason=forbidden vertex=" + lineIndex);
+            lineIndex++;
+        }
+        if (lineIndex >= lineCells.size()) {
+            finishLine("done: line flown");
+            return;
+        }
+        long vertex = lineCells.get(lineIndex);
+        search.target.set(new HunterSearchTarget(HunterSearchTarget.Kind.USER_LINE, dimension, HunterCell.x(vertex), HunterCell.z(vertex), "line:" + lineIndex, List.of("line")));
+        runtime.log("LINE_VERTEX index=" + lineIndex + " of=" + lineCells.size());
+    }
+
+    void skipLineVertex(String reason) {
+        runtime.log("LINE_SKIP reason=" + reason + " vertex=" + lineIndex);
+        advanceLine();
+    }
+
+    void cancelLine() {
+        if (lineActive()) finishLine("line cancelled");
+    }
+
+    void abandonLine(String why) {
+        dropLine(why);
+        HunterMapOrders.go(runtime.world().server(), "cross here: line ended: " + why, false);
+    }
+
+    void dropLine(String why) {
+        HunterSearchState saved = lineSnapshot;
+        lineSnapshot = null;
+        search.end(why);
+        boolean otherDimension = saved.request() != null && saved.request().dimension() != dimension;
+        search.restore(otherDimension ? new HunterSearchState(null, null, null, saved.islands()) : saved);
+        clearPlannedLine();
+    }
+
+    private void finishLine(String text) {
+        int to = Math.min(lineIndex, lineCells.size() - 1);
+        int from = Math.max(0, to - 1);
+        double cap = to > from ? Math.atan2(HunterCell.z(lineCells.get(to)) - HunterCell.z(lineCells.get(from)), HunterCell.x(lineCells.get(to)) - HunterCell.x(lineCells.get(from))) : lineHeading;
+        dropLine(text.startsWith("done") ? "LINE_FLOWN" : "LINE_CANCELLED");
+        beginArrivalAcquisition(cap);
+        HunterMapOrders.go(runtime.world().server(), "cross here: " + text, false);
+        runtime.log("LINE_END " + text);
+    }
     HunterCheckContext skip;
     boolean crossingRefused;
     String crossingRefusal;
@@ -198,14 +309,15 @@ public final class HunterRoute {
     boolean foundEnd() { return end != null && end.kind() == HunterRouteEnd.Kind.FOUND; }
     boolean endActionDisconnect() { return settings.endAction() == HunterEndAction.DISCONNECT; }
     boolean skipSelected() { return skip != null; }
-    boolean portalCandidateDue() { return noCurrentBranch() && !skipMemory.crossingPostponed() && skipMemory.best() != null; }
-    boolean lateEndDue() { return !crossingRefused && noCurrentBranch() && !skipMemory.crossingPostponed() && skipMemory.best() == null && frontierExhausted && skipMemory.lateBest() != null; }
-    boolean returnCrossingDue() { return !crossingRefused && noCurrentBranch() && !skipMemory.crossingPostponed() && skipMemory.best() == null && frontierExhausted && openCrossing() != null; }
+    boolean portalCandidateDue() { return !lineActive() && noCurrentBranch() && !skipMemory.crossingPostponed() && skipMemory.best() != null; }
+    boolean lateEndDue() { return !lineActive() && !crossingRefused && noCurrentBranch() && !skipMemory.crossingPostponed() && skipMemory.best() == null && frontierExhausted && skipMemory.lateBest() != null; }
+    boolean returnCrossingDue() { return !lineActive() && !crossingRefused && noCurrentBranch() && !skipMemory.crossingPostponed() && skipMemory.best() == null && frontierExhausted && openCrossing() != null; }
     boolean crossingWaitsForPlayerToLeave() {
-        return !crossingRefused && noCurrentBranch() && frontierExhausted && skipMemory.crossingPostponed()
+        return !lineActive() && !crossingRefused && noCurrentBranch() && frontierExhausted && skipMemory.crossingPostponed()
             && (skipMemory.best() != null || skipMemory.lateBest() != null || openCrossing() != null);
     }
     boolean crossingApproachDue() {
+        if (lineActive()) return false;
         if (approachKey != null) return true;
         BlockPos point = crossingApproachPoint();
         if (point == null) return false;
@@ -548,7 +660,7 @@ public final class HunterRoute {
     HunterPilotState pilotState() {
         Map<HunterDimension, HunterBranchState> snapshot = new EnumMap<>(branches);
         if (dimension != null && !dataSuspended) snapshot.put(dimension, branchState());
-        return new HunterPilotState(1, choice.attempts(), ledger.deferrals(clockTick), snapshot, runtime.found().reported(), skips.stream().filter(node -> !node.user()).map(node -> HunterSkip.at(node, clockTick)).toList(), crossings, false, endCandidate, ledger.ends(), learningState(), search.state(), userPortals.snapshot(), pilot.exitState());
+        return new HunterPilotState(1, choice.attempts(), ledger.deferrals(clockTick), snapshot, runtime.found().reported(), skips.stream().filter(node -> !node.user()).map(node -> HunterSkip.at(node, clockTick)).toList(), crossings, false, endCandidate, ledger.ends(), learningState(), lineSnapshot != null ? lineSnapshot : search.state(), userPortals.snapshot(), pilot.exitState());
     }
 
     private HunterLearningState learningState() {
@@ -1227,7 +1339,7 @@ public final class HunterRoute {
 
 
     boolean crossingDueNow() {
-        String reason = !following() ? "not-following" : crossingRefused ? "crossing-refused"
+        String reason = lineActive() ? "line-active" : !following() ? "not-following" : crossingRefused ? "crossing-refused"
             : skip != null ? "skip-selected" : approachKey != null ? "approach-active" : openCrossing() != null ? "open-crossing"
             : skipMemory.crossingPostponed() ? "postponed" : null;
         if (reason != null) {
