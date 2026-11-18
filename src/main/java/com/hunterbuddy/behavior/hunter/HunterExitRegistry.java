@@ -51,6 +51,7 @@ final class HunterExitRegistry {
     }
 
     void register(HunterDimension dimension, Candidate candidate, Set<String> preserved) {
+        if (exits.values().stream().anyMatch(exit -> exit.dimension() == dimension && exit.status() == HunterExit.Status.FORGOTTEN && exit.overlaps(candidate.cells()))) return;
         Optional<HunterExit> known = exits.values().stream().filter(exit -> !preserved.contains(exit.id())
             && exit.dimension() == dimension && exit.open() && exit.overlaps(candidate.cells())).findFirst();
         if (known.isPresent()) merge(known.get(), candidate);
@@ -160,6 +161,7 @@ final class HunterExitRegistry {
             case EXPLORE -> "noted";
             case ENGAGED -> "taken";
             case CLOSED -> "closed";
+            case FORGOTTEN -> "forgotten";
         };
     }
 
@@ -182,12 +184,17 @@ final class HunterExitRegistry {
 
     void close(String id) { close(id, "no-front"); }
 
+    void forget(String id) {
+        byId(id).ifPresent(exit -> { note(exit, label(exit), "forgotten", "user-forgotten"); box(exit, "close:user-forgotten"); });
+        exits.computeIfPresent(id, (key, exit) -> exit.withStatus(HunterExit.Status.FORGOTTEN).withBackbone(List.of()));
+    }
+
     void close(String id, String reason) {
         byId(id).ifPresent(exit -> { note(exit, label(exit), "closed", reason); box(exit, "close:" + reason); });
         exits.computeIfPresent(id, (key, exit) -> exit.withStatus(HunterExit.Status.CLOSED).withBackbone(List.of()));
-        long closed = exits.size() - openCount();
+        long closed = exits.values().stream().filter(exit -> exit.status() == HunterExit.Status.CLOSED).count();
         if (closed <= CLOSED_HISTORY) return;
-        String oldest = exits.values().stream().filter(exit -> !exit.open()).map(HunterExit::id).findFirst().orElseThrow();
+        String oldest = exits.values().stream().filter(exit -> exit.status() == HunterExit.Status.CLOSED).map(HunterExit::id).findFirst().orElseThrow();
         exits.remove(oldest);
         log.accept("EXIT_HISTORY_TRUNCATED dropped=" + oldest + " limit=" + CLOSED_HISTORY + " a-closed-exit-may-be-registered-again");
     }

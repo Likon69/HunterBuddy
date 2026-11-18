@@ -4,7 +4,7 @@ import java.util.List;
 
 public record HunterExit(String id, HunterDimension dimension, long attach, long entry, List<Long> fragment, List<Long> cells,
                          List<Long> backbone, Status status) {
-    public enum Status { EXPLORE, ENGAGED, CLOSED }
+    public enum Status { EXPLORE, ENGAGED, CLOSED, FORGOTTEN }
 
     public HunterExit {
         fragment = fragment == null ? List.of() : List.copyOf(fragment);
@@ -17,7 +17,7 @@ public record HunterExit(String id, HunterDimension dimension, long attach, long
     HunterExit withBackbone(List<Long> trace) { return new HunterExit(id, dimension, attach, entry, fragment, cells, trace, status); }
     HunterExit withStatus(Status next) { return new HunterExit(id, dimension, attach, entry, fragment, cells, backbone, next); }
 
-    boolean open() { return status != Status.CLOSED; }
+    boolean open() { return status == Status.EXPLORE || status == Status.ENGAGED; }
 
     boolean overlaps(List<Long> other) { return other.stream().anyMatch(cells::contains); }
 }

@@ -137,12 +137,27 @@ final class HunterPilot {
         if (evaluatedAt == route.clockTick) return;
         if (evaluatedAt < route.clockTick - 1) stableSince = route.clockTick;
         evaluatedAt = route.clockTick;
+        applyMapOrders();
         searchRefusals.clear();
         rememberRejection();
         goal = null;
         found = HunterFrontPath.NOWHERE;
         if (prepareBranch()) evaluateCourse(sensors);
         diagnose();
+    }
+
+    private void applyMapOrders() {
+        String server = route.runtime.world().server();
+        for (HunterMapOrders.Order order : HunterMapOrders.drain(server)) {
+            int forgotten = 0;
+            for (String id : order.exits()) {
+                if (exits.byId(id).filter(HunterExit::open).isEmpty()) continue;
+                exits.forget(id);
+                forgotten++;
+            }
+            HunterMapOrders.applied(server, forgotten);
+            route.runtime.log("MAP_ORDER kind=" + order.kind().label + " points=" + forgotten);
+        }
     }
 
     void noteMovement(Sensors sensors) {

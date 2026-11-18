@@ -11,6 +11,7 @@ import java.util.Locale;
 import net.minecraft.item.Items;
 
 final class HunterObserveActivity extends Action {
+    private static final long MILLIS_PER_TICK = 50;
     private final HunterRoute route;
 
     HunterObserveActivity(HunterRoute route) {
@@ -83,6 +84,8 @@ final class HunterObserveActivity extends Action {
         lines.add(action);
         lines.add("Goal: " + relative(goal, ctx));
         lines.add(next == null ? "Next: unknown" : "Next: " + next.label() + ", " + relative(next, ctx));
+        String order = HunterMapOrders.describe(route.runtime.world().server(), route.settings.integer("branch-request-ticks") * MILLIS_PER_TICK);
+        if (order != null) lines.add("Order: " + order);
         if (regear) lines.add("Regear: obsidian " + route.world.count(Items.OBSIDIAN) + "/" + route.regear.needs.obsidianTarget());
         String crossingWait = route.skipMemory.activityWait();
         lines.add("Why: " + reason);

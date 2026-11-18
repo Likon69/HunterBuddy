@@ -182,6 +182,22 @@ final class HunterMapScreen extends Screen {
         }
 
         @Override
+        public void forget(HunterAtlasData.Mark mark) {
+            HunterMapOrders.place(server, new HunterMapOrders.Order(HunterMapOrders.Kind.FORGET_POINT, List.of(mark.id().substring(HunterAtlas.EXIT_PREFIX.length()))));
+        }
+
+        @Override
+        public void forgetVisible() {
+            HunterAtlasData.Bounds screen = view().screen();
+            double halfX = (screen.maxX() - screen.minX()) / 2 / scale, halfZ = (screen.maxZ() - screen.minZ()) / 2 / scale;
+            List<String> exits = HunterAtlasMaps.atlas(server, dimension).marks(HunterAtlasData.Marker.FRONTIER).stream()
+                .filter(mark -> mark.id().startsWith(HunterAtlas.EXIT_PREFIX)
+                    && Math.abs(HunterCell.x(mark.cell()) + .5 - center.x()) <= halfX && Math.abs(HunterCell.z(mark.cell()) + .5 - center.z()) <= halfZ)
+                .map(mark -> mark.id().substring(HunterAtlas.EXIT_PREFIX.length())).toList();
+            HunterMapOrders.place(server, new HunterMapOrders.Order(HunterMapOrders.Kind.FORGET_VISIBLE, exits));
+        }
+
+        @Override
         public void cancel() { HunterBranchRequest.cancel(server); }
 
         @Override

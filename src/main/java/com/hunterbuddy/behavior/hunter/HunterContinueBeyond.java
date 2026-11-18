@@ -13,9 +13,10 @@ final class HunterContinueBeyond {
     HunterContinueBeyond(Consumer<String> log) { this.log = log; }
 
     List<HunterExit> narrow(List<List<HunterFrontPath.Other>> groups, List<HunterExit> open, long here, double followed, String source, int midView, double angle) {
-        boolean single = groups.size() == 1;
+        List<List<HunterFrontPath.Other>> usable = groups.stream().filter(members -> open.stream().anyMatch(exit -> exit.overlaps(cells(members)))).toList();
+        boolean single = usable.size() == 1;
         List<Candidate> candidates = new ArrayList<>();
-        for (List<HunterFrontPath.Other> members : groups) {
+        for (List<HunterFrontPath.Other> members : usable) {
             HunterFrontPath.Other entry = members.stream().min(Comparator.comparingInt(HunterFrontPath.Other::depth)).orElseThrow();
             double relative = Math.abs(Math.IEEEremainder(heading(here, path(entry), midView) - followed, 2 * Math.PI));
             if (single || relative <= angle) candidates.add(new Candidate(members, entry.depth(), relative));
@@ -23,9 +24,13 @@ final class HunterContinueBeyond {
         Candidate chosen = candidates.stream().min(Comparator.comparingInt(Candidate::depth)).orElse(null);
         if (chosen == null) return List.of();
         log.accept("CONTINUE_BEYOND chosen=" + Math.round(Math.toDegrees(chosen.relative())) + " source=" + source
-            + " depth=" + chosen.depth() + " candidates=" + candidates.size() + " groups=" + groups.size() + " reason=" + (single ? "single" : "aligned"));
-        List<Long> cells = chosen.members().stream().map(HunterFrontPath.Other::cell).toList();
+            + " depth=" + chosen.depth() + " candidates=" + candidates.size() + " groups=" + groups.size() + " usable=" + usable.size() + " reason=" + (single ? "single" : "aligned"));
+        List<Long> cells = cells(chosen.members());
         return open.stream().filter(exit -> exit.overlaps(cells)).toList();
+    }
+
+    private static List<Long> cells(List<HunterFrontPath.Other> members) {
+        return members.stream().map(HunterFrontPath.Other::cell).toList();
     }
 
     static String degrees(long here, List<Long> path, int midView, double followed) {
