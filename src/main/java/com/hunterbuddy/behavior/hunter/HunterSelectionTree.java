@@ -1,0 +1,44 @@
+package com.hunterbuddy.behavior.hunter;
+
+import com.hunterbuddy.behavior.core.Node;
+import com.hunterbuddy.behavior.nodes.Deferred;
+import com.hunterbuddy.behavior.nodes.Parallel;
+import com.hunterbuddy.behavior.nodes.ParallelPolicy;
+import com.hunterbuddy.behavior.nodes.ReactiveSelector;
+import com.hunterbuddy.behavior.nodes.RestartPolicy;
+import com.hunterbuddy.behavior.nodes.Sequence;
+import com.hunterbuddy.behavior.nodes.Timeout;
+
+final class HunterSelectionTree {
+    private HunterSelectionTree() {}
+
+    static Node orders(HunterRoute route) {
+        HunterSelectionRequest request = new HunterSelectionRequest();
+        Node prepare = new Sequence("prepare-selection-order", new HunterReadSelection(route, request),
+            new HunterPlanSelection(route, request), new HunterAcceptSelection(route, request));
+        return HunterTreeKit.guard("follow-selection-order-pending", () -> HunterMapOrders.selectionPending(route.runtime.world().server())
+            && route.skip == null && !route.crossingApproachActive() && !route.regear.needed(),
+            HunterTreeKit.fallback("SELECTION_ORDER", HunterTreeKit.steadyFlight(route, prepare), new HunterRejectSelection(route, request)));
+    }
+
+    static Node build(HunterRoute route) {
+        Node decision = new ReactiveSelector("selection-decisions",
+            HunterTreeKit.guard("selection-dimension-changed", () -> route.runtime.world().dimension() != null
+                && route.selection.plan().dimension() != route.runtime.world().dimension(),
+                new HunterCancelSelection(route, "lost: dimension changed")),
+            HunterTreeKit.guard("selection-replaced-or-cancelled", () -> HunterMapOrders.otherPending(route.runtime.world().server())
+                || route.request() != null && route.request().active(), new HunterCancelSelection(route)),
+            HunterTreeKit.guard("selection-finished", route.selection::finished, new HunterFinishSelection(route)),
+            HunterTreeKit.guard("selected-branch-pending", route.selection::pending,
+                HunterTreeKit.fallback("SELECTION_BEGIN", new HunterBeginSelectionBranch(route), new HunterAdvanceSelection(route, true))),
+            HunterTreeKit.guard("selected-branch-access", route.selection::accessing,
+                HunterTreeKit.fallback("SELECTION_ACCESS", new Sequence("access-selected-branch",
+                    new Deferred("selected-branch-access-budget", () -> new Timeout(route.selection.budget(), new HunterReachSelectionBranch(route))), new HunterEnterSelectionBranch(route)), new HunterAdvanceSelection(route, true))),
+            HunterTreeKit.guard("selected-branch-follow", route.selection::following,
+                HunterTreeKit.fallback("SELECTION_FOLLOW", new Sequence("follow-selected-branch",
+                    new Deferred("selected-branch-follow-budget", () -> new Timeout(route.selection.budget(), new HunterFollowSelectionBranch(route))), new HunterAdvanceSelection(route, false)), new HunterAdvanceSelection(route, true))));
+        return HunterTreeKit.guard("selection-plan-active", route.selection::active,
+            new Parallel("selection-with-existing-flight", ParallelPolicy.MAIN, RestartPolicy.restart(Integer.MAX_VALUE),
+                decision, HunterTrailFlightTree.build(route), new HunterObserveSelectionExits(route)));
+    }
+}

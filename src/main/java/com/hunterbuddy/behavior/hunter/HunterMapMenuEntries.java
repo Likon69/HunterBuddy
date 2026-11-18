@@ -24,6 +24,8 @@ final class HunterMapMenuEntries {
         String dimensionsLabel();
         void cycleDimensions();
         void copy(HunterAtlasTarget target);
+        int selectionCount();
+        void followSelection();
     }
 
     record Entry(String label, Runnable action) {}
@@ -32,6 +34,7 @@ final class HunterMapMenuEntries {
 
     static List<Entry> of(HunterAtlasTarget target, Actions actions) {
         List<Entry> entries = new ArrayList<>(specific(target, actions));
+        if (actions.selectionCount() > 0) entries.add(new Entry("Follow selection (" + actions.selectionCount() + ")", actions::followSelection));
         entries.add(new Entry("Copy coordinates", () -> actions.copy(target)));
         return entries.stream().map(entry -> logged(target, entry)).toList();
     }

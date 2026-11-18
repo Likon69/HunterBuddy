@@ -126,6 +126,7 @@ final class HunterPilot {
 
     List<Long> returnPath() { return returning == null || found.outcome() != HunterFrontPath.Outcome.RETURN ? List.of() : List.copyOf(found.path()); }
     boolean endMode() {
+        if (route.selection.active()) return !route.selection.following();
         return !route.following() || endConfirmed || route.returningToAnchor() || route.frontierChosen() || route.returnToTrailDue()
             || relocationDue();
     }
@@ -147,7 +148,8 @@ final class HunterPilot {
         rememberRejection();
         goal = null;
         found = HunterFrontPath.NOWHERE;
-        if (prepareBranch()) evaluateCourse(sensors);
+        if (route.selection.active()) prepareFlightFacts(sensors);
+        else if (prepareBranch()) evaluateCourse(sensors);
         diagnose();
     }
 
@@ -157,6 +159,8 @@ final class HunterPilot {
         if (!waiting) waitingNoted.clear();
         List<HunterMapOrders.Order> held = new ArrayList<>();
         for (HunterMapOrders.Order order : HunterMapOrders.drain(server)) {
+            if (order.kind() == HunterMapOrders.Kind.FOLLOW_SELECTION) { held.add(order); continue; }
+            if (route.selection.active()) { held.add(order); continue; }
             if (waiting && order.kind() != HunterMapOrders.Kind.CANCEL) {
                 held.add(order);
                 noteWaiting(server, order);
@@ -468,10 +472,37 @@ final class HunterPilot {
         noteOrder(id, "cancelled", "");
     }
 
+    void cancelMapOrder() {
+        cancelOrder();
+        clearClick("replaced by selection");
+        cancelCrossing();
+        known.clear();
+        if (returning != null) endReturn("selection");
+    }
+
+    void enterSelectedBranch(String id) {
+        grid = route.runtime.regions().grid();
+        resetBranch(id);
+        known.clear();
+    }
+
+    void observeSelectionExits() {
+        grid = route.runtime.regions().grid();
+        if (grid == null) return;
+        route.fronts.refresh(grid, HunterCell.key(route.x(), route.z()), HunterTrailFronts.radius(grid, route.player.viewDistance()));
+        HunterFrontPath.Found observed = HunterFrontPath.search(new HunterFrontTerrain(route, grid), HunterCell.key(route.x(), route.z()), null, route.heading);
+        List<HunterFrontPath.Other> others = new ArrayList<>(observed.others().stream().filter(other -> !route.selection.contains(other.cell())).toList());
+        if (!observed.path().isEmpty() && !route.selection.contains(observed.path().getLast())) {
+            long attach = observed.path().getFirst();
+            others.add(new HunterFrontPath.Other(observed.path().getLast(), attach, observed.path().size(), observed.path(), List.of(attach), "fork"));
+        }
+        forks.register(route.dimension(), new HunterFrontPath.Found(observed.outcome(), List.of(), observed.tie(), others, observed.census()));
+    }
+
     private void driveOrder() {
         driveCrossing();
         if (forced == null) {
-            if (crossing == null && !orderHeld) HunterMapOrders.release(route.runtime.world().server());
+            if (crossing == null && !orderHeld && !route.selection.active()) HunterMapOrders.release(route.runtime.world().server());
             return;
         }
         if (exits.byId(forced).filter(HunterExit::open).isEmpty()) {
@@ -1136,7 +1167,7 @@ final class HunterPilot {
     private String returnCause = "closed";
     private HunterFrontPath.Census returnCensus = HunterFrontPath.NONE;
     private String searchKey = "";
-    private static final int PASS_TICKS = 4;
+    static final int PASS_TICKS = 4;
     private long searchedAt = -PASS_TICKS;
     private long extendedAt = -PASS_TICKS;
     private int searchRuns;
@@ -1234,6 +1265,7 @@ final class HunterPilot {
 
     HunterFollowGoal path(Sensors sensors) {
         evaluate(sensors);
+        if (route.selection.following()) return route.selection.goal();
         if (goal == null || endMode()) return null;
         List<HunterGroundPoint> path = new ArrayList<>(List.of(new HunterGroundPoint(sensors.x(), sensors.z())));
         if (goal.centered() != null) {

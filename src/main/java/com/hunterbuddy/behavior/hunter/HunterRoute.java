@@ -118,6 +118,7 @@ public final class HunterRoute {
     boolean stayAfterUserCrossing;
 
     boolean lineActive() { return lineSnapshot != null; }
+    final HunterSelectionRun selection = new HunterSelectionRun(this);
 
     boolean linePlanned() { return !lineCells.isEmpty(); }
 
@@ -673,7 +674,7 @@ public final class HunterRoute {
     HunterPilotState pilotState() {
         Map<HunterDimension, HunterBranchState> snapshot = new EnumMap<>(branches);
         if (dimension != null && !dataSuspended) snapshot.put(dimension, branchState());
-        return new HunterPilotState(1, choice.attempts(), ledger.deferrals(clockTick), snapshot, runtime.found().reported(), skips.stream().filter(node -> !node.user()).map(node -> HunterSkip.at(node, clockTick)).toList(), crossings, false, endCandidate, ledger.ends(), learningState(), lineSnapshot != null ? lineSnapshot : search.state(), userPortals.snapshot(), pilot.exitState());
+        return new HunterPilotState(1, choice.attempts(), ledger.deferrals(clockTick), snapshot, runtime.found().reported(), skips.stream().filter(node -> !node.user()).map(node -> HunterSkip.at(node, clockTick)).toList(), crossings, false, endCandidate, ledger.ends(), learningState(), lineSnapshot != null ? lineSnapshot : search.state(), userPortals.snapshot(), pilot.exitState(), selection.plan());
     }
 
     private HunterLearningState learningState() {
@@ -708,6 +709,7 @@ public final class HunterRoute {
         String restored = applyBranch();
         stateRestored = true;
         logRestored(restored);
+        selection.restore(state.selection());
     }
 
     private HunterBranchState branchState() {
@@ -1320,7 +1322,7 @@ public final class HunterRoute {
         return ticks;
     }
 
-    private int budgetTicks(double blocks) {
+    int budgetTicks(double blocks) {
         long ticks = Math.max(1, (long) Math.ceil(20 * (blocks / settings.decimal("transit-min-speed")
             + settings.integer("transit-margin-seconds"))));
         return (int) Math.min(Integer.MAX_VALUE, ticks);

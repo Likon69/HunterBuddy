@@ -15,6 +15,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.Set;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -28,6 +29,7 @@ public final class HunterMemoryStore {
         return thread;
     });
     private final Gson gson = new Gson();
+
     private final Path path;
     private final Consumer<String> log;
 
@@ -52,6 +54,10 @@ public final class HunterMemoryStore {
 
     public CompletableFuture<HunterRegionSnapshot> load(String server, HunterDimension dimension, long key) {
         return CompletableFuture.supplyAsync(() -> read(regionPath(server, dimension, key)), WORKER);
+    }
+
+    public CompletableFuture<Map<String, HunterTrailMap.Branch>> selectionBranches(String server, HunterDimension dimension, Set<String> ids) {
+        return CompletableFuture.supplyAsync(() -> HunterSelectionBranches.read(directory(server, dimension), ids, gson, log), WORKER);
     }
 
     public CompletableFuture<Void> save(String server, HunterDimension dimension, long key, HunterRegionSnapshot snapshot) {

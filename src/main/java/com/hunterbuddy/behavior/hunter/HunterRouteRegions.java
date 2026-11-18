@@ -1,11 +1,23 @@
 package com.hunterbuddy.behavior.hunter;
 
 import java.util.Set;
+import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
 import java.util.concurrent.CompletableFuture;
 
 public interface HunterRouteRegions {
     HunterGrid grid();
     HunterGrid grid(HunterDimension dim);
+    default CompletableFuture<Map<String, HunterTrailMap.Branch>> selectionBranches(List<String> ids) {
+        Map<String, HunterTrailMap.Branch> found = new HashMap<>();
+        HunterGrid grid = grid();
+        if (grid != null) for (String id : ids) {
+            HunterTrailMap.Branch branch = grid.trailMap.branch(id);
+            if (branch != null) found.put(id, branch);
+        }
+        return CompletableFuture.completedFuture(Map.copyOf(found));
+    }
     HunterMemory memory();
     CompletableFuture<Void> savePilotState(HunterPilotState snapshot);
     CompletableFuture<Void> savePilotState(String server, HunterPilotState snapshot);

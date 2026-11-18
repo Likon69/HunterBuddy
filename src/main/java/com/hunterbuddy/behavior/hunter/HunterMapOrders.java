@@ -9,7 +9,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 
 final class HunterMapOrders {
     enum Kind {
-        FORGET_POINT("forget-point"), FORGET_VISIBLE("forget-visible"), GO_POINT("go-point"), GO_CELL("go-cell"), CROSS_PORTAL("cross-portal"), CROSS_CELL("cross-cell"), CANCEL("cancel");
+        FORGET_POINT("forget-point"), FORGET_VISIBLE("forget-visible"), GO_POINT("go-point"), GO_CELL("go-cell"), FOLLOW_SELECTION("follow-selection"), CROSS_PORTAL("cross-portal"), CROSS_CELL("cross-cell"), CANCEL("cancel");
 
         final String label;
 
@@ -37,12 +37,28 @@ final class HunterMapOrders {
 
     static void place(String server, Order order) {
         Queue<Order> queue = PENDING.computeIfAbsent(String.valueOf(server), key -> new ConcurrentLinkedQueue<>());
+        if (order.kind() == Kind.FOLLOW_SELECTION) queue.removeIf(known -> known.kind() == Kind.FOLLOW_SELECTION);
         if (order.kind() == Kind.CANCEL && queue.removeIf(HunterMapOrders::goes)) GO.remove(String.valueOf(server));
         queue.add(order);
-        if (goes(order)) go(server, (order.kind() == Kind.CROSS_PORTAL ? "cross portal" : order.kind() == Kind.CROSS_CELL ? "cross here" : "go to point") + ": queued", true);
+        if (goes(order)) go(server, (order.kind() == Kind.FOLLOW_SELECTION ? "follow selection" : order.kind() == Kind.CROSS_PORTAL ? "cross portal" : order.kind() == Kind.CROSS_CELL ? "cross here" : "go to point") + ": queued", true);
     }
 
-    private static boolean goes(Order order) { return order.kind() == Kind.GO_POINT || order.kind() == Kind.GO_CELL || order.kind() == Kind.CROSS_PORTAL || order.kind() == Kind.CROSS_CELL; }
+    private static boolean goes(Order order) { return order.kind() == Kind.GO_POINT || order.kind() == Kind.GO_CELL || order.kind() == Kind.FOLLOW_SELECTION || order.kind() == Kind.CROSS_PORTAL || order.kind() == Kind.CROSS_CELL; }
+
+    private static Order next(String server) {
+        Queue<Order> queue = PENDING.get(String.valueOf(server));
+        return queue == null ? null : queue.peek();
+    }
+
+    static boolean selectionPending(String server) { Order order = next(server); return order != null && order.kind() == Kind.FOLLOW_SELECTION; }
+    static Order peekSelection(String server) { return selectionPending(server) ? next(server) : null; }
+    static boolean otherPending(String server) { Order order = next(server); return order != null && order.kind() != Kind.FOLLOW_SELECTION; }
+    static boolean cancelPending(String server) { Order order = next(server); return order != null && order.kind() == Kind.CANCEL; }
+
+    static Order takeSelection(String server) {
+        if (!selectionPending(server)) return null;
+        return PENDING.get(String.valueOf(server)).poll();
+    }
 
     static List<Order> drain(String server) {
         Queue<Order> queue = PENDING.get(String.valueOf(server));

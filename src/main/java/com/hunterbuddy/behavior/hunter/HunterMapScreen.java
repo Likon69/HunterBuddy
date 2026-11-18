@@ -127,6 +127,7 @@ final class HunterMapScreen extends Screen {
         canvas.drawTerrain(atlas, 1);
         if (dimensionMode == BOTH) canvas.overlay(HunterAtlasMaps.atlas(server, dimension.opposite()), dimension.opposite().project(1));
         canvas.drawLines(atlas, 1, HunterAtlasCanvas.Layer.PRIMARY);
+        canvas.selectionPlan(HunterSelectionView.get(server), dimension);
         canvas.activity(HunterActivity.current(server), dimension);
         drawPlayer(canvas);
         context.disableScissor();
@@ -159,7 +160,8 @@ final class HunterMapScreen extends Screen {
         context.drawTextWithShadow(textRenderer, text, x + TOOLTIP_SWATCH, y, TEXT_COLOR);
     }
 
-    private int bottom() { return HunterMapLayout.bottom(textRenderer.fontHeight) + (terrainRows + (selected.isEmpty() ? 0 : 1)) * textRenderer.fontHeight; }
+    private int bottom() { return HunterMapLayout.bottom(textRenderer.fontHeight) + (terrainRows + (selected.isEmpty() ? 0 : 1)
+        + (HunterSelectionView.get(server) == null ? 0 : 1)) * textRenderer.fontHeight; }
 
     private void panel(DrawContext context, HunterAtlas atlas) {
         int row = 0;
@@ -173,6 +175,10 @@ final class HunterMapScreen extends Screen {
             MARGIN, height - bottom() + MARGIN + row++ * textRenderer.fontHeight, TEXT_COLOR);
         if (!selected.isEmpty()) context.drawTextWithShadow(textRenderer,
             String.format(Locale.ROOT, "%d branches, %.1f chunks", selected.size(), selectedLengths.values().stream().mapToDouble(Double::doubleValue).sum()),
+            MARGIN, height - bottom() + MARGIN + row++ * textRenderer.fontHeight, TEXT_COLOR);
+        HunterSelectionView.View selection = HunterSelectionView.get(server);
+        if (selection != null) context.drawTextWithShadow(textRenderer,
+            textRenderer.trimToWidth(selection.text(), Math.max(0, width - MARGIN * 2)),
             MARGIN, height - bottom() + MARGIN + row++ * textRenderer.fontHeight, TEXT_COLOR);
         legend(context, height - bottom() + MARGIN + row * textRenderer.fontHeight);
     }
@@ -250,6 +256,12 @@ final class HunterMapScreen extends Screen {
     }
 
     private final class MenuActions implements HunterMapMenuEntries.Actions {
+        @Override public int selectionCount() { return selected.size(); }
+
+        @Override public void followSelection() {
+            HunterMapOrders.place(server, new HunterMapOrders.Order(HunterMapOrders.Kind.FOLLOW_SELECTION, List.copyOf(selected), dimension, 0));
+        }
+
         @Override
         public void explore(HunterAtlasData.Line line) {
             selectLine(line, false);

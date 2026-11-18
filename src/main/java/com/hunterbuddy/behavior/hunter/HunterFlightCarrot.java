@@ -149,8 +149,8 @@ final class HunterFlightCarrot {
         HunterGrid grid = route.runtime.regions().grid();
         if (activePlan.cruiseThrough && route.flyingAlongTrail() && grid != null) {
             HunterMapView view = route.modernTrail.view();
-            List<Long> line = view == null ? List.of() : view.flightLine(256);
-            if (view != null) line = route.modernTrail.flightLine(line);
+            List<Long> line = route.selection.following() || view == null ? List.of() : view.flightLine(256);
+            if (!route.selection.following() && view != null) line = route.modernTrail.flightLine(line);
             Set<Long> corridor = new HashSet<>();
             HunterTrailExclusions exclusions = route.trailExclusions();
             for (long cell : band.cells(grid.trailMap, line)) {

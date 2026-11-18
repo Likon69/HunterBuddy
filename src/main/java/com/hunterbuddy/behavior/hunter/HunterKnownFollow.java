@@ -62,7 +62,27 @@ final class HunterKnownFollow {
         if (ahead.isEmpty()) return stop("gap", 0);
         List<Long> fresh = ahead.stream().takeWhile(cell -> !followed.contains(cell)).toList();
         if (fresh.isEmpty() || fresh.size() < ahead.stream().filter(cell -> !followed.contains(cell)).count()) return stop("already-followed", ahead.size());
-        List<Long> path = new ArrayList<>(List.of(onward.getFirst()));
+        return path(id, onward.getFirst(), fresh, terrain, here, usable);
+    }
+
+    Optional<HunterFrontPath.Found> selected(String id, List<Long> onward, HunterFrontTerrain terrain) {
+        if (onward.size() == 1) return path(id, onward.getFirst(), onward, terrain, onward.getFirst(), plan -> true);
+        List<Long> ahead = new ArrayList<>();
+        String refusal = "gap-or-out-of-view";
+        for (int at = 1; at < onward.size(); at++) {
+            long cell = onward.get(at);
+            if (!terrain.inWindow(cell)) { refusal = "out-of-view"; break; }
+            if (!terrain.trail(cell)) { refusal = "gap"; break; }
+            if (!terrain.step(onward.get(at - 1), cell)) { refusal = "forbidden-step"; break; }
+            ahead.add(cell);
+        }
+        if (ahead.isEmpty()) return stop(refusal, 0);
+        return path(id, onward.getFirst(), ahead, terrain, onward.getFirst(), plan -> plan.path().size() > 1);
+    }
+
+    private Optional<HunterFrontPath.Found> path(String id, long start, List<Long> fresh, HunterFrontTerrain terrain,
+                                               long here, Predicate<HunterFrontPath.Found> usable) {
+        List<Long> path = new ArrayList<>(List.of(start));
         path.addAll(fresh.stream().takeWhile(terrain::inWindow).toList());
         HunterFrontPath.Found plan = new HunterFrontPath.Found(HunterFrontPath.Outcome.REACH, path, false, List.of(), HunterFrontPath.NONE);
         if (!usable.test(plan)) return stop("within-arrival", fresh.size());

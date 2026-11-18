@@ -1,6 +1,10 @@
 package com.hunterbuddy.behavior.hunter;
 
 import java.util.Set;
+import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import net.minecraft.client.MinecraftClient;
@@ -98,6 +102,18 @@ public final class HunterRegionMemory implements AutoCloseable, HunterRouteRegio
     }
 
     public boolean loadAt(int x, int z) { return grid() != null && cache.ready(world.server(), world.dimension(), grid(), x, z); }
+
+    @Override public CompletableFuture<Map<String, HunterTrailMap.Branch>> selectionBranches(List<String> ids) {
+        Map<String, HunterTrailMap.Branch> resident = HunterRouteRegions.super.selectionBranches(ids).join();
+        Set<String> missing = new HashSet<>(ids);
+        missing.removeAll(resident.keySet());
+        if (missing.isEmpty()) return CompletableFuture.completedFuture(resident);
+        return store.selectionBranches(world.server(), world.dimension(), Set.copyOf(missing)).thenApply(saved -> {
+            Map<String, HunterTrailMap.Branch> merged = new HashMap<>(saved);
+            merged.putAll(resident);
+            return Map.copyOf(merged);
+        });
+    }
 
     public CompletableFuture<HunterFrontier> savedFrontier(double x, double z, Set<String> excluded) {
         return store.frontier(world.server(), world.dimension(), x, z, Set.copyOf(excluded));

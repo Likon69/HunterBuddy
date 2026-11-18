@@ -135,6 +135,7 @@ public final class HunterMapPanel extends HudElement {
         HunterAtlasCanvas canvas = HunterAtlasCanvas.drawingOn(new HunterAtlasMeteor(renderer, screen), view(screen), HunterMapScreen.selected(current));
         if (current != null) canvas.highways(highwayLines, current);
         canvas.draw(atlas, 1, HunterAtlasCanvas.Layer.PRIMARY);
+        canvas.selectionPlan(HunterSelectionView.get(HunterWorldSession.serverOf(net.minecraft.client.MinecraftClient.getInstance())), current);
         HunterActivity activity = HunterActivity.current();
         canvas.activity(activity, activity.dimension());
         canvas.player(center(), heading());

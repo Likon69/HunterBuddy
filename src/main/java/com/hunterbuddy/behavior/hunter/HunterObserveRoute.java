@@ -32,6 +32,7 @@ public final class HunterObserveRoute extends Action {
     }
 
     private void noteFollow(TickContext ctx) {
+        if (route.selection.active()) return;
         if (!route.following() || route.modernTrail == null) return;
         HunterMapView view = route.modernTrail.view();
         route.noteTrailEnd(route.pilot.endConfirmed() ? route.viewEndCause() : HunterEndCause.CONTINUES);

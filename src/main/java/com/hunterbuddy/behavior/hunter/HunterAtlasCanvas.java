@@ -2,6 +2,8 @@ package com.hunterbuddy.behavior.hunter;
 
 import java.util.List;
 import java.util.HashSet;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Set;
 import net.minecraft.client.gui.DrawContext;
 
@@ -128,6 +130,26 @@ final class HunterAtlasCanvas {
             surface.box(x - 3, y, x + 4, y + 1, color);
             surface.box(x, y - 3, x + 1, y + 4, color);
         } else surface.box(x - 2, y - 2, x + 3, y + 3, color);
+    }
+
+    void selectionPlan(HunterSelectionView.View selection, HunterDimension dimension) {
+        if (selection == null || selection.plan() == null || selection.plan().dimension() != dimension) return;
+        List<HunterSelectionPlan.Step> steps = selection.plan().steps();
+        Map<Long, Integer> offsets = new HashMap<>();
+        for (int index = 0; index < steps.size(); index++) {
+            HunterSelectionPlan.Step step = steps.get(index);
+            if (step.start() == null) continue;
+            HunterGroundPoint p = point(HunterCell.x(step.start()) + .5, HunterCell.z(step.start()) + .5);
+            String skipped = selection.skipped().get(step.id());
+            int offset = offsets.getOrDefault(step.start(), 0);
+            offsets.put(step.start(), offset + (skipped == null ? 14 : 28));
+            int x = (int) Math.round(p.x()) + 5, y = (int) Math.round(p.z()) - 12 - offset;
+            if (!inside(x, y)) continue;
+            String number = Integer.toString(index + 1);
+            surface.box(x - 2, y - 2, x + number.length() * 6 + 2, y + 10, 0xff172437);
+            surface.text(x, y, number, SELECTED_COLOR);
+            if (skipped != null) surface.text(x, y + 12, skipped, 0xffff9977);
+        }
     }
 
     HunterAtlasScene.Group group(HunterAtlas atlas) {
