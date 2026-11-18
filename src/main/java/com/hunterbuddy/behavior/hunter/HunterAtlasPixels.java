@@ -1,5 +1,7 @@
 package com.hunterbuddy.behavior.hunter;
 
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.client.gui.DrawContext;
 
 final class HunterAtlasPixels implements HunterAtlasCanvas.Surface {
@@ -36,15 +38,20 @@ final class HunterAtlasPixels implements HunterAtlasCanvas.Surface {
 
     @Override
     public void line(HunterAtlasCanvas.Segment segment, int color, int width, int grow, boolean dashed) {
-        double dx = segment.x2() - segment.x1();
-        double dy = segment.y2() - segment.y1();
+        List<double[]> visible = new ArrayList<>(1);
+        HunterHighways.clip(visible, screen.minX(), screen.minZ(), screen.maxX(), screen.maxZ(), segment.x1(), segment.y1(), segment.x2(), segment.y2());
+        if (visible.isEmpty()) return;
+        double[] part = visible.getFirst();
+        int skipped = (int) Math.round(Math.max(Math.abs(part[0] - segment.x1()), Math.abs(part[1] - segment.y1())));
+        double dx = part[2] - part[0];
+        double dy = part[3] - part[1];
         double length = Math.max(Math.abs(dx), Math.abs(dy));
         if (length < 1) return;
         int samples = (int) Math.ceil(length);
         for (int sample = 0; sample <= samples; sample++) {
-            if (dashed && sample / HunterAtlasCanvas.DASH_PIXELS % 2 != 0) continue;
-            int x = (int) Math.round(segment.x1() + dx * sample / samples);
-            int y = (int) Math.round(segment.y1() + dy * sample / samples);
+            if (dashed && (sample + skipped) / HunterAtlasCanvas.DASH_PIXELS % 2 != 0) continue;
+            int x = (int) Math.round(part[0] + dx * sample / samples);
+            int y = (int) Math.round(part[1] + dy * sample / samples);
             if (inside(x, y)) box(x - grow, y - grow, x + width + grow, y + width + grow, color);
         }
     }

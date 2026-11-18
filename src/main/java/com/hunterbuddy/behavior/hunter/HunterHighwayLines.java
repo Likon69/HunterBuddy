@@ -7,18 +7,21 @@ final class HunterHighwayLines {
     private static final int BLOCKS_PER_CHUNK = 16;
     private final HunterHighways highways = new HunterHighways();
     private HunterDimension dimension;
-    private HunterAtlasData.Bounds bounds;
+    private HunterAtlasData.Bounds window;
     private List<HunterAtlasCanvas.Segment> lines = List.of();
 
     List<HunterAtlasCanvas.Segment> within(HunterDimension next, HunterAtlasData.Bounds view) {
-        if (next == dimension && view.equals(bounds)) return lines;
+        if (next == dimension && window != null && view.minX() >= window.minX() && view.minZ() >= window.minZ() && view.maxX() <= window.maxX() && view.maxZ() <= window.maxZ()) return lines;
+        double width = view.maxX() - view.minX();
+        double height = view.maxZ() - view.minZ();
+        HunterAtlasData.Bounds wide = new HunterAtlasData.Bounds(view.minX() - width, view.minZ() - height, view.maxX() + width, view.maxZ() + height);
         List<HunterAtlasCanvas.Segment> found = new ArrayList<>();
-        for (double[] line : highways.segments(next, view.minX() * BLOCKS_PER_CHUNK, view.minZ() * BLOCKS_PER_CHUNK,
-            view.maxX() * BLOCKS_PER_CHUNK, view.maxZ() * BLOCKS_PER_CHUNK)) {
+        for (double[] line : highways.segments(next, wide.minX() * BLOCKS_PER_CHUNK, wide.minZ() * BLOCKS_PER_CHUNK,
+            wide.maxX() * BLOCKS_PER_CHUNK, wide.maxZ() * BLOCKS_PER_CHUNK)) {
             found.add(new HunterAtlasCanvas.Segment(line[0] / BLOCKS_PER_CHUNK, line[1] / BLOCKS_PER_CHUNK, line[2] / BLOCKS_PER_CHUNK, line[3] / BLOCKS_PER_CHUNK));
         }
         dimension = next;
-        bounds = view;
+        window = wide;
         lines = List.copyOf(found);
         return lines;
     }

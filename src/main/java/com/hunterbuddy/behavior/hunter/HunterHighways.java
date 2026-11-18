@@ -87,7 +87,7 @@ public final class HunterHighways {
         return found;
     }
 
-    private static void clip(List<double[]> found, double minX, double minZ, double maxX, double maxZ, double x1, double z1, double x2, double z2) {
+    static void clip(List<double[]> found, double minX, double minZ, double maxX, double maxZ, double x1, double z1, double x2, double z2) {
         double dx = x2 - x1;
         double dz = z2 - z1;
         double[] limits = {x1 - minX, maxX - x1, z1 - minZ, maxZ - z1};
