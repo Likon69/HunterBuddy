@@ -54,6 +54,9 @@ public final class InventoryBridge {
     private BlockPos requested;
     private long requestedAt;
     private Ticket ticket;
+    private ManualTicket manual;
+    private Lease manualLease;
+    private void manualLease(Lease lease) { if (lease.owner().equals("mcp:inventory")) manualLease = lease; }
     private Emission emission = Emission.NONE;
     private String quarantine;
     private ScreenHandler disowned;
@@ -82,6 +85,7 @@ public final class InventoryBridge {
         require(lease, Resource.SCREEN);
         require(lease, Resource.INTERACT);
         require(lease, Resource.LOOK);
+        manualLease(lease);
         if (isOurs() && container()) return pos.equals(opened);
         if (isOurs() && !transactionPending()) forgetScreen();
         if (quarantine != null || !world.available() || world.client().currentScreen != null || !world.loaded(pos)) return false;
@@ -112,6 +116,8 @@ public final class InventoryBridge {
     public boolean ready() {
         return isOurs() && (handler.syncId > 0 || handler == world.client().player.playerScreenHandler);
     }
+
+    public boolean manualReady() { return !world.legacyRegear() && quarantine == null && (ticket == null || ticket.finished()); }
 
     public InventoryTransaction firstTransfer() {
         if (!ready() || !container()) {
@@ -202,12 +208,40 @@ public final class InventoryBridge {
         }
     }
 
+    public ManualTicket manualClick(int slot, int button, SlotActionType action, Lease lease, long nowMs) {
+        require(lease, Resource.INVENTORY); require(lease, Resource.SCREEN);
+        manualLease(lease);
+        if (!readyForClick(lease) || !ready() || quarantine != null) throw new IllegalArgumentException("inventory not ready");
+        if (transactionPending()) throw new IllegalArgumentException("inventory transaction already pending");
+        if (slot < 0 || slot >= handler.slots.size() || action != SlotActionType.PICKUP && action != SlotActionType.QUICK_MOVE && action != SlotActionType.SWAP) throw new IllegalArgumentException("invalid slot action");
+        if (action == SlotActionType.SWAP ? button < 0 || button > 8 : button < 0 || button > 1) throw new IllegalArgumentException("invalid slot button");
+        Slot source = handler.slots.get(slot);
+        ItemStack cursor = handler.getCursorStack();
+        if (action != SlotActionType.SWAP && source.getStack().isEmpty() && cursor.isEmpty()) throw new IllegalArgumentException("empty slot and cursor");
+        if (!source.getStack().isEmpty() && !source.canTakeItems(world.client().player)) throw new IllegalArgumentException("slot cannot be taken");
+        if (action == SlotActionType.PICKUP && !cursor.isEmpty() && !source.canInsert(cursor)) throw new IllegalArgumentException("slot cannot accept cursor");
+        if (action == SlotActionType.SWAP) {
+            Slot destination = playerSlot(button);
+            if (destination.id == source.id) throw new IllegalArgumentException("same swap slot");
+            if (!destination.canInsert(source.getStack()) || !destination.getStack().isEmpty() && !source.canInsert(destination.getStack())) throw new IllegalArgumentException("swap destination refused");
+            if (source.getStack().getCount() > destination.getMaxItemCount(source.getStack()) || !destination.getStack().isEmpty() && destination.getStack().getCount() > source.getMaxItemCount(destination.getStack())) throw new IllegalArgumentException("swap exceeds slot capacity");
+        }
+        if (action == SlotActionType.QUICK_MOVE && !depositAllowed(source)) throw new IllegalArgumentException("deposit would enter the reserve of 25 obsidian");
+        manual = new ManualTicket(handler, slot, button, action, nowMs);
+        epoch++;
+        emit(slot, button, action);
+        return manual;
+    }
+
+    public void manualRead() { if (manual != null && manual.expired(System.currentTimeMillis())) { manual = null; epoch++; } }
+
     public boolean screenOpen() {
         return world.available() && world.client().currentScreen != null;
     }
 
     public boolean close() {
         if (!isOurs()) return false;
+        if (manual != null && !manual.confirmed && !manual.failed) return false;
         if (quarantine != null || !handler.getCursorStack().isEmpty() || ticket != null && !ticket.finished()) return false;
         if (handler != world.client().player.playerScreenHandler) world.client().player.closeHandledScreen();
         forgetScreen();
@@ -272,6 +306,7 @@ public final class InventoryBridge {
     }
 
     public void stop() {
+        if (manualLease != null) return;
         suspendedAt = -1;
         requested = null;
         if (ticket != null && !ticket.finished()) release(ticket.lease);
@@ -280,10 +315,14 @@ public final class InventoryBridge {
     }
 
     public void advance() {
+        if (manualLease != null && manualLease.state() == LeaseState.RELEASED && !transactionPending()
+            && (!world.available() || world.client().player.currentScreenHandler.getCursorStack().isEmpty())) { manualLease = null; manual = null; }
         if (requested != null && (!world.available() || !identity.equals(world.identity()) || suspendedAt < 0 && ticks.getAsLong() - requestedAt >= 100)) requested = null;
         synchronized (cursors) {
             while (!cursors.isEmpty()) {
                 CursorReceipt receipt = cursors.removeFirst();
+                if (manual != null && receipt.epoch == epoch && receipt.identity.equals(identity) && isOurs() && world.client().getNetworkHandler() != null
+                    && receipt.connection == world.client().getNetworkHandler().getConnection()) { manual.cursor = receipt.detailed.copy(); manual.confirm(handler); }
                 if (ticket != null && receipt.epoch == epoch && receipt.identity.equals(identity) && world.available() && world.client().getNetworkHandler() != null
                     && receipt.connection == world.client().getNetworkHandler().getConnection()) acceptCursor(receipt.stack);
             }
@@ -305,6 +344,9 @@ public final class InventoryBridge {
     }
 
     public void worldLost() {
+        manualLease = null;
+        if (manual != null) manual.failed = true;
+        manual = null;
         quietLease = null;
         quietAt = -1;
         java.util.Arrays.fill(playerReceipts, null);
@@ -320,6 +362,7 @@ public final class InventoryBridge {
 
     public String status() {
         if (quarantine != null) return "INVENTORY QUARANTINED: " + quarantine;
+        if (manual != null) return "INVENTORY MANUAL " + (manual.confirmed ? "CONFIRMED" : manual.failed || manual.expired(System.currentTimeMillis()) ? "UNCONFIRMED" : "PENDING") + " syncId=" + manual.syncId;
         return ticket == null ? "INVENTORY idle" : "INVENTORY " + ticket.stage + " syncId=" + ticket.transaction.syncId();
     }
 
@@ -354,6 +397,10 @@ public final class InventoryBridge {
     private void inventory(InventoryEvent event) {
         claim();
         observeContents(event.packet.syncId(), event.packet.contents());
+        if (manualAuthority(event.packet.syncId(), event.packet.revision())) {
+            for (int slot = 0; slot < event.packet.contents().size(); slot++) manual.received.put(slot, event.packet.contents().get(slot).copy());
+            manual.cursor = event.packet.cursorStack().copy(); manual.confirm(handler);
+        }
         if (!receiptAuthority() || event.packet.syncId() != ticket.transaction.syncId() || event.packet.revision() <= ticket.revision) return;
         for (int slot = 0; slot < event.packet.contents().size(); slot++) acceptSlot(slot, event.packet.contents().get(slot));
         acceptCursor(StackValue.of(event.packet.cursorStack()));
@@ -362,6 +409,9 @@ public final class InventoryBridge {
     @EventHandler
     private void slot(ContainerSlotUpdateEvent event) {
         observeSlot(event.packet.getSyncId(), event.packet.getSlot(), event.packet.getStack());
+        if (manualAuthority(event.packet.getSyncId(), event.packet.getRevision())) {
+            manual.received.put(event.packet.getSlot(), event.packet.getStack().copy()); manual.confirm(handler);
+        }
         if (receiptAuthority() && event.packet.getSyncId() == ticket.transaction.syncId() && event.packet.getRevision() > ticket.revision) {
             acceptSlot(event.packet.getSlot(), event.packet.getStack());
         }
@@ -370,6 +420,8 @@ public final class InventoryBridge {
     private boolean receiptAuthority() {
         return ticket != null && isOurs();
     }
+
+    private boolean manualAuthority(int syncId, int revision) { return manual != null && !manual.failed && isOurs() && manual.syncId == syncId && revision > manual.revision; }
 
     @EventHandler(priority = EventPriority.LOWEST)
     private void receive(PacketEvent.Receive event) {
@@ -402,7 +454,7 @@ public final class InventoryBridge {
         if (captured == null) return;
         synchronized (cursors) {
             if (cursors.size() >= 64) cursors.removeFirst();
-            cursors.addLast(new CursorReceipt(captured, epoch, event.connection, StackValue.of(packet.contents())));
+            cursors.addLast(new CursorReceipt(captured, epoch, event.connection, StackValue.of(packet.contents()), packet.contents().copy()));
         }
     }
 
@@ -410,6 +462,9 @@ public final class InventoryBridge {
     private void send(PacketEvent.Send event) {
         if (requested != null && emission != Emission.OWN && event.packet instanceof PlayerInteractBlockC2SPacket) requested = null;
         if (event.packet instanceof ClickSlotC2SPacket click && emission != Emission.OWN) {
+            manualLease = null;
+            if (manual != null && click.syncId() == manual.syncId && !manual.confirmed) manual.failed = true;
+            manual = null;
             if (ticket != null && click.syncId() == ticket.transaction.syncId() && !ticket.finished()
                 && (!ticket.serverConfirmed || ticket.transaction.action() == SlotActionType.PICKUP)) quarantine("another actor clicked the inventory");
             if (handler != null && click.syncId() == handler.syncId) {
@@ -425,7 +480,7 @@ public final class InventoryBridge {
     }
 
     public boolean transactionPending() {
-        return ticket != null && !ticket.finished();
+        return ticket != null && !ticket.finished() || manual != null && !manual.confirmed && !manual.failed;
     }
 
     private void acceptSlot(int slot, ItemStack stack) {
@@ -561,10 +616,21 @@ public final class InventoryBridge {
     public boolean claimPlayer(Lease lease) {
         require(lease, Resource.INVENTORY);
         if (!playerClaimable()) return false;
+        manualLease(lease);
         handler = world.client().player.playerScreenHandler;
         screen = null;
         identity = world.identity();
         opened = null;
+        return true;
+    }
+
+    public boolean claimManualScreen(Lease lease) {
+        require(lease, Resource.INVENTORY); require(lease, Resource.SCREEN);
+        manualLease(lease);
+        if (!world.available() || quarantine != null || transactionPending() || !(world.client().currentScreen instanceof HandledScreen<?>)) return false;
+        handler = world.client().player.currentScreenHandler;
+        screen = world.client().currentScreen;
+        identity = world.identity(); opened = null;
         return true;
     }
 
@@ -577,6 +643,11 @@ public final class InventoryBridge {
 
     private Slot playerSlot(int index) {
         return handler.slots.stream().filter(slot -> slot.inventory == world.client().player.getInventory() && slot.getIndex() == index).findFirst().orElseThrow();
+    }
+
+    public void stopManual(Lease lease) {
+        if (manualLease == lease) { manualLease = null; manual = null; }
+        stop();
     }
 
     public InventoryTransaction takeStack(int containerSlot, ItemStack expected) {
@@ -750,11 +821,57 @@ public final class InventoryBridge {
         private boolean finished() { return stage == Stage.RELEASED || stage == Stage.QUARANTINED; }
     }
 
+    public static final class ManualTicket {
+        private final int syncId;
+        private final int revision;
+        private final int slot;
+        private final int button;
+        private final SlotActionType action;
+        private final long started;
+        private final List<ItemStack> before;
+        private final ItemStack beforeCursor;
+        private final java.util.Map<Integer, ItemStack> received = new java.util.HashMap<>();
+        private ItemStack cursor;
+        private boolean confirmed;
+        private boolean failed;
+        private ManualTicket(ScreenHandler handler, int slot, int button, SlotActionType action, long now) {
+            syncId = handler.syncId; revision = handler.getRevision(); this.slot = slot; this.button = button; this.action = action; started = now;
+            before = handler.slots.stream().map(value -> value.getStack().copy()).toList(); beforeCursor = handler.getCursorStack().copy();
+        }
+        public boolean confirmed() { return confirmed; }
+        public boolean failed() { return failed; }
+        public boolean expired(long now) { return now - started >= 3000; }
+        private void confirm(ScreenHandler handler) {
+            if (confirmed || failed) return;
+            ItemStack source = received.get(slot);
+            if (source == null) return;
+            ItemStack original = before.get(slot);
+            if (action == SlotActionType.SWAP) {
+                var mc = net.minecraft.client.MinecraftClient.getInstance();
+                Slot destination = handler.slots.stream().filter(value -> value.inventory == mc.player.getInventory() && value.getIndex() == button).findFirst().orElse(null);
+                confirmed = destination != null && received.containsKey(destination.id) && ItemStack.areEqual(source, before.get(destination.id)) && ItemStack.areEqual(received.get(destination.id), original);
+            } else if (action == SlotActionType.QUICK_MOVE) {
+                int moved = original.getCount() - matchingCount(source, original);
+                int gained = 0;
+                for (Slot target : handler.slots) if (target.id != slot && received.containsKey(target.id)) gained += matchingCount(received.get(target.id), original) - matchingCount(before.get(target.id), original);
+                confirmed = moved > 0 && gained == moved;
+            } else if (cursor != null) {
+                if (beforeCursor.isEmpty()) {
+                    int taken = button == 0 ? original.getCount() : (original.getCount() + 1) / 2;
+                    confirmed = matchingCount(cursor, original) == taken && matchingCount(source, original) == original.getCount() - taken;
+                } else if (original.isEmpty() || ItemStack.areItemsAndComponentsEqual(original, beforeCursor)) {
+                    int moved = matchingCount(source, beforeCursor) - matchingCount(original, beforeCursor);
+                    confirmed = moved > 0 && matchingCount(cursor, beforeCursor) == beforeCursor.getCount() - moved;
+                } else confirmed = ItemStack.areEqual(source, beforeCursor) && ItemStack.areEqual(cursor, original);
+            }
+        }
+    }
+
     private record StackValue(String id, int count) {
         private static StackValue of(ItemStack stack) { return new StackValue(item(stack), stack.getCount()); }
     }
 
-    private record CursorReceipt(WorldIdentity identity, long epoch, Object connection, StackValue stack) {
+    private record CursorReceipt(WorldIdentity identity, long epoch, Object connection, StackValue stack, ItemStack detailed) {
     }
 
     private enum Stage { SENT, CONFIRMED, RETURNING, RELEASED, QUARANTINED }

@@ -13,9 +13,25 @@ public final class HunterMcpBridge {
     private static final double BLOCKS_PER_CHUNK = 16;
     private static final Gson GSON = new Gson();
     private static HunterRuntime runtime;
+    private static java.util.function.BooleanSupplier controlled = () -> false;
+    public static void control(java.util.function.BooleanSupplier value) { controlled = value; }
+    public static boolean controlsGame() { return controlled.getAsBoolean(); }
+    public static boolean controlPause() {
+        if (!HunterBotPause.available() || HunterBotPause.paused()) return false;
+        HunterBotPause.toggle();
+        if (!HunterBotPause.paused()) throw new IllegalArgumentException("HunterBot pause refused");
+        return true;
+    }
+    public static void controlResume() { if (HunterBotPause.paused()) HunterBotPause.toggle(); }
+    public static boolean controlReady() { TreeJava value = module(); return (!value.pauseAvailable() || value.userPaused() && value.snapshot().state() == com.hunterbuddy.behavior.core.RootState.PAUSED) && value.mcpInventory().manualReady(); }
+    public static com.hunterbuddy.behavior.mc.InventoryBridge inventory() { return module().mcpInventory(); }
+    public static meteordevelopment.meteorclient.settings.Settings settings() { return module().settings; }
+    public static boolean botActive() { return module().isActive(); }
     static void observe(HunterRuntime value) { runtime = value; }
     static void release(HunterRuntime value) { if (runtime == value) runtime = null; }
     static HunterRuntime runtime() { return runtime; }
+    public static void pumpAtlas() { HunterAtlasMaps.mcpTick(); }
+    public static void releaseAtlas() { HunterAtlasMaps.mcpRelease(); }
 
     public static JsonObject map(com.hunterbuddy.mcp.McpCoords coords, com.hunterbuddy.mcp.McpIds ids, String dimension, int radius) {
         return new HunterMcpMap(coords, ids, dimension(dimension), radius).read();
@@ -98,7 +114,8 @@ public final class HunterMcpBridge {
     static boolean orderActive(String server) { return HunterMapOrders.active(server) || HunterBranchRequest.current(server) != null && HunterBranchRequest.current(server).active(); }
 
     static int highwayCorridor() {
-        if (runtime != null) return runtime.evaluation().mcpRoute().settings.integer("modern-highway-corridor");
+        HunterRoute route = runtime == null ? null : runtime.evaluation().mcpRoute();
+        if (route != null) return route.settings.integer("modern-highway-corridor");
         var setting = module().settings.get(HIGHWAY_CORRIDOR_SETTING);
         if (setting == null || !(setting.get() instanceof Number value)) throw new IllegalArgumentException("highway corridor setting unavailable: " + HIGHWAY_CORRIDOR_SETTING);
         return value.intValue();
@@ -159,12 +176,14 @@ public final class HunterMcpBridge {
     }
 
     public static JsonObject toggle(boolean on, McpCoords coords) {
+        if (on && controlled.getAsBoolean()) throw new IllegalArgumentException("control is taken");
         TreeJava module = module();
         if (module.isActive() != on) module.toggle();
         return status(coords);
     }
 
     public static JsonObject pause(boolean paused, McpCoords coords) {
+        if (!paused && controlled.getAsBoolean()) throw new IllegalArgumentException("control is taken");
         if (!HunterBotPause.available()) throw new IllegalArgumentException("bot is off");
         if (HunterBotPause.paused() != paused) HunterBotPause.toggle();
         if (HunterBotPause.paused() != paused) throw new IllegalArgumentException("pause state refused");

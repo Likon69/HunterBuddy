@@ -22,6 +22,18 @@ final class McpInputs {
     }
 
     static long signed(JsonObject args, String key) { return integer(args, key, 0, Integer.MIN_VALUE, Integer.MAX_VALUE); }
+    static double number(JsonObject args, String key, double fallback) {
+        if (!args.has(key)) return fallback;
+        if (!args.get(key).isJsonPrimitive() || !args.getAsJsonPrimitive(key).isNumber()) throw new IllegalArgumentException("invalid " + key);
+        double value = args.get(key).getAsDouble();
+        if (!Double.isFinite(value)) throw new IllegalArgumentException("invalid " + key);
+        return value;
+    }
+    static boolean flag(JsonObject args, String key) {
+        if (!args.has(key)) return false;
+        if (!args.get(key).isJsonPrimitive() || !args.getAsJsonPrimitive(key).isBoolean()) throw new IllegalArgumentException("invalid " + key);
+        return args.get(key).getAsBoolean();
+    }
     static long integer(JsonObject args, String key, long fallback, long maximum) {
         return integer(args, key, fallback, 0, maximum);
     }

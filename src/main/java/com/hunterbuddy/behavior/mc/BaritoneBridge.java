@@ -76,6 +76,18 @@ public final class BaritoneBridge {
         current.getCustomGoalProcess().setGoalAndPath(goal);
     }
 
+    public void setGoal(Goal goal) { requireInstance().getCustomGoalProcess().setGoal(goal); }
+    public Goal goal() {
+        IBaritone current = instance();
+        if (current == null) return null;
+        Goal goal = current.getCustomGoalProcess().getGoal();
+        return goal == null ? current.getPathingBehavior().getGoal() : goal;
+    }
+    public int pathLength() {
+        IBaritone current = instance();
+        return current == null ? 0 : current.getPathingBehavior().getPath().map(path -> path.length()).orElse(0);
+    }
+
     public boolean retains(Goal goal) {
         IBaritone current = instance();
         return current != null && (current.getCustomGoalProcess().isActive() && current.getCustomGoalProcess().getGoal() == goal

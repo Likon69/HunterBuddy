@@ -19,6 +19,7 @@ public final class McpCoords {
     private volatile boolean raw;
 
     public void raw(boolean value) { raw = value; }
+    public boolean raw() { return raw; }
     public void clear() { origins.clear(); }
     public McpCoords relativeCopy() { McpCoords copy = new McpCoords(); copy.origins.putAll(origins); return copy; }
 
@@ -37,6 +38,14 @@ public final class McpCoords {
         Origin origin = origins.get(McpDimension.key(dimension));
         if (!raw && origin == null) throw new IllegalArgumentException("coordinate origin unavailable");
         return Math.addExact(value, raw ? 0 : x ? origin.chunkX() : origin.chunkZ());
+    }
+
+    public double absoluteBlock(String dimension, double value, String axis) {
+        Origin origin = origins.get(McpDimension.key(dimension));
+        if (!Double.isFinite(value) || !raw && origin == null) throw new IllegalArgumentException("coordinate origin unavailable");
+        double absolute = raw ? value : value + switch (axis) { case "x" -> origin.x(); case "y" -> origin.y(); case "z" -> origin.z(); default -> throw new IllegalArgumentException("invalid axis"); };
+        if (!Double.isFinite(absolute) || absolute < Integer.MIN_VALUE || absolute > Integer.MAX_VALUE) throw new IllegalArgumentException("position out of range");
+        return absolute;
     }
 
     public void origin(String dimension, double x, double y, double z) {

@@ -20,6 +20,8 @@ public final class McpRpc {
     private final String version;
     private final UnaryOperator<String> sanitize;
     private final McpFailures failures;
+    private Runnable activity = () -> {};
+    public void activity(Runnable callback) { activity = callback; }
 
     public McpRpc(String version, List<McpTool> tools, UnaryOperator<String> sanitize) {
         this(version, tools, sanitize, new McpFailures(sanitize, ignored -> {}));
@@ -44,12 +46,13 @@ public final class McpRpc {
             if (!"tools/call".equals(request.get("method").getAsString())) return false;
             JsonObject params = request.getAsJsonObject("params");
             String name = params.get("name").getAsString();
-            if (java.util.List.of("hunter_pause", "hunter_toggle", "wait_cancel").contains(name)) return true;
+            if (java.util.List.of("hunter_pause", "hunter_toggle", "wait_cancel", "control_release", "server_disconnect").contains(name)) return true;
             return name.equals("map_order") && "cancel".equals(params.getAsJsonObject("arguments").get("kind").getAsString());
         } catch (RuntimeException error) { return false; }
     }
 
     public CompletionStage<String> handleAsync(String body) {
+        activity.run();
         JsonElement parsed;
         try {
             JsonReader reader = new JsonReader(new StringReader(body));
@@ -113,7 +116,8 @@ public final class McpRpc {
         for (McpTool tool : tools.values()) {
             JsonObject entry = new JsonObject();
             entry.addProperty("name", tool.name());
-            entry.addProperty("description", tool.description());
+            entry.addProperty("description", tool.description() + " Effects: " + McpAnnotations.effects(tool.name()) + ".");
+            entry.add("annotations", tool.annotations());
             entry.add("inputSchema", tool.inputSchema());
             entries.add(entry);
         }

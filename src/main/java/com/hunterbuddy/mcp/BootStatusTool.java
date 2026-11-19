@@ -6,9 +6,11 @@ import net.minecraft.client.MinecraftClient;
 public final class BootStatusTool implements McpTool {
     private final McpClientThread client;
     private final McpBuild build;
+    private final McpCoords coords;
     private final long started = System.currentTimeMillis();
 
-    public BootStatusTool(McpClientThread client, McpBuild build) { this.client = client; this.build = build; }
+    public BootStatusTool(McpClientThread client, McpBuild build) { this(client, build, new McpCoords()); }
+    public BootStatusTool(McpClientThread client, McpBuild build, McpCoords coords) { this.client = client; this.build = build; this.coords = coords; }
     public String name() { return "boot_status"; }
     public String description() { return "Read build, instance and MCP uptime, including at the main menu."; }
     public JsonObject inputSchema() { return McpInputs.schema("{}"); }
@@ -22,6 +24,7 @@ public final class BootStatusTool implements McpTool {
             result.addProperty("uptimeMs", System.currentTimeMillis() - started);
             result.addProperty("worldOpen", mc.world != null);
             result.addProperty("dimension", mc.world == null ? null : McpDimension.key(mc.world.getRegistryKey().getValue().toString()));
+            McpScreens.describe(result, mc, coords);
             return result.toString();
         });
     }

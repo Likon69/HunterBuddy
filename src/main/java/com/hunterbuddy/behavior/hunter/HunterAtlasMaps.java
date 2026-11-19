@@ -30,6 +30,13 @@ final class HunterAtlasMaps {
         if (maps != null) maps.values().forEach(HunterAtlas::update);
     }
 
+    static void mcpTick() {
+        long now = System.nanoTime();
+        SERVERS.values().forEach(maps -> maps.values().forEach(atlas -> atlas.mcpPump(now)));
+    }
+
+    static void mcpRelease() { SERVERS.values().forEach(maps -> maps.values().forEach(HunterAtlas::mcpRelease)); }
+
     static void observe(HunterWorldSession world, HunterRegionMemory regions, HunterRoute route, long tick) {
         MinecraftClient client = MinecraftClient.getInstance();
         for (HunterDimension dimension : HunterDimension.values()) {

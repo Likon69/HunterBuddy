@@ -301,6 +301,7 @@ public final class TreeJava extends Module {
             }
             else if (!engine.landingToStop() && !live.identity().equals(world.identity())) engine.requestStop(
                 ExitReason.WORLD_CHANGED, "Live world or player changed", mcSensors.capture());
+            else if (userPaused && com.hunterbuddy.behavior.hunter.HunterMcpBridge.controlsGame()) engine.tickCaptured(mcSensors::capture, serverFacts::samplesValid);
             else {
                 String refusal = world.refusal(live.resources(), baritone.capture(), engine.outputs().ownBaritone() || engine.outputs().borrowedBaritone());
                 if (refusal == null && !world.legacyRegear() && engine.outputs().foreignMovement()) refusal = "Another producer owns Baritone movement inputs";
@@ -401,6 +402,8 @@ public final class TreeJava extends Module {
     public boolean userPaused() {
         return userPaused;
     }
+
+    public InventoryBridge mcpInventory() { return inventory; }
 
     public boolean pauseAvailable() {
         return isActive() && engine.snapshot().state() != RootState.STOPPED;

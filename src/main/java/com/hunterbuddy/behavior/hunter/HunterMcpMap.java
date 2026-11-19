@@ -47,6 +47,7 @@ final class HunterMcpMap {
         result.addProperty("radiusChunks", radius);
         result.addProperty("observedAt", java.time.Instant.now().toString());
         result.add("center", coords.chunk(dimension.key(), x, z));
+        atlasState(result, atlas.mcpRequest(x, z, radius), grid != null);
         com.hunterbuddy.mcp.McpMapSections sections = new com.hunterbuddy.mcp.McpMapSections(result);
         sections.read("branches", this::branches);
         sections.read("junctions", this::junctions);
@@ -59,6 +60,12 @@ final class HunterMcpMap {
         sections.read("highways", this::highways);
         sections.read("bot", this::bot);
         return limit.finish();
+    }
+
+    static void atlasState(JsonObject result, int pending, boolean runtimeAvailable) {
+        result.addProperty("loading", pending > 0);
+        result.addProperty("pendingTiles", pending);
+        if (!runtimeAvailable) result.addProperty("runtimeSections", "unavailable: bot is off");
     }
 
     private void branches() {
@@ -163,7 +170,7 @@ final class HunterMcpMap {
         if (clipped.isEmpty()) return null;
         JsonObject item = base(branch.id(), clipped.getFirst());
         item.addProperty("parent", id(branch.parent()));
-        item.addProperty("widthChunks", branch.width());
+        item.addProperty("widthChunks", grid == null ? atlas.mcpWidth(branch.id()) : Double.valueOf(branch.width()));
         if (grid == null) item.add("followed", com.google.gson.JsonNull.INSTANCE);
         else item.addProperty("followed", branch.line().stream().allMatch(cell -> grid.trailMap.followed(cell, branch.width())));
         item.addProperty("clipped", clipped.size() != branch.line().size());

@@ -7,6 +7,7 @@
     "InputMixin",
     "QuietClicksMixin",
     "accessors.InputMovementAccessor",
+    "accessors.DisconnectedScreenAccessor",
     "AuraMoveFixMixin",
     "MixinGuiMapWaypointFollower",
     "LivingEntityMixin",

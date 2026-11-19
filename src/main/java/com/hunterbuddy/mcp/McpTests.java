@@ -35,6 +35,7 @@ public final class McpTests {
         record.add("build", build.json());
         record.addProperty("startedAt", Instant.now().toString());
         record.addProperty("from", HunterLogBuffer.get().next());
+        record.add("settingsChanged", new JsonArray());
         mark.accept("TEST_BEGIN " + record.get("id").getAsString() + " " + scenario);
         active = record;
         return active.deepCopy();
@@ -72,6 +73,12 @@ public final class McpTests {
         record.addProperty("truncated", !entries.isEmpty() && entries.getFirst().number() > from + 1);
         finished = record;
         return record.deepCopy();
+    }
+
+    public synchronized void settingChanged(String name, com.google.gson.JsonElement before, com.google.gson.JsonElement after) {
+        if (active == null || finished != null) return;
+        JsonObject change = new JsonObject(); change.addProperty("name", name); change.add("old", before.deepCopy()); change.add("new", after.deepCopy());
+        active.getAsJsonArray("settingsChanged").add(change);
     }
 
     public void save(JsonObject record) throws Exception {

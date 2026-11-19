@@ -30,6 +30,9 @@ final class HunterAtlas {
     private HunterAtlasScene.Source sceneSource;
     private final Map<Long, HunterAtlasData.Tile> tiles = new HashMap<>();
     private final Map<Long, CompletableFuture<HunterAtlasData.Tile>> loading = new HashMap<>();
+    private Set<Long> mcpTiles = Set.of();
+    private final Set<Long> mcpOwned = new HashSet<>();
+    private long mcpUntil;
     private final Map<Long, HunterAtlasData.Tile> dirty = new HashMap<>();
     private final Map<Long, Map<String, HunterAtlasData.Line>> queuedLines = new HashMap<>();
     private final Map<Long, Map<String, HunterAtlasData.Mark>> queuedMarks = new HashMap<>();
@@ -146,6 +149,52 @@ final class HunterAtlas {
     String note(String id) { return notes.getOrDefault(id, ""); }
 
     double width(String id) { return branchWidths.getOrDefault(id, 0.0); }
+    Double mcpWidth(String id) { return branchWidths.get(id); }
+
+    int mcpRequest(double x, double z, int radius) { return mcpRequest(x, z, radius, System.nanoTime()); }
+
+    int mcpRequest(double x, double z, int radius, long now) {
+        mcpPump(now);
+        mcpUntil = now + java.util.concurrent.TimeUnit.SECONDS.toNanos(60);
+        Set<Long> next = new HashSet<>();
+        int size = HunterAtlasData.REGION_CHUNKS;
+        for (int tx = (int) Math.floor((x - radius) / size); tx <= (int) Math.floor((x + radius) / size); tx++) {
+            for (int tz = (int) Math.floor((z - radius) / size); tz <= (int) Math.floor((z + radius) / size); tz++) next.add(HunterCell.key(tx, tz));
+        }
+        mcpTiles = Set.copyOf(next);
+        mcpPrune();
+        for (long key : mcpTiles) {
+            if (!tiles.containsKey(key) && !loading.containsKey(key)) mcpOwned.add(key);
+            request(key);
+        }
+        return (int) mcpTiles.stream().filter(loading::containsKey).count();
+    }
+
+    void mcpPump(long now) {
+        if (mcpUntil == 0) return;
+        poll();
+        if (now >= mcpUntil) mcpRelease();
+    }
+
+    void mcpRelease() {
+        mcpUntil = 0;
+        mcpTiles = Set.of();
+        mcpPrune();
+    }
+
+    private void mcpPrune() {
+        for (long key : Set.copyOf(mcpOwned)) {
+            if (mcpTiles.contains(key)) continue;
+            boolean retained = watched.stream().anyMatch(bounds -> bounds.contains(key)) || dirty.containsKey(key)
+                || queuedLines.containsKey(key) || queuedMarks.containsKey(key) || queuedRemovals.containsKey(key) || removals.containsKey(key)
+                || saving.stream().anyMatch(save -> save.batch().containsKey(key));
+            if (!retained) {
+                loading.remove(key);
+                if (tiles.remove(key) != null) { sceneRevision++; marksRevision++; }
+            }
+            mcpOwned.remove(key);
+        }
+    }
     HunterGrid mcpGrid() { return observedGrid.get(); }
     List<HunterAtlasData.Line> mcpLines() {
         Map<String, HunterAtlasData.Line> result = new LinkedHashMap<>();
@@ -226,6 +275,7 @@ final class HunterAtlas {
     }
 
     CompletableFuture<Void> reset() {
+        mcpRelease();
         tiles.clear(); loading.clear(); dirty.clear(); queuedLines.clear(); queuedMarks.clear(); recorded.clear(); saving.clear(); sceneRevision++; marksRevision++;
         queuedRemovals.clear(); removals.clear(); flownLines.clear();
         observedGrid = new WeakReference<>(null);
