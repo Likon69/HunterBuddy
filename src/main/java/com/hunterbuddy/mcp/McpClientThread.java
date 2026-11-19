@@ -48,7 +48,7 @@ public final class McpClientThread {
         catch (InterruptedException error) { task.cancel(false); Thread.currentThread().interrupt(); throw error; }
         catch (java.util.concurrent.ExecutionException error) {
             if (error.getCause() instanceof IllegalArgumentException invalid) throw invalid;
-            throw new IllegalStateException("client action failed");
+            throw new IllegalStateException("client action failed", error.getCause());
         }
     }
 

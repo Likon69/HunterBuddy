@@ -9,6 +9,7 @@ import com.hunterbuddy.modules.TreeJava;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 
 public final class HunterMcpBridge {
+    static final String HIGHWAY_CORRIDOR_SETTING = HunterSettings.meteorName("modern-highway-corridor");
     private static final double BLOCKS_PER_CHUNK = 16;
     private static final Gson GSON = new Gson();
     private static HunterRuntime runtime;
@@ -96,7 +97,12 @@ public final class HunterMcpBridge {
 
     static boolean orderActive(String server) { return HunterMapOrders.active(server) || HunterBranchRequest.current(server) != null && HunterBranchRequest.current(server).active(); }
 
-    static int highwayCorridor() { return ((Number) module().settings.get("modern-highway-corridor").get()).intValue(); }
+    static int highwayCorridor() {
+        if (runtime != null) return runtime.evaluation().mcpRoute().settings.integer("modern-highway-corridor");
+        var setting = module().settings.get(HIGHWAY_CORRIDOR_SETTING);
+        if (setting == null || !(setting.get() instanceof Number value)) throw new IllegalArgumentException("highway corridor setting unavailable: " + HIGHWAY_CORRIDOR_SETTING);
+        return value.intValue();
+    }
 
     public static String orderText() {
         return HunterMapOrders.describe(HunterWorldSession.serverOf(net.minecraft.client.MinecraftClient.getInstance()), Long.MAX_VALUE);

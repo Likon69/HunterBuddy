@@ -19,10 +19,16 @@ public final class McpRpc {
     private final Map<String, McpTool> tools = new LinkedHashMap<>();
     private final String version;
     private final UnaryOperator<String> sanitize;
+    private final McpFailures failures;
 
     public McpRpc(String version, List<McpTool> tools, UnaryOperator<String> sanitize) {
+        this(version, tools, sanitize, new McpFailures(sanitize, ignored -> {}));
+    }
+
+    public McpRpc(String version, List<McpTool> tools, UnaryOperator<String> sanitize, McpFailures failures) {
         this.version = version;
         this.sanitize = sanitize;
+        this.failures = failures;
         for (McpTool tool : tools) this.tools.put(tool.name(), tool);
     }
 
@@ -128,8 +134,7 @@ public final class McpRpc {
         catch (Exception error) { execution = CompletableFuture.failedFuture(error); }
         return execution.handle((text, failure) -> {
             if (failure != null) {
-                Throwable cause = failure instanceof java.util.concurrent.CompletionException ? failure.getCause() : failure;
-                text = cause instanceof IllegalArgumentException ? cause.getMessage() : "tool failed: " + cause.getClass().getSimpleName();
+                text = failures.report(tool.name(), failure);
             }
             JsonObject content = new JsonObject();
             content.addProperty("type", "text");

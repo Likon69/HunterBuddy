@@ -280,7 +280,7 @@ public final class HunterSettings {
             integers.put(name, () -> value);
             return;
         }
-        Setting<Integer> setting = group.add(new IntSetting.Builder().name("hunter-" + name).description(description)
+        Setting<Integer> setting = group.add(new IntSetting.Builder().name(meteorName(name)).description(description)
             .defaultValue(value).min(min).max(max).sliderRange(min, max).build());
         integers.put(name, setting::get);
     }
@@ -304,6 +304,8 @@ public final class HunterSettings {
     public int integer(String name) {
         return integers.get(name).getAsInt();
     }
+
+    static String meteorName(String name) { return "hunter-" + name; }
 
     void initializeMap(HunterMapPanel panel) {
         if (legacyMapSize != null) panel.initialize(legacyMapSize.get(), legacyMapRadius.get(), legacyMapRotate.get());

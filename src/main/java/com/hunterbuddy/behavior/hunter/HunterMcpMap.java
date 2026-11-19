@@ -47,6 +47,21 @@ final class HunterMcpMap {
         result.addProperty("radiusChunks", radius);
         result.addProperty("observedAt", java.time.Instant.now().toString());
         result.add("center", coords.chunk(dimension.key(), x, z));
+        com.hunterbuddy.mcp.McpMapSections sections = new com.hunterbuddy.mcp.McpMapSections(result);
+        sections.read("branches", this::branches);
+        sections.read("junctions", this::junctions);
+        sections.read("openFronts", this::fronts);
+        sections.read("portals", this::portals);
+        sections.read("exits", this::exits);
+        sections.read("selection", this::selection);
+        sections.read("plan", this::plan);
+        sections.read("forbiddenZones", this::zones);
+        sections.read("highways", this::highways);
+        sections.read("bot", this::bot);
+        return limit.finish();
+    }
+
+    private void branches() {
         JsonArray branches = array("branches");
         if (grid != null) {
             for (HunterTrailMap.Branch branch : grid.trailMap.around((int) Math.floor(x), (int) Math.floor(z), radius)) {
@@ -66,9 +81,10 @@ final class HunterMcpMap {
                 }
             }
         }
+    }
+
+    private void junctions() {
         JsonArray junctions = array("junctions");
-        JsonArray fronts = array("openFronts");
-        JsonArray portals = array("portals");
         if (grid != null) {
             for (HunterTrailMap.Junction junction : grid.trailMap.junctions()) {
                 if (!near(junction.cell())) continue;
@@ -82,12 +98,24 @@ final class HunterMcpMap {
                 item.add("ports", ports);
                 if (!limit.add(junctions, item)) break;
             }
+        }
+    }
+
+    private void fronts() {
+        JsonArray fronts = array("openFronts");
+        if (grid != null) {
             for (HunterFrontier frontier : grid.frontier.values()) {
                 if (!near(frontier.target())) continue;
                 JsonObject item = base(frontier.id(), frontier.target());
                 item.addProperty("branch", id(frontier.segment()));
                 if (!limit.add(fronts, item)) break;
             }
+        }
+    }
+
+    private void portals() {
+        JsonArray portals = array("portals");
+        if (grid != null) {
             for (HunterPortal portal : grid.portals.values()) {
                 long cell = HunterCell.key((int) Math.floor(portal.x() / 16), (int) Math.floor(portal.z() / 16));
                 if (!near(cell)) continue;
@@ -98,8 +126,9 @@ final class HunterMcpMap {
                 if (!limit.add(portals, item)) break;
             }
         }
-        exits();
-        selection();
+    }
+
+    private void zones() {
         JsonObject zones = new JsonObject();
         zones.addProperty("provenance", "memory");
         zones.addProperty("userDefinedZonesAvailable", false);
@@ -107,8 +136,14 @@ final class HunterMcpMap {
         zones.addProperty("policy", "user portal exclusion and highway corridor");
         zones.addProperty("userPortals", route == null ? 0 : route.userPortals.snapshot().stream().filter(value -> value.startsWith(dimension + "|")).count());
         result.add("forbiddenZones", zones);
+    }
+
+    private void highways() {
         JsonObject highways = com.hunterbuddy.mcp.McpHighwaySummary.of(new HunterHighways().distance(dimension, x * 16, z * 16), HunterMcpBridge.highwayCorridor());
         result.add("highways", highways);
+    }
+
+    private void bot() {
         JsonObject bot = HunterMcpBridge.status(coords);
         var client = MinecraftClient.getInstance();
         String current = client.world.getRegistryKey().getValue().toString();
@@ -116,7 +151,6 @@ final class HunterMcpMap {
         bot.addProperty("heading", client.player.getYaw());
         bot.addProperty("provenance", "loaded");
         result.add("bot", bot);
-        return limit.finish();
     }
 
     private JsonObject branch(HunterTrailMap.Branch branch) {
@@ -161,6 +195,10 @@ final class HunterMcpMap {
         JsonArray selected = new JsonArray();
         for (String value : HunterMapSelection.get(server, dimension)) selected.add(id(value));
         result.add("selection", selected);
+    }
+
+    private void plan() {
+        String server = HunterWorldSession.serverOf(MinecraftClient.getInstance());
         JsonArray plan = array("plan");
         HunterSelectionView.View view = HunterSelectionView.get(server);
         if (view == null || view.plan() == null || view.plan().dimension() != dimension) return;

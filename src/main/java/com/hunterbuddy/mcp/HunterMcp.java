@@ -63,7 +63,8 @@ public final class HunterMcp extends Module {
             new BootStatusTool(client, build), new MapDataTool(client, coords, ids), new MapSelectTool(client, ids), new MapOrderTool(client, coords, ids),
             new WaitStartTool(client, waits), new WaitResultTool(waits), new WaitCancelTool(waits),
             new TestBeginTool(client, tests), new TestEndTool(client, tests), new TestListTool(tests));
-        server = new McpServer(host.get(), port.get(), secret, new McpRpc(version, tools, text -> text.replace(secret, "[token hidden]")), HunterBuddyAddon.LOG::info);
+        McpFailures failures = new McpFailures(text -> coords.relativeCopy().text(text.replace(secret, "[token hidden]"), "unknown"), HunterBuddyAddon.LOG::warn);
+        server = new McpServer(host.get(), port.get(), secret, new McpRpc(version, tools, text -> text.replace(secret, "[token hidden]"), failures), HunterBuddyAddon.LOG::info);
     }
 
     @Override
