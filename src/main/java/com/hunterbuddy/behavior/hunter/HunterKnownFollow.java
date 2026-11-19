@@ -59,12 +59,39 @@ final class HunterKnownFollow {
         if (id == null) return stop("no-branch", 0);
         if (map.offBranch()) return stop("off-branch", 0);
         List<Long> onward = map.onward(2 * radius);
+        if (onward.size() < 2 && hop(map, id, onward)) onward = map.onward(2 * radius);
         List<Long> ahead = new ArrayList<>();
         for (int at = 1; at < onward.size() && terrain.trail(onward.get(at)); at++) ahead.add(onward.get(at));
         if (ahead.isEmpty()) return stop("gap", 0);
         List<Long> fresh = ahead.stream().takeWhile(cell -> !followed.contains(cell)).toList();
         if (fresh.isEmpty() || fresh.size() < ahead.stream().filter(cell -> !followed.contains(cell)).count()) return stop("already-followed", ahead.size());
         return path(id, onward.getFirst(), fresh, terrain, here, usable);
+    }
+
+    private boolean hop(HunterTrailMap map, String id, List<Long> onward) {
+        if (onward.isEmpty()) return false;
+        long end = onward.getFirst();
+        Double flown = map.followedHeading();
+        double heading = flown != null ? flown : map.travelHeading();
+        String best = null;
+        long bestEntrance = 0;
+        double bestAlignment = Double.NEGATIVE_INFINITY;
+        for (HunterTrailMap.Junction junction : map.junctions()) {
+            if (junction.ports().stream().noneMatch(port -> port.branch().equals(id) && HunterFrontPath.cellsApart(port.cell(), end) <= 1)) continue;
+            for (HunterTrailMap.Port port : junction.ports()) {
+                if (port.branch().equals(id)) continue;
+                map.select(port.branch(), port.cell(), heading);
+                List<Long> ahead = map.onward(2);
+                if (ahead.size() < 2 || followed.contains(ahead.get(1))) continue;
+                double alignment = Math.cos(Math.atan2(HunterCell.z(ahead.get(1)) - HunterCell.z(ahead.getFirst()), HunterCell.x(ahead.get(1)) - HunterCell.x(ahead.getFirst())) - heading);
+                if (alignment > bestAlignment) { best = port.branch(); bestEntrance = port.cell(); bestAlignment = alignment; }
+            }
+        }
+        map.select(best != null ? best : id, best != null ? bestEntrance : end, heading);
+        if (best == null) return false;
+        String from = id, to = best;
+        note("hop:" + to, () -> "KNOWN_HOP from=" + from.substring(0, Math.min(SHORT_ID, from.length())) + " to=" + to.substring(0, Math.min(SHORT_ID, to.length())));
+        return true;
     }
 
     Optional<HunterFrontPath.Found> selected(String id, List<Long> onward, HunterFrontTerrain terrain) {
