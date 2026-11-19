@@ -7,6 +7,7 @@ import net.minecraft.client.gui.screen.GameMenuScreen;
 import net.minecraft.client.gui.screen.multiplayer.ConnectScreen;
 import net.minecraft.client.network.ServerAddress;
 import net.minecraft.client.network.ServerInfo;
+import net.minecraft.client.option.ServerList;
 import net.minecraft.client.world.ClientWorld;
 
 public final class McpServers {
@@ -17,9 +18,22 @@ public final class McpServers {
         McpInputs.only(args, "address");
         var mc = MinecraftClient.getInstance();
         String address = policy.authorize(McpInputs.text(args, "address", null), allowed.get(), McpScreens.label(mc), mc.world != null);
-        ServerInfo info = new ServerInfo("MCP", address, ServerInfo.ServerType.OTHER);
-        ConnectScreen.connect(mc.currentScreen, mc, ServerAddress.parse(address), info, false, null);
-        return state(mc);
+        ServerList servers = new ServerList(mc);
+        servers.loadFile();
+        ServerInfo info = select(address, servers);
+        ConnectScreen.connect(mc.currentScreen, mc, ServerAddress.parse(info.address), info, false, null);
+        JsonObject result = state(mc);
+        result.addProperty("serverKey", info.address);
+        return result;
+    }
+    static ServerInfo select(String address, ServerList servers) {
+        String target = McpConnectPolicy.canonical(address);
+        for (int i = 0; i < servers.size(); i++) {
+            ServerInfo entry = servers.get(i);
+            try { if (McpConnectPolicy.canonical(entry.address).equals(target)) return entry; }
+            catch (IllegalArgumentException ignored) {}
+        }
+        return new ServerInfo("MCP", address, ServerInfo.ServerType.OTHER);
     }
     public JsonObject disconnect() {
         var mc = MinecraftClient.getInstance();

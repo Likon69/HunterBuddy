@@ -16,13 +16,13 @@ public final class McpConnectPolicy {
         if (worldOpen) throw new IllegalArgumentException("world is open");
         if (!Set.of("title", "multiplayer", "disconnected").contains(screen)) throw new IllegalArgumentException("not at server menu");
         String target = canonical(address);
-        boolean listed = false;
-        for (String entry : allowed.split(",")) if (!entry.isBlank() && canonical(entry).equals(target)) { listed = true; break; }
-        if (!listed) throw new IllegalArgumentException("server not allowed");
+        String listed = null;
+        for (String entry : allowed.split(",")) if (!entry.isBlank() && canonical(entry).equals(target)) { listed = entry; break; }
+        if (listed == null) throw new IllegalArgumentException("server not allowed");
         long now = clock.getAsLong();
         if (attempted && now - lastAttempt < java.util.concurrent.TimeUnit.SECONDS.toNanos(60)) throw new IllegalArgumentException("server connection cooldown: 60 seconds");
         attempted = true; lastAttempt = now;
-        return target;
+        return listed;
     }
     static String canonical(String address) {
         try {

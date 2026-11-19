@@ -23,6 +23,7 @@ public final class BootStatusTool implements McpTool {
             result.addProperty("startedAt", java.time.Instant.ofEpochMilli(started).toString());
             result.addProperty("uptimeMs", System.currentTimeMillis() - started);
             result.addProperty("worldOpen", mc.world != null);
+            result.addProperty("serverKey", com.hunterbuddy.behavior.hunter.HunterWorldSession.serverOf(mc));
             result.addProperty("dimension", mc.world == null ? null : McpDimension.key(mc.world.getRegistryKey().getValue().toString()));
             McpScreens.describe(result, mc, coords);
             return result.toString();

@@ -29,7 +29,7 @@ public final class HunterWorldSession {
         return new Binding(State.CHANGED, server, serverOf(client), next, nextWorld, nextConnection, nextConnection != connectionId);
     }
 
-    static String serverOf(MinecraftClient client) {
+    public static String serverOf(MinecraftClient client) {
         return client.getCurrentServerEntry() != null ? client.getCurrentServerEntry().address
             : client.getServer() == null ? "local" : client.getServer().getSavePath(WorldSavePath.ROOT).toAbsolutePath().normalize().toString();
     }
