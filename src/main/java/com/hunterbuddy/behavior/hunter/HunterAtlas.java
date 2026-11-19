@@ -146,6 +146,13 @@ final class HunterAtlas {
     String note(String id) { return notes.getOrDefault(id, ""); }
 
     double width(String id) { return branchWidths.getOrDefault(id, 0.0); }
+    HunterGrid mcpGrid() { return observedGrid.get(); }
+    List<HunterAtlasData.Line> mcpLines() {
+        Map<String, HunterAtlasData.Line> result = new LinkedHashMap<>();
+        for (HunterAtlasData.Tile tile : tiles.values()) result.putAll(tile.lines());
+        queuedLines.values().forEach(result::putAll);
+        return List.copyOf(result.values());
+    }
 
     long marksRevision() { return marksRevision; }
 

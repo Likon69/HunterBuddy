@@ -30,6 +30,7 @@ public final class HunterRuntime implements AutoCloseable, HunterRouteRuntime {
         this.log = line -> {
             sink.accept(line);
             HunterJournal.get().add(line);
+            HunterLogBuffer.get().add(line, this::mcpDimension);
         };
         world = new HunterWorldSession(client);
         regions = new HunterRegionMemory(client, settings, log, world);
@@ -49,6 +50,7 @@ public final class HunterRuntime implements AutoCloseable, HunterRouteRuntime {
     }
 
     public void start() {
+        HunterMcpBridge.observe(this);
         HunterJournal.get().begin();
         HunterMapOrders.clearMovement();
         bind();
@@ -144,6 +146,7 @@ public final class HunterRuntime implements AutoCloseable, HunterRouteRuntime {
     public void log(String message) { log.accept("HunterBot " + message); }
     public void trace(String message) { traceSink.accept("HunterBot " + message); }
     public HunterWorldSession world() { return world; }
+    private String mcpDimension() { return com.hunterbuddy.mcp.McpDimension.key(world == null || world.dimension() == null ? null : world.dimension().key()); }
     public HunterRegionMemory regions() { return regions; }
     public HunterChunkIntake chunks() { return chunks; }
     public HunterSignalIntake signals() { return signals; }
@@ -156,6 +159,7 @@ public final class HunterRuntime implements AutoCloseable, HunterRouteRuntime {
 
     @Override
     public void close() {
+        HunterMcpBridge.release(this);
         if (closed) return;
         closed = true;
         HunterJournal.get().end();

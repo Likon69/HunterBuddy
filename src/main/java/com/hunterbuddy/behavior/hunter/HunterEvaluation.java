@@ -40,6 +40,7 @@ public final class HunterEvaluation {
     }
 
     public void route(HunterRoute route) { this.route = route; }
+    HunterRoute mcpRoute() { return route; }
 
     private HunterNode retained(HunterNode node) {
         return route == null ? null : route.skipMemory.retained(node);

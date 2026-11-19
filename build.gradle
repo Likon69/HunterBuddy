@@ -88,3 +88,19 @@ test {
     useJUnitPlatform()
     classpath += sourceSets.main.compileClasspath
 }
+
+def mcpCommit = file('.git').exists() ? providers.exec { commandLine 'git', 'rev-parse', 'HEAD' }.standardOutput.asText.map { it.trim() } : providers.provider { 'unknown' }
+def mcpDirty = file('.git').exists() ? providers.exec { commandLine 'git', 'status', '--porcelain', '--untracked-files=no' }.standardOutput.asText.map { !it.trim().isEmpty() } : providers.provider { true }
+def mcpMetadata = layout.buildDirectory.dir('generated/mcpResources')
+tasks.register('generateMcpBuildInfo') {
+    inputs.property('commit', mcpCommit)
+    inputs.property('dirty', mcpDirty)
+    outputs.dir(mcpMetadata)
+    doLast {
+        def destination = mcpMetadata.get().file('hunterbuddy-mcp-build.properties').asFile
+        destination.parentFile.mkdirs()
+        destination.setText("commit=${mcpCommit.get()}\ndirty=${mcpDirty.get()}\n", 'UTF-8')
+    }
+}
+sourceSets.main.resources.srcDir(mcpMetadata)
+tasks.named('processResources') { dependsOn 'generateMcpBuildInfo' }

@@ -69,6 +69,8 @@ final class HunterMapScreen extends Screen {
         this.server = server;
         this.dimension = dimension;
         home = dimension;
+        selected.addAll(HunterMapSelection.get(server, dimension));
+        selectedLengths.putAll(HunterMapSelection.lengths(server, dimension));
         centerOnPlayer();
     }
 
@@ -108,6 +110,7 @@ final class HunterMapScreen extends Screen {
     private void clearSelection() {
         selected.clear();
         selectedLengths.clear();
+        HunterMapSelection.set(server, dimension, List.of(), Map.of());
     }
 
     @Override
@@ -151,7 +154,7 @@ final class HunterMapScreen extends Screen {
     static Set<String> selected(HunterDimension dimension) {
         MinecraftClient client = MinecraftClient.getInstance();
         if (!(client.currentScreen instanceof HunterMapScreen screen) || !screen.server.equals(HunterWorldSession.serverOf(client))) return Set.of();
-        return Set.copyOf(screen.dimension == dimension ? screen.selected : screen.keptSelected.getOrDefault(dimension, Set.of()));
+        return new LinkedHashSet<>(screen.dimension == dimension ? screen.selected : screen.keptSelected.getOrDefault(dimension, new LinkedHashSet<>(HunterMapSelection.get(screen.server, dimension))));
     }
 
     private void drawMap(DrawContext context, HunterAtlasCanvas canvas) {
@@ -273,11 +276,27 @@ final class HunterMapScreen extends Screen {
             selected.clear();
             selectedLengths.clear();
         }
-        if (line == null) return;
+        if (line == null) { HunterMapSelection.set(server, dimension, List.of(), Map.of()); return; }
         if (toggle && selected.remove(line.id())) selectedLengths.remove(line.id());
         else {
             selected.add(line.id());
             selectedLengths.put(line.id(), line.summary().blocks() / BLOCKS_PER_CHUNK);
+        }
+        HunterMapSelection.set(server, dimension, List.copyOf(selected), selectedLengths);
+    }
+
+    static void mcpSelection(String server, HunterDimension dimension, List<String> ids, Map<String, Double> lengths) {
+        HunterMapSelection.set(server, dimension, ids, lengths);
+        if (MinecraftClient.getInstance().currentScreen instanceof HunterMapScreen screen && screen.server.equals(server)) {
+            if (screen.dimension == dimension) {
+                screen.selected.clear();
+                screen.selected.addAll(ids);
+                screen.selectedLengths.clear();
+                screen.selectedLengths.putAll(lengths);
+            } else {
+                screen.keptSelected.put(dimension, new LinkedHashSet<>(ids));
+                screen.keptLengths.put(dimension, new HashMap<>(lengths));
+            }
         }
     }
 
@@ -454,8 +473,8 @@ final class HunterMapScreen extends Screen {
         dimension = dimension.opposite();
         selected.clear();
         selectedLengths.clear();
-        selected.addAll(keptSelected.getOrDefault(dimension, Set.of()));
-        selectedLengths.putAll(keptLengths.getOrDefault(dimension, Map.of()));
+        selected.addAll(keptSelected.getOrDefault(dimension, new LinkedHashSet<>(HunterMapSelection.get(server, dimension))));
+        selectedLengths.putAll(keptLengths.getOrDefault(dimension, HunterMapSelection.lengths(server, dimension)));
     }
 
     private String dimensionName() { return dimension == HunterDimension.NETHER ? "Nether" : "Overworld"; }
