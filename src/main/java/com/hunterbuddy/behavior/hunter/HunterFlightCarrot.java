@@ -4,6 +4,7 @@ import com.hunterbuddy.behavior.core.Sensors;
 import com.hunterbuddy.behavior.mc.FlightPlan;
 import java.util.HashSet;
 import java.util.List;
+import java.util.OptionalInt;
 import java.util.Set;
 import net.minecraft.util.math.BlockPos;
 
@@ -23,6 +24,7 @@ final class HunterFlightCarrot {
     private BlockPos desired;
     private HunterTrailCarrot.Goal pointGoal;
     private List<HunterGroundPoint> lavaPath;
+    private OptionalInt lavaGap = OptionalInt.empty();
     private long trailLoggedAt = -TRAIL_LOG_TICKS;
     private long raisedLoggedAt = -TRAIL_LOG_TICKS;
     private HunterGoalSource source = HunterGoalSource.BRANCH;
@@ -111,7 +113,14 @@ final class HunterFlightCarrot {
         HunterFollowGoal goal = route.pilot.path(sensors);
         if (goal == null) return new HunterPathResult.Pending<>();
         source = goal.source();
-        return aimed(new HunterPathResult.Ready<>(goal.path()), sensors, distance);
+        List<HunterGroundPoint> path = freeFollow(goal)
+            ? trail.extendedToMinimum(goal.path(), new HunterGroundPoint(sensors.x(), sensors.z())) : goal.path();
+        return aimed(new HunterPathResult.Ready<>(path), sensors, distance);
+    }
+
+    private boolean freeFollow(HunterFollowGoal goal) {
+        return goal.source() == HunterGoalSource.AHEAD && !route.selection.active() && !route.lineActive()
+            && !route.frontierChosen() && !route.returningToAnchor() && !route.returnToTrailDue() && !route.crossingApproachActive();
     }
 
     private BlockPos carrotAt(List<HunterGroundPoint> path, Sensors sensors) {
@@ -202,8 +211,16 @@ final class HunterFlightCarrot {
     }
 
     private BlockPos lavaCleared(BlockPos carrot, Sensors sensors) {
-        return lavaPath == null ? carrot : new BlockPos(carrot.getX(), route.lavaClearance.raise(carrot.getY(), sensors.feetY(), lavaPath), carrot.getZ());
+        if (lavaPath == null) {
+            lavaGap = OptionalInt.empty();
+            return carrot;
+        }
+        BlockPos cleared = new BlockPos(carrot.getX(), route.lavaClearance.raise(carrot.getY(), sensors.feetY(), lavaPath), carrot.getZ());
+        lavaGap = route.lavaClearance.gap(cleared.getY(), sensors.feetY(), lavaPath);
+        return cleared;
     }
+
+    String lavaGapNote() { return " lavaGap=" + (lavaGap.isPresent() ? String.valueOf(lavaGap.getAsInt()) : "none"); }
 
     private BlockPos outOfBlocks(BlockPos carrot) {
         if (route.dimension() == HunterDimension.NETHER || !route.world.loaded(carrot) || open(carrot)) return carrot;

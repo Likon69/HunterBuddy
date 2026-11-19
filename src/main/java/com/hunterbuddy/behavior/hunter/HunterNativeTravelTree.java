@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter;
 
+import com.hunterbuddy.behavior.core.ExitReason;
 import com.hunterbuddy.behavior.core.FailureCode;
 import com.hunterbuddy.behavior.core.Node;
 import com.hunterbuddy.behavior.mc.FlightPlan;
@@ -21,6 +22,7 @@ import com.hunterbuddy.behavior.nodes.RepeatUntil;
 import com.hunterbuddy.behavior.nodes.RestartPolicy;
 import com.hunterbuddy.behavior.nodes.Selector;
 import com.hunterbuddy.behavior.nodes.Sequence;
+import com.hunterbuddy.behavior.nodes.StopBot;
 import com.hunterbuddy.behavior.nodes.SteadyFlight;
 import com.hunterbuddy.behavior.nodes.Succeed;
 import com.hunterbuddy.behavior.nodes.Timeout;
@@ -83,6 +85,7 @@ public final class HunterNativeTravelTree {
     private static Node decide(HunterNativeCourse course, Function<HunterNativeCourse, Node> flyPath) {
         return new ReactiveSelector("native-elytra-travel",
             recoverTakeoff(course),
+            recoverStuckTakeoff(course),
             new Guard(new Condition("native-failed", sensors -> course.failed()), new Succeed()),
             refuseInvalidSettings(course),
             landWhenDue(course),
@@ -97,6 +100,26 @@ public final class HunterNativeTravelTree {
         return held(new Condition("takeoff-recovery-due", sensors -> course.takeoffRecoveryDue()),
             new Sequence("recover-failed-takeoff", new HunterBeginTakeoffRetry(course),
                 new Selector("pillar-when-clear", pillarForTakeoff(course), new Succeed()), new HunterResumeTakeoff(course)));
+    }
+
+    private static Node recoverStuckTakeoff(HunterNativeCourse course) {
+        return held(new Condition("takeoff-stuck", sensors -> course.takeoffStuck()),
+            new Sequence("exit-stuck-takeoff", new HunterNoteTakeoffStuck(course),
+                new Selector("pillar-or-stop", pillarOutOfStuckTakeoff(course), stopStuckTakeoff(course))));
+    }
+
+    private static Node pillarOutOfStuckTakeoff(HunterNativeCourse course) {
+        return new Sequence("pillar-out-of-stuck-takeoff",
+            new Condition("stuck-pillar-possible", sensors -> course.stuckExit() == HunterTakeoffExit.PILLAR),
+            preparePillarBlock(course),
+            new Timeout(TAKEOFF_PILLAR_TICKS, new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK, Resource.SLOT, Resource.INTERACT),
+                LeasePolicy.WAIT, new PillarUp(ctx -> course.takeoffPillarY, course.plan.world, course.plan.outputs))),
+            new HunterEndTakeoffStuck(course, false));
+    }
+
+    private static Node stopStuckTakeoff(HunterNativeCourse course) {
+        return new Sequence("stop-stuck-takeoff", new HunterEndTakeoffStuck(course, true),
+            StopBot.withReason(ExitReason.STOPPED, ctx -> "takeoff stuck: " + course.stuckReason()));
     }
 
     private static Node pillarForTakeoff(HunterNativeCourse course) {

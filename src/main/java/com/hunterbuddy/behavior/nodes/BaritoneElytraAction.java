@@ -61,7 +61,7 @@ abstract class BaritoneElytraAction extends RocketAction {
                 airborne.run();
             }
             if (++waiting > TAKEOFF_WAIT_TICKS && !outputs.ownElytra() && !landing(ctx))
-                return fail(ctx.sensors().onGround() && !ctx.sensors().gliding() && nearStart(ctx)
+                return fail(!flew && !ctx.sensors().gliding() && nearStart(ctx)
                     ? FailureCode.TAKEOFF_FAILED : FailureCode.UNREACHABLE, "elytra process ended before arrival");
             return afterCommand(ctx, pos);
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }

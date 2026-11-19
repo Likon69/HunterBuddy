@@ -8,8 +8,10 @@ import com.hunterbuddy.behavior.core.Sensors;
 import com.hunterbuddy.behavior.core.TickContext;
 import com.hunterbuddy.behavior.mc.FlightPlan;
 import com.hunterbuddy.behavior.nodes.BaritoneElytraTo;
+import com.hunterbuddy.behavior.resource.ConsumablePolicy;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import net.minecraft.item.Items;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.registry.tag.FluidTags;
@@ -23,11 +25,14 @@ public class HunterNativeCourse {
     final Consumer<String> log;
     final HunterFlightDistance flightDistance;
     final HunterRetargetRule retargets;
+    Supplier<String> sendNote = () -> "";
     private static final int MAX_TAKEOFF_RETRIES = 3;
     static final int TAKEOFF_PILLAR_BLOCKS = 3;
     double takeoffPillarY;
     BlockPos takeoffPlatform;
     int takeoffAttempts;
+    boolean stuckPillared;
+    boolean takeoffStopped;
     boolean prepared;
     boolean launched;
     boolean arrived;
@@ -62,8 +67,15 @@ public class HunterNativeCourse {
         return retargets.reason(distanceToCommanded(ctx.sensors()), turnTo(heading), deviationFromCommanded(desired), ctx.tick());
     }
 
-    boolean finished() { return arrived || failed() && !takeoffRecoveryDue(); }
+    boolean finished() { return arrived || failed() && !takeoffRecoveryDue() && !takeoffStuck(); }
     boolean takeoffRecoveryDue() { return failureCode == FailureCode.TAKEOFF_FAILED && takeoffAttempts < MAX_TAKEOFF_RETRIES; }
+    boolean takeoffStuck() { return failureCode == FailureCode.TAKEOFF_FAILED && takeoffAttempts >= MAX_TAKEOFF_RETRIES && !takeoffStopped; }
+    HunterTakeoffExit stuckExit() { return HunterTakeoffExit.choose(stuckPillared, pillarAvailable(), spareObsidian(), TAKEOFF_PILLAR_BLOCKS); }
+    int spareObsidian() { return Math.max(0, plan.world.count(Items.OBSIDIAN) - ConsumablePolicy.OBSIDIAN_RESERVE); }
+    String stuckReason() {
+        if (stuckPillared) return "takeoff failed again after the pillar";
+        return pillarAvailable() ? "not enough obsidian above the reserve to pillar" : "no free column to pillar at this spot";
+    }
     void noteAirborne() { takeoffAttempts = 0; }
     boolean pillarDry(Sensors sensors) {
         return !sensors.inLava() && pillarColumnDry();

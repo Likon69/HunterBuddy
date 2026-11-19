@@ -102,15 +102,31 @@ final class HunterTrailCarrot {
         return run;
     }
 
-    private List<HunterGroundPoint> extendedPoint(List<HunterGroundPoint> arrival, HunterGroundPoint from, Goal goal, double distance) {
+    List<HunterGroundPoint> extendedToMinimum(List<HunterGroundPoint> path, HunterGroundPoint from) {
+        HunterGroundPoint last = path.getLast();
+        if (path.size() < 2 || from.distanceTo(last) >= minimum.getAsDouble() + GOAL_ROUNDING_MARGIN) return path;
+        Goal goal = new Goal(last, runHeading(path, Math.atan2(last.z() - from.z(), last.x() - from.x())));
+        if (entersHighway(goal)) return path;
+        return joined(path, List.of(pointBeyond(goal, minimumExtension(goal, from))));
+    }
+
+    private double minimumExtension(Goal goal, HunterGroundPoint from) {
         double projection = (goal.point().x() - from.x()) * Math.cos(goal.heading())
             + (goal.point().z() - from.z()) * Math.sin(goal.heading());
         double minimumDistance = minimum.getAsDouble() + GOAL_ROUNDING_MARGIN;
         double separation = from.distanceTo(goal.point());
-        double extension = Math.max(distance, -projection + Math.sqrt(Math.max(0,
-            projection * projection + minimumDistance * minimumDistance - separation * separation)));
-        return joined(arrival, List.of(new HunterGroundPoint(goal.point().x() + Math.cos(goal.heading()) * extension,
-            goal.point().z() + Math.sin(goal.heading()) * extension)));
+        return -projection + Math.sqrt(Math.max(0,
+            projection * projection + minimumDistance * minimumDistance - separation * separation));
+    }
+
+    private static HunterGroundPoint pointBeyond(Goal goal, double extension) {
+        return new HunterGroundPoint(goal.point().x() + Math.cos(goal.heading()) * extension,
+            goal.point().z() + Math.sin(goal.heading()) * extension);
+    }
+
+    private List<HunterGroundPoint> extendedPoint(List<HunterGroundPoint> arrival, HunterGroundPoint from, Goal goal, double distance) {
+        double extension = Math.max(distance, minimumExtension(goal, from));
+        return joined(arrival, List.of(pointBeyond(goal, extension)));
     }
 
     private boolean entersHighway(Goal goal) {
