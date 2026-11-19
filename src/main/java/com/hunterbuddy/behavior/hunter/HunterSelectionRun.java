@@ -5,6 +5,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 
 final class HunterSelectionRun {
     enum Phase { PENDING, ACCESS, FOLLOW }
@@ -15,6 +16,8 @@ final class HunterSelectionRun {
     private Phase phase = Phase.PENDING;
     private List<Long> line = List.of();
     private final Set<Long> corridor = new HashSet<>();
+    private CompletableFuture<Map<String, HunterTrailMap.Branch>> reading;
+    private boolean waiting;
     private int createdAtStart;
     private int forgottenAtStart;
     private boolean limitShown;
@@ -30,7 +33,21 @@ final class HunterSelectionRun {
     boolean following() { return active() && !finished() && phase == Phase.FOLLOW; }
     HunterSelectionPlan plan() { return plan; }
     List<Long> line() { return line; }
-    boolean contains(long cell) { return corridor.contains(cell); }
+    boolean contains(long cell) { settle(); return corridor.contains(cell); }
+    boolean waiting() { return waiting; }
+    void waiting(boolean value) { waiting = value; }
+
+    private void settle() {
+        if (reading == null || !reading.isDone()) return;
+        CompletableFuture<Map<String, HunterTrailMap.Branch>> done = reading;
+        reading = null;
+        if (done.isCompletedExceptionally() || plan == null) return;
+        Map<String, HunterTrailMap.Branch> branches = done.getNow(Map.of());
+        plan.steps().stream().filter(step -> step.start() != null && branches.containsKey(step.id()) && !prepared.containsKey(step.id())).forEach(step -> {
+            prepared.put(step.id(), branches.get(step.id()));
+            corridor.addAll(HunterSelectionCorridor.of(branches.get(step.id()), step));
+        });
+    }
     HunterTrailMap.Branch branch(String id) { return prepared.get(id); }
     HunterFollowGoal goal() { return goal; }
     int budget() { return budget; }
@@ -48,6 +65,8 @@ final class HunterSelectionRun {
         prepared.putAll(branches);
         line = List.of();
         goal = null;
+        waiting = false;
+        reading = null;
         corridor.clear();
         prepared.forEach((id, branch) -> plan.steps().stream().filter(step -> step.id().equals(id) && step.start() != null)
             .forEach(step -> corridor.addAll(HunterSelectionCorridor.of(branch, step))));
@@ -67,6 +86,8 @@ final class HunterSelectionRun {
         Map<String, HunterTrailMap.Branch> bits = new HashMap<>();
         value.steps().stream().filter(step -> step.path() != null && step.path().size() >= 2).forEach(step -> bits.put(step.id(), step.branch()));
         install(new HunterSelectionPlan(value.dimension(), List.copyOf(value.steps()), value.index(), value.vertex()), bits);
+        List<String> unread = value.steps().stream().filter(step -> step.path() == null && step.start() != null).map(HunterSelectionPlan.Step::id).distinct().toList();
+        if (!unread.isEmpty()) reading = route.runtime.regions().selectionBranches(unread);
         show("selection resumed " + Math.min(value.index() + 1, value.steps().size()) + "/" + value.steps().size(), true);
     }
 
@@ -92,7 +113,7 @@ final class HunterSelectionRun {
         route.runtime.log("SELECTION_EXITS added=" + (route.pilot.exitsCreated() - createdAtStart) + " open=" + route.pilot.exitsOpen());
     }
 
-    void follow() { phase = Phase.FOLLOW; }
+    void follow() { phase = Phase.FOLLOW; waiting = false; }
     void vertex(int value) { plan = plan.at(value); }
 
     void advance(String reason) {
@@ -106,6 +127,7 @@ final class HunterSelectionRun {
         }
         plan = plan.next();
         phase = Phase.PENDING;
+        waiting = false;
         line = List.of();
         goal = null;
         show(reason == null ? "selection " + Math.min(plan.index() + 1, plan.steps().size()) + "/" + plan.steps().size()
@@ -118,6 +140,8 @@ final class HunterSelectionRun {
         route.runtime.log("SELECTION_CANCEL reason=" + reason);
         logExits();
         corridor.clear();
+        reading = null;
+        waiting = false;
         plan = null;
         prepared.clear();
         line = List.of();
@@ -129,6 +153,8 @@ final class HunterSelectionRun {
         route.runtime.log("SELECTION_DONE");
         logExits();
         corridor.clear();
+        reading = null;
+        waiting = false;
         plan = null;
         prepared.clear();
         line = List.of();

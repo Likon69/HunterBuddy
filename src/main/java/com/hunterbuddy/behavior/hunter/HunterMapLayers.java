@@ -21,7 +21,7 @@ final class HunterMapLayers {
         }
     }
 
-    private final Set<Layer> shown = EnumSet.of(Layer.PORTALS, Layer.ATTEMPTS, Layer.CANDIDATES, Layer.JUNCTIONS, Layer.FRONTIERS);
+    private static final Set<Layer> shown = EnumSet.of(Layer.PORTALS, Layer.ATTEMPTS, Layer.CANDIDATES, Layer.JUNCTIONS, Layer.FRONTIERS);
     private int hiddenMarkers;
 
     HunterMapLayers() { refresh(); }

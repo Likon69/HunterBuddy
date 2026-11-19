@@ -15,7 +15,7 @@ final class HunterSelectionCorridor {
     }
 
     static Set<Long> widen(List<Long> line, double width) {
-        int radius = (int) Math.ceil(Math.max(0, width));
+        int radius = (int) Math.ceil(Math.max(0, width) / 2) + 1;
         Set<Long> cells = new HashSet<>();
         for (long cell : line) {
             for (int dx = -radius; dx <= radius; dx++) {

@@ -20,6 +20,7 @@ final class HunterSelectionProgress {
         String id = route.selection.plan().current().id();
         if (route.clockTick - lastSeen > 1) restart(sensors);
         lastSeen = route.clockTick;
+        if (route.selection.waiting()) { restart(sensors); return false; }
         double moved = Math.hypot(sensors.x() - x, sensors.z() - z);
         if (!id.equals(branch)) { branch = id; relaunched = false; restart(sensors); }
         else if (moved > route.settings.integer("stalled-move-blocks")) restart(sensors);

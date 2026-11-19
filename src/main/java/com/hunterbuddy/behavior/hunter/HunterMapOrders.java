@@ -65,9 +65,12 @@ final class HunterMapOrders {
         return queue == null ? null : queue.peek();
     }
 
-    static boolean selectionPending(String server) { Order order = next(server); return order != null && order.kind() == Kind.FOLLOW_SELECTION; }
-    static boolean crossSelectionPending(String server) { Order order = next(server); return order != null && order.kind() == Kind.CROSS_SELECTION; }
-    static Order peekSelection(String server) { Order order = next(server); return order != null && order.selection() ? order : null; }
+    static boolean selectionPending(String server) { Order order = peekSelection(server); return order != null && order.kind() == Kind.FOLLOW_SELECTION; }
+    static boolean crossSelectionPending(String server) { Order order = peekSelection(server); return order != null && order.kind() == Kind.CROSS_SELECTION; }
+    static Order peekSelection(String server) {
+        Queue<Order> queue = PENDING.get(String.valueOf(server));
+        return queue == null ? null : queue.stream().filter(Order::selection).findFirst().orElse(null);
+    }
     static boolean otherPending(String server) {
         Queue<Order> queue = PENDING.get(String.valueOf(server));
         return queue != null && queue.stream().anyMatch(order -> order.kind() == Kind.CANCEL || goes(order) && order.kind() != Kind.FOLLOW_SELECTION);
@@ -75,8 +78,8 @@ final class HunterMapOrders {
     static boolean cancelPending(String server) { Order order = next(server); return order != null && order.kind() == Kind.CANCEL; }
 
     static Order takeSelection(String server) {
-        if (peekSelection(server) == null) return null;
-        return PENDING.get(String.valueOf(server)).poll();
+        Order order = peekSelection(server);
+        return order != null && PENDING.get(String.valueOf(server)).remove(order) ? order : null;
     }
 
     static List<Order> drain(String server) {

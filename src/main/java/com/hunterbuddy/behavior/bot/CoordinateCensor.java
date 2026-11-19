@@ -5,7 +5,12 @@ import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
 public final class CoordinateCensor {
-    private static final Pattern COMMAS = Pattern.compile("(?<![\\d.])-?\\d{3,}(?:\\.\\d+)?(?:\\s*,\\s*-?\\d+(?:\\.\\d+)?){1,2}");
+    private static final String NUMBER = "-?\\d+(?:\\.\\d+)?";
+    private static final String LONG_NUMBER = "-?\\d{4,}(?:\\.\\d+)?";
+    private static final String SEPARATOR = "\\s*,\\s*";
+    private static final Pattern COMMAS = Pattern.compile("(?<![\\d.])(?:-?\\d{3,}(?:\\.\\d+)?(?:" + SEPARATOR + NUMBER + "){1,2}"
+        + "|" + NUMBER + SEPARATOR + LONG_NUMBER + "(?:" + SEPARATOR + NUMBER + ")?"
+        + "|" + NUMBER + SEPARATOR + NUMBER + SEPARATOR + LONG_NUMBER + ")");
     private static final Pattern UNDERSCORES = Pattern.compile("-?\\d{3,}_-?\\d{3,}");
     private static final Pattern CHUNKS = Pattern.compile("(?::-?\\d{4,}){2}");
     private static final Pattern PACKED = Pattern.compile("\\b(returnTo|key|cell|lastKnown)=-?\\d{6,}");

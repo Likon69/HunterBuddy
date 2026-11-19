@@ -19,6 +19,7 @@ final class HunterReachSelectionBranch extends Action {
             long start = route.selection.line().get(vertex);
             if (route.movement.reached(route.navigation.point(start, ctx.sensors().feetY()), HunterMoveKind.TRANSIT)) return Success.INSTANCE;
             HunterPathResult<Long> path = route.travelWaypoint(start, "SELECTION_ACCESS id=" + route.selection.plan().current().id());
+            route.selection.waiting(path instanceof HunterPathResult.Pending<Long>);
             if (path instanceof HunterPathResult.Pending<Long>) return new Running("waiting for the known-terrain branch access path");
             route.aim(path.require(), ctx);
             if (route.legRefused) return fail(FailureCode.UNREACHABLE, "branch access refused");
