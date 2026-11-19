@@ -228,7 +228,7 @@ final class HunterPilot {
 
     private void refuseOrder(String id, String reason, boolean cross) {
         if (!cross) {
-            noteOrder(id, "refused", reason);
+            refuseClick(id, reason);
             return;
         }
         crossText = "cross here";
@@ -238,7 +238,7 @@ final class HunterPilot {
     private void goCell(HunterDimension dimension, long cell, String branch) {
         String id = dimension + ":cell:" + HunterExitRegistry.text(cell);
         String refusal = dimension != route.dimension() ? "other-dimension" : route.trailExclusions().forbidden(cell) ? "toward-highway" : null;
-        if (refusal != null) noteOrder(id, "refused", refusal);
+        if (refusal != null) refuseClick(id, refusal);
         else if (!route.trailCell(cell)) exploreToward(id, cell);
         else {
             String user = exits.registerUser(dimension, cell);
@@ -251,6 +251,10 @@ final class HunterPilot {
     }
 
     private void exploreToward(String id, long click) {
+        exploreToward(id, click, null);
+    }
+
+    private void exploreToward(String id, long click, String earlierRefusal) {
         long here = cellOf(player);
         HunterExit best = null;
         for (HunterExit exit : exits.open(route.dimension())) {
@@ -262,7 +266,7 @@ final class HunterPilot {
         boolean player = best == null || HunterFrontPath.cellsApart(here, click) <= HunterFrontPath.cellsApart(best.attach(), click);
         boolean fronts = found.outcome() == HunterFrontPath.Outcome.FRONT || found.outcome() == HunterFrontPath.Outcome.REACH;
         if (player && !fronts && best == null) {
-            noteOrder(id, "refused", "no open trail end to explore from");
+            refuseClick(id, (earlierRefusal == null ? "" : earlierRefusal + ", ") + "no open trail end to explore from");
             return;
         }
         cancelOrder();
@@ -465,7 +469,7 @@ final class HunterPilot {
     private void goOrder(String id) {
         HunterExit exit = exits.byId(id).orElse(null);
         String refusal = exit == null ? "unknown-point" : exit.dimension() != route.dimension() ? "other-dimension" : !exit.open() ? "closed" : null;
-        if (refusal != null) noteOrder(id, "refused", refusal);
+        if (refusal != null) refuseClick(id, refusal);
         else {
             clearClick("replaced");
             replaceOrder(id);
@@ -569,6 +573,18 @@ final class HunterPilot {
         if (clickOrder == null) return;
         if ("done".equals(state)) noteOrder(clickOrder, "accepted", "exploring toward click");
         else clearClick(state);
+    }
+
+    private void dropOrder(String id) {
+        forced = null;
+        forcedBranch = null;
+        orderLeftFront = null;
+        releaseUser(id);
+    }
+
+    private void refuseClick(String id, String reason) {
+        route.runtime.log("MAP_ORDER kind=go-point exit=" + id + " state=refused reason=" + reason + (forced != null ? ";previous-order-kept" : ""));
+        HunterMapOrders.go(route.runtime.world().server(), "go to point: refused: " + reason + (forced != null ? "; previous order kept" : ""), forced != null);
     }
 
     private void noteOrder(String id, String state, String reason) {
@@ -1015,8 +1031,8 @@ final class HunterPilot {
             if (forcedActive() && exits.byId(forced).filter(HunterExitRegistry::user).isPresent()) {
                 String order = forced;
                 long click = exits.byId(order).orElseThrow().attach();
-                finishOrder(order, "refused", "no flown path to this point yet");
-                exploreToward(order, click);
+                dropOrder(order);
+                exploreToward(order, click, "no flown path to this point yet");
                 return forced != null ? pickReturn(closed, here, terrain) : exhausted(closed);
             }
             if (forcedActive()) finishOrder(forced, "refused", "no flown path to this point yet");

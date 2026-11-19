@@ -54,11 +54,16 @@ public final class HunterSearchTree {
     }
 
     private static Node flyToTarget(HunterRoute route, HunterAirApproach toTarget) {
-        Node flight = new Timeout(HunterTreeKit.ticks(route.settings.integer("group-flight-seconds")),
+        Node flight = new Timeout(HunterTreeKit.ticks(route.settings.integer("group-flight-seconds")), () -> targetId(route),
             guard("data-flight-line-on-trail", () -> !toTarget.dataSearchOffTrail(),
                 new Sequence("aim-then-fly-to-target-carrot-until-reached-guard", new HunterAimAirApproach(toTarget), HunterTravelTree.airborne(route, toTarget))));
         return guard("target-chosen", route.search::targetPresent, fallback("TARGET_FLIGHT", flight,
             HunterTrailFlightTree.failureReaction(route, new HunterRejectTarget(route, "FLIGHT_FAILED"))));
+    }
+
+    private static String targetId(HunterRoute route) {
+        HunterSearchTarget target = route.search.target.get();
+        return target == null ? null : target.id();
     }
 
     private static Node sightedGroup(HunterRoute route) {
