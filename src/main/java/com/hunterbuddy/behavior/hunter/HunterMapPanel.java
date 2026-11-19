@@ -148,7 +148,7 @@ public final class HunterMapPanel extends HudElement {
     }
 
     private void drawActivity(HudRenderer renderer, double size) {
-        List<String> lines = new ArrayList<>(HunterBotPause.paused() ? List.of("Paused by user") : HunterActivity.current().lines());
+        List<String> lines = new ArrayList<>(HunterBotPause.paused() ? List.of("paused by user (you have control)") : HunterActivity.current().lines());
         lines.replaceAll(CoordinateCensor::apply);
         if (lines.size() > ACTIVITY_ROWS) lines.removeIf(line -> line.startsWith("Why: "));
         if (lines.isEmpty()) return;

@@ -38,11 +38,24 @@ final class HunterMapOrders {
     }
 
     static void place(String server, Order order) {
+        if (goes(order) && !HunterBotPause.available()) {
+            go(server, label(order) + ": refused: bot is off", false);
+            return;
+        }
         Queue<Order> queue = PENDING.computeIfAbsent(String.valueOf(server), key -> new ConcurrentLinkedQueue<>());
         if (order.selection()) queue.removeIf(Order::selection);
         if (order.kind() == Kind.CANCEL && queue.removeIf(HunterMapOrders::goes)) GO.remove(String.valueOf(server));
         queue.add(order);
-        if (goes(order)) go(server, (order.kind() == Kind.FOLLOW_SELECTION ? "follow selection" : order.kind() == Kind.CROSS_SELECTION ? "cross and follow selection" : order.kind() == Kind.CROSS_PORTAL ? "cross portal" : order.kind() == Kind.CROSS_CELL ? "cross here" : "go to point") + ": queued", true);
+        if (goes(order)) go(server, label(order) + ": queued", true);
+    }
+
+    private static String label(Order order) {
+        return order.kind() == Kind.FOLLOW_SELECTION ? "follow selection" : order.kind() == Kind.CROSS_SELECTION ? "cross and follow selection" : order.kind() == Kind.CROSS_PORTAL ? "cross portal" : order.kind() == Kind.CROSS_CELL ? "cross here" : "go to point";
+    }
+
+    static void clearMovement() {
+        PENDING.values().forEach(queue -> queue.removeIf(HunterMapOrders::goes));
+        GO.clear();
     }
 
     private static boolean goes(Order order) { return order.kind() == Kind.GO_POINT || order.kind() == Kind.GO_CELL || order.selection() || order.kind() == Kind.CROSS_PORTAL || order.kind() == Kind.CROSS_CELL; }

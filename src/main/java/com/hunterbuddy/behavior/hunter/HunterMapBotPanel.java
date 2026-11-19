@@ -21,8 +21,8 @@ final class HunterMapBotPanel implements HunterMapSidePanel {
         HunterActivity state = activity.get();
         List<HunterMapPanelRow> rows = new ArrayList<>();
         if (HunterBotPause.paused()) {
-            rows.add(HunterMapPanelRow.text("Action: paused by user"));
-            rows.add(HunterMapPanelRow.text("Why: paused by user", HunterMapPanelRow.WARM));
+            rows.add(HunterMapPanelRow.text("Action: paused by user (you have control)"));
+            rows.add(HunterMapPanelRow.text("Why: paused by user (you have control)", HunterMapPanelRow.WARM));
             return rows;
         }
         rows.add(HunterMapPanelRow.text("Action: " + state.action()));

@@ -269,7 +269,8 @@ public final class TreeRoot {
             hooks.build().execute(ctx);
             return;
         }
-        HookEntry gate = session == null ? hooks.entries().stream().filter(entry -> entry.node() instanceof GateWait)
+        boolean userPaused = ctx.gates().active().stream().anyMatch(owner -> owner.name().equals(GateOwner.USER_PAUSE));
+        HookEntry gate = session == null && userPaused ? null : session == null ? hooks.entries().stream().filter(entry -> entry.node() instanceof GateWait)
             .filter(entry -> !sensors.gliding() || entry.hook() == Hook.REGEAR)
             .filter(entry -> entry.guard().cooledDown(ctx.tick()) && entry.guard().eligible(ctx)).findFirst().orElse(null) : session;
         List<GateOwner> activeGates = ctx.gates().active().stream()

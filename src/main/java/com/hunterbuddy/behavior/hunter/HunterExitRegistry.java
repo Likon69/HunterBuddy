@@ -23,6 +23,9 @@ final class HunterExitRegistry {
     private final LongPredicate explored;
     private int created;
     private int forgottenOldest;
+    private java.util.function.BooleanSupplier planning = () -> false;
+    private Runnable refusedNotice = () -> {};
+    private boolean refusedNoted;
 
     record Candidate(long attach, long entry, List<Long> fragment, List<Long> backbone, List<Long> cells, String origin) {
         boolean beyondView() { return origin.equals(HunterFrontPath.BEYOND_VIEW); }
@@ -31,6 +34,11 @@ final class HunterExitRegistry {
     HunterExitRegistry(Consumer<String> log, LongPredicate explored) {
         this.log = log;
         this.explored = explored;
+    }
+
+    void planning(java.util.function.BooleanSupplier planning, Runnable refusedNotice) {
+        this.planning = planning;
+        this.refusedNotice = refusedNotice;
     }
 
     int created() { return created; }
@@ -149,6 +157,13 @@ final class HunterExitRegistry {
     private void create(HunterDimension dimension, Candidate candidate) {
         List<Long> stored = candidate.cells().stream().filter(cell -> !explored.test(cell)).limit(STORED_CELLS).toList();
         if (stored.isEmpty()) return;
+        if (openCount() >= CAPACITY && planning.getAsBoolean()) {
+            log.accept("EXIT_REFUSED reason=capacity attach=" + text(candidate.attach()) + " capacity=" + CAPACITY);
+            if (!refusedNoted) refusedNotice.run();
+            refusedNoted = true;
+            return;
+        }
+        if (!planning.getAsBoolean()) refusedNoted = false;
         forgetOldestWhenFull();
         long minimum = stored.stream().mapToLong(Long::longValue).min().orElseThrow();
         String id = dimension + ":" + text(candidate.attach()) + ":" + text(minimum);

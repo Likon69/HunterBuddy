@@ -23,11 +23,11 @@ final class HunterAcceptCrossSelection extends Action {
                 : HunterLineTracks.of(request.plan, request.branches, route.dimension(), route.settings.decimal("air-arrival-blocks") / 16);
             if (refusal == null && tracks.isEmpty()) refusal = "no selected branch has a path";
             if (refusal == null) {
-                route.selection.cancel("replaced");
                 HunterTrailMap.Branch first = request.branches.get(tracks.getFirst().id());
                 long cell = HunterLineTracks.nearest(first.line(), route.player.x() / 16, route.player.z() / 16);
                 String text = "selection: " + tracks.size() + " tracks, " + Math.round(HunterLineTracks.chunks(tracks) * 16) + " blocks";
                 refusal = route.pilot.crossSelectionOrder(new HunterMapOrders.Order(HunterMapOrders.Kind.CROSS_SELECTION, List.of(first.id()), route.dimension(), cell), tracks, text);
+                if (refusal == null) route.selection.cancel("replaced");
                 if (refusal == null) route.runtime.log("SELECTION_CROSS tracks=" + tracks.size() + " ids=" + tracks.stream().map(HunterLineTrack::id).toList() + " cell=" + HunterCell.x(cell) + "," + HunterCell.z(cell));
             }
             if (refusal != null) {

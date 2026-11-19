@@ -408,7 +408,7 @@ public final class TreeJava extends Module {
 
     public String pauseRefusal() {
         if (!pauseAvailable()) return "pause: module is off";
-        if (mc.player == null || mc.player.isGliding()) return "pause: land first";
+        if (mc.player == null) return "pause: no player";
         return null;
     }
 

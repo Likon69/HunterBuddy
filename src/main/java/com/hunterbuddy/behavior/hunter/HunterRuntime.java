@@ -50,6 +50,7 @@ public final class HunterRuntime implements AutoCloseable, HunterRouteRuntime {
 
     public void start() {
         HunterJournal.get().begin();
+        HunterMapOrders.clearMovement();
         bind();
         MeteorClient.EVENT_BUS.subscribe(chunks.source());
         MeteorClient.EVENT_BUS.subscribe(display);

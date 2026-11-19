@@ -97,6 +97,7 @@ final class HunterPilot {
         this.route = route;
         diagnostics = new HunterPilotDiagnostics(route);
         exits = new HunterExitRegistry(message -> route.runtime.log(message), cell -> !touchesUnreceived(cell));
+        exits.planning(() -> route.selection.active() || route.lineActive(), () -> HunterMapOrders.go(route.runtime.world().server(), "exit limit reached: new exits not kept", false));
         forks = new HunterForkExits(exits, message -> route.runtime.log(message), line -> route.trailExclusions().towardHighway(line));
         lineTrails = new HunterLineTrails(exits, forks, message -> route.runtime.log(message),
             line -> route.trailExclusions().permitted(line).size() == line.size());

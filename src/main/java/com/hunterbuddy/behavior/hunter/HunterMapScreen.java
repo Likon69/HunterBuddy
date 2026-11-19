@@ -57,6 +57,7 @@ final class HunterMapScreen extends Screen {
     private static final String HINT = "Click: select branch · Ctrl+click: add/remove · Right-click: menu";
     private static final int MAX_FORGET_REGIONS = 256;
     private int forgetPending = -1;
+    private static final String SELECTION_CROSS = "selection:cross";
     private String crossPending;
     private Click menuClick;
     private int terrainRows;
@@ -92,7 +93,7 @@ final class HunterMapScreen extends Screen {
     private void buildPanels() {
         panels = new HunterMapPanels(List.of(
             new HunterMapBotPanel(() -> HunterActivity.current(server)),
-            new HunterMapSelectionPanel(selected, selectedLengths, () -> HunterSelectionView.get(server), () -> dimension, menuActions::followSelection, this::clearSelection, menuActions::crossFollowSelection, () -> HunterLineCoverage.panel(server)),
+            new HunterMapSelectionPanel(selected, selectedLengths, () -> HunterSelectionView.get(server), () -> dimension, menuActions::followSelection, this::clearSelection, menuActions::crossFollowSelection, menuActions::crossFollowLabel, () -> HunterLineCoverage.panel(server)),
             new HunterMapFoundPanel(() -> HunterAtlasMaps.atlas(server, dimension), () -> dimension, layers, this::goTo)));
     }
 
@@ -197,7 +198,7 @@ final class HunterMapScreen extends Screen {
     private void panel(DrawContext context, HunterAtlas atlas) {
         int row = 0;
         HunterActivity activity = HunterActivity.current(server);
-        List<String> lines = HunterBotPause.paused() ? List.of("Paused by user") : panels.expanded(0, width) ? List.of(activity.action() + " | Why: " + activity.reason()) : activity.lines();
+        List<String> lines = HunterBotPause.paused() ? List.of("paused by user (you have control)") : panels.expanded(0, width) ? List.of(activity.action() + " | Why: " + activity.reason()) : activity.lines();
         for (String line : lines) {
             context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(CoordinateCensor.apply(line), Math.max(0, width - MARGIN * 2)),
                 MARGIN, height - bottom() + MARGIN + row++ * textRenderer.fontHeight, TEXT_COLOR);
@@ -291,7 +292,17 @@ final class HunterMapScreen extends Screen {
     private final class MenuActions implements HunterMapMenuEntries.Actions {
         @Override public int selectionCount() { return selected.size(); }
 
+        @Override public String crossFollowLabel() {
+            return (SELECTION_CROSS.equals(crossPending) ? "Confirm: cross and follow (" : "Cross and follow selection (") + selected.size() + ")";
+        }
+
         @Override public void crossFollowSelection() {
+            if (!SELECTION_CROSS.equals(crossPending)) {
+                crossPending = SELECTION_CROSS;
+                if (menu.isOpen()) openMenu(menuClick);
+                return;
+            }
+            crossPending = null;
             HunterMapOrders.place(server, new HunterMapOrders.Order(HunterMapOrders.Kind.CROSS_SELECTION, List.copyOf(selected), dimension, 0));
         }
 
