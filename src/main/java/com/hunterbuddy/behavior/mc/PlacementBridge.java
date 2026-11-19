@@ -48,6 +48,8 @@ public final class PlacementBridge {
     private long emittedAt = -4;
     private volatile Receipt receipt;
     private volatile Consumer<String> airClicks = text -> {};
+    private volatile Consumer<String> airWaits = text -> {};
+    private String lastAirWait = "";
 
     public PlacementBridge(WorldReader world, Outputs outputs, ConsumablePolicy consumables) {
         this.world = Objects.requireNonNull(world);
@@ -111,6 +113,18 @@ public final class PlacementBridge {
         airClicks = sink == null ? text -> {} : sink;
     }
 
+    public void airWaits(Consumer<String> sink) {
+        airWaits = sink == null ? text -> {} : sink;
+    }
+
+    private NodeResult airWait(BlockPos pos, NodeResult result) {
+        String reason = result instanceof Running running ? "running: " + running.reason() : result instanceof Failure failure ? failure.code() + ": " + failure.reason() : "";
+        String key = text(pos) + " " + reason;
+        if (!reason.isEmpty() && !key.equals(lastAirWait)) airWaits.accept("pos=" + text(pos) + " " + reason);
+        lastAirWait = key;
+        return result;
+    }
+
     public NodeResult placeAgainstAir(TickContext ctx, BlockPos pos, Predicate<ItemStack> filter) {
         return placeAgainstAir(ctx, pos, filter, false);
     }
@@ -125,25 +139,25 @@ public final class PlacementBridge {
                 throw new IllegalStateException("placement without " + resource + " lease");
             }
         }
-        if (!world.inBounds(pos) || !world.loaded(pos)) return new Failure(FailureCode.UNREACHABLE, "placement outside loaded world");
+        if (!world.inBounds(pos) || !world.loaded(pos)) return airWait(pos, new Failure(FailureCode.UNREACHABLE, "placement outside loaded world"));
         int slot = world.findSlot(stack -> filter.test(stack) && (ignoreReserve || consumables.placement(stack)));
-        if (slot < 0) return new Failure(FailureCode.MISSING_ITEM, "No hotbar block outside reserves; reserve=25 enderChestsMin=2");
-        if (!canPlace(pos, false)) return new Running("waiting for free placement space");
+        if (slot < 0) return airWait(pos, new Failure(FailureCode.MISSING_ITEM, "No hotbar block outside reserves; reserve=25 enderChestsMin=2"));
+        if (!canPlace(pos, false)) return airWait(pos, new Running("waiting for free placement space"));
         BlockHitResult hit = new BlockHitResult(Vec3d.ofCenter(pos), Direction.UP, pos, false);
         if (world.client().player.getEyePos().squaredDistanceTo(hit.getPos()) > PlacementUtils.DEFAULT_REACH * PlacementUtils.DEFAULT_REACH) {
-            return new Failure(FailureCode.UNREACHABLE, "placement is out of reach");
+            return airWait(pos, new Failure(FailureCode.UNREACHABLE, "placement is out of reach"));
         }
         float[] angles = PlacementUtils.rotationsForHit(hit);
         LookIntent look = new LookIntent(ctx.sensors().yaw() + Conditions.wrap(angles[0] - ctx.sensors().yaw()), angles[1]);
         outputs.look(ctx.owner(), look);
         outputs.slot(ctx.owner(), new SlotIntent(slot, true));
         if (!Conditions.facing(ctx.sensors(), look) || ctx.sensors().selectedSlot() != slot || ctx.sensors().serverSlot() != slot
-            || !outputs.slotSettled(slot)) return new Running("aligning visible placement look and slot");
+            || !outputs.slotSettled(slot)) return airWait(pos, new Running("aligning visible placement look and slot"));
         if (outputs.nativeTick() - emittedAt < 1) return new Running("placement cadence=1");
         NodeResult waiting = awaitingConfirmation(pos);
-        if (waiting != null) return waiting;
+        if (waiting != null) return airWait(pos, waiting);
         ItemStack stack = world.client().player.getInventory().getStack(slot);
-        if (!filter.test(stack) || !ignoreReserve && !consumables.placement(stack)) return new Failure(FailureCode.MISSING_ITEM, "reserve=25");
+        if (!filter.test(stack) || !ignoreReserve && !consumables.placement(stack)) return airWait(pos, new Failure(FailureCode.MISSING_ITEM, "reserve=25"));
         emittedAt = outputs.nativeTick();
         receipt = new Receipt(world.identity(), pos.toImmutable(), ((BlockItem) stack.getItem()).getBlock());
         noteClicked(pos);

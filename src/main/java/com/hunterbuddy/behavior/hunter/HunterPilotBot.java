@@ -3,6 +3,7 @@ package com.hunterbuddy.behavior.hunter;
 import com.hunterbuddy.behavior.bot.BotContext;
 import com.hunterbuddy.behavior.bot.LiveWorldBot;
 import com.hunterbuddy.behavior.core.Node;
+import com.hunterbuddy.behavior.core.Sensors;
 import com.hunterbuddy.behavior.core.StopReport;
 import com.hunterbuddy.behavior.hooks.Contributor;
 import com.hunterbuddy.behavior.hooks.Hook;
@@ -46,6 +47,14 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
     }
 
     @Override
+    public List<HookEntry> extraEntries(BotContext context) {
+        requireContext(context);
+        Node landing = new Deferred("land-before-safe-idle", () -> HunterRecoveryLanding.build(Objects.requireNonNull(route, "HunterBot has not started")));
+        Guard guard = new Guard(new Condition("gliding-without-pilot", Sensors::gliding), landing);
+        return List.of(new HookEntry(Hook.RECOVERY, context.owner(), Contributor.BOT, 0, guard, true, landing, 2));
+    }
+
+    @Override
     public void onStart(BotContext context) {
         super.onStart(context);
         identity = world.identity();
@@ -54,6 +63,7 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
         outputs.mining().breakRule(new HunterMiningRule(route)::allows);
         outputs.mining().protectFromBaritone(List.of(Blocks.OBSIDIAN));
         outputs.placement().airClicks(text -> runtime.log("FRAME_CLICK " + text));
+        outputs.placement().airWaits(text -> runtime.log("FRAME_WAIT " + text));
         runtime.display().route(route);
         outputs.flight().claim(context.owner(), () -> outputs.flight().minimumRockets());
     }
@@ -72,6 +82,7 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
         outputs.mining().breakRule(null);
         outputs.mining().protectFromBaritone(List.of());
         outputs.placement().airClicks(null);
+        outputs.placement().airWaits(null);
         if (route != null && route.stateRestored) {
             try {
                 runtime.regions().savePilotState(route.pilotState()).exceptionally(ex -> {

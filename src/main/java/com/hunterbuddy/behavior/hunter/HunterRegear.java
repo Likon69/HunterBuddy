@@ -7,6 +7,7 @@ import com.hunterbuddy.behavior.core.TickContext;
 import com.hunterbuddy.behavior.mc.InventoryLayout;
 import com.hunterbuddy.behavior.mc.InventoryTransaction;
 import com.hunterbuddy.behavior.mc.TemporaryEquipment;
+import com.hunterbuddy.behavior.mc.WearShortfall;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.HashMap;
@@ -40,6 +41,7 @@ public final class HunterRegear {
     String shortage;
     String failure;
     String requestReason;
+    WearShortfall wearShortfall;
     private String dimension;
     private long now;
     private long retryAt;
@@ -244,6 +246,7 @@ public final class HunterRegear {
         done = true;
         failures = 0;
         route.regearRequested = false;
+        wearShortfall = null;
         obsidianExhausted = route.world.count(Items.OBSIDIAN) < needs.obsidianTarget();
         if (route.crossingRefused) {
             String refusal = HunterPortalMaterials.refusal(route);
@@ -304,6 +307,8 @@ public final class HunterRegear {
     void request(TickContext ctx, String reason) {
         route.regearRequested = true;
         requestReason = reason;
+        wearShortfall = route.wearShortfall;
+        route.wearShortfall = null;
         route.runtime.log("REGEAR_REQUESTED reason=" + reason);
         save(ctx, "requested");
     }
@@ -382,6 +387,7 @@ public final class HunterRegear {
             rocketRounds = state.has("rocketRounds") ? state.get("rocketRounds").getAsInt() : 0;
             roundsDone = state.has("roundsDone") && state.get("roundsDone").getAsBoolean();
             requestReason = state.has("requestReason") ? state.get("requestReason").getAsString() : null;
+            wearShortfall = state.has("wearNeeded") ? new WearShortfall(state.get("wearNeeded").getAsInt(), state.get("wearUsable").getAsInt()) : null;
             obsidianExhausted = state.has("obsidianExhausted") && state.get("obsidianExhausted").getAsBoolean();
             shortage = state.has("shortage") ? state.get("shortage").getAsString() : null;
             shulkerPos = state.has("shulkerPos") ? HunterRegearChest.position(state.getAsJsonObject("shulkerPos")) : null;
@@ -472,6 +478,7 @@ public final class HunterRegear {
         failure = null;
         impossible = null;
         requestReason = null;
+        wearShortfall = null;
         route.regearRequested = false;
         obsidianExhausted = false;
     }
@@ -483,6 +490,10 @@ public final class HunterRegear {
         state.addProperty("done", done);
         state.addProperty("requested", route.regearRequested);
         if (requestReason != null) state.addProperty("requestReason", requestReason);
+        if (wearShortfall != null) {
+            state.addProperty("wearNeeded", wearShortfall.needed());
+            state.addProperty("wearUsable", wearShortfall.usable());
+        }
         state.addProperty("suppliesTaken", suppliesTaken);
         state.addProperty("stored", stored);
         if (roundKind != null) state.addProperty("roundKind", roundKind.name());

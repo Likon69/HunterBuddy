@@ -102,10 +102,14 @@ final class HunterTrailCarrot {
         return run;
     }
 
+    List<HunterGroundPoint> extendedToMinimumUnlessGoalNear(List<HunterGroundPoint> path, HunterGroundPoint from, HunterGroundPoint goal) {
+        return from.distanceTo(goal) < minimum.getAsDouble() + GOAL_ROUNDING_MARGIN ? path : extendedToMinimum(path, from);
+    }
+
     List<HunterGroundPoint> extendedToMinimum(List<HunterGroundPoint> path, HunterGroundPoint from) {
         HunterGroundPoint last = path.getLast();
         if (path.size() < 2 || from.distanceTo(last) >= minimum.getAsDouble() + GOAL_ROUNDING_MARGIN) return path;
-        Goal goal = new Goal(last, runHeading(path, Math.atan2(last.z() - from.z(), last.x() - from.x())));
+        Goal goal = new Goal(last, Math.atan2(last.z() - from.z(), last.x() - from.x()));
         if (entersHighway(goal)) return path;
         return joined(path, List.of(pointBeyond(goal, minimumExtension(goal, from))));
     }

@@ -43,6 +43,7 @@ public final class FlightPlan {
     public boolean pilotClaimHeld;
     public int cruiseRounds = 72;
     public Consumer<TickContext> observer = ctx -> {};
+    public Consumer<WearShortfall> wearShortfall = value -> {};
     public final Set<BlockPos> failedLandings = new HashSet<>();
     public final Set<BlockPos> failedTakeoffs = new HashSet<>();
 
@@ -77,6 +78,7 @@ public final class FlightPlan {
         if (!world.client().world.getWorldBorder().contains(destination)) {
             throw new OperationFailure(FailureCode.REFUSED, "flight destination outside world border");
         }
+        wearShortfall.accept(null);
         if (atDestination()) return;
         double homeDistance = oneWay ? 0 : Math.hypot(destination.getX() - home.getX(), destination.getZ() - home.getZ());
         int required = budget.tripRockets(distance(destination), homeDistance, returning);
@@ -86,8 +88,12 @@ public final class FlightPlan {
         if (world.countMatching(GliderSwap::isGlider) == 0) {
             throw new OperationFailure(FailureCode.MISSING_ITEM, "elytra missing for flight");
         }
-        if (totalDurability() < wearRequired() || bestGlider().isEmpty()) {
-            throw new OperationFailure(FailureCode.BUDGET, "carried elytra durability cannot cover flight and return reserve");
+        int wear = wearRequired();
+        int carried = totalDurability();
+        if (carried < wear || bestGlider().isEmpty()) {
+            wearShortfall.accept(new WearShortfall(wear, carried));
+            throw new OperationFailure(FailureCode.BUDGET, "carried elytra durability cannot cover flight and return reserve: usable "
+                + carried + " of " + wear + " needed over " + Math.round(distance(destination)) + " blocks");
         }
         if (!GliderSwap.isChestPiece(world.client().player.getEquippedStack(EquipmentSlot.CHEST))
             && world.countMatching(GliderSwap::isChestPiece) == 0) {

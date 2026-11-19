@@ -47,7 +47,7 @@ final class HunterLavaHazard {
     }
 
     boolean escapeWanted(Sensors sensors) {
-        return sensors.inLava() && (!sensors.gliding() || ticksInLava >= route.settings.integer("lava-glide-escape-ticks"));
+        return sensors.inLava() && !sensors.gliding();
     }
 
     void noteFall(Sensors sensors) {

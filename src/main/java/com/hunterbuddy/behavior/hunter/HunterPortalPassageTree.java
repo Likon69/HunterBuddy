@@ -91,16 +91,20 @@ public final class HunterPortalPassageTree {
         HunterCheckContext check = passage.check();
         return new Sequence("manual-aerial-entry",
             walk(passage, "approach-opening", () -> check.reused.stand() != null ? check.reused.stand()
-                : check.site.stand().offset(check.site.front().getOpposite())),
+                : check.site.stand().offset(check.site.front().getOpposite()), true, HunterManualWalk.RUN_DISTANCE),
             walk(passage, "step-inside-opening", () -> check.reused.stand() != null ? check.reused.stand().offset(check.reused.normal().getOpposite())
-                : check.site.origin().up()));
+                : check.site.origin().up(), true, HunterStepOnto.FINAL_REACH));
     }
 
     private static Node walk(Passage passage, String name, Supplier<BlockPos> point) {
+        return walk(passage, name, point, false, HunterStepOnto.FINAL_REACH);
+    }
+
+    private static Node walk(Passage passage, String name, Supplier<BlockPos> point, boolean running, double reach) {
         HunterCheckContext check = passage.check();
         return new Deferred(name, () -> new Timeout(passage.stepTicks(), HunterPortalWalkTrace.build(check, name, point,
             new Timeout(WALK_TICKS, passage.aerialEntry()
-                ? new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK), LeasePolicy.WAIT, new HunterStepOnto(check, point))
+                ? new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK), LeasePolicy.WAIT, new HunterStepOnto(check, point, running, reach))
                 : GroundTravel.withoutBreaking(point.get(), check.route.baritone, check.route.outputs)))));
     }
 }

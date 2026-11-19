@@ -138,8 +138,12 @@ final class HunterFlightCarrot {
             long to = HunterCell.key(goal.getX() >> 4, goal.getZ() >> 4);
             if (from != null && grid.trailMap.contains(to)) {
                 HunterPathResult<List<Long>> back = grid.trailMap.path(from, to, cell -> false);
-                if (back instanceof HunterPathResult.Ready<List<Long>> ready && !ready.value().isEmpty())
-                    return aimed(new HunterPathResult.Ready<>(follow.along(ready.value(), sensors)), sensors, distance);
+                if (back instanceof HunterPathResult.Ready<List<Long>> ready && !ready.value().isEmpty()) {
+                    HunterGroundPoint here = new HunterGroundPoint(sensors.x(), sensors.z());
+                    List<HunterGroundPoint> along = trail.extendedToMinimumUnlessGoalNear(follow.along(ready.value(), sensors), here,
+                        new HunterGroundPoint(goal.getX() + 0.5, goal.getZ() + 0.5));
+                    return aimed(new HunterPathResult.Ready<>(along), sensors, distance);
+                }
             }
         }
         HunterGroundPoint point = new HunterGroundPoint(goal.getX() + 0.5, goal.getZ() + 0.5);

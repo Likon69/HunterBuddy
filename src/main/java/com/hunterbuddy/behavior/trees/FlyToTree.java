@@ -68,6 +68,10 @@ public final class FlyToTree {
                     LeasePolicy.WAIT, new Cruise(plan)))));
     }
 
+    public static Node land(FlightPlan plan) {
+        return landing(plan);
+    }
+
     private static Node landing(FlightPlan plan) {
         return new Landing(new Sequence("approach-and-land-without-rockets",
             new Timeout(3600, new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK), LeasePolicy.WAIT, new Approach(plan))),
