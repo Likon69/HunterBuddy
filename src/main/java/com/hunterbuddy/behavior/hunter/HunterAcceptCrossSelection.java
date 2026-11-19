@@ -24,7 +24,7 @@ final class HunterAcceptCrossSelection extends Action {
             if (refusal == null && tracks.isEmpty()) refusal = "no selected branch has a path";
             if (refusal == null) {
                 HunterTrailMap.Branch first = request.branches.get(tracks.getFirst().id());
-                long cell = HunterLineTracks.nearest(first.line(), route.player.x() / 16, route.player.z() / 16);
+                long cell = request.plan.steps().stream().filter(step -> step.start() != null && step.id().equals(first.id())).findFirst().orElseThrow().start();
                 String text = "selection: " + tracks.size() + " tracks, " + Math.round(HunterLineTracks.chunks(tracks) * 16) + " blocks";
                 refusal = route.pilot.crossSelectionOrder(new HunterMapOrders.Order(HunterMapOrders.Kind.CROSS_SELECTION, List.of(first.id()), route.dimension(), cell), tracks, text);
                 if (refusal == null) route.selection.cancel("replaced");

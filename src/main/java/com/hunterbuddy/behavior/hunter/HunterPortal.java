@@ -14,6 +14,7 @@ public record HunterPortal(String id, double x, double y, double z, Source sourc
         return new HunterPortal(id, x, y, z, source, seenAt, verdict, departure);
     }
 
-    public enum Source { OBSERVED, INFERRED, OWN }
+    public enum Source { OBSERVED, INFERRED, OWN, BORROWED }
+    public boolean treatedAsOwn() { return source == Source.OWN || source == Source.BORROWED; }
     public enum Marker { UNREAD, PLAIN, CORNERED, FALLBACK, FLOATING }
 }

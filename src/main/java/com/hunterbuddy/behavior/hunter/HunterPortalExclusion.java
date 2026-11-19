@@ -13,7 +13,7 @@ public final class HunterPortalExclusion {
     }
 
     public boolean ownNear(HunterNode node, Function<HunterDimension, HunterGrid> grids) {
-        return near(node, grids, portal -> portal.source() == HunterPortal.Source.OWN);
+        return near(node, grids, portal -> portal.treatedAsOwn());
     }
 
     private boolean near(HunterNode node, Function<HunterDimension, HunterGrid> grids, Predicate<HunterPortal> counted) {

@@ -42,6 +42,8 @@ final class HunterMapScreen extends Screen {
     private boolean moved;
     private final Set<String> selected = new LinkedHashSet<>();
     private final Map<String, Double> selectedLengths = new HashMap<>();
+    private final Map<HunterDimension, Set<String>> keptSelected = new java.util.EnumMap<>(HunterDimension.class);
+    private final Map<HunterDimension, Map<String, Double>> keptLengths = new java.util.EnumMap<>(HunterDimension.class);
     private final HunterMapMenu menu = new HunterMapMenu();
     private double scale = 1;
     private final HunterMapLayers layers = new HunterMapLayers();
@@ -83,7 +85,7 @@ final class HunterMapScreen extends Screen {
             new HunterMapButton(() -> "Dimension: " + dimensionName(), () -> false, this::flipDimension),
             new HunterMapButton(() -> "Overlay other trails", () -> overlay, () -> overlay = !overlay),
             new HunterMapButton(() -> "Center", () -> false, this::centerOnPlayer),
-            new HunterMapButton(() -> "Follow bot", () -> followBot, () -> followBot = !followBot),
+            new HunterMapButton(() -> "Track bot", () -> followBot, () -> followBot = !followBot),
             new HunterMapButton(() -> "Layers", layersMenu::isOpen, () -> { legend.close(); layersMenu.toggle(toolbar.left(4), toolbar.bottom() + 2, textRenderer); }),
             new HunterMapButton(() -> "?", legend::isOpen, () -> { layersMenu.close(); legend.toggle(toolbar.left(5), toolbar.bottom() + 2); }),
             new HunterMapButton(() -> "Hide coordinates", CoordinateCensor::active, CoordinateCensor::toggle)), textRenderer);
@@ -125,6 +127,7 @@ final class HunterMapScreen extends Screen {
         panel(context, atlas);
         panels.draw(context, mouseX, mouseY, width, height - bottom(), textRenderer);
         super.render(context, mouseX, mouseY, delta);
+        toolbar.reserveRight(pauseButton.left(textRenderer, width) - 4);
         toolbar.draw(context, mouseX, mouseY);
         pauseButton.draw(context, textRenderer, width, mouseX, mouseY);
         layersMenu.draw(context, mouseX, mouseY, textRenderer);
@@ -147,8 +150,8 @@ final class HunterMapScreen extends Screen {
 
     static Set<String> selected(HunterDimension dimension) {
         MinecraftClient client = MinecraftClient.getInstance();
-        return client.currentScreen instanceof HunterMapScreen screen && screen.dimension == dimension
-            && screen.server.equals(HunterWorldSession.serverOf(client)) ? Set.copyOf(screen.selected) : Set.of();
+        if (!(client.currentScreen instanceof HunterMapScreen screen) || !screen.server.equals(HunterWorldSession.serverOf(client))) return Set.of();
+        return Set.copyOf(screen.dimension == dimension ? screen.selected : screen.keptSelected.getOrDefault(dimension, Set.of()));
     }
 
     private void drawMap(DrawContext context, HunterAtlasCanvas canvas) {
@@ -446,9 +449,13 @@ final class HunterMapScreen extends Screen {
 
     private void flipDimension() {
         center = new HunterGroundPoint(dimension.project(center.x()), dimension.project(center.z()));
+        keptSelected.put(dimension, new LinkedHashSet<>(selected));
+        keptLengths.put(dimension, new HashMap<>(selectedLengths));
         dimension = dimension.opposite();
         selected.clear();
         selectedLengths.clear();
+        selected.addAll(keptSelected.getOrDefault(dimension, Set.of()));
+        selectedLengths.putAll(keptLengths.getOrDefault(dimension, Map.of()));
     }
 
     private String dimensionName() { return dimension == HunterDimension.NETHER ? "Nether" : "Overworld"; }
@@ -479,7 +486,8 @@ final class HunterMapScreen extends Screen {
     public boolean mouseClicked(Click click, boolean doubled) {
         if (menu.mouseClicked(click, doubled)) return true;
         if (layersMenu.click(click) || legend.click(click, textRenderer)) return true;
-        if (toolbar.click(click) || pauseButton.click(click, textRenderer, width)) return true;
+        toolbar.reserveRight(pauseButton.left(textRenderer, width) - 4);
+        if (pauseButton.click(click, textRenderer, width) || toolbar.click(click)) return true;
         if (panels.click(click, width, textRenderer)) return true;
         if (inMapArea(click) && (click.button() == 0 || click.button() == RIGHT_BUTTON)) {
             HunterAtlasCanvas probe = new HunterAtlasCanvas(null, view(), new HunterGroundPoint(click.x(), click.y()), selected);

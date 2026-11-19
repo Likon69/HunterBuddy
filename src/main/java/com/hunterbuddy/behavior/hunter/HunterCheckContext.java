@@ -190,6 +190,6 @@ public final class HunterCheckContext {
     HunterCheckRecord record() {
         Map<String, Long> durations = stages.durationsAt(System.currentTimeMillis());
         return new HunterCheckRecord(id, node, nether, expected, destination, startedAt, System.currentTimeMillis() - startedAt,
-            durations, result, flags, HunterCheckRecord.Coverage.around(nether), eras, signals, detail, List.of());
+            durations, result, flags, HunterCheckRecord.Coverage.around(nether), eras, signals, detail, List.of(), targetDimension);
     }
 }

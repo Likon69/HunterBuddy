@@ -5,7 +5,7 @@ import java.util.Set;
 
 final class HunterMapLayers {
     enum Layer {
-        PORTALS("Portals", HunterAtlasData.Marker.BOT_PORTAL, HunterAtlasData.Marker.USER_PORTAL, HunterAtlasData.Marker.PORTAL),
+        PORTALS("Portals", HunterAtlasData.Marker.BOT_PORTAL, HunterAtlasData.Marker.USER_PORTAL, HunterAtlasData.Marker.PORTAL, HunterAtlasData.Marker.USED_PORTAL),
         ATTEMPTS("Portal attempts", HunterAtlasData.Marker.CHECK),
         CANDIDATES("Base candidates", HunterAtlasData.Marker.CANDIDATE),
         JUNCTIONS("Junctions", HunterAtlasData.Marker.JUNCTION),

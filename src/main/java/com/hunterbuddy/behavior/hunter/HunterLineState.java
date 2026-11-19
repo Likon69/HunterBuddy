@@ -2,11 +2,16 @@ package com.hunterbuddy.behavior.hunter;
 
 import java.util.List;
 
-public record HunterLineState(HunterDimension dimension, List<HunterLineTrack> tracks, List<List<Long>> covered, int track, int vertex, double heading, String text) {
+public record HunterLineState(HunterDimension dimension, List<HunterLineTrack> tracks, List<List<Long>> covered, int track, int vertex, double heading, String text,
+                              boolean pending, long cell) {
     public HunterLineState {
         tracks = tracks == null ? List.of() : List.copyOf(tracks);
         covered = covered == null ? List.of() : List.copyOf(covered);
         text = text == null ? "" : text;
+    }
+
+    public HunterLineState(HunterDimension dimension, List<HunterLineTrack> tracks, List<List<Long>> covered, int track, int vertex, double heading, String text) {
+        this(dimension, tracks, covered, track, vertex, heading, text, false, 0);
     }
 
     String invalid() {

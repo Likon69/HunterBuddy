@@ -29,7 +29,7 @@ final class HunterCrossingTargets {
         int cx = source.block().getX() >> 4;
         int cz = source.block().getZ() >> 4;
         return grid.portalIndex.query(cx - REUSE_CHUNKS - 1, cz - REUSE_CHUNKS - 1, cx + REUSE_CHUNKS + 1, cz + REUSE_CHUNKS + 1).stream()
-            .filter(portal -> portal.source() == HunterPortal.Source.OBSERVED || portal.source() == HunterPortal.Source.OWN)
+            .filter(portal -> portal.source() == HunterPortal.Source.OBSERVED || portal.treatedAsOwn())
             .filter(usable)
             .filter(portal -> portalDistance(source, portal) <= REUSE_CHUNKS)
             .filter(portal -> trail.allowed(grid, dimension, (int) Math.floor(portal.x() / 16), (int) Math.floor(portal.z() / 16)))

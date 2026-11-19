@@ -88,7 +88,7 @@ public final class HunterFallbackReader {
     private boolean verdict(Request request, HunterPortal.Marker marker, HunterWindow origin) {
         HunterDimension dimension = request.dimension();
         HunterPortal known = regions.grid(dimension).portals.get(request.id());
-        if (known != null && (known.source() == HunterPortal.Source.OWN || known.marker() == HunterPortal.Marker.FLOATING)) return true;
+        if (known != null && (known.treatedAsOwn() || known.marker() == HunterPortal.Marker.FLOATING)) return true;
         if (known == null && marker != HunterPortal.Marker.FALLBACK) return true;
         BlockPos at = request.at();
         HunterPortal portal = known == null

@@ -72,7 +72,7 @@ final class HunterPassageZones {
             if (crossing.from() == dimension) zones.add(zone(dimension, crossing.source(), radius));
             if (crossing.to() == dimension) zones.add(zone(dimension, crossing.destination(), radius));
         }
-        if (grid != null) grid.portals.values().stream().filter(portal -> portal.source() == HunterPortal.Source.OWN)
+        if (grid != null) grid.portals.values().stream().filter(portal -> portal.treatedAsOwn())
             .sorted(Comparator.comparing(HunterPortal::id))
             .forEach(portal -> zones.add(new HunterPassageZone(dimension, (int) Math.floor(portal.x() / 16), (int) Math.floor(portal.z() / 16), radius)));
         return List.copyOf(zones);

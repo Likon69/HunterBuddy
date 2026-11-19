@@ -48,11 +48,13 @@ final class HunterLineTracks {
     private static List<Long> projected(List<Long> cells, double factor) {
         List<Long> result = new ArrayList<>();
         for (long cell : cells) {
-            long next = HunterCell.key((int) Math.round(HunterCell.x(cell) * factor), (int) Math.round(HunterCell.z(cell) * factor));
+            long next = HunterCell.key(containing(HunterCell.x(cell), factor), containing(HunterCell.z(cell), factor));
             if (result.isEmpty() || result.getLast() != next) result.add(next);
         }
         return result;
     }
+
+    private static int containing(int chunk, double factor) { return (int) Math.floor((chunk * 16 + 8) * factor / 16); }
 
     private static List<Long> spaced(List<Long> vertices, double spacing) {
         List<Long> kept = new ArrayList<>();

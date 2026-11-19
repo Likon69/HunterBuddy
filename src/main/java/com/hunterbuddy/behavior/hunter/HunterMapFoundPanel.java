@@ -12,7 +12,7 @@ final class HunterMapFoundPanel implements HunterMapSidePanel {
     private record Key(HunterAtlas atlas, long revision, int hidden, long playerCell, boolean censored) {}
 
     private static final List<HunterAtlasData.Marker> MARKERS = List.of(HunterAtlasData.Marker.BASE, HunterAtlasData.Marker.CANDIDATE,
-        HunterAtlasData.Marker.PORTAL, HunterAtlasData.Marker.USER_PORTAL, HunterAtlasData.Marker.CLOSED);
+        HunterAtlasData.Marker.PORTAL, HunterAtlasData.Marker.USED_PORTAL, HunterAtlasData.Marker.USER_PORTAL, HunterAtlasData.Marker.CLOSED);
     private static final int MAX_LISTED = 8;
     private static final double BLOCKS_PER_CHUNK = 16;
     private final Supplier<HunterAtlas> atlas;

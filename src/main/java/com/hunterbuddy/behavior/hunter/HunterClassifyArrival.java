@@ -38,7 +38,8 @@ public final class HunterClassifyArrival extends Action {
             for (HunterSignal signal : grid.signals(check.destination.x(), check.destination.z(), 128, System.currentTimeMillis(), route.settings.signalPolicy())) {
                 if (signal.seenAt() >= check.departedAt) check.signals.merge(signal.kind(), signal.count(), Long::sum);
             }
-            HunterPortalFrames.rememberOwn(route, check.targetDimension, portal);
+            if (check.result == HunterCheckRecord.Result.CREATED_NEW_PORTAL) HunterPortalFrames.rememberOwn(route, check.targetDimension, portal);
+            else HunterPortalFrames.rememberBorrowed(route, check.targetDimension, portal);
             route.runtime.log("PORTAL_CLASSIFIED check=" + check.id + " result=" + check.result + " flags=" + check.flags + " " + check.detail + " floating=" + HunterPortalGeometry.floating(route.world, portal));
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }

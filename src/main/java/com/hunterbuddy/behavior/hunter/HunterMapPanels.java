@@ -25,6 +25,7 @@ final class HunterMapPanels {
     private final boolean[] open;
     private final boolean[] iconOpen;
     private final List<Placed> placed = new ArrayList<>();
+    private int visibleBottom;
 
     HunterMapPanels(List<HunterMapSidePanel> panels) {
         this.panels = panels;
@@ -41,6 +42,7 @@ final class HunterMapPanels {
 
     void draw(DrawContext context, int mouseX, int mouseY, int screenWidth, int limit, TextRenderer text) {
         layout(screenWidth, limit, text);
+        visibleBottom = Math.max(HunterMapLayout.TOP + 1, limit);
         context.enableScissor(0, HunterMapLayout.TOP, screenWidth, Math.max(HunterMapLayout.TOP + 1, limit));
         for (Placed item : placed) {
             context.fill(item.x(), item.y(), item.x() + item.width(), item.y() + item.height(), BORDER);
@@ -51,7 +53,7 @@ final class HunterMapPanels {
             }
             int row = rowHeight(text);
             context.drawTextWithShadow(text, (expanded(item.index(), screenWidth) ? "v " : "> ") + item.panel().title(), item.x() + 5, item.y() + 3, TITLE);
-            for (int number = 0; number < item.rows().size(); number++) drawRow(context, text, item, item.rows().get(number), item.y() + row + number * row, row, mouseX, mouseY);
+            for (int number = 0; number < item.rows().size() && item.y() + row * (number + 2) <= visibleBottom; number++) drawRow(context, text, item, item.rows().get(number), item.y() + row + number * row, row, mouseX, mouseY);
         }
         context.disableScissor();
     }
@@ -95,7 +97,7 @@ final class HunterMapPanels {
             else if (click.y() < item.y() + rowHeight(text)) toggle(item.index(), screenWidth);
             else {
                 int number = (int) ((click.y() - item.y() - rowHeight(text)) / rowHeight(text));
-                if (number >= 0 && number < item.rows().size() && item.rows().get(number).action() != null) item.rows().get(number).action().run();
+                if (number >= 0 && number < item.rows().size() && item.y() + rowHeight(text) * (number + 2) <= visibleBottom && item.rows().get(number).action() != null) item.rows().get(number).action().run();
             }
             return true;
         }

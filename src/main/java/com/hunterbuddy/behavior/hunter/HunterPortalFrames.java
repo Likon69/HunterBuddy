@@ -27,6 +27,20 @@ final class HunterPortalFrames {
             base.getX(), base.getY(), base.getZ(), HunterPortal.Source.OWN, System.currentTimeMillis()));
     }
 
+    static void rememberBorrowed(HunterRoute route, HunterDimension dimension, HunterPortalShape shape) {
+        route.userPortals.migrate(dimension, shape);
+        HunterGrid grid = route.runtime.regions().grid(dimension);
+        String id = HunterPortalGeometry.frameId(shape);
+        if (grid != null) {
+            if (grid.portals.get(id) != null && grid.portals.get(id).source() == HunterPortal.Source.OWN) return;
+            for (HunterPortal portal : List.copyOf(grid.portals.values())) {
+                if (portal.source() == HunterPortal.Source.OBSERVED && shape.contains(HunterPortalGeometry.portalPoint(portal))) grid.removePortal(portal.id());
+            }
+        }
+        BlockPos base = shape.base();
+        route.runtime.checks().rememberPortal(dimension, new HunterPortal(id, base.getX(), base.getY(), base.getZ(), HunterPortal.Source.BORROWED, System.currentTimeMillis()));
+    }
+
     HunterPortal observe(HunterGrid grid, BlockPos point, long now) {
         long clock = System.nanoTime() / 1_000_000;
         HunterPortal cached = grid.portalReadings.cached(grid, point, clock);
@@ -56,13 +70,13 @@ final class HunterPortalFrames {
         if (known != null && known.source() == HunterPortal.Source.OBSERVED && known.marker() != HunterPortal.Marker.FLOATING) {
             grid.portalReadings.rememberSeen(id, shape);
         }
-        boolean own = grid.portals.values().stream().anyMatch(portal -> portal.source() == HunterPortal.Source.OWN
-            && shape.contains(HunterPortalGeometry.portalPoint(portal)));
+        HunterPortal.Source kept = grid.portals.values().stream().filter(portal -> portal.treatedAsOwn()
+            && shape.contains(HunterPortalGeometry.portalPoint(portal))).map(HunterPortal::source).min(java.util.Comparator.naturalOrder()).orElse(HunterPortal.Source.OBSERVED);
         HunterPortal.Marker marker = HunterPortalGeometry.floating(world, shape) ? HunterPortal.Marker.FLOATING
             : known == null || known.marker() == HunterPortal.Marker.FLOATING ? HunterPortal.Marker.UNREAD : known.marker();
         BlockPos base = shape.base();
         HunterPortal portal = new HunterPortal(id, base.getX(), base.getY(), base.getZ(),
-            own ? HunterPortal.Source.OWN : HunterPortal.Source.OBSERVED, now, marker, known == null ? null : known.origin());
+            kept, now, marker, known == null ? null : known.origin());
         migrate(shape);
         grid.putPortal(portal);
         return portal;
@@ -93,7 +107,7 @@ final class HunterPortalFrames {
     }
 
     private void note(HunterPortalReadings readings, HunterPortal portal, HunterPortalShape shape) {
-        if (portal.source() == HunterPortal.Source.OWN) {
+        if (portal.treatedAsOwn()) {
             if (readings.noteOwn(portal.id())) log.accept("PORTAL_OWN_IGNORED id=" + portal.id());
         } else if (portal.marker() == HunterPortal.Marker.FLOATING) {
             if (readings.noteFloating(portal.id())) log.accept("PORTAL_FLOATING_IGNORED id=" + portal.id()

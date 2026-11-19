@@ -356,6 +356,8 @@ final class HunterPilot {
         cancelCrossing();
         clearClick("replaced");
         crossUserNode = node;
+        crossSelection = selectionTracks != null;
+        crossCell = cell;
         crossing = id;
         crossNode = node.id;
         crossActive = false;
@@ -368,7 +370,7 @@ final class HunterPilot {
         if (branch == null) branch = grid.trailMap.nearest(new HunterGroundPoint(HunterCell.x(cell) + .5, HunterCell.z(cell) + .5),
             HunterTrailFronts.radius(grid, route.player.viewDistance()));
         route.crossHeading = crossHeading(branch, cell);
-        if (selectionTracks != null) route.planTracks(selectionTracks, HunterLineTracks.heading(selectionTracks.getFirst()), selectionText);
+        if (selectionTracks != null) route.planTracks(selectionTracks, HunterLineTracks.heading(selectionTracks.getFirst()), selectionText, true);
         else if (branch != null) route.planLine(branch.id(), branch.line(), route.dimension(), route.crossHeading, cell);
         else route.clearPlannedLine();
         if (branch == null && selectionTracks == null) route.lineText = "no branch here: no line";
@@ -424,6 +426,10 @@ final class HunterPilot {
         return route.crossingFailure != null ? "crossing failed: " + route.crossingFailure : fallback;
     }
 
+    boolean selectionCrossing() { return crossing != null && crossSelection; }
+
+    long crossCell() { return crossCell; }
+
     boolean crossingOrdered(HunterNode node) { return crossing != null && node.id.equals(crossNode); }
 
     private HunterNode crossCurrent() {
@@ -438,6 +444,7 @@ final class HunterPilot {
     private void finishCrossing(String state, String reason) {
         String id = crossing;
         crossing = null;
+        crossSelection = false;
         crossSelected = false;
         crossUserNode = null;
         route.crossHeadingNode = null;
@@ -1179,6 +1186,8 @@ final class HunterPilot {
     private HunterDimension crossFrom;
     private String crossText = "cross portal";
     private List<HunterLineTrack> selectionTracks;
+    private boolean crossSelection;
+    private long crossCell;
     private String selectionText = "";
     private String crossNote = "";
     private String orderNote = "";

@@ -16,7 +16,7 @@ final class HunterMapPauseButton {
     private static final int DARK_TEXT = 0xff1a1000;
     private static final int DISABLED_TEXT = 0xff8a96b8;
 
-    private int left(TextRenderer text, int screenWidth) { return screenWidth - HunterMapLayout.MARGIN - width(text); }
+    int left(TextRenderer text, int screenWidth) { return screenWidth - HunterMapLayout.MARGIN - width(text); }
 
     private int width(TextRenderer text) { return text.getWidth(HunterBotPause.label()) + PADDING * 2; }
 

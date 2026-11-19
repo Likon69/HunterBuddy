@@ -50,7 +50,7 @@ final class HunterUserPortals {
     }
 
     List<HunterPortal> returnable(HunterDimension dimension, Collection<HunterPortal> portals) {
-        return portals.stream().filter(portal -> portal.source() == HunterPortal.Source.OWN && !isUser(dimension, portal)).toList();
+        return portals.stream().filter(portal -> portal.treatedAsOwn() && !isUser(dimension, portal)).toList();
     }
 
 

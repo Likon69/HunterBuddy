@@ -55,7 +55,7 @@ final class HunterAtlasMaps {
             if (portal.source() == HunterPortal.Source.INFERRED) continue;
             boolean user = users.contains(dimension + "|" + portal.id()) || users.contains(dimension + "|seen:" + ((int) Math.floor(portal.x()) >> 4) + ":" + ((int) Math.floor(portal.z()) >> 4));
             HunterAtlasData.Marker marker = user ? HunterAtlasData.Marker.USER_PORTAL
-                : portal.source() == HunterPortal.Source.OWN ? HunterAtlasData.Marker.BOT_PORTAL : HunterAtlasData.Marker.PORTAL;
+                : portal.source() == HunterPortal.Source.OWN ? HunterAtlasData.Marker.BOT_PORTAL : portal.source() == HunterPortal.Source.BORROWED ? HunterAtlasData.Marker.USED_PORTAL : HunterAtlasData.Marker.PORTAL;
             atlas.mark(new HunterAtlasData.Mark(portal.id(), marker, cell(portal.x(), portal.z())));
         }
         for (HunterCheckRecord check : grid.checks.values()) check(server, check);
@@ -64,7 +64,7 @@ final class HunterAtlasMaps {
     private static void check(String server, HunterCheckRecord check) {
         if (check.nether() != null) atlas(server, HunterDimension.NETHER).mark(new HunterAtlasData.Mark(check.id(), HunterAtlasData.Marker.CHECK, cell(check.nether().x(), check.nether().z())));
         HunterCheckPoint point = check.destination() != null ? check.destination() : check.expected();
-        if (point != null) atlas(server, HunterDimension.OVERWORLD).mark(new HunterAtlasData.Mark(check.id(), HunterAtlasData.Marker.CHECK, cell(point.x(), point.z())));
+        if (point != null) atlas(server, check.destinationDimension()).mark(new HunterAtlasData.Mark(check.id() + ":arrival", HunterAtlasData.Marker.CHECK, cell(point.x(), point.z())));
     }
 
     private static void crossing(String server, HunterCrossing crossing) {

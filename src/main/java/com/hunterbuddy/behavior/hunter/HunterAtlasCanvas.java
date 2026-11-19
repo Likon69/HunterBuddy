@@ -124,7 +124,7 @@ final class HunterAtlasCanvas {
         HunterAtlasData.Mark mark = group.marks().getFirst();
         int color = mark.marker().color;
         if (mark.marker() == HunterAtlasData.Marker.JUNCTION) { surface.box(x, y, x + 1, y + 1, color); return; }
-        if (mark.marker() == HunterAtlasData.Marker.USER_PORTAL || mark.marker() == HunterAtlasData.Marker.BOT_PORTAL || mark.marker() == HunterAtlasData.Marker.PORTAL) {
+        if (mark.marker() == HunterAtlasData.Marker.USER_PORTAL || mark.marker() == HunterAtlasData.Marker.BOT_PORTAL || mark.marker() == HunterAtlasData.Marker.PORTAL || mark.marker() == HunterAtlasData.Marker.USED_PORTAL) {
             surface.box(x - 3, y - 4, x + 4, y - 3, color);
             surface.box(x - 3, y + 3, x + 4, y + 4, color);
             surface.box(x - 3, y - 3, x - 2, y + 3, color);
