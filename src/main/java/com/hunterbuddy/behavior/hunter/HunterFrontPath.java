@@ -36,6 +36,8 @@ final class HunterFrontPath {
         boolean towardHighway(List<Long> line);
 
         default double travelHeading() { return Double.NaN; }
+        default double forwardHeading() { return Double.NaN; }
+        default void behindFronts(int count, boolean closed) {}
     }
 
     static final int SAME_FRONT_CELLS = 1;
@@ -103,12 +105,22 @@ final class HunterFrontPath {
     }
 
     private Found outcome() {
-        List<Long> near = fronts.keySet().stream().filter(terrain::view).toList();
-        List<Other> beyond = fronts.keySet().stream().filter(cell -> !terrain.view(cell)).map(this::beyond).toList();
-        Census census = new Census(near.size(), beyond.size(), edges.size(), parent.size());
+        List<Long> near = fronts.keySet().stream().filter(terrain::view).filter(this::forward).toList();
+        List<Other> beyond = new ArrayList<>(fronts.keySet().stream().filter(cell -> !terrain.view(cell)).map(this::beyond).toList());
+        List<Long> behind = fronts.keySet().stream().filter(terrain::view).filter(cell -> !forward(cell)).toList();
+        behind.forEach(cell -> beyond.add(other(cell, Set.of(player), fronts.get(cell))));
+        List<Long> forwardEdges = edges.keySet().stream().filter(this::forward).toList();
+        if (!behind.isEmpty()) terrain.behindFronts(behind.size(), near.isEmpty() && forwardEdges.isEmpty());
+        Census census = new Census(near.size() + behind.size(), beyond.size() - behind.size(), edges.size(), parent.size());
         if (!near.isEmpty()) return found(Outcome.FRONT, near, beyond, census);
-        if (!edges.isEmpty()) return found(Outcome.REACH, List.copyOf(edges.keySet()), beyond, census);
+        if (!forwardEdges.isEmpty()) return found(Outcome.REACH, forwardEdges, beyond, census);
         return closed(beyond, census);
+    }
+
+    private boolean forward(long cell) {
+        double heading = terrain.forwardHeading();
+        return !Double.isFinite(heading) || (HunterCell.x(cell) - HunterCell.x(player)) * Math.cos(heading)
+            + (HunterCell.z(cell) - HunterCell.z(player)) * Math.sin(heading) >= 0;
     }
 
     private Found closed(List<Other> beyond, Census census) {
@@ -120,7 +132,7 @@ final class HunterFrontPath {
         if (produced == null || !produced.onBranch() || produced.cell() == player || !parent.containsKey(produced.cell())) return Optional.empty();
         Set<Long> kin = new LinkedHashSet<>(List.of(produced.cell()));
         parent.forEach((cell, from) -> { if (kin.contains(from)) kin.add(cell); });
-        return kin.stream().filter(cell -> terrain.view(cell) && !terrain.flown(cell)).reduce((best, cell) -> farther(cell, best) ? cell : best);
+        return kin.stream().filter(cell -> forward(cell) && terrain.view(cell) && !terrain.flown(cell)).reduce((best, cell) -> farther(cell, best) ? cell : best);
     }
 
     private boolean farther(long cell, long best) {

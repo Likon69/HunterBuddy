@@ -39,7 +39,10 @@ final class HunterSelectionTree {
             HunterTreeKit.guard("selection-dimension-changed", () -> route.runtime.world().dimension() != null
                 && route.selection.plan().dimension() != route.runtime.world().dimension(),
                 new HunterCancelSelection(route, "lost: dimension changed")),
-            HunterTreeKit.guard("selection-replaced-or-cancelled", () -> HunterMapOrders.otherPending(route.runtime.world().server())
+            HunterTreeKit.guard("selection-replaced-by-map-order", () -> HunterMapOrders.otherPending(route.runtime.world().server())
+                && !HunterMapOrders.cancelPending(route.runtime.world().server()),
+                new Sequence("handoff-selection-to-map-order", new HunterResumeSelectionTrail(route), new HunterCancelSelection(route, "replaced by map order"))),
+            HunterTreeKit.guard("selection-cancelled-or-branch-requested", () -> HunterMapOrders.cancelPending(route.runtime.world().server())
                 || route.request() != null && route.request().active(), new HunterCancelSelection(route)),
             HunterTreeKit.guard("selection-finished", route.selection::finished, new HunterFinishSelection(route)),
             new Guard(new Condition("selected-branch-stalled", progress::stalled), new Selector("relaunch-or-skip-stalled-branch",

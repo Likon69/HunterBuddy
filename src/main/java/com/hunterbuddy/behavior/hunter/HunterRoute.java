@@ -405,7 +405,8 @@ public final class HunterRoute {
     HunterDimension dimension() { return dimension; }
     long clockTick() { return clockTick; }
     boolean trailAllowed(HunterGrid grid, int x, int z) {
-        return search.active() && !search.dataUnavailable() || modernTrail != null && following() && modernTrail.unseenAllowed(this, x, z)
+        return selection.following() && selection.contains(HunterCell.key(x, z)) && !trailExclusions().forbidden(HunterCell.key(x, z))
+            || search.active() && !search.dataUnavailable() || modernTrail != null && following() && modernTrail.unseenAllowed(this, x, z)
             || navigation.allowed(grid, dimension, x, z) || grid != null && grid.trailMap.owner(HunterCell.key(x, z)) != null;
     }
     boolean paletteChunksDisabled() { return !paletteChunksEnabled; }

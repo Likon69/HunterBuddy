@@ -113,6 +113,7 @@ final class HunterPilot {
     }
     boolean activityReturning() { return returning != null; }
     String activityReason() {
+        if (route.selection.active()) return "Following selection " + Math.min(route.selection.plan().index() + 1, route.selection.plan().steps().size()) + "/" + route.selection.plan().steps().size();
         if (returning != null) return "The current trail has no open front";
         if (goal == null) return "Waiting for a usable trail goal";
         return switch (found.outcome()) {
@@ -1009,6 +1010,16 @@ final class HunterPilot {
     private List<HunterExit> continuation(HunterFrontPath.Found closed, long here) {
         if (returning != null || peek != null || forcedActive()) return List.of();
         return beyond.narrow(forks.groups(closed), openExits().stream().filter(exit -> !exit.id().equals(orderLeftFront)).toList(), here, grid.trailMap.establishedTangent(), grid.trailMap.followedHeading(), route.acquisitionHeading(), midView());
+    }
+
+    double forwardHeading() {
+        return grid != null && route.following() && !route.selection.active() && !route.lineActive() && crossing == null
+            && returning == null && peek == null && !forcedActive() && clickTarget == NO_FRONT
+            ? grid.trailMap.travelHeading() : Double.NaN;
+    }
+
+    void noteBehindFronts(int count, boolean closed) {
+        diagnostics.note("FRONT_BEHIND", count + ":" + closed, "reason=" + (closed ? "no-forward-front" : "rear-fronts-deferred") + " count=" + count);
     }
 
     private double carriedHeading() {

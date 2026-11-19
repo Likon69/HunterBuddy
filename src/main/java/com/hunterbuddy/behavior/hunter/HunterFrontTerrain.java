@@ -48,6 +48,9 @@ final class HunterFrontTerrain implements HunterFrontPath.Terrain, HunterFrontGo
         return Double.isFinite(click) ? click : grid.trailMap.settledHeading();
     }
 
+    @Override public double forwardHeading() { return route.pilot.forwardHeading(); }
+    @Override public void behindFronts(int count, boolean closed) { route.pilot.noteBehindFronts(count, closed); }
+
     @Override public double blocks(long cell) {
         return Math.hypot(route.player.x() - (HunterCell.x(cell) + .5) * CELL_BLOCKS, route.player.z() - (HunterCell.z(cell) + .5) * CELL_BLOCKS);
     }
