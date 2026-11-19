@@ -44,6 +44,7 @@ public class HunterRetargetNativePath extends Action {
     }
 
     private void command(TickContext ctx, BlockPos desired, double heading, String reason) {
+        course.pendingTrace = HunterNativePathTrace.capture(course, heading);
         course.commanded = desired.toImmutable();
         course.commandedHeading = heading;
         course.pendingReason = reason;
@@ -56,7 +57,7 @@ public class HunterRetargetNativePath extends Action {
         boolean applied = course.plan.baritone.ownsFlight(course.commanded);
         if (!applied && course.pendingTicks++ < PENDING_LIMIT) return;
         course.log.accept("NATIVE_PATH_TO reason=" + course.pendingReason + " target=" + course.commanded.toShortString()
-            + " travelledSincePrevious=" + course.flightDistance.command() + (applied ? "" : " applied=false"));
+            + " travelledSincePrevious=" + course.flightDistance.command() + course.pendingTrace.fields() + (applied ? "" : " applied=false"));
         course.pendingReason = null;
         course.pendingTicks = 0;
     }

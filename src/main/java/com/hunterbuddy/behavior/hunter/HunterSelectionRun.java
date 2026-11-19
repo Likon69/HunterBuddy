@@ -136,7 +136,6 @@ final class HunterSelectionRun {
 
     void cancel(String reason) {
         if (!active()) return;
-        show("selection " + reason, false);
         route.runtime.log("SELECTION_CANCEL reason=" + reason);
         logExits();
         corridor.clear();
@@ -146,10 +145,10 @@ final class HunterSelectionRun {
         prepared.clear();
         line = List.of();
         goal = null;
+        show("selection " + reason, false);
     }
 
     void complete() {
-        show("done: selection followed", false);
         route.runtime.log("SELECTION_DONE");
         logExits();
         corridor.clear();
@@ -159,6 +158,7 @@ final class HunterSelectionRun {
         prepared.clear();
         line = List.of();
         goal = null;
+        show("done: selection followed", false);
     }
 
     void show(String text, boolean active) {

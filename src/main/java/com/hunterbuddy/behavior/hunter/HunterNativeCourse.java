@@ -37,6 +37,7 @@ public class HunterNativeCourse {
     double commandedHeading;
     String pendingReason;
     int pendingTicks;
+    HunterNativePathTrace pendingTrace = new HunterNativePathTrace(Double.NaN, Double.NaN, Double.NaN, "none");
 
     public HunterNativeCourse(FlightPlan plan, HunterSettings settings, Supplier<BlockPos> destination,
                               Consumer<String> log, HunterFlightDistance flightDistance) {
@@ -55,6 +56,7 @@ public class HunterNativeCourse {
     BlockPos nextTarget(HunterNativeTargetWait wait) { return wait.observe(destination.get()); }
 
     boolean initialTargetRequired() { return true; }
+    String selectionTrace() { return "none"; }
 
     String retargetReason(TickContext ctx, BlockPos desired, double heading) {
         return retargets.reason(distanceToCommanded(ctx.sensors()), turnTo(heading), deviationFromCommanded(desired), ctx.tick());

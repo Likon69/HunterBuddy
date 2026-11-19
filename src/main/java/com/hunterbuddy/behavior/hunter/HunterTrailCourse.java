@@ -35,6 +35,12 @@ final class HunterTrailCourse extends HunterNativeCourse {
 
     void markCommandStale() { staleCommand = commanded; }
 
+    @Override
+    String selectionTrace() {
+        HunterSelectionPlan selected = route.selection.plan();
+        return selected == null ? "none" : (selected.index() + 1) + "/" + selected.steps().size() + ":" + selected.vertex();
+    }
+
     private boolean commandCurrent() {
         BlockPos goal = destination.get();
         return goal != null && (goal.equals(commanded) || !Objects.equals(commanded, staleCommand));
