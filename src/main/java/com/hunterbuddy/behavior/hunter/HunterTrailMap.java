@@ -51,6 +51,7 @@ public final class HunterTrailMap {
     final HunterRouteTrace trace = new HunterRouteTrace(residentRegions::contains, dirtyRegions::add);
     private Consumer<String> log = line -> {};
     private long logTick;
+    private long keepBitsNanos;
     private long tipFrontLoggedAt = -TIP_FRONT_LOG_TICKS;
 
     void residentRegions(Set<Long> regions) { residentRegions.clear(); residentRegions.addAll(regions); }
@@ -220,12 +221,26 @@ public final class HunterTrailMap {
     }
 
     private void keepBits(HunterTopologyResult result) {
-        for (HunterLineBit bit : HunterBitAttach.of(result.refused() == null ? List.of() : result.refused(), branches, index, MATCH_CHUNKS)) {
+        long started = System.nanoTime();
+        List<List<Long>> refused = result.refused() == null ? List.of() : result.refused();
+        for (HunterLineBit bit : HunterBitAttach.of(refused, branches, index, MATCH_CHUNKS, result.centerX(), result.centerZ(), result.radius())) {
             if (!bits.put(bit)) continue;
             dirtyRegions.add(branches.get(bit.branch()).owner());
             log.accept("MAP_BIT branch=" + bit.branch() + " cells=" + bit.path().size() + " blocks=" + Math.round(bit.blocks()) + " outside=" + bit.outside());
         }
+        int widest = 1;
+        Set<String> local = index.window(result.centerX(), result.centerZ(), result.radius());
+        for (String id : local) { Branch branch = branches.get(id); if (branch != null) widest = Math.max(widest, (int) Math.ceil(branch.width() / 2 + 1)); }
+        int reach = widest;
+        for (HunterLineBit gone : bits.purge(local, bit -> HunterBitAttach.covered(bit.path().getLast(), branches, index, reach))) {
+            Branch owner = branches.get(gone.branch());
+            if (owner != null) dirtyRegions.add(owner.owner());
+            log.accept("MAP_BIT_DROPPED branch=" + gone.branch() + " cells=" + gone.path().size());
+        }
+        keepBitsNanos = System.nanoTime() - started;
     }
+
+    long keepBitsNanos() { return keepBitsNanos; }
 
     List<HunterLineBit> bits(String id) { return bits.of(id); }
 

@@ -53,8 +53,8 @@ final class HunterBitPlan {
                 List<Long> path = placed.bit().path();
                 merged.put(id, new HunterTrailMap.Branch(id, step.id(), path, branch.width()));
                 merged.put(id + ":back", new HunterTrailMap.Branch(id + ":back", step.id(), path.reversed(), branch.width()));
-                steps.add(new HunterSelectionPlan.Step(id, false, path.getFirst(), path.getLast()));
-                steps.add(new HunterSelectionPlan.Step(id + ":back", false, path.getLast(), path.getFirst()));
+                steps.add(new HunterSelectionPlan.Step(id, false, path.getFirst(), path.getLast(), path, step.id(), branch.width()));
+                steps.add(new HunterSelectionPlan.Step(id + ":back", false, path.getLast(), path.getFirst(), path.reversed(), step.id(), branch.width()));
             }
             if (cursor < to) steps.add(cursor == from ? step : new HunterSelectionPlan.Step(step.id(), step.reverse(), line.get(cursor), line.get(to)));
         }

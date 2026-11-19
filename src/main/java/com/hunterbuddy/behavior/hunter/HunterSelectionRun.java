@@ -64,7 +64,9 @@ final class HunterSelectionRun {
             route.runtime.log("SELECTION_LOST reason=" + (!value.valid() ? "invalid-saved-plan" : "other-dimension"));
             return;
         }
-        install(new HunterSelectionPlan(value.dimension(), List.copyOf(value.steps()), value.index(), value.vertex()));
+        Map<String, HunterTrailMap.Branch> bits = new HashMap<>();
+        value.steps().stream().filter(step -> step.path() != null && step.path().size() >= 2).forEach(step -> bits.put(step.id(), step.branch()));
+        install(new HunterSelectionPlan(value.dimension(), List.copyOf(value.steps()), value.index(), value.vertex()), bits);
         show("selection resumed " + Math.min(value.index() + 1, value.steps().size()) + "/" + value.steps().size(), true);
     }
 

@@ -14,6 +14,7 @@ public final class HunterExploration {
     public void merge(HunterGrid grid, HunterTopologyResult result, HunterTuning tuning, int budget, long now, Consumer<String> log) {
         grid.trailMap.residentRegions(grid.regions.keySet());
         Map<String, String> aliases = grid.trailMap.consolidate(result, log);
+        grid.measurements.keepBits(grid.trailMap.keepBitsNanos());
         int interior = result.radius() - 18;
         Set<String> updated = new HashSet<>();
         Map<String, HunterSegment> incoming = new HashMap<>();

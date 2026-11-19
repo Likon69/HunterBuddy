@@ -7,7 +7,15 @@ import java.util.List;
 import java.util.Map;
 
 public record HunterSelectionPlan(HunterDimension dimension, List<Step> steps, int index, int vertex) {
-    public record Step(String id, boolean reverse, Long start, Long end) {}
+    public record Step(String id, boolean reverse, Long start, Long end, List<Long> path, String parent, double width) {
+        public Step {
+            path = path == null ? null : List.copyOf(path);
+        }
+
+        public Step(String id, boolean reverse, Long start, Long end) { this(id, reverse, start, end, null, null, 0); }
+
+        HunterTrailMap.Branch branch() { return path == null ? null : new HunterTrailMap.Branch(id, parent, path, width); }
+    }
 
     public HunterSelectionPlan {
         steps = steps == null ? List.of() : steps;
