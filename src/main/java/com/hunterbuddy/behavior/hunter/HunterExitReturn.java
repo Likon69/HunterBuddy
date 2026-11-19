@@ -14,6 +14,9 @@ final class HunterExitReturn {
     private static final int SEARCH_CELLS = 4096;
     private static final int SEARCH_CELLS_PER_DISTANCE = 8;
     static final String NO_PATH = "no-historical-path";
+    private boolean budgetExhausted;
+
+    boolean budgetExhausted() { return budgetExhausted; }
 
     interface Terrain {
         boolean known(long cell);
@@ -39,10 +42,14 @@ final class HunterExitReturn {
         Map<Long, Long> parent = new HashMap<>(Map.of(from, from));
         ArrayDeque<Long> queue = new ArrayDeque<>(List.of(from));
         int budget = Math.max(SEARCH_CELLS, SEARCH_CELLS_PER_DISTANCE * farthest(from, goal.keySet()));
+        budgetExhausted = false;
         while (!queue.isEmpty()) {
             long at = queue.remove();
             if (goal.containsKey(at)) return Optional.of(new Hit(goal.get(at), back(parent, from, at)));
-            if (parent.size() >= budget) continue;
+            if (parent.size() >= budget) {
+                budgetExhausted = true;
+                continue;
+            }
             for (long next : legal(at, memory, terrain)) if (parent.putIfAbsent(next, at) == null) queue.add(next);
         }
         return Optional.empty();

@@ -18,7 +18,7 @@ final class HunterReturnPick {
         for (HunterExit exit : targets.reversed()) {
             Optional<HunterExitReturn.Hit> hit = planner.search(here, List.of(exit), terrain);
             if (hit.isPresent()) return hit.map(found -> new Pick(found.exit(), found.path()));
-            log.accept("RETURN_REFUSED exit=" + exit.id() + " reason=" + HunterExitReturn.NO_PATH);
+            log.accept("RETURN_REFUSED exit=" + exit.id() + " reason=" + HunterExitReturn.NO_PATH + " budget=" + (planner.budgetExhausted() ? "exhausted" : "none"));
         }
         return Optional.empty();
     }

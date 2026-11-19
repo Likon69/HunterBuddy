@@ -189,7 +189,7 @@ public final class HunterRoute {
         failedTrack = -1;
         skipForbiddenVertices();
         while (lineIndex >= lineCells.size()) {
-            coverage.endTrack(lineTrack, runtime::log);
+            coverage.endTrack(lineTrack, this::cellAnalysed, runtime::log);
             if (lineTrack + 1 >= lineTracks.size()) {
                 finishLine("done: line flown");
                 return;
@@ -214,6 +214,11 @@ public final class HunterRoute {
         lineCells = lineTracks.get(track).vertices();
         lineIndex = 0;
         runtime.log("LINE_TRACK " + (track + 1) + "/" + lineTracks.size() + " id=" + lineTracks.get(track).id());
+    }
+
+    private boolean cellAnalysed(long cell) {
+        HunterGrid grid = runtime.regions().grid();
+        return grid != null && grid.cell(HunterCell.x(cell), HunterCell.z(cell)) != null;
     }
 
     private boolean chunkLoaded(long cell) {

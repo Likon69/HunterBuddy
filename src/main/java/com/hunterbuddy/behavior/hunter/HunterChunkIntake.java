@@ -30,6 +30,12 @@ public final class HunterChunkIntake implements AutoCloseable {
     private final Deque<Pending> waiting = new ArrayDeque<>();
     private long observed;
     private long dropped;
+    private static final long DROP_NOTE_MILLIS = 10_000;
+    private boolean originKnown;
+    private int originX;
+    private int originZ;
+    private long droppedSinceNote;
+    private long lastDropNote = Long.MIN_VALUE;
 
     public HunterChunkIntake(MinecraftClient client, HunterSettings settings, Consumer<String> log, HunterWorldSession world,
                             HunterRegionMemory regions, HunterSignalIntake signals, HunterAnalysis analysis,
@@ -70,10 +76,15 @@ public final class HunterChunkIntake implements AutoCloseable {
     private void receive(WorldChunk chunk, boolean received) {
         if (closed.getAsBoolean() || !bind.getAsBoolean() || chunk.getWorld() != client.world) return;
         HunterGrid grid = regions.grid();
+        if (!originKnown) {
+            originKnown = true;
+            originX = chunk.getPos().x;
+            originZ = chunk.getPos().z;
+        }
         if (grid != null) grid.loaded(HunterCell.key(chunk.getPos().x, chunk.getPos().z));
         HunterCell known = grid == null ? null : grid.cell(chunk.getPos().x, chunk.getPos().z);
         if (!received && known != null && known.has(HunterCell.FIRST_RECEIPT)) return;
-        if (perception.full(settings.integer("pending-chunks") - waiting.size())) { dropped++; return; }
+        if (perception.full(settings.integer("pending-chunks") - waiting.size())) { noteDrop(chunk); return; }
         HunterArrivalTracker.Estimate timing = received ? arrivals.estimate(chunk.getPos().x, chunk.getPos().z, monotone(),
             settings.integer("memory-delay-ms"), settings.integer("generation-delay-ms"))
             : new HunterArrivalTracker.Estimate(-1, HunterCell.Arrival.UNKNOWN, HunterArrivalTracker.Origin.UNKNOWN);
@@ -81,6 +92,17 @@ public final class HunterChunkIntake implements AutoCloseable {
         HunterChunkSnapshot snapshot = HunterChunkSnapshot.capture(world.server(), world.dimension(), world.session(), chunk, timing, received);
         if (grid != null && received) grid.measurements.capture(System.nanoTime() - start);
         perception.submit(snapshot, settings.integer("palette-sections"));
+    }
+
+    private void noteDrop(WorldChunk chunk) {
+        dropped++;
+        droppedSinceNote++;
+        long now = System.nanoTime() / 1_000_000;
+        boolean first = lastDropNote == Long.MIN_VALUE;
+        if (!first && now - lastDropNote < DROP_NOTE_MILLIS) return;
+        log.accept("DROPPED_CHUNK " + (first ? "first" : "count=" + droppedSinceNote) + " rel=" + (chunk.getPos().x - originX) + "," + (chunk.getPos().z - originZ) + " loaded=yes analysed=no total=" + dropped);
+        lastDropNote = now;
+        droppedSinceNote = 0;
     }
 
     private void merge(HunterChunkClassifier.Observation observation) {

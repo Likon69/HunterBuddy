@@ -73,8 +73,15 @@ final class HunterLineCoverage {
         return total == 0 ? 100 : Math.round(100.0 * covered.get(track).size() / total);
     }
 
-    void endTrack(int track, Consumer<String> log) {
-        log.accept("LINE_COVERAGE trace=" + (track + 1) + "/" + tracks.size() + " covered=" + percent(track) + "%");
+    void endTrack(int track, LongPredicate analysed, Consumer<String> log) {
+        log.accept("LINE_COVERAGE trace=" + (track + 1) + "/" + tracks.size() + " covered=" + percent(track) + "% analysed=" + analysedPercent(track, analysed) + "%");
+    }
+
+    private long analysedPercent(int track, LongPredicate analysed) {
+        Set<Long> cells = distinct.get(track);
+        if (cells.isEmpty()) return 100;
+        long classified = cells.stream().filter(analysed::test).count();
+        return Math.round(100.0 * classified / cells.size());
     }
 
     void report(String server, Consumer<String> log) {
