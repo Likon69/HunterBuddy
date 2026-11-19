@@ -101,6 +101,12 @@ public final class HunterRegionMemory implements AutoCloseable, HunterRouteRegio
         return cache.ready(world.server(), dim, grid(dim), (int) Math.floor(x / 16), (int) Math.floor(z / 16));
     }
 
+    public boolean regionReadyPinned(HunterDimension dim, double x, double z) {
+        return cache.readyPinned(world.server(), dim, grid(dim), (int) Math.floor(x / 16), (int) Math.floor(z / 16));
+    }
+
+    public void unpinRegions() { cache.unpin(); }
+
     public boolean loadAt(int x, int z) { return grid() != null && cache.ready(world.server(), world.dimension(), grid(), x, z); }
 
     @Override public CompletableFuture<Map<String, HunterTrailMap.Branch>> selectionBranches(List<String> ids) {

@@ -47,7 +47,7 @@ final class HunterObserveActivity extends Action {
             if (step.contains("PLATFORM")) goal = HunterActivity.Target.block(route.regear.airTarget, "landing point");
         } else if (crossing) {
             action = "Crossing: " + stageName(route.skip.stages.current());
-            reason = route.skip.skipNode == null ? "Returning through a known portal"
+            reason = route.skip.inPlace() ? "Building a portal here to return to the Nether" : route.skip.skipNode == null ? "Returning through a known portal"
                 : route.skip.skipNode.square == HunterNode.Square.SEEN_PORTAL ? "Reusing a seen portal" : "Crossing approved from trail evidence";
             goal = new HunterActivity.Target(route.skip.source.x() / 16, route.skip.source.z() / 16, "portal");
             if (route.skip.originDimension != route.dimension()) goal = route.skip.destination == null ? null

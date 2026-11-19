@@ -40,7 +40,10 @@ public final class HunterEndCrossing extends Action {
                     saving.join();
                 }
             }
-            if (!check.persisted) {
+            if (!check.persisted && check.transientAbort) {
+                route.deferCrossing(ctx, check);
+                route.runtime.log("PORTAL_ABORT_DEFERRED check=" + check.id + " reason=" + check.detail + " kept=pending");
+            } else if (!check.persisted) {
                 if (!check.finished() && !check.failed()) check.abort("crossing interrupted: " + route.failure(ctx),
                     check.returning() && !check.returned ? HunterCheckRecord.Result.FAILED_RETURN : HunterCheckRecord.Result.ABORTED);
                 if (saving == null && check.skipNode != null) saving = route.skipMemory.mark(check.skipNode,
@@ -74,8 +77,9 @@ public final class HunterEndCrossing extends Action {
 
     private void finish(HunterCheckContext check, TickContext ctx) {
         HunterDimension current = HunterDimension.from(route.player.dimensionKey());
-        if (check.returning() && !check.returned) failReturn(check);
-        if (!check.returning() && current != check.originDimension && check.sourcePortal != null
+        if (check.returning() && !check.returned || check.inPlace() && current == check.originDimension) failReturn(check);
+        if (check.inPlace() && current != check.originDimension) route.completeReturn(check.inPlaceFor);
+        if (!check.returning() && !check.inPlace() && current != check.originDimension && check.sourcePortal != null
             && route.crossings.stream().noneMatch(crossing -> crossing.id().equals(check.id))) {
             route.crossings.add(new HunterCrossing(check.id, check.originDimension, current, HunterCheckPoint.at(check.sourcePortal.base()),
                 check.destination == null ? HunterCheckPoint.at(route.player.feet()) : check.destination, check.skipNode.id,
@@ -83,10 +87,10 @@ public final class HunterEndCrossing extends Action {
         }
         if (current != route.dimension()) {
             route.switchDimension(current);
-            if (check.returning()) route.markAcquired();
+            if (check.returning() || check.inPlace()) route.markAcquired();
         }
         if (current == HunterDimension.OVERWORLD && current != check.originDimension) route.surfaceExitPending = true;
-        if (!check.returning() && current != check.originDimension) {
+        if (!check.returning() && !check.inPlace() && current != check.originDimension) {
             if (check.skipNode.user() || route.pilot.crossingOrdered(check.skipNode)) route.stayAfterUserCrossing = true;
             route.clearBranch();
             route.acquired = false;
@@ -97,7 +101,7 @@ public final class HunterEndCrossing extends Action {
             } else route.arrival = true;
         }
         route.passage.clear();
-        if (!check.returning()) route.closePortalCorridor(check.skipNode, check.result.toString());
+        if (!check.returning() && !check.inPlace()) route.closePortalCorridor(check.skipNode, check.result.toString());
         route.runtime.display().checkLines(List.of("Portal crossing=idle last=" + check.result + ": " + check.detail));
         route.skip = null;
         route.runtime.regions().savePilotState(route.pilotState()).exceptionally(ex -> {
@@ -108,9 +112,14 @@ public final class HunterEndCrossing extends Action {
     }
 
     private void failReturn(HunterCheckContext check) {
+        HunterCrossing target = check.inPlace() ? check.inPlaceFor : check.returnCrossing;
+        if (check.transientAbort) {
+            route.runtime.log("CROSSING_RETURN_DEFERRED crossing=" + target.id() + " attempts=" + target.returnAttempts() + " reason=" + check.detail);
+            return;
+        }
         for (int index = 0; index < route.crossings.size(); index++) {
             HunterCrossing crossing = route.crossings.get(index);
-            if (!crossing.id().equals(check.returnCrossing.id()) || crossing.returnAttempts() != check.returnCrossing.returnAttempts()) continue;
+            if (!crossing.id().equals(target.id()) || crossing.returnAttempts() != target.returnAttempts()) continue;
             HunterCrossing failed = crossing.failedReturn();
             if (failed.returnAttempts() >= 3) route.crossings.remove(index);
             else route.crossings.set(index, failed);

@@ -16,6 +16,7 @@ public final class HunterRegionCache {
     private final Map<Address, CompletableFuture<HunterRegionSnapshot>> reads = new HashMap<>();
     private final Map<Address, Write> writes = new HashMap<>();
     private final Set<Address> failed = new HashSet<>();
+    private final Set<Address> pinned = new HashSet<>();
     private final Map<String, Long> resetRevisions = new HashMap<>();
 
     public HunterRegionCache(HunterMemoryStore store, HunterSettings settings, Consumer<String> log) {
@@ -24,6 +25,13 @@ public final class HunterRegionCache {
         this.log = log;
     }
 
+    public boolean readyPinned(String server, HunterDimension dimension, HunterGrid grid, int x, int z) {
+        pinned.add(new Address(server, dimension, HunterRegion.key(x, z)));
+        return ready(server, dimension, grid, x, z);
+    }
+
+    public void unpin() { pinned.clear(); }
+
     public boolean ready(String server, HunterDimension dimension, HunterGrid grid, int x, int z) {
         if (!HunterRouteReset.beforePilotStateLoad(server).isDone()
             || resetRevisions.getOrDefault(server, 0L) != HunterRouteReset.revision(server)) return false;
@@ -31,7 +39,7 @@ public final class HunterRegionCache {
         if (grid.regions.containsKey(key)) return true;
         Address address = new Address(server, dimension, key);
         if (failed.contains(address) || reads.containsKey(address) || reads.size() >= settings.integer("region-loads")
-            || grid.regions.size() + reads.keySet().stream().filter(item -> item.server().equals(server) && item.dimension() == dimension).count()
+            || !pinned.contains(address) && grid.regions.size() + reads.keySet().stream().filter(item -> item.server().equals(server) && item.dimension() == dimension).count()
                 >= settings.integer("resident-regions")) return false;
         reads.put(address, store.load(server, dimension, key));
         return false;
@@ -74,7 +82,8 @@ public final class HunterRegionCache {
         HunterGrid grid = memory.server(server).get(dimension);
         int regionX = Math.floorDiv(x, 32);
         int regionZ = Math.floorDiv(z, 32);
-        var farthest = grid.regions.entrySet().stream().filter(entry -> Math.abs(entry.getValue().x - regionX) > 2
+        var farthest = grid.regions.entrySet().stream().filter(entry -> !pinned.contains(new Address(server, dimension, entry.getKey())))
+            .filter(entry -> Math.abs(entry.getValue().x - regionX) > 2
             || Math.abs(entry.getValue().z - regionZ) > 2 || grid.regions.size() >= settings.integer("resident-regions")
                 && (Math.abs(entry.getValue().x - regionX) > 1 || Math.abs(entry.getValue().z - regionZ) > 1))
             .sorted(Comparator.comparingDouble((Map.Entry<Long, HunterRegion> entry) ->

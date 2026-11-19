@@ -4,6 +4,7 @@ import com.hunterbuddy.behavior.core.FailureCode;
 import com.hunterbuddy.behavior.core.Node;
 import com.hunterbuddy.behavior.core.Sensors;
 import com.hunterbuddy.behavior.nodes.Condition;
+import com.hunterbuddy.behavior.nodes.Deferred;
 import com.hunterbuddy.behavior.nodes.Fail;
 import com.hunterbuddy.behavior.nodes.Guard;
 import com.hunterbuddy.behavior.nodes.Parallel;
@@ -27,6 +28,12 @@ final class HunterRegearAirTree {
         return new Timeout(HunterTreeKit.regearTicks(route),
             new RepeatUntil("regear-air-anchor-ready", route.regear::boxKnown, HunterRegear.PLATFORM_ATTEMPTS,
                 HunterTreeKit.fallback("PLATFORM_AIR", findSafeAirAnchor(route, site), retryAfterRecovery(route))));
+    }
+
+    static Node platformOrLand(HunterRoute route) {
+        return new Selector("air-platform-or-land-for-ground-regear", platformInFlight(route),
+            new Sequence("land-then-regear-on-the-ground", new HunterNoteAirRegearLanding(route),
+                new Deferred("land-for-ground-regear", () -> HunterRecoveryLanding.build(route))));
     }
 
     static Node recoverDrop(HunterRoute route) {

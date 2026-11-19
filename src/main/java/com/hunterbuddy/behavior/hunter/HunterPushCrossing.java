@@ -15,7 +15,7 @@ public final class HunterPushCrossing extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            if (check.route.crossings.stream().noneMatch(crossing -> crossing.id().equals(check.id))) {
+            if (!check.inPlace() && check.route.crossings.stream().noneMatch(crossing -> crossing.id().equals(check.id))) {
                 check.route.crossings.add(new HunterCrossing(check.id, check.originDimension, check.targetDimension,
                     HunterCheckPoint.at(check.sourcePortal.base()), check.destination, check.skipNode.id,
                     check.placed.stream().map(HunterCheckPoint::at).toList(), 0));

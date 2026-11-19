@@ -133,6 +133,7 @@ public final class HunterRouteTree {
             requestUnservable(route),
             guard("known-field-pending", route::knownFieldPending, fallback("ROUTE", new HunterAwaitKnownField(route), noteRouteFailure(route, "ROUTE"))),
             guard("crossing-approach-due", route::crossingApproachDue, fallback("CROSSING", new Deferred("crossing-approach", () -> approachCrossing(route)), new HunterNoteApproachFailure(route))),
+            guard("user-crossing-stay-over", route::userCrossingStayOver, fallback("CROSSING", new HunterEndUserCrossingStay(route), noteRouteFailure(route, "CROSSING"))),
             guard("portal-candidate-due", route::portalCandidateDue, fallback("CROSSING", new HunterChooseSkip(route), noteRouteFailure(route, "CROSSING"))),
             guard("late-end-due", route::lateEndDue, fallback("CROSSING", new HunterChooseSkip(route), noteRouteFailure(route, "CROSSING"))),
             guard("return-crossing-due", route::returnCrossingDue, fallback("RETURN_CROSSING", new HunterChooseReturn(route), noteRouteFailure(route, "RETURN_CROSSING"))),

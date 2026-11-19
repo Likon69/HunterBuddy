@@ -246,6 +246,7 @@ public final class HunterRegear {
         done = true;
         failures = 0;
         route.regearRequested = false;
+        route.crossingHold.regearDone(route.runtime::log);
         wearShortfall = null;
         obsidianExhausted = route.world.count(Items.OBSIDIAN) < needs.obsidianTarget();
         if (route.crossingRefused) {
@@ -479,6 +480,7 @@ public final class HunterRegear {
         impossible = null;
         requestReason = null;
         wearShortfall = null;
+        route.crossingHold.regearDone(route.runtime::log);
         route.regearRequested = false;
         obsidianExhausted = false;
     }

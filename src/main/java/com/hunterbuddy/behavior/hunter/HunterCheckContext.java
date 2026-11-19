@@ -23,6 +23,7 @@ public final class HunterCheckContext {
     final HunterDimension originDimension;
     final HunterDimension targetDimension;
     final HunterNode skipNode;
+    final HunterCrossing inPlaceFor;
     final HunterCrossing returnCrossing;
     final String id = UUID.randomUUID().toString();
     final long startedAt = System.currentTimeMillis();
@@ -62,18 +63,23 @@ public final class HunterCheckContext {
     private boolean interruptedSaved;
 
     HunterCheckContext(HunterRoute route, HunterNode node, HunterCheckPoint point) {
-        this(route, node, point, null);
+        this(route, node, point, null, null);
+    }
+
+    static HunterCheckContext inPlace(HunterRoute route, HunterCrossing arrival) {
+        return new HunterCheckContext(route, null, HunterCheckPoint.at(route.player.feet()), null, arrival);
     }
 
     HunterCheckContext(HunterRoute route, HunterCrossing crossing) {
         this(route, route.skips.stream().filter(node -> node.dimension == crossing.from() && node.id.equals(crossing.candidate()))
-            .findFirst().orElse(null), crossing.destination(), crossing);
+            .findFirst().orElse(null), crossing.destination(), crossing, null);
     }
 
-    private HunterCheckContext(HunterRoute route, HunterNode node, HunterCheckPoint point, HunterCrossing returnCrossing) {
+    private HunterCheckContext(HunterRoute route, HunterNode node, HunterCheckPoint point, HunterCrossing returnCrossing, HunterCrossing inPlaceFor) {
         this.route = route;
-        this.node = route.dimension() + ":" + (node == null ? "return:" + returnCrossing.id() : node.id);
+        this.node = route.dimension() + ":" + (inPlaceFor != null ? "here:" + inPlaceFor.id() : node == null ? "return:" + returnCrossing.id() : node.id);
         this.returnCrossing = returnCrossing;
+        this.inPlaceFor = inPlaceFor;
         originDimension = route.dimension();
         targetDimension = returnCrossing == null ? originDimension.opposite() : returnCrossing.from();
         skipNode = node;
@@ -118,6 +124,9 @@ public final class HunterCheckContext {
     }
 
     String diag = "";
+    BlockPos unloadedPoint;
+    boolean budgetAbort;
+    boolean transientAbort;
 
     String takeDiag(String fallback) {
         String line = diag.isEmpty() ? "reason=" + fallback + " target=unknown" : diag;
@@ -126,7 +135,7 @@ public final class HunterCheckContext {
     }
 
     void abort(String reason, HunterCheckRecord.Result failure) {
-        if (reused.present() && aim.lastAttemptUsed()) route.failedPortals.add(HunterPortalGeometry.portalKey(originDimension, reused.portal()));
+        if (!transientAbort && reused.present() && aim.lastAttemptUsed()) route.failedPortals.add(HunterPortalGeometry.portalKey(originDimension, reused.portal()));
         failedStage = stages.current();
         if (result == HunterCheckRecord.Result.LINKED_EXISTING_PORTAL || result == HunterCheckRecord.Result.CREATED_NEW_PORTAL) flags.add("OBSERVED_" + result);
         result = failure; detail = reason;
@@ -141,6 +150,7 @@ public final class HunterCheckContext {
     public boolean failed() { return failedStage != null; }
     public boolean readyToPersist() { return returned; }
     public boolean returning() { return returnCrossing != null; }
+    boolean inPlace() { return inPlaceFor != null; }
     public boolean inDestination() { return arrivedAt > 0; }
     public boolean returnOffset() {
         return returning() && !returned && inDestination() && HunterDimension.from(route.player.dimensionKey()) == returnCrossing.from()

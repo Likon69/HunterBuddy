@@ -30,6 +30,8 @@ final class HunterCrossingDiag {
         return refusalOf(HunterGroundBelow.scan(world, point));
     }
 
+    static final String OUT_OF_VIEW = "crossing target out of view and unloaded, it cannot load from here";
+
     static String refusalOf(HunterGroundBelow.Floor floor) {
         if (floor == null) return "crossing target over void or unloaded ground";
         if (floor.lava()) return "crossing target above lava";

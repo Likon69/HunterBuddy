@@ -402,7 +402,7 @@ final class HunterPilot {
             finishCrossing("done", "crossed");
             return;
         }
-        boolean selected = route.skip != null && route.skip.skipNode.id.equals(crossNode);
+        boolean selected = route.skip != null && route.skip.skipNode != null && route.skip.skipNode.id.equals(crossNode);
         if (selected) {
             if (!crossSelected) route.crossingFailure = null;
             crossSelected = true;

@@ -1,6 +1,7 @@
 package com.hunterbuddy.behavior.hunter;
 
 import com.hunterbuddy.behavior.core.Action;
+import com.hunterbuddy.behavior.core.ExitReason;
 import com.hunterbuddy.behavior.core.FailureCode;
 import com.hunterbuddy.behavior.core.NodeResult;
 import com.hunterbuddy.behavior.core.OperationFailure;
@@ -21,6 +22,9 @@ public final class HunterPersistCheck extends Action {
 
     @Override
     protected void onActionStart(TickContext ctx) { saving = null; finalWrite = false; }
+
+    @Override
+    protected void onActionStop(TickContext ctx, ExitReason reason) { check.route.runtime.regions().unpinRegions(); }
 
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
@@ -54,10 +58,10 @@ public final class HunterPersistCheck extends Action {
 
     private boolean writable() {
         var regions = check.route.runtime.regions();
-        boolean ready = regions.regionReady(HunterDimension.NETHER, check.nether.x(), check.nether.z());
+        boolean ready = regions.regionReadyPinned(HunterDimension.NETHER, check.nether.x(), check.nether.z());
         HunterCheckPoint source = check.sourcePortal == null ? check.source : HunterCheckPoint.at(check.sourcePortal.base());
-        ready &= regions.regionReady(check.originDimension, source.x(), source.z());
-        if (check.destination != null) ready &= regions.regionReady(check.targetDimension, check.destination.x(), check.destination.z());
+        ready &= regions.regionReadyPinned(check.originDimension, source.x(), source.z());
+        if (check.destination != null) ready &= regions.regionReadyPinned(check.targetDimension, check.destination.x(), check.destination.z());
         return ready;
     }
 }

@@ -29,6 +29,8 @@ public interface HunterRouteRegions {
     CompletableFuture<Void> savePilotState(String server, HunterPilotState snapshot);
     CompletableFuture<Void> save(HunterDimension dimension, long key);
     boolean regionReady(HunterDimension dim, double x, double z);
+    default boolean regionReadyPinned(HunterDimension dim, double x, double z) { return regionReady(dim, x, z); }
+    default void unpinRegions() {}
     boolean loadAt(int x, int z);
     CompletableFuture<HunterFrontier> savedFrontier(double x, double z, Set<String> excluded);
     default CompletableFuture<HunterGroupCandidates> groupCandidates(HunterGroupQuery query) { return CompletableFuture.completedFuture(HunterGroupCandidates.EMPTY); }

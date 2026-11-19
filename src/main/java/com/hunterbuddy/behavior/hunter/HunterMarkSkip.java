@@ -27,6 +27,7 @@ public final class HunterMarkSkip extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
+            if (check.inPlace()) return Success.INSTANCE;
             if (saving == null) saving = check.route.skipMemory.mark(check.skipNode, status);
             if (saving == null || !saving.isDone()) return new Running("persisting portal skip status=" + status);
             saving.join();

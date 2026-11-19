@@ -418,15 +418,25 @@ public final class HunterRoute {
     boolean foundEnd() { return end != null && end.kind() == HunterRouteEnd.Kind.FOUND; }
     boolean endActionDisconnect() { return settings.endAction() == HunterEndAction.DISCONNECT; }
     boolean skipSelected() { return skip != null; }
-    boolean portalCandidateDue() { return !stayAfterUserCrossing && !lineActive() && noCurrentBranch() && !skipMemory.crossingPostponed() && skipMemory.best() != null; }
-    boolean lateEndDue() { return !stayAfterUserCrossing && !lineActive() && !crossingRefused && noCurrentBranch() && !skipMemory.crossingPostponed() && skipMemory.best() == null && frontierExhausted && skipMemory.lateBest() != null; }
-    boolean returnCrossingDue() { return !stayAfterUserCrossing && !lineActive() && !crossingRefused && noCurrentBranch() && !skipMemory.crossingPostponed() && skipMemory.best() == null && frontierExhausted && openCrossing() != null; }
+    boolean portalCandidateDue() { return !stayAfterUserCrossing && !crossingHeld() && !lineActive() && noCurrentBranch() && !skipMemory.crossingPostponed() && skipMemory.best() != null; }
+    boolean lateEndDue() { return !stayAfterUserCrossing && !crossingHeld() && !lineActive() && !crossingRefused && noCurrentBranch() && !skipMemory.crossingPostponed() && skipMemory.best() == null && frontierExhausted && skipMemory.lateBest() != null; }
+    final HunterCrossingHold crossingHold = new HunterCrossingHold();
+    void deferCrossing(TickContext ctx, HunterCheckContext check) {
+        if (check.budgetAbort) {
+            crossingHold.waitForRegear(runtime::log);
+            if (!regearRequested) regear.request(ctx, check.detail);
+        }
+        if (check.unloadedPoint != null) crossingHold.waitForChunk(check.unloadedPoint, runtime::log);
+    }
+    boolean crossingHeld() { return crossingHold.held(world::loaded, runtime::log); }
+    boolean userCrossingStayOver() { return stayAfterUserCrossing && frontiersExhausted() && openCrossing() != null; }
+    boolean returnCrossingDue() { return !stayAfterUserCrossing && !crossingHeld() && !lineActive() && !crossingRefused && noCurrentBranch() && !skipMemory.crossingPostponed() && skipMemory.best() == null && frontierExhausted && openCrossing() != null; }
     boolean crossingWaitsForPlayerToLeave() {
         return !stayAfterUserCrossing && !lineActive() && !crossingRefused && noCurrentBranch() && frontierExhausted && skipMemory.crossingPostponed()
             && (skipMemory.best() != null || skipMemory.lateBest() != null || openCrossing() != null);
     }
     boolean crossingApproachDue() {
-        if (stayAfterUserCrossing || lineActive()) return false;
+        if (stayAfterUserCrossing || crossingHeld() || lineActive()) return false;
         if (approachKey != null) return true;
         BlockPos point = crossingApproachPoint();
         if (point == null) return false;

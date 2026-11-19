@@ -30,8 +30,11 @@ public final class HunterChooseCrossingTarget extends Action {
             if (check.aim.untried()) beginFlight(ctx.sensors());
             chooseReusedPortal(grid, trail);
             BlockPos target = check.reused.present() ? aboveReusedPortal(grid, trail) : shiftedTarget(grid, trail, ctx.sensors());
+            boolean unloaded = target == null && lastCandidate != null && HunterGroundBelow.scan(check.route.world, lastCandidate) == null;
+            boolean inView = unloaded && chunksFromPlayer(lastCandidate) <= (grid == null ? check.route.player.viewDistance() : HunterTrailFronts.radius(grid, check.route.player.viewDistance()));
+            check.unloadedPoint = inView ? lastCandidate : null;
             if (target == null) {
-                String refusal = HunterCrossingDiag.refusal(check.route.world, lastCandidate);
+                String refusal = unloaded && !inView ? HunterCrossingDiag.OUT_OF_VIEW : HunterCrossingDiag.refusal(check.route.world, lastCandidate);
                 check.diag = HunterCrossingDiag.line(refusal, lastCandidate, check.route.player.feet(), examined, dry,
                     lastCandidate == null ? "none" : HunterCrossingDiag.under(check.route.world, lastCandidate), HunterCrossingDiag.bot(ctx.sensors()));
                 return fail(FailureCode.UNREACHABLE, refusal);
@@ -46,6 +49,10 @@ public final class HunterChooseCrossingTarget extends Action {
             check.diag = HunterCrossingDiag.line(reason, lastCandidate, check.route.player.feet(), examined, dry, "unknown", HunterCrossingDiag.bot(ctx.sensors()));
             return fail(FailureCode.REFUSED, reason);
         }
+    }
+
+    private double chunksFromPlayer(BlockPos point) {
+        return Math.hypot(point.getX() + 0.5 - check.route.player.x(), point.getZ() + 0.5 - check.route.player.z()) / 16;
     }
 
     private void beginFlight(Sensors sensors) {

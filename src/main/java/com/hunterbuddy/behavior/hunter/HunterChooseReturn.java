@@ -39,6 +39,15 @@ public final class HunterChooseReturn extends Action {
                 route.runtime.log("CROSSING_RETURN_REFUSED crossing=" + crossing.id() + " reason=" + refusal);
                 return Success.INSTANCE;
             }
+            double chunks = Math.hypot(route.player.x() - crossing.destination().x(), route.player.z() - crossing.destination().z()) / 16;
+            boolean deepHere = HunterCrossingZone.mode(HunterDimension.NETHER, (int) Math.floor(route.player.x() / 8), (int) Math.floor(route.player.z() / 8))
+                == HunterCrossingZone.Mode.DEEP_NETHER;
+            int limit = route.settings.integer("return-arrival-chunks");
+            if (HunterReturnPlacement.choose(route.dimension(), crossing, chunks, limit, deepHere) == HunterReturnPlacement.Way.IN_PLACE) {
+                route.skip = HunterCheckContext.inPlace(route, crossing);
+                route.runtime.log("CROSSING_RETURN_IN_PLACE crossing=" + crossing.id() + " arrivalPortalChunks=" + Math.round(chunks) + " limit=" + limit);
+                return Success.INSTANCE;
+            }
             route.skip = new HunterCheckContext(route, crossing);
             route.runtime.log("CROSSING_RETURN_START crossing=" + crossing.id());
             return Success.INSTANCE;
