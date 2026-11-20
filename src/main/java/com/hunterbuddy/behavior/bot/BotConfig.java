@@ -1,6 +1,6 @@
 package com.hunterbuddy.behavior.bot;
 
-import com.hunterbuddy.behavior.core.ProgressPolicy;
+import com.hunterbuddy.behavior.core.progress.ProgressPolicy;
 import com.hunterbuddy.behavior.routine.DeathPolicy;
 import java.util.Objects;
 

@@ -1,9 +1,9 @@
 package com.hunterbuddy.behavior.hunter.flight.travel;
 
-import com.hunterbuddy.behavior.core.Action;
-import com.hunterbuddy.behavior.core.NodeResult;
-import com.hunterbuddy.behavior.core.Success;
-import com.hunterbuddy.behavior.core.TickContext;
+import com.hunterbuddy.behavior.core.runtime.Action;
+import com.hunterbuddy.behavior.core.result.NodeResult;
+import com.hunterbuddy.behavior.core.result.Success;
+import com.hunterbuddy.behavior.core.runtime.TickContext;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterBeginTakeoffRetry extends Action {

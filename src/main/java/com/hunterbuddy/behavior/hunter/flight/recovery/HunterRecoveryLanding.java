@@ -1,11 +1,11 @@
 package com.hunterbuddy.behavior.hunter.flight.recovery;
 
-import com.hunterbuddy.behavior.core.Node;
+import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit;
-import com.hunterbuddy.behavior.mc.FlightPlan;
-import com.hunterbuddy.behavior.nodes.FlightScope;
-import com.hunterbuddy.behavior.trees.FlyToTree;
+import com.hunterbuddy.behavior.mc.flight.FlightPlan;
+import com.hunterbuddy.behavior.nodes.flight.FlightScope;
+import com.hunterbuddy.behavior.trees.flight.FlyToTree;
 
 public final class HunterRecoveryLanding {
     private HunterRecoveryLanding() {}

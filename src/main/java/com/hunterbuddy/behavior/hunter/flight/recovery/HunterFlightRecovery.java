@@ -1,9 +1,9 @@
 package com.hunterbuddy.behavior.hunter.flight.recovery;
 
-import com.hunterbuddy.behavior.core.ExitReason;
-import com.hunterbuddy.behavior.core.FailureCode;
-import com.hunterbuddy.behavior.core.OperationFailure;
-import com.hunterbuddy.behavior.core.Sensors;
+import com.hunterbuddy.behavior.core.result.ExitReason;
+import com.hunterbuddy.behavior.core.result.FailureCode;
+import com.hunterbuddy.behavior.core.result.OperationFailure;
+import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterGroundBelow;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterPathReason;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;

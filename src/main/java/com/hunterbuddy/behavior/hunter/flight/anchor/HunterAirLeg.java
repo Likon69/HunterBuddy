@@ -1,6 +1,6 @@
 package com.hunterbuddy.behavior.hunter.flight.anchor;
 
-import com.hunterbuddy.behavior.core.Sensors;
+import com.hunterbuddy.behavior.core.runtime.Sensors;
 import java.util.function.Predicate;
 
 public final class HunterAirLeg {

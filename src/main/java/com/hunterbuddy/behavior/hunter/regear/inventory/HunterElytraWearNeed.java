@@ -1,6 +1,6 @@
 package com.hunterbuddy.behavior.hunter.regear.inventory;
 
-import com.hunterbuddy.behavior.mc.WearShortfall;
+import com.hunterbuddy.behavior.mc.inventory.WearShortfall;
 
 final class HunterElytraWearNeed {
     private HunterElytraWearNeed() {}

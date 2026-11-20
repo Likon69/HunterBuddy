@@ -1,8 +1,8 @@
 package com.hunterbuddy.behavior.routine;
 
-import com.hunterbuddy.behavior.core.ExitReason;
-import com.hunterbuddy.behavior.core.Node;
-import com.hunterbuddy.behavior.nodes.StopBot;
+import com.hunterbuddy.behavior.core.result.ExitReason;
+import com.hunterbuddy.behavior.core.runtime.Node;
+import com.hunterbuddy.behavior.nodes.recovery.StopBot;
 
 public enum DeathPolicy {
     STOP;

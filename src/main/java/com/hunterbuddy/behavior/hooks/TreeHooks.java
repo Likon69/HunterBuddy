@@ -1,12 +1,12 @@
 package com.hunterbuddy.behavior.hooks;
 
-import com.hunterbuddy.behavior.core.ExitReason;
-import com.hunterbuddy.behavior.core.Node;
-import com.hunterbuddy.behavior.core.Recovery;
-import com.hunterbuddy.behavior.core.TickContext;
-import com.hunterbuddy.behavior.core.TreeValidator;
-import com.hunterbuddy.behavior.nodes.Guard;
-import com.hunterbuddy.behavior.nodes.ReactiveSelector;
+import com.hunterbuddy.behavior.core.result.ExitReason;
+import com.hunterbuddy.behavior.core.runtime.Node;
+import com.hunterbuddy.behavior.core.runtime.Recovery;
+import com.hunterbuddy.behavior.core.runtime.TickContext;
+import com.hunterbuddy.behavior.core.runtime.TreeValidator;
+import com.hunterbuddy.behavior.nodes.flow.Guard;
+import com.hunterbuddy.behavior.nodes.flow.ReactiveSelector;
 import com.hunterbuddy.behavior.trace.Kind;
 import com.hunterbuddy.behavior.trace.TraceReasons;
 import java.util.ArrayList;

@@ -1,12 +1,12 @@
 package com.hunterbuddy.behavior.hunter.route.selection;
 
-import com.hunterbuddy.behavior.core.Action;
-import com.hunterbuddy.behavior.core.FailureCode;
-import com.hunterbuddy.behavior.core.NodeResult;
-import com.hunterbuddy.behavior.core.OperationFailure;
-import com.hunterbuddy.behavior.core.Running;
-import com.hunterbuddy.behavior.core.Success;
-import com.hunterbuddy.behavior.core.TickContext;
+import com.hunterbuddy.behavior.core.runtime.Action;
+import com.hunterbuddy.behavior.core.result.FailureCode;
+import com.hunterbuddy.behavior.core.result.NodeResult;
+import com.hunterbuddy.behavior.core.result.OperationFailure;
+import com.hunterbuddy.behavior.core.result.Running;
+import com.hunterbuddy.behavior.core.result.Success;
+import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterMoveKind;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterPathResult;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;

@@ -1,17 +1,17 @@
 package com.hunterbuddy.behavior.hunter.flight.lava;
 
-import com.hunterbuddy.behavior.core.Key;
-import com.hunterbuddy.behavior.core.Node;
-import com.hunterbuddy.behavior.core.Scope;
+import com.hunterbuddy.behavior.core.runtime.Key;
+import com.hunterbuddy.behavior.core.runtime.Node;
+import com.hunterbuddy.behavior.core.runtime.Scope;
 import com.hunterbuddy.behavior.hunter.regear.site.HunterBoxTree;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
-import com.hunterbuddy.behavior.nodes.Condition;
-import com.hunterbuddy.behavior.nodes.PlaceBlock;
-import com.hunterbuddy.behavior.nodes.Retry;
-import com.hunterbuddy.behavior.nodes.Selector;
-import com.hunterbuddy.behavior.nodes.Sequence;
-import com.hunterbuddy.behavior.nodes.Timeout;
-import com.hunterbuddy.behavior.nodes.WithLease;
+import com.hunterbuddy.behavior.nodes.flow.Condition;
+import com.hunterbuddy.behavior.nodes.world.PlaceBlock;
+import com.hunterbuddy.behavior.nodes.recovery.Retry;
+import com.hunterbuddy.behavior.nodes.flow.Selector;
+import com.hunterbuddy.behavior.nodes.flow.Sequence;
+import com.hunterbuddy.behavior.nodes.timing.Timeout;
+import com.hunterbuddy.behavior.nodes.lifecycle.WithLease;
 import com.hunterbuddy.behavior.resource.LeasePolicy;
 import com.hunterbuddy.behavior.resource.Resource;
 import java.util.Set;

@@ -1,12 +1,12 @@
 package com.hunterbuddy.behavior.hunter.regear.inventory;
 
-import com.hunterbuddy.behavior.core.Node;
+import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
-import com.hunterbuddy.behavior.nodes.Condition;
-import com.hunterbuddy.behavior.nodes.Selector;
-import com.hunterbuddy.behavior.nodes.Sequence;
-import com.hunterbuddy.behavior.nodes.Timeout;
-import com.hunterbuddy.behavior.trees.EquipmentTree;
+import com.hunterbuddy.behavior.nodes.flow.Condition;
+import com.hunterbuddy.behavior.nodes.flow.Selector;
+import com.hunterbuddy.behavior.nodes.flow.Sequence;
+import com.hunterbuddy.behavior.nodes.timing.Timeout;
+import com.hunterbuddy.behavior.trees.inventory.EquipmentTree;
 
 public final class HunterRecoverShulkerTree {
     private HunterRecoverShulkerTree() {}

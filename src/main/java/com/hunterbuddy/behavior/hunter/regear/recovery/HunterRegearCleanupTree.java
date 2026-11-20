@@ -1,6 +1,6 @@
 package com.hunterbuddy.behavior.hunter.regear.recovery;
 
-import com.hunterbuddy.behavior.core.Node;
+import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.hunter.regear.inventory.HunterConfirmShulkerPlacement;
 import com.hunterbuddy.behavior.hunter.regear.inventory.HunterConsumedChestTree;
 import com.hunterbuddy.behavior.hunter.regear.inventory.HunterRecoverShulkerTree;
@@ -10,15 +10,15 @@ import com.hunterbuddy.behavior.hunter.regear.session.HunterRegearTree;
 import com.hunterbuddy.behavior.hunter.regear.site.HunterRegearReturnTree;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRunState;
-import com.hunterbuddy.behavior.nodes.Condition;
-import com.hunterbuddy.behavior.nodes.Deferred;
-import com.hunterbuddy.behavior.nodes.RecordFailure;
-import com.hunterbuddy.behavior.nodes.Selector;
-import com.hunterbuddy.behavior.nodes.Sequence;
-import com.hunterbuddy.behavior.nodes.Succeed;
-import com.hunterbuddy.behavior.nodes.Timeout;
-import com.hunterbuddy.behavior.trees.ContainerTree;
-import com.hunterbuddy.behavior.trees.GroundTravel;
+import com.hunterbuddy.behavior.nodes.flow.Condition;
+import com.hunterbuddy.behavior.nodes.flow.Deferred;
+import com.hunterbuddy.behavior.nodes.recovery.RecordFailure;
+import com.hunterbuddy.behavior.nodes.flow.Selector;
+import com.hunterbuddy.behavior.nodes.flow.Sequence;
+import com.hunterbuddy.behavior.nodes.recovery.Succeed;
+import com.hunterbuddy.behavior.nodes.timing.Timeout;
+import com.hunterbuddy.behavior.trees.inventory.ContainerTree;
+import com.hunterbuddy.behavior.trees.navigation.GroundTravel;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterRegearCleanupTree {

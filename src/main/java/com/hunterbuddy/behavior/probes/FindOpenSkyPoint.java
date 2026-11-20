@@ -1,12 +1,12 @@
 package com.hunterbuddy.behavior.probes;
 
-import com.hunterbuddy.behavior.core.Action;
-import com.hunterbuddy.behavior.core.FailureCode;
-import com.hunterbuddy.behavior.core.Key;
-import com.hunterbuddy.behavior.core.NodeResult;
-import com.hunterbuddy.behavior.core.Success;
-import com.hunterbuddy.behavior.core.TickContext;
-import com.hunterbuddy.behavior.mc.WorldReader;
+import com.hunterbuddy.behavior.core.runtime.Action;
+import com.hunterbuddy.behavior.core.result.FailureCode;
+import com.hunterbuddy.behavior.core.runtime.Key;
+import com.hunterbuddy.behavior.core.result.NodeResult;
+import com.hunterbuddy.behavior.core.result.Success;
+import com.hunterbuddy.behavior.core.runtime.TickContext;
+import com.hunterbuddy.behavior.mc.world.WorldReader;
 import java.util.List;
 import net.minecraft.util.math.BlockPos;
 

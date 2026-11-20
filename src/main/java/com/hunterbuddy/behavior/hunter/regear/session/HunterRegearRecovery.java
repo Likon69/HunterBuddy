@@ -1,6 +1,6 @@
 package com.hunterbuddy.behavior.hunter.regear.session;
 
-import com.hunterbuddy.behavior.core.Sensors;
+import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hunter.regear.site.HunterRegearBox;
 
 public final class HunterRegearRecovery {

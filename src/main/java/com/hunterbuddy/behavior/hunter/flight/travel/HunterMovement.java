@@ -1,8 +1,8 @@
 package com.hunterbuddy.behavior.hunter.flight.travel;
 
-import com.hunterbuddy.behavior.core.FailureCode;
-import com.hunterbuddy.behavior.core.OperationFailure;
-import com.hunterbuddy.behavior.core.TickContext;
+import com.hunterbuddy.behavior.core.result.FailureCode;
+import com.hunterbuddy.behavior.core.result.OperationFailure;
+import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirArrival;
 import com.hunterbuddy.behavior.hunter.flight.recovery.HunterBlockedMove;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
@@ -10,7 +10,7 @@ import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
-import com.hunterbuddy.behavior.mc.FlightPlan;
+import com.hunterbuddy.behavior.mc.flight.FlightPlan;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;

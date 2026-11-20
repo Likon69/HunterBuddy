@@ -1,13 +1,13 @@
 package com.hunterbuddy.behavior.farmer;
 
-import com.hunterbuddy.behavior.core.Decorator;
-import com.hunterbuddy.behavior.core.Key;
-import com.hunterbuddy.behavior.core.Node;
-import com.hunterbuddy.behavior.core.NodeResult;
-import com.hunterbuddy.behavior.core.Scope;
-import com.hunterbuddy.behavior.core.Sensors;
-import com.hunterbuddy.behavior.core.TargetPoint;
-import com.hunterbuddy.behavior.core.TickContext;
+import com.hunterbuddy.behavior.core.runtime.Decorator;
+import com.hunterbuddy.behavior.core.runtime.Key;
+import com.hunterbuddy.behavior.core.runtime.Node;
+import com.hunterbuddy.behavior.core.result.NodeResult;
+import com.hunterbuddy.behavior.core.runtime.Scope;
+import com.hunterbuddy.behavior.core.runtime.Sensors;
+import com.hunterbuddy.behavior.core.runtime.TargetPoint;
+import com.hunterbuddy.behavior.core.runtime.TickContext;
 import java.util.Objects;
 import java.util.function.Consumer;
 

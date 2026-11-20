@@ -2,7 +2,7 @@ package com.hunterbuddy.behavior.resource;
 
 import baritone.api.utils.IInputOverrideHandler;
 import baritone.api.utils.input.Input;
-import com.hunterbuddy.behavior.mc.BaritoneBridge;
+import com.hunterbuddy.behavior.mc.navigation.BaritoneBridge;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;

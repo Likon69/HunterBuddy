@@ -1,6 +1,6 @@
 package com.hunterbuddy.behavior.routine;
 
-import com.hunterbuddy.behavior.core.TickContext;
+import com.hunterbuddy.behavior.core.runtime.TickContext;
 import java.util.Objects;
 import java.util.function.Supplier;
 

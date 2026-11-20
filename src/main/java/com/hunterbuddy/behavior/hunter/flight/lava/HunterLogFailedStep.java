@@ -1,10 +1,10 @@
 package com.hunterbuddy.behavior.hunter.flight.lava;
 
-import com.hunterbuddy.behavior.core.Decorator;
-import com.hunterbuddy.behavior.core.Failure;
-import com.hunterbuddy.behavior.core.Node;
-import com.hunterbuddy.behavior.core.NodeResult;
-import com.hunterbuddy.behavior.core.TickContext;
+import com.hunterbuddy.behavior.core.runtime.Decorator;
+import com.hunterbuddy.behavior.core.result.Failure;
+import com.hunterbuddy.behavior.core.runtime.Node;
+import com.hunterbuddy.behavior.core.result.NodeResult;
+import com.hunterbuddy.behavior.core.runtime.TickContext;
 import java.util.function.Consumer;
 
 final class HunterLogFailedStep extends Decorator {

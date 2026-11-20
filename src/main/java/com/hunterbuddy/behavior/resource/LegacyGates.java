@@ -1,6 +1,6 @@
 package com.hunterbuddy.behavior.resource;
 
-import com.hunterbuddy.behavior.core.Sensors;
+import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hooks.Hook;
 import java.util.ArrayList;
 import java.util.List;

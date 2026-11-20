@@ -1,8 +1,8 @@
 package com.hunterbuddy.behavior.hunter.flight.anchor;
 
-import com.hunterbuddy.behavior.core.Sensors;
+import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hunter.regear.site.HunterRegearBox;
-import com.hunterbuddy.behavior.mc.WorldReader;
+import com.hunterbuddy.behavior.mc.world.WorldReader;
 import java.util.OptionalDouble;
 import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;

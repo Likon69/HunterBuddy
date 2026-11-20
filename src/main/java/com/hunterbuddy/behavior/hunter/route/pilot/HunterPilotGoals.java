@@ -3,7 +3,7 @@ package com.hunterbuddy.behavior.hunter.route.pilot;
 import com.hunterbuddy.behavior.hunter.flight.recovery.HunterFlightRecovery;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchRun;
 import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionRun;
-import com.hunterbuddy.behavior.core.Sensors;
+import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirApproach;
 import com.hunterbuddy.behavior.hunter.journal.activity.HunterActivity;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;

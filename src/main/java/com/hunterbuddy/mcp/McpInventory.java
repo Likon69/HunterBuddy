@@ -2,7 +2,7 @@ package com.hunterbuddy.mcp;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import com.hunterbuddy.behavior.mc.InventoryBridge;
+import com.hunterbuddy.behavior.mc.inventory.InventoryBridge;
 import com.hunterbuddy.behavior.resource.Lease;
 import com.hunterbuddy.behavior.resource.Resource;
 import com.hunterbuddy.behavior.resource.ResourceArbiter;

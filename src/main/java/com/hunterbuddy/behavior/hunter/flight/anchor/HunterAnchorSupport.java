@@ -1,8 +1,8 @@
 package com.hunterbuddy.behavior.hunter.flight.anchor;
 
-import com.hunterbuddy.behavior.core.Sensors;
+import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalSite;
-import com.hunterbuddy.behavior.mc.WorldReader;
+import com.hunterbuddy.behavior.mc.world.WorldReader;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterAnchorSupport {

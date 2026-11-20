@@ -3,7 +3,7 @@ package com.hunterbuddy.behavior.hunter.flight.travel;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterGroundBelow;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterTrailChunks;
-import com.hunterbuddy.behavior.mc.WorldReader;
+import com.hunterbuddy.behavior.mc.world.WorldReader;
 import java.util.Objects;
 import net.minecraft.block.Blocks;
 import net.minecraft.item.Items;

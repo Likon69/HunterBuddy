@@ -1,7 +1,7 @@
 package com.hunterbuddy.behavior.hunter.flight.anchor;
 
-import com.hunterbuddy.behavior.core.FailureCode;
-import com.hunterbuddy.behavior.core.TickContext;
+import com.hunterbuddy.behavior.core.result.FailureCode;
+import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterNativeCourse;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterRetargetNativePath;
 import net.minecraft.util.math.BlockPos;

@@ -18,7 +18,7 @@ import com.hunterbuddy.behavior.hunter.perception.found.HunterFoundWatch;
 import com.hunterbuddy.behavior.hunter.perception.signals.HunterSignalIntake;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
-import com.hunterbuddy.behavior.mc.WorldReader;
+import com.hunterbuddy.behavior.mc.world.WorldReader;
 import java.util.function.Consumer;
 import meteordevelopment.meteorclient.MeteorClient;
 import net.minecraft.client.MinecraftClient;

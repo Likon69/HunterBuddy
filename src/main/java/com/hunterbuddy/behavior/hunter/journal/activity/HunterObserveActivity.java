@@ -1,10 +1,10 @@
 package com.hunterbuddy.behavior.hunter.journal.activity;
 
-import com.hunterbuddy.behavior.core.Action;
-import com.hunterbuddy.behavior.core.ExitReason;
-import com.hunterbuddy.behavior.core.NodeResult;
-import com.hunterbuddy.behavior.core.Running;
-import com.hunterbuddy.behavior.core.TickContext;
+import com.hunterbuddy.behavior.core.runtime.Action;
+import com.hunterbuddy.behavior.core.result.ExitReason;
+import com.hunterbuddy.behavior.core.result.NodeResult;
+import com.hunterbuddy.behavior.core.result.Running;
+import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
 import com.hunterbuddy.behavior.hunter.search.HunterSearchTarget;

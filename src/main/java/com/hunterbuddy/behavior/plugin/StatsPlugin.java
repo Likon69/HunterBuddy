@@ -1,8 +1,8 @@
 package com.hunterbuddy.behavior.plugin;
 
 import com.hunterbuddy.behavior.bot.BotStats;
-import com.hunterbuddy.behavior.core.Sensors;
-import com.hunterbuddy.behavior.core.TickContext;
+import com.hunterbuddy.behavior.core.runtime.Sensors;
+import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hooks.HookEntry;
 import com.hunterbuddy.behavior.trace.TraceEvent;
 import com.hunterbuddy.behavior.trace.TraceReasons;

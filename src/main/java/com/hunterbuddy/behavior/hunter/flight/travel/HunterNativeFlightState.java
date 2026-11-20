@@ -1,6 +1,6 @@
 package com.hunterbuddy.behavior.hunter.flight.travel;
 
-import com.hunterbuddy.behavior.core.FailureCode;
+import com.hunterbuddy.behavior.core.result.FailureCode;
 
 public final class HunterNativeFlightState {
     private boolean prepared;
@@ -13,7 +13,7 @@ public final class HunterNativeFlightState {
     void noteArrived() { arrived = true; }
     void launchPrepared() { prepared = true; launched = true; }
     void resumeTakeoff() { failureCode = null; failureReason = null; }
-    void noteFailure(com.hunterbuddy.behavior.core.Failure failure) {
+    void noteFailure(com.hunterbuddy.behavior.core.result.Failure failure) {
         failureCode = failure == null ? FailureCode.FAULT : failure.code();
         failureReason = failure == null ? "no recorded native failure" : failure.reason();
     }

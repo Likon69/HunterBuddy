@@ -1,9 +1,9 @@
 package com.hunterbuddy.behavior.hunter.crossing.check;
 
-import com.hunterbuddy.behavior.core.ExitReason;
-import com.hunterbuddy.behavior.core.Key;
-import com.hunterbuddy.behavior.core.Scope;
-import com.hunterbuddy.behavior.core.Sensors;
+import com.hunterbuddy.behavior.core.result.ExitReason;
+import com.hunterbuddy.behavior.core.runtime.Key;
+import com.hunterbuddy.behavior.core.runtime.Scope;
+import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hunter.crossing.approach.HunterCrossingAim;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCheckPoint;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossing;
@@ -213,7 +213,7 @@ public final class HunterCheckContext {
         outcome.confirmReturn(this);
     }
 
-    void markFailure(com.hunterbuddy.behavior.core.Failure typed, String stage, String failure, HunterCheckRecord.Result result) {
+    void markFailure(com.hunterbuddy.behavior.core.result.Failure typed, String stage, String failure, HunterCheckRecord.Result result) {
         aim.noteFailure(typed);
         abort(stage + ": " + failure, result);
         outcome.noteFailedStage(stage);

@@ -1,15 +1,15 @@
 package com.hunterbuddy.behavior.hunter.route.branches;
 
-import com.hunterbuddy.behavior.core.Action;
-import com.hunterbuddy.behavior.core.Failure;
-import com.hunterbuddy.behavior.core.FailureCode;
-import com.hunterbuddy.behavior.core.NodeResult;
-import com.hunterbuddy.behavior.core.OperationFailure;
-import com.hunterbuddy.behavior.core.Success;
-import com.hunterbuddy.behavior.core.TickContext;
+import com.hunterbuddy.behavior.core.runtime.Action;
+import com.hunterbuddy.behavior.core.result.Failure;
+import com.hunterbuddy.behavior.core.result.FailureCode;
+import com.hunterbuddy.behavior.core.result.NodeResult;
+import com.hunterbuddy.behavior.core.result.OperationFailure;
+import com.hunterbuddy.behavior.core.result.Success;
+import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRunState;
-import com.hunterbuddy.behavior.nodes.RecordFailure;
+import com.hunterbuddy.behavior.nodes.recovery.RecordFailure;
 
 public final class HunterDeferFrontier extends Action {
     private final HunterRoute route;

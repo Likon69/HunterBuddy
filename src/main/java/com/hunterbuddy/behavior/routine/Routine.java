@@ -1,6 +1,6 @@
 package com.hunterbuddy.behavior.routine;
 
-import com.hunterbuddy.behavior.core.StopReport;
+import com.hunterbuddy.behavior.core.result.StopReport;
 import com.hunterbuddy.behavior.hooks.Hook;
 import com.hunterbuddy.behavior.hooks.HookEntry;
 import java.util.List;

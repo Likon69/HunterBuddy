@@ -1,13 +1,13 @@
 package com.hunterbuddy.behavior.hunter.flight.following;
 
-import com.hunterbuddy.behavior.core.Action;
-import com.hunterbuddy.behavior.core.FailureCode;
-import com.hunterbuddy.behavior.core.NodeResult;
-import com.hunterbuddy.behavior.core.OperationFailure;
-import com.hunterbuddy.behavior.core.Running;
-import com.hunterbuddy.behavior.core.TickContext;
+import com.hunterbuddy.behavior.core.runtime.Action;
+import com.hunterbuddy.behavior.core.result.FailureCode;
+import com.hunterbuddy.behavior.core.result.NodeResult;
+import com.hunterbuddy.behavior.core.result.OperationFailure;
+import com.hunterbuddy.behavior.core.result.Running;
+import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
-import com.hunterbuddy.behavior.mc.FlightPlan;
+import com.hunterbuddy.behavior.mc.flight.FlightPlan;
 
 public final class HunterSteerFlight extends Action {
     private final HunterRoute route;

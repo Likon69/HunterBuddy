@@ -1,18 +1,18 @@
 package com.hunterbuddy.behavior.hunter.crossing.approach;
 
-import com.hunterbuddy.behavior.core.Action;
-import com.hunterbuddy.behavior.core.FailureCode;
-import com.hunterbuddy.behavior.core.NodeResult;
-import com.hunterbuddy.behavior.core.OperationFailure;
-import com.hunterbuddy.behavior.core.Running;
-import com.hunterbuddy.behavior.core.Success;
-import com.hunterbuddy.behavior.core.TickContext;
+import com.hunterbuddy.behavior.core.runtime.Action;
+import com.hunterbuddy.behavior.core.result.FailureCode;
+import com.hunterbuddy.behavior.core.result.NodeResult;
+import com.hunterbuddy.behavior.core.result.OperationFailure;
+import com.hunterbuddy.behavior.core.result.Running;
+import com.hunterbuddy.behavior.core.result.Success;
+import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckContext;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalLandingFloor;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalSite;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterNativeCourse;
-import com.hunterbuddy.behavior.mc.FlightPlan;
-import com.hunterbuddy.behavior.mc.FlightTerrain;
+import com.hunterbuddy.behavior.mc.flight.FlightPlan;
+import com.hunterbuddy.behavior.mc.flight.FlightTerrain;
 import java.util.Comparator;
 import java.util.List;
 import java.util.stream.IntStream;

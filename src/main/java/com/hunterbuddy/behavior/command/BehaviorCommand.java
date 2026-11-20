@@ -1,7 +1,7 @@
 package com.hunterbuddy.behavior.command;
 
-import com.hunterbuddy.behavior.core.BehaviorStatus;
-import com.hunterbuddy.behavior.core.ExitReason;
+import com.hunterbuddy.behavior.core.result.BehaviorStatus;
+import com.hunterbuddy.behavior.core.result.ExitReason;
 import com.hunterbuddy.modules.TreeJava;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;

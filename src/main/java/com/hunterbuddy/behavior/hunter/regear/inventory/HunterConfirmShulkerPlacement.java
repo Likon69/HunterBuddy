@@ -1,15 +1,15 @@
 package com.hunterbuddy.behavior.hunter.regear.inventory;
 
-import com.hunterbuddy.behavior.core.Action;
-import com.hunterbuddy.behavior.core.FailureCode;
-import com.hunterbuddy.behavior.core.NodeResult;
-import com.hunterbuddy.behavior.core.OperationFailure;
-import com.hunterbuddy.behavior.core.Running;
-import com.hunterbuddy.behavior.core.Success;
-import com.hunterbuddy.behavior.core.TickContext;
+import com.hunterbuddy.behavior.core.runtime.Action;
+import com.hunterbuddy.behavior.core.result.FailureCode;
+import com.hunterbuddy.behavior.core.result.NodeResult;
+import com.hunterbuddy.behavior.core.result.OperationFailure;
+import com.hunterbuddy.behavior.core.result.Running;
+import com.hunterbuddy.behavior.core.result.Success;
+import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.regear.session.HunterRegear;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
-import com.hunterbuddy.behavior.mc.TemporaryEquipment;
+import com.hunterbuddy.behavior.mc.inventory.TemporaryEquipment;
 
 public final class HunterConfirmShulkerPlacement extends Action {
     private final HunterRoute route;

@@ -6,7 +6,7 @@ import com.hunterbuddy.behavior.hunter.flight.anchor.HunterGroundBelow;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterTrailChunks;
-import com.hunterbuddy.behavior.mc.WorldReader;
+import com.hunterbuddy.behavior.mc.world.WorldReader;
 import java.util.Comparator;
 import java.util.List;
 import java.util.function.Predicate;

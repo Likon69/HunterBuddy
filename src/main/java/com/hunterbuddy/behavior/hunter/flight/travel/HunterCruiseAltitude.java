@@ -1,7 +1,7 @@
 package com.hunterbuddy.behavior.hunter.flight.travel;
 
 import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
-import com.hunterbuddy.behavior.mc.WorldReader;
+import com.hunterbuddy.behavior.mc.world.WorldReader;
 import java.util.List;
 import net.minecraft.util.math.BlockPos;
 

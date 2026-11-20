@@ -1,6 +1,6 @@
 package com.hunterbuddy.behavior.hunter.trail.following;
 
-import com.hunterbuddy.behavior.core.TickContext;
+import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.journal.trace.HunterViewTrace;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterRegion;

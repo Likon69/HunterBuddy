@@ -1,15 +1,15 @@
 package com.hunterbuddy.behavior.hunter.flight.travel;
 
-import com.hunterbuddy.behavior.core.FailureCode;
-import com.hunterbuddy.behavior.core.Key;
-import com.hunterbuddy.behavior.core.Node;
-import com.hunterbuddy.behavior.core.Scope;
-import com.hunterbuddy.behavior.core.Sensors;
-import com.hunterbuddy.behavior.core.TickContext;
+import com.hunterbuddy.behavior.core.result.FailureCode;
+import com.hunterbuddy.behavior.core.runtime.Key;
+import com.hunterbuddy.behavior.core.runtime.Node;
+import com.hunterbuddy.behavior.core.runtime.Scope;
+import com.hunterbuddy.behavior.core.runtime.Sensors;
+import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.regear.site.HunterRegearBox;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterSettings;
-import com.hunterbuddy.behavior.mc.FlightPlan;
-import com.hunterbuddy.behavior.nodes.BaritoneElytraTo;
+import com.hunterbuddy.behavior.mc.flight.FlightPlan;
+import com.hunterbuddy.behavior.nodes.flight.BaritoneElytraTo;
 import com.hunterbuddy.behavior.resource.ConsumablePolicy;
 import java.util.function.Consumer;
 import java.util.function.Supplier;

@@ -60,8 +60,8 @@ public final class HunterCrossingAim {
     void trackApproachTicks(java.util.function.IntSupplier source) { approachTicks = source; }
     void noteDiagnostic(String line) { diag = line; }
     void noteUnloadedPoint(BlockPos point) { unloadedPoint = point; }
-    public void noteFailure(com.hunterbuddy.behavior.core.Failure typed) {
-        budgetAbort = typed != null && typed.code() == com.hunterbuddy.behavior.core.FailureCode.BUDGET;
+    public void noteFailure(com.hunterbuddy.behavior.core.result.Failure typed) {
+        budgetAbort = typed != null && typed.code() == com.hunterbuddy.behavior.core.result.FailureCode.BUDGET;
         transientAbort = budgetAbort || unloadedPoint != null;
     }
 

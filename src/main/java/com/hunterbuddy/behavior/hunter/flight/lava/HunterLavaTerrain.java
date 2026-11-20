@@ -1,9 +1,9 @@
 package com.hunterbuddy.behavior.hunter.flight.lava;
 
-import com.hunterbuddy.behavior.core.Sensors;
-import com.hunterbuddy.behavior.core.TargetPoint;
+import com.hunterbuddy.behavior.core.runtime.Sensors;
+import com.hunterbuddy.behavior.core.runtime.TargetPoint;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalSite;
-import com.hunterbuddy.behavior.mc.WorldReader;
+import com.hunterbuddy.behavior.mc.world.WorldReader;
 import net.minecraft.registry.tag.FluidTags;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;

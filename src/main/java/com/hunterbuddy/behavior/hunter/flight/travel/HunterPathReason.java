@@ -1,7 +1,7 @@
 package com.hunterbuddy.behavior.hunter.flight.travel;
 
-import com.hunterbuddy.behavior.core.FailureCode;
-import com.hunterbuddy.behavior.core.OperationFailure;
+import com.hunterbuddy.behavior.core.result.FailureCode;
+import com.hunterbuddy.behavior.core.result.OperationFailure;
 
 public enum HunterPathReason {
     UNREACHABLE("unreachable", FailureCode.UNREACHABLE),

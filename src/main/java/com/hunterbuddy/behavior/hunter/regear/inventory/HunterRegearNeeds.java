@@ -1,7 +1,7 @@
 package com.hunterbuddy.behavior.hunter.regear.inventory;
 
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
-import com.hunterbuddy.behavior.mc.InventoryLayout;
+import com.hunterbuddy.behavior.mc.inventory.InventoryLayout;
 import com.hunterbuddy.behavior.resource.ConsumablePolicy;
 import java.util.ArrayList;
 import java.util.Comparator;

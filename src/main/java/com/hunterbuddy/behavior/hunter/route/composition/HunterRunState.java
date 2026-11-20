@@ -1,8 +1,8 @@
 package com.hunterbuddy.behavior.hunter.route.composition;
 
-import com.hunterbuddy.behavior.core.Key;
-import com.hunterbuddy.behavior.core.Scope;
-import com.hunterbuddy.behavior.core.TickContext;
+import com.hunterbuddy.behavior.core.runtime.Key;
+import com.hunterbuddy.behavior.core.runtime.Scope;
+import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.perception.found.HunterFoundSite;
 
 public final class HunterRunState {

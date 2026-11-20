@@ -1,6 +1,6 @@
 package com.hunterbuddy.behavior.hunter.flight.following;
 
-import com.hunterbuddy.behavior.core.Sensors;
+import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirApproach;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterCruiseAltitude;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterGoalSource;
@@ -18,7 +18,7 @@ import com.hunterbuddy.behavior.hunter.trail.map.HunterMapView;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterRouteTerrain;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterTrailCarrot;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterTrailExclusions;
-import com.hunterbuddy.behavior.mc.FlightPlan;
+import com.hunterbuddy.behavior.mc.flight.FlightPlan;
 import java.util.HashSet;
 import java.util.List;
 import java.util.OptionalInt;

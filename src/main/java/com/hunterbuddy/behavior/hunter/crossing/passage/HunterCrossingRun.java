@@ -1,6 +1,6 @@
 package com.hunterbuddy.behavior.hunter.crossing.passage;
 
-import com.hunterbuddy.behavior.core.TickContext;
+import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckContext;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 

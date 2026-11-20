@@ -1,7 +1,7 @@
 package com.hunterbuddy.behavior.farmer;
 
 import com.google.gson.Gson;
-import com.hunterbuddy.behavior.core.TickContext;
+import com.hunterbuddy.behavior.core.runtime.TickContext;
 
 public final class LogisticsMemory {
     private static final Gson GSON = new Gson();

@@ -1,8 +1,8 @@
 package com.hunterbuddy.behavior.hunter.regear.site;
 
-import com.hunterbuddy.behavior.core.Key;
-import com.hunterbuddy.behavior.core.Node;
-import com.hunterbuddy.behavior.core.Sensors;
+import com.hunterbuddy.behavior.core.runtime.Key;
+import com.hunterbuddy.behavior.core.runtime.Node;
+import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalSite;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirApproach;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAnchorSupport;

@@ -3,7 +3,7 @@ package com.hunterbuddy.behavior.hunter.crossing.portals;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
-import com.hunterbuddy.behavior.mc.WorldReader;
+import com.hunterbuddy.behavior.mc.world.WorldReader;
 import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.util.math.BlockPos;

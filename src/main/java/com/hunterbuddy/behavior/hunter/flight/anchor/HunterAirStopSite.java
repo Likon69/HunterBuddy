@@ -1,10 +1,10 @@
 package com.hunterbuddy.behavior.hunter.flight.anchor;
 
-import com.hunterbuddy.behavior.core.Key;
-import com.hunterbuddy.behavior.core.Node;
-import com.hunterbuddy.behavior.core.Sensors;
+import com.hunterbuddy.behavior.core.runtime.Key;
+import com.hunterbuddy.behavior.core.runtime.Node;
+import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
-import com.hunterbuddy.behavior.nodes.Succeed;
+import com.hunterbuddy.behavior.nodes.recovery.Succeed;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import net.minecraft.util.math.BlockPos;

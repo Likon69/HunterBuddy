@@ -2,8 +2,8 @@ package com.hunterbuddy.behavior.hunter.crossing.passage;
 
 import com.hunterbuddy.behavior.hunter.route.composition.HunterSettings;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
-import com.hunterbuddy.behavior.mc.WorldIdentity;
-import com.hunterbuddy.behavior.mc.WorldReader;
+import com.hunterbuddy.behavior.mc.runtime.WorldIdentity;
+import com.hunterbuddy.behavior.mc.world.WorldReader;
 
 public final class HunterPassage {
     private final WorldReader world;

@@ -1,8 +1,8 @@
 package com.hunterbuddy.behavior.hunter.crossing.check;
 
-import com.hunterbuddy.behavior.core.Sensors;
+import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterGroundBelow;
-import com.hunterbuddy.behavior.mc.WorldReader;
+import com.hunterbuddy.behavior.mc.world.WorldReader;
 import java.util.Locale;
 import net.minecraft.block.Blocks;
 import net.minecraft.registry.Registries;

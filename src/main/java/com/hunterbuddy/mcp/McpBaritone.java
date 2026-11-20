@@ -6,7 +6,7 @@ import baritone.api.pathing.goals.GoalXZ;
 import baritone.api.utils.interfaces.IGoalRenderPos;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
-import com.hunterbuddy.behavior.mc.BaritoneBridge;
+import com.hunterbuddy.behavior.mc.navigation.BaritoneBridge;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.util.math.BlockPos;
 

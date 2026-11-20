@@ -1,7 +1,7 @@
 package com.hunterbuddy.behavior.plugin;
 
-import com.hunterbuddy.behavior.core.TickContext;
-import com.hunterbuddy.behavior.core.TreeValidator;
+import com.hunterbuddy.behavior.core.runtime.TickContext;
+import com.hunterbuddy.behavior.core.runtime.TreeValidator;
 import com.hunterbuddy.behavior.hooks.Contributor;
 import com.hunterbuddy.behavior.hooks.Hook;
 import com.hunterbuddy.behavior.hooks.HookEntry;

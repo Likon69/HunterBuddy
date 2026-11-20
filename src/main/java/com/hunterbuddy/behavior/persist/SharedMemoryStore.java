@@ -1,8 +1,8 @@
 package com.hunterbuddy.behavior.persist;
 
-import com.hunterbuddy.behavior.core.Blackboard;
-import com.hunterbuddy.behavior.core.Key;
-import com.hunterbuddy.behavior.core.Scope;
+import com.hunterbuddy.behavior.core.runtime.Blackboard;
+import com.hunterbuddy.behavior.core.runtime.Key;
+import com.hunterbuddy.behavior.core.runtime.Scope;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;

@@ -1,11 +1,11 @@
 package com.hunterbuddy.behavior.hunter.flight.recovery;
 
-import com.hunterbuddy.behavior.core.Decorator;
-import com.hunterbuddy.behavior.core.ExitReason;
-import com.hunterbuddy.behavior.core.Node;
-import com.hunterbuddy.behavior.core.NodeResult;
-import com.hunterbuddy.behavior.core.Running;
-import com.hunterbuddy.behavior.core.TickContext;
+import com.hunterbuddy.behavior.core.runtime.Decorator;
+import com.hunterbuddy.behavior.core.result.ExitReason;
+import com.hunterbuddy.behavior.core.runtime.Node;
+import com.hunterbuddy.behavior.core.result.NodeResult;
+import com.hunterbuddy.behavior.core.result.Running;
+import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 
 public final class HunterFlightPathGate extends Decorator {

@@ -1,7 +1,7 @@
 package com.hunterbuddy.behavior.hunter.flight.anchor;
 
-import com.hunterbuddy.behavior.mc.FlightPlan;
-import com.hunterbuddy.behavior.mc.WorldReader;
+import com.hunterbuddy.behavior.mc.flight.FlightPlan;
+import com.hunterbuddy.behavior.mc.world.WorldReader;
 import com.hunterbuddy.util.GliderSwap;
 import net.minecraft.item.ItemStack;
 

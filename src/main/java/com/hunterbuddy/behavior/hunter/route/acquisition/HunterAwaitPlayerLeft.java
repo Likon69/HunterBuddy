@@ -1,9 +1,9 @@
 package com.hunterbuddy.behavior.hunter.route.acquisition;
 
-import com.hunterbuddy.behavior.core.Action;
-import com.hunterbuddy.behavior.core.NodeResult;
-import com.hunterbuddy.behavior.core.Running;
-import com.hunterbuddy.behavior.core.TickContext;
+import com.hunterbuddy.behavior.core.runtime.Action;
+import com.hunterbuddy.behavior.core.result.NodeResult;
+import com.hunterbuddy.behavior.core.result.Running;
+import com.hunterbuddy.behavior.core.runtime.TickContext;
 
 public final class HunterAwaitPlayerLeft extends Action {
     public HunterAwaitPlayerLeft() {

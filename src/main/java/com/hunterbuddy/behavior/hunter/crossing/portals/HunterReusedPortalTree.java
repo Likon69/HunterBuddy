@@ -1,19 +1,19 @@
 package com.hunterbuddy.behavior.hunter.crossing.portals;
 
-import com.hunterbuddy.behavior.core.Node;
+import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.hunter.crossing.approach.HunterNoteStandReached;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterBeginStage;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckContext;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterAwaitPortalLanding;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterTravelTree;
-import com.hunterbuddy.behavior.nodes.Condition;
-import com.hunterbuddy.behavior.nodes.Deferred;
-import com.hunterbuddy.behavior.nodes.ReactiveSelector;
-import com.hunterbuddy.behavior.nodes.Selector;
-import com.hunterbuddy.behavior.nodes.Sequence;
-import com.hunterbuddy.behavior.nodes.Succeed;
-import com.hunterbuddy.behavior.nodes.Timeout;
-import com.hunterbuddy.behavior.trees.GroundTravel;
+import com.hunterbuddy.behavior.nodes.flow.Condition;
+import com.hunterbuddy.behavior.nodes.flow.Deferred;
+import com.hunterbuddy.behavior.nodes.flow.ReactiveSelector;
+import com.hunterbuddy.behavior.nodes.flow.Selector;
+import com.hunterbuddy.behavior.nodes.flow.Sequence;
+import com.hunterbuddy.behavior.nodes.recovery.Succeed;
+import com.hunterbuddy.behavior.nodes.timing.Timeout;
+import com.hunterbuddy.behavior.trees.navigation.GroundTravel;
 import static com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit.checkFallback;
 import static com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit.guard;
 

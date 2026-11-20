@@ -13,7 +13,7 @@ import com.hunterbuddy.behavior.hunter.trail.navigation.HunterHighways;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNode;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterRadiusEstimate;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterTuning;
-import com.hunterbuddy.behavior.mc.WorldReader;
+import com.hunterbuddy.behavior.mc.world.WorldReader;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;

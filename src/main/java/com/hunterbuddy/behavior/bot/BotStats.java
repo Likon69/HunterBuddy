@@ -1,8 +1,8 @@
 package com.hunterbuddy.behavior.bot;
 
-import com.hunterbuddy.behavior.core.EvidenceKind;
-import com.hunterbuddy.behavior.core.ExitReason;
-import com.hunterbuddy.behavior.core.ProgressEvidence;
+import com.hunterbuddy.behavior.core.progress.EvidenceKind;
+import com.hunterbuddy.behavior.core.result.ExitReason;
+import com.hunterbuddy.behavior.core.progress.ProgressEvidence;
 import com.hunterbuddy.behavior.hooks.Hook;
 import com.hunterbuddy.behavior.trace.TraceEvent;
 import com.hunterbuddy.behavior.trace.TraceReasons;

@@ -41,8 +41,8 @@ public final class HunterMcpBridge {
         return true;
     }
     public static void controlResume() { if (HunterBotPause.paused()) HunterBotPause.toggle(); }
-    public static boolean controlReady() { TreeJava value = module(); return (!value.pauseAvailable() || value.userPaused() && value.snapshot().state() == com.hunterbuddy.behavior.core.RootState.PAUSED) && value.mcpInventory().manualReady(); }
-    public static com.hunterbuddy.behavior.mc.InventoryBridge inventory() { return module().mcpInventory(); }
+    public static boolean controlReady() { TreeJava value = module(); return (!value.pauseAvailable() || value.userPaused() && value.snapshot().state() == com.hunterbuddy.behavior.core.result.RootState.PAUSED) && value.mcpInventory().manualReady(); }
+    public static com.hunterbuddy.behavior.mc.inventory.InventoryBridge inventory() { return module().mcpInventory(); }
     public static meteordevelopment.meteorclient.settings.Settings settings() { return module().settings; }
     public static boolean botActive() { return module().isActive(); }
     public static void observe(HunterRuntime value) { runtime = value; }

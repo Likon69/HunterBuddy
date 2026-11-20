@@ -1,6 +1,6 @@
 package com.hunterbuddy.behavior.hunter.flight.following;
 
-import com.hunterbuddy.behavior.core.Sensors;
+import com.hunterbuddy.behavior.core.runtime.Sensors;
 
 public final class HunterGlideClock {
     private final int limit;

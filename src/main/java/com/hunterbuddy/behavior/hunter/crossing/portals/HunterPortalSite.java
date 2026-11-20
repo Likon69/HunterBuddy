@@ -1,7 +1,7 @@
 package com.hunterbuddy.behavior.hunter.crossing.portals;
 
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
-import com.hunterbuddy.behavior.mc.WorldReader;
+import com.hunterbuddy.behavior.mc.world.WorldReader;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;

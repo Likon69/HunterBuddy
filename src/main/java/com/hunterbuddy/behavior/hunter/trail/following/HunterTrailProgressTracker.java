@@ -1,6 +1,6 @@
 package com.hunterbuddy.behavior.hunter.trail.following;
 
-import com.hunterbuddy.behavior.core.TickContext;
+import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.flight.following.HunterTrailProgress;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 

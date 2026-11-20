@@ -2,10 +2,10 @@ package com.hunterbuddy.behavior.hunter.regear.site;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import com.hunterbuddy.behavior.core.Sensors;
+import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hunter.regear.inventory.HunterRegearChest;
-import com.hunterbuddy.behavior.mc.MiningBridge;
-import com.hunterbuddy.behavior.mc.WorldReader;
+import com.hunterbuddy.behavior.mc.world.MiningBridge;
+import com.hunterbuddy.behavior.mc.world.WorldReader;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;

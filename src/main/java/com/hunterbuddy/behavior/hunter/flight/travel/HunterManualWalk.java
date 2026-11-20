@@ -1,7 +1,7 @@
 package com.hunterbuddy.behavior.hunter.flight.travel;
 
-import com.hunterbuddy.behavior.core.Sensors;
-import com.hunterbuddy.behavior.mc.Conditions;
+import com.hunterbuddy.behavior.core.runtime.Sensors;
+import com.hunterbuddy.behavior.mc.runtime.Conditions;
 import com.hunterbuddy.behavior.resource.LookIntent;
 import com.hunterbuddy.behavior.resource.MovementIntent;
 import com.hunterbuddy.behavior.resource.Outputs;

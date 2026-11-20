@@ -1,6 +1,6 @@
 package com.hunterbuddy.behavior.resource;
 
-import com.hunterbuddy.behavior.mc.WorldIdentity;
+import com.hunterbuddy.behavior.mc.runtime.WorldIdentity;
 import com.hunterbuddy.util.ServerSlot;
 import java.util.Objects;
 import meteordevelopment.meteorclient.utils.player.InvUtils;

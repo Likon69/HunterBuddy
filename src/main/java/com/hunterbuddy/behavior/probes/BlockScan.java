@@ -1,6 +1,6 @@
 package com.hunterbuddy.behavior.probes;
 
-import com.hunterbuddy.behavior.mc.WorldIdentity;
+import com.hunterbuddy.behavior.mc.runtime.WorldIdentity;
 import java.util.List;
 import java.util.Objects;
 import net.minecraft.util.math.BlockPos;

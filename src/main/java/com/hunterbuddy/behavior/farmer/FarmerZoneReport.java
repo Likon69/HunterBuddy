@@ -1,6 +1,6 @@
 package com.hunterbuddy.behavior.farmer;
 
-import com.hunterbuddy.behavior.mc.WorldReader;
+import com.hunterbuddy.behavior.mc.world.WorldReader;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;

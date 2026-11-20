@@ -1,7 +1,7 @@
 package com.hunterbuddy.behavior.hunter.trail.following;
 
-import com.hunterbuddy.behavior.core.Sensors;
-import com.hunterbuddy.behavior.core.TickContext;
+import com.hunterbuddy.behavior.core.runtime.Sensors;
+import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCheckPoint;
 import com.hunterbuddy.behavior.hunter.flight.following.HunterFollowerState;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
@@ -22,7 +22,7 @@ import com.hunterbuddy.behavior.hunter.trail.navigation.HunterPolyline;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterTrailExclusions;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterTuning;
 import com.hunterbuddy.behavior.hunter.trail.topology.HunterTopology;
-import com.hunterbuddy.behavior.mc.WorldReader;
+import com.hunterbuddy.behavior.mc.world.WorldReader;
 import com.hunterbuddy.util.TrailHeading;
 import java.util.ArrayDeque;
 import java.util.ArrayList;

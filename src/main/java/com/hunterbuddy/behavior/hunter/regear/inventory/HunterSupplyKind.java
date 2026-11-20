@@ -1,6 +1,6 @@
 package com.hunterbuddy.behavior.hunter.regear.inventory;
 
-import com.hunterbuddy.behavior.mc.FlightPlan;
+import com.hunterbuddy.behavior.mc.flight.FlightPlan;
 import com.hunterbuddy.util.GliderSwap;
 import com.hunterbuddy.util.Rockets;
 import java.util.function.Predicate;

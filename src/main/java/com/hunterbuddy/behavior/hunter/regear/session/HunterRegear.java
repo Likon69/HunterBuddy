@@ -2,9 +2,9 @@ package com.hunterbuddy.behavior.hunter.regear.session;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.hunterbuddy.behavior.core.FailureCode;
-import com.hunterbuddy.behavior.core.Sensors;
-import com.hunterbuddy.behavior.core.TickContext;
+import com.hunterbuddy.behavior.core.result.FailureCode;
+import com.hunterbuddy.behavior.core.runtime.Sensors;
+import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.crossing.approach.HunterCrossingTargets;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalMaterials;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterDropFlight;
@@ -14,9 +14,9 @@ import com.hunterbuddy.behavior.hunter.regear.inventory.HunterSupplyKind;
 import com.hunterbuddy.behavior.hunter.regear.inventory.HunterSupplyNeed;
 import com.hunterbuddy.behavior.hunter.regear.site.HunterRegearBox;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
-import com.hunterbuddy.behavior.mc.InventoryLayout;
-import com.hunterbuddy.behavior.mc.InventoryTransaction;
-import com.hunterbuddy.behavior.mc.TemporaryEquipment;
+import com.hunterbuddy.behavior.mc.inventory.InventoryLayout;
+import com.hunterbuddy.behavior.mc.inventory.InventoryTransaction;
+import com.hunterbuddy.behavior.mc.inventory.TemporaryEquipment;
 import com.hunterbuddy.util.GliderSwap;
 import com.hunterbuddy.util.Rockets;
 import java.util.ArrayList;
@@ -564,7 +564,7 @@ public final class HunterRegear {
             roundsState.complete();
             stored = true;
         } else {
-            shortage = blocked != null ? blocked : contents.stream().anyMatch(com.hunterbuddy.behavior.mc.ShulkerSignature::isShulker)
+            shortage = blocked != null ? blocked : contents.stream().anyMatch(com.hunterbuddy.behavior.mc.inventory.ShulkerSignature::isShulker)
                 ? "supplies missing: " + String.join(", ", missing) : "no supply shulker";
             route.runtime().log("REGEAR_SUPPLIES_MISSING " + missing);
         }

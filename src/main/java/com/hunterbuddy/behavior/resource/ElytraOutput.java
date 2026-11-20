@@ -1,8 +1,8 @@
 package com.hunterbuddy.behavior.resource;
 
 import baritone.api.Settings;
-import com.hunterbuddy.behavior.mc.BaritoneBridge;
-import com.hunterbuddy.behavior.mc.WorldReader;
+import com.hunterbuddy.behavior.mc.navigation.BaritoneBridge;
+import com.hunterbuddy.behavior.mc.world.WorldReader;
 import java.util.Objects;
 import net.minecraft.util.math.BlockPos;
 

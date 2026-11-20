@@ -1,6 +1,6 @@
 package com.hunterbuddy.behavior.farmer;
 
-import com.hunterbuddy.behavior.mc.XaeroWaypoints;
+import com.hunterbuddy.behavior.mc.world.XaeroWaypoints;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Supplier;

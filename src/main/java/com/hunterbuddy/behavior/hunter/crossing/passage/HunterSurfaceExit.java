@@ -1,16 +1,16 @@
 package com.hunterbuddy.behavior.hunter.crossing.passage;
 
-import com.hunterbuddy.behavior.core.Node;
+import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit;
-import com.hunterbuddy.behavior.nodes.Condition;
-import com.hunterbuddy.behavior.nodes.Deferred;
-import com.hunterbuddy.behavior.nodes.InventoryMilestone;
-import com.hunterbuddy.behavior.nodes.Selector;
-import com.hunterbuddy.behavior.nodes.Sequence;
-import com.hunterbuddy.behavior.nodes.Timeout;
-import com.hunterbuddy.behavior.nodes.WaitUntil;
-import com.hunterbuddy.behavior.trees.GroundTravel;
+import com.hunterbuddy.behavior.nodes.flow.Condition;
+import com.hunterbuddy.behavior.nodes.flow.Deferred;
+import com.hunterbuddy.behavior.nodes.lifecycle.InventoryMilestone;
+import com.hunterbuddy.behavior.nodes.flow.Selector;
+import com.hunterbuddy.behavior.nodes.flow.Sequence;
+import com.hunterbuddy.behavior.nodes.timing.Timeout;
+import com.hunterbuddy.behavior.nodes.timing.WaitUntil;
+import com.hunterbuddy.behavior.trees.navigation.GroundTravel;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;

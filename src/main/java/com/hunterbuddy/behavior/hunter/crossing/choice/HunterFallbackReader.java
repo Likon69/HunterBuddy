@@ -10,7 +10,7 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.spatial.HunterWindow;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNodeWaypoints;
-import com.hunterbuddy.behavior.mc.WorldReader;
+import com.hunterbuddy.behavior.mc.world.WorldReader;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;

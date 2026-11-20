@@ -1,7 +1,7 @@
 package com.hunterbuddy.behavior.resource;
 
-import com.hunterbuddy.behavior.mc.BaritoneBridge;
-import com.hunterbuddy.behavior.mc.WorldReader;
+import com.hunterbuddy.behavior.mc.navigation.BaritoneBridge;
+import com.hunterbuddy.behavior.mc.world.WorldReader;
 import com.hunterbuddy.util.Rockets;
 import java.util.List;
 import java.util.Objects;

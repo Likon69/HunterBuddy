@@ -1,6 +1,6 @@
 package com.hunterbuddy.behavior.plugin;
 
-import com.hunterbuddy.behavior.core.TickContext;
+import com.hunterbuddy.behavior.core.runtime.TickContext;
 import java.util.Objects;
 
 public record PluginContext(TickContext ticks, String owner) {

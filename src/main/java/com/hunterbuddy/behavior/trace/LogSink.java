@@ -1,6 +1,6 @@
 package com.hunterbuddy.behavior.trace;
 
-import com.hunterbuddy.behavior.core.FailureCode;
+import com.hunterbuddy.behavior.core.result.FailureCode;
 import java.util.Objects;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;

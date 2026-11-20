@@ -1,6 +1,6 @@
 package com.hunterbuddy.behavior.hunter.memory.regions;
 
-import com.hunterbuddy.behavior.mc.WorldReader;
+import com.hunterbuddy.behavior.mc.world.WorldReader;
 import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.util.math.BlockPos;

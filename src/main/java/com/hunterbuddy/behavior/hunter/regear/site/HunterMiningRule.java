@@ -2,7 +2,7 @@ package com.hunterbuddy.behavior.hunter.regear.site;
 
 import com.hunterbuddy.behavior.hunter.regear.session.HunterRegear;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
-import com.hunterbuddy.behavior.mc.WorldReader;
+import com.hunterbuddy.behavior.mc.world.WorldReader;
 import net.minecraft.block.Blocks;
 import net.minecraft.util.math.BlockPos;
 

@@ -1,15 +1,15 @@
 package com.hunterbuddy.behavior.routine;
 
-import com.hunterbuddy.behavior.core.Decorator;
-import com.hunterbuddy.behavior.core.ExitReason;
-import com.hunterbuddy.behavior.core.Failure;
-import com.hunterbuddy.behavior.core.Node;
-import com.hunterbuddy.behavior.core.NodeResult;
-import com.hunterbuddy.behavior.core.TickContext;
+import com.hunterbuddy.behavior.core.runtime.Decorator;
+import com.hunterbuddy.behavior.core.result.ExitReason;
+import com.hunterbuddy.behavior.core.result.Failure;
+import com.hunterbuddy.behavior.core.runtime.Node;
+import com.hunterbuddy.behavior.core.result.NodeResult;
+import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hooks.Hook;
 import com.hunterbuddy.behavior.hooks.HookEntry;
-import com.hunterbuddy.behavior.nodes.Condition;
-import com.hunterbuddy.behavior.nodes.Timeout;
+import com.hunterbuddy.behavior.nodes.flow.Condition;
+import com.hunterbuddy.behavior.nodes.timing.Timeout;
 import java.util.List;
 import java.util.Objects;
 import meteordevelopment.meteorclient.settings.SettingGroup;

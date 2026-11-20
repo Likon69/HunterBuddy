@@ -1,6 +1,6 @@
 package com.hunterbuddy.behavior.hunter.crossing.portals;
 
-import com.hunterbuddy.behavior.mc.WorldReader;
+import com.hunterbuddy.behavior.mc.world.WorldReader;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.NetherPortalBlock;
 import net.minecraft.util.math.BlockPos;

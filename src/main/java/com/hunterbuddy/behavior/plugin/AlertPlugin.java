@@ -1,7 +1,7 @@
 package com.hunterbuddy.behavior.plugin;
 
-import com.hunterbuddy.behavior.core.StopReport;
-import com.hunterbuddy.behavior.core.TickContext;
+import com.hunterbuddy.behavior.core.result.StopReport;
+import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hooks.HookEntry;
 import java.util.List;
 import java.util.Objects;

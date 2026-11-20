@@ -1,11 +1,11 @@
 package com.hunterbuddy.behavior.routine;
 
 import com.hunterbuddy.behavior.bot.RestartLimit;
-import com.hunterbuddy.behavior.core.RestartBudget;
+import com.hunterbuddy.behavior.core.runtime.RestartBudget;
 import com.hunterbuddy.behavior.hooks.Hook;
 import com.hunterbuddy.behavior.hooks.HookEntry;
-import com.hunterbuddy.behavior.nodes.Condition;
-import com.hunterbuddy.behavior.nodes.SafeRestart;
+import com.hunterbuddy.behavior.nodes.flow.Condition;
+import com.hunterbuddy.behavior.nodes.recovery.SafeRestart;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;

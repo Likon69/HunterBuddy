@@ -2,8 +2,8 @@ package com.hunterbuddy.behavior.resource;
 
 import baritone.api.Settings;
 import baritone.api.utils.interfaces.IGoalRenderPos;
-import com.hunterbuddy.behavior.mc.BaritoneBridge;
-import com.hunterbuddy.behavior.mc.BaritoneSnapshot;
+import com.hunterbuddy.behavior.mc.navigation.BaritoneBridge;
+import com.hunterbuddy.behavior.mc.navigation.BaritoneSnapshot;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;

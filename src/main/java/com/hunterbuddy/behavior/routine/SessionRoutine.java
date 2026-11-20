@@ -1,15 +1,15 @@
 package com.hunterbuddy.behavior.routine;
 
-import com.hunterbuddy.behavior.core.Node;
-import com.hunterbuddy.behavior.core.Sensors;
+import com.hunterbuddy.behavior.core.runtime.Node;
+import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hooks.Hook;
 import com.hunterbuddy.behavior.hooks.HookEntry;
-import com.hunterbuddy.behavior.mc.ResumeGate;
-import com.hunterbuddy.behavior.mc.RoutineSettings;
-import com.hunterbuddy.behavior.nodes.Condition;
-import com.hunterbuddy.behavior.nodes.Selector;
-import com.hunterbuddy.behavior.nodes.StopBot;
-import com.hunterbuddy.behavior.nodes.WaitUntil;
+import com.hunterbuddy.behavior.mc.runtime.ResumeGate;
+import com.hunterbuddy.behavior.mc.runtime.RoutineSettings;
+import com.hunterbuddy.behavior.nodes.flow.Condition;
+import com.hunterbuddy.behavior.nodes.flow.Selector;
+import com.hunterbuddy.behavior.nodes.recovery.StopBot;
+import com.hunterbuddy.behavior.nodes.timing.WaitUntil;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.BooleanSupplier;

@@ -1,6 +1,6 @@
 package com.hunterbuddy.behavior.hunter.trail.following;
 
-import com.hunterbuddy.behavior.core.Sensors;
+import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
 
 public final class HunterPredictionAdvance {

@@ -1,9 +1,9 @@
 package com.hunterbuddy.behavior.farmer;
 
 import com.google.gson.Gson;
-import com.hunterbuddy.behavior.core.Key;
-import com.hunterbuddy.behavior.core.Scope;
-import com.hunterbuddy.behavior.core.TickContext;
+import com.hunterbuddy.behavior.core.runtime.Key;
+import com.hunterbuddy.behavior.core.runtime.Scope;
+import com.hunterbuddy.behavior.core.runtime.TickContext;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;

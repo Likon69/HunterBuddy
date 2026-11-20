@@ -1,6 +1,6 @@
 package com.hunterbuddy.behavior.hunter.route.pilot;
 
-import com.hunterbuddy.behavior.core.Sensors;
+import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterCourse;
 import com.hunterbuddy.behavior.hunter.journal.trace.HunterMeasurements;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;

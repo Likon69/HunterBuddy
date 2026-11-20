@@ -1,7 +1,7 @@
 package com.hunterbuddy.behavior.hooks;
 
-import com.hunterbuddy.behavior.core.Node;
-import com.hunterbuddy.behavior.nodes.Guard;
+import com.hunterbuddy.behavior.core.runtime.Node;
+import com.hunterbuddy.behavior.nodes.flow.Guard;
 import java.util.Objects;
 
 public record HookEntry(Hook hook, String owner, Contributor contributor,

@@ -1,9 +1,9 @@
 package com.hunterbuddy.behavior.resource;
 
-import com.hunterbuddy.behavior.mc.FlightBridge;
-import com.hunterbuddy.behavior.mc.InventoryBridge;
-import com.hunterbuddy.behavior.mc.MiningBridge;
-import com.hunterbuddy.behavior.mc.PlacementBridge;
+import com.hunterbuddy.behavior.mc.flight.FlightBridge;
+import com.hunterbuddy.behavior.mc.inventory.InventoryBridge;
+import com.hunterbuddy.behavior.mc.world.MiningBridge;
+import com.hunterbuddy.behavior.mc.world.PlacementBridge;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;

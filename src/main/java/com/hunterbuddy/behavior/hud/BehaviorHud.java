@@ -2,9 +2,9 @@ package com.hunterbuddy.behavior.hud;
 
 import com.hunterbuddy.HunterBuddyAddon;
 import com.hunterbuddy.behavior.bot.CoordinateCensor;
-import com.hunterbuddy.behavior.core.BehaviorStatus;
-import com.hunterbuddy.behavior.core.EngineSnapshot;
-import com.hunterbuddy.behavior.core.RootState;
+import com.hunterbuddy.behavior.core.result.BehaviorStatus;
+import com.hunterbuddy.behavior.core.runtime.EngineSnapshot;
+import com.hunterbuddy.behavior.core.result.RootState;
 import com.hunterbuddy.modules.TreeJava;
 import java.util.List;
 import meteordevelopment.meteorclient.systems.hud.HudElement;

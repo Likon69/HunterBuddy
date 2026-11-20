@@ -1,8 +1,8 @@
 package com.hunterbuddy.behavior.hunter.flight.following;
 
-import com.hunterbuddy.behavior.core.Node;
-import com.hunterbuddy.behavior.core.Sensors;
-import com.hunterbuddy.behavior.core.TickContext;
+import com.hunterbuddy.behavior.core.runtime.Node;
+import com.hunterbuddy.behavior.core.runtime.Sensors;
+import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirApproach;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterAwaitTrailGoal;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterNativeCourse;
@@ -10,11 +10,11 @@ import com.hunterbuddy.behavior.hunter.flight.travel.HunterNativeTargetWait;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterSettings;
 import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionPlan;
-import com.hunterbuddy.behavior.mc.FlightPlan;
-import com.hunterbuddy.behavior.nodes.BaritoneElytraFollow;
-import com.hunterbuddy.behavior.nodes.Condition;
-import com.hunterbuddy.behavior.nodes.Guard;
-import com.hunterbuddy.behavior.nodes.ReactiveSelector;
+import com.hunterbuddy.behavior.mc.flight.FlightPlan;
+import com.hunterbuddy.behavior.nodes.flight.BaritoneElytraFollow;
+import com.hunterbuddy.behavior.nodes.flow.Condition;
+import com.hunterbuddy.behavior.nodes.flow.Guard;
+import com.hunterbuddy.behavior.nodes.flow.ReactiveSelector;
 import java.util.Objects;
 import java.util.function.Supplier;
 import net.minecraft.util.math.BlockPos;

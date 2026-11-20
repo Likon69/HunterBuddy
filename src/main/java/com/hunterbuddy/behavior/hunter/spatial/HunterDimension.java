@@ -1,6 +1,6 @@
 package com.hunterbuddy.behavior.hunter.spatial;
 
-import com.hunterbuddy.behavior.mc.WorldReader;
+import com.hunterbuddy.behavior.mc.world.WorldReader;
 
 public enum HunterDimension {
     OVERWORLD("minecraft:overworld"), NETHER("minecraft:the_nether");

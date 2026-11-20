@@ -1,7 +1,7 @@
 package com.hunterbuddy.behavior.hunter.trail.navigation;
 
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
-import com.hunterbuddy.behavior.nodes.BaritoneElytraTo;
+import com.hunterbuddy.behavior.nodes.flight.BaritoneElytraTo;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;

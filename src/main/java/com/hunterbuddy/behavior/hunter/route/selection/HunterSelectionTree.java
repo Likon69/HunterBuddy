@@ -1,20 +1,20 @@
 package com.hunterbuddy.behavior.hunter.route.selection;
 
-import com.hunterbuddy.behavior.core.Node;
+import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.hunter.flight.following.HunterTrailFlightTree;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
-import com.hunterbuddy.behavior.nodes.Condition;
-import com.hunterbuddy.behavior.nodes.Deferred;
-import com.hunterbuddy.behavior.nodes.Guard;
-import com.hunterbuddy.behavior.nodes.Parallel;
-import com.hunterbuddy.behavior.nodes.ParallelPolicy;
-import com.hunterbuddy.behavior.nodes.ReactiveSelector;
-import com.hunterbuddy.behavior.nodes.RestartPolicy;
-import com.hunterbuddy.behavior.nodes.Selector;
-import com.hunterbuddy.behavior.nodes.Sequence;
-import com.hunterbuddy.behavior.nodes.Timeout;
+import com.hunterbuddy.behavior.nodes.flow.Condition;
+import com.hunterbuddy.behavior.nodes.flow.Deferred;
+import com.hunterbuddy.behavior.nodes.flow.Guard;
+import com.hunterbuddy.behavior.nodes.flow.Parallel;
+import com.hunterbuddy.behavior.nodes.flow.ParallelPolicy;
+import com.hunterbuddy.behavior.nodes.flow.ReactiveSelector;
+import com.hunterbuddy.behavior.nodes.recovery.RestartPolicy;
+import com.hunterbuddy.behavior.nodes.flow.Selector;
+import com.hunterbuddy.behavior.nodes.flow.Sequence;
+import com.hunterbuddy.behavior.nodes.timing.Timeout;
 
 public final class HunterSelectionTree {
     private HunterSelectionTree() {}

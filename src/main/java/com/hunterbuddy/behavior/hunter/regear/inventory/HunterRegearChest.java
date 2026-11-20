@@ -1,7 +1,7 @@
 package com.hunterbuddy.behavior.hunter.regear.inventory;
 
 import com.google.gson.JsonObject;
-import com.hunterbuddy.behavior.mc.WorldReader;
+import com.hunterbuddy.behavior.mc.world.WorldReader;
 import net.minecraft.block.Blocks;
 import net.minecraft.util.math.BlockPos;
 

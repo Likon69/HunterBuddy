@@ -1,7 +1,7 @@
 package com.hunterbuddy.behavior.hunter.flight.lava;
 
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalSite;
-import com.hunterbuddy.behavior.mc.WorldReader;
+import com.hunterbuddy.behavior.mc.world.WorldReader;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 
