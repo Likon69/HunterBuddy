@@ -129,8 +129,10 @@ public final class HunterRoute {
         skipMemory = new HunterSkipMemory(branch, choice, passageZones, hold, exits, navigation, session, player, runState, crossingLearning, userPortals, settings, runtime, world);
         selection = new HunterSelectionRun(choice, exits, session, runtime, player);
         ownPortals = new HunterOwnPortals(choice, skipMemory, session, navigation, player, runState, runtime, userPortals);
-        movement = new HunterMovement(this);
-        trailObservation = new HunterTrailObservation(this);
+        movement = new HunterMovement(selection, branch, acquisition, flightRecovery, navigation, session, runState,
+            search, player, world, baritone, settings, runtime);
+        trailObservation = new HunterTrailObservation(movement, branch, choice, course, navigation, session, runState,
+            player, world, settings, runtime, crossingState);
         regear = new HunterRegear(this);
         branchControl = new HunterBranchControl(this);
         lineRun = new HunterLineRun(this, lineTrails, position);

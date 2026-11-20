@@ -1,5 +1,17 @@
 package com.hunterbuddy.behavior.hunter.flight.travel;
 
+import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
+import com.hunterbuddy.behavior.hunter.route.composition.HunterSettings;
+import com.hunterbuddy.behavior.mc.navigation.BaritoneBridge;
+import com.hunterbuddy.behavior.mc.world.WorldReader;
+import com.hunterbuddy.behavior.hunter.search.HunterSearchSlots;
+import com.hunterbuddy.behavior.hunter.route.composition.HunterRunState;
+import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteSession;
+import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNavigation;
+import com.hunterbuddy.behavior.hunter.flight.recovery.HunterFlightRecovery;
+import com.hunterbuddy.behavior.hunter.route.acquisition.HunterAcquisition;
+import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchRun;
+import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionRun;
 import com.hunterbuddy.behavior.core.result.FailureCode;
 import com.hunterbuddy.behavior.core.result.OperationFailure;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
@@ -8,7 +20,6 @@ import com.hunterbuddy.behavior.hunter.flight.recovery.HunterBlockedMove;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import com.hunterbuddy.behavior.hunter.trail.map.HunterMapView;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterKnownPaths;
-import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
@@ -19,6 +30,20 @@ import java.util.function.BooleanSupplier;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterMovement {
+    private final HunterSelectionRun selection;
+    private final HunterBranchRun branch;
+    private final HunterAcquisition acquisition;
+    private final HunterFlightRecovery flightRecovery;
+    private final HunterNavigation navigation;
+    private final HunterRouteSession session;
+    private final HunterRunState runState;
+    private final HunterSearchSlots search;
+    private final HunterPlayerView player;
+    private final WorldReader world;
+    private final BaritoneBridge baritone;
+    private final HunterSettings settings;
+    private final HunterRouteRuntime runtime;
+
     private BlockPos target;
     private HunterGoalSource goalSource;
     private FlightPlan flightPlan;
@@ -28,14 +53,12 @@ public final class HunterMovement {
     enum Outcome { RUNNING, ARRIVED, MISSED, EXHAUSTED }
     record Intent(String id, long version, HunterMoveKind kind, BlockPos goal) {}
     record Observation(Intent intent, Outcome outcome, String branch, double cursor, double closest) {}
-    private final HunterRoute route;
     private final HunterAirArrival arrival;
     private Intent intent;
     private Observation observed;
     private int attempts;
     private long version;
 
-    public HunterMovement(HunterRoute route) { this.route = route; arrival = new HunterAirArrival(this, route.branch(), route.player(), route.settings(), route.runtime()); }
 
     void begin(HunterMoveKind kind, BlockPos goal) {
         if (intent != null && intent.kind() == kind && intent.goal().getX() == goal.getX() && intent.goal().getZ() == goal.getZ()) return;
@@ -43,9 +66,9 @@ public final class HunterMovement {
         observed = null;
         attempts = 0;
         arrival.reset();
-        if (route.movement().target() != null && !HunterBlockedMove.sameColumn(route.movement().target(), goal)) route.movement().clearTarget();
-        route.flightRecovery().retargetFlight(goal);
-        route.runtime().log("MOVE_INTENT id=" + intent.id() + " version=" + version + " kind=" + kind + " goal=" + goal.toShortString());
+        if (this.target() != null && !HunterBlockedMove.sameColumn(this.target(), goal)) this.clearTarget();
+        this.flightRecovery.retargetFlight(goal);
+        this.runtime.log("MOVE_INTENT id=" + intent.id() + " version=" + version + " kind=" + kind + " goal=" + goal.toShortString());
     }
 
     public boolean reached(BlockPos goal, HunterMoveKind kind) {
@@ -64,9 +87,9 @@ public final class HunterMovement {
     }
 
     private void observe(Outcome outcome) {
-        HunterGrid grid = route.runtime().regions().grid();
+        HunterGrid grid = this.runtime.regions().grid();
         observed = new Observation(intent, outcome, grid == null ? null : grid.trailMap().engaged(), grid == null ? 0 : grid.trailMap().cursor(), arrival.closest());
-        route.runtime().log("MOVE_OBSERVED id=" + intent.id() + " version=" + intent.version() + " outcome=" + outcome + " branch=" + observed.branch()
+        this.runtime.log("MOVE_OBSERVED id=" + intent.id() + " version=" + intent.version() + " outcome=" + outcome + " branch=" + observed.branch()
             + " cursor=" + observed.cursor());
     }
 
@@ -74,135 +97,135 @@ public final class HunterMovement {
     public double closest() { return arrival.closest(); }
     Observation observed() { return observed; }
 
-    public boolean netherRoofUnsupported() { return !route.session().stateRestored() && nativeMode() && !route.baritone().elytraAvailable(); }
+    public boolean netherRoofUnsupported() { return !this.session.stateRestored() && nativeMode() && !this.baritone.elytraAvailable(); }
 
-    public boolean nativeMode() { return nativeProbe != null ? nativeProbe.getAsBoolean() : HunterTravelTree.nativeMode(route.player(), route.session(), route.baritone()); }
+    public boolean nativeMode() { return nativeProbe != null ? nativeProbe.getAsBoolean() : HunterTravelTree.nativeMode(this.player, this.session, this.baritone); }
 
     public boolean classicMode() { return !nativeMode(); }
 
     public void refuseOffTrail(HunterGrid grid, BlockPos destination) {
-        route.runState().noteResult("off-trail target refused");
-        route.branch().refuseLeg();
-        route.movement().clearTarget();
-        route.runtime().log("OFF_TRAIL_REFUSED target=" + destination.toShortString() + " nearestTrail="
-            + route.navigation().trailDistance(grid, route.session().dimension(), destination.getX() >> 4, destination.getZ() >> 4, route.navigation().nearestTrailReach()));
+        this.runState.noteResult("off-trail target refused");
+        this.branch.refuseLeg();
+        this.clearTarget();
+        this.runtime.log("OFF_TRAIL_REFUSED target=" + destination.toShortString() + " nearestTrail="
+            + this.navigation.trailDistance(grid, this.session.dimension(), destination.getX() >> 4, destination.getZ() >> 4, this.navigation.nearestTrailReach()));
     }
 
     public void aim(long key, TickContext ctx) {
-        aim(route.navigation().point(key, route.player().feet().getY()), ctx);
+        aim(this.navigation.point(key, this.player.feet().getY()), ctx);
     }
 
     public void noteGoal(HunterGoalSource source, BlockPos target) {
         if (source == goalSource) return;
         goalSource = source;
-        route.runtime().log("GOAL source=" + source + " target=" + target.getX() + "," + target.getY() + "," + target.getZ());
+        this.runtime.log("GOAL source=" + source + " target=" + target.getX() + "," + target.getY() + "," + target.getZ());
     }
 
     public void aim(BlockPos destination, TickContext ctx) {
-        route.flightRecovery().checkRefusedFlight(destination);
-        if (route.flightRecovery().blockedMove() != null && !route.flightRecovery().blockedMove().matches(destination)) route.flightRecovery().noteBlockedMove(null);
-        HunterGrid grid = route.runtime().regions().grid();
-        if (!route.movement().trailAllowed(grid, destination.getX() >> 4, destination.getZ() >> 4)) {
+        this.flightRecovery.checkRefusedFlight(destination);
+        if (this.flightRecovery.blockedMove() != null && !this.flightRecovery.blockedMove().matches(destination)) this.flightRecovery.noteBlockedMove(null);
+        HunterGrid grid = this.runtime.regions().grid();
+        if (!this.trailAllowed(grid, destination.getX() >> 4, destination.getZ() >> 4)) {
             refuseOffTrail(grid, destination);
             return;
         }
-        route.navigation().noteZoneUse(grid, route.session().dimension(), destination.getX() >> 4, destination.getZ() >> 4);
-        if (route.navigation().publicLeg(route.session().dimension(), route.player().feet(), destination, route.navigation().tuning())) {
-            route.runState().noteResult("public highway leg refused");
-            route.branch().refuseLeg();
+        this.navigation.noteZoneUse(grid, this.session.dimension(), destination.getX() >> 4, destination.getZ() >> 4);
+        if (this.navigation.publicLeg(this.session.dimension(), this.player.feet(), destination, this.navigation.tuning())) {
+            this.runState.noteResult("public highway leg refused");
+            this.branch.refuseLeg();
             target = null;
-            route.runtime().log("PUBLIC_LEG_REFUSED target=" + destination.toShortString());
+            this.runtime.log("PUBLIC_LEG_REFUSED target=" + destination.toShortString());
             return;
         }
-        if (route.flightRecovery().attemptedFlightAnchor() != null
-            && !route.flightRecovery().attemptedFlightAnchor().matches(destination)) route.flightRecovery().resetFlightAnchor();
+        if (this.flightRecovery.attemptedFlightAnchor() != null
+            && !this.flightRecovery.attemptedFlightAnchor().matches(destination)) this.flightRecovery.resetFlightAnchor();
         target = destination;
-        if (route.search().active()) noteGoal(HunterGoalSource.SEARCH, target);
-        else if (route.branch().frontierChosen() || route.acquisition().returningToAnchor() || route.branch().returnToTrailDue()) noteGoal(HunterGoalSource.BACKTRACK, target);
-        else if (!route.branch().following()) noteGoal(HunterGoalSource.BRANCH, target);
-        ctx.bb().set(ctx.owner(), TickContext.CURRENT_TARGET, "hunter " + route.branch().stage() + " " + target.toShortString());
+        if (this.search.active()) noteGoal(HunterGoalSource.SEARCH, target);
+        else if (this.branch.frontierChosen() || this.acquisition.returningToAnchor() || this.branch.returnToTrailDue()) noteGoal(HunterGoalSource.BACKTRACK, target);
+        else if (!this.branch.following()) noteGoal(HunterGoalSource.BRANCH, target);
+        ctx.bb().set(ctx.owner(), TickContext.CURRENT_TARGET, "hunter " + this.branch.stage() + " " + target.toShortString());
     }
 
     public void checkFlightPath(BlockPos stepTarget) {
-        route.flightRecovery().checkRejectedFlight(stepTarget);
-        if (route.flightRecovery().blockedMove() == null) return;
-        HunterBlockedMove blocked = route.flightRecovery().blockedMove();
-        route.flightRecovery().noteBlockedMove(null);
+        this.flightRecovery.checkRejectedFlight(stepTarget);
+        if (this.flightRecovery.blockedMove() == null) return;
+        HunterBlockedMove blocked = this.flightRecovery.blockedMove();
+        this.flightRecovery.noteBlockedMove(null);
         if (blocked.matches(stepTarget)) throw blocked.reason().failure();
     }
 
-    public void finishFlightPoint() { route.flightRecovery().noteBlockedMove(null); }
+    public void finishFlightPoint() { this.flightRecovery.noteBlockedMove(null); }
 
     public boolean turnValid() {
-        if (route.branch().modernTrail() == null || route.branch().modernTrail().turnPoint() == null || route.branch().lastKnown() == null) return false;
-        long turn = cellOf(route.branch().modernTrail().turnPoint());
-        double distance = Math.hypot((HunterCell.x(turn) - HunterCell.x(route.branch().lastKnown())) * 16.0,
-            (HunterCell.z(turn) - HunterCell.z(route.branch().lastKnown())) * 16.0);
-        return route.navigation().highways().distance(route.session().dimension(), turn) - route.navigation().highways().distance(route.session().dimension(),
-            route.branch().lastKnown()) > 0.5 * distance;
+        if (this.branch.modernTrail() == null || this.branch.modernTrail().turnPoint() == null || this.branch.lastKnown() == null) return false;
+        long turn = cellOf(this.branch.modernTrail().turnPoint());
+        double distance = Math.hypot((HunterCell.x(turn) - HunterCell.x(this.branch.lastKnown())) * 16.0,
+            (HunterCell.z(turn) - HunterCell.z(this.branch.lastKnown())) * 16.0);
+        return this.navigation.highways().distance(this.session.dimension(), turn) - this.navigation.highways().distance(this.session.dimension(),
+            this.branch.lastKnown()) > 0.5 * distance;
     }
 
     public static long cellOf(BlockPos point) { return HunterCell.key(point.getX() >> 4, point.getZ() >> 4); }
 
     public double onwardHeading() {
-        if (target == null) return route.branch().frontierChosen() ? route.branch().frontier().heading() : route.branch().heading();
-        return route.navigation().paths().onwardHeading(cellOf(target), new HunterGroundPoint(route.player().x() / 16, route.player().z() / 16));
+        if (target == null) return this.branch.frontierChosen() ? this.branch.frontier().heading() : this.branch.heading();
+        return this.navigation.paths().onwardHeading(cellOf(target), new HunterGroundPoint(this.player.x() / 16, this.player.z() / 16));
     }
 
     public double trailFlightDistance() {
-        return route.settings().decimal(route.branch().modernTrail() != null && route.branch().following() ? "modern-path-distance" : "native-path-distance");
+        return this.settings.decimal(this.branch.modernTrail() != null && this.branch.following() ? "modern-path-distance" : "native-path-distance");
     }
 
     public int cruiseY(List<HunterGroundPoint> path, int feetY) {
-        return HunterCruiseAltitude.cruiseY(route.session().dimension(), route.settings(), route.world(), path, feetY);
+        return HunterCruiseAltitude.cruiseY(this.session.dimension(), this.settings, this.world, path, feetY);
     }
 
 
     public boolean trailAllowed(HunterGrid grid, int x, int z) {
-        return route.selection().following() && route.selection().contains(HunterCell.key(x, z)) && !route.navigation().trailExclusions().forbidden(HunterCell.key(x, z))
-            || route.search().active() && !route.search().dataUnavailable() || route.branch().modernTrail() != null && route.branch().following()
-                && route.branch().modernTrail().unseenAllowed(route, x, z)
-            || route.navigation().allowed(grid, route.session().dimension(), x, z) || grid != null && grid.trailMap().owner(HunterCell.key(x, z)) != null;
+        return this.selection.following() && this.selection.contains(HunterCell.key(x, z)) && !this.navigation.trailExclusions().forbidden(HunterCell.key(x, z))
+            || this.search.active() && !this.search.dataUnavailable() || this.branch.modernTrail() != null && this.branch.following()
+                && this.branch.modernTrail().unseenAllowed(this.branch.lastKnown(), x, z)
+            || this.navigation.allowed(grid, this.session.dimension(), x, z) || grid != null && grid.trailMap().owner(HunterCell.key(x, z)) != null;
     }
 
     public HunterPathResult<Long> travelWaypoint(long key, String label) {
         HunterPathResult<Long> waypoint = plannedWaypoint(key, label);
         if (waypoint instanceof HunterPathResult.Ready<Long> ready && ready.value() != null) {
-            checkFlightPath(route.navigation().point(ready.value(), route.player().feet().getY()));
+            checkFlightPath(this.navigation.point(ready.value(), this.player.feet().getY()));
         }
         return waypoint;
     }
 
     private HunterPathResult<Long> plannedWaypoint(long key, String label) {
-        HunterGrid grid = route.runtime().regions().grid();
-        double x = route.player().x() / 16;
-        double z = route.player().z() / 16;
+        HunterGrid grid = this.runtime.regions().grid();
+        double x = this.player.x() / 16;
+        double z = this.player.z() / 16;
         long current = HunterCell.key((int) Math.floor(x), (int) Math.floor(z));
         if (grid != null && grid.trailMap().contains(current) && grid.trailMap().contains(key)) {
-            HunterPathResult<List<Long>> graph = route.navigation().graphPath(grid, current, key);
-            return graph.map(line -> line.get(Math.min(line.size() - 1, Math.max(1, (int) Math.ceil(route.settings().decimal("native-advance-distance") / 16)))));
+            HunterPathResult<List<Long>> graph = this.navigation.graphPath(grid, current, key);
+            return graph.map(line -> line.get(Math.min(line.size() - 1, Math.max(1, (int) Math.ceil(this.settings.decimal("native-advance-distance") / 16)))));
         }
-        HunterKnownPaths.Travel previous = route.navigation().paths().current();
-        HunterPathResult<HunterKnownPaths.Travel> result = route.navigation().paths().travel(
-            new HunterPathQuery(grid, route.session().dimension(), new HunterGroundPoint(x, z), key));
-        if (result instanceof HunterPathResult.None<HunterKnownPaths.Travel> && route.branch().modernTrail() != null && grid != null
-            && (!route.navigation().knowledge(grid, route.session().dimension(), current).trail()
-                || route.branch().modernTrail().view() != null && route.branch().modernTrail().view().state() == HunterMapView.EndState.OFF_BRANCH)) {
-            route.branch().modernTrail().route(route);
-            Long returnPoint = route.branch().modernTrail().recoveryTarget(grid, route.session().dimension(), route.navigation(), route.player().x(), route.player().z());
+        HunterKnownPaths.Travel previous = this.navigation.paths().current();
+        HunterPathResult<HunterKnownPaths.Travel> result = this.navigation.paths().travel(
+            new HunterPathQuery(grid, this.session.dimension(), new HunterGroundPoint(x, z), key));
+        if (result instanceof HunterPathResult.None<HunterKnownPaths.Travel> && this.branch.modernTrail() != null && grid != null
+            && (!this.navigation.knowledge(grid, this.session.dimension(), current).trail()
+                || this.branch.modernTrail().view() != null && this.branch.modernTrail().view().state() == HunterMapView.EndState.OFF_BRANCH)) {
+            this.branch.modernTrail().goLive();
+            Long returnPoint = this.branch.modernTrail().recoveryTarget(grid, this.session.dimension(), this.navigation, this.player.x(), this.player.z());
             if (returnPoint != null) {
-                route.branch().planReturnToTrail(route.navigation().point(returnPoint, route.player().feet().getY()));
+                this.branch.planReturnToTrail(this.navigation.point(returnPoint, this.player.feet().getY()));
                 return new HunterPathResult.Ready<>(returnPoint);
             }
         }
         if (result instanceof HunterPathResult.None<HunterKnownPaths.Travel> none)
-            route.runtime().log("TRAVEL_UNREACHABLE key=" + HunterCell.x(key) + "," + HunterCell.z(key) + " reason=" + none.reason().label());
+            this.runtime.log("TRAVEL_UNREACHABLE key=" + HunterCell.x(key) + "," + HunterCell.z(key) + " reason=" + none.reason().label());
         if (!(result instanceof HunterPathResult.Ready<HunterKnownPaths.Travel> ready)) return result.map(travel -> key);
         HunterKnownPaths.Travel travel = ready.value();
-        if (travel != previous) route.runtime().log(label + " length=" + Math.round(travel.length() * 10) / 10.0 + " straight=" + travel.straight()
-            + " waypoints=" + travel.segments() + " highway=" + Math.round(route.navigation().paths().highwayClearance(travel)));
-        Long waypoint = route.navigation().paths().waypoint(grid, x, z, route.player().feet(), route.navigation().tuning());
-        if (waypoint != null) route.navigation().noteZoneUse(grid, route.session().dimension(), HunterCell.x(waypoint), HunterCell.z(waypoint));
+        if (travel != previous) this.runtime.log(label + " length=" + Math.round(travel.length() * 10) / 10.0 + " straight=" + travel.straight()
+            + " waypoints=" + travel.segments() + " highway=" + Math.round(this.navigation.paths().highwayClearance(travel)));
+        Long waypoint = this.navigation.paths().waypoint(grid, x, z, this.player.feet(), this.navigation.tuning());
+        if (waypoint != null) this.navigation.noteZoneUse(grid, this.session.dimension(), HunterCell.x(waypoint), HunterCell.z(waypoint));
         return new HunterPathResult.Ready<>(waypoint);
     }
 
@@ -214,7 +237,28 @@ public final class HunterMovement {
 
     public void clearTarget() { target = null; }
 
-    public BlockPos flightTarget() { return route.movement().target() == null && route.movement().flightPlan() != null
-        ? route.movement().flightPlan().course().destination() : route.movement().target(); }
+    public BlockPos flightTarget() { return this.target() == null && this.flightPlan() != null
+        ? this.flightPlan().course().destination() : this.target(); }
+
+
+    public HunterMovement(HunterSelectionRun selection, HunterBranchRun branch, HunterAcquisition acquisition,
+                          HunterFlightRecovery flightRecovery, HunterNavigation navigation, HunterRouteSession session,
+                          HunterRunState runState, HunterSearchSlots search, HunterPlayerView player, WorldReader world,
+                          BaritoneBridge baritone, HunterSettings settings, HunterRouteRuntime runtime) {
+        this.selection = selection;
+        this.branch = branch;
+        this.acquisition = acquisition;
+        this.flightRecovery = flightRecovery;
+        this.navigation = navigation;
+        this.session = session;
+        this.runState = runState;
+        this.search = search;
+        this.player = player;
+        this.world = world;
+        this.baritone = baritone;
+        this.settings = settings;
+        this.runtime = runtime;
+        arrival = new HunterAirArrival(this, branch, player, settings, runtime);
+    }
 
 }

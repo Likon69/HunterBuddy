@@ -47,13 +47,15 @@ public final class HunterBranchControl {
             if (branch.follower() != null && branch.follower().valid()) {
                 resumed = branch.at() != null && route.navigation().distance(branch.at()) <= route.navigation().vd() + 2;
                 long shift = resumed ? route.runState().clockTick() - branch.follower().clock() : 0;
-                route.branch().noteModernTrail(HunterModernTrail.restore(route.settings(), branch.follower(), branch.followed(), shift));
+                route.branch().noteModernTrail(HunterModernTrail.restore(route.settings(), branch.follower(), branch.followed(), shift,
+                    route.runtime(), route.navigation(), route.player(), route.world(), route.session()));
                 if (resumed) route.branch().modernTrail().resumeView(branch.follower(), shift, route.runtime().regions().grid(), route.session().dimension(),
                     route.navigation(), route.navigation().tuning());
                 if (resumed && branch.progress() != null && branch.progress().valid()) route.trailProgressTracker().restoreTrailProgress(branch.progress());
             } else {
                 if (branch.follower() != null) route.runtime().log("PILOT_STATE_FOLLOWER_DROPPED dimension=" + route.session().dimension());
-                route.branch().noteModernTrail(new HunterModernTrail(route.settings(), route.branch().heading()));
+                route.branch().noteModernTrail(new HunterModernTrail(route.settings(), route.branch().heading(), false,
+                    route.runtime(), route.navigation(), route.player(), route.world(), route.session()));
                 route.branch().modernTrail().restoreFollowed(branch.followed());
             }
             if (route.branch().segment() != null && !route.branch().keepsRestoredSegment()) route.branch().noteSegment(null);
@@ -100,7 +102,8 @@ public final class HunterBranchControl {
         if (Math.cos(heading - direction) < 0) heading += Math.PI;
         Long lastKnown = chosen.centerline().stream().min(Comparator.comparingDouble(route.navigation()::distance)).orElseThrow();
         route.runtime().regions().grid().trailMap().select(chosen.id(), lastKnown, direction);
-        route.branch().follow(chosen, heading, lastKnown, new HunterModernTrail(route.settings(), heading, route.acquisition().arrival()));
+        route.branch().follow(chosen, heading, lastKnown, new HunterModernTrail(route.settings(), heading, route.acquisition().arrival(),
+            route.runtime(), route.navigation(), route.player(), route.world(), route.session()));
         route.acquisition().clearEraAnchors();
         route.acquisition().rememberEraAnchor(route.branch().lastKnown());
         route.trailProgressTracker().resetTrailProgress();
@@ -110,7 +113,8 @@ public final class HunterBranchControl {
 
     public void selectBand(long center, double direction) {
         route.choice().forgetUnknownFrontiers();
-        route.branch().follow(null, direction, center, new HunterModernTrail(route.settings(), direction, route.acquisition().arrival()));
+        route.branch().follow(null, direction, center, new HunterModernTrail(route.settings(), direction, route.acquisition().arrival(),
+            route.runtime(), route.navigation(), route.player(), route.world(), route.session()));
         route.acquisition().clearEraAnchors();
         route.acquisition().rememberEraAnchor(route.branch().lastKnown());
         route.trailProgressTracker().resetTrailProgress();
@@ -121,7 +125,8 @@ public final class HunterBranchControl {
     }
 
     public void resumeBand(long center, double direction) {
-        route.branch().follow(null, direction, center, new HunterModernTrail(route.settings(), direction, route.acquisition().arrival()));
+        route.branch().follow(null, direction, center, new HunterModernTrail(route.settings(), direction, route.acquisition().arrival(),
+            route.runtime(), route.navigation(), route.player(), route.world(), route.session()));
         route.acquisition().clearEraAnchors();
         route.acquisition().rememberEraAnchor(center);
         route.trailProgressTracker().resetTrailProgress();
