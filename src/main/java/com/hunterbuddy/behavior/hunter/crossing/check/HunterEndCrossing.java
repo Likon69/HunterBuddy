@@ -93,7 +93,7 @@ public final class HunterEndCrossing extends Action {
             route.sessionKeeper().switchDimension(current);
             if (check.returning() || check.inPlace()) route.acquisition().markAcquired();
         }
-        if (current == HunterDimension.OVERWORLD && current != check.originDimension()) route.crossingRun().noteSurfaceExitPending(true);
+        if (current == HunterDimension.OVERWORLD && current != check.originDimension() && !botDecidedOutbound(check)) route.crossingRun().noteSurfaceExitPending(true);
         if (!check.returning() && !check.inPlace() && current != check.originDimension()) {
             if (check.skipNode().user() || route.pilot().crossingOrdered(check.skipNode())) route.crossingRun().crossingHold().noteStayAfterUserCrossing(true);
             route.branchControl().clearBranch();
@@ -113,6 +113,10 @@ public final class HunterEndCrossing extends Action {
             return null;
         });
         ctx.progress("hunter portal crossing finished=" + check.id());
+    }
+
+    private boolean botDecidedOutbound(HunterCheckContext check) {
+        return !check.returning() && !check.inPlace() && !(check.skipNode().user() || route.pilot().crossingOrdered(check.skipNode()));
     }
 
     private void failReturn(HunterCheckContext check) {

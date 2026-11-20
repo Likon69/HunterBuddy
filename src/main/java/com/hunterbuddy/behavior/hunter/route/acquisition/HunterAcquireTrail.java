@@ -13,6 +13,7 @@ import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.spatial.ChunkEra;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
+import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.trail.map.HunterMapView;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterBand;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterSegment;
@@ -98,7 +99,12 @@ public final class HunterAcquireTrail extends Action {
     }
 
     private void noteTrailAfterCrossing() {
-        if (route.acquisition().arrival()) route.crossingLearning().trailFoundAfterCrossing();
+        if (route.acquisition().arrival()) {
+            route.crossingLearning().trailFoundAfterCrossing();
+            if (route.session().dimension() == HunterDimension.OVERWORLD && !route.crossingRun().crossingHold().stayAfterUserCrossing()) {
+                route.crossingRun().noteSurfaceExitPending(true);
+            }
+        }
     }
 
     private HunterBand band(HunterGrid grid, double heading) {
