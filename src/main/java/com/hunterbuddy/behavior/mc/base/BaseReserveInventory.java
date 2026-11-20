@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.mc.base;
 
+import com.hunterbuddy.behavior.mc.inventory.ItemEquipmentRules;
 import com.hunterbuddy.behavior.farmer.LogisticsRoles;
 import com.hunterbuddy.util.GliderSwap;
 import java.util.List;
@@ -24,11 +25,11 @@ public final class BaseReserveInventory {
         List<ItemStack> contents = ShulkerSignature.of(stack, visit.logistics.world).contents();
         boolean pickaxe = !visit.logistics.profile.tool().equals("shovel") && !visit.logistics.profile.tool().equals("axe");
         long tools = contents.stream().filter(item -> LogisticsInventory.tool(item, visit.logistics.profile)
-            && LogisticsInventory.remaining(item) >= 0.25).count();
+            && ItemEquipmentRules.remaining(item) >= 0.25).count();
         return tools >= (pickaxe ? 2 : 1)
-            && contents.stream().anyMatch(item -> InventoryLayout.silkPickaxe(item) && LogisticsInventory.remaining(item) >= 0.25)
+            && contents.stream().anyMatch(item -> InventoryLayout.silkPickaxe(item) && ItemEquipmentRules.remaining(item) >= 0.25)
             && contents.stream().filter(item -> item.contains(DataComponentTypes.FOOD)).mapToInt(ItemStack::getCount).sum() >= 16
-            && contents.stream().anyMatch(item -> GliderSwap.isGlider(item) && LogisticsInventory.remaining(item) >= 0.25
+            && contents.stream().anyMatch(item -> GliderSwap.isGlider(item) && ItemEquipmentRules.remaining(item) >= 0.25
                 && FlightPlan.remaining(item) > 16);
     }
 

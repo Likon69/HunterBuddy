@@ -16,7 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.item.ItemStack;
 import com.hunterbuddy.behavior.trees.inventory.ContainerTree;
-import com.hunterbuddy.behavior.trees.logistics.LogisticsOperations;
+import com.hunterbuddy.behavior.nodes.flow.TreeOperations;
 import com.hunterbuddy.behavior.trees.logistics.MaterialWorkTree;
 import com.hunterbuddy.behavior.trees.logistics.ShulkerCycleTree;
 
@@ -24,17 +24,17 @@ public final class BasePackTree {
     private BasePackTree() {}
 
     public static Node resumeMaterial(BaseVisitContext visit) {
-        return LogisticsOperations.unless("no interrupted base material shulker",
+        return TreeOperations.unless("no interrupted base material shulker",
             () -> visit.logistics.facts.material.signature.isEmpty() || visit.logistics.stored(LogisticsRoles.MATERIAL),
             ShulkerCycleTree.build(visit.logistics, LogisticsRoles.MATERIAL, () -> MaterialWorkTree.build(visit.logistics, LogisticsRoles.MATERIAL)));
     }
 
     public static Node build(BaseVisitContext visit) {
         return new Sequence("pack-returned-material-and-return-miscellaneous",
-            LogisticsOperations.unless("no loose accepted material",
+            TreeOperations.unless("no loose accepted material",
                 () -> visit.logistics.world.countMatching(LogisticsInventory.accepted(visit.logistics.profile)) == 0,
                 cycle(visit)),
-            LogisticsOperations.unless("no loose miscellaneous items", () -> miscellaneous(visit) == 0,
+            TreeOperations.unless("no loose miscellaneous items", () -> miscellaneous(visit) == 0,
                 new RepeatUntil("loose-miscellaneous-items-returned", () -> miscellaneous(visit) == 0, 72,
                     new Sequence("return-one-miscellaneous-stack",
                         BaseOperations.open(visit, () -> visit.position(visit.facts.returns)),
@@ -63,7 +63,7 @@ public final class BasePackTree {
                     visit.logistics.cycle(LogisticsRoles.MATERIAL).unavailable = "";
                 }
             }),
-            LogisticsOperations.unless("packing shulker capacity available", () -> capacity(visit),
+            TreeOperations.unless("packing shulker capacity available", () -> capacity(visit),
                 BaseEmptyShulkersTree.loadOne(visit)),
             ShulkerCycleTree.build(visit.logistics, LogisticsRoles.MATERIAL, () -> MaterialWorkTree.build(visit.logistics, LogisticsRoles.MATERIAL))));
     }

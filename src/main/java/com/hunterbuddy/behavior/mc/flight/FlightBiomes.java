@@ -1,8 +1,6 @@
 package com.hunterbuddy.behavior.mc.flight;
 
 import com.hunterbuddy.behavior.core.runtime.TickContext;
-import com.hunterbuddy.behavior.farmer.BiomeObservation;
-import com.hunterbuddy.behavior.farmer.WorldKnowledge;
 import java.util.Map;
 import java.util.WeakHashMap;
 import net.minecraft.util.math.BlockPos;
@@ -10,18 +8,17 @@ import net.minecraft.world.Heightmap;
 import net.minecraft.world.chunk.WorldChunk;
 import com.hunterbuddy.behavior.mc.world.LoadedChunks;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
-import com.hunterbuddy.behavior.mc.survey.ZoneCoverage;
 
 public final class FlightBiomes {
     private final WorldReader world;
-    private final WorldKnowledge memory;
+    private final FlightKnowledge memory;
     private final Map<WorldChunk, Long> sampled = new WeakHashMap<>();
     private long savedAt;
     private boolean dirty;
 
-    public FlightBiomes(WorldReader world, TickContext ctx) {
+    public FlightBiomes(WorldReader world, FlightKnowledge memory, TickContext ctx) {
         this.world = world;
-        memory = WorldKnowledge.load(ctx);
+        this.memory = memory;
         savedAt = ctx.tick();
     }
 
@@ -36,7 +33,7 @@ public final class FlightBiomes {
             int y = Math.clamp(chunk.sampleHeightmap(Heightmap.Type.WORLD_SURFACE, 8, 8), world.bottomY(), world.topY());
             BlockPos point = new BlockPos(x, y, z);
             String biome = world.client().world.getBiome(point).getIdAsString();
-            memory.observeBiome(ZoneCoverage.key(chunk.getPos().x, chunk.getPos().z), new BiomeObservation(biome, now));
+            memory.observeBiome(chunk.getPos().x, chunk.getPos().z, biome, now);
             sampled.put(chunk, ctx.tick());
             dirty = true;
         }

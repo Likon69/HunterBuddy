@@ -1,6 +1,5 @@
 package com.hunterbuddy.behavior.mc.inventory;
 
-import com.hunterbuddy.behavior.farmer.FarmerProfile;
 import com.hunterbuddy.util.Rockets;
 import java.util.List;
 import java.util.function.Predicate;
@@ -12,7 +11,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.registry.tag.TagKey;
-import com.hunterbuddy.behavior.mc.logistics.LogisticsInventory;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 
 public final class InventoryLayout {
@@ -24,16 +22,11 @@ public final class InventoryLayout {
         plan = List.of();
     }
 
-    public InventoryLayout(WorldReader world, FarmerProfile profile) {
+    public InventoryLayout(WorldReader world, TagKey<Item> toolTag) {
         this.world = world;
-        TagKey<Item> toolTag = switch (profile.tool()) {
-            case "shovel" -> ItemTags.SHOVELS;
-            case "axe" -> ItemTags.AXES;
-            default -> ItemTags.PICKAXES;
-        };
-        plan = List.of(stack -> stack.isIn(toolTag) && LogisticsInventory.healthy(stack)
-                && (!silkPickaxe(stack) || find(candidate -> candidate.isIn(toolTag) && !silkPickaxe(candidate) && LogisticsInventory.healthy(candidate), 0) < 0),
-            stack -> silkPickaxe(stack) && LogisticsInventory.healthy(stack), stack -> stack.contains(DataComponentTypes.FOOD), Rockets::isPlain,
+        plan = List.of(stack -> stack.isIn(toolTag) && ItemEquipmentRules.healthy(stack)
+                && (!silkPickaxe(stack) || find(candidate -> candidate.isIn(toolTag) && !silkPickaxe(candidate) && ItemEquipmentRules.healthy(candidate), 0) < 0),
+            stack -> silkPickaxe(stack) && ItemEquipmentRules.healthy(stack), stack -> stack.contains(DataComponentTypes.FOOD), Rockets::isPlain,
             stack -> stack.isOf(Items.ENDER_CHEST), stack -> stack.isOf(Items.COBBLESTONE) || stack.isOf(Items.COBBLED_DEEPSLATE)
                 || stack.isOf(Items.NETHERRACK) || stack.isOf(Items.DIRT) || stack.isOf(Items.STONE) || stack.isOf(Items.OBSIDIAN) && world.count(Items.OBSIDIAN) > 25);
     }

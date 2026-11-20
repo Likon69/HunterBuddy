@@ -132,7 +132,7 @@ public final class ProtectionBuilder extends Node {
             if (world.countMatching(this::block) == 0) return fail(FailureCode.BUDGET, "shelter blocks exhausted above the obsidian reserve");
             if (!world.state(pos).isReplaceable()) return fail(FailureCode.UNREACHABLE, "protection space needs excavation");
             if (world.findSlot(this::block) < 0) {
-                child = EquipmentTree.prepareHeld(new InventoryLayout(world, profile), this::block, 5, outputs, mission);
+                child = EquipmentTree.prepareHeld(new InventoryLayout(world, LogisticsInventory.toolTag(profile)), this::block, 5, outputs, mission);
                 preparing = true;
                 TreeValidator.validate(child);
                 TreeValidator.bind(child, path() + "/prepare-block", ctx.owner(), hook());

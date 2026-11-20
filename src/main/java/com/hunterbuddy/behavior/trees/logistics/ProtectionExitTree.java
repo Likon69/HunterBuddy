@@ -1,11 +1,12 @@
 package com.hunterbuddy.behavior.trees.logistics;
 
+import com.hunterbuddy.behavior.mc.inventory.ItemEquipmentRules;
+import com.hunterbuddy.behavior.nodes.flow.TreeOperations;
 import com.hunterbuddy.behavior.core.runtime.Key;
 import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.core.runtime.Scope;
 import com.hunterbuddy.behavior.farmer.LogisticsFacts;
 import com.hunterbuddy.behavior.mc.logistics.LogisticsContext;
-import com.hunterbuddy.behavior.mc.logistics.LogisticsInventory;
 import com.hunterbuddy.behavior.nodes.world.BreakBlock;
 import com.hunterbuddy.behavior.nodes.flow.Condition;
 import com.hunterbuddy.behavior.nodes.flow.Deferred;
@@ -74,7 +75,7 @@ public final class ProtectionExitTree {
                 }
                 logistics.outputs.mining().allowExit(door);
             }), new SetValue<>(key, ctx -> door),
-            LogisticsOperations.unless("exit block broken", () -> logistics.world.cleared(door),
+            TreeOperations.unless("exit block broken", () -> logistics.world.cleared(door),
                 new Timeout(400, new WithLease(Set.of(Resource.MINING), LeasePolicy.WAIT,
                     new BreakBlock(key, false, logistics.world, logistics.outputs)))),
             new PickupItem(door, stack -> exitDrop(logistics, stack), () -> logistics.facts.exitBaseline,
@@ -89,7 +90,7 @@ public final class ProtectionExitTree {
     }
 
     private static Node top(LogisticsContext logistics) {
-        return LogisticsOperations.unless("above the shelter",
+        return TreeOperations.unless("above the shelter",
             () -> logistics.world.client().player.isGliding()
                 && logistics.world.feet().getY() >= logistics.facts.origin().getY() + 2,
             new Timeout(800, new Sequence("exit-through-top",
@@ -98,7 +99,7 @@ public final class ProtectionExitTree {
                         throw new IllegalStateException("flight exit is forbidden under Landing");
                     }
                 }), LogisticsOperations.prepare(logistics,
-                    stack -> GliderSwap.isGlider(stack) && LogisticsInventory.healthy(stack), 8),
+                    stack -> GliderSwap.isGlider(stack) && ItemEquipmentRules.healthy(stack), 8),
                 new WithLease(Set.of(Resource.SLOT, Resource.INTERACT), LeasePolicy.WAIT,
                     new SwapArmor(true, logistics.world, logistics.outputs, logistics.mission)),
                 TakeoffTree.build(logistics.world, logistics.outputs),

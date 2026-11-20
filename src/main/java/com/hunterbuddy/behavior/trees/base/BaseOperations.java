@@ -26,7 +26,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.math.BlockPos;
 import com.hunterbuddy.behavior.trees.inventory.ContainerTree;
 import com.hunterbuddy.behavior.trees.navigation.GroundTravel;
-import com.hunterbuddy.behavior.trees.logistics.LogisticsOperations;
+import com.hunterbuddy.behavior.nodes.flow.TreeOperations;
 
 public final class BaseOperations {
     private BaseOperations() {}
@@ -87,7 +87,7 @@ public final class BaseOperations {
     }
 
     public static Node pending(BaseVisitContext visit) {
-        return LogisticsOperations.unless("no interrupted base transfer", () -> !visit.facts.transfer.receipt.pending,
+        return TreeOperations.unless("no interrupted base transfer", () -> !visit.facts.transfer.receipt.pending,
             new Sequence("resume-base-transfer", open(visit, () -> visit.position(visit.facts.transfer.position)),
                 new ReconcileBaseTransfer(visit), ContainerTree.close(visit.logistics.outputs)));
     }

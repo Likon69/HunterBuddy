@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.trees.mining;
 
+import com.hunterbuddy.behavior.mc.inventory.ItemEquipmentRules;
 import com.hunterbuddy.behavior.core.result.FailureCode;
 import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.mc.inventory.InventoryLayout;
@@ -32,7 +33,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import com.hunterbuddy.behavior.trees.inventory.EquipmentTree;
 import com.hunterbuddy.behavior.trees.navigation.GroundTravel;
-import com.hunterbuddy.behavior.trees.logistics.LogisticsOperations;
+import com.hunterbuddy.behavior.nodes.flow.TreeOperations;
 
 public final class MineBlockTree {
     private MineBlockTree() {}
@@ -43,9 +44,9 @@ public final class MineBlockTree {
                 mine.target = point;
                 ctx.bb().set(ctx.owner(), mine.targetKey, point);
             }),
-            LogisticsOperations.unless("block already durably broken", () -> mine.facts.pending != null && mine.facts.broken,
+            TreeOperations.unless("block already durably broken", () -> mine.facts.pending != null && mine.facts.broken,
                 breakBlock(mine, point, material, stand)),
-            LogisticsOperations.unless("mining drop origin already loaded", () -> mine.world.loaded(point),
+            TreeOperations.unless("mining drop origin already loaded", () -> mine.world.loaded(point),
                 GroundTravel.build(stand, 0, mine.baritone, mine.outputs)),
             new InventoryMilestone("restore-drop-receipt", ctx -> mine.receipt = new MineDropReceipt(mine, point)),
             new ObserveMiningDrop(mine), pickup(mine, point),
@@ -97,7 +98,7 @@ public final class MineBlockTree {
             float speed = -1;
             for (int slot = 0; slot < mine.world.client().player.getInventory().size(); slot++) {
                 ItemStack stack = mine.world.client().player.getInventory().getStack(slot);
-                if (!LogisticsInventory.anyTool(stack) || !LogisticsInventory.healthy(stack)) continue;
+                if (!ItemEquipmentRules.anyTool(stack) || !ItemEquipmentRules.healthy(stack)) continue;
                 if (mine.profile.blocks().contains(mine.world.state(point).getBlock())
                     && !LogisticsInventory.tool(stack, mine.profile)) continue;
                 if (mine.world.state(point).isToolRequired() && !stack.isSuitableFor(mine.world.state(point))) continue;
@@ -119,7 +120,7 @@ public final class MineBlockTree {
     }
 
     private static boolean sameTool(ItemStack actual, ItemStack expected) {
-        if (!LogisticsInventory.healthy(actual) || !actual.isOf(expected.getItem())) return false;
+        if (!ItemEquipmentRules.healthy(actual) || !actual.isOf(expected.getItem())) return false;
         ItemStack normalized = actual.copy();
         if (normalized.isDamageable()) normalized.setDamage(expected.getDamage());
         return ItemStack.areEqual(normalized, expected);

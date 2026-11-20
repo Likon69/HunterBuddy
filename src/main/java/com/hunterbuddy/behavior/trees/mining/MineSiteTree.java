@@ -25,7 +25,7 @@ import com.hunterbuddy.behavior.nodes.mining.TryMiningChoice;
 import com.hunterbuddy.behavior.nodes.survey.VerifySite;
 import net.minecraft.util.math.BlockPos;
 import com.hunterbuddy.behavior.trees.navigation.GroundTravel;
-import com.hunterbuddy.behavior.trees.logistics.LogisticsOperations;
+import com.hunterbuddy.behavior.nodes.flow.TreeOperations;
 
 public final class MineSiteTree {
     private MineSiteTree() {}
@@ -33,11 +33,11 @@ public final class MineSiteTree {
     public static Node build(MineSiteContext mine) {
         Node work = new Sequence("mine-verified-site-by-profile",
             new InitializeMineSite(mine),
-            new Deferred("reconcile-pending-mining-drop", () -> LogisticsOperations.unless("no unfinished block",
+            new Deferred("reconcile-pending-mining-drop", () -> TreeOperations.unless("no unfinished block",
                 () -> mine.facts.pending == null, new Deferred("resume-confirmed-mining-block", () ->
                     MineBlockTree.build(mine, BlockPos.fromLong(mine.facts.pending), mine.facts.material,
                         BlockPos.fromLong(mine.facts.stand))))),
-            new Deferred("select-profile-mining-strategy", () -> LogisticsOperations.unless("mining goal already confirmed",
+            new Deferred("select-profile-mining-strategy", () -> TreeOperations.unless("mining goal already confirmed",
                 mine::finished, mine.profile.strategy().equals("surface") ? surface(mine) : MineLayerTree.build(mine)))
                 .resumable(), MineReturnTree.build(mine), new FinishMineSite(mine)).resumable();
         Node retreat = new Sequence("retreat-after-mining-failure", MineReturnTree.build(mine), new FinishMineSite(mine)).resumable();
@@ -52,7 +52,7 @@ public final class MineSiteTree {
     public static Node measure(MineSiteContext mine) {
         Key<BlockPos> verified = new Key<>("mine-site-verified", BlockPos.class, Scope.OWNER, false);
         return new Sequence("reuse-or-refresh-connected-material-proof",
-            LogisticsOperations.unless("connected patch already verified", () -> !mine.patch.isEmpty(),
+            TreeOperations.unless("connected patch already verified", () -> !mine.patch.isEmpty(),
                 new Deferred("refresh-proof-from-carved-access", () -> new Sequence("reach-and-reverify-access",
                     GroundTravel.build(BlockPos.fromLong(mine.facts.stairs.getLast()), 0, mine.baritone, mine.outputs),
                     new Timeout(2400, new VerifySite(mine.world, mine.zone, mine.profile, mine.knowledge,
@@ -71,7 +71,7 @@ public final class MineSiteTree {
         return new Sequence("surface-slices-from-the-top", measure(mine),
             new RepeatUntil("mine-highest-connected-slice", mine::finished, 1800,
                 new Sequence("choose-reach-break-and-pick-up", new Timeout(2400, new ChooseSurfaceBlock(mine)),
-                    LogisticsOperations.unless("surface work finished", mine::finished,
+                    TreeOperations.unless("surface work finished", mine::finished,
                         new TryMiningChoice(mine, () -> mine.target,
                             new Deferred("mine-selected-surface-block", () -> MineBlockTree.build(mine, mine.target, true, mine.stand))
                                 .resumable()))).resumable())).resumable();

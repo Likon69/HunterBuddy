@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.trees.logistics;
 
+import com.hunterbuddy.behavior.nodes.flow.TreeOperations;
 import com.hunterbuddy.behavior.core.runtime.Key;
 import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.core.runtime.Scope;
@@ -30,7 +31,7 @@ public final class TrackedEquipmentTree {
 
     public static Node place(LogisticsContext logistics, String role) {
         return new Selector("placed-" + role,
-            LogisticsOperations.guard("tracked block present " + role, () -> logistics.placed(role)),
+            TreeOperations.guard("tracked block present " + role, () -> logistics.placed(role)),
             new ConfirmEquipmentPlacement(logistics, role),
             new Deferred("place-" + role, () -> new Sequence("prepare-and-place-" + role,
                 role.equals(LogisticsRoles.CHEST) ? LogisticsOperations.prepare(logistics, InventoryLayout::silkPickaxe, 1) : new Succeed(),
@@ -39,14 +40,14 @@ public final class TrackedEquipmentTree {
     }
 
     public static Node recover(LogisticsContext logistics, String role) {
-        return LogisticsOperations.unless("recovered-" + role, () -> logistics.returned(role),
+        return TreeOperations.unless("recovered-" + role, () -> logistics.returned(role),
             new Deferred("break-and-pick-up-" + role, () -> recovery(logistics, role)));
     }
 
     private static Node recovery(LogisticsContext logistics, String role) {
         TemporaryEquipment item = logistics.equipment(role);
         Key<BlockPos> key = new Key<>("logistics-recover-" + role, BlockPos.class, Scope.OWNER, false);
-        Node breaking = LogisticsOperations.unless("break already observed " + role,
+        Node breaking = TreeOperations.unless("break already observed " + role,
             () -> (item.broken() || item.breakRequested()) && logistics.world.cleared(item.pos()),
             new WithLease(Set.of(Resource.MINING), LeasePolicy.WAIT,
                 new BreakEquipment(item, key, logistics.world, logistics.outputs)));

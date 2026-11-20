@@ -50,7 +50,7 @@ public final class FlightScope extends Decorator {
                 if (measured) {
                     measurement = new FlightMeasurement(plan);
                     measurement.reset(ctx);
-                    biomes = new FlightBiomes(plan.world, ctx);
+                    biomes = new FlightBiomes(plan.world, plan.outputs.flight().knowledge(ctx), ctx);
                 }
                 initialized = true;
             }

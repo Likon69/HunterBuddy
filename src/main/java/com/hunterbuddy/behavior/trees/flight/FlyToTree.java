@@ -26,7 +26,7 @@ import com.hunterbuddy.behavior.resource.Resource;
 import java.util.Set;
 import java.util.function.Supplier;
 import net.minecraft.util.math.BlockPos;
-import com.hunterbuddy.behavior.trees.logistics.LogisticsOperations;
+import com.hunterbuddy.behavior.nodes.flow.TreeOperations;
 
 public final class FlyToTree {
     private FlyToTree() {}
@@ -42,7 +42,7 @@ public final class FlyToTree {
     }
 
     public static Node build(FlightPlan plan) {
-        Node attempt = LogisticsOperations.unless("destination already reached", plan::atDestination, flight(plan));
+        Node attempt = TreeOperations.unless("destination already reached", plan::atDestination, flight(plan));
         Node journey = new Retry(3, 0, attempt).on(FailureCode.NO_OPTION, FailureCode.UNREACHABLE,
             FailureCode.NOT_CONFIRMED, FailureCode.NO_PROGRESS);
         return new TaskScope(new FlightScope(plan, new Sequence("fly-to-destination",

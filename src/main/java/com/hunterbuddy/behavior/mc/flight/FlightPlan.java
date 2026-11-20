@@ -6,7 +6,6 @@ import com.hunterbuddy.behavior.core.result.OperationFailure;
 import com.hunterbuddy.behavior.core.runtime.Scope;
 import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
-import com.hunterbuddy.behavior.farmer.WorldKnowledge;
 import com.hunterbuddy.behavior.resource.Outputs;
 import com.hunterbuddy.util.GliderSwap;
 import com.hunterbuddy.util.Rockets;
@@ -65,8 +64,8 @@ public final class FlightPlan {
         destination = destinationSource.get().toImmutable();
         home = homeSource.get().toImmutable();
         worldKey = world.storageKey();
-        WorldKnowledge knowledge = WorldKnowledge.load(ctx);
-        if (knowledge.biomeBase == null) knowledge.biomeBounds(home, 3000);
+        FlightKnowledge knowledge = outputs.flight().knowledge(ctx);
+        if (!knowledge.biomeBounded()) knowledge.biomeBounds(home, 3000);
         performance = FlightPerformance.load(ctx);
         budget = new FlightBudget(performance, outputs.flight().minimumRockets());
         landing = null;

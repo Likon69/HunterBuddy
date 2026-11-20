@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.trees.logistics;
 
+import com.hunterbuddy.behavior.nodes.flow.TreeOperations;
 import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.farmer.FarmerProfile;
 import com.hunterbuddy.behavior.farmer.FarmerZone;
@@ -38,18 +39,18 @@ public final class StoreTree {
     public static Node build(LogisticsContext logistics) {
         return new TaskScope(new LogisticsRun(logistics, new Sequence("storage",
             new InventoryMilestone("load-logistics-facts", logistics::initialize),
-            LogisticsOperations.unless("ender chest recovery already started", logistics::finishing,
+            TreeOperations.unless("ender chest recovery already started", logistics::finishing,
                 new Sequence("prepare-and-work-field-storage", LogisticsSiteTree.build(logistics),
                     TrackedEquipmentTree.place(logistics, LogisticsRoles.CHEST),
                     LogisticsOperations.pendingTransfer(logistics), material(logistics, LogisticsRoles.MATERIAL), material(logistics, LogisticsRoles.MISCELLANEOUS),
-                    LogisticsOperations.unless("regear is not due", () -> !logistics.facts.regear
+                    TreeOperations.unless("regear is not due", () -> !logistics.facts.regear
                         || logistics.evacuationRequested.getAsBoolean() && logistics.cycle(LogisticsRoles.RESERVE).signature.isEmpty(),
                         RegearTree.protectedCycle(logistics)))),
             LogisticsFinishTree.build(logistics))));
     }
 
     private static Node material(LogisticsContext logistics, String role) {
-        return LogisticsOperations.unless("no item " + role, () -> logistics.cycle(role).signature.isEmpty()
+        return TreeOperations.unless("no item " + role, () -> logistics.cycle(role).signature.isEmpty()
             && (logistics.evacuationRequested.getAsBoolean() || logistics.world.countMatching(role.equals(LogisticsRoles.MATERIAL)
                 ? LogisticsInventory.accepted(logistics.profile) : LogisticsInventory.miscellaneous(logistics.profile)) == 0),
             new RepeatShulkerCycle(logistics, role, ShulkerCycleTree.build(logistics, role,

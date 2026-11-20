@@ -42,7 +42,7 @@ import java.util.Set;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import com.hunterbuddy.behavior.trees.navigation.ExitWaterTree;
-import com.hunterbuddy.behavior.trees.logistics.LogisticsOperations;
+import com.hunterbuddy.behavior.nodes.flow.TreeOperations;
 
 public final class FlightTakeoffTree {
     private static final Key<BlockPos> HERE = new Key<>("flight-launch-origin", BlockPos.class, Scope.OWNER, false);
@@ -66,7 +66,7 @@ public final class FlightTakeoffTree {
                 new Sequence("airborne-redeployment-before-any-ground-search",
                     new Timeout(200, new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK), LeasePolicy.WAIT,
                         new RedeployGlide(plan.world, plan.outputs))),
-                    LogisticsOperations.unless("redeployment needs no boost", () -> !plan.world.client().player.isGliding()
+                    TreeOperations.unless("redeployment needs no boost", () -> !plan.world.client().player.isGliding()
                         || plan.outputs.flight().landing() || plan.nearDestination()
                         || Math.hypot(plan.world.client().player.getVelocity().x, plan.world.client().player.getVelocity().z) >= 1.2,
                         boost(plan)))),

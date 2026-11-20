@@ -11,13 +11,13 @@ import com.hunterbuddy.behavior.nodes.recovery.RepeatUntil;
 import com.hunterbuddy.behavior.nodes.flow.Sequence;
 import net.minecraft.item.ItemStack;
 import com.hunterbuddy.behavior.trees.inventory.ContainerTree;
-import com.hunterbuddy.behavior.trees.logistics.LogisticsOperations;
+import com.hunterbuddy.behavior.nodes.flow.TreeOperations;
 
 public final class BaseSurplusTree {
     private BaseSurplusTree() {}
 
     public static Node build(BaseVisitContext visit) {
-        return LogisticsOperations.unless("step still requires delivery",
+        return TreeOperations.unless("step still requires delivery",
             () -> visit.delivered() < visit.facts.target,
             new Sequence("return-surplus-from-completed-step", BaseOperations.ender(visit),
                 new RepeatUntil("no-unnecessary-partial-shulker", () -> slot(visit) < 0, 27,

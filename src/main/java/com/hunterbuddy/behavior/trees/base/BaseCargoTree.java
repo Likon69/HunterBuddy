@@ -18,7 +18,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.math.BlockPos;
 import com.hunterbuddy.behavior.trees.inventory.ContainerTree;
 import com.hunterbuddy.behavior.trees.inventory.EquipmentTree;
-import com.hunterbuddy.behavior.trees.logistics.LogisticsOperations;
+import com.hunterbuddy.behavior.nodes.flow.TreeOperations;
 
 public final class BaseCargoTree {
     private BaseCargoTree() {}
@@ -47,9 +47,9 @@ public final class BaseCargoTree {
 
     private static Node selectedTake(BaseVisitContext visit, Supplier<BlockPos> source, String role,
                              ToIntFunction<List<ItemStack>> select) {
-        return LogisticsOperations.unless("item " + role + " already carried", () -> visit.facts.cargoRole.equals(role),
+        return TreeOperations.unless("item " + role + " already carried", () -> visit.facts.cargoRole.equals(role),
             new Sequence(TransferPurposes.TAKE_PREFIX + role,
-                LogisticsOperations.unless("cargo slot already free", () -> visit.logistics.layout.stack(8).isEmpty(),
+                TreeOperations.unless("cargo slot already free", () -> visit.logistics.layout.stack(8).isEmpty(),
                     new Sequence("prepare-cargo-slot", ContainerTree.close(visit.logistics.outputs),
                         EquipmentTree.prepareHeld(visit.logistics.layout, ItemStack::isEmpty, 8,
                             visit.logistics.outputs, visit.logistics.mission))), BaseOperations.open(visit, source),
@@ -78,7 +78,7 @@ public final class BaseCargoTree {
     }
 
     public static Node send(BaseVisitContext visit, Supplier<BlockPos> target, String purpose) {
-        return LogisticsOperations.unless("no item to transfer " + purpose, () -> visit.facts.cargo.isEmpty(),
+        return TreeOperations.unless("no item to transfer " + purpose, () -> visit.facts.cargo.isEmpty(),
             new Sequence("deposit-" + purpose, BaseOperations.open(visit, target),
                 new RepeatUntil("complete-receipt-" + purpose, () -> visit.facts.cargo.isEmpty(), 72,
                     BaseOperations.transfer(visit, target, purpose, () -> {

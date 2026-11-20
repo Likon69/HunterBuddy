@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.trees.logistics;
 
+import com.hunterbuddy.behavior.nodes.flow.TreeOperations;
 import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.farmer.FarmerProfile;
 import com.hunterbuddy.behavior.farmer.FarmerZone;
@@ -35,7 +36,7 @@ public final class RegearTree {
     public static Node build(LogisticsContext logistics) {
         return new TaskScope(new LogisticsRun(logistics, new Sequence("regear",
             new InventoryMilestone("load-logistics-facts", logistics::initialize),
-            LogisticsOperations.unless("ender chest recovery already started", logistics::finishing,
+            TreeOperations.unless("ender chest recovery already started", logistics::finishing,
                 new Sequence("prepare-and-work-field-regear", LogisticsSiteTree.build(logistics),
                     TrackedEquipmentTree.place(logistics, LogisticsRoles.CHEST),
                     LogisticsOperations.pendingTransfer(logistics), protectedCycle(logistics))),

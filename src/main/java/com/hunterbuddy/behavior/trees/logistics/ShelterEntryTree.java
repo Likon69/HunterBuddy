@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.trees.logistics;
 
+import com.hunterbuddy.behavior.nodes.flow.TreeOperations;
 import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.mc.logistics.LogisticsContext;
 import com.hunterbuddy.behavior.mc.logistics.LogisticsInventory;
@@ -34,7 +35,7 @@ public final class ShelterEntryTree {
         }
         return new Sequence("walk-over-existing-shelter-wall",
             GroundTravel.withoutBreaking(approach, logistics.baritone, logistics.outputs),
-            LogisticsOperations.unless("existing-shelter-wall-height-reached",
+            TreeOperations.unless("existing-shelter-wall-height-reached",
                 () -> logistics.world.feet().getY() >= center.getY() + 2,
                 new Sequence("reach-shelter-wall-height",
                     LogisticsOperations.prepare(logistics, LogisticsInventory::shelterBlock, 5),

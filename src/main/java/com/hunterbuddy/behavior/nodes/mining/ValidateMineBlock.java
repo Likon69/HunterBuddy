@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.nodes.mining;
 
+import com.hunterbuddy.behavior.mc.inventory.ItemEquipmentRules;
 import com.hunterbuddy.behavior.core.result.FailureCode;
 import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.core.result.NodeResult;
@@ -55,7 +56,7 @@ public final class ValidateMineBlock extends Node {
             mine.facts.outcome = "storage needed to preserve the free inventory slot";
             return fail(FailureCode.BUDGET, mine.facts.outcome);
         }
-        if (mine.world.countMatching(stack -> LogisticsInventory.tool(stack, mine.profile) && LogisticsInventory.healthy(stack)) == 0) {
+        if (mine.world.countMatching(stack -> LogisticsInventory.tool(stack, mine.profile) && ItemEquipmentRules.healthy(stack)) == 0) {
             mine.facts.outcome = "regear required before continuing";
             return fail(FailureCode.BUDGET, mine.facts.outcome);
         }

@@ -7,7 +7,7 @@ import com.hunterbuddy.behavior.core.result.Running;
 import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.core.result.Success;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
-import com.hunterbuddy.behavior.farmer.MissionJournal;
+import com.hunterbuddy.behavior.mc.inventory.EquipmentJournal;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import com.hunterbuddy.behavior.resource.Outputs;
 import com.hunterbuddy.behavior.resource.SlotIntent;
@@ -22,12 +22,12 @@ public final class SwapArmor extends Action {
     private final boolean elytra;
     private final WorldReader world;
     private final Outputs outputs;
-    private final MissionJournal journal;
+    private final EquipmentJournal journal;
     private ItemStack expected;
     private boolean emitted;
     private long version;
 
-    public SwapArmor(boolean elytra, WorldReader world, Outputs outputs, MissionJournal journal) {
+    public SwapArmor(boolean elytra, WorldReader world, Outputs outputs, EquipmentJournal journal) {
         super("swap-chest-equipment");
         this.elytra = elytra;
         this.world = world;

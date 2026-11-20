@@ -14,6 +14,7 @@ import java.util.List;
 import net.minecraft.item.ItemStack;
 import com.hunterbuddy.behavior.trees.inventory.ContainerTree;
 import com.hunterbuddy.behavior.trees.logistics.LogisticsOperations;
+import com.hunterbuddy.behavior.nodes.flow.TreeOperations;
 import com.hunterbuddy.behavior.trees.logistics.ShulkerCycleTree;
 
 public final class BaseMiscTree {
@@ -21,7 +22,7 @@ public final class BaseMiscTree {
 
     public static Node build(BaseVisitContext visit) {
         return new Sequence("empty-miscellaneous-shulker-on-return", BaseOperations.ender(visit),
-            LogisticsOperations.unless("miscellaneous absent or empty", () -> empty(visit),
+            TreeOperations.unless("miscellaneous absent or empty", () -> empty(visit),
                 new Sequence("base-miscellaneous-cycle", ContainerTree.close(visit.logistics.outputs),
                     new InventoryMilestone("start-or-resume-miscellaneous-unloading", ctx -> {
                         if (visit.logistics.stored(LogisticsRoles.MISCELLANEOUS)) {

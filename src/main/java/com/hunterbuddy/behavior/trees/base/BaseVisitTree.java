@@ -22,6 +22,7 @@ import com.hunterbuddy.behavior.trees.inventory.ContainerTree;
 import com.hunterbuddy.behavior.trees.flight.FlyToTree;
 import com.hunterbuddy.behavior.trees.navigation.GroundTravel;
 import com.hunterbuddy.behavior.trees.logistics.LogisticsOperations;
+import com.hunterbuddy.behavior.nodes.flow.TreeOperations;
 import com.hunterbuddy.behavior.trees.logistics.TrackedEquipmentTree;
 
 public final class BaseVisitTree {
@@ -30,7 +31,7 @@ public final class BaseVisitTree {
     public static Node build(BaseVisitContext visit) {
         return new TaskScope(new BaseVisitScope(visit, new Sequence("single-base-visit",
             new InventoryMilestone("load-base-visit", visit::initialize),
-            LogisticsOperations.unless("base visit ender chest already recovered",
+            TreeOperations.unless("base visit ender chest already recovered",
                 () -> visit.logistics.facts.site != null && visit.logistics.returned(LogisticsRoles.CHEST), work(visit)),
             BaseDepartureInventoryTree.build(visit),
             new InventoryMilestone("base-visit-completed", ctx -> {
@@ -49,7 +50,7 @@ public final class BaseVisitTree {
 
     private static Node work(BaseVisitContext visit) {
         return new Sequence("base-visit-milestones",
-            LogisticsOperations.unless("base reached near tracked equipment", () -> {
+            TreeOperations.unless("base reached near tracked equipment", () -> {
                 if (visit.logistics.facts.site == null || !visit.logistics.world.client().player.isOnGround()) {
                     return false;
                 }
@@ -67,7 +68,7 @@ public final class BaseVisitTree {
                 return FlyToTree.build(() -> destination, () -> delivery, true, visit.logistics.world,
                     visit.logistics.baritone, visit.logistics.outputs);
             })),
-            LogisticsOperations.unless("base equipment location tracked", () -> visit.logistics.facts.site != null,
+            TreeOperations.unless("base equipment location tracked", () -> visit.logistics.facts.site != null,
                 new InventoryMilestone("base-reached-location-selected", ctx -> {
                     visit.logistics.facts.site = LogisticsFacts.coordinates(
                         BaseSite.choose(visit.position(visit.facts.delivery), List.of(
@@ -77,9 +78,9 @@ public final class BaseVisitTree {
                 })),
             new Deferred("reach-base-equipment", () -> GroundTravel.build(visit.logistics.facts.origin(), 0,
                 visit.logistics.baritone, visit.logistics.outputs)),
-            LogisticsOperations.unless("broken ender chest being picked up", () -> visit.logistics.equipment(LogisticsRoles.CHEST).breakRequested()
+            TreeOperations.unless("broken ender chest being picked up", () -> visit.logistics.equipment(LogisticsRoles.CHEST).breakRequested()
                 && visit.logistics.world.cleared(visit.logistics.facts.chest()), TrackedEquipmentTree.place(visit.logistics, LogisticsRoles.CHEST)),
-            LogisticsOperations.unless("ender chest pickup must be completed", () -> visit.logistics.equipment(LogisticsRoles.CHEST).breakRequested(),
+            TreeOperations.unless("ender chest pickup must be completed", () -> visit.logistics.equipment(LogisticsRoles.CHEST).breakRequested(),
                 new Sequence("deliveries-and-restocking",
                     BaseOperations.pending(visit), LogisticsOperations.pendingTransfer(visit.logistics),
                     BasePackTree.resumeMaterial(visit),

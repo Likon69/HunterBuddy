@@ -15,7 +15,7 @@ import java.util.function.Supplier;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.math.BlockPos;
 import com.hunterbuddy.behavior.trees.inventory.ContainerTree;
-import com.hunterbuddy.behavior.trees.logistics.LogisticsOperations;
+import com.hunterbuddy.behavior.nodes.flow.TreeOperations;
 
 public final class BaseFuelTree {
     private BaseFuelTree() {}
@@ -30,7 +30,7 @@ public final class BaseFuelTree {
 
     public static Node build(BaseVisitContext visit) {
         return new Sequence("departure-fuel-fill-confirmed",
-            LogisticsOperations.unless("departure budget already ready", () -> ready(visit),
+            TreeOperations.unless("departure budget already ready", () -> ready(visit),
                 new Sequence("complete-measured-fuel",
                     BaseOperations.open(visit, () -> visit.position(visit.facts.supply)),
                     new RepeatUntil("budget-ready-for-takeoff", () -> ready(visit), 512,

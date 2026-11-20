@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.mc.logistics;
 
+import com.hunterbuddy.behavior.mc.inventory.ItemEquipmentRules;
 import com.hunterbuddy.util.GliderSwap;
 import java.util.ArrayList;
 import java.util.List;
@@ -20,16 +21,16 @@ public final class ReserveInventory {
     public boolean used(ItemStack stack) {
         if (stack.isEmpty()) return false;
         if (GliderSwap.isGlider(stack)) {
-            return LogisticsInventory.remaining(stack) <= LogisticsInventory.ELYTRA_WEAR_THRESHOLD
-                && logistics.world.countMatching(item -> GliderSwap.isGlider(item) && LogisticsInventory.healthy(item)) > 0;
+            return ItemEquipmentRules.remaining(stack) <= ItemEquipmentRules.ELYTRA_WEAR_THRESHOLD
+                && logistics.world.countMatching(item -> GliderSwap.isGlider(item) && ItemEquipmentRules.healthy(item)) > 0;
         }
         if (LogisticsInventory.wornTool(stack)) {
             if (InventoryLayout.silkPickaxe(stack)) {
                 return logistics.world.countMatching(item -> InventoryLayout.silkPickaxe(item)
-                    && LogisticsInventory.healthy(item)) > 0;
+                    && ItemEquipmentRules.healthy(item)) > 0;
             }
             return logistics.world.countMatching(item -> LogisticsInventory.tool(item, logistics.profile)
-                && LogisticsInventory.healthy(item)) > 0;
+                && ItemEquipmentRules.healthy(item)) > 0;
         }
         return false;
     }
@@ -39,7 +40,7 @@ public final class ReserveInventory {
         List<ItemStack> contents = ShulkerSignature.decode(logistics.facts.reserve.signature, logistics.world).contents();
         if (LogisticsInventory.wornTool(stack)) {
             return contents.stream().anyMatch(item -> LogisticsInventory.tool(item, logistics.profile)
-                && LogisticsInventory.healthy(item));
+                && ItemEquipmentRules.healthy(item));
         }
         return false;
     }
@@ -52,17 +53,17 @@ public final class ReserveInventory {
         List<ItemStack> contents = logistics.outputs.inventory().containerContents();
         List<Predicate<ItemStack>> needs = new ArrayList<>();
         if (LogisticsInventory.profileTools(logistics.world, logistics.profile) == 0) {
-            needs.add(stack -> LogisticsInventory.tool(stack, logistics.profile) && LogisticsInventory.healthy(stack));
+            needs.add(stack -> LogisticsInventory.tool(stack, logistics.profile) && ItemEquipmentRules.healthy(stack));
         }
-        if (logistics.world.countMatching(stack -> InventoryLayout.silkPickaxe(stack) && LogisticsInventory.healthy(stack)) == 0) {
-            needs.add(stack -> InventoryLayout.silkPickaxe(stack) && LogisticsInventory.healthy(stack));
+        if (logistics.world.countMatching(stack -> InventoryLayout.silkPickaxe(stack) && ItemEquipmentRules.healthy(stack)) == 0) {
+            needs.add(stack -> InventoryLayout.silkPickaxe(stack) && ItemEquipmentRules.healthy(stack));
         }
         if (logistics.world.countMatching(stack -> stack.contains(DataComponentTypes.FOOD)) < 16) {
             needs.add(stack -> stack.contains(DataComponentTypes.FOOD));
         }
         if (logistics.world.countMatching(GliderSwap::isGlider) > 0
-            && logistics.world.countMatching(stack -> GliderSwap.isGlider(stack) && LogisticsInventory.healthy(stack)) == 0) {
-            needs.add(stack -> GliderSwap.isGlider(stack) && LogisticsInventory.healthy(stack));
+            && logistics.world.countMatching(stack -> GliderSwap.isGlider(stack) && ItemEquipmentRules.healthy(stack)) == 0) {
+            needs.add(stack -> GliderSwap.isGlider(stack) && ItemEquipmentRules.healthy(stack));
         }
         int carriedWear = FlightPlan.totalDurability(logistics.world);
         if (carriedWear < logistics.requiredFlightWear) {

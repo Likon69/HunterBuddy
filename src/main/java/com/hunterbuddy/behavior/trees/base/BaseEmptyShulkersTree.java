@@ -12,7 +12,7 @@ import com.hunterbuddy.behavior.nodes.recovery.RepeatUntil;
 import com.hunterbuddy.behavior.nodes.flow.Sequence;
 import net.minecraft.item.ItemStack;
 import com.hunterbuddy.behavior.trees.inventory.ContainerTree;
-import com.hunterbuddy.behavior.trees.logistics.LogisticsOperations;
+import com.hunterbuddy.behavior.nodes.flow.TreeOperations;
 
 public final class BaseEmptyShulkersTree {
     private BaseEmptyShulkersTree() {}
@@ -26,7 +26,7 @@ public final class BaseEmptyShulkersTree {
 
     public static Node build(BaseVisitContext visit) {
         return new Sequence("load-planned-empties", BaseOperations.ender(visit),
-            LogisticsOperations.unless("miscellaneous role present", () -> {
+            TreeOperations.unless("miscellaneous role present", () -> {
                 for (int i = 0; i < visit.enderContents().size(); i++) {
                     if (visit.roleSlot(i, LogisticsRoles.MISCELLANEOUS)) {
                         return true;

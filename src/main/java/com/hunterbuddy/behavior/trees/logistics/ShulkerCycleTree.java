@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.trees.logistics;
 
+import com.hunterbuddy.behavior.nodes.flow.TreeOperations;
 import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.farmer.ShulkerCycleFacts;
 import com.hunterbuddy.behavior.farmer.TransferPurposes;
@@ -27,7 +28,7 @@ public final class ShulkerCycleTree {
     }
 
     public static Node build(LogisticsContext logistics, String role, Supplier<Node> work, boolean requireCapacity) {
-        return LogisticsOperations.unless("cycle-shulker-" + role,
+        return TreeOperations.unless("cycle-shulker-" + role,
             () -> logistics.stored(role) || !logistics.cycle(role).unavailable.isEmpty(),
             new Sequence("cycle-" + role,
                 ready(logistics, role, requireCapacity),
@@ -43,7 +44,7 @@ public final class ShulkerCycleTree {
     }
 
     private static Node available(LogisticsContext logistics, String role, Node operation) {
-        return LogisticsOperations.unless("shulker unavailable " + role,
+        return TreeOperations.unless("shulker unavailable " + role,
             () -> !logistics.cycle(role).unavailable.isEmpty(), operation);
     }
 
@@ -60,7 +61,7 @@ public final class ShulkerCycleTree {
 
     private static Node ready(LogisticsContext logistics, String role, boolean requireCapacity) {
         return new Selector("shulker-ready-" + role,
-            LogisticsOperations.guard("tracked shulker " + role, () -> !logistics.cycle(role).signature.isEmpty()
+            TreeOperations.guard("tracked shulker " + role, () -> !logistics.cycle(role).signature.isEmpty()
                 && (logistics.placed(role) || logistics.returned(role) || workProven(logistics, role))),
             new Guard(new Condition("signature identified " + role,
                 sensors -> !logistics.cycle(role).signature.isEmpty()), new ConfirmEquipmentPlacement(logistics, role)),
@@ -74,7 +75,7 @@ public final class ShulkerCycleTree {
     }
 
     private static Node take(LogisticsContext logistics, String role) {
-        return LogisticsOperations.unless("shulker removed from the ender chest " + role, () -> {
+        return TreeOperations.unless("shulker removed from the ender chest " + role, () -> {
             ShulkerCycleFacts cycle = logistics.cycle(role);
             if (cycle.takenContents.isEmpty()) return false;
             if (!LogisticsInventory.decode(cycle.takenContents, 27, logistics.world)
@@ -95,9 +96,9 @@ public final class ShulkerCycleTree {
     }
 
     private static Node store(LogisticsContext logistics, String role) {
-        return LogisticsOperations.unless("shulker stored " + role, () -> logistics.stored(role),
+        return TreeOperations.unless("shulker stored " + role, () -> logistics.stored(role),
             new Sequence("store-shulker-" + role, LogisticsOperations.open(logistics, role, false),
-                LogisticsOperations.unless("storage receipt " + role, () -> logistics.stored(role),
+                TreeOperations.unless("storage receipt " + role, () -> logistics.stored(role),
                     LogisticsOperations.transfer(logistics, role, false, TransferPurposes.STORE, () ->
                         logistics.outputs.inventory().storeShulker(ShulkerSignature.decode(
                             logistics.cycle(role).signature, logistics.world)))),

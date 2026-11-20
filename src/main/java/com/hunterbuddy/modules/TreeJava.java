@@ -107,7 +107,7 @@ public final class TreeJava extends Module {
     private final MiningBridge mining = new MiningBridge(world, baritone, engine.outputs()::ownBaritone);
     private final PlacementBridge placement = new PlacementBridge(world, engine.outputs(), consumables);
     private final InventoryBridge inventory = new InventoryBridge(world, serverFacts::tick, alerts::notify);
-    private final FlightBridge flight = new FlightBridge(world, consumables, engine.outputs(), baritone);
+    private final FlightBridge flight = new FlightBridge(world, consumables, engine.outputs(), baritone, WorldKnowledge::load);
     private final PersistentStore store = new PersistentStore(MeteorClient.FOLDER.toPath().resolve("hunterbuddy/bt"));
     private final Map<Hook, Setting<GateMode>> routineSelection = new EnumMap<>(Hook.class);
     private final Map<String, Setting<Boolean>> pluginSelection = new java.util.LinkedHashMap<>();

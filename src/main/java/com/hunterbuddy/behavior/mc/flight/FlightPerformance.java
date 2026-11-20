@@ -4,7 +4,6 @@ import com.google.gson.Gson;
 import com.hunterbuddy.behavior.core.runtime.Key;
 import com.hunterbuddy.behavior.core.runtime.Scope;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
-import com.hunterbuddy.behavior.farmer.WorldKnowledge;
 
 public final class FlightPerformance {
     private static final Gson GSON = new Gson();
@@ -14,7 +13,7 @@ public final class FlightPerformance {
     public long durability;
 
     public static FlightPerformance load(TickContext ctx) {
-        String data = ctx.bb().get(WorldKnowledge.OWNER, DATA).orElse("");
+        String data = ctx.bb().get(FlightKnowledge.OWNER, DATA).orElse("");
         FlightPerformance result = data.isEmpty() ? new FlightPerformance() : GSON.fromJson(data, FlightPerformance.class);
         if (result == null || !Double.isFinite(result.metres) || result.metres < 0 || result.rockets < 0 || result.durability < 0) {
             throw new IllegalStateException("invalid saved flight measurements");
@@ -31,7 +30,7 @@ public final class FlightPerformance {
     }
 
     public void save(TickContext ctx) {
-        ctx.bb().set(WorldKnowledge.OWNER, DATA, GSON.toJson(this));
-        ctx.checkpoint(WorldKnowledge.OWNER);
+        ctx.bb().set(FlightKnowledge.OWNER, DATA, GSON.toJson(this));
+        ctx.checkpoint(FlightKnowledge.OWNER);
     }
 }

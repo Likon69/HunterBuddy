@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.trees.logistics;
 
+import com.hunterbuddy.behavior.nodes.flow.TreeOperations;
 import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.farmer.ShulkerCycleFacts;
 import com.hunterbuddy.behavior.mc.logistics.LogisticsContext;
@@ -21,7 +22,7 @@ public final class MoveLogisticsOffhandTree {
     private MoveLogisticsOffhandTree() {}
 
     public static Node build(LogisticsContext logistics, String role, Predicate<ItemStack> filter) {
-        return new Timeout(600, LogisticsOperations.unless("offhand ready " + role,
+        return new Timeout(600, TreeOperations.unless("offhand ready " + role,
             () -> logistics.cycle(role).secondaryStack.isEmpty()
                 && !filter.test(logistics.world.client().player.getOffHandStack()),
             new Sequence("move-offhand-" + role,
@@ -34,7 +35,7 @@ public final class MoveLogisticsOffhandTree {
                     cycle.secondaryBaseline = count(logistics, expected);
                     logistics.save(ctx, "offhand move intent " + role);
                 }),
-                LogisticsOperations.unless("offhand movement received", () -> moved(logistics, role),
+                TreeOperations.unless("offhand movement received", () -> moved(logistics, role),
                     new Sequence("offhand-click", LogisticsOperations.prepare(logistics, ItemStack::isEmpty, 8),
                         new WithLease(Set.of(Resource.INVENTORY), LeasePolicy.WAIT,
                             new Sequence("player-inventory-claimed", new InventoryMilestone("claim-inventory", ctx -> {

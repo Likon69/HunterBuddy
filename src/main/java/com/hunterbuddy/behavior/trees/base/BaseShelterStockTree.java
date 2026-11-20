@@ -13,14 +13,14 @@ import java.util.List;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import com.hunterbuddy.behavior.trees.inventory.ContainerTree;
-import com.hunterbuddy.behavior.trees.logistics.LogisticsOperations;
+import com.hunterbuddy.behavior.nodes.flow.TreeOperations;
 
 public final class BaseShelterStockTree {
     private BaseShelterStockTree() {}
 
     public static Node build(BaseVisitContext visit) {
         return new Sequence("supply-disposable-shelter-blocks",
-            LogisticsOperations.unless("shelter stock already ready", () -> stock(visit) >= 128,
+            TreeOperations.unless("shelter stock already ready", () -> stock(visit) >= 128,
                 new Sequence("top-up-shelter-stock-to-128",
                     BaseOperations.open(visit, () -> visit.position(visit.facts.supply)),
                     new RepeatUntil("shelter-stock-confirmed", () -> complete(visit), 64,

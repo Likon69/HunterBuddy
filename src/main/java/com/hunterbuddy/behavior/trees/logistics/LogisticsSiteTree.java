@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.trees.logistics;
 
+import com.hunterbuddy.behavior.nodes.flow.TreeOperations;
 import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.mc.inventory.InventoryLayout;
 import com.hunterbuddy.behavior.mc.logistics.LogisticsContext;
@@ -15,13 +16,13 @@ public final class LogisticsSiteTree {
     private LogisticsSiteTree() {}
 
     public static Node build(LogisticsContext logistics) {
-        return LogisticsOperations.unless("selected-site-valid-and-protected", logistics::protectedSite,
+        return TreeOperations.unless("selected-site-valid-and-protected", logistics::protectedSite,
             new RetryLogisticsSite(logistics, new Sequence("choose-and-protect-location",
                 new ChooseLogisticsSite(logistics), LogisticsOperations.prepare(logistics, InventoryLayout::silkPickaxe, 1),
                 new Deferred("reach-location", () ->
                     logistics.facts.reusedShelter ? ShelterEntryTree.build(logistics)
                         : GroundTravel.build(logistics.facts.origin(), 2, logistics.baritone, logistics.outputs)),
-                LogisticsOperations.unless("reuse-existing-shelter-space", () -> logistics.facts.reusedShelter,
+                TreeOperations.unless("reuse-existing-shelter-space", () -> logistics.facts.reusedShelter,
                     new Deferred("prepare-location", () -> new PrepareLogisticsSite(
                         logistics.facts, logistics.world, logistics.baritone, logistics.outputs))),
                 new Deferred("build-central-floor", () -> new ProtectionBuilder(logistics.facts, logistics.memory,

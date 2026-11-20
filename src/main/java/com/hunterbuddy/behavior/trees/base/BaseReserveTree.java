@@ -15,7 +15,7 @@ import com.hunterbuddy.behavior.nodes.recovery.RepeatUntil;
 import com.hunterbuddy.behavior.nodes.flow.Sequence;
 import java.util.List;
 import com.hunterbuddy.behavior.trees.inventory.ContainerTree;
-import com.hunterbuddy.behavior.trees.logistics.LogisticsOperations;
+import com.hunterbuddy.behavior.nodes.flow.TreeOperations;
 
 public final class BaseReserveTree {
     private BaseReserveTree() {}
@@ -23,11 +23,11 @@ public final class BaseReserveTree {
     public static Node build(BaseVisitContext visit) {
         BaseReserveInventory inventory = new BaseReserveInventory(visit);
         return new Sequence("base-reserve-and-regear",
-            LogisticsOperations.unless("no interrupted reserve cycle",
+            TreeOperations.unless("no interrupted reserve cycle",
                 () -> visit.logistics.facts.reserve.signature.isEmpty() || visit.logistics.stored(LogisticsRoles.RESERVE),
                 BaseReserveWorkTree.build(visit)),
             BaseOperations.ender(visit),
-            LogisticsOperations.unless("previous regear unnecessary or reserve unable to supply it",
+            TreeOperations.unless("previous regear unnecessary or reserve unable to supply it",
                 () -> (!LogisticsInventory.needsRegear(visit.logistics.world, visit.logistics.profile)
                     && inventory.carriedWear() >= visit.facts.wearBudget) || !inventory.canRegear(),
                 BaseReserveWorkTree.build(visit)),
@@ -69,9 +69,9 @@ public final class BaseReserveTree {
 
     private static Node refresh(BaseVisitContext visit, BaseReserveInventory inventory) {
         return new Sequence("verify-and-replace-reserve", BaseOperations.ender(visit),
-            LogisticsOperations.unless("reserve ready in the ender chest", inventory::ready,
+            TreeOperations.unless("reserve ready in the ender chest", inventory::ready,
                 new Sequence("replace-used-reserve",
-                    LogisticsOperations.unless("no used reserve to return", () -> inventory.slot() < 0,
+                    TreeOperations.unless("no used reserve to return", () -> inventory.slot() < 0,
                         new Deferred("identify-used-reserve", () -> {
                             int sourceSlot = inventory.slot();
                             ShulkerSignature signature = ShulkerSignature.of(

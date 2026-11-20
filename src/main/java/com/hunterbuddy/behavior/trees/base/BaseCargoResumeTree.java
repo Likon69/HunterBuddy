@@ -11,13 +11,13 @@ import com.hunterbuddy.behavior.nodes.flow.Guard;
 import com.hunterbuddy.behavior.nodes.flow.Selector;
 import java.util.function.Supplier;
 import net.minecraft.util.math.BlockPos;
-import com.hunterbuddy.behavior.trees.logistics.LogisticsOperations;
+import com.hunterbuddy.behavior.nodes.flow.TreeOperations;
 
 public final class BaseCargoResumeTree {
     private BaseCargoResumeTree() {}
 
     public static Node build(BaseVisitContext visit) {
-        return LogisticsOperations.unless("no base item carried", () -> visit.facts.cargo.isEmpty(),
+        return TreeOperations.unless("no base item carried", () -> visit.facts.cargo.isEmpty(),
             new Selector("identified-item-destination",
                 send(visit, LogisticsRoles.DELIVERY, () -> visit.position(visit.facts.delivery), TransferPurposes.DELIVER),
                 send(visit, LogisticsRoles.MATERIAL_SURPLUS, () -> visit.position(visit.facts.returns), TransferPurposes.RETURN_SURPLUS),

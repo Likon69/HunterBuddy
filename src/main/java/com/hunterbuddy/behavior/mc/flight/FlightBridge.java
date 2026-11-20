@@ -14,6 +14,7 @@ import com.hunterbuddy.util.Rockets;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Function;
 import java.util.function.IntSupplier;
 import meteordevelopment.meteorclient.events.entity.player.InteractItemEvent;
 import meteordevelopment.orbit.EventHandler;
@@ -29,6 +30,7 @@ public final class FlightBridge {
     private final ConsumablePolicy consumables;
     private final Outputs outputs;
     private final BaritoneBridge baritone;
+    private final Function<TickContext, FlightKnowledge> knowledge;
     private final ElytraTakeoff takeoff = new ElytraTakeoff();
     private Lease lease;
     private Stage stage = Stage.IDLE;
@@ -39,8 +41,14 @@ public final class FlightBridge {
     private String pilot;
     private final Map<String, Integer> landings = new HashMap<>();
 
-    public FlightBridge(WorldReader world, ConsumablePolicy consumables, Outputs outputs, BaritoneBridge baritone) {
+    public FlightBridge(WorldReader world, ConsumablePolicy consumables, Outputs outputs, BaritoneBridge baritone,
+                        Function<TickContext, FlightKnowledge> knowledge) {
         this.world = world; this.consumables = consumables; this.outputs = outputs; this.baritone = baritone;
+        this.knowledge = Objects.requireNonNull(knowledge);
+    }
+
+    public FlightKnowledge knowledge(TickContext ctx) {
+        return knowledge.apply(ctx);
     }
 
     public void require(TickContext ctx, Resource... resources) {

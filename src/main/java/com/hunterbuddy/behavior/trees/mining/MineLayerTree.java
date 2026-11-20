@@ -14,7 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.util.math.BlockPos;
 import com.hunterbuddy.behavior.trees.navigation.GroundTravel;
-import com.hunterbuddy.behavior.trees.logistics.LogisticsOperations;
+import com.hunterbuddy.behavior.nodes.flow.TreeOperations;
 
 public final class MineLayerTree {
     private MineLayerTree() {}
@@ -28,7 +28,7 @@ public final class MineLayerTree {
             MineSiteTree.measure(mine),
             new RepeatUntil("mine-connected-layer-galleries", mine::finished, 1800,
                 new Sequence("choose-clear-and-enter-gallery", new ChooseGalleryStep(mine),
-                    LogisticsOperations.unless("gallery work finished", mine::finished,
+                    TreeOperations.unless("gallery work finished", mine::finished,
                         new TryMiningChoice(mine, () -> mine.nextFeet, corridor(mine, false)))).resumable())).resumable();
     }
 
@@ -47,7 +47,7 @@ public final class MineLayerTree {
         List<Node> nodes = new ArrayList<>();
         if (staircase) nodes.add(clear(mine, 2));
         nodes.add(clear(mine, 1));
-        nodes.add(LogisticsOperations.unless("mining quota reached", mine::finished, clear(mine, 0)));
+        nodes.add(TreeOperations.unless("mining quota reached", mine::finished, clear(mine, 0)));
         Node traverse = new Sequence("enter-confirmed-carved-cell",
             new Deferred("native-travel-to-carved-tread", () -> GroundTravel.build(mine.nextFeet, 0, mine.baritone, mine.outputs)),
             new InventoryMilestone("record-traversed-mine-step", ctx -> {
@@ -60,7 +60,7 @@ public final class MineLayerTree {
                 mine.save(ctx, "mine-site traversed=" + mine.nextFeet.toShortString());
                 ctx.progress("carved mine step reached");
             })).resumable();
-        nodes.add(LogisticsOperations.unless("quota reached before entering next cell", mine::finished, traverse));
+        nodes.add(TreeOperations.unless("quota reached before entering next cell", mine::finished, traverse));
         return new Sequence(staircase ? "three-high-stair-clearance" : "two-high-gallery-clearance",
             nodes.toArray(Node[]::new)).resumable();
     }
@@ -68,7 +68,7 @@ public final class MineLayerTree {
     private static Node clear(MineSiteContext mine, int height) {
         return new Deferred("clear-mine-corridor-height-" + height, () -> {
             BlockPos point = mine.nextFeet.up(height);
-            return LogisticsOperations.unless("corridor cell already clear", () -> MineGeometry.clear(mine.world, point)
+            return TreeOperations.unless("corridor cell already clear", () -> MineGeometry.clear(mine.world, point)
                 && (mine.facts.pending == null || mine.facts.pending != point.asLong()),
                 MineBlockTree.build(mine, point, mine.patch.contains(point) && mine.material(point), mine.stand));
         }).resumable();

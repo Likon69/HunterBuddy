@@ -9,13 +9,13 @@ import com.hunterbuddy.behavior.nodes.recovery.RepeatUntil;
 import com.hunterbuddy.behavior.nodes.flow.Sequence;
 import net.minecraft.item.ItemStack;
 import com.hunterbuddy.behavior.trees.inventory.ContainerTree;
-import com.hunterbuddy.behavior.trees.logistics.LogisticsOperations;
+import com.hunterbuddy.behavior.nodes.flow.TreeOperations;
 
 public final class BaseInventorySpaceTree {
     private BaseInventorySpaceTree() {}
 
     public static Node build(BaseVisitContext visit) {
-        return LogisticsOperations.unless("three inventory slots already free", () -> freeSlots(visit) >= 3,
+        return TreeOperations.unless("three inventory slots already free", () -> freeSlots(visit) >= 3,
             new Sequence("free-player-slots-before-base-packing",
                 new RepeatUntil("three-free-slots-confirmed", () -> freeSlots(visit) >= 3, 72,
                     new Deferred("deposit-carried-material-or-miscellaneous", () -> {

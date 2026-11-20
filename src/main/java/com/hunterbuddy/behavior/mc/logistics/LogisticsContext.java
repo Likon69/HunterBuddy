@@ -91,7 +91,7 @@ public final class LogisticsContext {
             }
             profile = FarmerCatalog.load().profile(facts.profile).orElseThrow();
         }
-        layout = new InventoryLayout(world, profile);
+        layout = new InventoryLayout(world, LogisticsInventory.toolTag(profile));
         String refusal = outputs.mining().temporaryRefusal();
         if (refusal != null) throw new IllegalStateException(refusal);
         if (world.countMatching(InventoryLayout::silkPickaxe) == 0) {

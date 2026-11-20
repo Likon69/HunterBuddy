@@ -4,6 +4,8 @@ import com.google.gson.Gson;
 import com.hunterbuddy.behavior.core.runtime.Key;
 import com.hunterbuddy.behavior.core.runtime.Scope;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
+import com.hunterbuddy.behavior.mc.flight.FlightKnowledge;
+import com.hunterbuddy.behavior.mc.survey.ZoneCoverage;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -11,8 +13,8 @@ import java.util.Map;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
 
-public final class WorldKnowledge {
-    public static final String OWNER = "bot:world-knowledge";
+public final class WorldKnowledge implements FlightKnowledge {
+    public static final String OWNER = FlightKnowledge.OWNER;
     private static final int MAX_BIOMES = 200_000;
     private static final Gson GSON = new Gson();
     private static final Key<String> DATA = new Key<>("world-knowledge", String.class, Scope.WORLD, true);
@@ -63,6 +65,16 @@ public final class WorldKnowledge {
     private boolean acceptsBiome(ChunkPos chunk) {
         return biomeBase == null || Math.hypot(chunk.getCenterX() - biomeBase[0],
             chunk.getCenterZ() - biomeBase[2]) <= biomeRadius;
+    }
+
+    @Override
+    public boolean biomeBounded() {
+        return biomeBase != null;
+    }
+
+    @Override
+    public void observeBiome(int chunkX, int chunkZ, String biome, long observedAt) {
+        observeBiome(ZoneCoverage.key(chunkX, chunkZ), new BiomeObservation(biome, observedAt));
     }
 
     public void observeBiome(String key, BiomeObservation observation) {

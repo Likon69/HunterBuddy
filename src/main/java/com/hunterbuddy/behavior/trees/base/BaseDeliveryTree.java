@@ -10,7 +10,7 @@ import com.hunterbuddy.behavior.nodes.lifecycle.InventoryMilestone;
 import com.hunterbuddy.behavior.nodes.recovery.RepeatUntil;
 import com.hunterbuddy.behavior.nodes.flow.Sequence;
 import com.hunterbuddy.behavior.trees.inventory.ContainerTree;
-import com.hunterbuddy.behavior.trees.logistics.LogisticsOperations;
+import com.hunterbuddy.behavior.nodes.flow.TreeOperations;
 
 public final class BaseDeliveryTree {
     private BaseDeliveryTree() {}
@@ -19,7 +19,7 @@ public final class BaseDeliveryTree {
         return new Sequence("deliver-all-full-shulkers", BaseOperations.ender(visit),
             new RepeatUntil("no-full-shulker-to-deliver", () -> visit.fullSlot() < 0 && !visit.facts.cargoRole.equals(LogisticsRoles.DELIVERY), 27,
                 new Sequence("deliver-one-confirmed-shulker",
-                    LogisticsOperations.unless("delivery shulker carried", () -> visit.facts.cargoRole.equals(LogisticsRoles.DELIVERY),
+                    TreeOperations.unless("delivery shulker carried", () -> visit.facts.cargoRole.equals(LogisticsRoles.DELIVERY),
                         new Deferred("take-identified-full-shulker", () -> {
                             ShulkerSignature signature = ShulkerSignature.of(
                                 visit.enderContents().get(visit.fullSlot()), visit.logistics.world);

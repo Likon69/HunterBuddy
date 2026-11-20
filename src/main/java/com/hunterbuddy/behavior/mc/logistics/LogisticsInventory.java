@@ -12,30 +12,30 @@ import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.ContainerComponent;
 import net.minecraft.component.type.EquippableComponent;
 import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.registry.tag.ItemTags;
-import net.minecraft.util.collection.DefaultedList;
+import net.minecraft.registry.tag.TagKey;
+import net.minecraft.util.collection.DefaultedList;
 import com.hunterbuddy.behavior.mc.inventory.InventoryLayout;
+import com.hunterbuddy.behavior.mc.inventory.ItemEquipmentRules;
 import com.hunterbuddy.behavior.mc.inventory.ShulkerSignature;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 
 public final class LogisticsInventory {
-    public static final double TOOL_WEAR_THRESHOLD = 0.02;
-    public static final double ELYTRA_WEAR_THRESHOLD = 0.05;
     private LogisticsInventory() {}
 
-    public static boolean healthy(ItemStack stack) {
-        return !stack.isEmpty() && (!stack.isDamageable()
-            || remaining(stack) > (anyTool(stack) ? TOOL_WEAR_THRESHOLD : ELYTRA_WEAR_THRESHOLD));
-    }
-
-    public static double remaining(ItemStack stack) {
-        return stack.getMaxDamage() == 0 ? 1 : 1.0 - (double) stack.getDamage() / stack.getMaxDamage();
-    }
-
     public static boolean wornTool(ItemStack stack) {
-        return anyTool(stack) && !stack.isIn(ItemTags.SWORDS) && remaining(stack) <= TOOL_WEAR_THRESHOLD;
+        return ItemEquipmentRules.anyTool(stack) && !stack.isIn(ItemTags.SWORDS) && ItemEquipmentRules.remaining(stack) <= ItemEquipmentRules.TOOL_WEAR_THRESHOLD;
+    }
+
+    public static TagKey<Item> toolTag(FarmerProfile profile) {
+        return switch (profile.tool()) {
+            case "shovel" -> ItemTags.SHOVELS;
+            case "axe" -> ItemTags.AXES;
+            default -> ItemTags.PICKAXES;
+        };
     }
 
     public static boolean tool(ItemStack stack, FarmerProfile profile) {
@@ -44,11 +44,6 @@ public final class LogisticsInventory {
             case "axe" -> ItemTags.AXES;
             default -> ItemTags.PICKAXES;
         });
-    }
-
-    public static boolean anyTool(ItemStack stack) {
-        return stack.isIn(ItemTags.PICKAXES) || stack.isIn(ItemTags.SHOVELS) || stack.isIn(ItemTags.AXES) || stack.isIn(ItemTags.HOES)
-            || stack.isIn(ItemTags.SWORDS);
     }
 
     public static boolean shelterBlock(ItemStack stack) {
@@ -71,7 +66,7 @@ public final class LogisticsInventory {
     }
 
     public static boolean equipment(ItemStack stack) {
-        return anyTool(stack) || stack.contains(DataComponentTypes.FOOD) || Rockets.isPlain(stack) || armorSlot(stack) != null
+        return ItemEquipmentRules.anyTool(stack) || stack.contains(DataComponentTypes.FOOD) || Rockets.isPlain(stack) || armorSlot(stack) != null
             || GliderSwap.isGlider(stack) || protection(stack) || stack.isOf(Items.ENDER_CHEST) || ShulkerSignature.isShulker(stack);
     }
 
@@ -84,9 +79,9 @@ public final class LogisticsInventory {
     }
 
     public static int profileTools(WorldReader world, FarmerProfile profile) {
-        int count = world.countMatching(stack -> tool(stack, profile) && healthy(stack));
+        int count = world.countMatching(stack -> tool(stack, profile) && ItemEquipmentRules.healthy(stack));
         if (!profile.tool().equals("shovel") && !profile.tool().equals("axe") && world.countMatching(stack ->
-            InventoryLayout.silkPickaxe(stack) && healthy(stack)) > 0) count--;
+            InventoryLayout.silkPickaxe(stack) && ItemEquipmentRules.healthy(stack)) > 0) count--;
         return count;
     }
 
@@ -101,7 +96,7 @@ public final class LogisticsInventory {
 
     public static boolean reserve(ShulkerSignature signature) {
         List<ItemStack> contents = signature.contents().stream().filter(stack -> !stack.isEmpty()).toList();
-        return !contents.isEmpty() && contents.stream().allMatch(stack -> anyTool(stack) || stack.contains(DataComponentTypes.FOOD) ||
+        return !contents.isEmpty() && contents.stream().allMatch(stack -> ItemEquipmentRules.anyTool(stack) || stack.contains(DataComponentTypes.FOOD) ||
             armorSlot(stack) != null || GliderSwap.isGlider(stack));
     }
 
@@ -179,22 +174,22 @@ public final class LogisticsInventory {
 
     public static List<String> missing(WorldReader world, FarmerProfile profile, List<ItemStack> reserve) {
         List<String> missing = new ArrayList<>();
-        if (profileTools(world, profile) == 0 && reserve.stream().noneMatch(stack -> tool(stack, profile) && healthy(stack)))
+        if (profileTools(world, profile) == 0 && reserve.stream().noneMatch(stack -> tool(stack, profile) && ItemEquipmentRules.healthy(stack)))
             missing.add("tool " + profile.tool());
-        if (world.countMatching(stack -> InventoryLayout.silkPickaxe(stack) && healthy(stack)) == 0 && reserve.stream().noneMatch(stack
-            -> InventoryLayout.silkPickaxe(stack) && healthy(stack))) missing.add("Silk Touch pickaxe");
+        if (world.countMatching(stack -> InventoryLayout.silkPickaxe(stack) && ItemEquipmentRules.healthy(stack)) == 0 && reserve.stream().noneMatch(stack
+            -> InventoryLayout.silkPickaxe(stack) && ItemEquipmentRules.healthy(stack))) missing.add("Silk Touch pickaxe");
         if (world.countMatching(stack -> stack.contains(DataComponentTypes.FOOD)) < 16 && reserve.stream().noneMatch(stack ->
             stack.contains(DataComponentTypes.FOOD))) missing.add("food");
-        if (world.countMatching(GliderSwap::isGlider) > 0 && world.countMatching(stack -> GliderSwap.isGlider(stack) && healthy(stack)) == 0
-            && reserve.stream().noneMatch(stack -> GliderSwap.isGlider(stack) && healthy(stack))) missing.add("replacement elytra");
+        if (world.countMatching(GliderSwap::isGlider) > 0 && world.countMatching(stack -> GliderSwap.isGlider(stack) && ItemEquipmentRules.healthy(stack)) == 0
+            && reserve.stream().noneMatch(stack -> GliderSwap.isGlider(stack) && ItemEquipmentRules.healthy(stack))) missing.add("replacement elytra");
         return List.copyOf(missing);
     }
 
     public static boolean needsRegear(WorldReader world, FarmerProfile profile) {
-        if (profileTools(world, profile) == 0 || world.countMatching(stack -> InventoryLayout.silkPickaxe(stack) && healthy(stack)) == 0
+        if (profileTools(world, profile) == 0 || world.countMatching(stack -> InventoryLayout.silkPickaxe(stack) && ItemEquipmentRules.healthy(stack)) == 0
             || world.countMatching(stack -> stack.contains(DataComponentTypes.FOOD)) < 16) return true;
         if (world.countMatching(LogisticsInventory::wornTool) > 0) return true;
         return world.countMatching(GliderSwap::isGlider) > 0
-            && world.countMatching(stack -> GliderSwap.isGlider(stack) && healthy(stack)) == 0;
+            && world.countMatching(stack -> GliderSwap.isGlider(stack) && ItemEquipmentRules.healthy(stack)) == 0;
     }
 }
