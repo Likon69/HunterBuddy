@@ -121,20 +121,26 @@ public final class McpServer implements AutoCloseable {
 
     private void execute(Socket socket, String body, ThreadPoolExecutor pool) {
         try {
-            rpc.handleAsync(body).whenComplete((response, failure) -> {
-                try {
-                    pool.execute(() -> {
-                        try (socket) {
-                            if (failure != null) { note("RPC response failed"); respond(socket, 500, ""); }
-                            else respond(socket, response == null ? 202 : 200, response == null ? "" : response);
-                        } catch (IOException | RuntimeException error) {
-                            if (!closed) note("response failed: " + error.getClass().getSimpleName());
-                        } finally { sockets.remove(socket); }
-                    });
-                } catch (RejectedExecutionException error) { release(socket); }
-            });
+            rpc.handleAsync(body).whenComplete((response, failure) -> scheduleResponse(socket, pool, response, failure));
         } catch (RuntimeException error) { release(socket); note("RPC dispatch failed"); }
     }
+
+    private void scheduleResponse(Socket socket, ThreadPoolExecutor pool, String response, Throwable failure) {
+        try {
+            pool.execute(() -> writeResponse(socket, response, failure));
+        } catch (RejectedExecutionException error) { release(socket); }
+    }
+
+    private void writeResponse(Socket socket, String response, Throwable failure) {
+        try (socket) {
+            if (failure != null) { note("RPC response failed"); respond(socket, 500, ""); }
+            else respond(socket, response == null ? 202 : 200, response == null ? "" : response);
+        } catch (IOException | RuntimeException error) {
+            if (!closed) note("response failed: " + error.getClass().getSimpleName());
+        } finally { sockets.remove(socket); }
+    }
+
+
 
     private static void timeout(Socket socket, long deadline) throws IOException {
         long remaining = deadline - System.nanoTime();

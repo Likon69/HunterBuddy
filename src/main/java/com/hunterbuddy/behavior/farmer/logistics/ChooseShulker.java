@@ -32,34 +32,8 @@ public final class ChooseShulker extends Node {
         List<ItemStack> contents = logistics.outputs().inventory().containerContents();
         int reserve = identifyRole(ctx, LogisticsRoles.RESERVE, contents);
         int divers = identifyRole(ctx, LogisticsRoles.MISCELLANEOUS, contents);
-        if (reserve >= 0) {
-            ShulkerSignature signature = ShulkerSignature.of(contents.get(reserve), logistics.world());
-            logistics.mission().equipment(ctx, "logistics-reserve", signature.encoded());
-            logistics.mission().equipment(ctx, "logistics-reserve-slot", Integer.toString(reserve));
-            List<String> missing = LogisticsInventory.missing(logistics.world(), logistics.profile(), signature.contents());
-            logistics.mission().equipment(ctx, "reserve-status", missing.isEmpty() ? "ready" : "incomplete");
-        }
-        int selected = role.equals(LogisticsRoles.RESERVE) ? reserve : role.equals(LogisticsRoles.MISCELLANEOUS) ? divers : -1;
-        if (role.equals(LogisticsRoles.MATERIAL)) {
-            for (int i = 0; i < contents.size(); i++) {
-                if (i == reserve || i == divers || !ShulkerSignature.isShulker(contents.get(i))) continue;
-                ShulkerSignature signature = ShulkerSignature.of(contents.get(i), logistics.world());
-                if (!signature.empty() && LogisticsInventory.pure(signature, logistics.profile())
-                    && !LogisticsInventory.full(signature, logistics.profile()) && acceptsPlayer(signature)) {
-                    selected = i;
-                    break;
-                }
-            }
-        }
-        if (selected < 0 && !role.equals(LogisticsRoles.RESERVE)) {
-            for (int i = 0; i < contents.size(); i++) {
-                if (i != reserve && i != divers && ShulkerSignature.isShulker(contents.get(i))
-                    && ShulkerSignature.of(contents.get(i), logistics.world()).empty()) {
-                    selected = i;
-                    break;
-                }
-            }
-        }
+        recordReserveStatus(ctx, contents, reserve);
+        int selected = selectShulker(contents, reserve, divers);
         if (selected < 0) {
             cycle.noteUnavailable("shulker " + role + " missing or full");
             logistics.facts().noteIncomplete(cycle.unavailable());
@@ -89,6 +63,8 @@ public final class ChooseShulker extends Node {
         logistics.save(ctx, "shulker identified role=" + role + " source=" + selected);
         return Success.INSTANCE;
     }
+
+
 
     private int identifyRole(TickContext ctx, String name, List<ItemStack> contents) {
         String encoded = logistics.mission().equipment(ctx, "logistics-" + name);
@@ -129,4 +105,43 @@ public final class ChooseShulker extends Node {
         }
         return false;
     }
+
+    private void recordReserveStatus(TickContext ctx, List<ItemStack> contents, int reserve) {
+        if (reserve >= 0) {
+            ShulkerSignature signature = ShulkerSignature.of(contents.get(reserve), logistics.world());
+            logistics.mission().equipment(ctx, "logistics-reserve", signature.encoded());
+            logistics.mission().equipment(ctx, "logistics-reserve-slot", Integer.toString(reserve));
+            List<String> missing = LogisticsInventory.missing(logistics.world(), logistics.profile(), signature.contents());
+            logistics.mission().equipment(ctx, "reserve-status", missing.isEmpty() ? "ready" : "incomplete");
+        }
+    }
+
+    private int selectShulker(List<ItemStack> contents, int reserve, int divers) {
+        int selected;
+        if (role.equals(LogisticsRoles.RESERVE)) selected = reserve;
+        else if (role.equals(LogisticsRoles.MISCELLANEOUS)) selected = divers;
+        else selected = -1;
+        if (role.equals(LogisticsRoles.MATERIAL)) {
+            for (int i = 0; i < contents.size(); i++) {
+                if (i == reserve || i == divers || !ShulkerSignature.isShulker(contents.get(i))) continue;
+                ShulkerSignature signature = ShulkerSignature.of(contents.get(i), logistics.world());
+                if (!signature.empty() && LogisticsInventory.pure(signature, logistics.profile())
+                    && !LogisticsInventory.full(signature, logistics.profile()) && acceptsPlayer(signature)) {
+                    selected = i;
+                    break;
+                }
+            }
+        }
+        if (selected < 0 && !role.equals(LogisticsRoles.RESERVE)) {
+            for (int i = 0; i < contents.size(); i++) {
+                if (i != reserve && i != divers && ShulkerSignature.isShulker(contents.get(i))
+                    && ShulkerSignature.of(contents.get(i), logistics.world()).empty()) {
+                    selected = i;
+                    break;
+                }
+            }
+        }
+        return selected;
+    }
+
 }

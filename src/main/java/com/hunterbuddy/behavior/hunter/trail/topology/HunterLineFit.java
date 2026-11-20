@@ -25,35 +25,11 @@ public final class HunterLineFit {
             if (trace != null) trace.noteHits();
             return null;
         }
-        double mx = line.stream().mapToInt(HunterCell::x).average().orElse(0);
-        double mz = line.stream().mapToInt(HunterCell::z).average().orElse(0);
-        double xx = 0;
-        double zz = 0;
-        double xz = 0;
-        for (long key : line) {
-            double dx = HunterCell.x(key) - mx;
-            double dz = HunterCell.z(key) - mz;
-            xx += dx * dx;
-            zz += dz * dz;
-            xz += dx * dz;
-        }
-        double heading = 0.5 * Math.atan2(2 * xz, xx - zz);
-        double ux = Math.cos(heading);
-        double uz = Math.sin(heading);
-        double min = Double.POSITIVE_INFINITY;
-        double max = Double.NEGATIVE_INFINITY;
-        double residual = 0;
-        for (long key : line) {
-            double dx = HunterCell.x(key) - mx;
-            double dz = HunterCell.z(key) - mz;
-            double along = dx * ux + dz * uz;
-            min = Math.min(min, along);
-            max = Math.max(max, along);
-            residual = Math.max(residual, Math.abs(-dx * uz + dz * ux));
-        }
-        if (max - min < tuning.minSpan() || residual > tuning.maxResidual()) {
+        LineAxis axis = fitAxis(line);
+        LineExtent extent = measureExtent(line, axis);
+        if (extent.max() - extent.min() < tuning.minSpan() || extent.residual() > tuning.maxResidual()) {
             if (trace != null) {
-                if (max - min < tuning.minSpan()) trace.noteSpan();
+                if (extent.max() - extent.min() < tuning.minSpan()) trace.noteSpan();
                 else trace.noteResidual();
             }
             return null;
@@ -61,7 +37,7 @@ public final class HunterLineFit {
         HunterTopologyTrace.Width cuts = trace == null ? null : new HunterTopologyTrace.Width();
         List<Double> widths = new ArrayList<>();
         for (int i = 2; i + 2 < line.size(); i += 2) {
-            double width = width(line.get(i), heading, cells, era, cuts);
+            double width = width(line.get(i), axis.heading(), cells, era, cuts);
             if (width > 0) widths.add(width);
         }
         if (widths.isEmpty()) {
@@ -74,16 +50,18 @@ public final class HunterLineFit {
         if (trace != null) trace.noteOk();
         List<Integer> gaps = gaps(line, cells, era);
         double gapMedian = median(gaps.stream().map(Number::doubleValue).toList());
-        int angle = (int) Math.round(Math.toDegrees(heading) / 5);
-        int intercept = (int) Math.round(-mx * uz + mz * ux);
-        int start = (int) Math.floor((mx * ux + mz * uz + min) / 32);
-        int end = (int) Math.floor((mx * ux + mz * uz + max) / 32);
+        int angle = (int) Math.round(Math.toDegrees(axis.heading()) / 5);
+        int intercept = (int) Math.round(-axis.mx() * axis.uz() + axis.mz() * axis.ux());
+        int start = (int) Math.floor((axis.mx() * axis.ux() + axis.mz() * axis.uz() + extent.min()) / 32);
+        int end = (int) Math.floor((axis.mx() * axis.ux() + axis.mz() * axis.uz() + extent.max()) / 32);
         String id = era + ":" + angle + ":" + intercept + ":" + start + ":" + end;
-        return new HunterSegment(id, line, era, heading, median(widths), residual, gaps, gapMedian,
+        return new HunterSegment(id, line, era, axis.heading(), median(widths), extent.residual(), gaps, gapMedian,
             gaps.stream().mapToInt(Integer::intValue).max().orElse(0), now,
             line.stream().map(cells::get).filter(cell -> cell != null && cell.era() == ChunkEra.OLD_112 && cell.has(HunterCell.VIRGIN)).count()
                 / (double) Math.max(1, line.stream().map(cells::get).filter(cell -> cell != null && cell.era() == era).count()));
     }
+
+
 
     public int farthest(List<Long> line) {
         int farthest = 1;
@@ -191,4 +169,42 @@ public final class HunterLineFit {
         int middle = sorted.size() / 2;
         return sorted.size() % 2 == 0 ? (sorted.get(middle - 1) + sorted.get(middle)) / 2 : sorted.get(middle);
     }
+
+    private record LineAxis(double mx, double mz, double heading, double ux, double uz) {}
+    private record LineExtent(double min, double max, double residual) {}
+
+    private LineAxis fitAxis(List<Long> line) {
+        double mx = line.stream().mapToInt(HunterCell::x).average().orElse(0);
+        double mz = line.stream().mapToInt(HunterCell::z).average().orElse(0);
+        double xx = 0;
+        double zz = 0;
+        double xz = 0;
+        for (long key : line) {
+            double dx = HunterCell.x(key) - mx;
+            double dz = HunterCell.z(key) - mz;
+            xx += dx * dx;
+            zz += dz * dz;
+            xz += dx * dz;
+        }
+        double heading = 0.5 * Math.atan2(2 * xz, xx - zz);
+        double ux = Math.cos(heading);
+        double uz = Math.sin(heading);
+        return new LineAxis(mx, mz, heading, ux, uz);
+    }
+
+    private LineExtent measureExtent(List<Long> line, LineAxis axis) {
+        double min = Double.POSITIVE_INFINITY;
+        double max = Double.NEGATIVE_INFINITY;
+        double residual = 0;
+        for (long key : line) {
+            double dx = HunterCell.x(key) - axis.mx();
+            double dz = HunterCell.z(key) - axis.mz();
+            double along = dx * axis.ux() + dz * axis.uz();
+            min = Math.min(min, along);
+            max = Math.max(max, along);
+            residual = Math.max(residual, Math.abs(-dx * axis.uz() + dz * axis.ux()));
+        }
+        return new LineExtent(min, max, residual);
+    }
+
 }

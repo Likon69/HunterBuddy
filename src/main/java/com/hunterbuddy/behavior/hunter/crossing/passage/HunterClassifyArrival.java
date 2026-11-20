@@ -39,12 +39,14 @@ public final class HunterClassifyArrival extends Action {
                 HunterCell cell = grid.cell((portal.base().getX() >> 4) + dx, (portal.base().getZ() >> 4) + dz);
                 if (cell != null && cell.seenAt() >= check.journey().departedAt()) check.outcome().noteEra(HunterCell.key(cell.x(), cell.z()), cell.era());
             }
-            for (HunterSignal signal : grid.signals(check.journey().destination().x(), check.journey().destination().z(), 128, System.currentTimeMillis(), route.settings().signalPolicy())) {
+            for (HunterSignal signal : grid.signals(check.journey().destination().x(), check.journey().destination().z(), 128, System.currentTimeMillis(),
+                route.settings().signalPolicy())) {
                 if (signal.seenAt() >= check.journey().departedAt()) check.outcome().noteSignals(signal.kind(), signal.count(), Long::sum);
             }
             if (check.outcome().result() == HunterCheckRecord.Result.CREATED_NEW_PORTAL) HunterPortalFrames.rememberOwn(route, check.targetDimension(), portal);
             else HunterPortalFrames.rememberBorrowed(route, check.targetDimension(), portal);
-            route.runtime().log("PORTAL_CLASSIFIED check=" + check.id() + " result=" + check.outcome().result() + " flags=" + check.outcome().flags() + " " + check.outcome().detail() + " floating=" + HunterPortalGeometry.floating(route.world(), portal));
+            route.runtime().log("PORTAL_CLASSIFIED check=" + check.id() + " result=" + check.outcome().result() + " flags=" + check.outcome().flags() + " "
+                + check.outcome().detail() + " floating=" + HunterPortalGeometry.floating(route.world(), portal));
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }

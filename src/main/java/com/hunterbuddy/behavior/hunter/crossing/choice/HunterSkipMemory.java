@@ -85,7 +85,8 @@ public final class HunterSkipMemory {
                 grid.touch(node.chunkX(), node.chunkZ());
                 continue;
             }
-            if (route.navigation().highways().distance(node.dimension(), node.x(), node.z()) <= route.navigation().tuning().highwayTolerance()) { noteNotRetained(node, "highway", since); continue; }
+            if (route.navigation().highways().distance(node.dimension(), node.x(), node.z()) <= route.navigation().tuning().highwayTolerance()) {
+                noteNotRetained(node, "highway", since); continue; }
             if (nearHub(grid, node)) { noteNotRetained(node, "near-hub", since); continue; }
             if (retained(node) == null) {
                 this.skips.add(node.snapshot());
@@ -126,12 +127,14 @@ public final class HunterSkipMemory {
 
     boolean eligible(HunterNode node) {
         HunterCrossingEligibility.Verdict verdict = eligibility.of(node);
-        if (!verdict.equals(zoned.put(identity(node), verdict))) route.runtime().log("CROSSING_ZONE node=" + node.id() + " zone=" + verdict.mode() + " eligible=" + verdict.eligible() + " reason=" + verdict.reason());
+        if (!verdict.equals(zoned.put(identity(node), verdict))) route.runtime().log("CROSSING_ZONE node=" + node.id() + " zone=" + verdict.mode()
+            + " eligible=" + verdict.eligible() + " reason=" + verdict.reason());
         return verdict.eligible();
     }
 
     private static boolean always(HunterNode node) {
-        return node.kind() == HunterNode.Kind.END && node.confirmedEnd() || node.square() == HunterNode.Square.SEEN_PORTAL || node.square() == HunterNode.Square.OWN_PORTAL || node.user();
+        return node.kind() == HunterNode.Kind.END && node.confirmedEnd() || node.square() == HunterNode.Square.SEEN_PORTAL
+            || node.square() == HunterNode.Square.OWN_PORTAL || node.user();
     }
 
     private void assess(HunterNode node, Long2ByteMap cells) {
@@ -142,7 +145,8 @@ public final class HunterSkipMemory {
         }
         HunterCandidate candidate = candidates.of(node, detour, route.player().epochMs());
         classified.put(identity(node), candidate.classes());
-        HunterVerdict verdict = route.crossingLearning().crossingValue().evaluate(candidate, route.crossingLearning().knowledge().learning(), route.crossingLearning().knowledge().cost(), route.crossingLearning().knowledge().gain());
+        HunterVerdict verdict = route.crossingLearning().crossingValue().evaluate(candidate, route.crossingLearning().knowledge().learning(),
+            route.crossingLearning().knowledge().cost(), route.crossingLearning().knowledge().gain());
         node.noteCrossingDecision(verdict.cross() ? HunterCrossingValue.CROSS : HunterCrossingValue.OBSERVE, verdict.ratio());
         String line = verdict.describe(node.id());
         if (route.crossingLearning().crossingValue().weakOnly(candidate)) line += " reason=weak-only";
@@ -288,7 +292,10 @@ public final class HunterSkipMemory {
             && key(node).equals(route.runState().endCandidate()) && eligible(node)).findFirst().orElse(null);
         if (end != null) return end;
         Long2ByteOpenHashMap cells = new Long2ByteOpenHashMap();
-        return this.skips.stream().filter(node -> node.dimension() == route.session().dimension() && node.skip() == null && !node.late() && crossable(node) && knownPath(node, cells))
+        return this.skips.stream().filter(node -> {
+            boolean availableCrossing = node.dimension() == route.session().dimension() && node.skip() == null && !node.late() && crossable(node) && knownPath(node, cells);
+            return availableCrossing;
+        })
             .min(preference(cells)).orElse(null);
     }
 
@@ -392,7 +399,8 @@ public final class HunterSkipMemory {
         double length = travelDistance(node, cells);
         if (Double.isNaN(length)) { route.choice().markFieldPending(); return false; }
         if (Double.isFinite(length)) return true;
-        if (unknownPaths.add(key(node))) route.runtime().log("SKIP_SKIPPED_UNKNOWN_PATH node=" + node.id() + " reason=" + route.navigation().unreachableReason(HunterCell.key(node.chunkX(), node.chunkZ())));
+        if (unknownPaths.add(key(node))) route.runtime().log("SKIP_SKIPPED_UNKNOWN_PATH node=" + node.id() + " reason="
+            + route.navigation().unreachableReason(HunterCell.key(node.chunkX(), node.chunkZ())));
         return false;
     }
 

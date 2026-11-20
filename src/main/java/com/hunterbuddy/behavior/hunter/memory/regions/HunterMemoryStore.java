@@ -252,31 +252,58 @@ public final class HunterMemoryStore {
         return CompletableFuture.supplyAsync(() -> {
             Path directory = directory(server, dimension);
             if (!Files.isDirectory(directory)) return null;
-            HunterFrontier best = null;
-            double value = -1;
+            FrontierSearch search = new FrontierSearch(x, z, excluded);
             try (var paths = Files.list(directory)) {
                 var iterator = paths.filter(file -> file.getFileName().toString().endsWith(".json")).iterator();
                 while (iterator.hasNext()) {
                     Path file = iterator.next();
-                    try (var reader = new com.google.gson.stream.JsonReader(Files.newBufferedReader(file))) {
-                        reader.beginObject();
-                        while (reader.hasNext()) {
-                            if (!reader.nextName().equals("frontier")) { reader.skipValue(); continue; }
-                            reader.beginArray();
-                            while (reader.hasNext()) {
-                                HunterFrontier branch = gson.fromJson(reader, HunterFrontier.class);
-                                double merit = branch.priority() / (1 + Math.hypot(HunterCell.x(branch.target()) * 16.0 + 8 - x,
-                                    HunterCell.z(branch.target()) * 16.0 + 8 - z));
-                                if (!excluded.contains(branch.id()) && merit > value) { best = branch; value = merit; }
-                            }
-                            break;
-                        }
-                    } catch (IOException | RuntimeException ex) { quarantine(file, ex); }
+                    inspectFrontier(file, search);
                 }
             } catch (IOException ex) { throw new IllegalStateException("Cannot inspect saved hunter frontier", ex); }
-            return best;
+            return search.best;
         }, WORKER);
     }
+
+    private void inspectFrontier(Path file, FrontierSearch search) {
+        try (var reader = new com.google.gson.stream.JsonReader(Files.newBufferedReader(file))) {
+            reader.beginObject();
+            while (reader.hasNext()) {
+                if (!reader.nextName().equals("frontier")) { reader.skipValue(); continue; }
+                readFrontierCandidates(reader, search);
+                break;
+            }
+        } catch (IOException | RuntimeException ex) { quarantine(file, ex); }
+    }
+
+    private void readFrontierCandidates(com.google.gson.stream.JsonReader reader, FrontierSearch search) throws IOException {
+        reader.beginArray();
+        while (reader.hasNext()) {
+            HunterFrontier branch = gson.fromJson(reader, HunterFrontier.class);
+            search.consider(branch);
+        }
+    }
+
+    private static final class FrontierSearch {
+        private final double x;
+        private final double z;
+        private final Set<String> excluded;
+        private HunterFrontier best;
+        private double value = -1;
+
+        private FrontierSearch(double x, double z, Set<String> excluded) {
+            this.x = x;
+            this.z = z;
+            this.excluded = excluded;
+        }
+
+        private void consider(HunterFrontier branch) {
+            double merit = branch.priority() / (1 + Math.hypot(HunterCell.x(branch.target()) * 16.0 + 8 - x,
+                HunterCell.z(branch.target()) * 16.0 + 8 - z));
+            if (!excluded.contains(branch.id()) && merit > value) { best = branch; value = merit; }
+        }
+    }
+
+
 
     public CompletableFuture<HunterGroupCandidates> savedGroupCandidates(String server, HunterDimension dimension) {
         return CompletableFuture.supplyAsync(() -> savedSegments(server, dimension), WORKER);

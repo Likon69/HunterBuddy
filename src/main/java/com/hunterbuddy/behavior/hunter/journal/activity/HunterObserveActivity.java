@@ -43,68 +43,14 @@ public final class HunterObserveActivity extends Action {
         boolean regear = route.regear().started() && !route.regear().done();
         boolean crossing = !regear && route.crossingRun().skip() != null;
         boolean searching = !regear && !crossing && route.search().active();
-        String action = "unknown", reason = "unknown";
-        HunterActivity.Target goal = null;
-        HunterActivity.Target next = null;
-        if (regear) {
-            String step = route.regear().step();
-            action = "Regearing: " + stepName(step);
-            reason = route.regear().regearRequested() ? "Supplies required for the next trip" : "Supplies need refilling";
-            goal = HunterActivity.Target.block(route.regear().box().center(), "supplies");
-            if (step.contains("PLATFORM")) goal = HunterActivity.Target.block(route.regear().airTarget(), "landing point");
-        } else if (crossing) {
-            HunterCheckContext check = route.crossingRun().skip();
-            action = "Crossing: " + stageName(check.stages().current());
-            reason = check.inPlace() ? "Building a portal here to return to the Nether" : check.skipNode() == null ? "Returning through a known portal"
-                : check.skipNode().square() == HunterNode.Square.SEEN_PORTAL ? "Reusing a seen portal" : "Crossing approved from trail evidence";
-            goal = new HunterActivity.Target(check.journey().source().x() / 16, check.journey().source().z() / 16, "portal");
-            if (check.originDimension() != route.session().dimension()) goal = check.journey().destination() == null ? null
-                : new HunterActivity.Target(check.journey().destination().x() / 16, check.journey().destination().z() / 16, "portal");
-            else if (check.reused().stand() != null) goal = HunterActivity.Target.block(check.reused().stand(), "portal");
-            else if (check.aim().chosen()) goal = HunterActivity.Target.block(check.aim().target(), "portal");
-        } else if (searching) {
-            action = "Searching for a trail";
-            reason = route.search().request() == null ? "Search active" : switch (route.search().request().reason()) {
-                case EXHAUSTED -> "The known trail is finished";
-                case NO_TRAIL_AT_START -> "No trail at the starting point";
-                case DATA_UNAVAILABLE -> "Trail data is unavailable";
-                case USER_LINE -> "Flying the crossing line";
-            };
-            HunterSearchTarget target = route.search().target();
-            if (target != null) goal = HunterActivity.Target.cell(HunterCell.key(target.chunkX(), target.chunkZ()), "trail");
-        } else if (route.acquisition().anchorReturn() != null || route.branch().returnToTrail() != null) {
-            action = "Returning to the trail";
-            reason = "Resuming from a known trail point";
-            goal = route.acquisition().anchorReturn() != null ? HunterActivity.Target.cell(route.acquisition().anchorReturn(), "trail")
-                : HunterActivity.Target.block(route.branch().returnToTrail(), "trail");
-        } else if (route.branch().frontier() != null) {
-            action = "Flying to the next trail";
-            reason = "An existing frontier was selected";
-            goal = HunterActivity.Target.cell(route.branch().frontier().target(), "trail");
-        } else if (route.branch().lastKnown() != null) {
-            goal = route.pilot().activityTarget();
-            action = goal == null ? "Waiting for the trail" : route.pilot().activityReturning() ? "Returning to an exit" : "Following the trail";
-            reason = route.pilot().activityReason();
-            HunterNode candidate = route.skipMemory().activityNext();
-            if (candidate != null) next = HunterActivity.Target.cell(HunterCell.key(candidate.chunkX(), candidate.chunkZ()),
-                candidate.side() > 0 ? "portal at a " + candidate.side() + "x" + candidate.side() + " square" : "portal");
-        }
-        List<String> lines = new ArrayList<>();
-        lines.add(action);
-        lines.add("Goal: " + relative(goal, ctx));
-        lines.add(next == null ? "Next: unknown" : "Next: " + next.label() + ", " + relative(next, ctx));
-        String order = HunterMapOrders.describe(route.runtime().world().server(), route.settings().integer("branch-request-ticks") * MILLIS_PER_TICK);
-        if (order != null) lines.add("Order: " + order);
-        String stack = route.passageZones().crossingsStream().map(pending -> label(pending.from()) + " \u2192 " + label(pending.to())).collect(java.util.stream.Collectors.joining(", "));
-        if (!stack.isEmpty()) lines.add("Stack: " + stack + " (return by arrival portal)");
-        if (regear) lines.add("Regear: obsidian " + route.world().count(Items.OBSIDIAN) + "/" + route.regear().needs().obsidianTarget());
-        String crossingWait = route.skipMemory().activityWait();
-        lines.add("Why: " + reason);
-        if (action.equals("Following the trail") && crossingWait != null) lines.add("Crossing waits: " + crossingWait);
-        String id = Integer.toHexString(System.identityHashCode(route)) + ":" + action;
+        ActivityIntent intent = describeActivity(regear, crossing, searching);
+        List<String> lines = activityLines(ctx, intent, regear);
+        String id = Integer.toHexString(System.identityHashCode(route)) + ":" + intent.action();
         HunterJournal.get().activity(new HunterActivity(route.runtime().world().server(), route.session().dimension(),
-            System.identityHashCode(route.world().client().world), ctx.tick(), id, action, reason, goal, next, lines));
+            System.identityHashCode(route.world().client().world), ctx.tick(), id, intent.action(), intent.reason(), intent.goal(), intent.next(), lines));
     }
+
+
 
     private static String label(HunterDimension dimension) { return dimension.name().charAt(0) + dimension.name().substring(1).toLowerCase(Locale.ROOT); }
 
@@ -165,4 +111,73 @@ public final class HunterObserveActivity extends Action {
 
     @Override
     protected void onSuspend(TickContext ctx) { HunterJournal.get().activity(HunterActivity.WAITING); }
+
+    private record ActivityIntent(String action, String reason, HunterActivity.Target goal, HunterActivity.Target next) {}
+
+    private ActivityIntent describeActivity(boolean regear, boolean crossing, boolean searching) {
+        String action = "unknown", reason = "unknown";
+        HunterActivity.Target goal = null;
+        HunterActivity.Target next = null;
+        if (regear) {
+            String step = route.regear().step();
+            action = "Regearing: " + stepName(step);
+            reason = route.regear().regearRequested() ? "Supplies required for the next trip" : "Supplies need refilling";
+            goal = HunterActivity.Target.block(route.regear().box().center(), "supplies");
+            if (step.contains("PLATFORM")) goal = HunterActivity.Target.block(route.regear().airTarget(), "landing point");
+        } else if (crossing) {
+            HunterCheckContext check = route.crossingRun().skip();
+            action = "Crossing: " + stageName(check.stages().current());
+            reason = check.inPlace() ? "Building a portal here to return to the Nether" : check.skipNode() == null ? "Returning through a known portal"
+                : check.skipNode().square() == HunterNode.Square.SEEN_PORTAL ? "Reusing a seen portal" : "Crossing approved from trail evidence";
+            goal = new HunterActivity.Target(check.journey().source().x() / 16, check.journey().source().z() / 16, "portal");
+            if (check.originDimension() != route.session().dimension()) goal = check.journey().destination() == null ? null
+                : new HunterActivity.Target(check.journey().destination().x() / 16, check.journey().destination().z() / 16, "portal");
+            else if (check.reused().stand() != null) goal = HunterActivity.Target.block(check.reused().stand(), "portal");
+            else if (check.aim().chosen()) goal = HunterActivity.Target.block(check.aim().target(), "portal");
+        } else if (searching) {
+            action = "Searching for a trail";
+            reason = route.search().request() == null ? "Search active" : switch (route.search().request().reason()) {
+                case EXHAUSTED -> "The known trail is finished";
+                case NO_TRAIL_AT_START -> "No trail at the starting point";
+                case DATA_UNAVAILABLE -> "Trail data is unavailable";
+                case USER_LINE -> "Flying the crossing line";
+            };
+            HunterSearchTarget target = route.search().target();
+            if (target != null) goal = HunterActivity.Target.cell(HunterCell.key(target.chunkX(), target.chunkZ()), "trail");
+        } else if (route.acquisition().anchorReturn() != null || route.branch().returnToTrail() != null) {
+            action = "Returning to the trail";
+            reason = "Resuming from a known trail point";
+            goal = route.acquisition().anchorReturn() != null ? HunterActivity.Target.cell(route.acquisition().anchorReturn(), "trail")
+                : HunterActivity.Target.block(route.branch().returnToTrail(), "trail");
+        } else if (route.branch().frontier() != null) {
+            action = "Flying to the next trail";
+            reason = "An existing frontier was selected";
+            goal = HunterActivity.Target.cell(route.branch().frontier().target(), "trail");
+        } else if (route.branch().lastKnown() != null) {
+            goal = route.pilot().activityTarget();
+            action = goal == null ? "Waiting for the trail" : route.pilot().activityReturning() ? "Returning to an exit" : "Following the trail";
+            reason = route.pilot().activityReason();
+            HunterNode candidate = route.skipMemory().activityNext();
+            if (candidate != null) next = HunterActivity.Target.cell(HunterCell.key(candidate.chunkX(), candidate.chunkZ()),
+                candidate.side() > 0 ? "portal at a " + candidate.side() + "x" + candidate.side() + " square" : "portal");
+        }
+        return new ActivityIntent(action, reason, goal, next);
+    }
+
+    private List<String> activityLines(TickContext ctx, ActivityIntent intent, boolean regear) {
+        List<String> lines = new ArrayList<>();
+        lines.add(intent.action());
+        lines.add("Goal: " + relative(intent.goal(), ctx));
+        lines.add(intent.next() == null ? "Next: unknown" : "Next: " + intent.next().label() + ", " + relative(intent.next(), ctx));
+        String order = HunterMapOrders.describe(route.runtime().world().server(), route.settings().integer("branch-request-ticks") * MILLIS_PER_TICK);
+        if (order != null) lines.add("Order: " + order);
+        String stack = route.passageZones().crossingsStream().map(pending -> label(pending.from()) + " \u2192 " + label(pending.to())).collect(java.util.stream.Collectors.joining(", "));
+        if (!stack.isEmpty()) lines.add("Stack: " + stack + " (return by arrival portal)");
+        if (regear) lines.add("Regear: obsidian " + route.world().count(Items.OBSIDIAN) + "/" + route.regear().needs().obsidianTarget());
+        String crossingWait = route.skipMemory().activityWait();
+        lines.add("Why: " + intent.reason());
+        if (intent.action().equals("Following the trail") && crossingWait != null) lines.add("Crossing waits: " + crossingWait);
+        return lines;
+    }
+
 }

@@ -90,7 +90,8 @@ public final class FarmerSettings {
         List<FarmerStepConfig> enabled = steps().stream().filter(FarmerStepConfig::enabled).toList();
         if (enabled.isEmpty()) return "FarmerBuddy needs at least one enabled step";
         for (FarmerStepConfig step : enabled) {
-            if (catalog.profile(step.profile()).isEmpty()) return "Step " + step.index() + " has an unknown catalog profile: " + step.profile() + " (known: " + String.join(", ", catalog.keys()) + ")";
+            if (catalog.profile(step.profile()).isEmpty()) return "Step " + step.index() + " has an unknown catalog profile: " + step.profile() + " (known: "
+                + String.join(", ", catalog.keys()) + ")";
             if (step.deliveryChest().equals(BlockPos.ORIGIN)) return "Step " + step.index() + " needs a delivery chest";
         }
         if (emptyShulkersChest().equals(BlockPos.ORIGIN) || resupplyChest().equals(BlockPos.ORIGIN) || returnChest().equals(BlockPos.ORIGIN)) {

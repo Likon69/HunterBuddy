@@ -41,7 +41,10 @@ public final class SurveyTree {
             new Deferred("yield-after-survey-attempts", () -> survey.policy().missionMode()
                 && (survey.outcome().budgetRefused() || survey.coverage() == null || !survey.coverage().complete() || survey.temporarilyUnavailable())
                 ? new InventoryMilestone("yield-incomplete-survey-to-mission", ctx -> {
-                    survey.outcome().yieldToMission(survey.memory() == null ? null : survey.best(), () -> survey.outcome().budgetRefused() || survey.policy().returnRequested() || survey.temporarilyUnavailable());
+                    survey.outcome().yieldToMission(survey.memory() == null ? null : survey.best(), () -> {
+                        boolean missionYieldRequired = survey.outcome().budgetRefused() || survey.policy().returnRequested() || survey.temporarilyUnavailable();
+                        return missionYieldRequired;
+                    });
                 })
                 : new Sequence("return-after-survey", home(survey),
                     StopBot.withReason(ExitReason.FAILED, ctx -> survey.outcome().result()))))));

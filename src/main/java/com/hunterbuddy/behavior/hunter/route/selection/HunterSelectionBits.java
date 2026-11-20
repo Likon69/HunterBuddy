@@ -28,17 +28,7 @@ public final class HunterSelectionBits {
                     reader.beginObject();
                     while (reader.hasNext()) {
                         if (!reader.nextName().equals("trailMap") || reader.peek() == JsonToken.NULL) { reader.skipValue(); continue; }
-                        reader.beginObject();
-                        while (reader.hasNext()) {
-                            if (!reader.nextName().equals("bits") || reader.peek() == JsonToken.NULL) { reader.skipValue(); continue; }
-                            reader.beginArray();
-                            while (reader.hasNext()) {
-                                HunterLineBit bit = gson.fromJson(reader, HunterLineBit.class);
-                                if (bit != null && ids.contains(bit.branch()) && bit.path().size() >= 2) found.computeIfAbsent(bit.branch(), id -> new ArrayList<>()).add(bit);
-                            }
-                            reader.endArray();
-                        }
-                        reader.endObject();
+                        readTrailMap(reader, ids, gson, found);
                     }
                     reader.endObject();
                 } catch (IOException | RuntimeException ex) { log.accept("HunterBot SELECTION_BITS_UNREADABLE file=" + file.getFileName() + " reason=" + ex.getMessage()); }
@@ -46,4 +36,24 @@ public final class HunterSelectionBits {
         } catch (IOException ex) { throw new IllegalStateException("Cannot read selected branch bits", ex); }
         return Map.copyOf(found);
     }
+
+    private static void readTrailMap(JsonReader reader, Set<String> ids, Gson gson, Map<String, List<HunterLineBit>> found) throws IOException {
+        reader.beginObject();
+        while (reader.hasNext()) {
+            if (!reader.nextName().equals("bits") || reader.peek() == JsonToken.NULL) { reader.skipValue(); continue; }
+            readSelectedBits(reader, ids, gson, found);
+        }
+        reader.endObject();
+    }
+
+    private static void readSelectedBits(JsonReader reader, Set<String> ids, Gson gson, Map<String, List<HunterLineBit>> found) throws IOException {
+        reader.beginArray();
+        while (reader.hasNext()) {
+            HunterLineBit bit = gson.fromJson(reader, HunterLineBit.class);
+            boolean selected = bit != null && ids.contains(bit.branch()) && bit.path().size() >= 2;
+            if (selected) found.computeIfAbsent(bit.branch(), id -> new ArrayList<>()).add(bit);
+        }
+        reader.endArray();
+    }
+
 }

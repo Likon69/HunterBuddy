@@ -18,7 +18,14 @@ public record HunterCheckRecord(String id, String node, HunterCheckPoint nether,
         stages = Map.copyOf(stages); flags = Set.copyOf(flags); eras = Map.copyOf(eras); signals = Map.copyOf(signals);
         sightings = sightings == null ? List.of() : List.copyOf(sightings);
     }
-    public HunterDimension destinationDimension() { return target != null ? target : nether != null && nether.equals(expected) ? HunterDimension.NETHER : HunterDimension.OVERWORLD; }
+    public HunterDimension destinationDimension() {
+        if (target != null) {
+            return target;
+        }
+        if (nether != null && nether.equals(expected)) {
+            return HunterDimension.NETHER;
+        }
+        return HunterDimension.OVERWORLD; }
     public enum Result { LINKED_EXISTING_PORTAL, CREATED_NEW_PORTAL, FAILED_PLACEMENT, FAILED_RETURN, ABORTED }
     public record Coverage(double minX, double minZ, double maxX, double maxZ) {
         public static Coverage around(HunterCheckPoint point) { return new Coverage(point.x() - 16, point.z() - 16, point.x() + 16, point.z() + 16); }

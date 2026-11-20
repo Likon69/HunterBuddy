@@ -23,9 +23,12 @@ public final class HunterCrossingRun {
 
     public boolean skipSelected() { return skip != null; }
 
-    public boolean portalCandidateDue() { return !stayAfterUserCrossing && !crossingHeld() && !route.lineRun().lineActive() && route.branch().noCurrentBranch() && !route.skipMemory().crossingPostponed() && route.skipMemory().best() != null; }
+    public boolean portalCandidateDue() { return !stayAfterUserCrossing && !crossingHeld() && !route.lineRun().lineActive() && route.branch().noCurrentBranch()
+        && !route.skipMemory().crossingPostponed() && route.skipMemory().best() != null; }
 
-    public boolean lateEndDue() { return !stayAfterUserCrossing && !crossingHeld() && !route.lineRun().lineActive() && !crossingRefused && route.branch().noCurrentBranch() && !route.skipMemory().crossingPostponed() && route.skipMemory().best() == null && route.branch().frontierExhausted() && route.skipMemory().lateBest() != null; }
+    public boolean lateEndDue() { return !stayAfterUserCrossing && !crossingHeld() && !route.lineRun().lineActive() && !crossingRefused
+        && route.branch().noCurrentBranch() && !route.skipMemory().crossingPostponed() && route.skipMemory().best() == null
+        && route.branch().frontierExhausted() && route.skipMemory().lateBest() != null; }
 
     public void deferCrossing(TickContext ctx, HunterCheckContext check) {
         if (check.aim().budgetAbort() && route.regear().wanted()) crossingHold.waitForRegear(route.runtime()::log);
@@ -36,14 +39,18 @@ public final class HunterCrossingRun {
 
     public boolean userCrossingStayOver() { return stayAfterUserCrossing && route.branch().frontiersExhausted() && route.passageZones().openCrossing() != null; }
 
-    public boolean returnCrossingDue() { return !stayAfterUserCrossing && !crossingHeld() && !route.lineRun().lineActive() && !crossingRefused && route.branch().noCurrentBranch() && !route.skipMemory().crossingPostponed() && route.skipMemory().best() == null && route.branch().frontierExhausted() && route.passageZones().openCrossing() != null; }
+    public boolean returnCrossingDue() { return !stayAfterUserCrossing && !crossingHeld() && !route.lineRun().lineActive() && !crossingRefused
+        && route.branch().noCurrentBranch() && !route.skipMemory().crossingPostponed() && route.skipMemory().best() == null
+        && route.branch().frontierExhausted() && route.passageZones().openCrossing() != null; }
 
     public boolean crossingWaitsForPlayerToLeave() {
-        return !stayAfterUserCrossing && !route.lineRun().lineActive() && !crossingRefused && route.branch().noCurrentBranch() && route.branch().frontierExhausted() && route.skipMemory().crossingPostponed()
+        return !stayAfterUserCrossing && !route.lineRun().lineActive() && !crossingRefused && route.branch().noCurrentBranch()
+            && route.branch().frontierExhausted() && route.skipMemory().crossingPostponed()
             && (route.skipMemory().best() != null || route.skipMemory().lateBest() != null || route.passageZones().openCrossing() != null);
     }
 
-    public boolean otherDimensionBranchesOpen() { return !stayAfterUserCrossing && !crossingRefused && route.branch().noCurrentBranch() && route.branch().frontierExhausted() && route.ownPortals().nearestUnused() != null; }
+    public boolean otherDimensionBranchesOpen() { return !stayAfterUserCrossing && !crossingRefused && route.branch().noCurrentBranch()
+        && route.branch().frontierExhausted() && route.ownPortals().nearestUnused() != null; }
 
     public void completeReturn(HunterCrossing crossing) {
         if (route.session().dimension() != crossing.from()) route.session().switchDimension(crossing.from());
@@ -54,10 +61,7 @@ public final class HunterCrossingRun {
     }
 
     public boolean crossingDueNow() {
-        String reason = stayAfterUserCrossing ? "user-crossing-arrival" : route.lineRun().lineActive() ? "line-active" : !route.branch().following() && !route.skipMemory().orderedUserDueNow() ? "not-following"
-            : crossingRefused ? "crossing-refused"
-            : skip != null ? "skip-selected" : route.crossingApproach().approachKey() != null ? "approach-active" : route.passageZones().openCrossing() != null && !route.skipMemory().orderedUserDueNow() ? "open-crossing"
-            : route.skipMemory().crossingPostponed() ? "postponed" : null;
+        String reason = crossingDelayReason();
         if (reason != null) {
             route.skipMemory().noteNotNow(reason);
             return false;
@@ -106,4 +110,33 @@ public final class HunterCrossingRun {
     public void noteStayAfterUserCrossing(boolean value) { stayAfterUserCrossing = value; }
 
     public void noteSurfaceExitPending(boolean value) { surfaceExitPending = value; }
+
+    private String crossingDelayReason() {
+        if (stayAfterUserCrossing) {
+            return "user-crossing-arrival";
+        }
+        if (route.lineRun().lineActive()) {
+            return "line-active";
+        }
+        if (!route.branch().following() && !route.skipMemory().orderedUserDueNow()) {
+            return "not-following";
+        }
+        if (crossingRefused) {
+            return "crossing-refused";
+        }
+        if (skip != null) {
+            return "skip-selected";
+        }
+        if (route.crossingApproach().approachKey() != null) {
+            return "approach-active";
+        }
+        if (route.passageZones().openCrossing() != null && !route.skipMemory().orderedUserDueNow()) {
+            return "open-crossing";
+        }
+        if (route.skipMemory().crossingPostponed()) {
+            return "postponed";
+        }
+        return null;
+    }
+
 }

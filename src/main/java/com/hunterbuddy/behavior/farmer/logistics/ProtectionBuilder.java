@@ -80,26 +80,8 @@ public final class ProtectionBuilder extends Node {
 
     @Override
     protected NodeResult onTick(TickContext ctx) {
-        List<BlockPos> positions = LogisticsSite.shell(state.origin());
-        int end = floorOnly ? 1 : positions.size();
-        BlockPos pos = null;
-        for (int i = 0; i < end; i++) {
-            BlockPos candidate = positions.get(i);
-            if (state.building() != null && candidate.equals(LogisticsFacts.position(state.building()))) {
-                pos = candidate;
-                break;
-            }
-            if (!solid(candidate)) {
-                pos = candidate;
-                break;
-            }
-            if (candidate.getY() >= state.origin().getY() && !recorded(candidate)) {
-                state.recordWall(LogisticsFacts.coordinates(candidate), () -> Registries.ITEM.getId(world.state(candidate).getBlock().asItem()).toString());
-                journal.save(ctx, state, "protection existing at=" + candidate.toShortString());
-            }
-        }
+        BlockPos pos = findUnfinishedProtection(ctx);
         if (pos == null) return Success.INSTANCE;
-        BlockPos target = pos;
         FarmerZone zone = state.activeZone();
         if (!zone.containsWithMargin(pos.getX() + 0.5, pos.getZ() + 0.5, 3)) return fail(FailureCode.REFUSED,
             "protection position outside zone margin");
@@ -124,39 +106,13 @@ public final class ProtectionBuilder extends Node {
             TreeValidator.bind(child, path() + "/vacate-placement-cell", ctx.owner(), hook());
         }
         if (child == null) {
-            if (world.countMatching(this::block) == 0) return fail(FailureCode.BUDGET, "shelter blocks exhausted above the obsidian reserve");
-            if (!world.state(pos).isReplaceable()) return fail(FailureCode.UNREACHABLE, "protection space needs excavation");
-            if (world.findSlot(this::block) < 0) {
-                child = EquipmentTree.prepareHeld(new InventoryLayout(world, LogisticsInventory.toolTag(profile)), this::block, 5, outputs, mission);
-                preparing = true;
-                TreeValidator.validate(child);
-                TreeValidator.bind(child, path() + "/prepare-block", ctx.owner(), hook());
-                return new Running("bringing protection blocks to the hotbar");
-            }
-            ItemStack chosen = world.client().player.getInventory().getStack(world.findSlot(this::block));
-            state.beginPlacement(LogisticsFacts.coordinates(pos), () -> Registries.ITEM.getId(chosen.getItem()).toString());
-            journal.save(ctx, state, "protection placing at=" + pos.toShortString());
-            Key<BlockPos> key = new Key<>("logistics-protection-pos", BlockPos.class, Scope.OWNER, false);
-            child = new Timeout(160, new WithLease(Set.of(Resource.SLOT, Resource.LOOK, Resource.INTERACT), LeasePolicy.WAIT,
-                new Sequence("build-protection-block", new SetValue<>(key, tick -> target), new PlaceBlock(key, stack -> block(stack)
-                    && Registries.ITEM.getId(stack.getItem()).toString().equals(state.buildingItem()), !floorOnly, world, outputs))));
-            TreeValidator.validate(child);
-            TreeValidator.bind(child, path() + "/block", ctx.owner(), hook());
+            NodeResult preparation = prepareProtectionBlock(ctx, pos);
+            if (preparation != null) return preparation;
         }
-        NodeResult result = child.execute(ctx);
-        if (result instanceof Failure) return result;
-        if (traveling && result instanceof Success) {
-            traveling = false;
-            child = null;
-            return new Running("protection placement cell vacated on safe support");
-        }
-        if (preparing && result instanceof Success) {
-            preparing = false;
-            child = null;
-            return new Running("protection block ready");
-        }
-        return result instanceof Success ? confirmed(ctx, pos) : result;
+        return tickProtectionChild(ctx, pos);
     }
+
+
 
     private BlockPos safeStanding(BlockPos target) {
         BlockPos best = null;
@@ -197,4 +153,66 @@ public final class ProtectionBuilder extends Node {
         ctx.progress("protection block confirmed");
         return new Running("protection building");
     }
+
+    private BlockPos findUnfinishedProtection(TickContext ctx) {
+        List<BlockPos> positions = LogisticsSite.shell(state.origin());
+        int end = floorOnly ? 1 : positions.size();
+        BlockPos pos = null;
+        for (int i = 0; i < end; i++) {
+            BlockPos candidate = positions.get(i);
+            if (state.building() != null && candidate.equals(LogisticsFacts.position(state.building()))) {
+                pos = candidate;
+                break;
+            }
+            if (!solid(candidate)) {
+                pos = candidate;
+                break;
+            }
+            if (candidate.getY() >= state.origin().getY() && !recorded(candidate)) {
+                state.recordWall(LogisticsFacts.coordinates(candidate), () -> Registries.ITEM.getId(world.state(candidate).getBlock().asItem()).toString());
+                journal.save(ctx, state, "protection existing at=" + candidate.toShortString());
+            }
+        }
+        return pos;
+    }
+
+    private NodeResult prepareProtectionBlock(TickContext ctx, BlockPos pos) {
+        if (world.countMatching(this::block) == 0) return fail(FailureCode.BUDGET, "shelter blocks exhausted above the obsidian reserve");
+        if (!world.state(pos).isReplaceable()) return fail(FailureCode.UNREACHABLE, "protection space needs excavation");
+        if (world.findSlot(this::block) < 0) {
+            child = EquipmentTree.prepareHeld(new InventoryLayout(world, LogisticsInventory.toolTag(profile)), this::block, 5, outputs, mission);
+            preparing = true;
+            TreeValidator.validate(child);
+            TreeValidator.bind(child, path() + "/prepare-block", ctx.owner(), hook());
+            return new Running("bringing protection blocks to the hotbar");
+        }
+        ItemStack chosen = world.client().player.getInventory().getStack(world.findSlot(this::block));
+        state.beginPlacement(LogisticsFacts.coordinates(pos), () -> Registries.ITEM.getId(chosen.getItem()).toString());
+        journal.save(ctx, state, "protection placing at=" + pos.toShortString());
+        Key<BlockPos> key = new Key<>("logistics-protection-pos", BlockPos.class, Scope.OWNER, false);
+        child = new Timeout(160, new WithLease(Set.of(Resource.SLOT, Resource.LOOK, Resource.INTERACT), LeasePolicy.WAIT,
+            new Sequence("build-protection-block", new SetValue<>(key, tick -> pos), new PlaceBlock(key, stack -> block(stack)
+                && Registries.ITEM.getId(stack.getItem()).toString().equals(state.buildingItem()), !floorOnly, world, outputs))));
+        TreeValidator.validate(child);
+        TreeValidator.bind(child, path() + "/block", ctx.owner(), hook());
+
+        return null;
+    }
+
+    private NodeResult tickProtectionChild(TickContext ctx, BlockPos pos) {
+        NodeResult result = child.execute(ctx);
+        if (result instanceof Failure) return result;
+        if (traveling && result instanceof Success) {
+            traveling = false;
+            child = null;
+            return new Running("protection placement cell vacated on safe support");
+        }
+        if (preparing && result instanceof Success) {
+            preparing = false;
+            child = null;
+            return new Running("protection block ready");
+        }
+        return result instanceof Success ? confirmed(ctx, pos) : result;
+    }
+
 }

@@ -43,7 +43,8 @@ public final class HunterSurfaceExit {
                 BlockPos here = route.world().feet();
                 BlockPos target = surfaceGoals(route).stream().min(Comparator.comparingDouble(here::getSquaredDistance)).orElse(null);
                 return target == null
-                    ? GroundTravel.vertical(here.withY(Math.min(route.world().topY() - 2, Math.max(here.getY() + 1, route.world().terrainTopY(here)))), route.baritone(), route.outputs())
+                    ? GroundTravel.vertical(here.withY(Math.min(route.world().topY() - 2, Math.max(here.getY() + 1, route.world().terrainTopY(here)))),
+                        route.baritone(), route.outputs())
                     : GroundTravel.build(target, 0, route.baritone(), route.outputs());
             }),
             new Condition("surface-reached", sensors -> atSurface(route)));

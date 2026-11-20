@@ -45,7 +45,8 @@ public final class HunterAirDropTree {
 
     private static Node exchange(HunterRoute route, HunterDropFlight drop, HunterAirEquipment equipment, Predicate<Sensors> ready, boolean crossing) {
         return new Timeout(EXCHANGE_TICKS, new Sequence(equipment.treeName,
-            HunterTreeKit.heldGlide(route, EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(route.world()), equipment::wearable, equipment.slot, route.outputs(), route.journal())),
+            HunterTreeKit.heldGlide(route, EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(route.world()), equipment::wearable, equipment.slot,
+                route.outputs(), route.journal())),
             new Timeout(SWAP_TICKS, new WithLease(Set.of(Resource.MOVEMENT, Resource.SLOT, Resource.INTERACT), LeasePolicy.WAIT,
                 new HunterSwapAirEquipment(route, drop, equipment, ready, crossing)))));
     }

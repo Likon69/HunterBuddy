@@ -58,17 +58,7 @@ public final class BaseTransferReceipt {
             after, expected, receipt.deposit())) {
             throw new OperationFailure(FailureCode.MISSION_STOP, "ambiguous transfer " + receipt.purpose() + ": exact conservation cannot be confirmed");
         }
-        if (receipt.purpose().equals(TransferPurposes.DELIVER)) {
-            if (!receipt.deposit() || expected.getCount() != 1 || !ShulkerSignature.isShulker(expected)
-                || !LogisticsInventory.full(ShulkerSignature.of(expected, visit.logistics().world()), visit.logistics().profile())
-                || !visit.position(facts.position()).equals(visit.position(visit.facts().delivery()))
-                || !visit.logistics().world().loaded(visit.position(facts.position()))
-                || !(visit.logistics().world().state(visit.position(facts.position())).getBlock() instanceof ChestBlock)
-                || visit.logistics().mission().delivered(ctx, visit.facts().step()) != facts.deliveredBefore()) {
-                throw new OperationFailure(FailureCode.MISSION_STOP, "delivery has no unique evidence for the profile, chest and counter");
-            }
-
-        }
+        if (receipt.purpose().equals(TransferPurposes.DELIVER)) validateDelivery(ctx, visit, facts, expected);
         if (receipt.purpose().startsWith(TransferPurposes.TAKE_PREFIX)) {
             if (receipt.deposit() || !visit.facts().cargo().isEmpty()) {
                 throw new OperationFailure(FailureCode.MISSION_STOP, "ambiguous base cargo transfer");
@@ -90,31 +80,9 @@ public final class BaseTransferReceipt {
             if (role.equals(LogisticsRoles.RESERVE)) visit.facts().noteReserveSupplied(signature.encoded());
             resetRole(ctx, visit, role);
         }
-        if (receipt.deposit() && !visit.facts().cargo().isEmpty()) {
-            ItemStack cargo = LogisticsInventory.decode(visit.facts().cargo(), 1, visit.logistics().world()).getFirst();
-            int remaining = count(LogisticsInventory.player(visit.logistics().world()), cargo);
-            boolean partial = visit.facts().cargoRole().equals(LogisticsRoles.MISCELLANEOUS_CONTENTS);
-            if (!ItemStack.areItemsAndComponentsEqual(expected, cargo)
-                || remaining < visit.facts().cargoBaseline() || !partial && remaining != visit.facts().cargoBaseline()) {
-                throw new OperationFailure(FailureCode.MISSION_STOP, "cargo receipt cannot be reconciled with the actual chest");
-            }
-            if (remaining == visit.facts().cargoBaseline()) {
-                visit.facts().clearCargo();
-            } else {
-                ItemStack rest = cargo.copy();
-                rest.setCount(remaining - visit.facts().cargoBaseline());
-                visit.facts().noteRemainingCargo(LogisticsInventory.encode(List.of(rest), visit.logistics().world()));
-            }
-        }
+        reconcileCargo(visit, receipt, expected);
         BlockPos pos = visit.position(facts.position());
-        if (pos.equals(visit.logistics().facts().shulker())) {
-            if (!receipt.purpose().equals(TransferPurposes.TAKE_MISCELLANEOUS_CONTENTS)) {
-                throw new IllegalStateException("transfer without a confirmed role in the placed shulker");
-            }
-            TemporaryEquipment equipment = visit.logistics().equipment(LogisticsRoles.MISCELLANEOUS);
-            equipment.contents(ctx, inventory);
-            visit.logistics().facts().divers().confirmSignature(equipment.signature().encoded());
-        }
+        confirmPlacedShulker(ctx, visit, receipt, new PlacedReceipt(pos, inventory));
         if (pos.equals(visit.logistics().facts().chest())) visit.observe(ctx);
         if (receipt.purpose().equals(TransferPurposes.DELIVER)) {
             visit.logistics().mission().delivered(ctx, visit.facts().step(), facts.deliveredBefore() + 1);
@@ -122,6 +90,8 @@ public final class BaseTransferReceipt {
         receipt.closeTransfer();
         visit.save(ctx, "transfer confirmed " + receipt.purpose());
     }
+
+
 
     private static void resetRole(TickContext ctx, BaseVisitContext visit, String role) {
         if (role.equals(LogisticsRoles.RESERVE)) visit.logistics().facts().continueReserveCycle(new ShulkerCycleFacts());
@@ -149,4 +119,52 @@ public final class BaseTransferReceipt {
         }
         return slot;
     }
+
+    private static void validateDelivery(TickContext ctx, BaseVisitContext visit, BaseTransferFacts facts, ItemStack expected) {
+        TransferFacts receipt = facts.receipt();
+        if (!receipt.deposit() || expected.getCount() != 1 || !ShulkerSignature.isShulker(expected)
+            || !LogisticsInventory.full(ShulkerSignature.of(expected, visit.logistics().world()), visit.logistics().profile())
+            || !visit.position(facts.position()).equals(visit.position(visit.facts().delivery()))
+            || !visit.logistics().world().loaded(visit.position(facts.position()))
+            || !(visit.logistics().world().state(visit.position(facts.position())).getBlock() instanceof ChestBlock)
+            || visit.logistics().mission().delivered(ctx, visit.facts().step()) != facts.deliveredBefore()) {
+            throw new OperationFailure(FailureCode.MISSION_STOP, "delivery has no unique evidence for the profile, chest and counter");
+        }
+
+
+    }
+
+    private static void reconcileCargo(BaseVisitContext visit, TransferFacts receipt, ItemStack expected) {
+        if (receipt.deposit() && !visit.facts().cargo().isEmpty()) {
+            ItemStack cargo = LogisticsInventory.decode(visit.facts().cargo(), 1, visit.logistics().world()).getFirst();
+            int remaining = count(LogisticsInventory.player(visit.logistics().world()), cargo);
+            boolean partial = visit.facts().cargoRole().equals(LogisticsRoles.MISCELLANEOUS_CONTENTS);
+            if (!ItemStack.areItemsAndComponentsEqual(expected, cargo)
+                || remaining < visit.facts().cargoBaseline() || !partial && remaining != visit.facts().cargoBaseline()) {
+                throw new OperationFailure(FailureCode.MISSION_STOP, "cargo receipt cannot be reconciled with the actual chest");
+            }
+            if (remaining == visit.facts().cargoBaseline()) {
+                visit.facts().clearCargo();
+            } else {
+                ItemStack rest = cargo.copy();
+                rest.setCount(remaining - visit.facts().cargoBaseline());
+                visit.facts().noteRemainingCargo(LogisticsInventory.encode(List.of(rest), visit.logistics().world()));
+            }
+        }
+    }
+
+    private static void confirmPlacedShulker(TickContext ctx, BaseVisitContext visit, TransferFacts receipt, PlacedReceipt placed) {
+        BlockPos pos = placed.position();
+        if (pos.equals(visit.logistics().facts().shulker())) {
+            if (!receipt.purpose().equals(TransferPurposes.TAKE_MISCELLANEOUS_CONTENTS)) {
+                throw new IllegalStateException("transfer without a confirmed role in the placed shulker");
+            }
+            TemporaryEquipment equipment = visit.logistics().equipment(LogisticsRoles.MISCELLANEOUS);
+            equipment.contents(ctx, placed.inventory());
+            visit.logistics().facts().divers().confirmSignature(equipment.signature().encoded());
+        }
+    }
+
+    private record PlacedReceipt(BlockPos position, InventoryBridge inventory) {}
+
 }

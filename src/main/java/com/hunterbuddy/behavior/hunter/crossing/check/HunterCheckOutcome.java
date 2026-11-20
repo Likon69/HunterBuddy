@@ -36,7 +36,8 @@ public final class HunterCheckOutcome {
     }
 
     void confirmReturn(HunterCheckContext check) {
-        result = HunterCheckRecord.classify(check.journey().expected(), check.journey().destination(), check.portalState().destinationPortal() == null ? 0 : check.portalState().destinationPortal().corners());
+        result = HunterCheckRecord.classify(check.journey().expected(), check.journey().destination(),
+            check.portalState().destinationPortal() == null ? 0 : check.portalState().destinationPortal().corners());
         detail = "returned through crossing " + check.returnCrossing().id();
     }
 
@@ -79,5 +80,6 @@ public final class HunterCheckOutcome {
 
     public boolean addFlag(String value) { return flags.add(value); }
 
-    public Long noteSignals(HunterSignal.Kind kind, Long count, java.util.function.BiFunction<? super Long, ? super Long, ? extends Long> merge) { return signals.merge(kind, count, merge); }
+    public Long noteSignals(HunterSignal.Kind kind, Long count, java.util.function.BiFunction<? super Long, ? super Long, ? extends Long> merge) {
+        return signals.merge(kind, count, merge); }
 }

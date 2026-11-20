@@ -45,50 +45,14 @@ final class HunterTipSearch {
 
     Result read() {
         long cap = line.getLast();
-        ArrayDeque<Long> queue = new ArrayDeque<>();
-        Map<Long, Long> parent = new HashMap<>();
-        Map<Long, Integer> depth = new HashMap<>();
-        Map<Long, List<Long>> children = new HashMap<>();
-        Set<Long> unknown = new HashSet<>();
-        Set<Long> visited = new HashSet<>(excluded);
-        queue.add(cap);
-        depth.put(cap, 0);
-        boolean open = false;
-        while (!queue.isEmpty() && visited.size() < MAX_SEARCH_CELLS + excluded.size()) {
-            long from = queue.removeFirst();
-            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
-                if (dx == 0 && dz == 0) continue;
-                long cell = HunterCell.key(HunterCell.x(from) + dx, HunterCell.z(from) + dz);
-                if (!withinReach(cap, cell) || !view.exclusions().allowedStep(from, cell)) continue;
-                if (excluded.contains(cell) || wasFollowed(cell) && HunterPolyline.distance(cap, cell) > width / 2) continue;
-                HunterCellKnowledge knowledge = view.knowledge(cell);
-                if (!knowledge.trail()) {
-                    if (knowledge.open()) open = true;
-                    if (knowledge.open()) unknown.add(from);
-                    continue;
-                }
-                if (inEntryBand(cell)) continue;
-                if (!visited.add(cell)) continue;
-                parent.put(cell, from);
-                depth.put(cell, depth.get(from) + 1);
-                children.computeIfAbsent(from, key -> new ArrayList<>()).add(cell);
-                queue.addLast(cell);
-            }
-        }
-        open |= !queue.isEmpty();
-        List<Leaf> leaves = new ArrayList<>();
-        for (long cell : depth.keySet()) {
-            if (cell == cap || children.containsKey(cell)) continue;
-            int distance = depth.get(cell);
-            if (distance < leafDepth && !unknown.contains(cell)) continue;
-            leaves.add(new Leaf(cell, path(cap, cell, parent), distance));
-        }
+        TipExploration exploration = exploreTip(cap);
+        List<Leaf> leaves = findLeaves(cap, exploration);
         if (leaves.isEmpty()) {
-            return continuation(cap, parent, depth, open);
+            return continuation(cap, exploration.parent(), exploration.depth(), exploration.open());
         }
         List<List<Leaf>> groups = groups(leaves);
         if (groups.size() < 2) {
-            return continuation(cap, parent, depth, open);
+            return continuation(cap, exploration.parent(), exploration.depth(), exploration.open());
         }
         List<Leaf> representatives = new ArrayList<>();
         for (List<Leaf> group : groups) {
@@ -96,19 +60,12 @@ final class HunterTipSearch {
             if (representatives.isEmpty() || representatives.stream().allMatch(existing -> separated(existing, candidate))) representatives.add(candidate);
         }
         if (representatives.size() < 2) {
-            return continuation(cap, parent, depth, open);
+            return continuation(cap, exploration.parent(), exploration.depth(), exploration.open());
         }
-        int common = commonPrefix(representatives);
-        long split = common == 0 ? cap : representatives.getFirst().path().get(common - 1);
-        List<List<Long>> exits = new ArrayList<>();
-        for (Leaf leaf : representatives) {
-            List<Long> branch = common == 0 ? new ArrayList<>(List.of(cap)) : new ArrayList<>(leaf.path().subList(common - 1, leaf.path().size()));
-            if (common == 0) branch.addAll(leaf.path());
-            if (branch.size() > 1) exits.add(List.copyOf(branch));
-        }
-        List<Long> approach = common == 0 ? List.of() : representatives.getFirst().path().subList(0, common);
-        return new Result(simplified(cap, approach), common - 1, true, open, split, List.copyOf(exits));
+        return splitPaths(cap, representatives, exploration.open());
     }
+
+
 
     private List<List<Leaf>> groups(List<Leaf> leaves) {
         List<List<Leaf>> groups = new ArrayList<>();
@@ -230,4 +187,67 @@ final class HunterTipSearch {
         }
         return List.copyOf(result);
     }
+
+    private record TipExploration(Map<Long, Long> parent, Map<Long, Integer> depth,
+                                  Map<Long, List<Long>> children, Set<Long> unknown, boolean open) {}
+
+    private TipExploration exploreTip(long cap) {
+        ArrayDeque<Long> queue = new ArrayDeque<>();
+        Map<Long, Long> parent = new HashMap<>();
+        Map<Long, Integer> depth = new HashMap<>();
+        Map<Long, List<Long>> children = new HashMap<>();
+        Set<Long> unknown = new HashSet<>();
+        Set<Long> visited = new HashSet<>(excluded);
+        queue.add(cap);
+        depth.put(cap, 0);
+        boolean open = false;
+        while (!queue.isEmpty() && visited.size() < MAX_SEARCH_CELLS + excluded.size()) {
+            long from = queue.removeFirst();
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+                if (dx == 0 && dz == 0) continue;
+                long cell = HunterCell.key(HunterCell.x(from) + dx, HunterCell.z(from) + dz);
+                if (!withinReach(cap, cell) || !view.exclusions().allowedStep(from, cell)) continue;
+                if (excluded.contains(cell) || wasFollowed(cell) && HunterPolyline.distance(cap, cell) > width / 2) continue;
+                HunterCellKnowledge knowledge = view.knowledge(cell);
+                if (!knowledge.trail()) {
+                    if (knowledge.open()) open = true;
+                    if (knowledge.open()) unknown.add(from);
+                    continue;
+                }
+                if (inEntryBand(cell)) continue;
+                if (!visited.add(cell)) continue;
+                parent.put(cell, from);
+                depth.put(cell, depth.get(from) + 1);
+                children.computeIfAbsent(from, key -> new ArrayList<>()).add(cell);
+                queue.addLast(cell);
+            }
+        }
+        open |= !queue.isEmpty();
+        return new TipExploration(parent, depth, children, unknown, open);
+    }
+
+    private List<Leaf> findLeaves(long cap, TipExploration exploration) {
+        List<Leaf> leaves = new ArrayList<>();
+        for (long cell : exploration.depth().keySet()) {
+            if (cell == cap || exploration.children().containsKey(cell)) continue;
+            int distance = exploration.depth().get(cell);
+            if (distance < leafDepth && !exploration.unknown().contains(cell)) continue;
+            leaves.add(new Leaf(cell, path(cap, cell, exploration.parent()), distance));
+        }
+        return leaves;
+    }
+
+    private Result splitPaths(long cap, List<Leaf> representatives, boolean open) {
+        int common = commonPrefix(representatives);
+        long split = common == 0 ? cap : representatives.getFirst().path().get(common - 1);
+        List<List<Long>> exits = new ArrayList<>();
+        for (Leaf leaf : representatives) {
+            List<Long> branch = common == 0 ? new ArrayList<>(List.of(cap)) : new ArrayList<>(leaf.path().subList(common - 1, leaf.path().size()));
+            if (common == 0) branch.addAll(leaf.path());
+            if (branch.size() > 1) exits.add(List.copyOf(branch));
+        }
+        List<Long> approach = common == 0 ? List.of() : representatives.getFirst().path().subList(0, common);
+        return new Result(simplified(cap, approach), common - 1, true, open, split, List.copyOf(exits));
+    }
+
 }

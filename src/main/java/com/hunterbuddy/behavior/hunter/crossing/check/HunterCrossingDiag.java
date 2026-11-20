@@ -18,7 +18,8 @@ public final class HunterCrossingDiag {
     }
 
     public static String cut(String reason, BlockPos target, BlockPos player, String figures, String bot) {
-        return "reason=" + reason + " target=" + (target.getX() - player.getX()) + "," + (target.getY() - player.getY()) + "," + (target.getZ() - player.getZ()) + " " + figures + " bot=" + bot;
+        return "reason=" + reason + " target=" + (target.getX() - player.getX()) + "," + (target.getY() - player.getY()) + ","
+            + (target.getZ() - player.getZ()) + " " + figures + " bot=" + bot;
     }
 
     public static String bot(Sensors sensors) {

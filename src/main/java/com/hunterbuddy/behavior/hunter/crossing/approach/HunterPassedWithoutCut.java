@@ -54,7 +54,9 @@ public final class HunterPassedWithoutCut extends Action {
         HunterGroundBelow.Floor under = HunterGroundBelow.scan(check.route().world(), HunterDropPhysics.Motion.of(sensors).feet());
         HunterGroundBelow.Floor ahead = HunterGroundBelow.scan(check.route().world(), new BlockPos(predicted.getX(), sensors.feetY(), predicted.getZ()));
         BlockPos nativeGoal = ctx.bb().get(ctx.owner(), HunterNativeCourse.destinationKey()).orElse(null);
-        return String.format(Locale.ROOT, "PASSED_WITHOUT_CUT check=%s player=%.1f,%.1f,%.1f target=%s distance=%.1f lateral=%.1f gliding=%b safeToCut=%b stopped=%b passed=%b own=%b inLava=%b velocity=%.3f,%.3f,%.3f floor=%s predictedFloor=%s predictedDelta=%.1f,%.1f desiredDelta=%s nativeDelta=%s",
+        return String.format(Locale.ROOT,
+            "PASSED_WITHOUT_CUT check=%s player=%.1f,%.1f,%.1f target=%s distance=%.1f lateral=%.1f gliding=%b safeToCut=%b stopped=%b passed=%b own=%b inLava=%b velocity=%.3f,%.3f,%.3f floor=%s predictedFloor=%s predictedDelta=%.1f,%.1f desiredDelta=%s nativeDelta=%s"
+            ,
             check.id(), sensors.x(), sensors.y(), sensors.z(), HunterCellText.of(approach.point()), approach.distance(sensors),
             approach.lateral(sensors), sensors.gliding(), safeToCut, leg.watch().stopped(), approach.passed(sensors), check.route().outputs().ownElytra(),
             sensors.inLava(), sensors.velocityX(), sensors.velocityY(), sensors.velocityZ(), floorText(under, sensors), floorText(ahead, sensors),

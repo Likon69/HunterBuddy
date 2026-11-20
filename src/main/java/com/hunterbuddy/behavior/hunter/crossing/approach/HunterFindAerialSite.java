@@ -20,7 +20,8 @@ public final class HunterFindAerialSite extends Action {
         try {
             Direction direction = check.route().world().client().player.getHorizontalFacing();
             for (int turn = 0; turn < 4; turn++, direction = direction.rotateYClockwise()) {
-                HunterPortalSite site = HunterPortalSite.aerial(check.route().world(), check.platform().cell().up(), direction, cell -> check.route().pendingCells().pending(cell, ctx.tick()));
+                HunterPortalSite site = HunterPortalSite.aerial(check.route().world(), check.platform().cell().up(), direction,
+                    cell -> check.route().pendingCells().pending(cell, ctx.tick()));
                 if (site != null) { check.portalState().chooseSite(site); return Success.INSTANCE; }
             }
             return fail(FailureCode.UNREACHABLE, "no free aerial portal site");

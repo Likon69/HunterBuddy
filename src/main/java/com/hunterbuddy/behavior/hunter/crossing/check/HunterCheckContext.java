@@ -99,7 +99,8 @@ public final class HunterCheckContext {
     }
 
     public void abort(String reason, HunterCheckRecord.Result failure) {
-        if (!aim.transientAbort() && reused.present() && aim.lastAttemptUsed()) route.skipMemory().noteFailedPortal(HunterPortalGeometry.portalKey(originDimension, reused.portal()));
+        boolean failedReusedPortal = (!aim.transientAbort() && reused.present() && aim.lastAttemptUsed());
+        if (failedReusedPortal) route.skipMemory().noteFailedPortal(HunterPortalGeometry.portalKey(originDimension, reused.portal()));
         outcome.abort(this, reason, failure);
         route.runtime().log("PORTAL_ABORT check=" + id + " result=" + outcome.result() + " reason=" + reason);
         route.runtime().log("CROSSING_DIAG phase=abort check=" + id + " " + aim.takeDiag(reason));
@@ -161,7 +162,8 @@ public final class HunterCheckContext {
     HunterCheckRecord record() {
         Map<String, Long> durations = stages.durationsAt(System.currentTimeMillis());
         return new HunterCheckRecord(id, node, journey.nether(), journey.expected(), journey.destination(), startedAt, System.currentTimeMillis() - startedAt,
-            durations, outcome.result(), outcome.flags(), HunterCheckRecord.Coverage.around(journey.nether()), outcome.eras(), outcome.signals(), outcome.detail(), List.of(), targetDimension);
+            durations, outcome.result(), outcome.flags(), HunterCheckRecord.Coverage.around(journey.nether()), outcome.eras(), outcome.signals(),
+                outcome.detail(), List.of(), targetDimension);
     }
 
     public static Key<String> failureKey() { return CHECK_FAILURE; }

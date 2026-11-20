@@ -249,46 +249,57 @@ public final class TreeRoot {
 
     private void tickRunning(Sensors sensors) {
         if (landingStopReason != null) {
-            HookEntry flight = hooks.entries().stream().filter(entry -> entry.hook() == Hook.FLIGHT)
-                .findFirst().orElse(null);
-            if (sensors.dead()) {
-                if (flight != null) flight.node().halt(ctx, ExitReason.DEAD);
-                stopNow(ExitReason.DEAD, landingStopDetail + "; player died during landing");
-            } else if (sensors.onGround() || sensors.inWater() || sensors.submerged()) {
-                if (flight != null) flight.node().halt(ctx, landingStopReason);
-                stopNow(landingStopReason, landingStopDetail);
-            } else {
-                if (flight == null) stopNow(ExitReason.FAILED, landingStopDetail + "; FlightKeeper unavailable");
-                else {
-                    NodeResult result = flight.node().execute(ctx);
-                    if (result instanceof Failure failure) {
-                        flight.node().halt(ctx, ExitReason.FAILED);
-                        stopNow(ExitReason.FAILED, landingStopReason + ": " + landingStopDetail + "; FlightKeeper failed ["
-                            + failure.code() + "]: " + failure.reason());
-                    }
-                }
-            }
+            tickLanding(sensors);
             return;
         }
+        if (pauseForReadyGate(sensors)) return;
+        tickActive(sensors);
+    }
+
+    private void tickLanding(Sensors sensors) {
+        HookEntry flight = hooks.entries().stream().filter(entry -> entry.hook() == Hook.FLIGHT)
+            .findFirst().orElse(null);
+        if (sensors.dead()) {
+            if (flight != null) flight.node().halt(ctx, ExitReason.DEAD);
+            stopNow(ExitReason.DEAD, landingStopDetail + "; player died during landing");
+        } else if (sensors.onGround() || sensors.inWater() || sensors.submerged()) {
+            if (flight != null) flight.node().halt(ctx, landingStopReason);
+            stopNow(landingStopReason, landingStopDetail);
+        } else {
+            if (flight == null) stopNow(ExitReason.FAILED, landingStopDetail + "; FlightKeeper unavailable");
+            else {
+                NodeResult result = flight.node().execute(ctx);
+                if (result instanceof Failure failure) {
+                    flight.node().halt(ctx, ExitReason.FAILED);
+                    stopNow(ExitReason.FAILED, landingStopReason + ": " + landingStopDetail + "; FlightKeeper failed ["
+                        + failure.code() + "]: " + failure.reason());
+                }
+            }
+        }
+    }
+
+    private boolean pauseForReadyGate(Sensors sensors) {
         synchronizeTaskOwner();
         ctx.gates().poll(sensors);
         HookEntry session = readyEntry(Hook.SESSION);
         if (session == null && hookReady(Hook.DEATH)) {
             if (pauseEntry != null) pauseEntry.guard().halt(ctx, ExitReason.DEAD);
             hooks.build().execute(ctx);
-            return;
+            return true;
         }
         boolean userPaused = ctx.gates().active().stream().anyMatch(owner -> owner.name().equals(GateOwner.USER_PAUSE));
-        HookEntry gate = session == null && userPaused ? null : session == null ? hooks.entries().stream().filter(entry -> entry.node() instanceof GateWait)
-            .filter(entry -> !sensors.gliding() || entry.hook() == Hook.REGEAR)
-            .filter(entry -> entry.guard().cooledDown(ctx.tick()) && entry.guard().eligible(ctx)).findFirst().orElse(null) : session;
+        HookEntry gate = pauseGate(session, userPaused, sensors);
         List<GateOwner> activeGates = ctx.gates().active().stream()
             .filter(owner -> owner.user() || !sensors.gliding() || owner.hook() == Hook.REGEAR)
             .filter(owner -> owner.user() || !gateCoolingDown(owner.hook())).toList();
         if (gate != null || !activeGates.isEmpty()) {
             pause(gate, sensors, activeGates);
-            return;
+            return true;
         }
+        return false;
+    }
+
+    private void tickActive(Sensors sensors) {
         if (state == RootState.PAUSED && !resume()) return;
         ctx.clock().countActive();
         ctx.monitor().sample(ctx.clock(), sensors);
@@ -315,6 +326,11 @@ public final class TreeRoot {
         if (recovering) hooks.build().halt(ctx, ExitReason.GUARD_LOST);
         Node active = recovering ? recovery : hooks.build();
         NodeResult result = active.execute(ctx);
+        recordEvidence();
+        completeTick(active, result);
+    }
+
+    private void recordEvidence() {
         if (ctx.evidenceSequence() != evidenceSequence) {
             evidenceSequence = ctx.evidenceSequence();
             attemptBaselineMs = 0;
@@ -324,6 +340,9 @@ public final class TreeRoot {
                 provenEvidenceSequence = ctx.evidenceSequence();
             }
         }
+    }
+
+    private void completeTick(Node active, NodeResult result) {
         if (result instanceof Running) return;
         if (recovering) {
             completeRecovery(result);
@@ -349,7 +368,9 @@ public final class TreeRoot {
             ctx.event(active, Kind.MONITOR, FailureCode.LOOP, "root loop", "completions=20");
             enterRecovery();
         }
-    }
+        }
+
+
 
     private boolean hookReady(Hook hook) {
         return readyEntry(hook) != null;
@@ -486,4 +507,13 @@ public final class TreeRoot {
         long elapsed = Math.max(0, ctx.monitor().inactiveMs() - attemptBaselineMs);
         return Math.max(0, ctx.monitor().windowMs() - elapsed);
     }
+
+    private HookEntry pauseGate(HookEntry session, boolean userPaused, Sensors sensors) {
+        if (session == null && userPaused) return null;
+        if (session == null) return hooks.entries().stream().filter(entry -> entry.node() instanceof GateWait)
+            .filter(entry -> !sensors.gliding() || entry.hook() == Hook.REGEAR)
+            .filter(entry -> entry.guard().cooledDown(ctx.tick()) && entry.guard().eligible(ctx)).findFirst().orElse(null);
+        return session;
+    }
+
 }

@@ -19,7 +19,8 @@ public final class HunterNoteCrossingCost extends Action {
             if (check.returning()) return Success.INSTANCE;
             long duration = System.currentTimeMillis() - check.startedAt();
             check.route().crossingLearning().knowledge().cost().measured(duration);
-            check.route().runtime().log("CROSSING_COST check=" + check.id() + " ms=" + duration + " median_seconds=" + check.route().crossingLearning().knowledge().cost().seconds());
+            check.route().runtime().log("CROSSING_COST check=" + check.id() + " ms=" + duration + " median_seconds="
+                + check.route().crossingLearning().knowledge().cost().seconds());
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }

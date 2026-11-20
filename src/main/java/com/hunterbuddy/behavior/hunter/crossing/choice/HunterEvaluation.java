@@ -71,7 +71,8 @@ public final class HunterEvaluation {
         HunterNode displayed = null;
         for (var entry : grids.entrySet()) {
             HunterGrid grid = entry.getValue();
-            if (entry.getKey() == world.dimension()) new HunterPortalFrames(new WorldReader(client), message -> log.accept("HunterBot " + message), route == null ? null : route.ownPortals().userPortals()).refresh(grid);
+            if (entry.getKey() == world.dimension()) new HunterPortalFrames(new WorldReader(client), message -> log.accept("HunterBot " + message),
+                route == null ? null : route.ownPortals().userPortals()).refresh(grid);
             Set<String> selected = new LinkedHashSet<>(grid.changedNodes());
             if (entry.getKey() == world.dimension()) {
                 int x = client.player.getChunkPos().x;

@@ -49,67 +49,16 @@ public final class HunterAcquireTrail extends Action {
         try {
             HunterGrid grid = route.runtime().regions().grid();
             if (grid == null || !route.session().memoryLoaded()) return waiting(ctx, "waiting for regional memory and perception");
-            ArrivalView view = route.crossingRun().arrival() && (ctx.tick() - arrivalWaitStarted < ARRIVAL_VIEW_WAIT_TICKS || !arrivalViewLogged) ? arrivalView(grid) : null;
-            if (view != null && ctx.tick() - arrivalWaitStarted < ARRIVAL_VIEW_WAIT_TICKS && !view.ready()) {
-                return waiting(ctx, "waiting for the arrival view to load");
-            }
-            if (view != null && !arrivalViewLogged) {
-                arrivalViewLogged = true;
-                route.runtime().log("ARRIVAL_VIEW seen=" + view.seen() + "/" + view.total() + " oldChunks=" + view.old() + "/" + view.total() + " genArrivals=" + view.generated()
-                    + " waited=" + (ctx.tick() - arrivalWaitStarted) + " ready=" + view.ready());
-            }
-            double heading = route.acquisition().acquisitionHeading();
-            HunterSegment segment = route.navigation().nearest(grid, route.session().dimension(), route.navigation().x(), route.navigation().z(), heading, route.navigation().tuning(), ChunkEra.OLD_112, route.crossingRun().arrival());
-            if (segment != null) {
-                if (route.crossingRun().arrival()) heading = direction(segment.centerline().stream()
-                    .max(Comparator.comparingDouble(cell -> distance(cell, ctx))).orElseThrow(), ctx);
-                route.branch().select(segment, heading);
-                route.movement().aim(route.branch().lastKnown(), ctx);
-                noteTrailAfterCrossing();
-                route.acquisition().markAcquired();
-                route.runState().waiting(null, ctx.tick());
-                return Success.INSTANCE;
-            }
-            HunterBand band = route.crossingRun().arrival() ? arrivalBand(grid) : band(grid, heading);
-            if (band != null) {
-                if (route.crossingRun().arrival()) heading = direction(band.center(), ctx);
-                followBand(band.center(), heading, ctx);
-                return Success.INSTANCE;
-            }
-            Long modern = route.navigation().modernTrail(grid, route.session().dimension(), route.navigation().x(), route.navigation().z(),
-                route.player().viewDistance(), route.navigation().tuning(), route.settings().integer("modern-highway-corridor"));
-            if (modern != null) {
-                followBand(modern, heading, ctx);
-                return Success.INSTANCE;
-            }
-            HunterCrossing crossing = route.passageZones().openCrossing();
-            if (crossing != null) {
-                route.crossingLearning().nothingFoundAfterCrossing();
-                route.acquisition().markAcquired();
-                route.runState().waiting(null, ctx.tick());
-                route.runtime().log("CROSSING_EMPTY crossing=" + crossing.id());
-                return Success.INSTANCE;
-            }
-            if (!route.choice().frontierReady()) return waiting(ctx, "waiting for saved private frontier");
-            if (route.choice().next() == null) {
-                route.acquisition().noteNoTrailAvailable();
-                route.choice().retryFrontierRead();
-                route.runState().waiting("no private trail in sight (highway excluded)", ctx.tick());
-                return new Running("no private trail band under the player in the look direction");
-            }
-            route.choice().selectNext();
-            route.branch().chooseFrontier(route.choice().next());
-            route.branch().reopenFrontiers();
-            if (route.crossingRun().arrival()) route.crossingLearning().nothingFoundAfterCrossing();
-            route.acquisition().markAcquired();
-            route.navigation().paths().forget();
-            HunterPathResult<Long> waypoint = route.navigation().travelWaypoint(route.branch().frontier().target(), "FRONTIER_PATH id=" + route.branch().frontier().id());
-            if (!(waypoint instanceof HunterPathResult.Pending<Long>)) route.movement().aim(waypoint.require(), ctx);
-            route.runState().waiting(null, ctx.tick());
-            return Success.INSTANCE;
+            NodeResult arrival = awaitArrivalView(ctx, grid);
+            if (arrival != null) return arrival;
+            NodeResult acquired = acquireVisibleTrail(ctx, grid);
+            if (acquired != null) return acquired;
+            return acquireSavedFrontier(ctx);
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
     }
+
+
 
     private void followBand(long center, double direction, TickContext ctx) {
         route.branch().selectBand(center, direction);
@@ -186,4 +135,74 @@ public final class HunterAcquireTrail extends Action {
         route.runState().waiting(reason, ctx.tick());
         return new Running(reason);
     }
+
+    private NodeResult awaitArrivalView(TickContext ctx, HunterGrid grid) {
+        ArrivalView view = route.crossingRun().arrival() && (ctx.tick() - arrivalWaitStarted < ARRIVAL_VIEW_WAIT_TICKS || !arrivalViewLogged) ? arrivalView(grid) : null;
+        if (view != null && ctx.tick() - arrivalWaitStarted < ARRIVAL_VIEW_WAIT_TICKS && !view.ready()) {
+            return waiting(ctx, "waiting for the arrival view to load");
+        }
+        if (view != null && !arrivalViewLogged) {
+            arrivalViewLogged = true;
+            route.runtime().log("ARRIVAL_VIEW seen=" + view.seen() + "/" + view.total() + " oldChunks=" + view.old() + "/" + view.total() + " genArrivals=" + view.generated()
+                + " waited=" + (ctx.tick() - arrivalWaitStarted) + " ready=" + view.ready());
+        }
+        return null;
+    }
+
+    private NodeResult acquireVisibleTrail(TickContext ctx, HunterGrid grid) {
+        double heading = route.acquisition().acquisitionHeading();
+        HunterSegment segment = route.navigation().nearest(grid, route.session().dimension(), route.navigation().x(), route.navigation().z(), heading, route.navigation().tuning(), ChunkEra.OLD_112, route.crossingRun().arrival());
+        if (segment != null) {
+            if (route.crossingRun().arrival()) heading = direction(segment.centerline().stream()
+                .max(Comparator.comparingDouble(cell -> distance(cell, ctx))).orElseThrow(), ctx);
+            route.branch().select(segment, heading);
+            route.movement().aim(route.branch().lastKnown(), ctx);
+            noteTrailAfterCrossing();
+            route.acquisition().markAcquired();
+            route.runState().waiting(null, ctx.tick());
+            return Success.INSTANCE;
+        }
+        HunterBand band = route.crossingRun().arrival() ? arrivalBand(grid) : band(grid, heading);
+        if (band != null) {
+            if (route.crossingRun().arrival()) heading = direction(band.center(), ctx);
+            followBand(band.center(), heading, ctx);
+            return Success.INSTANCE;
+        }
+        Long modern = route.navigation().modernTrail(grid, route.session().dimension(), route.navigation().x(), route.navigation().z(),
+            route.player().viewDistance(), route.navigation().tuning(), route.settings().integer("modern-highway-corridor"));
+        if (modern != null) {
+            followBand(modern, heading, ctx);
+            return Success.INSTANCE;
+        }
+        return null;
+    }
+
+    private NodeResult acquireSavedFrontier(TickContext ctx) {
+        HunterCrossing crossing = route.passageZones().openCrossing();
+        if (crossing != null) {
+            route.crossingLearning().nothingFoundAfterCrossing();
+            route.acquisition().markAcquired();
+            route.runState().waiting(null, ctx.tick());
+            route.runtime().log("CROSSING_EMPTY crossing=" + crossing.id());
+            return Success.INSTANCE;
+        }
+        if (!route.choice().frontierReady()) return waiting(ctx, "waiting for saved private frontier");
+        if (route.choice().next() == null) {
+            route.acquisition().noteNoTrailAvailable();
+            route.choice().retryFrontierRead();
+            route.runState().waiting("no private trail in sight (highway excluded)", ctx.tick());
+            return new Running("no private trail band under the player in the look direction");
+        }
+        route.choice().selectNext();
+        route.branch().chooseFrontier(route.choice().next());
+        route.branch().reopenFrontiers();
+        if (route.crossingRun().arrival()) route.crossingLearning().nothingFoundAfterCrossing();
+        route.acquisition().markAcquired();
+        route.navigation().paths().forget();
+        HunterPathResult<Long> waypoint = route.navigation().travelWaypoint(route.branch().frontier().target(), "FRONTIER_PATH id=" + route.branch().frontier().id());
+        if (!(waypoint instanceof HunterPathResult.Pending<Long>)) route.movement().aim(waypoint.require(), ctx);
+        route.runState().waiting(null, ctx.tick());
+        return Success.INSTANCE;
+    }
+
 }

@@ -71,49 +71,7 @@ final class EngineTick {
         ctx.monitor().sampleValidity(sampleValidity);
         try {
             try {
-                clock.advance();
-                Sensors capturedSensors = Objects.requireNonNull(capture.get(), "sensor capture returned null");
-                ctx.bb().world(persistence.storeAbsent() ? capturedSensors.dimensionKey() + "/" + capturedSensors.worldId() + "/" + capturedSensors.playerId() : persistence.worldKey());
-                ctx.begin(capturedSensors);
-                MemoryLoadResult memory = persistence.loadMemory();
-                if (memory.stops()) lifecycle.stopNow(memory.stopReason(), memory.stopDetail());
-                if (!memory.ready()) { lifecycle.root().sessionCause("loading persistent world"); ctx.end(); return; }
-                if (lifecycle.suspended()) {
-                    if (!connection.connected()) { lifecycle.root().sessionCause("waiting for GameJoined"); ctx.end(); return; }
-                    ResumeGate.Decision decision = routines.session().resume(capturedSensors, clock.nowMs());
-                    lifecycle.root().sessionCause(decision.cause());
-                    if (decision.state() == ResumeGate.State.STOP || decision.state() == ResumeGate.State.DEAD) {
-                        lifecycle.stopNow(decision.state() == ResumeGate.State.DEAD ? ExitReason.DEAD : ExitReason.STOPPED, decision.cause());
-                    } else if (decision.state() == ResumeGate.State.READY) {
-                        ctx.bb().restoreOwner(botSlot.botOwner());
-                        ctx.resetSeries();
-                        lifecycle.callBot(EngineBotLifecycle.Callback.RESUME, () -> botSlot.bot().onResume(botSlot.botContext()));
-                        lifecycle.root().resumeSession();
-                        ctx.event(hooks.build(), Kind.BOT, null, TraceReasons.RECONNECTED, "RESUME gate=ok");
-                    }
-                    ctx.end();
-                    return;
-                }
-                plugins.pulse();
-                long activeBefore = clock.activeMs();
-                try {
-                    lifecycle.root().tick(capturedSensors);
-                } finally {
-                    if (botSlot.stats() != null) {
-                        botSlot.stats().sampleTime(clock.activeMs() - activeBefore, ctx.executedHook());
-                        if (lifecycle.root().state() == RootState.PAUSED) botSlot.stats().samplePause(clock.activeGapMs(), ctx.executedHook() != null ? ctx.executedHook()
-                            : ctx.gates().active().isEmpty() ? Hook.BOT_PRE : ctx.gates().active().getFirst().hook());
-                    }
-                }
-                plugins.applyPendingCleanup();
-                if (lifecycle.running()) {
-                    while (!pending.isEmpty()) pending.removeFirst().run();
-                }
-                hooks.applyPendingChanges(ctx);
-                plugins.applyPendingCleanup();
-                ctx.end();
-                ctx.outputs().flush(ctx.tick());
-                persistence.saveIfDue();
+                if (!captureAndTick(capture)) return;
             } catch (RuntimeException ex) {
                 pending.clear();
                 lifecycle.root().fault(ex);
@@ -129,9 +87,72 @@ final class EngineTick {
         }
     }
 
+    private boolean captureAndTick(Supplier<Sensors> capture) {
+        clock.advance();
+        Sensors capturedSensors = Objects.requireNonNull(capture.get(), "sensor capture returned null");
+        ctx.bb().world(persistence.storeAbsent() ? capturedSensors.dimensionKey() + "/" + capturedSensors.worldId() + "/" + capturedSensors.playerId() : persistence.worldKey());
+        ctx.begin(capturedSensors);
+        MemoryLoadResult memory = persistence.loadMemory();
+        if (memory.stops()) lifecycle.stopNow(memory.stopReason(), memory.stopDetail());
+        if (!memory.ready()) { lifecycle.root().sessionCause("loading persistent world"); ctx.end(); return false; }
+        if (lifecycle.suspended()) {
+            resumeSuspended(capturedSensors);
+            return false;
+        }
+        plugins.pulse();
+        tickRoot(capturedSensors);
+        plugins.applyPendingCleanup();
+        if (lifecycle.running()) {
+            while (!pending.isEmpty()) pending.removeFirst().run();
+        }
+        hooks.applyPendingChanges(ctx);
+        plugins.applyPendingCleanup();
+        ctx.end();
+        ctx.outputs().flush(ctx.tick());
+        persistence.saveIfDue();
+        return true;
+    }
+
+    private void resumeSuspended(Sensors capturedSensors) {
+        if (!connection.connected()) { lifecycle.root().sessionCause("waiting for GameJoined"); ctx.end(); return; }
+        ResumeGate.Decision decision = routines.session().resume(capturedSensors, clock.nowMs());
+        lifecycle.root().sessionCause(decision.cause());
+        if (decision.state() == ResumeGate.State.STOP || decision.state() == ResumeGate.State.DEAD) {
+            lifecycle.stopNow(decision.state() == ResumeGate.State.DEAD ? ExitReason.DEAD : ExitReason.STOPPED, decision.cause());
+        } else if (decision.state() == ResumeGate.State.READY) {
+            ctx.bb().restoreOwner(botSlot.botOwner());
+            ctx.resetSeries();
+            lifecycle.callBot(EngineBotLifecycle.Callback.RESUME, () -> botSlot.bot().onResume(botSlot.botContext()));
+            lifecycle.root().resumeSession();
+            ctx.event(hooks.build(), Kind.BOT, null, TraceReasons.RECONNECTED, "RESUME gate=ok");
+        }
+        ctx.end();
+        return;
+
+    }
+
+    private void tickRoot(Sensors capturedSensors) {
+        long activeBefore = clock.activeMs();
+        try {
+            lifecycle.root().tick(capturedSensors);
+        } finally {
+            if (botSlot.stats() != null) {
+                botSlot.stats().sampleTime(clock.activeMs() - activeBefore, ctx.executedHook());
+                if (lifecycle.root().state() == RootState.PAUSED) botSlot.stats().samplePause(clock.activeGapMs(), pausedHook());
+            }
+        }
+    }
+
     void tickPost() {
         if (!lifecycle.running()) return;
         try { lifecycle.root().tickPost(); ctx.end(); }
         catch (RuntimeException ex) { lifecycle.fault(ex); }
     }
+
+    private Hook pausedHook() {
+        if (ctx.executedHook() != null) return ctx.executedHook();
+        if (ctx.gates().active().isEmpty()) return Hook.BOT_PRE;
+        return ctx.gates().active().getFirst().hook();
+    }
+
 }

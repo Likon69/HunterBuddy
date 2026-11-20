@@ -83,45 +83,12 @@ public final class PrepareLogisticsSite extends Node {
             if (!state.activeZone().containsWithMargin(pos.getX() + 0.5, pos.getZ() + 0.5, 3) || world.state(pos).hasBlockEntity()
                 || world.hardness(pos) < 0 || outputs.mining().protectedBlock(pos)) return fail(FailureCode.UNREACHABLE,
                     "choose another logistics place: protected terrain");
-            if (child != null && !traveling && pos.equals(world.feet().down())) {
-                child.halt(ctx, ExitReason.PREEMPTED);
-                child = null;
-            }
-            if (child == null) {
-                if (pos.equals(world.feet().down())
-                    || world.client().player.getEyePos().squaredDistanceTo(Vec3d.ofCenter(pos)) > 4.5 * 4.5) {
-                    BlockPos stand = safeStanding(pos);
-                    if (stand == null) return fail(FailureCode.UNREACHABLE, "no safe supported position for shelter excavation");
-                    child = GroundTravel.build(stand, 0, baritone, outputs);
-                    traveling = true;
-                    TreeValidator.validate(child);
-                    TreeValidator.bind(child, path() + "/reach-excavation", ctx.owner(), hook());
-                    return new Running("moving within reach of the excavation");
-                }
-                Key<BlockPos> key = new Key<>("logistics-excavation", BlockPos.class, Scope.OWNER, false);
-                child = new Timeout(300, new WithLease(Set.of(Resource.MINING), LeasePolicy.WAIT,
-                    new Sequence("clear-logistics-space", new SetValue<>(key, tick -> pos),
-                        new Guard(new Condition("excavation does not remove player support", sensors -> !pos.equals(world.feet().down())),
-                            new BreakBlock(key, false, world, outputs)))));
-                TreeValidator.validate(child);
-                TreeValidator.bind(child, path() + "/excavate", ctx.owner(), hook());
-            }
-            NodeResult result = child.execute(ctx);
-            if (result instanceof Failure) return result;
-            if (traveling && result instanceof Success) {
-                child = null;
-                traveling = false;
-                return new Running("excavation reached");
-            }
-            if (result instanceof Success) {
-                child = null;
-                index++;
-                return new Running("excavating flat dry logistics space");
-            }
-            return result;
+            return excavatePosition(ctx, pos);
         }
         return Success.INSTANCE;
     }
+
+
 
     private BlockPos safeStanding(BlockPos target) {
         BlockPos best = null;
@@ -139,4 +106,44 @@ public final class PrepareLogisticsSite extends Node {
         }
         return best;
     }
+
+    private NodeResult excavatePosition(TickContext ctx, BlockPos pos) {
+        if (child != null && !traveling && pos.equals(world.feet().down())) {
+            child.halt(ctx, ExitReason.PREEMPTED);
+            child = null;
+        }
+        if (child == null) {
+            if (pos.equals(world.feet().down())
+                || world.client().player.getEyePos().squaredDistanceTo(Vec3d.ofCenter(pos)) > 4.5 * 4.5) {
+                BlockPos stand = safeStanding(pos);
+                if (stand == null) return fail(FailureCode.UNREACHABLE, "no safe supported position for shelter excavation");
+                child = GroundTravel.build(stand, 0, baritone, outputs);
+                traveling = true;
+                TreeValidator.validate(child);
+                TreeValidator.bind(child, path() + "/reach-excavation", ctx.owner(), hook());
+                return new Running("moving within reach of the excavation");
+            }
+            Key<BlockPos> key = new Key<>("logistics-excavation", BlockPos.class, Scope.OWNER, false);
+            child = new Timeout(300, new WithLease(Set.of(Resource.MINING), LeasePolicy.WAIT,
+                new Sequence("clear-logistics-space", new SetValue<>(key, tick -> pos),
+                    new Guard(new Condition("excavation does not remove player support", sensors -> !pos.equals(world.feet().down())),
+                        new BreakBlock(key, false, world, outputs)))));
+            TreeValidator.validate(child);
+            TreeValidator.bind(child, path() + "/excavate", ctx.owner(), hook());
+        }
+        NodeResult result = child.execute(ctx);
+        if (result instanceof Failure) return result;
+        if (traveling && result instanceof Success) {
+            child = null;
+            traveling = false;
+            return new Running("excavation reached");
+        }
+        if (result instanceof Success) {
+            child = null;
+            index++;
+            return new Running("excavating flat dry logistics space");
+        }
+        return result;
+    }
+
 }

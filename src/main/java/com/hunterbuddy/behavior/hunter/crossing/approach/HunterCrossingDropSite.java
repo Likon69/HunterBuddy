@@ -29,7 +29,9 @@ final class HunterCrossingDropSite implements HunterDropSite {
 
     @Override
     public boolean cutReady(Sensors sensors) {
-        if (check.reused().present() || !check.aim().chosen() || !sensors.gliding() || !HunterGroundBelow.cutForCrossing(check.route().world(), sensors, check.route().settings().integer("lava-anchor-margin"))) return false;
+        boolean unsafeToCut = (check.reused().present() || !check.aim().chosen() || !sensors.gliding()
+            || !HunterGroundBelow.cutForCrossing(check.route().world(), sensors, check.route().settings().integer("lava-anchor-margin")));
+        if (unsafeToCut) return false;
         return withinCutDistance(sensors) && dropColumnAllowed(sensors) && HunterAirAnchorTree.noLavaBelow(check.route());
     }
 

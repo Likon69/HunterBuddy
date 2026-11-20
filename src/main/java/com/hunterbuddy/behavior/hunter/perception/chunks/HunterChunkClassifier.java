@@ -34,6 +34,49 @@ public final class HunterChunkClassifier {
 
     public Observation classify(HunterChunkSnapshot chunk, int minSections) {
         long started = System.nanoTime();
+        BiomeEvidence biomes = readBiomes(chunk);
+        BlockEvidence blocks = readBlocks(chunk, biomes.modern());
+        PaletteEvidence evidence = readPalettes(chunk, minSections);
+        PaletteState palette = paletteState(biomes.plains(), evidence);
+        boolean conversion = evidence.positive() >= minSections;
+        boolean fresh = chunk.received() && (biomes.plains() || conversion);
+        ChunkEra era = classifyEra(blocks.modern(), fresh, chunk, palette);
+        int flags = HunterCell.FIRST_RECEIPT | (biomes.modern() ? HunterCell.MODERN_BIOME : 0)
+            | (biomes.plains() ? HunterCell.PLAINS_BIOME : 0);
+        if (era == ChunkEra.OLD_112 && conversion) {
+            flags |= HunterCell.VIRGIN;
+            if (chunk.received() && chunk.timing().arrival() == HunterCell.Arrival.MEM) flags |= HunterCell.OLD_FIRST_LOAD_OTHER;
+        }
+        HunterBedrock112.Result bedrock = chunk.dimension() == HunterDimension.NETHER
+            ? new HunterBedrock112().compare(chunk.x(), chunk.z(), key -> state(chunk, key & 15, key >>> 8, key >>> 4 & 15).isOf(Blocks.BEDROCK))
+            : new HunterBedrock112.Result(0, 0);
+        HunterCell cell = new HunterCell(chunk.x(), chunk.z(), era, chunk.seenAt(), chunk.seenAt(), palette,
+            (int) Math.min(Integer.MAX_VALUE, chunk.timing().delay()), chunk.timing().arrival(), flags);
+        List<HunterSignal> signals = new HunterBlockSignals().scan(chunk, era);
+        return new Observation(chunk.server(), chunk.dimension(), chunk.session(), cell, blocks.portal(), chunk.received(),
+            new HunterMeasurements.Sample(bedrock.matches(), bedrock.compared(), blocks.fires(), System.nanoTime() - started), signals);
+    }
+
+
+
+    private boolean agedFire(BlockState state) {
+        return state.isOf(Blocks.FIRE) && state.get(FireBlock.AGE) > 0;
+    }
+
+    private BlockState state(HunterChunkSnapshot chunk, int x, int y, int z) {
+        int index = Math.floorDiv(y - chunk.bottomY(), 16);
+        return index < 0 || index >= chunk.sections().size() ? Blocks.AIR.getDefaultState()
+            : chunk.sections().get(index).getBlockState(x, Math.floorMod(y, 16), z);
+    }
+
+    public record Observation(String server, HunterDimension dimension, int session, HunterCell cell, BlockPos activePortal,
+                              boolean received, HunterMeasurements.Sample measurement, List<HunterSignal> signals) {}
+
+    private record BiomeEvidence(boolean modern, boolean plains) {}
+    private record BlockEvidence(boolean modern, BlockPos portal, int fires) {}
+    private record PaletteEvidence(boolean readable, boolean nonLinear, boolean ghosts, int positive) {}
+
+    private BiomeEvidence readBiomes(HunterChunkSnapshot chunk) {
         boolean modernBiome = false;
         boolean plains = false;
         if (chunk.dimension() == HunterDimension.NETHER) for (ChunkSection section : chunk.sections()) {
@@ -47,6 +90,10 @@ public final class HunterChunkClassifier {
                 modernBiome |= !biome.matchesKey(BiomeKeys.NETHER_WASTES);
             }
         }
+        return new BiomeEvidence(modernBiome, plains);
+    }
+
+    private BlockEvidence readBlocks(HunterChunkSnapshot chunk, boolean modernBiome) {
         Set<Block> markers = chunk.dimension() == HunterDimension.NETHER ? NETHER_MARKERS : OVERWORLD_MARKERS;
         boolean modern = modernBiome;
         BlockPos portal = null;
@@ -68,6 +115,10 @@ public final class HunterChunkClassifier {
                 if (fireCandidate && agedFire(state) && state(chunk, x, bottom + y - 1, z).isOf(Blocks.NETHERRACK)) fires++;
             }
         }
+        return new BlockEvidence(modern, portal, fires);
+    }
+
+    private PaletteEvidence readPalettes(HunterChunkSnapshot chunk, int minSections) {
         boolean readable = false;
         boolean nonLinear = false;
         boolean ghosts = false;
@@ -79,40 +130,24 @@ public final class HunterChunkClassifier {
             ghosts |= result.ghosts();
             if ((result.nonLinear() || result.ghosts()) && ++positive >= minSections) break;
         }
-        PaletteState palette = plains ? PaletteState.PLAINS_GHOST : nonLinear && ghosts ? PaletteState.NON_LINEAR_GHOSTS
-            : ghosts ? PaletteState.GHOSTS : nonLinear ? PaletteState.NON_LINEAR : readable ? PaletteState.LINEAR : PaletteState.UNKNOWN;
-        boolean conversion = positive >= minSections;
-        boolean fresh = chunk.received() && (plains || conversion);
-        ChunkEra era = !modern ? ChunkEra.OLD_112
-            : fresh && chunk.timing().origin() == HunterArrivalTracker.Origin.SELF_ESTIMATE ? ChunkEra.MODERN_FRESH_MINE
-            : fresh && chunk.timing().origin() == HunterArrivalTracker.Origin.OTHER_ESTIMATE ? ChunkEra.MODERN_FRESH_OTHER
-            : !fresh && palette == PaletteState.LINEAR ? ChunkEra.MODERN_STORED : ChunkEra.MODERN_UNCERTAIN;
-        int flags = HunterCell.FIRST_RECEIPT | (modernBiome ? HunterCell.MODERN_BIOME : 0)
-            | (plains ? HunterCell.PLAINS_BIOME : 0);
-        if (era == ChunkEra.OLD_112 && conversion) {
-            flags |= HunterCell.VIRGIN;
-            if (chunk.received() && chunk.timing().arrival() == HunterCell.Arrival.MEM) flags |= HunterCell.OLD_FIRST_LOAD_OTHER;
-        }
-        HunterBedrock112.Result bedrock = chunk.dimension() == HunterDimension.NETHER
-            ? new HunterBedrock112().compare(chunk.x(), chunk.z(), key -> state(chunk, key & 15, key >>> 8, key >>> 4 & 15).isOf(Blocks.BEDROCK))
-            : new HunterBedrock112.Result(0, 0);
-        HunterCell cell = new HunterCell(chunk.x(), chunk.z(), era, chunk.seenAt(), chunk.seenAt(), palette,
-            (int) Math.min(Integer.MAX_VALUE, chunk.timing().delay()), chunk.timing().arrival(), flags);
-        List<HunterSignal> signals = new HunterBlockSignals().scan(chunk, era);
-        return new Observation(chunk.server(), chunk.dimension(), chunk.session(), cell, portal, chunk.received(),
-            new HunterMeasurements.Sample(bedrock.matches(), bedrock.compared(), fires, System.nanoTime() - started), signals);
+        return new PaletteEvidence(readable, nonLinear, ghosts, positive);
     }
 
-    private boolean agedFire(BlockState state) {
-        return state.isOf(Blocks.FIRE) && state.get(FireBlock.AGE) > 0;
+    private PaletteState paletteState(boolean plains, PaletteEvidence evidence) {
+        if (plains) return PaletteState.PLAINS_GHOST;
+        if (evidence.nonLinear() && evidence.ghosts()) return PaletteState.NON_LINEAR_GHOSTS;
+        if (evidence.ghosts()) return PaletteState.GHOSTS;
+        if (evidence.nonLinear()) return PaletteState.NON_LINEAR;
+        if (evidence.readable()) return PaletteState.LINEAR;
+        return PaletteState.UNKNOWN;
     }
 
-    private BlockState state(HunterChunkSnapshot chunk, int x, int y, int z) {
-        int index = Math.floorDiv(y - chunk.bottomY(), 16);
-        return index < 0 || index >= chunk.sections().size() ? Blocks.AIR.getDefaultState()
-            : chunk.sections().get(index).getBlockState(x, Math.floorMod(y, 16), z);
+    private ChunkEra classifyEra(boolean modern, boolean fresh, HunterChunkSnapshot chunk, PaletteState palette) {
+        if (!modern) return ChunkEra.OLD_112;
+        if (fresh && chunk.timing().origin() == HunterArrivalTracker.Origin.SELF_ESTIMATE) return ChunkEra.MODERN_FRESH_MINE;
+        if (fresh && chunk.timing().origin() == HunterArrivalTracker.Origin.OTHER_ESTIMATE) return ChunkEra.MODERN_FRESH_OTHER;
+        if (!fresh && palette == PaletteState.LINEAR) return ChunkEra.MODERN_STORED;
+        return ChunkEra.MODERN_UNCERTAIN;
     }
 
-    public record Observation(String server, HunterDimension dimension, int session, HunterCell cell, BlockPos activePortal,
-                              boolean received, HunterMeasurements.Sample measurement, List<HunterSignal> signals) {}
 }

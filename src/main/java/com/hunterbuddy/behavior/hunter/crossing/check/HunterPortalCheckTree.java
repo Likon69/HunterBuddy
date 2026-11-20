@@ -45,7 +45,8 @@ public final class HunterPortalCheckTree {
         var route = check.route();
         Key<BlockPos> key = new Key<>("hunter-frame-block", BlockPos.class, Scope.OWNER, false);
         var actions = new ArrayList<Node>();
-        actions.add(EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(route.world()), stack -> stack.isOf(Items.OBSIDIAN), OBSIDIAN_SLOT, route.outputs(), route.journal()));
+        actions.add(EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(route.world()), stack -> stack.isOf(Items.OBSIDIAN), OBSIDIAN_SLOT,
+            route.outputs(), route.journal()));
         actions.add(supportUnlessSolid(check, check.portalState().site().stand().offset(check.portalState().site().front().getOpposite()).down()));
         for (BlockPos pos : check.portalState().site().frame()) {
             actions.addAll(placeFrameBlock(check, key, pos));

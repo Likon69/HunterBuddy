@@ -28,7 +28,8 @@ public final class HunterMotifRules {
         int radius = settings.integer("motif-window-chunks");
         double reach = (radius + 1.5) * BLOCKS_PER_CHUNK * Math.sqrt(2);
         List<HunterSignal> window = new ArrayList<>();
-        for (HunterSignal signal : grid.signals(chunkX * BLOCKS_PER_CHUNK + CHUNK_CENTER, chunkZ * BLOCKS_PER_CHUNK + CHUNK_CENTER, (int) Math.ceil(reach), now, settings.signalPolicy())) {
+        for (HunterSignal signal : grid.signals(chunkX * BLOCKS_PER_CHUNK + CHUNK_CENTER, chunkZ * BLOCKS_PER_CHUNK + CHUNK_CENTER, (int) Math.ceil(reach),
+            now, settings.signalPolicy())) {
             if (relevant(signal.kind()) && Math.max(Math.abs(signal.chunkX() - chunkX), Math.abs(signal.chunkZ() - chunkZ)) <= radius) window.add(signal);
         }
         return window;

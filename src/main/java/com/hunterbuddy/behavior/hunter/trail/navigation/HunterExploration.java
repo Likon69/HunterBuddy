@@ -16,6 +16,7 @@ import java.util.Set;
 import java.util.function.Consumer;
 
 public final class HunterExploration {
+    private record NodeObservation(HunterTopologyResult topology, Map<String, String> aliases) {}
     private final HunterHighways highways = new HunterHighways();
 
     public void merge(HunterGrid grid, HunterTopologyResult result, HunterTuning tuning, int budget, long now, Consumer<String> log) {
@@ -24,6 +25,18 @@ public final class HunterExploration {
         grid.measurements().keepBits(grid.trailMap().keepBitsNanos());
         int interior = result.radius() - 18;
         Set<String> updated = new HashSet<>();
+        Map<String, HunterSegment> incoming = mergeSegments(grid, result, aliases);
+        mergeNodes(grid, new NodeObservation(result, aliases), tuning, new NodeUpdates(updated, log));
+        removeMissingNodes(grid, result, interior, updated);
+        removeMissingSegments(grid, result, interior, incoming);
+        recordWidths(grid, result);
+        for (HunterSegment segment : incoming.values()) refresh(grid, result.dimension(), segment, tuning, now);
+        bound(grid, budget);
+    }
+
+    private record NodeUpdates(Set<String> updated, Consumer<String> log) {}
+
+    private Map<String, HunterSegment> mergeSegments(HunterGrid grid, HunterTopologyResult result, Map<String, String> aliases) {
         Map<String, HunterSegment> incoming = new HashMap<>();
         for (HunterSegment observed : result.segments()) {
             String identity = aliases.get(observed.id());
@@ -34,12 +47,16 @@ public final class HunterExploration {
             grid.putSegment(segment);
             incoming.put(segment.id(), segment);
         }
-        for (HunterNode node : result.nodes()) {
-            node.remapSegments(aliases);
+        return incoming;
+    }
+
+    private void mergeNodes(HunterGrid grid, NodeObservation observation, HunterTuning tuning, NodeUpdates changes) {
+        for (HunterNode node : observation.topology().nodes()) {
+            node.remapSegments(observation.aliases());
             if (!grid.regions().containsKey(HunterRegion.key(node.chunkX(), node.chunkZ()))) continue;
             var incident = node.segments().stream().map(grid.segments()::get).filter(segment -> segment != null).toList();
             if (node.kind() != HunterNode.Kind.SQUARE && !incident.isEmpty()
-                && incident.stream().allMatch(segment -> highways.follows(result.dimension(), segment, tuning))) continue;
+                && incident.stream().allMatch(segment -> highways.follows(observation.topology().dimension(), segment, tuning))) continue;
             int reach = Math.max(18, node.side());
             HunterNode old = grid.nodeIndex().query(node.chunkX() - reach, node.chunkZ() - reach, node.chunkX() + reach, node.chunkZ() + reach).stream()
                 .filter(candidate -> candidate.kind() == node.kind() && candidate.square() == node.square() && candidate.era() == node.era())
@@ -48,16 +65,25 @@ public final class HunterExploration {
                         && Math.max(Math.abs(candidate.chunkX() - node.chunkX()), Math.abs(candidate.chunkZ() - node.chunkZ())) <= 2)
                 .max(Comparator.comparingInt(candidate -> candidate.side())).orElse(null);
             if (node.kind() == HunterNode.Kind.SQUARE && !ringResident(grid, node)) {
-                if (old != null) updated.add(old.id());
+                if (old != null) changes.updated().add(old.id());
                 continue;
             }
-            if (old != null && old.kind() == HunterNode.Kind.SQUARE && old.side() > node.side()) { updated.add(old.id()); continue; }
+            if (old != null && old.kind() == HunterNode.Kind.SQUARE && old.side() > node.side()) { changes.updated().add(old.id()); continue; }
             if (old != null && old.side() != node.side()) {
                 if (old.measured()) grid.forgetSquareMeasurement(old.side());
                 grid.removeNode(old.id(), true);
                 grid.removePortal(old.id());
                 old = null;
             }
+            old = observeNode(grid, node, old, changes.log());
+            changes.updated().add(old.id());
+            if (old.kind() == HunterNode.Kind.SQUARE && old.square() != HunterNode.Square.SQUARE_PASSAGE_MODERN) {
+                grid.putPortal(new HunterPortal(old.id(), old.x(), 0, old.z(), HunterPortal.Source.INFERRED, old.seenAt()));
+            }
+        }
+    }
+
+    private HunterNode observeNode(HunterGrid grid, HunterNode node, HunterNode old, Consumer<String> log) {
             if (old == null) {
                 grid.putNode(node);
                 old = node;
@@ -80,29 +106,34 @@ public final class HunterExploration {
                 grid.noteNodeChanged(old.id());
                 grid.touch(old.chunkX(), old.chunkZ());
             }
-            updated.add(old.id());
-            if (old.kind() == HunterNode.Kind.SQUARE && old.square() != HunterNode.Square.SQUARE_PASSAGE_MODERN) {
-                grid.putPortal(new HunterPortal(old.id(), old.x(), 0, old.z(), HunterPortal.Source.INFERRED, old.seenAt()));
-            }
-        }
+        return old;
+    }
+
+    private void removeMissingNodes(HunterGrid grid, HunterTopologyResult result, int interior, Set<String> updated) {
         for (HunterNode node : grid.nodeIndex().query(result.centerX() - interior, result.centerZ() - interior,
             result.centerX() + interior, result.centerZ() + interior)) {
             int limit = result.radius() - Math.max(18, node.side() / 2 + 2);
             if (Math.abs(node.chunkX() - result.centerX()) < limit && Math.abs(node.chunkZ() - result.centerZ()) < limit
                 && !updated.contains(node.id())) { grid.removeNode(node.id(), true); grid.removePortal(node.id()); }
         }
+    }
+
+    private void removeMissingSegments(HunterGrid grid, HunterTopologyResult result, int interior, Map<String, HunterSegment> incoming) {
         for (HunterSegment segment : grid.segmentIndex().query(result.centerX() - interior, result.centerZ() - interior,
             result.centerX() + interior, result.centerZ() + interior)) {
             if (!incoming.containsKey(segment.id()) && segment.centerline().stream().allMatch(key ->
                 Math.abs(HunterCell.x(key) - result.centerX()) < interior && Math.abs(HunterCell.z(key) - result.centerZ()) < interior)) grid.removeSegment(segment.id());
         }
+    }
+
+    private void recordWidths(HunterGrid grid, HunterTopologyResult result) {
         result.completeWidths().forEach((key, width) -> {
             HunterRegion region = grid.regions().get(HunterRegion.key(HunterCell.x(key), HunterCell.z(key)));
             if (region != null) region.width(HunterCell.x(key), HunterCell.z(key), width);
         });
-        for (HunterSegment segment : incoming.values()) refresh(grid, result.dimension(), segment, tuning, now);
-        bound(grid, budget);
     }
+
+
 
     private HunterSegment identified(HunterSegment segment, String id) {
         return new HunterSegment(id, segment.centerline(), segment.era(), segment.heading(), segment.width(), segment.residual(),

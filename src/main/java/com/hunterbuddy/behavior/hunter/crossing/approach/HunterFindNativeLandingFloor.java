@@ -57,7 +57,9 @@ public final class HunterFindNativeLandingFloor extends Action {
                 int dy = layer == 0 ? 0 : (layer + 1) / 2 * (layer % 2 == 1 ? -1 : 1);
                 int y = Math.floorMod(plan.course().destination().getY() - 2 + dy, 120) + 2;
                 BlockPos pos = new BlockPos(plan.course().destination().getX() + next % 17 - 8, y, plan.course().destination().getZ() + next / 17 % 17 - 8);
-                if (!plan.world().loaded(pos) || !plan.world().state(pos).isAir() || !FlightTerrain.landing(pos, plan.world()) || !HunterPortalSite.dry(plan.world(), pos)) continue;
+                boolean landingInvalid = (!plan.world().loaded(pos) || !plan.world().state(pos).isAir() || !FlightTerrain.landing(pos,
+                    plan.world()) || !HunterPortalSite.dry(plan.world(), pos));
+                if (landingInvalid) continue;
                 plan.course().chooseLanding(pos);
                 return Success.INSTANCE;
             }

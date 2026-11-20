@@ -26,17 +26,7 @@ public final class HunterSelectionBranches {
                     reader.beginObject();
                     while (reader.hasNext()) {
                         if (!reader.nextName().equals("trailMap") || reader.peek() == JsonToken.NULL) { reader.skipValue(); continue; }
-                        reader.beginObject();
-                        while (reader.hasNext()) {
-                            if (!reader.nextName().equals("branches") || reader.peek() == JsonToken.NULL) { reader.skipValue(); continue; }
-                            reader.beginArray();
-                            while (reader.hasNext()) {
-                                HunterTrailMap.Branch branch = gson.fromJson(reader, HunterTrailMap.Branch.class);
-                                if (branch != null && ids.contains(branch.id()) && branch.line().size() >= 2) found.put(branch.id(), branch);
-                            }
-                            reader.endArray();
-                        }
-                        reader.endObject();
+                        readTrailMap(reader, ids, gson, found);
                     }
                     reader.endObject();
                 } catch (IOException | RuntimeException ex) { log.accept("HunterBot SELECTION_METADATA_UNREADABLE file=" + file.getFileName() + " reason=" + ex.getMessage()); }
@@ -44,4 +34,24 @@ public final class HunterSelectionBranches {
         } catch (IOException ex) { throw new IllegalStateException("Cannot read selected branch metadata", ex); }
         return Map.copyOf(found);
     }
+
+    private static void readTrailMap(JsonReader reader, Set<String> ids, Gson gson, Map<String, HunterTrailMap.Branch> found) throws IOException {
+        reader.beginObject();
+        while (reader.hasNext()) {
+            if (!reader.nextName().equals("branches") || reader.peek() == JsonToken.NULL) { reader.skipValue(); continue; }
+            readSelectedBranches(reader, ids, gson, found);
+        }
+        reader.endObject();
+    }
+
+    private static void readSelectedBranches(JsonReader reader, Set<String> ids, Gson gson, Map<String, HunterTrailMap.Branch> found) throws IOException {
+        reader.beginArray();
+        while (reader.hasNext()) {
+            HunterTrailMap.Branch branch = gson.fromJson(reader, HunterTrailMap.Branch.class);
+            boolean selected = branch != null && ids.contains(branch.id()) && branch.line().size() >= 2;
+            if (selected) found.put(branch.id(), branch);
+        }
+        reader.endArray();
+    }
+
 }

@@ -66,7 +66,8 @@ public final class HunterStepOnto extends Action {
     private static boolean edgeAhead(WorldReader world, Sensors sensors, double dx, double dz) {
         double distance = Math.hypot(dx, dz);
         if (distance < 1.0E-6) return false;
-        BlockPos ahead = BlockPos.ofFloored(sensors.x() + dx / distance * HunterManualWalk.SNEAK_DISTANCE, sensors.y(), sensors.z() + dz / distance * HunterManualWalk.SNEAK_DISTANCE);
+        BlockPos ahead = BlockPos.ofFloored(sensors.x() + dx / distance * HunterManualWalk.SNEAK_DISTANCE, sensors.y(),
+            sensors.z() + dz / distance * HunterManualWalk.SNEAK_DISTANCE);
         return !HunterPortalGeometry.supported(world, ahead);
     }
 }

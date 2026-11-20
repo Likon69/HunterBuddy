@@ -44,7 +44,8 @@ public final class HunterChooseCrossingTarget extends Action {
             chooseReusedPortal(grid, trail);
             BlockPos target = check.reused().present() ? aboveReusedPortal(grid, trail) : shiftedTarget(grid, trail, ctx.sensors());
             boolean unloaded = target == null && lastCandidate != null && HunterGroundBelow.scan(check.route().world(), lastCandidate) == null;
-            boolean inView = unloaded && chunksFromPlayer(lastCandidate) <= (grid == null ? check.route().player().viewDistance() : HunterTrailFronts.radius(grid, check.route().player().viewDistance()));
+            boolean inView = unloaded && chunksFromPlayer(lastCandidate) <= (grid == null ? check.route().player().viewDistance()
+                : HunterTrailFronts.radius(grid, check.route().player().viewDistance()));
             check.aim().noteUnloadedPoint(inView ? lastCandidate : null);
             if (target == null) {
                 String refusal = unloaded && !inView ? HunterCrossingDiag.OUT_OF_VIEW : HunterCrossingDiag.refusal(check.route().world(), lastCandidate);
@@ -55,11 +56,13 @@ public final class HunterChooseCrossingTarget extends Action {
             check.aim().aimAt(target);
             return Success.INSTANCE;
         } catch (OperationFailure ex) {
-            check.aim().noteDiagnostic(HunterCrossingDiag.line(ex.getMessage(), lastCandidate, check.route().player().feet(), examined, dry, "unknown", HunterCrossingDiag.bot(ctx.sensors())));
+            check.aim().noteDiagnostic(HunterCrossingDiag.line(ex.getMessage(), lastCandidate, check.route().player().feet(), examined, dry, "unknown",
+                HunterCrossingDiag.bot(ctx.sensors())));
             return fail(ex.code(), ex.getMessage());
         } catch (RuntimeException ex) {
             String reason = java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName());
-            check.aim().noteDiagnostic(HunterCrossingDiag.line(reason, lastCandidate, check.route().player().feet(), examined, dry, "unknown", HunterCrossingDiag.bot(ctx.sensors())));
+            check.aim().noteDiagnostic(HunterCrossingDiag.line(reason, lastCandidate, check.route().player().feet(), examined, dry, "unknown",
+                HunterCrossingDiag.bot(ctx.sensors())));
             return fail(FailureCode.REFUSED, reason);
         }
     }
@@ -96,7 +99,8 @@ public final class HunterChooseCrossingTarget extends Action {
 
     private void reuseReturnPortal() {
         HunterPortalShape shape = HunterPortalShape.nearby(check.route().world(), check.journey().source().block());
-        HunterPortal returning = new HunterPortal(shape == null ? "return:" + check.returnCrossing().id() : HunterPortalGeometry.frameId(shape), check.journey().source().x(), check.journey().source().y(), check.journey().source().z(),
+        HunterPortal returning = new HunterPortal(shape == null ? "return:" + check.returnCrossing().id() : HunterPortalGeometry.frameId(shape),
+            check.journey().source().x(), check.journey().source().y(), check.journey().source().z(),
             HunterPortal.Source.OWN, check.startedAt());
         if (!check.route().skipMemory().portalFailed(HunterPortalGeometry.portalKey(check.originDimension(), returning))) check.reused().reuse(returning);
     }

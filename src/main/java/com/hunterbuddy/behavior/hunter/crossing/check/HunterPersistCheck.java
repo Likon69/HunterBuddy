@@ -64,7 +64,8 @@ public final class HunterPersistCheck extends Action {
         boolean ready = regions.regionReadyPinned(HunterDimension.NETHER, check.journey().nether().x(), check.journey().nether().z());
         HunterCheckPoint source = check.portalState().sourcePortal() == null ? check.journey().source() : HunterCheckPoint.at(check.portalState().sourcePortal().base());
         ready &= regions.regionReadyPinned(check.originDimension(), source.x(), source.z());
-        if (check.journey().destination() != null) ready &= regions.regionReadyPinned(check.targetDimension(), check.journey().destination().x(), check.journey().destination().z());
+        if (check.journey().destination() != null) ready &= regions.regionReadyPinned(check.targetDimension(), check.journey().destination().x(),
+            check.journey().destination().z());
         return ready;
     }
 }

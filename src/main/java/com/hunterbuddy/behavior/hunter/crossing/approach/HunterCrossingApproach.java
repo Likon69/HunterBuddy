@@ -61,7 +61,8 @@ public final class HunterCrossingApproach {
     public void openPortalCorridor(HunterNode node) {
         if (node.square() != HunterNode.Square.SEEN_PORTAL) return;
         if (route.passageZones().open(node, route.navigation(), route.runtime().regions().grid(), route.navigation().vd() + HunterTrailChunks.ALLOWED_REACH)) {
-            route.runtime().log("OFF_TRAIL_EXCEPTION_ENTERED reason=SEEN_PORTAL portal=" + node.id() + " dim=" + node.dimension() + " chunk=" + node.chunkX() + "," + node.chunkZ());
+            route.runtime().log("OFF_TRAIL_EXCEPTION_ENTERED reason=SEEN_PORTAL portal=" + node.id() + " dim=" + node.dimension() + " chunk=" + node.chunkX()
+                + "," + node.chunkZ());
         }
     }
 
@@ -87,10 +88,14 @@ public final class HunterCrossingApproach {
 
     private BlockPos lockedApproachPoint() {
         if (route.crossingRun().crossingRefused() || approachPoint == null) return null;
-        if (approachNode != null && (approachNode.skip() != null || approachNode.dimension() != route.session().dimension() || approachNode.late() && !route.branch().frontierExhausted())) return null;
+        boolean approachInvalid = (approachNode != null && (approachNode.skip() != null || approachNode.dimension() != route.session().dimension()
+            || approachNode.late() && !route.branch().frontierExhausted()));
+        if (approachInvalid) return null;
         if (approachCrossing != null && !approachCrossing.equals(route.passageZones().openCrossing())) return null;
         HunterKnownPaths.Travel travel = route.navigation().paths().current();
-        if (travel == null || travel.target() != approachKey || travel.dimension() != route.session().dimension() || !route.runState().endCandidate().isEmpty()) return approachPoint;
+        boolean travelInvalid = (travel == null || travel.target() != approachKey || travel.dimension() != route.session().dimension()
+            || !route.runState().endCandidate().isEmpty());
+        if (travelInvalid) return approachPoint;
         double x = route.player().x() / 16;
         double z = route.player().z() / 16;
         double remaining = travel.remaining(x, z);
@@ -128,5 +133,6 @@ public final class HunterCrossingApproach {
 
     public Long approachKey() { return approachKey; }
 
-    Integer noteApproachFailure(Long key, Integer value, java.util.function.BiFunction<? super Integer, ? super Integer, ? extends Integer> merge) { return approachFailures.merge(key, value, merge); }
+    Integer noteApproachFailure(Long key, Integer value, java.util.function.BiFunction<? super Integer, ? super Integer, ? extends Integer> merge) {
+        return approachFailures.merge(key, value, merge); }
 }
