@@ -1,5 +1,13 @@
 package com.hunterbuddy.behavior.hunter.route.composition;
 
+import com.hunterbuddy.behavior.hunter.trail.exits.HunterLineTrails;
+import com.hunterbuddy.behavior.hunter.trail.exits.HunterForkExits;
+import com.hunterbuddy.behavior.hunter.trail.exits.HunterExitRegistry;
+import com.hunterbuddy.behavior.hunter.route.pilot.HunterPilotPosition;
+import com.hunterbuddy.behavior.hunter.flight.travel.HunterCourse;
+import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossingHold;
+import com.hunterbuddy.behavior.hunter.route.orders.HunterBranchRequests;
+import com.hunterbuddy.behavior.hunter.memory.session.HunterSessionKeeper;
 import com.hunterbuddy.behavior.hunter.crossing.approach.HunterCrossingApproach;
 import com.hunterbuddy.behavior.hunter.crossing.choice.HunterCrossingCost;
 import com.hunterbuddy.behavior.hunter.crossing.choice.HunterCrossingGain;
@@ -20,17 +28,14 @@ import com.hunterbuddy.behavior.hunter.flight.recovery.HunterFlightRecovery;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterFlightDistance;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterMovement;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterPlayerView;
-import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterPendingCells;
 import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteSession;
 import com.hunterbuddy.behavior.hunter.regear.session.HunterRegear;
 import com.hunterbuddy.behavior.hunter.route.acquisition.HunterAcquisition;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchChoice;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchControl;
-import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchLedger;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchRun;
 import com.hunterbuddy.behavior.hunter.route.line.HunterLineRun;
-import com.hunterbuddy.behavior.hunter.route.orders.HunterBranchRequest;
 import com.hunterbuddy.behavior.hunter.route.pilot.HunterPilot;
 import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionRun;
 import com.hunterbuddy.behavior.hunter.search.HunterSearchSlots;
@@ -52,12 +57,14 @@ public final class HunterRoute {
 
     private final HunterBranchRun branch;
     private final HunterBranchControl branchControl;
+    private final HunterBranchRequests requests;
     private final HunterAcquisition acquisition;
     private final HunterLineRun lineRun;
     private final HunterTrailProgressTracker trailProgressTracker;
     private final HunterTrailObservation trailObservation;
     private final HunterRunState runState;
     private final HunterRouteSession session;
+    private final HunterSessionKeeper sessionKeeper;
     private final HunterFlightRecovery flightRecovery;
     private final HunterCrossingRun crossingRun;
     private final HunterCrossingApproach crossingApproach;
@@ -91,24 +98,32 @@ public final class HunterRoute {
 
     public HunterRoute(HunterRouteRuntime runtime, HunterSettings settings, WorldReader world, BaritoneBridge baritone, Outputs outputs, HunterPassage passage,
         HunterPlayerView player, HunterNavigation navigation) {
+        HunterCourse course = new HunterCourse();
+        HunterPilotPosition position = new HunterPilotPosition(this);
+        HunterExitRegistry exits = new HunterExitRegistry(message -> runtime().log(message), cell -> !position.touchesUnreceived(cell));
+        HunterForkExits forks = new HunterForkExits(exits, message -> runtime().log(message), line -> navigation().trailExclusions().towardHighway(line));
+        HunterLineTrails lineTrails = new HunterLineTrails(exits, forks, message -> runtime().log(message),
+            line -> navigation().trailExclusions().permitted(line).size() == line.size());
         branch = new HunterBranchRun(this);
         branchControl = new HunterBranchControl(this);
+        requests = new HunterBranchRequests(this);
         acquisition = new HunterAcquisition(this);
-        lineRun = new HunterLineRun(this);
+        lineRun = new HunterLineRun(this, lineTrails, position);
         trailProgressTracker = new HunterTrailProgressTracker(this);
         trailObservation = new HunterTrailObservation(this);
         runState = new HunterRunState(this);
         session = new HunterRouteSession(this);
+        sessionKeeper = new HunterSessionKeeper(this);
         flightRecovery = new HunterFlightRecovery(this);
-        crossingRun = new HunterCrossingRun(this);
+        HunterCrossingHold hold = new HunterCrossingHold(world, runtime::log);
+        crossingRun = new HunterCrossingRun(this, hold);
         crossingApproach = new HunterCrossingApproach(this);
-        pilot = new HunterPilot(this);
+        pilot = new HunterPilot(this, course, position, exits, forks);
         choice = new HunterBranchChoice(this);
         movement = new HunterMovement(this);
-        ownPortals = new HunterOwnPortals(this);
         lava = new HunterLavaHazard(this);
         passageZones = new HunterPassageZones(this);
-        selection = new HunterSelectionRun(this);
+        selection = new HunterSelectionRun(this, exits);
         this.runtime = runtime;
         search = new HunterSearchSlots(runtime::log);
         this.settings = settings;
@@ -134,9 +149,10 @@ public final class HunterRoute {
         branch().followHeading(acquisition().startingHeading() == null ? 0 : acquisition().startingHeading());
         acquisition().initializePaletteChunks(player.paletteChunksEnabled());
         regear = new HunterRegear(this);
-        ownPortals().initializeUserPortals(new HunterUserPortals(settings, runtime::log, () -> runtime.world().arrival(), startOf(player)));
+        HunterUserPortals userPortals = new HunterUserPortals(settings, runtime::log, () -> runtime.world().arrival(), startOf(player));
+        ownPortals = new HunterOwnPortals(this, userPortals);
         runtime.world().ignoreArrivalsWhile(crossingRun()::botCrossing);
-        session().switchDimension(HunterDimension.from(player.dimensionKey()));
+        sessionKeeper().switchDimension(HunterDimension.from(player.dimensionKey()));
     }
 
     private static HunterUserPortals.Start startOf(HunterPlayerView player) {
@@ -153,104 +169,23 @@ public final class HunterRoute {
             runtime::log)) navigation().paths().invalidate();
     }
 
-    public HunterBranchRequest.Request request() { return HunterBranchRequest.current(runtime.world().server()); }
 
-    public boolean requestDue() {
-        HunterBranchRequest.Request request = request();
-        if (request == null || request.state() != HunterBranchRequest.State.PLACED) return false;
-        HunterBranchRequest.Reason busy = busyReason(request.intent());
-        boolean occupied = busy != null && busy != HunterBranchRequest.Reason.OTHER_DIMENSION;
-        HunterBranchRequest.Reason waiting = occupied ? busy : branch().following() ? null : HunterBranchRequest.Reason.NOT_FOLLOWING;
-        request.waiting(waiting);
-        return waiting == null;
-    }
 
-    public boolean requestReached() {
-        HunterBranchRequest.Request request = request();
-        return request != null && request.state() == HunterBranchRequest.State.ENGAGED && branch().following();
-    }
 
-    private HunterBranchRequest.Request engagedRequest() {
-        HunterBranchRequest.Request request = request();
-        return request != null && request.state() == HunterBranchRequest.State.ENGAGED ? request : null;
-    }
 
-    boolean requestUnservable() {
-        HunterBranchRequest.Request request = engagedRequest();
-        return request != null && servingRefusal(request) != null;
-    }
 
-    private HunterBranchRequest.Reason servingRefusal(HunterBranchRequest.Request request) {
-        HunterGrid grid = runtime.regions().grid();
-        return grid == null ? HunterBranchRequest.Reason.STALE : choice().requestRefusal(grid, request.intent().branchId());
-    }
 
-    public void refuseUnservableRequest() {
-        HunterBranchRequest.Request request = engagedRequest();
-        refuseRequest(request, servingRefusal(request));
-    }
 
-    public void answerRequest() {
-        HunterBranchRequest.Request request = request();
-        HunterBranchRequest.Reason refusal = requestRefusal(request.intent());
-        if (refusal == null) parkForRequest(request);
-        else refuseRequest(request, refusal);
-    }
 
-    private HunterBranchRequest.Reason requestRefusal(HunterBranchRequest.Intent intent) {
-        HunterBranchRequest.Reason busy = busyReason(intent);
-        return busy != null ? busy : branchRefusal(intent);
-    }
 
-    public String orderBusy() {
-        HunterBranchRequest.Reason busy = busyReason(session().dimension());
-        return busy == null ? null : busy.name();
-    }
 
-    private HunterBranchRequest.Reason busyReason(HunterBranchRequest.Intent intent) { return busyReason(intent.dimension()); }
 
-    private HunterBranchRequest.Reason busyReason(HunterDimension target) {
-        if (target != session().dimension()) return HunterBranchRequest.Reason.OTHER_DIMENSION;
-        if (crossingRun().portalBusy()) return HunterBranchRequest.Reason.PORTAL_BUSY;
-        if (search().active()) return HunterBranchRequest.Reason.SEARCH_ACTIVE;
-        return regear().needed() ? HunterBranchRequest.Reason.REGEAR_DUE : null;
-    }
 
-    private HunterBranchRequest.Reason branchRefusal(HunterBranchRequest.Intent intent) {
-        HunterGrid grid = runtime.regions().grid();
-        if (grid == null || !intent.branchId().equals(grid.trailMap().owner(intent.accessCell()))) return HunterBranchRequest.Reason.STALE;
-        if (intent.branchId().equals(grid.trailMap().engaged())) return HunterBranchRequest.Reason.ALREADY_FOLLOWED;
-        return choice().requestRefusal(grid, intent.branchId());
-    }
 
-    public boolean requestParked() { return !choice().ledger().parkedFor(session().dimension(), HunterBranchLedger.REQUESTED).isEmpty(); }
 
-    public boolean resumeFollowing() {
-        choice().ledger().release(session().dimension(), HunterBranchLedger.REQUESTED);
-        runtime.log("REQUEST_RESUMED case=" + branchControl().applyBranch() + " following=" + branch().following());
-        return branch().following();
-    }
 
-    void refuseRequest(HunterBranchRequest.Request request, HunterBranchRequest.Reason reason) {
-        boolean engaged = request.state() == HunterBranchRequest.State.ENGAGED;
-        request.refuse(reason);
-        if (engaged) resumeFollowing();
-        runtime.log("REQUEST_REFUSED branch=" + request.intent().branchId() + " reason=" + reason);
-    }
 
-    private void parkForRequest(HunterBranchRequest.Request request) {
-        request.engage();
-        runtime.log("REQUEST_ENGAGED branch=" + request.intent().branchId());
-        session().rememberBranch(session().dimension(), branch().branchState());
-        branchControl().postpone(HunterBranchLedger.REQUESTED, " request=" + request.intent().branchId());
-        branchControl().clearBranch();
-    }
 
-    public void finishRequest() {
-        HunterBranchRequest.Request request = request();
-        request.finish();
-        runtime.log("REQUEST_DONE branch=" + request.intent().branchId() + " engaged=" + runtime.regions().grid().trailMap().engaged());
-    }
 
     int escapeBudgetTicks() {
         if (branch().modernTrail() == null || branch().modernTrail().approachStart() == null) return settings.integer("transition-seconds") * 20;
@@ -327,4 +262,8 @@ public final class HunterRoute {
     public HunterRouteRuntime runtime() { return runtime; }
     public HunterSettings settings() { return settings; }
     public WorldReader world() { return world; }
+    public HunterSessionKeeper sessionKeeper() { return sessionKeeper; }
+
+    public HunterBranchRequests requests() { return requests; }
+
 }

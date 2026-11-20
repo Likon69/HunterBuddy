@@ -255,12 +255,12 @@ public final class HunterRegear {
         done = true;
         failures = 0;
         this.regearRequested = false;
-        route.crossingRun().crossingHold().regearDone(route.runtime()::log);
+        route.crossingRun().crossingHold().regearDone();
         obsidianExhausted = route.world().count(Items.OBSIDIAN) < needs.obsidianTarget();
-        if (route.crossingRun().crossingRefused()) {
+        if (route.crossingRun().crossingHold().crossingRefused()) {
             String refusal = HunterPortalMaterials.refusal(route);
-            route.crossingRun().noteCrossingRefused(refusal != null);
-            route.crossingRun().noteCrossingRefusal(refusal);
+            route.crossingRun().crossingHold().noteCrossingRefused(refusal != null);
+            route.crossingRun().crossingHold().noteCrossingRefusal(refusal);
         }
         route.runtime().log("REGEAR_DONE obsidian=" + route.world().count(Items.OBSIDIAN) + " enderChests=" + needs.enderChests());
         save(ctx, "done");
@@ -325,9 +325,9 @@ public final class HunterRegear {
             obsidianExhausted = false;
             save(ctx, "obsidian-restored");
         }
-        if (route.crossingRun().crossingRefused() && HunterPortalMaterials.refusal(route) == null) {
-            route.crossingRun().noteCrossingRefused(false);
-            route.crossingRun().noteCrossingRefusal(null);
+        if (route.crossingRun().crossingHold().crossingRefused() && HunterPortalMaterials.refusal(route) == null) {
+            route.crossingRun().crossingHold().noteCrossingRefused(false);
+            route.crossingRun().crossingHold().noteCrossingRefusal(null);
         }
     }
 
@@ -476,7 +476,7 @@ public final class HunterRegear {
         failure = null;
         impossible = null;
         requestReason = null;
-        route.crossingRun().crossingHold().regearDone(route.runtime()::log);
+        route.crossingRun().crossingHold().regearDone();
         this.regearRequested = false;
         obsidianExhausted = false;
     }

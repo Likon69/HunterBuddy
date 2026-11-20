@@ -35,8 +35,8 @@ public class HunterChooseSkip extends Action {
             String tools = HunterPortalMaterials.toolsRefusal(route);
             String refusal = tools == null ? HunterPortalMaterials.refusal(route) : tools;
             if (refusal != null) {
-                route.crossingRun().noteCrossingRefused(true);
-                route.crossingRun().noteCrossingRefusal(refusal);
+                route.crossingRun().crossingHold().noteCrossingRefused(true);
+                route.crossingRun().crossingHold().noteCrossingRefusal(refusal);
                 if (tools == null && !route.regear().obsidianExhausted()) route.regear().request(ctx, refusal);
                 route.runtime().log("SKIP_REFUSED node=" + node.id() + " dim=" + node.dimension() + " reason=" + refusal);
                 return Success.INSTANCE;

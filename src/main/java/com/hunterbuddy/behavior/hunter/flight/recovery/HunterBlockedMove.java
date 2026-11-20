@@ -8,7 +8,7 @@ public record HunterBlockedMove(BlockPos target, HunterPathReason reason, long n
         return point != null && sameColumn(point, target);
     }
 
-    static boolean sameColumn(BlockPos first, BlockPos second) {
+    public static boolean sameColumn(BlockPos first, BlockPos second) {
         return first.getX() == second.getX() && first.getZ() == second.getZ();
     }
 }

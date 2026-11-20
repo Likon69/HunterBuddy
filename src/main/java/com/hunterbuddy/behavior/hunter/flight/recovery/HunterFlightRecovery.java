@@ -36,26 +36,25 @@ public final class HunterFlightRecovery {
     }
 
     public void retargetFlight(BlockPos goal) {
-        if (route.movement().target() != null && !HunterBlockedMove.sameColumn(route.movement().target(), goal)) route.movement().clearTarget();
         if (blockedMove != null && !blockedMove.matches(goal)) blockedMove = null;
         if (anchoredFlight != null && !anchoredFlight.matches(goal)) anchoredFlight = null;
     }
 
-    public boolean flightPathBlocked() {
-        return blockedMove != null && blockedMove.matches(flightTarget()) && rejectedFlight(flightTarget()) == null
+    public boolean flightPathBlocked(BlockPos target) {
+        return blockedMove != null && blockedMove.matches(target) && rejectedFlight(target) == null
             && route.runState().clockTick() - blockedMove.notedAt() > BLOCKED_UNREAD_TICKS;
     }
 
-    boolean blockedFlightHeld(Sensors sensors) {
-        return anchoredFlight != null && anchoredFlight.matches(flightTarget()) && anchorStanding(sensors);
+    boolean blockedFlightHeld(Sensors sensors, BlockPos target) {
+        return anchoredFlight != null && anchoredFlight.matches(target) && anchorStanding(sensors);
     }
 
-    boolean blockedFlightControlDue(Sensors sensors) {
-        return sensors.gliding() && (flightPathBlocked() || attemptedFlightAnchor != null && attemptedFlightAnchor.matches(flightTarget()))
-            || refusedFlight != null && flightTarget() == null;
+    boolean blockedFlightControlDue(Sensors sensors, BlockPos target) {
+        return sensors.gliding() && (flightPathBlocked(target) || attemptedFlightAnchor != null && attemptedFlightAnchor.matches(target))
+            || refusedFlight != null && target == null;
     }
 
-    public boolean blockedFlightControlRequired(Sensors sensors) { return blockedFlightHeld(sensors) || blockedFlightControlDue(sensors); }
+    public boolean blockedFlightControlRequired(Sensors sensors, BlockPos target) { return blockedFlightHeld(sensors, target) || blockedFlightControlDue(sensors, target); }
 
     public boolean anchorStanding(Sensors sensors) {
         return sensors.onGround() && !sensors.gliding() && HunterGroundBelow.drySupportUnderfoot(route.world());
@@ -63,7 +62,7 @@ public final class HunterFlightRecovery {
 
     public boolean flightAnchorExhausted() { return flightAnchorAttempts >= MAX_FLIGHT_ANCHOR_ATTEMPTS; }
 
-    public boolean flightTargetRefused() { return !flightTargetAllowed(flightTarget()); }
+    public boolean flightTargetRefused(BlockPos target) { return !flightTargetAllowed(target); }
 
     public boolean flightTargetAllowed(BlockPos point) { return refusedFlight == null || !refusedFlight.matches(point); }
 
@@ -76,7 +75,7 @@ public final class HunterFlightRecovery {
         return attemptedFlightAnchor;
     }
 
-    public void finishBlockedFlightAnchor(HunterBlockedMove attempted, ExitReason reason) {
+    public void finishBlockedFlightAnchor(HunterBlockedMove attempted, ExitReason reason, BlockPos target) {
         anchoredFlight = null;
         if (reason == ExitReason.COMPLETED) {
             anchoredFlight = attempted;
@@ -85,7 +84,7 @@ public final class HunterFlightRecovery {
         }
         route.runtime().log("FLIGHT_PATH_ANCHOR_FAILED attempt=" + flightAnchorAttempts + " target=" + attempted.target().toShortString()
             + " reason=" + reason);
-        if (!attempted.matches(flightTarget())) return;
+        if (!attempted.matches(target)) return;
         blockedMove = new HunterBlockedMove(attempted.target(), attempted.reason(), route.runState().clockTick());
         if (flightAnchorExhausted()) {
             refusedFlight = blockedMove;
@@ -110,8 +109,6 @@ public final class HunterFlightRecovery {
         flightAnchorAttempts = 0;
     }
 
-    private BlockPos flightTarget() { return route.movement().target() == null && route.movement().flightPlan() != null
-        ? route.movement().flightPlan().course().destination() : route.movement().target(); }
 
     public void noteBlockedMove(HunterBlockedMove value) { blockedMove = value; }
 

@@ -25,7 +25,7 @@ public final class HunterPersistPilotState extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             if (!route.session().stateRestored()) return new Running("waiting for hunter pilot state restoration");
-            HunterPilotState snapshot = route.session().pilotState();
+            HunterPilotState snapshot = route.sessionKeeper().pilotState();
             if (saving != null) {
                 if (!saving.isDone()) return new Running("saving hunter pilot state");
                 try { saving.join(); }

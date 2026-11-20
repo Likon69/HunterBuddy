@@ -25,7 +25,7 @@ public final class HunterPerceive extends Action {
             route.pilot().noteMovement(ctx.sensors());
             route.runtime().tick(ctx.tick());
             route.runState().noteClockTick(ctx.tick());
-            route.pilot().observeLineTrails();
+            route.lineRun().observeLineTrails();
             route.lineRun().markLineCoverage();
             route.regear().tick(ctx.tick(), ctx.sensors());
             route.regear().refreshSupplies(ctx);

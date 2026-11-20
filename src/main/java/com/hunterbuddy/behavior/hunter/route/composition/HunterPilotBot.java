@@ -90,7 +90,7 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
         outputs.placement().airWaits(null);
         if (route != null && route.session().stateRestored()) {
             try {
-                runtime.regions().savePilotState(route.session().pilotState()).exceptionally(ex -> {
+                runtime.regions().savePilotState(route.sessionKeeper().pilotState()).exceptionally(ex -> {
                     runtime.log("PILOT_STATE_SAVE_FAILED reason=" + ex.getMessage());
                     return null;
                 });

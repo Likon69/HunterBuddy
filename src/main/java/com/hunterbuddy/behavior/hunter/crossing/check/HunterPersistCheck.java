@@ -48,7 +48,7 @@ public final class HunterPersistCheck extends Action {
                         (check.portalState().sourcePortal() == null ? check.journey().source().block() : check.portalState().sourcePortal().base()).getZ() >> 4));
                 CompletableFuture<Void> destination = check.journey().destination() == null ? CompletableFuture.completedFuture(null)
                     : regions.save(check.targetDimension(), HunterRegion.key(check.journey().destination().block().getX() >> 4, check.journey().destination().block().getZ() >> 4));
-                saving = CompletableFuture.allOf(saving, source, destination, regions.savePilotState(check.route().session().pilotState()));
+                saving = CompletableFuture.allOf(saving, source, destination, regions.savePilotState(check.route().sessionKeeper().pilotState()));
                 finalWrite = true;
                 return new Running("saving measured check duration and cost");
             }

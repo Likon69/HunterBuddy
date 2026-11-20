@@ -33,7 +33,7 @@ public final class HunterRestorePilotState extends Action {
             if (!route.session().memoryLoaded() || !loading.isDone()) return new Running("waiting for hunter pilot state and memory");
             if (!bitsRestored()) return new Running("waiting for hunter grid bits");
             HunterPilotState state = loaded();
-            route.session().restore(state);
+            route.sessionKeeper().restore(state);
             route.regear().restore(ctx, state.regearReset());
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }

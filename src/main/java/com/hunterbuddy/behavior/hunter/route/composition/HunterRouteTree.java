@@ -103,14 +103,14 @@ public final class HunterRouteTree {
 
     private static Guard blockedFlightGuard(HunterRoute route, Node attempt) {
         return new Guard(new Condition("flight-path-blocked", sensors -> {
-            return route.flightRecovery().flightTargetRefused() || sensors.gliding() && route.flightRecovery().flightPathBlocked();
+            return route.flightRecovery().flightTargetRefused(route.movement().flightTarget()) || sensors.gliding() && route.flightRecovery().flightPathBlocked(route.movement().flightTarget());
         }),
             attempt)
             .stayWhile(new Condition("until-flight-path-anchored", sensors -> true));
     }
 
     private static Node blockedFlightAnchorAttempt(HunterRoute route) {
-        if (route.flightRecovery().flightTargetRefused()) return flightAnchorFailure(route);
+        if (route.flightRecovery().flightTargetRefused(route.movement().flightTarget())) return flightAnchorFailure(route);
         HunterDropFlight drop = new HunterDropFlight();
         Node attempt = new HunterBlockedFlightAnchor(route, new Sequence("anchor-and-confirm-standing",
             HunterTreeKit.anchorGliding(route, drop), new WaitUntil(new Condition("standing-on-anchor", route.flightRecovery()::anchorStanding), ANCHOR_CONFIRM_TICKS)));
@@ -121,7 +121,7 @@ public final class HunterRouteTree {
 
     private static Node flightAnchorFailure(HunterRoute route) {
         boolean anchorReturnRequired = (route.branch().following() && (route.session().dimension() == HunterDimension.NETHER
-            && route.world().feet().getY() < 64 || route.flightRecovery().flightTargetRefused()));
+            && route.world().feet().getY() < 64 || route.flightRecovery().flightTargetRefused(route.movement().flightTarget())));
         if (anchorReturnRequired)
             return new HunterClearRefusedFlightTarget(route);
         if (!route.flightRecovery().flightAnchorExhausted()) return noteRouteFailure(route, "FLIGHT_PATH_ANCHOR");
@@ -202,11 +202,11 @@ public final class HunterRouteTree {
     }
 
     private static Node requestDue(HunterRoute route) {
-        return guard("branch-requested", route::requestDue, fallback("REQUEST", new HunterParkBranchForRequest(route), noteRouteFailure(route, "REQUEST")));
+        return guard("branch-requested", route.requests()::requestDue, fallback("REQUEST", new HunterParkBranchForRequest(route), noteRouteFailure(route, "REQUEST")));
     }
 
     private static Node requestUnservable(HunterRoute route) {
-        return guard("requested-branch-unservable", route::requestUnservable, fallback("REQUEST", new HunterRefuseBranchRequest(route), noteRouteFailure(route, "REQUEST")));
+        return guard("requested-branch-unservable", route.requests()::requestUnservable, fallback("REQUEST", new HunterRefuseBranchRequest(route), noteRouteFailure(route, "REQUEST")));
     }
 
     private static Node parkThenCross(HunterRoute route) {

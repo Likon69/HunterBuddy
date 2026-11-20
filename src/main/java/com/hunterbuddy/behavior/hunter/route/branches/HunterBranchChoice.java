@@ -77,9 +77,9 @@ public final class HunterBranchChoice {
         observations.clearEnds();
     }
 
-    public HunterFrontier best() {
+    public HunterFrontier best(boolean crossingSelected) {
         linkUnseenFrontiers();
-        HunterFrontier waiting = branchParkedForCrossing();
+        HunterFrontier waiting = branchParkedForCrossing(crossingSelected);
         if (waiting != null) return waiting;
         HunterFrontier requested = requestedFrontier();
         if (requested != null) return requested;
@@ -105,16 +105,16 @@ public final class HunterBranchChoice {
     }
 
     private HunterFrontier requestedFrontier() {
-        HunterBranchRequest.Request request = route.request();
+        HunterBranchRequest.Request request = HunterBranchRequest.current(route.runtime().world().server());
         HunterGrid grid = route.runtime().regions().grid();
         if (request == null || request.state() != HunterBranchRequest.State.ENGAGED || grid == null) return null;
         String branchId = request.intent().branchId();
         return requestRefusal(grid, branchId) == null ? frontierOf(grid, branchId) : null;
     }
 
-    private HunterFrontier branchParkedForCrossing() {
+    private HunterFrontier branchParkedForCrossing(boolean crossingSelected) {
         HunterGrid grid = route.runtime().regions().grid();
-        if (grid == null || route.crossingRun().skip() != null) return null;
+        if (grid == null || crossingSelected) return null;
         Set<String> waiting = ledger.parkedFor(route.session().dimension(), HunterBranchLedger.CROSSING_NOW);
         return followableFrontiers(grid).stream().filter(branch -> waiting.contains(branch.id()) && !ledger.ended(route.session().dimension(), branch.id()))
             .filter(this::retryReady).filter(branch -> knownFrontierPath(grid, branch)).min(Comparator.comparing(HunterFrontier::id)).orElse(null);
@@ -159,9 +159,9 @@ public final class HunterBranchChoice {
         route.runtime().log("BRANCH_PARKED id=" + id + " dim=" + route.session().dimension() + " reason=" + reason + " resumes=" + ledger.resumes(id) + detail);
     }
 
-    public boolean frontierReady() {
+    public boolean frontierReady(boolean crossingSelected) {
         fieldPending = false;
-        next = best();
+        next = best(crossingSelected);
         if (fieldPending) { next = null; return false; }
         if (next != null) return true;
         if (saved == null) return requestSavedFrontier();

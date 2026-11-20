@@ -52,7 +52,7 @@ public final class HunterPilotCourse {
 
     private long extendedAt = -PASS_TICKS;
 
-    private final HunterCourse course = new HunterCourse();
+    private final HunterCourse course;
 
     public static final int PASS_TICKS = 4;
 
@@ -218,9 +218,10 @@ public final class HunterPilotCourse {
     private final HunterRoute route;
     private final HunterPilotPosition position;
 
-    HunterPilotCourse(HunterRoute route, HunterPilotPosition position) {
+    HunterPilotCourse(HunterRoute route, HunterPilotPosition position, HunterCourse course) {
         this.route = route;
         this.position = position;
+        this.course = course;
     }
 
     void beginObservation() {

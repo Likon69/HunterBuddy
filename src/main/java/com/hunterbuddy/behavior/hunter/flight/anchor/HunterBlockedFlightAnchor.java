@@ -24,5 +24,5 @@ public final class HunterBlockedFlightAnchor extends Decorator {
     protected NodeResult onTick(TickContext ctx) { return child().execute(ctx); }
 
     @Override
-    protected void onStop(TickContext ctx, ExitReason reason) { route.flightRecovery().finishBlockedFlightAnchor(attempted, reason); }
+    protected void onStop(TickContext ctx, ExitReason reason) { route.flightRecovery().finishBlockedFlightAnchor(attempted, reason, route.movement().flightTarget()); }
 }

@@ -19,7 +19,7 @@ public final class HunterRefuseBranchRequest extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            route.refuseUnservableRequest();
+            route.requests().refuseUnservableRequest();
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }

@@ -30,7 +30,7 @@ public final class HunterBlockedFlightControl extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            if (!route.flightRecovery().blockedFlightControlRequired(ctx.sensors())) {
+            if (!route.flightRecovery().blockedFlightControlRequired(ctx.sensors(), route.movement().flightTarget())) {
                 release(ctx);
                 return new Running("no blocked flight to control");
             }

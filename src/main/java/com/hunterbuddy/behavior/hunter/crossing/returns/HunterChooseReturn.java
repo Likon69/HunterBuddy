@@ -25,8 +25,8 @@ public final class HunterChooseReturn extends Action {
     }
 
     private NodeResult refuse(HunterCrossing crossing) {
-        route.crossingRun().noteCrossingRefused(true);
-        route.crossingRun().noteCrossingRefusal("deep-nether");
+        route.crossingRun().crossingHold().noteCrossingRefused(true);
+        route.crossingRun().crossingHold().noteCrossingRefusal("deep-nether");
         route.runtime().log("CROSSING_RETURN_REFUSED crossing=" + crossing.id() + " reason=deep-nether");
         return Success.INSTANCE;
     }
@@ -40,8 +40,8 @@ public final class HunterChooseReturn extends Action {
             String tools = HunterPortalMaterials.toolsRefusal(route);
             String refusal = tools == null ? HunterPortalMaterials.refusal(route) : tools;
             if (refusal != null) {
-                route.crossingRun().noteCrossingRefused(true);
-                route.crossingRun().noteCrossingRefusal(refusal);
+                route.crossingRun().crossingHold().noteCrossingRefused(true);
+                route.crossingRun().crossingHold().noteCrossingRefusal(refusal);
                 if (tools == null && !route.regear().obsidianExhausted()) route.regear().request(ctx, refusal);
                 route.runtime().log("CROSSING_RETURN_REFUSED crossing=" + crossing.id() + " reason=" + refusal);
                 return Success.INSTANCE;

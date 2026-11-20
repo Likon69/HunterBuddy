@@ -188,7 +188,7 @@ public final class HunterAcquireTrail extends Action {
             route.runtime().log("CROSSING_EMPTY crossing=" + crossing.id());
             return Success.INSTANCE;
         }
-        if (!route.choice().frontierReady()) return waiting(ctx, "waiting for saved private frontier");
+        if (!route.choice().frontierReady(route.crossingRun().skipSelected())) return waiting(ctx, "waiting for saved private frontier");
         if (route.choice().next() == null) {
             route.acquisition().noteNoTrailAvailable();
             route.choice().retryFrontierRead();

@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.route.pilot;
 
+import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hunter.flight.following.HunterTrailCourse;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
@@ -16,7 +17,7 @@ public final class HunterPilotPosition {
     private int radius;
     private boolean grounded;
 
-    HunterPilotPosition(HunterRoute route) {
+    public HunterPilotPosition(HunterRoute route) {
         this.route = route;
     }
 
@@ -50,4 +51,12 @@ public final class HunterPilotPosition {
     public boolean grounded() {
         return grounded;
     }
+
+    public boolean touchesUnreceived(long cell) {
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+            if (!grid().wasReceived(HunterCell.key(HunterCell.x(cell) + dx, HunterCell.z(cell) + dz))) return true;
+        }
+        return false;
+    }
+
 }

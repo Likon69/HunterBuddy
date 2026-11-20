@@ -19,7 +19,7 @@ public final class HunterEndUserCrossingStay extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            route.crossingRun().noteStayAfterUserCrossing(false);
+            route.crossingRun().crossingHold().noteStayAfterUserCrossing(false);
             route.runtime().log("USER_CROSSING_STAY_ENDED reason=frontiers-exhausted open-crossing=" + route.passageZones().openCrossing().id());
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }

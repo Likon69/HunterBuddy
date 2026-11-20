@@ -19,7 +19,7 @@ public final class HunterCrossingApproach {
     public HunterCrossingApproach(HunterRoute route) { this.route = route; }
 
     public boolean crossingApproachDue() {
-        if (route.crossingRun().stayAfterUserCrossing() || route.crossingRun().crossingHeld() || route.lineRun().lineActive()) return false;
+        if (route.crossingRun().crossingHold().stayAfterUserCrossing() || route.crossingRun().crossingHold().held() || route.lineRun().lineActive()) return false;
         if (approachKey != null) return true;
         BlockPos point = crossingApproachPoint();
         if (point == null) return false;
@@ -36,18 +36,18 @@ public final class HunterCrossingApproach {
     }
 
     BlockPos crossingApproachPoint() {
-        if (route.crossingRun().stayAfterUserCrossing() || !route.branch().noCurrentBranch()) return null;
+        if (route.crossingRun().crossingHold().stayAfterUserCrossing() || !route.branch().noCurrentBranch()) return null;
         if (approachKey != null) return lockedApproachPoint();
         if (route.skipMemory().crossingPostponed()) return null;
         HunterNode node = crossingApproachNode();
         if (node != null) return approachPoint(node);
-        HunterCrossing crossing = !route.crossingRun().crossingRefused() && route.branch().frontierExhausted() ? route.passageZones().openCrossing() : null;
+        HunterCrossing crossing = !route.crossingRun().crossingHold().crossingRefused() && route.branch().frontierExhausted() ? route.passageZones().openCrossing() : null;
         return crossing == null ? null : crossing.destination().block();
     }
 
     private HunterNode crossingApproachNode() {
         HunterNode node = route.skipMemory().best();
-        return node == null && !route.crossingRun().crossingRefused() && route.branch().frontierExhausted() ? route.skipMemory().lateBest() : node;
+        return node == null && !route.crossingRun().crossingHold().crossingRefused() && route.branch().frontierExhausted() ? route.skipMemory().lateBest() : node;
     }
 
     private BlockPos approachPoint(HunterNode node) {
@@ -56,7 +56,7 @@ public final class HunterCrossingApproach {
 
     void startApproach() {
         approachNode = crossingApproachNode();
-        approachCrossing = approachNode == null && !route.crossingRun().crossingRefused() && route.branch().frontierExhausted() ? route.passageZones().openCrossing() : null;
+        approachCrossing = approachNode == null && !route.crossingRun().crossingHold().crossingRefused() && route.branch().frontierExhausted() ? route.passageZones().openCrossing() : null;
         approachPoint = approachNode != null ? approachPoint(approachNode) : approachCrossing == null ? null : approachCrossing.destination().block();
         approachKey = approachPoint == null ? null : HunterCell.key(approachPoint.getX() >> 4, approachPoint.getZ() >> 4);
     }
@@ -69,7 +69,7 @@ public final class HunterCrossingApproach {
     }
 
     private BlockPos lockedApproachPoint() {
-        if (route.crossingRun().crossingRefused() || approachPoint == null) return null;
+        if (route.crossingRun().crossingHold().crossingRefused() || approachPoint == null) return null;
         boolean approachInvalid = (approachNode != null && (approachNode.skip() != null || approachNode.dimension() != route.session().dimension()
             || approachNode.late() && !route.branch().frontierExhausted()));
         if (approachInvalid) return null;

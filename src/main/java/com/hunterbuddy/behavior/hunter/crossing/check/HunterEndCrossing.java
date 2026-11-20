@@ -36,11 +36,11 @@ public final class HunterEndCrossing extends Action {
         try {
             if (check.returning()) {
                 if (!check.journey().returned() && HunterDimension.from(route.player().dimensionKey()) == check.returnCrossing().from()) {
-                    route.crossingRun().completeReturn(check.returnCrossing());
+                    route.sessionKeeper().completeReturn(check.returnCrossing());
                     check.journey().confirmReturned();
                 }
                 if (check.skipNode() != null) {
-                    if (saving == null) saving = route.skipMemory().mark(check.skipNode(), check.journey().returned() ? HunterNode.Skip.EXPLORED : HunterNode.Skip.FAILED);
+                    if (saving == null) saving = route.sessionKeeper().markSkip(check.skipNode(), check.journey().returned() ? HunterNode.Skip.EXPLORED : HunterNode.Skip.FAILED);
                     if (saving == null || !saving.isDone()) return new Running("saving returned portal candidate status");
                     saving.join();
                 }
@@ -51,7 +51,7 @@ public final class HunterEndCrossing extends Action {
             } else if (!check.outcome().persisted()) {
                 if (!check.finished() && !check.failed()) check.abort("crossing interrupted: " + route.runState().failure(ctx),
                     check.returning() && !check.journey().returned() ? HunterCheckRecord.Result.FAILED_RETURN : HunterCheckRecord.Result.ABORTED);
-                if (saving == null && check.skipNode() != null) saving = route.skipMemory().mark(check.skipNode(),
+                if (saving == null && check.skipNode() != null) saving = route.sessionKeeper().markSkip(check.skipNode(),
                     check.skipNode().skip() == HunterNode.Skip.EXPLORED ? HunterNode.Skip.EXPLORED : HunterNode.Skip.FAILED);
                 if (saving != null && !saving.isDone()) return new Running("saving abandoned portal skip");
                 if (saving != null) saving.join();
@@ -82,7 +82,7 @@ public final class HunterEndCrossing extends Action {
     private void finish(HunterCheckContext check, TickContext ctx) {
         HunterDimension current = HunterDimension.from(route.player().dimensionKey());
         if (check.returning() && !check.journey().returned() || check.inPlace() && current == check.originDimension()) failReturn(check);
-        if (check.inPlace() && current != check.originDimension()) route.crossingRun().completeReturn(check.inPlaceFor());
+        if (check.inPlace() && current != check.originDimension()) route.sessionKeeper().completeReturn(check.inPlaceFor());
         if (!check.returning() && !check.inPlace() && current != check.originDimension() && check.portalState().sourcePortal() != null
             && route.passageZones().crossingsStream().noneMatch(crossing -> crossing.id().equals(check.id()))) {
             route.passageZones().pushCrossing(new HunterCrossing(check.id(), check.originDimension(), current, HunterCheckPoint.at(check.portalState().sourcePortal().base()),
@@ -90,12 +90,12 @@ public final class HunterEndCrossing extends Action {
                 check.portalState().placed().stream().map(HunterCheckPoint::at).toList(), 0));
         }
         if (current != route.session().dimension()) {
-            route.session().switchDimension(current);
+            route.sessionKeeper().switchDimension(current);
             if (check.returning() || check.inPlace()) route.acquisition().markAcquired();
         }
         if (current == HunterDimension.OVERWORLD && current != check.originDimension()) route.crossingRun().noteSurfaceExitPending(true);
         if (!check.returning() && !check.inPlace() && current != check.originDimension()) {
-            if (check.skipNode().user() || route.pilot().crossingOrdered(check.skipNode())) route.crossingRun().noteStayAfterUserCrossing(true);
+            if (check.skipNode().user() || route.pilot().crossingOrdered(check.skipNode())) route.crossingRun().crossingHold().noteStayAfterUserCrossing(true);
             route.branchControl().clearBranch();
             route.acquisition().deferAcquisition();
             if (check.skipNode().id().equals(route.crossingRun().crossHeadingNode())) {
@@ -108,7 +108,7 @@ public final class HunterEndCrossing extends Action {
         if (!check.returning() && !check.inPlace()) route.passageZones().closePortalCorridor(check.skipNode(), check.outcome().result().toString());
         route.runtime().display().checkLines(List.of("Portal crossing=idle last=" + check.outcome().result() + ": " + check.outcome().detail()));
         route.crossingRun().selectSkip(null);
-        route.runtime().regions().savePilotState(route.session().pilotState()).exceptionally(ex -> {
+        route.runtime().regions().savePilotState(route.sessionKeeper().pilotState()).exceptionally(ex -> {
             route.runtime().log("PILOT_STATE_SAVE_FAILED reason=" + ex.getMessage());
             return null;
         });

@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.route.selection;
 
+import com.hunterbuddy.behavior.hunter.trail.exits.HunterExitRegistry;
 import com.hunterbuddy.behavior.hunter.flight.following.HunterFollowGoal;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
@@ -16,6 +17,7 @@ import java.util.concurrent.CompletableFuture;
 public final class HunterSelectionRun {
     enum Phase { PENDING, ACCESS, FOLLOW }
     private final HunterRoute route;
+    private final HunterExitRegistry exits;
     private final Map<String, String> skipped = new HashMap<>();
     private final Map<String, HunterTrailMap.Branch> prepared = new HashMap<>();
     private HunterSelectionPlan plan;
@@ -30,7 +32,7 @@ public final class HunterSelectionRun {
     private HunterFollowGoal goal;
     private int budget;
 
-    public HunterSelectionRun(HunterRoute route) { this.route = route; }
+    public HunterSelectionRun(HunterRoute route, HunterExitRegistry exits) { this.route = route; this.exits = exits; }
 
     public boolean active() { return plan != null; }
     boolean finished() { return active() && plan.finished(); }
@@ -76,8 +78,8 @@ public final class HunterSelectionRun {
         corridor.clear();
         prepared.forEach((id, branch) -> plan.steps().stream().filter(step -> step.id().equals(id) && step.start() != null)
             .forEach(step -> corridor.addAll(HunterSelectionCorridor.of(branch, step))));
-        createdAtStart = route.pilot().exitsCreated();
-        forgottenAtStart = route.pilot().exitsForgotten();
+        createdAtStart = exits.created();
+        forgottenAtStart = exits.forgottenOldest();
         limitShown = false;
         show("selection planned " + plan.steps().size(), true);
     }
@@ -110,13 +112,13 @@ public final class HunterSelectionRun {
     }
 
     void noteExitLimit() {
-        if (!active() || limitShown || route.pilot().exitsForgotten() == forgottenAtStart) return;
+        if (!active() || limitShown || exits.forgottenOldest() == forgottenAtStart) return;
         limitShown = true;
         show("exit limit reached: oldest forgotten", true);
     }
 
     private void logExits() {
-        route.runtime().log("SELECTION_EXITS added=" + (route.pilot().exitsCreated() - createdAtStart) + " open=" + route.pilot().exitsOpen());
+        route.runtime().log("SELECTION_EXITS added=" + (exits.created() - createdAtStart) + " open=" + exits.open());
     }
 
     void follow() { phase = Phase.FOLLOW; waiting = false; }

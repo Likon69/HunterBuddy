@@ -125,6 +125,6 @@ public final class HunterAtlasStatus {
 
     private String portal() {
         if (route.crossingRun().skip() != null) return PORTAL_CROSSING;
-        return route.crossingRun().crossingRefused() ? PORTAL_REFUSED : PORTAL_NONE;
+        return route.crossingRun().crossingHold().crossingRefused() ? PORTAL_REFUSED : PORTAL_NONE;
     }
 }

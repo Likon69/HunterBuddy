@@ -32,9 +32,9 @@ public final class HunterCompleteReturn extends Action {
             if (!route.player().loadedRadiusOne()) return new Running("waiting for the return arrival to load");
             check.locateReturn(route);
             if (check.portalState().destinationPortal() != null) HunterPortalFrames.rememberOwn(route, check.returnCrossing().from(), check.portalState().destinationPortal());
-            route.crossingRun().completeReturn(check.returnCrossing());
+            route.sessionKeeper().completeReturn(check.returnCrossing());
             if (check.skipNode() != null) {
-                if (saving == null) saving = route.skipMemory().mark(check.skipNode(), HunterNode.Skip.EXPLORED);
+                if (saving == null) saving = route.sessionKeeper().markSkip(check.skipNode(), HunterNode.Skip.EXPLORED);
                 if (saving == null || !saving.isDone()) return new Running("saving returned portal candidate");
                 saving.join();
             }

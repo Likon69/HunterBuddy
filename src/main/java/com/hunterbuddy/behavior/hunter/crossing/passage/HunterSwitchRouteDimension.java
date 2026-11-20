@@ -20,7 +20,7 @@ public final class HunterSwitchRouteDimension extends Action {
         try {
             HunterDimension current = HunterDimension.from(check.route().player().dimensionKey());
             if (current != check.targetDimension()) return fail(FailureCode.NOT_CONFIRMED, "crossing destination dimension changed before route switch");
-            if (current != check.route().session().dimension()) check.route().session().switchDimension(current);
+            if (current != check.route().session().dimension()) check.route().sessionKeeper().switchDimension(current);
             check.route().branchControl().clearBranch();
             check.route().acquisition().deferAcquisition();
             check.route().acquisition().noteArrival(true);

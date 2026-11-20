@@ -126,8 +126,8 @@ public final class HunterPilotOrders {
             return false;
         }
         if (cross || route.branch().following()) return true;
-        boolean parked = route.requestParked();
-        if (parked && route.resumeFollowing()) return true;
+        boolean parked = route.requests().requestParked();
+        if (parked && route.requests().resumeFollowing()) return true;
         refuseOrder(id, orderResumeRefusal(parked), cross);
         return false;
     }
@@ -262,7 +262,7 @@ public final class HunterPilotOrders {
             finishOrder(forced, "refused", "closed");
             return;
         }
-        String busy = route.orderBusy();
+        String busy = route.requests().orderBusy();
         noteOrder(forced, busy == null ? "accepted" : "waiting", busy == null ? "" : busy);
         if (busy == null && exitsRun.returning() != null && !exitsRun.returning().equals(forced)) exitsRun.endReturn("order-preempted");
     }
@@ -271,7 +271,7 @@ public final class HunterPilotOrders {
         if (exits.byId(id).filter(HunterExitRegistry::user).isPresent()) exits.close(id, "user-done");
     }
 
-    public boolean forcedActive() { return forced != null && route.orderBusy() == null; }
+    public boolean forcedActive() { return forced != null && route.requests().orderBusy() == null; }
 
     private void orientOnArrival(String branchId) {
         HunterTrailMap.Branch branch = position.grid().trailMap().branch(branchId);

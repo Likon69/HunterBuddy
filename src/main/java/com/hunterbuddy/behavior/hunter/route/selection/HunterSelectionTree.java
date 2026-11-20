@@ -47,7 +47,7 @@ public final class HunterSelectionTree {
                 && !HunterMapOrders.cancelPending(route.runtime().world().server()),
                 new Sequence("handoff-selection-to-map-order", new HunterResumeSelectionTrail(route), new HunterCancelSelection(route, "replaced by map order"))),
             HunterTreeKit.guard("selection-cancelled-or-branch-requested", () -> HunterMapOrders.cancelPending(route.runtime().world().server())
-                || route.request() != null && route.request().active(), new HunterCancelSelection(route)),
+                || route.requests().request() != null && route.requests().request().active(), new HunterCancelSelection(route)),
             HunterTreeKit.guard("selection-finished", route.selection()::finished, new HunterFinishSelection(route)),
             new Guard(new Condition("selected-branch-stalled", progress::stalled), relaunchOrSkipStalledBranch(progress, route)),
             HunterTreeKit.guard("selected-branch-pending", route.selection()::pending,

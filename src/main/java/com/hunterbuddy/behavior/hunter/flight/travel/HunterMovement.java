@@ -43,6 +43,7 @@ public final class HunterMovement {
         observed = null;
         attempts = 0;
         arrival.reset();
+        if (route.movement().target() != null && !HunterBlockedMove.sameColumn(route.movement().target(), goal)) route.movement().clearTarget();
         route.flightRecovery().retargetFlight(goal);
         route.runtime().log("MOVE_INTENT id=" + intent.id() + " version=" + version + " kind=" + kind + " goal=" + goal.toShortString());
     }
@@ -212,4 +213,8 @@ public final class HunterMovement {
     public void installFlightPlan(FlightPlan value) { flightPlan = value; }
 
     public void clearTarget() { target = null; }
+
+    public BlockPos flightTarget() { return route.movement().target() == null && route.movement().flightPlan() != null
+        ? route.movement().flightPlan().course().destination() : route.movement().target(); }
+
 }

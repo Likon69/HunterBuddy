@@ -27,7 +27,7 @@ public final class HunterBeginGroupSearch extends Action {
     private void logBranches() {
         long stranded = route.choice().ledger().parkedOutside(route.session().dimension());
         if (stranded > 0) route.runtime().log("OTHER_DIMENSION_BRANCHES_STRANDED dim=" + route.session().dimension() + " open=" + stranded
-            + (route.crossingRun().crossingRefused() ? " crossingRefused=" + route.crossingRun().crossingRefusal() : " ownPortal=unreachable-or-used"));
+            + (route.crossingRun().crossingHold().crossingRefused() ? " crossingRefused=" + route.crossingRun().crossingHold().crossingRefusal() : " ownPortal=unreachable-or-used"));
         for (HunterDimension known : HunterDimension.values()) route.runtime().log(route.choice().ledger().summary(known, crossed(known)));
     }
 

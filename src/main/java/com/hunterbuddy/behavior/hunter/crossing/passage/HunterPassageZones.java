@@ -128,7 +128,7 @@ public final class HunterPassageZones {
 
     public HunterCrossing removeCrossing(int index) { return crossings.remove(index); }
 
-    boolean crossingsRemoveIf(java.util.function.Predicate<? super HunterCrossing> predicate) { return crossings.removeIf(predicate); }
+    public boolean crossingsRemoveIf(java.util.function.Predicate<? super HunterCrossing> predicate) { return crossings.removeIf(predicate); }
 
     public HunterCrossing replaceCrossing(int index, HunterCrossing value) { return crossings.set(index, value); }
 

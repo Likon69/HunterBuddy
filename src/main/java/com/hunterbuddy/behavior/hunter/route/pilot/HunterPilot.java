@@ -1,5 +1,7 @@
 package com.hunterbuddy.behavior.hunter.route.pilot;
 
+import com.hunterbuddy.behavior.hunter.trail.exits.HunterForkExits;
+import com.hunterbuddy.behavior.hunter.trail.exits.HunterExitRegistry;
 import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hunter.flight.following.HunterFollowGoal;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterCourse;
@@ -29,13 +31,13 @@ public final class HunterPilot {
     private final HunterPilotExits exitsRun;
     private final HunterPilotCandidates candidates;
 
-    public HunterPilot(HunterRoute route) {
+    public HunterPilot(HunterRoute route, HunterCourse course, HunterPilotPosition position, HunterExitRegistry exits, HunterForkExits forks) {
         this.route = route;
-        position = new HunterPilotPosition(route);
-        courseRun = new HunterPilotCourse(route, position);
+        this.position = position;
+        courseRun = new HunterPilotCourse(route, position, course);
         goalsRun = new HunterPilotGoals(route, position, courseRun);
         progress = new HunterPilotProgress(route, position, courseRun, goalsRun);
-        exitsRun = new HunterPilotExits(route, position, goalsRun);
+        exitsRun = new HunterPilotExits(route, position, goalsRun, exits, forks);
         orders = exitsRun.orders();
         crossingOrders = orders.crossings();
         candidates = new HunterPilotCandidates(route, position, courseRun, goalsRun, exitsRun, orders);
@@ -84,11 +86,8 @@ public final class HunterPilot {
 
     public List<HunterExit> exitState() { return exitsRun.exitState(); }
 
-    public void beginLineTrails() { exitsRun.beginLineTrails(); }
 
-    public int lineTrailsSeen() { return exitsRun.lineTrailsSeen(); }
 
-    public void observeLineTrails() { exitsRun.observeLineTrails(); }
 
     public boolean noOpenExits(HunterDimension dimension) { return exitsRun.noOpenExits(dimension); }
 

@@ -50,7 +50,7 @@ final class HunterFollowSelectionBranch extends Action {
             route.selection().goal(new HunterFollowGoal(HunterGoalSource.BRANCH, points));
             HunterGroundPoint target = points.getLast();
             route.movement().aim(BlockPos.ofFloored(target.x(), ctx.sensors().feetY(), target.z()), ctx);
-            if (route.branch().legRefused() || route.flightRecovery().flightTargetRefused()) return fail(FailureCode.UNREACHABLE, "selected branch flight refused");
+            if (route.branch().legRefused() || route.flightRecovery().flightTargetRefused(route.movement().flightTarget())) return fail(FailureCode.UNREACHABLE, "selected branch flight refused");
             return new Running("following selected branch " + (route.selection().plan().index() + 1) + "/" + route.selection().plan().steps().size());
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }

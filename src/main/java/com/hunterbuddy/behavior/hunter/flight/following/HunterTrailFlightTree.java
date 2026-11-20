@@ -91,7 +91,7 @@ public final class HunterTrailFlightTree {
     }
 
     private static Node settleRequest(HunterRoute route) {
-        return HunterTreeKit.service("settle-branch-request", new Guard(new Condition("request-reached", sensors -> route.requestReached()),
+        return HunterTreeKit.service("settle-branch-request", new Guard(new Condition("request-reached", sensors -> route.requests().requestReached()),
             HunterTreeKit.fallback("REQUEST", new HunterEndBranchRequest(route), new HunterNoteRouteFailure(route, "REQUEST"))));
     }
 

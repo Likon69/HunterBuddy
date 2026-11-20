@@ -22,7 +22,7 @@ public final class HunterFlightPathGate extends Decorator {
     protected NodeResult onTick(TickContext ctx) {
         if (route.movement().flightPlan() != null) route.movement().flightPlan().pilot().observe(ctx);
         control.release(ctx);
-        if (route.flightRecovery().blockedFlightControlRequired(ctx.sensors())) {
+        if (route.flightRecovery().blockedFlightControlRequired(ctx.sensors(), route.movement().flightTarget())) {
             child().halt(ctx, ExitReason.PREEMPTED);
             return new Running("air anchor or controlled flight until the next route destination");
         }

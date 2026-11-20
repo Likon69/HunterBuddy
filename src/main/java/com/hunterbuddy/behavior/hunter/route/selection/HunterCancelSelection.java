@@ -16,7 +16,7 @@ final class HunterCancelSelection extends Action {
 
     @Override protected NodeResult onActionTick(TickContext ctx) {
         route.selection().cancel(reason != null ? reason : HunterMapOrders.cancelPending(route.runtime().world().server()) ? "cancelled"
-            : route.request() != null && route.request().active() ? "replaced by branch request" : "replaced by map order");
+            : route.requests().request() != null && route.requests().request().active() ? "replaced by branch request" : "replaced by map order");
         return Success.INSTANCE;
     }
 }

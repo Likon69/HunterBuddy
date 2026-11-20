@@ -286,7 +286,7 @@ public final class HunterSkipMemory {
 
     public HunterNode best() {
         synchronizeStatuses();
-        if (route.crossingRun().crossingRefused()) return null;
+        if (route.crossingRun().crossingHold().crossingRefused()) return null;
         HunterNode forced = forcedKey == null ? null : this.skips.stream().filter(known -> key(known).equals(forcedKey)).findFirst().orElse(null);
         if (forced != null && forced.skip() == null && forced.dimension() == route.session().dimension()) return forced;
         refreshValuesWhenStale();
@@ -302,7 +302,7 @@ public final class HunterSkipMemory {
 
     public HunterNode nowBest() {
         synchronizeStatuses();
-        if (route.crossingRun().crossingRefused()) { noteNotNow("crossing-refused"); return null; }
+        if (route.crossingRun().crossingHold().crossingRefused()) { noteNotNow("crossing-refused"); return null; }
         refreshValuesWhenStale();
         Long2ByteOpenHashMap cells = new Long2ByteOpenHashMap();
         activity.beginSelection();
@@ -372,7 +372,7 @@ public final class HunterSkipMemory {
 
     public HunterNode lateBest() {
         synchronizeStatuses();
-        if (route.crossingRun().crossingRefused()) return null;
+        if (route.crossingRun().crossingHold().crossingRefused()) return null;
         Long2ByteOpenHashMap cells = new Long2ByteOpenHashMap();
         return this.skips.stream().filter(node -> node.dimension() == route.session().dimension() && node.kind() == HunterNode.Kind.END && node.confirmedEnd()
                 && node.skip() == null && node.late() && eligible(node) && knownPath(node, cells))
@@ -419,8 +419,7 @@ public final class HunterSkipMemory {
         HunterNode current = grid.nodes().get(node.id());
         if (current == null) grid.putNode(node.snapshot());
         else { current.noteSkip(status); grid.touch(node.chunkX(), node.chunkZ()); }
-        return CompletableFuture.allOf(route.runtime().regions().save(node.dimension(), HunterRegion.key(node.chunkX(), node.chunkZ())),
-            route.runtime().regions().savePilotState(route.session().pilotState()));
+        return route.runtime().regions().save(node.dimension(), HunterRegion.key(node.chunkX(), node.chunkZ()));
     }
 
     HunterNode retained(HunterNode node) {

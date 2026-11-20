@@ -76,7 +76,7 @@ public final class HunterPilotCrossingOrders {
         crossSelected = false;
         crossText = "cross portal";
         crossFrom = dimension;
-        route.crossingRun().noteStayAfterUserCrossing(false);
+        route.crossingRun().crossingHold().noteStayAfterUserCrossing(false);
     }
 
     public String crossSelectionOrder(HunterMapOrders.Order cellOrder, List<HunterLineTrack> tracks, String text) {
@@ -124,7 +124,7 @@ public final class HunterPilotCrossingOrders {
         crossSelected = false;
         crossText = selectionTracks == null ? "cross here" : "cross and follow selection";
         crossFrom = dimension;
-        crossingRun.noteStayAfterUserCrossing(false);
+        crossingRun.crossingHold().noteStayAfterUserCrossing(false);
         crossingRun.noteCrossHeadingNode(node.id());
         HunterTrailMap.Branch branch = order.exits().isEmpty() ? null : currentGrid.trailMap().branch(order.exits().getFirst());
         if (branch == null) branch = currentGrid.trailMap().nearest(new HunterGroundPoint(HunterCell.x(cell) + .5, HunterCell.z(cell) + .5),
@@ -169,10 +169,10 @@ public final class HunterPilotCrossingOrders {
             crossSelected = true;
             noteCrossing(crossing, "accepted", lineText.isEmpty() ? "crossing in progress" : "crossing in progress (" + lineText + ")");
         } else if (crossSelected) finishCrossing(dimension != crossFrom ? "done" : "refused", dimension != crossFrom ? "crossed" : crossFailureText("crossing failed"));
-        else if (crossActive && crossingRun.crossingRefused()) finishCrossing("refused", String.valueOf(crossingRun.crossingRefusal()));
+        else if (crossActive && crossingRun.crossingHold().crossingRefused()) finishCrossing("refused", String.valueOf(crossingRun.crossingHold().crossingRefusal()));
         else if (crossCurrent() == null || crossCurrent().skip() != null) finishCrossing("refused", crossFailureText("node-gone"));
         else if (!crossActive) {
-            String busy = route.orderBusy();
+            String busy = route.requests().orderBusy();
             if (busy != null) {
                 noteCrossing(crossing, "waiting", busy);
                 return;

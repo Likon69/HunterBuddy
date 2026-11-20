@@ -235,7 +235,7 @@ public final class HunterPilotGoals {
     private boolean relocationDue() {
         if (relocationAt != route.runState().clockTick()) {
             relocationAt = route.runState().clockTick();
-            relocation = route.crossingRun().crossingDueNow() || route.trailObservation().inspectionPending() || route.requestDue();
+            relocation = route.crossingRun().crossingDueNow() || route.trailObservation().inspectionPending() || route.requests().requestDue();
         }
         return relocation;
     }
@@ -308,7 +308,7 @@ public final class HunterPilotGoals {
 
     private boolean blockedDestinationHeld(Sensors sensors) {
         HunterFlightRecovery recovery = route.flightRecovery();
-        return recovery.blockedFlightControlRequired(sensors)
+        return recovery.blockedFlightControlRequired(sensors, route.movement().flightTarget())
             && recovery.rejectedFlight(destination) == null && recovery.flightTargetAllowed(destination);
     }
 }

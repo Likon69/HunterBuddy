@@ -11,11 +11,11 @@ import java.util.Comparator;
 import java.util.List;
 
 public final class HunterOwnPortals {
-    private HunterUserPortals userPortals;
+    private final HunterUserPortals userPortals;
 
     private final HunterRoute route;
 
-    public HunterOwnPortals(HunterRoute route) { this.route = route; }
+    public HunterOwnPortals(HunterRoute route, HunterUserPortals userPortals) { this.route = route; this.userPortals = userPortals; }
 
     boolean otherDimensionBranchesOpen() { return route.choice().ledger().parkedOutside(route.session().dimension()) > 0; }
 
@@ -90,5 +90,4 @@ public final class HunterOwnPortals {
 
     public HunterUserPortals userPortals() { return userPortals; }
 
-    public void initializeUserPortals(HunterUserPortals value) { userPortals = value; }
 }
