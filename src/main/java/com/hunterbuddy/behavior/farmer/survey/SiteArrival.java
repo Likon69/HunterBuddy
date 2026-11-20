@@ -18,8 +18,8 @@ public final class SiteArrival {
     }
 
     public static BlockPos stand(MaterialSite site, FarmerProfile profile, FarmerZone zone, WorldReader world, MineSiteFacts saved) {
-        if (profile.strategy().equals("layer") && site.started && belongsTo(saved, site, profile, world)) {
-            BlockPos entrance = BlockPos.fromLong(saved.entrance);
+        if (profile.strategy().equals("layer") && site.started() && belongsTo(saved, site, profile, world)) {
+            BlockPos entrance = BlockPos.fromLong(saved.entrance());
             return zone.containsWithMargin(entrance.getX() + 0.5, entrance.getZ() + 0.5, FarmerZoneLookup.TARGET_MARGIN)
                 && practical(entrance, world) ? entrance : null;
         }
@@ -54,8 +54,8 @@ public final class SiteArrival {
     }
 
     public static boolean belongsTo(MineSiteFacts saved, MaterialSite site, FarmerProfile profile, WorldReader world) {
-        return saved != null && saved.world.equals(world.storageKey()) && saved.profile.equals(profile.key())
-            && (saved.site == site.shelterId || saved.site == site.seed().asLong());
+        return saved != null && saved.world().equals(world.storageKey()) && saved.profile().equals(profile.key())
+            && (saved.site() == site.shelterId() || saved.site() == site.seed().asLong());
     }
 
     private static boolean practical(BlockPos point, WorldReader world) {

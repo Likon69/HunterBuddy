@@ -1,7 +1,8 @@
 package com.hunterbuddy.behavior.farmer.logistics;
 
 import com.google.gson.Gson;
-import com.hunterbuddy.behavior.core.runtime.TickContext;
+import com.hunterbuddy.behavior.core.runtime.TickContext;
+
 import com.hunterbuddy.behavior.farmer.mission.MissionJournal;
 
 public final class LogisticsMemory {
@@ -32,6 +33,6 @@ public final class LogisticsMemory {
 
     public static boolean active(TickContext ctx, MissionJournal journal) {
         LogisticsFacts facts = new LogisticsMemory(journal, ctx.owner()).load(ctx);
-        return facts != null && facts.departure == null;
+        return facts != null && facts.departure() == null;
     }
 }

@@ -19,14 +19,14 @@ public final class MineReturnTree {
 
     public static Node build(MineSiteContext mine) {
         return new Guard(new Condition("mine access belongs to this world", sensors -> mine.facts() == null
-            || mine.facts().world.equals(mine.world().storageKey())), new Sequence("return-through-confirmed-galleries-and-stairs",
+            || mine.facts().world().equals(mine.world().storageKey())), new Sequence("return-through-confirmed-galleries-and-stairs",
             new InventoryMilestone("load-confirmed-return-steps", ctx -> {
                 mine.access().clearReturn();
                 if (mine.facts() == null) return;
-                List<Long> positions = new ArrayList<>(mine.facts().stairs);
+                List<Long> positions = new ArrayList<>(mine.facts().stairs());
                 Collections.reverse(positions);
                 for (Long position : positions) mine.access().addReturnStep(BlockPos.fromLong(position));
-                if (!mine.access().returnPending()) mine.access().addReturnStep(BlockPos.fromLong(mine.facts().entrance));
+                if (!mine.access().returnPending()) mine.access().addReturnStep(BlockPos.fromLong(mine.facts().entrance()));
             }),
             new RepeatUntil("follow-carved-access-back", () -> !mine.access().returnPending(), 2400,
                 new Sequence("native-return-step",

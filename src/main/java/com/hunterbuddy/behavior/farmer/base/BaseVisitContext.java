@@ -55,37 +55,26 @@ public final class BaseVisitContext {
         current = ctx;
         facts = memory.load(ctx);
         logistics.restoreBaseMemory(new LogisticsMemory(logistics.mission(), logistics.mission().owner(ctx), "base-logistics-facts"), ctx);
-        if (facts == null || facts.recoveredAt != null) {
+        if (facts == null || facts.recoveredAt() != null) {
             if (LogisticsMemory.active(ctx, logistics.mission())) {
                 throw new IllegalStateException("storage active: recover tracked equipment before visiting base");
             }
             facts = new BaseVisitFacts();
-            facts.world = logistics.world().storageKey();
-            facts.step = step.index() - 1;
-            facts.profile = logistics.profile().key();
-            facts.target = step.shulkerTarget();
-            facts.departure = LogisticsFacts.coordinates(logistics.world().feet());
-            facts.delivery = LogisticsFacts.coordinates(step.deliveryChest());
-            facts.returns = LogisticsFacts.coordinates(settings.returnChest());
-            facts.empties = LogisticsFacts.coordinates(settings.emptyShulkersChest());
-            facts.supply = LogisticsFacts.coordinates(settings.resupplyChest());
+            facts.captureVisit(this);
             logistics.beginBaseOperation();
-            logistics.facts().profile = facts.profile;
-            logistics.facts().dimension = logistics.world().identity().dimensionKey();
-            logistics.facts().step = facts.step;
-            logistics.facts().zone = logistics.zones().get().corners().stream().map(LogisticsFacts::coordinates).toList();
+            logistics.facts().captureBase(this);
             for (String role : List.of(LogisticsRoles.CHEST, LogisticsRoles.MATERIAL, LogisticsRoles.MISCELLANEOUS, LogisticsRoles.RESERVE)) {
                 logistics.mission().equipment(ctx, logistics.equipmentName(role), "");
                 logistics.forget(role);
             }
             save(ctx, "base visit requested");
         }
-        if (!facts.world.equals(logistics.world().storageKey()) || facts.step != step.index() - 1
-            || !facts.profile.equals(logistics.profile().key()) || logistics.facts() == null) {
+        if (!facts.world().equals(logistics.world().storageKey()) || facts.step() != step.index() - 1
+            || !facts.profile().equals(logistics.profile().key()) || logistics.facts() == null) {
             throw new IllegalStateException("visit recorded for another step or world");
         }
         logistics.prepareBaseInventory();
-        logistics.request().requireFlightWear(facts.wearBudget);
+        logistics.request().requireFlightWear(facts.wearBudget());
         logistics.restore(ctx);
         logistics.outputs().mining().breakRule(pos -> false);
         String refusal = logistics.outputs().mining().temporaryRefusal();
@@ -95,7 +84,7 @@ public final class BaseVisitContext {
         if (logistics.world().countMatching(InventoryLayout::silkPickaxe) == 0) {
             throw new IllegalStateException("Silk Touch pickaxe missing before base visit");
         }
-        if (logistics.facts().site == null && logistics.world().count(Items.ENDER_CHEST) == 0) {
+        if (logistics.facts().site() == null && logistics.world().count(Items.ENDER_CHEST) == 0) {
             throw new IllegalStateException("ender chest missing before base visit");
         }
         BaseStockPlan.measure(ctx, this);
@@ -106,7 +95,7 @@ public final class BaseVisitContext {
     }
 
     public boolean configuredChest(BlockPos pos) {
-        return List.of(position(facts.delivery), position(facts.returns), position(facts.empties), position(facts.supply)).contains(pos);
+        return List.of(position(facts.delivery()), position(facts.returns()), position(facts.empties()), position(facts.supply())).contains(pos);
     }
 
     public void save(TickContext ctx, String label) {
@@ -115,10 +104,10 @@ public final class BaseVisitContext {
     }
 
     public List<ItemStack> enderContents() {
-        if (logistics.facts().enderContents.isEmpty()) {
+        if (logistics.facts().enderContents().isEmpty()) {
             throw new IllegalStateException("ender chest not observed");
         }
-        return LogisticsInventory.decode(logistics.facts().enderContents, 27, logistics.world());
+        return LogisticsInventory.decode(logistics.facts().enderContents(), 27, logistics.world());
     }
 
     public boolean roleSlot(int slot, String role) {
@@ -136,7 +125,7 @@ public final class BaseVisitContext {
     }
 
     public long delivered() {
-        return logistics.mission().delivered(current, facts.step);
+        return logistics.mission().delivered(current, facts.step());
     }
 
     public int fullSlot() {

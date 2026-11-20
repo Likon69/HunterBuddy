@@ -6,7 +6,8 @@ import com.hunterbuddy.behavior.farmer.mission.MissionJournal;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.BlockPos;
+
 import com.hunterbuddy.behavior.mc.world.MiningBridge;
 
 public final class ProtectionRegistry {
@@ -28,7 +29,7 @@ public final class ProtectionRegistry {
     }
 
     public static BlockPos last(TickContext ctx, MissionJournal journal, LogisticsFacts facts) {
-        if (facts.materialSite.isEmpty()) return null;
+        if (facts.materialSite().isEmpty()) return null;
         String saved = journal.equipment(ctx, siteKey(facts));
         if (saved.isEmpty()) return null;
         int[] center = GSON.fromJson(saved, int[].class);
@@ -37,11 +38,11 @@ public final class ProtectionRegistry {
     }
 
     public static void rememberSite(TickContext ctx, MissionJournal journal, LogisticsFacts facts) {
-        if (!facts.materialSite.isEmpty()) journal.equipment(ctx, siteKey(facts), GSON.toJson(facts.site));
+        if (!facts.materialSite().isEmpty()) journal.equipment(ctx, siteKey(facts), GSON.toJson(facts.site()));
     }
 
     private static String siteKey(LogisticsFacts facts) {
-        return "protection-last-site-" + facts.dimension + "/" + facts.profile + "/" + facts.materialSite;
+        return "protection-last-site-" + facts.dimension() + "/" + facts.profile() + "/" + facts.materialSite();
     }
 
     private static List<int[]> centers(TickContext ctx, MissionJournal journal) {

@@ -27,9 +27,9 @@ public final class MineSiteTree {
         Node work = new Sequence("mine-verified-site-by-profile",
             new InitializeMineSite(mine),
             new Deferred("reconcile-pending-mining-drop", () -> TreeOperations.unless("no unfinished block",
-                () -> mine.facts().pending == null, new Deferred("resume-confirmed-mining-block", () ->
-                    MineBlockTree.build(mine, BlockPos.fromLong(mine.facts().pending), mine.facts().material,
-                        BlockPos.fromLong(mine.facts().stand))))),
+                () -> mine.facts().pending() == null, new Deferred("resume-confirmed-mining-block", () ->
+                    MineBlockTree.build(mine, BlockPos.fromLong(mine.facts().pending()), mine.facts().material(),
+                        BlockPos.fromLong(mine.facts().stand()))))),
             new Deferred("select-profile-mining-strategy", () -> TreeOperations.unless("mining goal already confirmed",
                 mine::finished, mine.profile().strategy().equals("surface") ? surface(mine) : MineLayerTree.build(mine)))
                 .resumable(), MineReturnTree.build(mine), new FinishMineSite(mine)).resumable();
@@ -39,7 +39,7 @@ public final class MineSiteTree {
             new ReactiveSelector("mining-with-water-recovery",
                 new Guard(new Condition("oxygen recovery needed", mine.access()::needsBreath),
                     new Sequence("recover-oxygen-then-resume", MineWaterTree.build(mine), new ResumeMineWork())),
-                new Guard(new Condition("mining return still pending", sensors -> mine.facts() == null || !mine.facts().exited), bounded)))));
+                new Guard(new Condition("mining return still pending", sensors -> mine.facts() == null || !mine.facts().exited()), bounded)))));
     }
 
     public static Node measure(MineSiteContext mine) {
@@ -47,16 +47,16 @@ public final class MineSiteTree {
         return new Sequence("reuse-or-refresh-connected-material-proof",
             TreeOperations.unless("connected patch already verified", () -> !mine.work().blocks().isEmpty(),
                 new Deferred("refresh-proof-from-carved-access", () -> new Sequence("reach-and-reverify-access",
-                    GroundTravel.build(BlockPos.fromLong(mine.facts().stairs.getLast()), 0, mine.baritone(), mine.outputs()),
+                    GroundTravel.build(BlockPos.fromLong(mine.facts().stairs().getLast()), 0, mine.baritone(), mine.outputs()),
                     new Timeout(2400, new VerifySite(mine.world(), mine.zone(), mine.profile(), mine.knowledge(),
                         mine.knowledge().zone(mine.zone(), mine.profile()), () -> mine.site(),
-                        () -> BlockPos.fromLong(mine.facts().stairs.getLast()), verified)),
+                        () -> BlockPos.fromLong(mine.facts().stairs().getLast()), verified)),
                     new InventoryMilestone("refresh-remaining-material-estimate", ctx -> {
-                        mine.facts().estimatedQuantity = mine.site().quantity + mine.facts().mined;
+                        mine.facts().noteEstimate(mine.site().quantity() + mine.facts().mined());
                         mine.save(ctx, "remaining connected material estimate refreshed");
                     })))),
             new InventoryMilestone("load-verified-material-members", ctx -> {
-                if (mine.work().blocks().isEmpty()) for (Long position : mine.site().blocks) mine.work().discoverBlock(BlockPos.fromLong(position));
+                if (mine.work().blocks().isEmpty()) for (Long position : mine.site().blocks()) mine.work().discoverBlock(BlockPos.fromLong(position));
             }));
     }
 

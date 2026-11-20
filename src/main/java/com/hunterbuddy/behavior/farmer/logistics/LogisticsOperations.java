@@ -49,10 +49,10 @@ public final class LogisticsOperations {
     }
 
     public static Node pendingTransfer(LogisticsContext logistics) {
-        return TreeOperations.unless("no transfer to reconcile", () -> !logistics.facts().transfer.pending,
+        return TreeOperations.unless("no transfer to reconcile", () -> !logistics.facts().transfer().pending(),
             new Deferred("open-interrupted-transfer-container", () -> new Sequence("resume-transfer-evidence",
                 ContainerTree.close(logistics.outputs()),
-                open(logistics, logistics.facts().transfer.role, logistics.facts().transfer.container.equals("shulker")),
+                open(logistics, logistics.facts().transfer().role(), logistics.facts().transfer().container().equals("shulker")),
                 ContainerTree.close(logistics.outputs()))));
     }
 }

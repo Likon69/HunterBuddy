@@ -34,7 +34,7 @@ public final class BaseOperations {
             BlockPos pos = position.get();
             if (visit.configuredChest(pos) && visit.logistics().world().loaded(pos)
                 && !(visit.logistics().world().state(pos).getBlock() instanceof ChestBlock)) {
-                throw new OperationFailure(pos.equals(visit.position(visit.facts().delivery))
+                throw new OperationFailure(pos.equals(visit.position(visit.facts().delivery()))
                     ? FailureCode.MISSION_STOP : FailureCode.MISSING_ITEM, "expected chest missing at " + pos.toShortString());
             }
             if (visit.logistics().outputs().inventory().at(pos)) {
@@ -47,7 +47,7 @@ public final class BaseOperations {
                         throw new OperationFailure(FailureCode.UNREACHABLE, "chest not loaded at " + pos);
                     }
                     if (visit.configuredChest(pos) && !(visit.logistics().world().state(pos).getBlock() instanceof ChestBlock)) {
-                        throw new OperationFailure(pos.equals(visit.position(visit.facts().delivery))
+                        throw new OperationFailure(pos.equals(visit.position(visit.facts().delivery()))
                             ? FailureCode.MISSION_STOP : FailureCode.MISSING_ITEM, "expected chest missing at " + pos.toShortString());
                     }
                 }), ContainerTree.open(pos, visit.logistics().world(), visit.logistics().outputs(), visit.logistics().mission()));
@@ -57,7 +57,7 @@ public final class BaseOperations {
     public static Node ender(BaseVisitContext visit) {
         return new Sequence("base-ender-chest-verified", open(visit, () -> visit.logistics().facts().chest()),
             new Deferred("reconcile-base-ender-chest-contents", () -> new ReconcileLogisticsTransfer(visit.logistics(),
-                visit.logistics().facts().transfer.pending ? visit.logistics().facts().transfer.role : LogisticsRoles.RESERVE, false)),
+                visit.logistics().facts().transfer().pending() ? visit.logistics().facts().transfer().role() : LogisticsRoles.RESERVE, false)),
             new InventoryMilestone("observe-base-loading", visit::observe));
     }
 
@@ -85,15 +85,15 @@ public final class BaseOperations {
     }
 
     public static Node pending(BaseVisitContext visit) {
-        return TreeOperations.unless("no interrupted base transfer", () -> !visit.facts().transfer.receipt.pending,
-            new Sequence("resume-base-transfer", open(visit, () -> visit.position(visit.facts().transfer.position)),
+        return TreeOperations.unless("no interrupted base transfer", () -> !visit.facts().transfer().receipt().pending(),
+            new Sequence("resume-base-transfer", open(visit, () -> visit.position(visit.facts().transfer().position())),
                 new ReconcileBaseTransfer(visit), ContainerTree.close(visit.logistics().outputs())));
     }
 
     public static ItemStack cargo(BaseVisitContext visit) {
-        if (visit.facts().cargo.isEmpty()) {
+        if (visit.facts().cargo().isEmpty()) {
             throw new IllegalStateException("no confirmed carried item");
         }
-        return LogisticsInventory.decode(visit.facts().cargo, 1, visit.logistics().world()).getFirst();
+        return LogisticsInventory.decode(visit.facts().cargo(), 1, visit.logistics().world()).getFirst();
     }
 }

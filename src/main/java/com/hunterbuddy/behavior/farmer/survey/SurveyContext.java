@@ -2,8 +2,6 @@ package com.hunterbuddy.behavior.farmer.survey;
 
 import com.hunterbuddy.behavior.farmer.mission.MissionJournal;
 import com.hunterbuddy.behavior.farmer.profile.FarmerSettings;
-import com.hunterbuddy.behavior.farmer.knowledge.CoverageState;
-import com.hunterbuddy.behavior.farmer.knowledge.ChunkObservation;
 import com.hunterbuddy.behavior.core.runtime.Key;
 import com.hunterbuddy.behavior.core.runtime.Scope;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
@@ -118,8 +116,7 @@ public final class SurveyContext {
         knowledge = WorldKnowledge.load(ctx);
         memory = knowledge.zone(zone, profile);
         long cutoff = System.currentTimeMillis() - 86_400_000L;
-        memory.coverage.replaceAll((key, observation) -> observation.observedAt() < cutoff
-            ? new ChunkObservation(CoverageState.OBSERVED, observation.observedAt()) : observation);
+        memory.reopenOldCoverage(cutoff);
         coverage = new ZoneCoverage(zone, memory);
     }
 
@@ -128,8 +125,8 @@ public final class SurveyContext {
     }
 
     public boolean temporarilyUnavailable() {
-        return memory != null && memory.sites.values().stream().anyMatch(site -> site.usable()
-            && zone.containsWithMargin(site.x + 0.5, site.z + 0.5, FarmerZoneLookup.TARGET_MARGIN)
+        return memory != null && memory.sites().values().stream().anyMatch(site -> site.usable()
+            && zone.containsWithMargin(site.x() + 0.5, site.z() + 0.5, FarmerZoneLookup.TARGET_MARGIN)
             && (site.flightAvoided() || !policy.eligible().test(site)));
     }
 

@@ -20,7 +20,7 @@ public final class BaseVisitScope extends Decorator {
     @Override
     protected NodeResult onTick(TickContext ctx) {
         try {
-            if (visit.facts() != null && !visit.facts().world.equals(visit.logistics().world().storageKey())) {
+            if (visit.facts() != null && !visit.facts().world().equals(visit.logistics().world().storageKey())) {
                 return fail(FailureCode.REFUSED, "base visit interrupted by a world change");
             }
             NodeResult result = child().execute(ctx);

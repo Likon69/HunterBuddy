@@ -21,8 +21,8 @@ public final class BaseInventorySpaceTree {
                     new Deferred("deposit-carried-material-or-miscellaneous", () -> {
                         boolean miscellaneous = visit.logistics().world().countMatching(LogisticsInventory.miscellaneous(visit.logistics().profile())) > 0;
                         return new Sequence("deposit-one-loose-stack",
-                            BaseOperations.open(visit, () -> visit.position(visit.facts().returns)),
-                            BaseOperations.transfer(visit, () -> visit.position(visit.facts().returns),
+                            BaseOperations.open(visit, () -> visit.position(visit.facts().returns())),
+                            BaseOperations.transfer(visit, () -> visit.position(visit.facts().returns()),
                                 "free-inventory-slot", () -> visit.logistics().outputs().inventory().firstDeposit(miscellaneous
                                     ? LogisticsInventory.miscellaneous(visit.logistics().profile())
                                     : LogisticsInventory.accepted(visit.logistics().profile()), FailureCode.MISSION_STOP)));

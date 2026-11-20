@@ -30,7 +30,8 @@ import net.minecraft.item.Items;
 import net.minecraft.registry.Registries;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.math.Vec3d;
+
 import com.hunterbuddy.behavior.nodes.world.PlaceBlock;
 import com.hunterbuddy.behavior.nodes.flow.Sequence;
 import com.hunterbuddy.behavior.nodes.lifecycle.SetValue;
@@ -84,7 +85,7 @@ public final class ProtectionBuilder extends Node {
         BlockPos pos = null;
         for (int i = 0; i < end; i++) {
             BlockPos candidate = positions.get(i);
-            if (state.building != null && candidate.equals(LogisticsFacts.position(state.building))) {
+            if (state.building() != null && candidate.equals(LogisticsFacts.position(state.building()))) {
                 pos = candidate;
                 break;
             }
@@ -93,8 +94,7 @@ public final class ProtectionBuilder extends Node {
                 break;
             }
             if (candidate.getY() >= state.origin().getY() && !recorded(candidate)) {
-                state.walls.add(LogisticsFacts.coordinates(candidate));
-                state.wallItems.add(Registries.ITEM.getId(world.state(candidate).getBlock().asItem()).toString());
+                state.recordWall(LogisticsFacts.coordinates(candidate), () -> Registries.ITEM.getId(world.state(candidate).getBlock().asItem()).toString());
                 journal.save(ctx, state, "protection existing at=" + candidate.toShortString());
             }
         }
@@ -104,9 +104,9 @@ public final class ProtectionBuilder extends Node {
         if (!zone.containsWithMargin(pos.getX() + 0.5, pos.getZ() + 0.5, 3)) return fail(FailureCode.REFUSED,
             "protection position outside zone margin");
         if (!world.loaded(pos)) return new Running("waiting for protection chunk");
-        if (state.building != null && child == null) {
-            if (!pos.equals(LogisticsFacts.position(state.building))) return fail(FailureCode.REFUSED, "protection journal index changed");
-            if (Registries.ITEM.getId(world.state(pos).getBlock().asItem()).toString().equals(state.buildingItem)) return confirmed(ctx,
+        if (state.building() != null && child == null) {
+            if (!pos.equals(LogisticsFacts.position(state.building()))) return fail(FailureCode.REFUSED, "protection journal index changed");
+            if (Registries.ITEM.getId(world.state(pos).getBlock().asItem()).toString().equals(state.buildingItem())) return confirmed(ctx,
                 pos);
             if (!world.state(pos).isReplaceable()) return fail(FailureCode.REFUSED, "protection placement is ambiguous at " +
                 pos.toShortString());
@@ -134,13 +134,12 @@ public final class ProtectionBuilder extends Node {
                 return new Running("bringing protection blocks to the hotbar");
             }
             ItemStack chosen = world.client().player.getInventory().getStack(world.findSlot(this::block));
-            state.building = LogisticsFacts.coordinates(pos);
-            state.buildingItem = Registries.ITEM.getId(chosen.getItem()).toString();
+            state.beginPlacement(LogisticsFacts.coordinates(pos), () -> Registries.ITEM.getId(chosen.getItem()).toString());
             journal.save(ctx, state, "protection placing at=" + pos.toShortString());
             Key<BlockPos> key = new Key<>("logistics-protection-pos", BlockPos.class, Scope.OWNER, false);
             child = new Timeout(160, new WithLease(Set.of(Resource.SLOT, Resource.LOOK, Resource.INTERACT), LeasePolicy.WAIT,
                 new Sequence("build-protection-block", new SetValue<>(key, tick -> target), new PlaceBlock(key, stack -> block(stack)
-                    && Registries.ITEM.getId(stack.getItem()).toString().equals(state.buildingItem), !floorOnly, world, outputs))));
+                    && Registries.ITEM.getId(stack.getItem()).toString().equals(state.buildingItem()), !floorOnly, world, outputs))));
             TreeValidator.validate(child);
             TreeValidator.bind(child, path() + "/block", ctx.owner(), hook());
         }
@@ -176,7 +175,7 @@ public final class ProtectionBuilder extends Node {
     }
 
     private boolean recorded(BlockPos pos) {
-        return state.walls.stream().map(LogisticsFacts::position).anyMatch(pos::equals);
+        return state.walls().stream().map(LogisticsFacts::position).anyMatch(pos::equals);
     }
 
     private boolean solid(BlockPos pos) {
@@ -190,11 +189,9 @@ public final class ProtectionBuilder extends Node {
 
     private NodeResult confirmed(TickContext ctx, BlockPos pos) {
         if (pos.getY() >= state.origin().getY() && !recorded(pos)) {
-            state.walls.add(LogisticsFacts.coordinates(pos));
-            state.wallItems.add(state.buildingItem);
+            state.recordWall(LogisticsFacts.coordinates(pos), () -> state.buildingItem());
         }
-        state.building = null;
-        state.buildingItem = "";
+        state.confirmPlacement();
         child = null;
         journal.save(ctx, state, "protection confirmed at=" + pos.toShortString());
         ctx.progress("protection block confirmed");

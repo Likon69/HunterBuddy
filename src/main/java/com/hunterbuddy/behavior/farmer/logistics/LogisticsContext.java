@@ -90,27 +90,21 @@ public final class LogisticsContext {
         facts = memory.load(ctx);
         identity = world.identity();
         equipment.clear();
-        if (facts == null || facts.departure != null) {
+        if (facts == null || facts.departure() != null) {
             profile = profiles.get();
             if (profile == null) throw new IllegalStateException("logistics profile missing");
             facts = new LogisticsFacts();
-            facts.profile = profile.key();
-            facts.materialSite = request.materialSite();
-            facts.dimension = identity.dimensionKey();
-            facts.store = store;
-            facts.regear = regear.getAsBoolean();
-            facts.step = step.getAsInt();
-            facts.zone = zones.get().corners().stream().map(LogisticsFacts::coordinates).toList();
+            facts.captureRequest(this);
             for (String role : List.of(LogisticsRoles.CHEST, LogisticsRoles.MATERIAL, LogisticsRoles.MISCELLANEOUS, LogisticsRoles.RESERVE)) {
                 mission.equipment(ctx, equipmentName(role), "");
             }
             save(ctx, "logistics requested");
         } else {
-            if (facts.store != store) throw new IllegalStateException("resume the logistics activity already recorded in the journal");
-            if (!facts.dimension.equals(identity.dimensionKey())) {
+            if (facts.store() != store) throw new IllegalStateException("resume the logistics activity already recorded in the journal");
+            if (!facts.dimension().equals(identity.dimensionKey())) {
                 throw new IllegalStateException("logistics facts belong to another dimension");
             }
-            profile = FarmerCatalog.load().profile(facts.profile).orElseThrow();
+            profile = FarmerCatalog.load().profile(facts.profile()).orElseThrow();
         }
         layout = new InventoryLayout(world, LogisticsInventory.toolTag(profile));
         String refusal = outputs.mining().temporaryRefusal();
@@ -118,7 +112,7 @@ public final class LogisticsContext {
         if (world.countMatching(InventoryLayout::silkPickaxe) == 0) {
             throw new IllegalStateException("Silk Touch pickaxe missing from inventory");
         }
-        if (facts.site == null && world.count(Items.ENDER_CHEST) == 0) {
+        if (facts.site() == null && world.count(Items.ENDER_CHEST) == 0) {
             throw new IllegalStateException("ender chest missing from inventory");
         }
         restore(ctx);
@@ -127,11 +121,11 @@ public final class LogisticsContext {
     public void restore(TickContext ctx) {
         outputs.mining().breakRule(pos -> facts.activeZone().contains(pos.getX() + 0.5, pos.getZ() + 0.5));
         ProtectionRegistry.restore(ctx, mission, outputs.mining());
-        if (facts.site == null) return;
+        if (facts.site() == null) return;
         equipment.clear();
         restoreEquipment(ctx, LogisticsRoles.CHEST);
         for (String role : List.of(LogisticsRoles.MATERIAL, LogisticsRoles.MISCELLANEOUS, LogisticsRoles.RESERVE)) {
-            if (!cycle(role).signature.isEmpty()) restoreEquipment(ctx, role);
+            if (!cycle(role).signature().isEmpty()) restoreEquipment(ctx, role);
         }
         identity = world.identity();
     }
@@ -139,7 +133,7 @@ public final class LogisticsContext {
     private void restoreEquipment(TickContext ctx, String role) {
         TemporaryEquipment item = equipment(role);
         item.restore(ctx);
-        if (!role.equals(LogisticsRoles.CHEST)) item.signature(ShulkerSignature.decode(cycle(role).signature, world));
+        if (!role.equals(LogisticsRoles.CHEST)) item.signature(ShulkerSignature.decode(cycle(role).signature(), world));
         if (!item.tracked()) return;
         outputs.mining().trackTemporaryBlock(item.pos());
         if (item.enderChest()) outputs.mining().trackTemporaryChest(item.pos());
@@ -150,9 +144,9 @@ public final class LogisticsContext {
     }
 
     public ShulkerCycleFacts cycle(String role) {
-        if (role.equals(LogisticsRoles.MATERIAL)) return facts.material;
-        if (role.equals(LogisticsRoles.MISCELLANEOUS)) return facts.divers;
-        if (role.equals(LogisticsRoles.RESERVE)) return facts.reserve;
+        if (role.equals(LogisticsRoles.MATERIAL)) return facts.material();
+        if (role.equals(LogisticsRoles.MISCELLANEOUS)) return facts.divers();
+        if (role.equals(LogisticsRoles.RESERVE)) return facts.reserve();
         throw new IllegalArgumentException("unknown shulker role " + role);
     }
 
@@ -162,7 +156,7 @@ public final class LogisticsContext {
             BlockPos pos = chest ? facts.chest() : facts.shulker();
             TemporaryEquipment item = new TemporaryEquipment(equipmentName(key), pos, chest, world,
                 mission);
-            if (!chest) item.signature(ShulkerSignature.decode(cycle(key).signature, world));
+            if (!chest) item.signature(ShulkerSignature.decode(cycle(key).signature(), world));
             return item;
         });
     }
@@ -197,43 +191,48 @@ public final class LogisticsContext {
 
     public boolean stored(String role) {
         ShulkerCycleFacts cycle = cycle(role);
-        if (cycle.storedContents.isEmpty()) return false;
-        if (cycle.storageSlot < 0 || !ShulkerSignature.decode(cycle.signature, world)
-            .matches(LogisticsInventory.decode(cycle.storedContents, 27, world).get(cycle.storageSlot))) {
+        if (cycle.storedContents().isEmpty()) return false;
+        if (cycle.storageSlot() < 0 || !ShulkerSignature.decode(cycle.signature(), world)
+            .matches(LogisticsInventory.decode(cycle.storedContents(), 27, world).get(cycle.storageSlot()))) {
             throw new IllegalStateException("stored " + role + " has no matching container receipt");
         }
-        if (world.countMatching(ShulkerSignature.decode(cycle.signature, world)::matches)
+        if (world.countMatching(ShulkerSignature.decode(cycle.signature(), world)::matches)
             != equipment(role).beforePickup()) {
             throw new IllegalStateException("stored " + role + " disagrees with the actual player inventory");
         }
-        if (outputs.inventory().at(facts.chest()) && !ShulkerSignature.decode(cycle.signature, world)
-            .matches(outputs.inventory().containerContents().get(cycle.storageSlot))) {
+        if (outputs.inventory().at(facts.chest()) && !ShulkerSignature.decode(cycle.signature(), world)
+            .matches(outputs.inventory().containerContents().get(cycle.storageSlot()))) {
             throw new IllegalStateException("stored " + role + " differs from the actual ender chest");
         }
         return true;
     }
 
     public boolean finishing() {
-        return facts.site != null && (equipment(LogisticsRoles.CHEST).breakRequested() || returned(LogisticsRoles.CHEST));
+        return facts.site() != null && (equipment(LogisticsRoles.CHEST).breakRequested() || returned(LogisticsRoles.CHEST));
     }
 
     public boolean topExitRequested() {
-        return exitTop.getAsBoolean() || request.evacuationRequested() || facts.baseRequested
-            || !facts.material.unavailable.isEmpty() || !facts.divers.unavailable.isEmpty();
+        return exitTop.getAsBoolean() || request.evacuationRequested() || facts.baseRequested()
+            || !facts.material().unavailable().isEmpty() || !facts.divers().unavailable().isEmpty();
     }
 
     public boolean protectedSite() {
-        if (facts.site == null || !LogisticsSite.inside(facts.origin(), facts.activeZone())) return false;
+        if (facts.site() == null || !LogisticsSite.inside(facts.origin(), facts.activeZone())) return false;
         for (BlockPos pos : LogisticsSite.shell(facts.origin())) {
-            if (facts.exitBreaking && pos.equals(facts.door()) && world.cleared(pos)) continue;
+            if (facts.exitBreaking() && pos.equals(facts.door()) && world.cleared(pos)) continue;
             if (!world.loaded(pos) || !world.state(pos).isFullCube(world.client().world, pos)) return false;
         }
-        for (int i = 0; i < facts.walls.size(); i++) {
-            BlockPos pos = LogisticsFacts.position(facts.walls.get(i));
-            if (facts.exitBreaking && pos.equals(facts.door()) && world.cleared(pos)) continue;
+        for (int i = 0; i < facts.walls().size(); i++) {
+            BlockPos pos = LogisticsFacts.position(facts.walls().get(i));
+            if (facts.exitBreaking() && pos.equals(facts.door()) && world.cleared(pos)) continue;
             String actual = Registries.ITEM.getId(world.state(pos).getBlock().asItem()).toString();
-            if (!actual.equals(facts.wallItems.get(i))) throw new IllegalStateException("recorded protection replaced at " + pos);
+            if (!actual.equals(facts.wallItems().get(i))) throw new IllegalStateException("recorded protection replaced at " + pos);
         }
-        return facts.walls.size() == 32;
+        return facts.walls().size() == 32;
     }
+
+    boolean storeRequested() { return store; }
+    boolean regearRequested() { return regear.getAsBoolean(); }
+    int requestedStep() { return step.getAsInt(); }
+    String recordedDimension() { return identity.dimensionKey(); }
 }

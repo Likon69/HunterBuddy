@@ -22,9 +22,9 @@ public final class BaseShelterStockTree {
         return new Sequence("supply-disposable-shelter-blocks",
             TreeOperations.unless("shelter stock already ready", () -> stock(visit) >= 128,
                 new Sequence("top-up-shelter-stock-to-128",
-                    BaseOperations.open(visit, () -> visit.position(visit.facts().supply)),
+                    BaseOperations.open(visit, () -> visit.position(visit.facts().supply())),
                     new RepeatUntil("shelter-stock-confirmed", () -> complete(visit), 64,
-                        BaseOperations.transfer(visit, () -> visit.position(visit.facts().supply), TransferPurposes.SHELTER_STOCK, () -> {
+                        BaseOperations.transfer(visit, () -> visit.position(visit.facts().supply()), TransferPurposes.SHELTER_STOCK, () -> {
                             List<ItemStack> contents = visit.logistics().outputs().inventory().containerContents();
                             int needed = 128 - stock(visit);
                             int obsidian = visit.logistics().world().count(Items.OBSIDIAN)

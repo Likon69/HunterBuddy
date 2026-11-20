@@ -32,22 +32,22 @@ public final class BaseFuelTree {
         return new Sequence("departure-fuel-fill-confirmed",
             TreeOperations.unless("departure budget already ready", () -> ready(visit),
                 new Sequence("complete-measured-fuel",
-                    BaseOperations.open(visit, () -> visit.position(visit.facts().supply)),
+                    BaseOperations.open(visit, () -> visit.position(visit.facts().supply())),
                     new RepeatUntil("budget-ready-for-takeoff", () -> ready(visit), 512,
-                        take(visit, () -> visit.position(visit.facts().supply), TransferPurposes.RESTOCK_ROCKETS)),
+                        take(visit, () -> visit.position(visit.facts().supply()), TransferPurposes.RESTOCK_ROCKETS)),
                     ContainerTree.close(visit.logistics().outputs()))),
             new InventoryMilestone("fuel-fill-confirmed", ctx -> visit.save(ctx, "rockets confirmed for the measured round trip")));
     }
 
     private static boolean ready(BaseVisitContext visit) {
-        return visit.logistics().world().countMatching(Rockets::isPlain) >= visit.facts().rocketBudget;
+        return visit.logistics().world().countMatching(Rockets::isPlain) >= visit.facts().rocketBudget();
     }
 
     private static Node take(BaseVisitContext visit, Supplier<BlockPos> source, String purpose) {
         return new Sequence("take-one-rocket-stack",
             BaseOperations.transfer(visit, source, purpose, () -> {
                 List<ItemStack> contents = visit.logistics().outputs().inventory().containerContents();
-                int needed = visit.facts().rocketBudget - visit.logistics().world().countMatching(Rockets::isPlain);
+                int needed = visit.facts().rocketBudget() - visit.logistics().world().countMatching(Rockets::isPlain);
                 long free = LogisticsInventory.player(visit.logistics().world()).stream().filter(ItemStack::isEmpty).count();
                 for (int pass = 0; pass < 2; pass++) {
                     for (int i = 0; i < contents.size(); i++) {

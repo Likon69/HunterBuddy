@@ -90,13 +90,11 @@ public final class SurveyScanner {
         MaterialSite site = scan.found();
         if (site != null) {
             String key = Long.toString(site.seed().asLong());
-            MaterialSite previous = memory.sites.get(key);
+            MaterialSite previous = memory.sites().get(key);
             if (previous != null) {
-                site.flightAvoidedUntil = previous.flightAvoidedUntil;
-                site.shelterId = previous.shelterId;
-                site.started = previous.started;
+                site.restoreHistory(previous);
             }
-            if (previous == null || !previous.status.equals("inaccessible")) memory.sites.put(key, site);
+            if (previous == null || !previous.status().equals("inaccessible")) memory.rememberSite(key, site);
         }
         CoverageState state = scan.verified() ? CoverageState.VERIFIED : CoverageState.OBSERVED;
         coverage.update(current.x, current.z, state);

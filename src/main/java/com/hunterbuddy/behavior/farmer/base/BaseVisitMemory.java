@@ -18,7 +18,7 @@ public final class BaseVisitMemory {
             return null;
         }
         BaseVisitFacts facts = GSON.fromJson(saved, BaseVisitFacts.class);
-        if (facts == null || facts.world == null || facts.profile == null || facts.transfer == null) {
+        if (facts == null || facts.world() == null || facts.profile() == null || facts.transfer() == null) {
             throw new IllegalStateException("invalid base visit journal, resume cannot be verified");
         }
         return facts;

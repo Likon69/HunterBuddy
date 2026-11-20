@@ -14,7 +14,7 @@ public final class FarmerMissionMemory {
     public FarmerMissionFacts load(TickContext ctx) {
         String data = journal.equipment(ctx, "mission-facts");
         FarmerMissionFacts facts = data.isEmpty() ? new FarmerMissionFacts() : GSON.fromJson(data, FarmerMissionFacts.class);
-        if (facts == null || facts.world == null || facts.profile == null || facts.occupied == null) {
+        if (facts == null || facts.world() == null || facts.profile() == null || facts.occupied() == null) {
             throw new IllegalStateException("invalid mission facts, ambiguous resume");
         }
         return facts;

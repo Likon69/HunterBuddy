@@ -15,10 +15,7 @@ public final class FarmerBaseTree {
             BaseVisitTree.build(visit),
             new InventoryMilestone("base-return-confirmed", ctx -> {
                 mission.observeTick(ctx);
-                mission.facts().baseRequested = false;
-                if (mission.facts().waitAtBase) {
-                    mission.facts().waitUntil = System.currentTimeMillis() + mission.settings().playerWaitMillis();
-                }
+                mission.facts().completeBaseVisit(() -> System.currentTimeMillis() + mission.settings().playerWaitMillis());
                 mission.journal().equipment(ctx, "logistics-facts", "");
                 mission.save(ctx, "single visit completed: deliveries and stocks confirmed");
             }));

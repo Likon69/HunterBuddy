@@ -17,11 +17,10 @@ public final class ShelterExitFallback extends Composite {
 
     @Override
     protected NodeResult onTick(TickContext ctx) {
-        if (logistics.facts().exitTop) {
+        if (logistics.facts().exitTop()) {
             NodeResult result = children().getFirst().execute(ctx);
             if (!(result instanceof Failure failure) || failure.code() == FailureCode.MISSION_STOP) return result;
-            logistics.facts().exitTop = false;
-            logistics.facts().groundExitRequired = true;
+            logistics.facts().requireGroundExit();
             logistics.save(ctx, "top shelter exit failed; ground exit selected: " + failure.reason());
         }
         return children().get(1).execute(ctx);

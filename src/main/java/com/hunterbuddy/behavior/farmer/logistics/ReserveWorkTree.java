@@ -41,11 +41,9 @@ public final class ReserveWorkTree {
                     || logistics.world().countMatching(reserve::used) > 0;
                 String status = !missing.isEmpty() ? "reserve incomplete: " + String.join(", ", missing)
                     : blocked ? "reserve available but inventory space is blocked" : "ready";
-                logistics.facts().baseRequested = blocked || !missing.isEmpty();
-                if (logistics.facts().baseRequested) logistics.facts().incomplete = status;
-                else logistics.facts().incomplete = "";
+                logistics.facts().noteReserveResult(blocked || !missing.isEmpty(), status);
                 logistics.mission().equipment(ctx, "reserve-status", status);
-                logistics.facts().reserve.workedContents = logistics.facts().reserve.signature;
+                logistics.facts().reserve().confirmWorkedContents(logistics.facts().reserve().signature());
                 logistics.save(ctx, "regear confirmed: " + status);
             }), ContainerTree.close(logistics.outputs()));
     }

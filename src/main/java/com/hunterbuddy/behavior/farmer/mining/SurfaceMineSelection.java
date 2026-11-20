@@ -13,7 +13,7 @@ public final class SurfaceMineSelection {
     public static boolean choose(MineSiteContext mine) {
         mine.work().discardBlocks(point -> mine.world().loaded(point) && !mine.material(point));
         List<BlockPos> points = mine.work().blocks().stream().filter(mine::material)
-            .filter(point -> !mine.facts().supports.contains(point.asLong()))
+            .filter(point -> !mine.facts().supports().contains(point.asLong()))
             .sorted(Comparator.<BlockPos>comparingInt(BlockPos::getY).reversed()
                 .thenComparingDouble(point -> point.getSquaredDistance(mine.world().feet()))).toList();
         if (points.isEmpty()) return false;
@@ -30,7 +30,7 @@ public final class SurfaceMineSelection {
     }
 
     private static BlockPos stand(MineSiteContext mine, BlockPos point) {
-        BlockPos anchor = BlockPos.fromLong(mine.facts().stairs.getLast());
+        BlockPos anchor = BlockPos.fromLong(mine.facts().stairs().getLast());
         BlockPos best = null;
         double distance = Double.POSITIVE_INFINITY;
         for (Direction direction : Direction.Type.HORIZONTAL) {

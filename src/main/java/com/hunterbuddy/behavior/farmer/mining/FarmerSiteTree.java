@@ -31,7 +31,7 @@ public final class FarmerSiteTree {
                 FarmerFlightBudget.requestBase(ctx, mission, "restocking before reaching the next site, return reserve preserved");
             });
         }
-        mission.facts().siteActive = true;
+        mission.facts().beginSiteWork();
         mission.save(mission.tick(), "site operation started with its recorded zone");
         MineSiteContext mine = new MineSiteContext(mission.selected(), mission.profile(), () -> mission.zone(),
             mission.world(), mission.baritone(), mission.outputs(), mission.journal());
@@ -40,15 +40,14 @@ public final class FarmerSiteTree {
             mission.unfinishedMine() ? new Succeed() : arrival(mission),
             new Timeout(FarmerSettings.ACTIVITY_TIMEOUT_TICKS, MineSiteTree.build(mine)),
             new InventoryMilestone("mining-finished-at-entrance", ctx -> {
-                if (!mine.facts().exited) throw new IllegalStateException("mining has not returned to the surface, resume required");
-                counted.accept(mine.facts().mined);
-                boolean changing = mission.facts().changeRequested || !mission.eligible(mine.site());
-                String changeReason = mission.facts().changeReason;
+                if (!mine.facts().exited()) throw new IllegalStateException("mining has not returned to the surface, resume required");
+                counted.accept(mine.facts().mined());
+                boolean changing = mission.facts().changeRequested() || !mission.eligible(mine.site());
+                String changeReason = mission.facts().changeReason();
                 mission.select(ctx, mine.site());
                 if (changing || !mine.site().usable()) {
-                    mission.facts().changeRequested = true;
-                    mission.facts().changeReason = changeReason;
-                    mission.save(ctx, "site exhausted or inaccessible: " + mine.site().reason);
+                    mission.facts().requestSiteChange(changeReason);
+                    mission.save(ctx, "site exhausted or inaccessible: " + mine.site().reason());
                 }
             })));
     }
@@ -61,16 +60,15 @@ public final class FarmerSiteTree {
                     throw new IllegalStateException("tracked equipment or mining must be resumed before changing sites");
                 }
                 mission.avoidVisiblePlayers(ctx);
-                if (!mission.facts().changeReason.isEmpty() && mission.selected() != null) {
-                    mission.selected().unavailable("inaccessible", mission.facts().changeReason);
+                if (!mission.facts().changeReason().isEmpty() && mission.selected() != null) {
+                    mission.selected().unavailable("inaccessible", mission.facts().changeReason());
                     mission.knowledge().save(ctx);
                 }
                 MaterialSite next = mission.best();
                 boolean occupied = mission.occupiedOnly();
                 mission.select(ctx, next);
                 if (next == null && (occupied || mission.players())) {
-                    mission.facts().baseRequested = true;
-                    mission.facts().waitAtBase = true;
+                    mission.facts().returnToWaitAtBase();
                     mission.save(ctx, "sites occupied: return and wait at base");
                 }
             }));
@@ -80,8 +78,8 @@ public final class FarmerSiteTree {
         Key<BlockPos> verified = new Key<>("farmer-site-verified", BlockPos.class, Scope.OWNER, false);
         return new Sequence("fly-or-walk-then-validate-on-site",
             new Deferred("reach-site-zone", () -> {
-                double distance = Math.hypot(mission.world().feet().getX() - mission.selected().x,
-                    mission.world().feet().getZ() - mission.selected().z);
+                double distance = Math.hypot(mission.world().feet().getX() - mission.selected().x(),
+                    mission.world().feet().getZ() - mission.selected().z());
                 if (mission.world().client().player.isOnGround() && distance <= 64) return new Succeed();
                 return FlyToTree.build(() -> mission.selected().seed(), () -> mission.step().deliveryChest(), false,
                     mission.world(), mission.baritone(), mission.outputs());

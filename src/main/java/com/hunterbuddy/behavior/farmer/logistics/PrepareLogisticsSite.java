@@ -23,7 +23,8 @@ import java.util.List;
 import java.util.Set;
 import net.minecraft.registry.Registries;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.math.Vec3d;
+
 import com.hunterbuddy.behavior.nodes.world.BreakBlock;
 import com.hunterbuddy.behavior.nodes.flow.Condition;
 import com.hunterbuddy.behavior.nodes.flow.Guard;
@@ -63,13 +64,13 @@ public final class PrepareLogisticsSite extends Node {
         while (index < positions.size()) {
             BlockPos pos = positions.get(index);
             if (!world.loaded(pos)) return new Running("loading excavation position");
-            if (state.walls.stream().map(LogisticsFacts::position).anyMatch(pos::equals)) {
+            if (state.walls().stream().map(LogisticsFacts::position).anyMatch(pos::equals)) {
                 index++;
                 continue;
             }
-            if (state.building != null && LogisticsFacts.position(state.building).equals(pos)
+            if (state.building() != null && LogisticsFacts.position(state.building()).equals(pos)
                 && Registries.ITEM.getId(world.state(pos).getBlock().asItem()).toString()
-                    .equals(state.buildingItem)) {
+                    .equals(state.buildingItem())) {
                 index++;
                 continue;
             }

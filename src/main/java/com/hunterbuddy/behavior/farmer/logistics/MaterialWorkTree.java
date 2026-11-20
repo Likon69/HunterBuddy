@@ -16,7 +16,7 @@ public final class MaterialWorkTree {
             ? LogisticsInventory.accepted(logistics.profile()) : LogisticsInventory.miscellaneous(logistics.profile());
         return new Sequence("fill-shulker-" + role, DepositLogisticsTree.build(logistics, role, filter),
             new InventoryMilestone("final-contents-verified-" + role, ctx -> {
-                logistics.cycle(role).workedContents = logistics.cycle(role).signature;
+                logistics.cycle(role).confirmWorkedContents(logistics.cycle(role).signature());
                 logistics.save(ctx, "contents confirmed " + role);
             }), ContainerTree.close(logistics.outputs()));
     }

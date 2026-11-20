@@ -38,7 +38,7 @@ public final class ReserveInventory {
 
     public boolean beforeReplacement(ItemStack stack) {
         if (stack.isEmpty() || InventoryLayout.silkPickaxe(stack) || GliderSwap.isGlider(stack)) return false;
-        List<ItemStack> contents = ShulkerSignature.decode(logistics.facts().reserve.signature, logistics.world()).contents();
+        List<ItemStack> contents = ShulkerSignature.decode(logistics.facts().reserve().signature(), logistics.world()).contents();
         if (LogisticsInventory.wornTool(stack)) {
             return contents.stream().anyMatch(item -> LogisticsInventory.tool(item, logistics.profile())
                 && ItemEquipmentRules.healthy(item));

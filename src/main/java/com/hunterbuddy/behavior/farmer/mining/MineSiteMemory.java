@@ -17,10 +17,10 @@ public final class MineSiteMemory {
         String data = journal.equipment(ctx, NAME);
         if (data.isEmpty()) return null;
         MineSiteFacts facts = GSON.fromJson(data, MineSiteFacts.class);
-        if (facts == null || facts.world == null || facts.profile == null || facts.stairs == null || facts.gallery == null
-            || facts.supports == null || facts.before == null || facts.entities == null || facts.drops == null
-            || facts.dropCounts == null || facts.blocks == null || facts.siteState == null || facts.changedChunks == null
-            || facts.lostBlocks == null || facts.mined < 0 || facts.excavated < 0) {
+        if (facts == null || facts.world() == null || facts.profile() == null || facts.stairs() == null || facts.gallery() == null
+            || facts.supports() == null || facts.before() == null || facts.entities() == null || facts.drops() == null
+            || facts.dropCounts() == null || facts.blocks() == null || facts.siteState() == null || facts.changedChunks() == null
+            || facts.lostBlocks() == null || facts.mined() < 0 || facts.excavated() < 0) {
             throw new IllegalStateException("invalid saved mining facts");
         }
         return facts;

@@ -22,40 +22,35 @@ public final class MineDropReceipt {
     }
 
     public void begin() {
-        mine.facts().before = inventory();
-        mine.facts().entities.clear();
-        mine.facts().drops.clear();
-        mine.facts().dropCounts.clear();
-        mine.facts().receiptVersion = mine.outputs().inventory().playerVersion();
-        for (ItemEntity entity : nearby(3)) mine.facts().entities.put(entityKey(entity), entity.getStack().getCount());
+        mine.facts().beginReceipt(this::inventory, () -> mine.outputs().inventory().playerVersion());
+        for (ItemEntity entity : nearby(3)) mine.facts().noteExistingEntity(entityKey(entity), entity.getStack().getCount());
     }
 
     public boolean observe() {
         Map<String, Integer> visible = new HashMap<>();
         for (ItemEntity entity : nearby(3)) {
-            int added = entity.getStack().getCount() - mine.facts().entities.getOrDefault(entityKey(entity), 0);
+            int added = entity.getStack().getCount() - mine.facts().entities().getOrDefault(entityKey(entity), 0);
             if (added > 0) visible.merge(id(entity.getStack()), added, Integer::sum);
         }
         Map<String, Integer> carried = inventory();
-        if (mine.outputs().inventory().playerVersion() > mine.facts().receiptVersion) {
+        if (mine.outputs().inventory().playerVersion() > mine.facts().receiptVersion()) {
             carried.forEach((item, count) -> {
-                int added = Math.max(0, count - mine.facts().before.getOrDefault(item, 0));
+                int added = Math.max(0, count - mine.facts().before().getOrDefault(item, 0));
                 if (added > 0) visible.merge(item, added, Math::max);
             });
         }
         visible.forEach((item, count) -> {
-            mine.facts().drops.add(item);
-            mine.facts().dropCounts.merge(item, count, Math::max);
+            mine.facts().noteDrop(item, count);
         });
-        return !mine.facts().drops.isEmpty();
+        return !mine.facts().drops().isEmpty();
     }
 
     public boolean accepts(ItemStack stack) {
-        return !stack.isEmpty() && mine.facts().drops.contains(id(stack));
+        return !stack.isEmpty() && mine.facts().drops().contains(id(stack));
     }
 
     public int baseline() {
-        return mine.facts().drops.stream().mapToInt(item -> mine.facts().before.getOrDefault(item, 0)).sum();
+        return mine.facts().drops().stream().mapToInt(item -> mine.facts().before().getOrDefault(item, 0)).sum();
     }
 
     public int pickupBaseline() {
@@ -66,9 +61,9 @@ public final class MineDropReceipt {
 
     public boolean collected() {
         observe();
-        if (mine.facts().drops.isEmpty() || nearby(8).stream().anyMatch(e -> accepts(e.getStack()))) return false;
-        for (String item : mine.facts().drops) {
-            int needed = mine.facts().before.getOrDefault(item, 0) + mine.facts().dropCounts.getOrDefault(item, 1);
+        if (mine.facts().drops().isEmpty() || nearby(8).stream().anyMatch(e -> accepts(e.getStack()))) return false;
+        for (String item : mine.facts().drops()) {
+            int needed = mine.facts().before().getOrDefault(item, 0) + mine.facts().dropCounts().getOrDefault(item, 1);
             if (mine.outputs().inventory().confirmedCount(stack -> id(stack).equals(item)) < needed
                 || mine.world().countMatching(stack -> !stack.isEmpty() && id(stack).equals(item)) < needed) return false;
         }

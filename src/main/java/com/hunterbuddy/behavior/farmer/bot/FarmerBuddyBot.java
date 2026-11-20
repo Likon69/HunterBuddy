@@ -147,10 +147,9 @@ public final class FarmerBuddyBot implements Bot, LiveWorldBot {
         Node change = new InventoryMilestone("request-another-site-after-failed-resume", ctx -> {
             mission.observeTick(ctx);
             if (mission.facts() == null || !recoveryOnSite || mission.fieldActive() || mission.baseActive()) return;
-            mission.facts().changeRequested = true;
-            mission.facts().changeReason = "site inaccessible after recovery to the last safe position";
-            if (ctx.sensors().gliding()) mission.facts().baseRequested = true;
-            mission.save(ctx, mission.facts().changeReason);
+            mission.facts().requestSiteChange("site inaccessible after recovery to the last safe position");
+            if (ctx.sensors().gliding()) mission.facts().requestBase();
+            mission.save(ctx, mission.facts().changeReason());
         });
         Guard changeGuard = new Guard(new Condition("farmer-change-site-recovery", sensors -> true), change);
         return List.of(new HookEntry(Hook.RECOVERY, context.owner(), Contributor.BOT, 0, guard, true, recovery, 2),
@@ -224,7 +223,7 @@ public final class FarmerBuddyBot implements Bot, LiveWorldBot {
                 () -> regearAvailable && LogisticsInventory.needsRegear(world, activeProfile), mission::flightAfterField,
                 () -> mission.step().index() - 1, world, baritone, outputs, journal);
             logistics.request().evacuateWhen(() -> mission.players() || mission.fuelDue());
-            logistics.request().trackMaterialSite(() -> mission.selected() == null ? "" : Long.toString(mission.selected().shelterId));
+            logistics.request().trackMaterialSite(() -> mission.selected() == null ? "" : Long.toString(mission.selected().shelterId()));
             logistics.request().requireFlightWear(mission.returnWear());
             return new FieldLogisticsResult(mission, logistics, StoreTree.build(logistics));
         }).resumable();
@@ -232,7 +231,7 @@ public final class FarmerBuddyBot implements Bot, LiveWorldBot {
             recoveryOnSite = false;
             LogisticsContext logistics = new LogisticsContext(() -> activeProfile, () -> mission.zone(), false,
                 () -> true, mission::flightAfterField, () -> mission.step().index() - 1, world, baritone, outputs, journal);
-            logistics.request().trackMaterialSite(() -> mission.selected() == null ? "" : Long.toString(mission.selected().shelterId));
+            logistics.request().trackMaterialSite(() -> mission.selected() == null ? "" : Long.toString(mission.selected().shelterId()));
             logistics.request().requireFlightWear(mission.returnWear());
             return new FieldLogisticsResult(mission, logistics, RegearTree.build(logistics));
         }).resumable();
@@ -245,19 +244,19 @@ public final class FarmerBuddyBot implements Bot, LiveWorldBot {
                 new UtilityOption(new Deferred("change-site", () -> FarmerSiteTree.change(mission)),
                     this::changeScore, ctx -> "change site"),
                 new UtilityOption(survey, this::surveyScore, ctx -> "survey"),
-                new UtilityOption(mining, this::mineScore, ctx -> "mine site=" + mission.facts().site),
+                new UtilityOption(mining, this::mineScore, ctx -> "mine site=" + mission.facts().site()),
                 new UtilityOption(new WaitForFarmerZone(mission), this::waitScore, ctx -> "wait at base"),
                 new UtilityOption(new NextStep(), this::nextStepScore, ctx -> "next-step")));
     }
 
     private boolean busy() {
-        return mission.facts().siteActive || mission.unfinishedMine() || mission.fieldActive() || mission.baseActive()
+        return mission.facts().siteActive() || mission.unfinishedMine() || mission.fieldActive() || mission.baseActive()
             || mining.active() || store.active() || regear.active() || base.active() || survey.active();
     }
 
     private double mineScore(TickContext ctx) {
-        if (mining.active() || mission.facts().siteActive || mission.unfinishedMine()) return 4;
-        if (busy() || mission.facts().waitUntil > 0 || mission.facts().baseRequested || mission.facts().changeRequested) return 0;
+        if (mining.active() || mission.facts().siteActive() || mission.unfinishedMine()) return 4;
+        if (busy() || mission.facts().waitUntil() > 0 || mission.facts().baseRequested() || mission.facts().changeRequested()) return 0;
         if (mission.selected() == null || !mission.selected().usable() || !mission.eligible(mission.selected())) return 0;
         if (mission.retreatDue()) return 0;
         return delivered(ctx, mission.step()) < mission.step().shulkerTarget() ? 0.5 : 0;
@@ -265,31 +264,31 @@ public final class FarmerBuddyBot implements Bot, LiveWorldBot {
 
     private double storeScore(TickContext ctx) {
         if (store.active()) return 5;
-        if (mission.fieldActive()) return mission.fieldFacts().store ? 5 : 0;
-        if (busy() || mission.facts().waitUntil > 0 || mission.storageUnavailable() || mission.players()) return 0;
+        if (mission.fieldActive()) return mission.fieldFacts().store() ? 5 : 0;
+        if (busy() || mission.facts().waitUntil() > 0 || mission.storageUnavailable() || mission.players()) return 0;
         int objects = world.countMatching(LogisticsInventory.accepted(activeProfile))
             + world.countMatching(LogisticsInventory.miscellaneous(activeProfile));
         if (objects == 0) return 0;
-        if (mission.facts().changeRequested && mission.capacity() == 0) return 0;
-        if (mission.mineFacts() != null && mission.mineFacts().exited
-            && mission.mineFacts().storageNeeded) return 1;
+        if (mission.facts().changeRequested() && mission.capacity() == 0) return 0;
+        if (mission.mineFacts() != null && mission.mineFacts().exited()
+            && mission.mineFacts().storageNeeded()) return 1;
         return world.countMatching(LogisticsInventory.accepted(activeProfile)) >= MaterialSite.SHULKER_BLOCKS
             || mission.freeSlots() <= 2 ? 1 : 0;
     }
 
     private double regearScore(TickContext ctx) {
         if (regear.active()) return 5;
-        if (mission.fieldActive()) return mission.fieldFacts().store ? 0 : 5;
-        if (busy() || mission.facts().waitUntil > 0 || mission.players() || mission.facts().changeRequested) return 0;
+        if (mission.fieldActive()) return mission.fieldFacts().store() ? 0 : 5;
+        if (busy() || mission.facts().waitUntil() > 0 || mission.players() || mission.facts().changeRequested()) return 0;
         return regearAvailable && LogisticsInventory.needsRegear(world, activeProfile) ? 0.9 : 0;
     }
 
     private double baseScore(TickContext ctx) {
         if (base.active() || mission.baseActive()) return 5;
-        if (busy() || mission.facts().waitUntil > 0) return 0;
+        if (busy() || mission.facts().waitUntil() > 0) return 0;
         long remaining = mission.step().shulkerTarget() - delivered(ctx, mission.step());
         if (remaining <= 0) return 0;
-        if (mission.facts().baseRequested || mission.fuelDue()
+        if (mission.facts().baseRequested() || mission.fuelDue()
             || !regearAvailable && LogisticsInventory.needsRegear(world, activeProfile)) return 1.2;
         if (mission.players() && (mission.freeSlots() <= 2
             || world.countMatching(LogisticsInventory.accepted(activeProfile)) >= MaterialSite.SHULKER_BLOCKS
@@ -300,24 +299,24 @@ public final class FarmerBuddyBot implements Bot, LiveWorldBot {
     }
 
     private double changeScore(TickContext ctx) {
-        if (busy() || mission.facts().waitUntil > 0 || mission.facts().baseRequested) return 0;
-        if (mission.facts().changeRequested || mission.siteOccupied()
+        if (busy() || mission.facts().waitUntil() > 0 || mission.facts().baseRequested()) return 0;
+        if (mission.facts().changeRequested() || mission.siteOccupied()
             || mission.selected() != null && (!mission.selected().usable() || !mission.eligible(mission.selected()))) return 0.85;
         return mission.selected() == null && (mission.best() != null || mission.occupiedOnly()) ? 0.75 : 0;
     }
 
     private double surveyScore(TickContext ctx) {
         if (survey.active()) return 4;
-        if (busy() || mission.facts().waitUntil > 0 || mission.facts().baseRequested || mission.facts().changeRequested) return 0;
+        if (busy() || mission.facts().waitUntil() > 0 || mission.facts().baseRequested() || mission.facts().changeRequested()) return 0;
         return mission.selected() == null && mission.best() == null && !mission.occupiedOnly() ? 0.6 : 0;
     }
 
     private double waitScore(TickContext ctx) {
-        return !busy() && (mission.facts().waitUntil > 0 || canWaitAtBase(ctx)) ? 3 : 0;
+        return !busy() && (mission.facts().waitUntil() > 0 || canWaitAtBase(ctx)) ? 3 : 0;
     }
 
     private boolean canWaitAtBase(TickContext ctx) {
-        if (!mission.facts().waitAtBase || !world.client().player.isOnGround() || !regearAvailable
+        if (!mission.facts().waitAtBase() || !world.client().player.isOnGround() || !regearAvailable
             || mission.fuelDue() || LogisticsInventory.needsRegear(world, activeProfile)
             || mission.storageUnavailable() || mission.stock().isEmpty() || mission.capacity() == 0
             || journal.carried(ctx, mission.step().index() - 1) > 0
@@ -326,10 +325,10 @@ public final class FarmerBuddyBot implements Bot, LiveWorldBot {
         if (Math.hypot(world.client().player.getX() - mission.step().deliveryChest().getX(),
             world.client().player.getZ() - mission.step().deliveryChest().getZ()) > 32) return false;
         BaseVisitFacts visit = mission.baseFacts();
-        return visit != null && visit.recoveredAt != null && visit.world.equals(world.storageKey())
-            && visit.step == mission.step().index() - 1 && visit.profile.equals(activeProfile.key())
-            && world.countMatching(Rockets::isPlain) >= visit.rocketBudget
-            && FlightPlan.totalDurability(world) >= visit.wearBudget;
+        return visit != null && visit.recoveredAt() != null && visit.world().equals(world.storageKey())
+            && visit.step() == mission.step().index() - 1 && visit.profile().equals(activeProfile.key())
+            && world.countMatching(Rockets::isPlain) >= visit.rocketBudget()
+            && FlightPlan.totalDurability(world) >= visit.wearBudget();
     }
 
     private double nextStepScore(TickContext ctx) {

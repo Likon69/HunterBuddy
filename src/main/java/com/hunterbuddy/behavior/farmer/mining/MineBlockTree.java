@@ -38,7 +38,7 @@ public final class MineBlockTree {
                 mine.work().chooseTarget(point);
                 ctx.bb().set(ctx.owner(), mine.targetKey(), point);
             }),
-            TreeOperations.unless("block already durably broken", () -> mine.facts().pending != null && mine.facts().broken,
+            TreeOperations.unless("block already durably broken", () -> mine.facts().pending() != null && mine.facts().broken(),
                 breakBlock(mine, point, material, stand)),
             TreeOperations.unless("mining drop origin already loaded", () -> mine.world().loaded(point),
                 GroundTravel.build(stand, 0, mine.baritone(), mine.outputs())),
@@ -58,18 +58,16 @@ public final class MineBlockTree {
                 .getEntitiesByClass(FallingBlockEntity.class, new Box(point).expand(2), entity -> true).isEmpty()), 60),
             new ValidateMineBlock(mine, point, material), tool(mine, point),
             new InventoryMilestone("record-before-mining", ctx -> {
-                BlockPos anchor = BlockPos.fromLong(mine.facts().stairs.getLast());
+                BlockPos anchor = BlockPos.fromLong(mine.facts().stairs().getLast());
                 if (mine.profile().strategy().equals("surface") && stand.getY() < anchor.getY()) {
-                    mine.facts().stairs.add(stand.asLong());
+                    mine.facts().addStair(stand.asLong());
                     mine.protectSupport(stand.down());
                 }
-                if (mine.facts().pending != null && mine.facts().pending != point.asLong()) {
+                if (mine.facts().pending() != null && mine.facts().pending() != point.asLong()) {
                     throw new IllegalStateException("previous mining drop must be reconciled first");
                 }
-                if (mine.facts().pending == null) {
-                    mine.facts().stand = stand.asLong();
-                    mine.facts().pending = point.asLong();
-                    mine.facts().material = material;
+                if (mine.facts().pending() == null) {
+                    mine.facts().beginBreak(stand, point, material);
                     mine.work().restoreReceipt(new MineDropReceipt(mine, point));
                     mine.work().receipt().begin();
                     mine.save(ctx, "mine-site before-break at=" + point.toShortString());
@@ -79,7 +77,7 @@ public final class MineBlockTree {
             new RepositionForMining(mine, point, stand,
                 new WithLease(Set.of(Resource.MINING, Resource.LOOK, Resource.SLOT), LeasePolicy.WAIT,
                 new Guard(new Condition("zone and support still safe", sensors -> mine.inside(point)
-                    && mine.inside(mine.world().feet()) && !mine.facts().supports.contains(point.asLong())
+                    && mine.inside(mine.world().feet()) && !mine.facts().supports().contains(point.asLong())
                     && !point.equals(mine.world().feet().down()) && !MineGeometry.lavaAdjacent(mine.world(), point)
                     && (mine.world().cleared(point) || !MineGeometry.fallingAbove(mine.world(), point))),
                     new BreakBlock(mine.targetKey(), false, mine.world(), mine.outputs()).limit(1200)))),
@@ -104,8 +102,8 @@ public final class MineBlockTree {
                 }
             }
             if (chosen.isEmpty()) {
-                mine.facts().outcome = "regear required: no healthy tool suitable for this block";
-                return new Fail(FailureCode.MISSING_ITEM, mine.facts().outcome);
+                mine.facts().noteOutcome("regear required: no healthy tool suitable for this block");
+                return new Fail(FailureCode.MISSING_ITEM, mine.facts().outcome());
             }
             ItemStack expected = chosen;
             return EquipmentTree.prepareHeld(new InventoryLayout(mine.world()), stack -> sameTool(stack, expected),

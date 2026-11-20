@@ -28,7 +28,7 @@ public final class ChooseShulker extends Node {
     @Override
     protected NodeResult onTick(TickContext ctx) {
         ShulkerCycleFacts cycle = logistics.cycle(role);
-        if (!cycle.signature.isEmpty() || !cycle.unavailable.isEmpty()) return Success.INSTANCE;
+        if (!cycle.signature().isEmpty() || !cycle.unavailable().isEmpty()) return Success.INSTANCE;
         List<ItemStack> contents = logistics.outputs().inventory().containerContents();
         int reserve = identifyRole(ctx, LogisticsRoles.RESERVE, contents);
         int divers = identifyRole(ctx, LogisticsRoles.MISCELLANEOUS, contents);
@@ -61,30 +61,28 @@ public final class ChooseShulker extends Node {
             }
         }
         if (selected < 0) {
-            cycle.unavailable = "shulker " + role + " missing or full";
-            logistics.facts().incomplete = cycle.unavailable;
-            if (role.equals(LogisticsRoles.RESERVE)) logistics.mission().equipment(ctx, "reserve-status", cycle.unavailable);
-            logistics.save(ctx, cycle.unavailable);
+            cycle.noteUnavailable("shulker " + role + " missing or full");
+            logistics.facts().noteIncomplete(cycle.unavailable());
+            if (role.equals(LogisticsRoles.RESERVE)) logistics.mission().equipment(ctx, "reserve-status", cycle.unavailable());
+            logistics.save(ctx, cycle.unavailable());
             return Success.INSTANCE;
         }
         ShulkerSignature signature = ShulkerSignature.of(contents.get(selected), logistics.world());
         if (requireCapacity && !role.equals(LogisticsRoles.RESERVE) && signature.contents().stream()
             .allMatch(stack -> !stack.isEmpty() && stack.getCount() == stack.getMaxCount())) {
-            cycle.unavailable = "shulker " + role + " full";
-            logistics.facts().incomplete = cycle.unavailable;
-            logistics.save(ctx, cycle.unavailable);
+            cycle.noteUnavailable("shulker " + role + " full");
+            logistics.facts().noteIncomplete(cycle.unavailable());
+            logistics.save(ctx, cycle.unavailable());
             return Success.INSTANCE;
         }
         if (requireCapacity && !role.equals(LogisticsRoles.RESERVE) && !acceptsPlayer(signature)) {
-            cycle.unavailable = "shulker " + role + " has no space for the current items";
-            logistics.facts().incomplete = cycle.unavailable;
-            logistics.save(ctx, cycle.unavailable);
+            cycle.noteUnavailable("shulker " + role + " has no space for the current items");
+            logistics.facts().noteIncomplete(cycle.unavailable());
+            logistics.save(ctx, cycle.unavailable());
             return Success.INSTANCE;
         }
         if (logistics.layout().freeSlot() < 0) throw new IllegalStateException("no free slot for the identified shulker");
-        cycle.signature = signature.encoded();
-        cycle.sourceSlot = selected;
-        cycle.takeBaseline = logistics.world().countMatching(signature::matches);
+        cycle.identify(signature, selected, () -> logistics.world().countMatching(signature::matches));
         logistics.mission().equipment(ctx, logistics.equipmentName(role), "");
         logistics.forget(role);
         logistics.equipment(role).milestone(ctx, "identified");

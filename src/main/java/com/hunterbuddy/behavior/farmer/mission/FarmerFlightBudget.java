@@ -14,8 +14,8 @@ public final class FarmerFlightBudget {
     private FarmerFlightBudget() {}
 
     public static void requestBase(TickContext ctx, FarmerMissionContext mission, String reason) {
-        mission.facts().baseRequested = true;
-        if (!mission.unfinishedMine()) mission.facts().siteActive = false;
+        mission.facts().requestBase();
+        if (!mission.unfinishedMine()) mission.facts().finishSiteWork();
         mission.save(ctx, reason);
     }
 

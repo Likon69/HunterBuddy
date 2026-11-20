@@ -24,7 +24,7 @@ public final class ShulkerCycleTree {
 
     public static Node build(LogisticsContext logistics, String role, Supplier<Node> work, boolean requireCapacity) {
         return TreeOperations.unless("cycle-shulker-" + role,
-            () -> logistics.stored(role) || !logistics.cycle(role).unavailable.isEmpty(),
+            () -> logistics.stored(role) || !logistics.cycle(role).unavailable().isEmpty(),
             new Sequence("cycle-" + role,
                 ready(logistics, role, requireCapacity),
                 available(logistics, role, new Selector("fill-" + role,
@@ -40,14 +40,14 @@ public final class ShulkerCycleTree {
 
     private static Node available(LogisticsContext logistics, String role, Node operation) {
         return TreeOperations.unless("shulker unavailable " + role,
-            () -> !logistics.cycle(role).unavailable.isEmpty(), operation);
+            () -> !logistics.cycle(role).unavailable().isEmpty(), operation);
     }
 
     private static boolean workProven(LogisticsContext logistics, String role) {
         ShulkerCycleFacts cycle = logistics.cycle(role);
-        if (cycle.workedContents.isEmpty()) return false;
-        if (!ShulkerSignature.decode(cycle.workedContents, logistics.world())
-            .same(ShulkerSignature.decode(cycle.signature, logistics.world()))) {
+        if (cycle.workedContents().isEmpty()) return false;
+        if (!ShulkerSignature.decode(cycle.workedContents(), logistics.world())
+            .same(ShulkerSignature.decode(cycle.signature(), logistics.world()))) {
             throw new IllegalStateException("worked shulker signature differs from its contents receipt");
         }
         if (logistics.placed(role) || logistics.returned(role)) return true;
@@ -56,14 +56,14 @@ public final class ShulkerCycleTree {
 
     private static Node ready(LogisticsContext logistics, String role, boolean requireCapacity) {
         return new Selector("shulker-ready-" + role,
-            TreeOperations.guard("tracked shulker " + role, () -> !logistics.cycle(role).signature.isEmpty()
+            TreeOperations.guard("tracked shulker " + role, () -> !logistics.cycle(role).signature().isEmpty()
                 && (logistics.placed(role) || logistics.returned(role) || workProven(logistics, role))),
             new Guard(new Condition("signature identified " + role,
-                sensors -> !logistics.cycle(role).signature.isEmpty()), new ConfirmEquipmentPlacement(logistics, role)),
+                sensors -> !logistics.cycle(role).signature().isEmpty()), new ConfirmEquipmentPlacement(logistics, role)),
             new Sequence("take-and-place-" + role,
                 LogisticsOperations.open(logistics, role, false), new ChooseShulker(logistics, role, requireCapacity),
                 new Deferred("take-identified-shulker-" + role, () -> {
-                    if (!logistics.cycle(role).unavailable.isEmpty()) return ContainerTree.close(logistics.outputs());
+                    if (!logistics.cycle(role).unavailable().isEmpty()) return ContainerTree.close(logistics.outputs());
                     return new Sequence("take-out-shulker-" + role, take(logistics, role),
                         ContainerTree.close(logistics.outputs()), TrackedEquipmentTree.place(logistics, role));
                 }))).propagateFailures();
@@ -72,21 +72,21 @@ public final class ShulkerCycleTree {
     private static Node take(LogisticsContext logistics, String role) {
         return TreeOperations.unless("shulker removed from the ender chest " + role, () -> {
             ShulkerCycleFacts cycle = logistics.cycle(role);
-            if (cycle.takenContents.isEmpty()) return false;
-            if (!LogisticsInventory.decode(cycle.takenContents, 27, logistics.world())
-                .get(cycle.sourceSlot).isEmpty()) {
+            if (cycle.takenContents().isEmpty()) return false;
+            if (!LogisticsInventory.decode(cycle.takenContents(), 27, logistics.world())
+                .get(cycle.sourceSlot()).isEmpty()) {
                 throw new IllegalStateException("taking receipt has no empty source slot");
             }
-            if (logistics.world().countMatching(ShulkerSignature.decode(cycle.signature, logistics.world())::matches)
-                != cycle.takeBaseline + 1) throw new IllegalStateException("taken shulker count changed before placement");
+            if (logistics.world().countMatching(ShulkerSignature.decode(cycle.signature(), logistics.world())::matches)
+                != cycle.takeBaseline() + 1) throw new IllegalStateException("taken shulker count changed before placement");
             return true;
         }, LogisticsOperations.transfer(logistics, role, false, TransferPurposes.TAKE, () -> {
             ShulkerCycleFacts cycle = logistics.cycle(role);
-            ItemStack expected = logistics.outputs().inventory().containerContents().get(cycle.sourceSlot);
-            if (!ShulkerSignature.decode(cycle.signature, logistics.world()).matches(expected)) {
+            ItemStack expected = logistics.outputs().inventory().containerContents().get(cycle.sourceSlot());
+            if (!ShulkerSignature.decode(cycle.signature(), logistics.world()).matches(expected)) {
                 throw new IllegalStateException("selected shulker source slot changed");
             }
-            return logistics.outputs().inventory().takeStack(cycle.sourceSlot, expected);
+            return logistics.outputs().inventory().takeStack(cycle.sourceSlot(), expected);
         }));
     }
 
@@ -96,7 +96,7 @@ public final class ShulkerCycleTree {
                 TreeOperations.unless("storage receipt " + role, () -> logistics.stored(role),
                     LogisticsOperations.transfer(logistics, role, false, TransferPurposes.STORE, () ->
                         logistics.outputs().inventory().storeShulker(ShulkerSignature.decode(
-                            logistics.cycle(role).signature, logistics.world())))),
+                            logistics.cycle(role).signature(), logistics.world())))),
                 ContainerTree.close(logistics.outputs()),
                 new InventoryMilestone("storage-confirmed-" + role, ctx -> {
                     if (!logistics.stored(role)) throw new IllegalStateException("storage receipt missing for " + role);

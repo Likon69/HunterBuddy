@@ -113,66 +113,55 @@ public final class MineSiteContext {
     }
 
     public boolean finished() {
-        if (facts.pending == null && retreatRequested.getAsBoolean() && facts.outcome.isEmpty()) {
-            facts.outcome = "mission retreat requested before another break";
+        if (facts.pending() == null && retreatRequested.getAsBoolean() && facts.outcome().isEmpty()) {
+            facts.noteOutcome("mission retreat requested before another break");
         }
-        return facts.mined >= MaterialSite.SHULKER_BLOCKS || !facts.outcome.isEmpty();
+        return facts.mined() >= MaterialSite.SHULKER_BLOCKS || !facts.outcome().isEmpty();
     }
 
     public void protectSupport(BlockPos floor) {
         BlockPos point = floor;
-        facts.supports.add(point.asLong());
+        facts.protectSupport(point.asLong());
         while (world.loaded(point) && world.state(point).getBlock() instanceof FallingBlock) {
             point = point.down();
             if (!world.inBounds(point)) break;
-            facts.supports.add(point.asLong());
+            facts.protectSupport(point.asLong());
         }
     }
 
     public void confirmBlock(TickContext ctx, BlockPos point) {
-        if (facts.broken) return;
+        if (facts.broken()) return;
         if (!outputs.mining().confirmed(point)) throw new OperationFailure(FailureCode.NOT_CONFIRMED, "server break receipt is missing");
-        facts.broken = true;
-        if (facts.material) {
-            facts.mined++;
-            site.started = true;
-        }
-        else facts.excavated++;
+        facts.confirmBreak(() -> site.markStarted());
         work.removeBlock(point);
         for (Direction direction : Direction.values()) {
             BlockPos next = point.offset(direction);
-            if (inside(next) && !world.loaded(next)) facts.unexplored = true;
+            if (inside(next) && !world.loaded(next)) facts.noteUnexplored();
             if (material(next)) work.discoverBlock(next);
         }
         if (material(point)) work.discoverBlock(point);
         String chunk = ZoneCoverage.key(point.getX() >> 4, point.getZ() >> 4);
-        knowledge.zone(recordedZone, profile).coverage.put(chunk,
+        knowledge.zone(recordedZone, profile).observeChunk(chunk,
             new ChunkObservation(CoverageState.OBSERVED, System.currentTimeMillis()));
-        site.status = "observed";
-        site.verifiedAt = 0;
-        if (facts.changedChunks.add(chunk)) knowledge.save(ctx);
+        site.invalidateVerification();
+        if (facts.noteChangedChunk(chunk)) knowledge.save(ctx);
         save(ctx, "mine-site broken at=" + point.toShortString());
     }
 
     public void loseBlock(TickContext ctx, String milestone) {
-        if (facts.pending != null && facts.broken) facts.lostBlocks.add(facts.pending);
+        if (facts.pending() != null && facts.broken()) facts.noteLostBlock(facts.pending());
         closeBlock(ctx, milestone);
     }
 
     public void closeBlock(TickContext ctx, String milestone) {
-        if (facts.pending != null) work.changedSurface(BlockPos.fromLong(facts.pending));
-        facts.pending = null;
-        facts.broken = false;
-        facts.before.clear();
-        facts.entities.clear();
-        facts.drops.clear();
-        facts.dropCounts.clear();
+        if (facts.pending() != null) work.changedSurface(BlockPos.fromLong(facts.pending()));
+        facts.closeBreak();
         outputs.mining().releaseTool();
         save(ctx, milestone);
     }
 
     public void save(TickContext ctx, String milestone) {
-        facts.blocks = new ArrayList<>(work.blocks().stream().map(BlockPos::asLong).toList());
+        facts.rememberBlocks(new ArrayList<>(work.blocks().stream().map(BlockPos::asLong).toList()));
         memory.save(ctx, facts, milestone);
     }
 

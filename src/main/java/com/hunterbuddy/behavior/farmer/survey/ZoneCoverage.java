@@ -97,7 +97,7 @@ public final class ZoneCoverage {
             if (memory.state(key) == CoverageState.VERIFIED) verifiedChunks--;
             if (state == CoverageState.VERIFIED) verifiedChunks++;
         }
-        memory.coverage.put(key, new ChunkObservation(state, System.currentTimeMillis()));
+        memory.observeChunk(key, new ChunkObservation(state, System.currentTimeMillis()));
     }
 
     public static String key(int x, int z) {

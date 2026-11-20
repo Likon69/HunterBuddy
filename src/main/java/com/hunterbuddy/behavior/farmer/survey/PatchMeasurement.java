@@ -89,7 +89,7 @@ public final class PatchMeasurement {
     public MaterialSite site(long now) {
         if (!sufficient()) throw new IllegalStateException("a material site needs 1728 connected accessible blocks");
         MaterialSite result = new MaterialSite(entry, count, !complete(), now);
-        result.blocks = blocks();
+        result.rememberBlocks(blocks());
         return result;
     }
 

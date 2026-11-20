@@ -89,21 +89,15 @@ public final class VerifySite extends Action {
             reported = count;
         }
         if (!measurement.done()) return new Running("site verification blocks=" + count);
-        int required = site.started ? 1 : MaterialSite.SHULKER_BLOCKS;
+        int required = site.started() ? 1 : MaterialSite.SHULKER_BLOCKS;
         if (count < required) {
-            site.quantity = count;
+            site.noteMeasuredQuantity(count);
             String status = measurement.complete() ? "exhausted" : "inaccessible";
             String reason = measurement.complete() ? "only " + count + " connected accessible blocks remain"
                 : required + " connected blocks cannot be confirmed in loaded chunks";
             return unavailable(ctx, status, reason);
         }
-        site.quantity = count;
-        site.lowerBound = !measurement.complete();
-        site.blocks = measurement.blocks();
-        site.observedAt = System.currentTimeMillis();
-        site.verifiedAt = site.observedAt;
-        site.status = "verified";
-        site.reason = "";
+        site.confirmMeasurement(count, measurement);
         ctx.bb().set(ctx.owner(), destination, seed);
         knowledge.save(ctx);
         return Success.INSTANCE;
@@ -111,7 +105,7 @@ public final class VerifySite extends Action {
 
     private NodeResult unavailable(TickContext ctx, String status, String reason) {
         site.unavailable(status, reason);
-        memory.coverage.put(ZoneCoverage.key(site.x >> 4, site.z >> 4),
+        memory.observeChunk(ZoneCoverage.key(site.x() >> 4, site.z() >> 4),
             new ChunkObservation(CoverageState.OBSERVED, System.currentTimeMillis()));
         knowledge.save(ctx);
         return fail(FailureCode.UNREACHABLE, reason);

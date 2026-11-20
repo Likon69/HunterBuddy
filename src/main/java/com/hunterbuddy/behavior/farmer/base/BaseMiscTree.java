@@ -26,7 +26,7 @@ public final class BaseMiscTree {
                 new Sequence("base-miscellaneous-cycle", ContainerTree.close(visit.logistics().outputs()),
                     new InventoryMilestone("start-or-resume-miscellaneous-unloading", ctx -> {
                         if (visit.logistics().stored(LogisticsRoles.MISCELLANEOUS)) {
-                            visit.logistics().facts().divers = new ShulkerCycleFacts();
+                            visit.logistics().facts().continueMiscellaneousCycle(new ShulkerCycleFacts());
                             visit.logistics().forget(LogisticsRoles.MISCELLANEOUS);
                             visit.logistics().mission().equipment(ctx, visit.logistics().equipmentName(LogisticsRoles.MISCELLANEOUS), "");
                             visit.save(ctx, "miscellaneous unloading cycle reset after packing");
@@ -38,7 +38,7 @@ public final class BaseMiscTree {
     }
 
     private static boolean empty(BaseVisitContext visit) {
-        if (!visit.logistics().facts().divers.signature.isEmpty() && !visit.logistics().stored(LogisticsRoles.MISCELLANEOUS)) {
+        if (!visit.logistics().facts().divers().signature().isEmpty() && !visit.logistics().stored(LogisticsRoles.MISCELLANEOUS)) {
             return false;
         }
         List<ItemStack> contents = visit.enderContents();
@@ -61,15 +61,15 @@ public final class BaseMiscTree {
     private static Node unload(BaseVisitContext visit) {
         return new Sequence("transfer-miscellaneous-contents",
             LogisticsOperations.open(visit.logistics(), LogisticsRoles.MISCELLANEOUS, true),
-            new RepeatUntil("empty-miscellaneous-shulker-confirmed", () -> visit.facts().cargo.isEmpty()
+            new RepeatUntil("empty-miscellaneous-shulker-confirmed", () -> visit.facts().cargo().isEmpty()
                 && visit.logistics().outputs().inventory().containerContents().stream().allMatch(ItemStack::isEmpty), 27,
                 new Sequence("transfer-one-miscellaneous-stack",
                     BaseCargoTree.take(visit, () -> visit.logistics().facts().shulker(), LogisticsRoles.MISCELLANEOUS_CONTENTS, stack -> !stack.isEmpty()),
-                    BaseCargoTree.send(visit, () -> visit.position(visit.facts().returns), TransferPurposes.RETURN_MISCELLANEOUS),
+                    BaseCargoTree.send(visit, () -> visit.position(visit.facts().returns()), TransferPurposes.RETURN_MISCELLANEOUS),
                     LogisticsOperations.open(visit.logistics(), LogisticsRoles.MISCELLANEOUS, true))),
             new InventoryMilestone("empty-miscellaneous-signature", ctx -> {
-                visit.logistics().facts().divers.workedContents = visit.logistics().facts().divers.signature;
-                visit.facts().miscEmptied = visit.logistics().facts().divers.signature;
+                visit.logistics().facts().divers().confirmWorkedContents(visit.logistics().facts().divers().signature());
+                visit.facts().noteMiscellaneousEmptied(visit.logistics().facts().divers().signature());
                 visit.save(ctx, "miscellaneous emptied, signature confirmed");
             }), ContainerTree.close(visit.logistics().outputs()));
     }

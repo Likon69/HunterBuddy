@@ -58,7 +58,7 @@ public final class SurveyTree {
     private static Node flight(SurveyContext survey) {
         survey.outcome().chooseSite(survey.best());
         if (survey.outcome().selected() != null && survey.world().client().player.isOnGround()
-            && Math.hypot(survey.outcome().selected().x - survey.world().feet().getX(), survey.outcome().selected().z - survey.world().feet().getZ()) <= 32
+            && Math.hypot(survey.outcome().selected().x() - survey.world().feet().getX(), survey.outcome().selected().z() - survey.world().feet().getZ()) <= 32
             && survey.zone().contains(survey.world().client().player.getX(), survey.world().client().player.getZ())) return new Succeed();
         FlightPlan plan = new FlightPlan(survey.route()::initial, () -> survey.home(), false,
             survey.world(), survey.baritone(), survey.outputs());
@@ -82,7 +82,7 @@ public final class SurveyTree {
                             survey.knowledge(), survey.memory(), () -> survey.outcome().selected(), () -> survey.outcome().arrivalStand(), survey.verifiedSite()))),
                     new Deferred("report-verified-site", () -> survey.policy().missionMode() ? new Succeed()
                         : StopBot.withReason(ExitReason.COMPLETED, ctx -> "Site " + survey.profile().label() + " verified at "
-                            + survey.outcome().selected().seed().toShortString() + ": at least " + survey.outcome().selected().quantity + " blocks; "
+                            + survey.outcome().selected().seed().toShortString() + ": at least " + survey.outcome().selected().quantity() + " blocks; "
                             + survey.coverageReport())))),
             new Guard(new Condition("no sufficient site selected", sensors -> survey.outcome().selected() == null),
                 new Deferred("report-survey-outcome", () -> survey.policy().missionMode()

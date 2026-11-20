@@ -18,7 +18,7 @@ public final class BaseSurplusTree {
 
     public static Node build(BaseVisitContext visit) {
         return TreeOperations.unless("step still requires delivery",
-            () -> visit.delivered() < visit.facts().target,
+            () -> visit.delivered() < visit.facts().target(),
             new Sequence("return-surplus-from-completed-step", BaseOperations.ender(visit),
                 new RepeatUntil("no-unnecessary-partial-shulker", () -> slot(visit) < 0, 27,
                     new Sequence("return-identified-partial-shulker",
@@ -28,7 +28,7 @@ public final class BaseSurplusTree {
                             return BaseCargoTree.takeAt(visit, () -> visit.logistics().facts().chest(),
                                 LogisticsRoles.MATERIAL_SURPLUS, () -> slot(visit), signature::matches);
                         }),
-                        BaseCargoTree.send(visit, () -> visit.position(visit.facts().returns), TransferPurposes.RETURN_SURPLUS),
+                        BaseCargoTree.send(visit, () -> visit.position(visit.facts().returns()), TransferPurposes.RETURN_SURPLUS),
                         BaseOperations.ender(visit))), ContainerTree.close(visit.logistics().outputs())));
     }
 

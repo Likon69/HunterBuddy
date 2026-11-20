@@ -16,9 +16,9 @@ public final class LogisticsSiteTree {
             new RetryLogisticsSite(logistics, new Sequence("choose-and-protect-location",
                 new ChooseLogisticsSite(logistics), LogisticsOperations.prepare(logistics, InventoryLayout::silkPickaxe, 1),
                 new Deferred("reach-location", () ->
-                    logistics.facts().reusedShelter ? ShelterEntryTree.build(logistics)
+                    logistics.facts().reusedShelter() ? ShelterEntryTree.build(logistics)
                         : GroundTravel.build(logistics.facts().origin(), 2, logistics.baritone(), logistics.outputs())),
-                TreeOperations.unless("reuse-existing-shelter-space", () -> logistics.facts().reusedShelter,
+                TreeOperations.unless("reuse-existing-shelter-space", () -> logistics.facts().reusedShelter(),
                     new Deferred("prepare-location", () -> new PrepareLogisticsSite(
                         logistics.facts(), logistics.world(), logistics.baritone(), logistics.outputs()))),
                 new Deferred("build-central-floor", () -> new ProtectionBuilder(logistics.facts(), logistics.memory(),

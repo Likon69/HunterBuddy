@@ -40,12 +40,12 @@ public final class ChooseSurfaceBlock extends Action {
         }
         if (!columns.isEmpty()) return new Running("checking connected blocks above the surface slice");
         if (!SurfaceMineSelection.choose(mine)) {
-            boolean unknown = mine.facts().unexplored || mine.work().blocks().stream().anyMatch(point -> !mine.world().loaded(point));
+            boolean unknown = mine.facts().unexplored() || mine.work().blocks().stream().anyMatch(point -> !mine.world().loaded(point));
             boolean remaining = mine.work().blocks().stream().anyMatch(point -> mine.material(point)
-                && !mine.facts().supports.contains(point.asLong()));
-            mine.facts().siteState = unknown || remaining ? "inaccessible" : "exhausted";
-            mine.facts().outcome = remaining || unknown ? "upper layer inaccessible with a safe exit"
-                : "mineable blocks exhausted; exit steps preserved";
+                && !mine.facts().supports().contains(point.asLong()));
+            mine.facts().finishPatch(unknown || remaining ? "inaccessible" : "exhausted",
+                remaining || unknown ? "upper layer inaccessible with a safe exit"
+                : "mineable blocks exhausted; exit steps preserved");
             return Success.INSTANCE;
         }
         return Success.INSTANCE;

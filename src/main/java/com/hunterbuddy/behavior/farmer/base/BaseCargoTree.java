@@ -47,14 +47,14 @@ public final class BaseCargoTree {
 
     private static Node selectedTake(BaseVisitContext visit, Supplier<BlockPos> source, String role,
                              ToIntFunction<List<ItemStack>> select) {
-        return TreeOperations.unless("item " + role + " already carried", () -> visit.facts().cargoRole.equals(role),
+        return TreeOperations.unless("item " + role + " already carried", () -> visit.facts().cargoRole().equals(role),
             new Sequence(TransferPurposes.TAKE_PREFIX + role,
                 TreeOperations.unless("cargo slot already free", () -> visit.logistics().layout().stack(8).isEmpty(),
                     new Sequence("prepare-cargo-slot", ContainerTree.close(visit.logistics().outputs()),
                         EquipmentTree.prepareHeld(visit.logistics().layout(), ItemStack::isEmpty, 8,
                             visit.logistics().outputs(), visit.logistics().mission()))), BaseOperations.open(visit, source),
                 new InventoryMilestone("free-slot-preserved-" + role, ctx -> {
-                    if (!visit.facts().cargo.isEmpty()) {
+                    if (!visit.facts().cargo().isEmpty()) {
                         throw new IllegalStateException("another carried item is pending");
                     }
                     if (LogisticsInventory.player(visit.logistics().world()).stream().filter(ItemStack::isEmpty).count() < 2) {
@@ -68,8 +68,8 @@ public final class BaseCargoTree {
                     }
                     int index = select.applyAsInt(contents);
                     if (index < 0) {
-                        FailureCode code = source.get().equals(visit.position(visit.facts().supply))
-                            || source.get().equals(visit.position(visit.facts().empties))
+                        FailureCode code = source.get().equals(visit.position(visit.facts().supply()))
+                            || source.get().equals(visit.position(visit.facts().empties()))
                             ? FailureCode.MISSION_STOP : FailureCode.MISSING_ITEM;
                         throw new OperationFailure(code, "base has no " + role + " at chest " + source.get().toShortString());
                     }
@@ -78,9 +78,9 @@ public final class BaseCargoTree {
     }
 
     public static Node send(BaseVisitContext visit, Supplier<BlockPos> target, String purpose) {
-        return TreeOperations.unless("no item to transfer " + purpose, () -> visit.facts().cargo.isEmpty(),
+        return TreeOperations.unless("no item to transfer " + purpose, () -> visit.facts().cargo().isEmpty(),
             new Sequence("deposit-" + purpose, BaseOperations.open(visit, target),
-                new RepeatUntil("complete-receipt-" + purpose, () -> visit.facts().cargo.isEmpty(), 72,
+                new RepeatUntil("complete-receipt-" + purpose, () -> visit.facts().cargo().isEmpty(), 72,
                     BaseOperations.transfer(visit, target, purpose, () -> {
                         ItemStack expected = BaseOperations.cargo(visit);
                         return visit.logistics().outputs().inventory().firstDeposit(

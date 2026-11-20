@@ -17,14 +17,14 @@ public final class FarmerSurveyTree {
             mission.lookup(), mission.settings().steps(), CompletableFuture.completedFuture(Map.of()),
             mission.step().deliveryChest(), mission.world().storageKey());
         survey.policy().joinMission(mission::eligible, () -> mission.fuelDue()
-            || (mission.players() || mission.facts().changeRequested) && mission.best() == null);
+            || (mission.players() || mission.facts().changeRequested()) && mission.best() == null);
         return new Sequence("survey-then-return-control-to-mission",
             new Timeout(FarmerSettings.ACTIVITY_TIMEOUT_TICKS, SurveyTree.build(survey)),
             new InventoryMilestone("mission-survey-confirmed", ctx -> {
                 mission.select(ctx, survey.outcome().interrupted() ? mission.best() : survey.outcome().selected());
                 if (survey.outcome().interrupted()) {
-                    mission.facts().baseRequested = survey.outcome().budgetRefused() || mission.fuelDue() || mission.selected() == null;
-                    mission.facts().waitAtBase = mission.selected() == null && mission.occupiedOnly();
+                    mission.facts().noteSurveyReturn(survey.outcome().budgetRefused() || mission.fuelDue() || mission.selected() == null,
+                        () -> mission.selected() == null && mission.occupiedOnly());
                     mission.save(ctx, "survey interrupted; next site or base resupply selected");
                 }
             }));

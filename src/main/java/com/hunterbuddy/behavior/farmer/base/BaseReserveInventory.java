@@ -51,7 +51,7 @@ public final class BaseReserveInventory {
         List<ItemStack> contents = ShulkerSignature.of(visit.enderContents().get(slot), visit.logistics().world()).contents();
         int spareWear = contents.stream().filter(item -> GliderSwap.isGlider(item) && item.getCount() == 1)
             .mapToInt(FlightPlan::usableDurability).sum();
-        return (carriedWear() >= visit.facts().wearBudget || spareWear > 0)
+        return (carriedWear() >= visit.facts().wearBudget() || spareWear > 0)
             && LogisticsInventory.missing(visit.logistics().world(), visit.logistics().profile(), contents).isEmpty();
     }
 

@@ -38,14 +38,14 @@ public final class StoreTree {
                 new Sequence("prepare-and-work-field-storage", LogisticsSiteTree.build(logistics),
                     TrackedEquipmentTree.place(logistics, LogisticsRoles.CHEST),
                     LogisticsOperations.pendingTransfer(logistics), material(logistics, LogisticsRoles.MATERIAL), material(logistics, LogisticsRoles.MISCELLANEOUS),
-                    TreeOperations.unless("regear is not due", () -> !logistics.facts().regear
-                        || logistics.request().evacuationRequested() && logistics.cycle(LogisticsRoles.RESERVE).signature.isEmpty(),
+                    TreeOperations.unless("regear is not due", () -> !logistics.facts().regear()
+                        || logistics.request().evacuationRequested() && logistics.cycle(LogisticsRoles.RESERVE).signature().isEmpty(),
                         RegearTree.protectedCycle(logistics)))),
             LogisticsFinishTree.build(logistics))));
     }
 
     private static Node material(LogisticsContext logistics, String role) {
-        return TreeOperations.unless("no item " + role, () -> logistics.cycle(role).signature.isEmpty()
+        return TreeOperations.unless("no item " + role, () -> logistics.cycle(role).signature().isEmpty()
             && (logistics.request().evacuationRequested() || logistics.world().countMatching(role.equals(LogisticsRoles.MATERIAL)
                 ? LogisticsInventory.accepted(logistics.profile()) : LogisticsInventory.miscellaneous(logistics.profile())) == 0),
             new RepeatShulkerCycle(logistics, role, ShulkerCycleTree.build(logistics, role,

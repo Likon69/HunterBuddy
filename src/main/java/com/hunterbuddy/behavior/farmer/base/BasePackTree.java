@@ -25,7 +25,7 @@ public final class BasePackTree {
 
     public static Node resumeMaterial(BaseVisitContext visit) {
         return TreeOperations.unless("no interrupted base material shulker",
-            () -> visit.logistics().facts().material.signature.isEmpty() || visit.logistics().stored(LogisticsRoles.MATERIAL),
+            () -> visit.logistics().facts().material().signature().isEmpty() || visit.logistics().stored(LogisticsRoles.MATERIAL),
             ShulkerCycleTree.build(visit.logistics(), LogisticsRoles.MATERIAL, () -> MaterialWorkTree.build(visit.logistics(), LogisticsRoles.MATERIAL)));
     }
 
@@ -37,15 +37,15 @@ public final class BasePackTree {
             TreeOperations.unless("no loose miscellaneous items", () -> miscellaneous(visit) == 0,
                 new RepeatUntil("loose-miscellaneous-items-returned", () -> miscellaneous(visit) == 0, 72,
                     new Sequence("return-one-miscellaneous-stack",
-                        BaseOperations.open(visit, () -> visit.position(visit.facts().returns)),
-                        BaseOperations.transfer(visit, () -> visit.position(visit.facts().returns), TransferPurposes.RETURN_LOOSE_MISCELLANEOUS,
+                        BaseOperations.open(visit, () -> visit.position(visit.facts().returns())),
+                        BaseOperations.transfer(visit, () -> visit.position(visit.facts().returns()), TransferPurposes.RETURN_LOOSE_MISCELLANEOUS,
                             () -> visit.logistics().outputs().inventory().firstDeposit(
                                 LogisticsInventory.miscellaneous(visit.logistics().profile()), FailureCode.MISSION_STOP))))),
             ContainerTree.close(visit.logistics().outputs()),
             new InventoryMilestone("returned-items-packed-confirmed", ctx -> {
                 if (visit.logistics().world().countMatching(LogisticsInventory.accepted(visit.logistics().profile())) > 0) {
                     throw new OperationFailure(FailureCode.MISSION_STOP, "base has no empty material shulker for the returned items: "
-                        + visit.logistics().facts().material.unavailable);
+                        + visit.logistics().facts().material().unavailable());
                 }
                 visit.save(ctx, "returned material packed and miscellaneous items returned by confirmed transfers");
             }));
@@ -59,8 +59,8 @@ public final class BasePackTree {
         return new RepeatShulkerCycle(visit.logistics(), LogisticsRoles.MATERIAL, new Sequence("pack-with-empty-shulker-supply",
             BaseOperations.ender(visit),
             new InventoryMilestone("retry-packing-with-observed-stock", ctx -> {
-                if (visit.logistics().cycle(LogisticsRoles.MATERIAL).signature.isEmpty()) {
-                    visit.logistics().cycle(LogisticsRoles.MATERIAL).unavailable = "";
+                if (visit.logistics().cycle(LogisticsRoles.MATERIAL).signature().isEmpty()) {
+                    visit.logistics().cycle(LogisticsRoles.MATERIAL).clearUnavailability();
                 }
             }),
             TreeOperations.unless("packing shulker capacity available", () -> capacity(visit),

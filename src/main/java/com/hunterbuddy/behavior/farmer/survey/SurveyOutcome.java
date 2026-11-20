@@ -31,7 +31,7 @@ public final class SurveyOutcome {
 
     public void selectMeasuredSite(MaterialSite site) {
         selected = site;
-        result = "site measured: " + site.quantity + " blocks, on-site validation required";
+        result = "site measured: " + site.quantity() + " blocks, on-site validation required";
     }
 
     public void completeCoverage(boolean temporarilyUnavailable) {

@@ -17,7 +17,7 @@ public final class BaseReserveWorkTree {
         return new Sequence("base-regear-through-reused-cycle", ContainerTree.close(visit.logistics().outputs()),
             new InventoryMilestone("resume-or-start-reserve-cycle", ctx -> {
                 if (visit.logistics().stored(LogisticsRoles.RESERVE)) {
-                    visit.logistics().facts().reserve = new ShulkerCycleFacts();
+                    visit.logistics().facts().continueReserveCycle(new ShulkerCycleFacts());
                     visit.logistics().forget(LogisticsRoles.RESERVE);
                     visit.logistics().mission().equipment(ctx, visit.logistics().equipmentName(LogisticsRoles.RESERVE), "");
                     visit.save(ctx, "new regear needed, reserve identified in the ender chest");

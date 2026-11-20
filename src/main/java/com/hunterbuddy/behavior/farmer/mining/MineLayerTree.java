@@ -20,7 +20,7 @@ public final class MineLayerTree {
         return new Sequence("staircase-layer-galleries",
             new PlanStaircase(mine),
             new Deferred("reach-recorded-staircase-bottom", () -> GroundTravel.withoutBreaking(
-                BlockPos.fromLong(mine.facts().stairs.getLast()), mine.baritone(), mine.outputs())),
+                BlockPos.fromLong(mine.facts().stairs().getLast()), mine.baritone(), mine.outputs())),
             new RepeatUntil("dig-and-traverse-staircase", () -> !mine.access().staircasePending() || mine.finished(), 384, stairStep(mine)),
             MineSiteTree.measure(mine),
             new RepeatUntil("mine-connected-layer-galleries", mine::finished, 1800,
@@ -32,7 +32,7 @@ public final class MineLayerTree {
     private static Node stairStep(MineSiteContext mine) {
         return new Sequence("next-stair-tread",
             new InventoryMilestone("choose-stair-tread", ctx -> {
-                mine.access().chooseStairStep(() -> BlockPos.fromLong(mine.facts().stairs.getLast()));
+                mine.access().chooseStairStep(() -> BlockPos.fromLong(mine.facts().stairs().getLast()));
                 if (!MineGeometry.floor(mine.world(), mine.access().nextFeet().down())) throw new IllegalStateException("stair floor changed");
                 mine.protectSupport(mine.access().nextFeet().down());
                 mine.save(ctx, "mine-site protect stair floor=" + mine.access().nextFeet().down().toShortString());
@@ -49,9 +49,9 @@ public final class MineLayerTree {
             new InventoryMilestone("record-traversed-mine-step", ctx -> {
                 if (!MineGeometry.standing(mine.world(), mine.access().nextFeet())) throw new IllegalStateException("carved step lost its support");
                 if (staircase) {
-                    mine.facts().stairs.add(mine.access().nextFeet().asLong());
+                    mine.facts().addStair(mine.access().nextFeet().asLong());
                     mine.access().confirmStairStep();
-                } else mine.facts().gallery.add(mine.access().nextFeet().asLong());
+                } else mine.facts().addGalleryStep(mine.access().nextFeet().asLong());
                 mine.protectSupport(mine.access().nextFeet().down());
                 mine.save(ctx, "mine-site traversed=" + mine.access().nextFeet().toShortString());
                 ctx.progress("carved mine step reached");
@@ -65,7 +65,7 @@ public final class MineLayerTree {
         return new Deferred("clear-mine-corridor-height-" + height, () -> {
             BlockPos point = mine.access().nextFeet().up(height);
             return TreeOperations.unless("corridor cell already clear", () -> MineGeometry.clear(mine.world(), point)
-                && (mine.facts().pending == null || mine.facts().pending != point.asLong()),
+                && (mine.facts().pending() == null || mine.facts().pending() != point.asLong()),
                 MineBlockTree.build(mine, point, mine.work().blocks().contains(point) && mine.material(point), mine.access().stand()));
         }).resumable();
     }

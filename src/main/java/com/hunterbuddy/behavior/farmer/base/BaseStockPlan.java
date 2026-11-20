@@ -22,14 +22,14 @@ public final class BaseStockPlan {
     public static void measure(TickContext ctx, BaseVisitContext visit) {
         FlightPerformance performance = FlightPerformance.load(ctx);
         FarmerZone zone = visit.logistics().facts().activeZone();
-        BlockPos departure = visit.position(visit.facts().departure);
+        BlockPos departure = visit.position(visit.facts().departure());
         double x = departure.getX();
         double z = departure.getZ();
         if (!zone.contains(x + 0.5, z + 0.5)) {
             x = zone.corners().stream().mapToInt(BlockPos::getX).average().orElseThrow();
             z = zone.corners().stream().mapToInt(BlockPos::getZ).average().orElseThrow();
         }
-        BlockPos base = visit.position(visit.facts().delivery);
+        BlockPos base = visit.position(visit.facts().delivery());
         double distance = Math.hypot(x - base.getX(), z - base.getZ());
         for (BlockPos corner : zone.corners()) {
             distance = Math.max(distance, Math.hypot(corner.getX() - base.getX(), corner.getZ() - base.getZ()));
@@ -38,18 +38,17 @@ public final class BaseStockPlan {
             throw new IllegalStateException("zone outside configured flight radius");
         }
         FlightBudget budget = new FlightBudget(performance, visit.logistics().outputs().flight().minimumRockets());
-        visit.facts().rocketBudget = budget.departureRockets(distance);
-        visit.facts().wearBudget = budget.departureWear(distance);
-        visit.logistics().request().requireFlightWear(visit.facts().wearBudget);
-        visit.save(ctx, "measured budget: " + visit.facts().rocketBudget + " rockets and " + visit.facts().wearBudget + " durability");
+        visit.facts().measureFlightBudget(budget, distance);
+        visit.logistics().request().requireFlightWear(visit.facts().wearBudget());
+        visit.save(ctx, "measured budget: " + visit.facts().rocketBudget() + " rockets and " + visit.facts().wearBudget() + " durability");
     }
 
     public static void empties(TickContext ctx, BaseVisitContext visit) {
         FarmerProfile profile = visit.logistics().profile();
-        long remaining = Math.max(0, visit.facts().target - visit.logistics().mission().delivered(ctx, visit.facts().step));
+        long remaining = Math.max(0, visit.facts().target() - visit.logistics().mission().delivered(ctx, visit.facts().step()));
         if (remaining == 0) {
             FarmerStepConfig next = visit.settings().steps().stream().filter(FarmerStepConfig::enabled)
-                .filter(step -> step.index() > visit.facts().step + 1).findFirst().orElse(null);
+                .filter(step -> step.index() > visit.facts().step() + 1).findFirst().orElse(null);
             if (next != null) {
                 profile = FarmerCatalog.load().profile(next.profile()).orElseThrow();
                 remaining = Math.max(0, next.shulkerTarget() - visit.logistics().mission().delivered(ctx, next.index() - 1));
@@ -74,7 +73,7 @@ public final class BaseStockPlan {
         remaining = Math.max(0, remaining - partials);
         long rocketSlots = contents.stream().filter(Rockets::isPlain).count();
         int capacity = Math.max(0, 27 - 2 - (int) rocketSlots - partials - other);
-        visit.facts().emptyTarget = (int) Math.min(remaining, capacity);
-        visit.save(ctx, "ender chest plan: " + visit.facts().emptyTarget + " useful empties, reserve, miscellaneous and fuel");
+        visit.facts().planEmptyShulkers((int) Math.min(remaining, capacity));
+        visit.save(ctx, "ender chest plan: " + visit.facts().emptyTarget() + " useful empties, reserve, miscellaneous and fuel");
     }
 }

@@ -31,110 +31,101 @@ public final class BaseTransferReceipt {
     }
 
     public void before(TickContext ctx, InventoryTransaction transaction) {
-        BaseTransferFacts facts = visit.facts().transfer;
-        TransferFacts receipt = facts.receipt;
+        BaseTransferFacts facts = visit.facts().transfer();
+        TransferFacts receipt = facts.receipt();
         InventoryBridge inventory = visit.logistics().outputs().inventory();
-        if (receipt.pending || !inventory.at(position)) {
+        if (receipt.pending() || !inventory.at(position)) {
             throw new IllegalStateException("base transfer already pending");
         }
-        receipt.stack = LogisticsInventory.encode(List.of(inventory.sourceStack(transaction)), visit.logistics().world());
-        receipt.deposit = inventory.playerSource(transaction);
-        receipt.player = LogisticsInventory.encode(LogisticsInventory.player(visit.logistics().world()), visit.logistics().world());
-        receipt.contents = LogisticsInventory.encode(inventory.containerContents(), visit.logistics().world());
-        receipt.purpose = purpose;
-        receipt.pending = true;
-        facts.position = LogisticsFacts.coordinates(position);
-        facts.size = inventory.containerContents().size();
-        facts.deliveredBefore = visit.logistics().mission().delivered(ctx, visit.facts().step);
+        receipt.beginBaseTransfer(inventory, visit.logistics().world(), transaction, purpose);
+        facts.recordDestination(LogisticsFacts.coordinates(position), () -> inventory.containerContents().size(),
+            () -> visit.logistics().mission().delivered(ctx, visit.facts().step()));
         visit.save(ctx, "intent " + purpose + " to " + position.toShortString());
     }
 
     public static void accept(TickContext ctx, BaseVisitContext visit) {
-        BaseTransferFacts facts = visit.facts().transfer;
-        TransferFacts receipt = facts.receipt;
+        BaseTransferFacts facts = visit.facts().transfer();
+        TransferFacts receipt = facts.receipt();
         InventoryBridge inventory = visit.logistics().outputs().inventory();
-        if (!receipt.pending || !inventory.at(visit.position(facts.position))) {
+        if (!receipt.pending() || !inventory.at(visit.position(facts.position()))) {
             throw new IllegalStateException("confirmation without intent or matching chest");
         }
-        List<ItemStack> beforePlayer = LogisticsInventory.decode(receipt.player, 36, visit.logistics().world());
-        List<ItemStack> before = LogisticsInventory.decode(receipt.contents, facts.size, visit.logistics().world());
+        List<ItemStack> beforePlayer = LogisticsInventory.decode(receipt.player(), 36, visit.logistics().world());
+        List<ItemStack> before = LogisticsInventory.decode(receipt.contents(), facts.size(), visit.logistics().world());
         List<ItemStack> after = inventory.containerContents();
-        ItemStack expected = LogisticsInventory.decode(receipt.stack, 1, visit.logistics().world()).getFirst();
+        ItemStack expected = LogisticsInventory.decode(receipt.stack(), 1, visit.logistics().world()).getFirst();
         if (!LogisticsInventory.authorizedTransfer(beforePlayer, before, LogisticsInventory.player(visit.logistics().world()),
-            after, expected, receipt.deposit)) {
-            throw new OperationFailure(FailureCode.MISSION_STOP, "ambiguous transfer " + receipt.purpose + ": exact conservation cannot be confirmed");
+            after, expected, receipt.deposit())) {
+            throw new OperationFailure(FailureCode.MISSION_STOP, "ambiguous transfer " + receipt.purpose() + ": exact conservation cannot be confirmed");
         }
-        if (receipt.purpose.equals(TransferPurposes.DELIVER)) {
-            if (!receipt.deposit || expected.getCount() != 1 || !ShulkerSignature.isShulker(expected)
+        if (receipt.purpose().equals(TransferPurposes.DELIVER)) {
+            if (!receipt.deposit() || expected.getCount() != 1 || !ShulkerSignature.isShulker(expected)
                 || !LogisticsInventory.full(ShulkerSignature.of(expected, visit.logistics().world()), visit.logistics().profile())
-                || !visit.position(facts.position).equals(visit.position(visit.facts().delivery))
-                || !visit.logistics().world().loaded(visit.position(facts.position))
-                || !(visit.logistics().world().state(visit.position(facts.position)).getBlock() instanceof ChestBlock)
-                || visit.logistics().mission().delivered(ctx, visit.facts().step) != facts.deliveredBefore) {
+                || !visit.position(facts.position()).equals(visit.position(visit.facts().delivery()))
+                || !visit.logistics().world().loaded(visit.position(facts.position()))
+                || !(visit.logistics().world().state(visit.position(facts.position())).getBlock() instanceof ChestBlock)
+                || visit.logistics().mission().delivered(ctx, visit.facts().step()) != facts.deliveredBefore()) {
                 throw new OperationFailure(FailureCode.MISSION_STOP, "delivery has no unique evidence for the profile, chest and counter");
             }
 
         }
-        if (receipt.purpose.startsWith(TransferPurposes.TAKE_PREFIX)) {
-            if (receipt.deposit || !visit.facts().cargo.isEmpty()) {
+        if (receipt.purpose().startsWith(TransferPurposes.TAKE_PREFIX)) {
+            if (receipt.deposit() || !visit.facts().cargo().isEmpty()) {
                 throw new OperationFailure(FailureCode.MISSION_STOP, "ambiguous base cargo transfer");
             }
-            visit.facts().cargo = receipt.stack;
-            visit.facts().cargoRole = receipt.purpose.substring(TransferPurposes.TAKE_PREFIX.length());
-            visit.facts().cargoBaseline = count(beforePlayer, expected);
+            visit.facts().noteTakenCargo(receipt, () -> count(beforePlayer, expected));
         }
-        if (receipt.purpose.equals(TransferPurposes.RETURN_RESERVE)) {
-            visit.facts().reserveReturned = receipt.stack;
+        if (receipt.purpose().equals(TransferPurposes.RETURN_RESERVE)) {
+            visit.facts().noteReserveReturned(receipt.stack());
             visit.logistics().mission().equipment(ctx, "logistics-reserve", "");
             visit.logistics().mission().equipment(ctx, "logistics-reserve-slot", "");
             resetRole(ctx, visit, LogisticsRoles.RESERVE);
         }
-        if (receipt.purpose.equals(TransferPurposes.STORE_RESERVE) || receipt.purpose.equals(TransferPurposes.STORE_MISCELLANEOUS)) {
-            String role = receipt.purpose.equals(TransferPurposes.STORE_RESERVE) ? LogisticsRoles.RESERVE : LogisticsRoles.MISCELLANEOUS;
+        if (receipt.purpose().equals(TransferPurposes.STORE_RESERVE) || receipt.purpose().equals(TransferPurposes.STORE_MISCELLANEOUS)) {
+            String role = receipt.purpose().equals(TransferPurposes.STORE_RESERVE) ? LogisticsRoles.RESERVE : LogisticsRoles.MISCELLANEOUS;
             ShulkerSignature signature = ShulkerSignature.of(expected, visit.logistics().world());
             int slot = receiver(before, after, signature);
             visit.logistics().mission().equipment(ctx, "logistics-" + role, signature.encoded());
             visit.logistics().mission().equipment(ctx, "logistics-" + role + "-slot", Integer.toString(slot));
-            if (role.equals(LogisticsRoles.RESERVE)) visit.facts().reserveSupplied = signature.encoded();
+            if (role.equals(LogisticsRoles.RESERVE)) visit.facts().noteReserveSupplied(signature.encoded());
             resetRole(ctx, visit, role);
         }
-        if (receipt.deposit && !visit.facts().cargo.isEmpty()) {
-            ItemStack cargo = LogisticsInventory.decode(visit.facts().cargo, 1, visit.logistics().world()).getFirst();
+        if (receipt.deposit() && !visit.facts().cargo().isEmpty()) {
+            ItemStack cargo = LogisticsInventory.decode(visit.facts().cargo(), 1, visit.logistics().world()).getFirst();
             int remaining = count(LogisticsInventory.player(visit.logistics().world()), cargo);
-            boolean partial = visit.facts().cargoRole.equals(LogisticsRoles.MISCELLANEOUS_CONTENTS);
+            boolean partial = visit.facts().cargoRole().equals(LogisticsRoles.MISCELLANEOUS_CONTENTS);
             if (!ItemStack.areItemsAndComponentsEqual(expected, cargo)
-                || remaining < visit.facts().cargoBaseline || !partial && remaining != visit.facts().cargoBaseline) {
+                || remaining < visit.facts().cargoBaseline() || !partial && remaining != visit.facts().cargoBaseline()) {
                 throw new OperationFailure(FailureCode.MISSION_STOP, "cargo receipt cannot be reconciled with the actual chest");
             }
-            if (remaining == visit.facts().cargoBaseline) {
-                visit.facts().cargo = "";
-                visit.facts().cargoRole = "";
+            if (remaining == visit.facts().cargoBaseline()) {
+                visit.facts().clearCargo();
             } else {
                 ItemStack rest = cargo.copy();
-                rest.setCount(remaining - visit.facts().cargoBaseline);
-                visit.facts().cargo = LogisticsInventory.encode(List.of(rest), visit.logistics().world());
+                rest.setCount(remaining - visit.facts().cargoBaseline());
+                visit.facts().noteRemainingCargo(LogisticsInventory.encode(List.of(rest), visit.logistics().world()));
             }
         }
-        BlockPos pos = visit.position(facts.position);
+        BlockPos pos = visit.position(facts.position());
         if (pos.equals(visit.logistics().facts().shulker())) {
-            if (!receipt.purpose.equals(TransferPurposes.TAKE_MISCELLANEOUS_CONTENTS)) {
+            if (!receipt.purpose().equals(TransferPurposes.TAKE_MISCELLANEOUS_CONTENTS)) {
                 throw new IllegalStateException("transfer without a confirmed role in the placed shulker");
             }
             TemporaryEquipment equipment = visit.logistics().equipment(LogisticsRoles.MISCELLANEOUS);
             equipment.contents(ctx, inventory);
-            visit.logistics().facts().divers.signature = equipment.signature().encoded();
+            visit.logistics().facts().divers().confirmSignature(equipment.signature().encoded());
         }
         if (pos.equals(visit.logistics().facts().chest())) visit.observe(ctx);
-        if (receipt.purpose.equals(TransferPurposes.DELIVER)) {
-            visit.logistics().mission().delivered(ctx, visit.facts().step, facts.deliveredBefore + 1);
+        if (receipt.purpose().equals(TransferPurposes.DELIVER)) {
+            visit.logistics().mission().delivered(ctx, visit.facts().step(), facts.deliveredBefore() + 1);
         }
-        receipt.pending = false;
-        visit.save(ctx, "transfer confirmed " + receipt.purpose);
+        receipt.closeTransfer();
+        visit.save(ctx, "transfer confirmed " + receipt.purpose());
     }
 
     private static void resetRole(TickContext ctx, BaseVisitContext visit, String role) {
-        if (role.equals(LogisticsRoles.RESERVE)) visit.logistics().facts().reserve = new ShulkerCycleFacts();
-        if (role.equals(LogisticsRoles.MISCELLANEOUS)) visit.logistics().facts().divers = new ShulkerCycleFacts();
+        if (role.equals(LogisticsRoles.RESERVE)) visit.logistics().facts().continueReserveCycle(new ShulkerCycleFacts());
+        if (role.equals(LogisticsRoles.MISCELLANEOUS)) visit.logistics().facts().continueMiscellaneousCycle(new ShulkerCycleFacts());
         visit.logistics().forget(role);
         visit.logistics().mission().equipment(ctx, visit.logistics().equipmentName(role), "");
     }

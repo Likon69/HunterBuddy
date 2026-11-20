@@ -34,13 +34,13 @@ public final class ValidateMineBlock extends Node {
             return fail(FailureCode.UNREACHABLE, "lava occupies or borders the excavation cell");
         }
         if (MineGeometry.clear(mine.world(), point)) {
-            if (mine.facts().pending != null && mine.facts().pending == point.asLong() && mine.outputs().mining().confirmed(point)) {
+            if (mine.facts().pending() != null && mine.facts().pending() == point.asLong() && mine.outputs().mining().confirmed(point)) {
                 return Success.INSTANCE;
             }
             return fail(FailureCode.NOT_CONFIRMED, "unconfirmed target already cleared");
         }
         if (material && !mine.material(point)) return fail(FailureCode.REFUSED, "target no longer belongs to the profile");
-        if (mine.facts().supports.contains(point.asLong()) || point.equals(mine.world().feet().down())) {
+        if (mine.facts().supports().contains(point.asLong()) || point.equals(mine.world().feet().down())) {
             return fail(FailureCode.REFUSED, "mining would remove a protected return step or the player's support");
         }
         if (MineGeometry.fallingAbove(mine.world(), point)
@@ -50,13 +50,12 @@ public final class ValidateMineBlock extends Node {
         if (mine.world().client().world.getBlockEntity(point) != null || mine.world().hardness(point) < 0
             || mine.outputs().mining().protectedBlock(point)) return fail(FailureCode.REFUSED, "unbreakable, container or protected target");
         if (!MineInventorySafety.room(mine, mine.world().state(point).getBlock())) {
-            mine.facts().storageNeeded = true;
-            mine.facts().outcome = "storage needed to preserve the free inventory slot";
-            return fail(FailureCode.BUDGET, mine.facts().outcome);
+            mine.facts().requireStorage("storage needed to preserve the free inventory slot");
+            return fail(FailureCode.BUDGET, mine.facts().outcome());
         }
         if (mine.world().countMatching(stack -> LogisticsInventory.tool(stack, mine.profile()) && ItemEquipmentRules.healthy(stack)) == 0) {
-            mine.facts().outcome = "regear required before continuing";
-            return fail(FailureCode.BUDGET, mine.facts().outcome);
+            mine.facts().noteOutcome("regear required before continuing");
+            return fail(FailureCode.BUDGET, mine.facts().outcome());
         }
         return Success.INSTANCE;
     }

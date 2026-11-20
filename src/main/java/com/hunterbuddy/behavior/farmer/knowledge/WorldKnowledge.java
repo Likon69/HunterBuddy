@@ -11,7 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkPos;
+import net.minecraft.util.math.ChunkPos;
 import com.hunterbuddy.behavior.farmer.logistics.LogisticsFacts;
 import com.hunterbuddy.behavior.farmer.profile.FarmerProfile;
 import com.hunterbuddy.behavior.farmer.zones.FarmerZone;
@@ -22,10 +22,10 @@ public final class WorldKnowledge implements FlightKnowledge {
     private static final Gson GSON = new Gson();
     private static final Key<String> DATA = new Key<>("world-knowledge", String.class, Scope.WORLD, true);
     private static final Key<WorldKnowledge> CACHE = new Key<>("knowledge-cache", WorldKnowledge.class, Scope.WORLD, false);
-    public Map<String, BiomeObservation> biomes = new LinkedHashMap<>();
-    public Map<String, ZoneKnowledge> zones = new LinkedHashMap<>();
-    public int[] biomeBase;
-    public int biomeRadius = 3000;
+    private Map<String, BiomeObservation> biomes = new LinkedHashMap<>();
+    private Map<String, ZoneKnowledge> zones = new LinkedHashMap<>();
+    private int[] biomeBase;
+    private int biomeRadius = 3000;
     private transient long savedAt = Long.MIN_VALUE;
 
     public static WorldKnowledge load(TickContext ctx) {
@@ -45,7 +45,7 @@ public final class WorldKnowledge implements FlightKnowledge {
         StringBuilder key = new StringBuilder(profile.key());
         for (BlockPos corner : zone.corners()) key.append('/').append(corner.getX()).append(',').append(corner.getZ());
         ZoneKnowledge memory = zones.computeIfAbsent(key.toString(), ignored -> new ZoneKnowledge());
-        memory.layer = profile.strategy().equals("layer");
+        memory.configureMiningStrategy(profile);
         return memory;
     }
 

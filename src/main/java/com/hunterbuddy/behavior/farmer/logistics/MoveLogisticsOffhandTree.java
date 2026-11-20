@@ -21,16 +21,15 @@ public final class MoveLogisticsOffhandTree {
 
     public static Node build(LogisticsContext logistics, String role, Predicate<ItemStack> filter) {
         return new Timeout(600, TreeOperations.unless("offhand ready " + role,
-            () -> logistics.cycle(role).secondaryStack.isEmpty()
+            () -> logistics.cycle(role).secondaryStack().isEmpty()
                 && !filter.test(logistics.world().client().player.getOffHandStack()),
             new Sequence("move-offhand-" + role,
                 ContainerTree.close(logistics.outputs()),
                 new InventoryMilestone("offhand-intent", ctx -> {
                     ShulkerCycleFacts cycle = logistics.cycle(role);
-                    if (!cycle.secondaryStack.isEmpty()) return;
+                    if (!cycle.secondaryStack().isEmpty()) return;
                     ItemStack expected = logistics.world().client().player.getOffHandStack().copy();
-                    cycle.secondaryStack = LogisticsInventory.encode(List.of(expected), logistics.world());
-                    cycle.secondaryBaseline = count(logistics, expected);
+                    cycle.beginOffhandMove(LogisticsInventory.encode(List.of(expected), logistics.world()), () -> count(logistics, expected));
                     logistics.save(ctx, "offhand move intent " + role);
                 }),
                 TreeOperations.unless("offhand movement received", () -> moved(logistics, role),
@@ -43,7 +42,7 @@ public final class MoveLogisticsOffhandTree {
                                 }
                             }), new ClickSlot(() -> {
                                 ShulkerCycleFacts cycle = logistics.cycle(role);
-                                ItemStack expected = LogisticsInventory.decode(cycle.secondaryStack, 1, logistics.world()).getFirst();
+                                ItemStack expected = LogisticsInventory.decode(cycle.secondaryStack(), 1, logistics.world()).getFirst();
                                 if (!ItemStack.areEqual(expected, logistics.world().client().player.getOffHandStack())
                                     || !logistics.layout().stack(8).isEmpty()) {
                                     throw new IllegalStateException("offhand source or destination changed");
@@ -52,16 +51,16 @@ public final class MoveLogisticsOffhandTree {
                             }, logistics.outputs().inventory()))))),
                 new InventoryMilestone("offhand-confirmed", ctx -> {
                     if (!moved(logistics, role)) throw new IllegalStateException("offhand move not confirmed");
-                    logistics.cycle(role).secondaryStack = "";
+                    logistics.cycle(role).confirmOffhandMove();
                     logistics.save(ctx, "offhand move confirmed " + role);
                 }))));
     }
 
     private static boolean moved(LogisticsContext logistics, String role) {
         ShulkerCycleFacts cycle = logistics.cycle(role);
-        ItemStack expected = LogisticsInventory.decode(cycle.secondaryStack, 1, logistics.world()).getFirst();
+        ItemStack expected = LogisticsInventory.decode(cycle.secondaryStack(), 1, logistics.world()).getFirst();
         if (logistics.world().client().player.getOffHandStack().isEmpty()
-            && count(logistics, expected) == cycle.secondaryBaseline + expected.getCount()) return true;
+            && count(logistics, expected) == cycle.secondaryBaseline() + expected.getCount()) return true;
         if (!ItemStack.areEqual(expected, logistics.world().client().player.getOffHandStack())) {
             throw new IllegalStateException("offhand movement cannot be reconciled");
         }
