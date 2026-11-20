@@ -11,7 +11,8 @@ import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
-import java.util.function.Consumer;
+import java.util.function.Consumer;
+
 import com.hunterbuddy.mcp.server.McpBuild;
 import com.hunterbuddy.mcp.game.McpCoords;
 
@@ -98,7 +99,8 @@ public final class McpTests {
         JsonArray result = new JsonArray();
         if (!Files.isDirectory(directory)) return result;
         try (var paths = Files.list(directory)) {
-            for (Path path : paths.filter(file -> file.getFileName().toString().endsWith(".json")).sorted(Comparator.comparingLong((Path file) -> file.toFile().lastModified()).reversed()).limit(20).toList()) {
+            for (Path path : paths.filter(file -> file.getFileName().toString().endsWith(".json")).sorted(Comparator.comparingLong((Path file) -> file.toFile().
+                lastModified()).reversed()).limit(20).toList()) {
                 JsonObject record = com.google.gson.JsonParser.parseString(Files.readString(path)).getAsJsonObject();
                 record.remove("lines");
                 result.add(record);

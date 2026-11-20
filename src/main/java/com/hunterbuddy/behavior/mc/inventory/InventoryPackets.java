@@ -72,7 +72,8 @@ final class InventoryPackets {
                 if (world.available() && capturedWorld.equals(world.identity())) {
                     receipts.observePlayer(update.slot(), capturedStack);
                     if (tickets.receiptAuthority() && epoch.current() == capturedEpoch && session.handler().syncId == 0) {
-                        for (Slot slot : session.handler().slots) if (slot.inventory == world.client().player.getInventory() && slot.getIndex() == update.slot()) confirmations.acceptSlot(slot.id, capturedStack);
+                        for (Slot slot : session.handler().slots) if (slot.inventory == world.client().player.getInventory()
+                            && slot.getIndex() == update.slot()) confirmations.acceptSlot(slot.id, capturedStack);
                     }
                 }
             });
@@ -97,8 +98,9 @@ final class InventoryPackets {
         if (session.requestPending() && emitter.foreign() && event.packet instanceof PlayerInteractBlockC2SPacket) session.cancelRequest();
         if (event.packet instanceof ClickSlotC2SPacket click && emitter.foreign()) {
             manual.foreignClick(click.syncId());
-            if (tickets.current() != null && click.syncId() == tickets.current().transaction().syncId() && !tickets.current().finished()
-                && (!tickets.current().confirmed() || tickets.current().transaction().action() == SlotActionType.PICKUP)) quarantine.quarantine("another actor clicked the inventory");
+            boolean unconfirmedForeignClick = (tickets.current() != null && click.syncId() == tickets.current().transaction().syncId() && !tickets.current().finished()
+                && (!tickets.current().confirmed() || tickets.current().transaction().action() == SlotActionType.PICKUP));
+            if (unconfirmedForeignClick) quarantine.quarantine("another actor clicked the inventory");
             if (session.handler() != null && click.syncId() == session.handler().syncId) {
                 if (world.available() && session.handler() != world.client().player.playerScreenHandler) quarantine.disown(session.handler());
                 session.forgetScreen();

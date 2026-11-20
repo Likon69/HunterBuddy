@@ -53,7 +53,8 @@ final class HunterAtlasTerrainFile {
     private boolean rewriteAges(Map<Long, byte[]> tiles) {
         Path temporary = agesPath.resolveSibling(agesPath.getFileName() + ".tmp");
         try {
-            try (DataOutputStream output = new DataOutputStream(Files.newOutputStream(temporary, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE))) {
+            try (DataOutputStream output = new DataOutputStream(Files.newOutputStream(temporary, StandardOpenOption.CREATE,
+                StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE))) {
                 output.writeInt(MAGIC_AGES);
                 output.writeInt(VERSION);
                 for (Map.Entry<Long, byte[]> tile : tiles.entrySet()) writeAges(output, tile.getKey(), tile.getValue());

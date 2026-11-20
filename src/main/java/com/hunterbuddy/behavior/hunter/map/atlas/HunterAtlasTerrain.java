@@ -224,7 +224,8 @@ public final class HunterAtlasTerrain {
         }
         Path regions = atlasPath.getParent().resolve(dimension.name());
         if (Files.isDirectory(regions)) {
-            try (var paths = Files.list(regions)) { paths.filter(path -> path.getFileName().toString().matches("-?\\d+_-?\\d+\\.json")).sorted().forEach(path -> imports.add(new RegionImport(path, 0, Long.MIN_VALUE))); }
+            try (var paths = Files.list(regions)) { paths.filter(path -> path.getFileName().toString().matches("-?\\d+_-?\\d+\\.json")).sorted().forEach(path
+                -> imports.add(new RegionImport(path, 0, Long.MIN_VALUE))); }
             catch (IOException ex) { imports.clear(); }
         }
         publishSnapshot();

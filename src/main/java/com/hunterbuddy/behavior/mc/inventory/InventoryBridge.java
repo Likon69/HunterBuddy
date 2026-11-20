@@ -321,11 +321,13 @@ public final class InventoryBridge {
             if (action == SlotActionType.SWAP) {
                 var mc = net.minecraft.client.MinecraftClient.getInstance();
                 Slot destination = handler.slots.stream().filter(value -> value.inventory == mc.player.getInventory() && value.getIndex() == button).findFirst().orElse(null);
-                confirmed = destination != null && received.containsKey(destination.id) && ItemStack.areEqual(source, before.get(destination.id)) && ItemStack.areEqual(received.get(destination.id), original);
+                confirmed = destination != null && received.containsKey(destination.id) && ItemStack.areEqual(source,
+                    before.get(destination.id)) && ItemStack.areEqual(received.get(destination.id), original);
             } else if (action == SlotActionType.QUICK_MOVE) {
                 int moved = original.getCount() - matchingCount(source, original);
                 int gained = 0;
-                for (Slot target : handler.slots) if (target.id != slot && received.containsKey(target.id)) gained += matchingCount(received.get(target.id), original) - matchingCount(before.get(target.id), original);
+                for (Slot target : handler.slots) if (target.id != slot && received.containsKey(target.id)) gained += matchingCount(received.get(target.id),
+                    original) - matchingCount(before.get(target.id), original);
                 confirmed = moved > 0 && gained == moved;
             } else if (cursor != null) {
                 if (beforeCursor.isEmpty()) {

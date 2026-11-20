@@ -349,7 +349,7 @@ public final class HunterKnownPaths {
         public double remaining(double x, double z) {
             return Math.hypot(HunterCell.x(cells.get(index)) + .5 - x, HunterCell.z(cells.get(index)) + .5 - z) + remaining[index];
         }
-    
+
     List<Long> cells() { return Collections.unmodifiableList(cells); }
     public HunterDimension dimension() { return dimension; }
     HunterGrid grid() { return grid; }

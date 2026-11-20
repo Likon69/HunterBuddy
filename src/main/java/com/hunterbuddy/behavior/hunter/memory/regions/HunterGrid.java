@@ -310,7 +310,8 @@ public final class HunterGrid {
             region.nodes().stream().map(nodes::get).filter(value -> value != null).map(HunterNode::snapshot).toList(),
             localSegments, Set.copyOf(localTraversed), region.portals().stream().map(portals::get).filter(value -> value != null).toList(),
             region.statesSnapshot(), region.firstSeenSnapshot(), region.lastSeenSnapshot(), region.arrivalMsSnapshot(), region.widthsSnapshot(),
-            List.copyOf(region.signals().values()), region.signalKindsSnapshot(), region.checks().stream().map(checks::get).filter(value -> value != null).toList(), trailMap.snapshot(key));
+            List.copyOf(region.signals().values()), region.signalKindsSnapshot(),
+                region.checks().stream().map(checks::get).filter(value -> value != null).toList(), trailMap.snapshot(key));
     }
 
     public void install(HunterRegionSnapshot snapshot) {

@@ -61,7 +61,8 @@ public final class HunterPilot {
 
     public double clickHeading() { return orders.clickHeading(); }
 
-    public String crossSelectionOrder(HunterMapOrders.Order cellOrder, List<HunterLineTrack> tracks, String text) { return crossingOrders.crossSelectionOrder(cellOrder, tracks, text); }
+    public String crossSelectionOrder(HunterMapOrders.Order cellOrder, List<HunterLineTrack> tracks, String text) {
+        return crossingOrders.crossSelectionOrder(cellOrder, tracks, text); }
 
     public boolean selectionCrossing() { return crossingOrders.selectionCrossing(); }
 

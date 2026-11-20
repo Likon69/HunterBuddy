@@ -35,7 +35,8 @@ final class InventoryLifecycle {
 
     void suspend() {
         suspension.mark();
-        if (tickets.current() != null && !tickets.current().finished() && tickets.current().transaction().action() == SlotActionType.PICKUP) cursor.release(tickets.current().lease());
+        boolean pickupInterrupted = (tickets.current() != null && !tickets.current().finished() && tickets.current().transaction().action() == SlotActionType.PICKUP);
+        if (pickupInterrupted) cursor.release(tickets.current().lease());
     }
 
     void resume() {

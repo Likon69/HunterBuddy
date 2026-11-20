@@ -27,7 +27,8 @@ public final class HunterTrailObservation {
     public HunterTrailObservation(HunterRoute route) { this.route = route; }
 
     public boolean modernLost() {
-        return !visibleContinuation() && confirmedTrailEnd() && route.branch().modernTrail() != null && route.branch().following() && !route.branch().modernTrail().unseenProbesPending(route.world()) && !route.branch().modernTrail().onlyTowardHighway()
+        return !visibleContinuation() && confirmedTrailEnd() && route.branch().modernTrail() != null && route.branch().following()
+            && !route.branch().modernTrail().unseenProbesPending(route.world()) && !route.branch().modernTrail().onlyTowardHighway()
             && (route.branch().modernTrail().view() == null ? route.branch().modernTrail().arrival() : route.branch().modernTrail().view().lost() && endConfirmed());
     }
 
@@ -55,11 +56,13 @@ public final class HunterTrailObservation {
         return endSeenSince != NOT_SEEN && route.runState().clockTick() - endSeenSince >= route.settings().integer("trail-end-confirm-ticks");
     }
 
-    public boolean confirmedTrailEnd() { return route.movement().nativeMode() ? route.pilot().endConfirmed() : route.branch().modernTrail() != null && route.branch().modernTrail().probesConfirmed(route); }
+    public boolean confirmedTrailEnd() { return route.movement().nativeMode() ? route.pilot().endConfirmed() : route.branch().modernTrail() != null
+        && route.branch().modernTrail().probesConfirmed(route); }
 
     public boolean trailEndSeenAhead() {
         if (route.movement().nativeMode()) return route.branch().following() && route.pilot().endConfirmed() && endCause == HunterEndCause.OFF_TRAIL && endConfirmed();
-        return route.branch().following() && confirmedTrailEnd() && endCause == HunterEndCause.OFF_TRAIL && route.branch().modernTrail() != null && !route.branch().modernTrail().unseenProbesPending(route.world()) && !route.branch().modernTrail().view().lost() && endConfirmed();
+        return route.branch().following() && confirmedTrailEnd() && endCause == HunterEndCause.OFF_TRAIL && route.branch().modernTrail() != null
+            && !route.branch().modernTrail().unseenProbesPending(route.world()) && !route.branch().modernTrail().view().lost() && endConfirmed();
     }
 
     public boolean trailEndInCorridor() {
@@ -121,7 +124,8 @@ public final class HunterTrailObservation {
         unseenLoggedAt = route.runState().clockTick();
         String cells = view.unseenProbes().stream().map(cell -> {
             BlockPos point = route.navigation().point(cell, route.player().feet().getY());
-            return HunterCell.x(cell) + "," + HunterCell.z(cell) + " loaded=" + route.player().loaded(point) + " knowledge=" + route.navigation().knowledge(route.runtime().regions().grid(), route.session().dimension(), cell);
+            return HunterCell.x(cell) + "," + HunterCell.z(cell) + " loaded=" + route.player().loaded(point) + " knowledge="
+                + route.navigation().knowledge(route.runtime().regions().grid(), route.session().dimension(), cell);
         }).collect(java.util.stream.Collectors.joining("; "));
         route.runtime().log("UNSEEN_AHEAD from=" + view.probeOrigin() + " cells=[" + cells + "]");
     }

@@ -61,7 +61,9 @@ final class HunterPilotCandidates {
         long started = System.nanoTime();
         long here = HunterPilotCourse.cellOf(position.point());
         HunterFrontTerrain terrain = new HunterFrontTerrain(route, position.grid());
-        if ((position.grid().perceptionRevision() != foundRevision || here != foundCell) && route.runState().clockTick() - searchedAt >= HunterPilotCourse.PASS_TICKS) search(terrain, here);
+        boolean searchRefreshDue = ((position.grid().perceptionRevision() != foundRevision || here != foundCell)
+            && route.runState().clockTick() - searchedAt >= HunterPilotCourse.PASS_TICKS);
+        if (searchRefreshDue) search(terrain, here);
         decide(terrain);
         if (goalsRun.frontGoal() == null && retryable()) {
             long refreshing = System.nanoTime();
@@ -115,13 +117,24 @@ final class HunterPilotCandidates {
     }
 
     private void noteDecision() {
-        String reason = route.navigation().fronts().held() ? "map-open-hold" : goalsRun.frontGoal() == null ? "none" : goalsRun.frontGoal().reason() + (goalsRun.frontPlan().tie() ? "-tie" : "");
+        String reason;
+        if (route.navigation().fronts().held()) {
+            reason = "map-open-hold";
+        } else {
+            if (goalsRun.frontGoal() == null) {
+                reason = "none";
+            } else {
+                reason = goalsRun.frontGoal().reason() + (goalsRun.frontPlan().tie() ? "-tie" : "");
+            }
+        }
         String key = reason + ":" + goalsRun.frontPlan().outcome() + ":" + HunterPilotCourse.describe(goalsRun.frontGoal() == null ? null : goalsRun.frontGoal().target());
         if (reason.equals("none")) reason += "[" + refusals + "]";
         if (key.equals(decided)) return;
         decided = key;
-        route.runtime().log("GOAL_DECISION tick=" + route.runState().clockTick() + " player=" + HunterPilotCourse.describe(HunterPilotCourse.cellOf(position.point())) + " outcome=" + goalsRun.frontPlan().outcome()
-            + " front=" + HunterPilotCourse.describe(goalsRun.frontPlan().outcome() == HunterFrontPath.Outcome.FRONT ? goalsRun.frontPlan().path().getLast() : null) + " pathLen=" + goalsRun.frontPlan().path().size()
+        route.runtime().log("GOAL_DECISION tick=" + route.runState().clockTick() + " player="
+            + HunterPilotCourse.describe(HunterPilotCourse.cellOf(position.point())) + " outcome=" + goalsRun.frontPlan().outcome()
+            + " front=" + HunterPilotCourse.describe(goalsRun.frontPlan().outcome() == HunterFrontPath.Outcome.FRONT ? goalsRun.frontPlan().path().getLast()
+                : null) + " pathLen=" + goalsRun.frontPlan().path().size()
             + " view=" + goalsRun.frontPlan().census().view() + " far=" + goalsRun.frontPlan().census().far() + " edges=" + goalsRun.frontPlan().census().edges()
             + " goal=" + HunterPilotCourse.describe(goalsRun.frontGoal() == null ? null : goalsRun.frontGoal().target()) + " reason=" + reason
             + (goalsRun.frontGoal() == null ? " cut=0 cutDx=unknown cutDz=unknown" : goalsRun.frontGoal().sectionLog()) + goalMeasure());
@@ -130,7 +143,8 @@ final class HunterPilotCandidates {
 
     private String goalMeasure() {
         if (goalsRun.frontGoal() == null) return " goalDistanceChunks=unknown depthBefore=unknown depthAfter=unknown";
-        double distance = Math.hypot(HunterCell.x(goalsRun.frontGoal().target()) + 0.5 - position.point().x(), HunterCell.z(goalsRun.frontGoal().target()) + 0.5 - position.point().z());
+        double distance = Math.hypot(HunterCell.x(goalsRun.frontGoal().target()) + 0.5 - position.point().x(),
+            HunterCell.z(goalsRun.frontGoal().target()) + 0.5 - position.point().z());
         Integer before = goalsRun.frontPlan().sections() == null ? null : goalsRun.frontPlan().sections().depth(goalsRun.frontGoal().cell());
         Integer after = goalsRun.frontPlan().sections() == null ? null : goalsRun.frontPlan().sections().depth(goalsRun.frontGoal().target());
         return String.format(Locale.ROOT, " goalDistanceChunks=%.3f depthBefore=%s depthAfter=%s", distance,

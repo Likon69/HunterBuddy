@@ -58,7 +58,8 @@ public final class HunterLavaEscapeTree {
 
     private static Node placeAndClimb(HunterRoute route, Key<BlockPos> block, String name) {
         return new Sequence(name, step(route, name + ":choose", new HunterChooseSurfaceBlock(route, block)),
-            step(route, name + ":place", new Retry(PLACE_ATTEMPTS, 0, new Timeout(PLACE_TICKS, new WithLease(Set.of(Resource.SLOT, Resource.LOOK, Resource.INTERACT), LeasePolicy.WAIT,
+            step(route, name + ":place", new Retry(PLACE_ATTEMPTS, 0, new Timeout(PLACE_TICKS, new WithLease(Set.of(Resource.SLOT, Resource.LOOK,
+                Resource.INTERACT), LeasePolicy.WAIT,
                 PlaceBlock.boxAgainstAir(block, stack -> stack.isOf(Items.OBSIDIAN), route.world(), route.outputs()))))),
             step(route, name + ":climb", new Timeout(WALK_TICKS, aimedMove(new HunterClimbOntoBlock(route, block)))));
     }

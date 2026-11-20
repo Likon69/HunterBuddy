@@ -12,7 +12,9 @@ public final class SlotClickTool extends McpGameTool {
     public SlotClickTool(McpClientThread client, McpGame game, McpControl control) { super(client, game, control); }
     public String name() { return "slot_click"; }
     public String description() { return "Click a screen slot through a leased server-confirmed InventoryBridge transaction."; }
-    public JsonObject inputSchema() { return com.google.gson.JsonParser.parseString("{\"type\":\"object\",\"properties\":{\"slot\":{\"type\":\"integer\",\"minimum\":0},\"button\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":1},\"mode\":{\"type\":\"string\",\"enum\":[\"pickup\",\"quick_move\",\"swap\"]},\"hotbar\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":8},\"confirm\":{\"type\":\"boolean\"}},\"additionalProperties\":false,\"required\":[\"slot\"]}").getAsJsonObject(); }
+    public JsonObject inputSchema() { return com.google.gson.JsonParser.parseString(
+        "{\"type\":\"object\",\"properties\":{\"slot\":{\"type\":\"integer\",\"minimum\":0},\"button\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":1},\"mode\":{\"type\":\"string\",\"enum\":[\"pickup\",\"quick_move\",\"swap\"]},\"hotbar\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":8},\"confirm\":{\"type\":\"boolean\"}},\"additionalProperties\":false,\"required\":[\"slot\"]}"
+        ).getAsJsonObject(); }
     protected boolean needsControl(JsonObject args) { return true; }
     protected CompletionStage<JsonObject> execute(JsonObject args) { return game.inventory.click(args); }
 }

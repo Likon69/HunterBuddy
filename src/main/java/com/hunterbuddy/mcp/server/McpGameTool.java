@@ -17,7 +17,8 @@ public abstract class McpGameTool implements McpTool {
         java.util.concurrent.Callable<CompletionStage<JsonObject>> action = () -> {
             if (needsControl(args)) { control.require(); if (game != null) game.requireReady(); }
             JsonObject schema = inputSchema();
-            if (schema.has("required")) for (var name : schema.getAsJsonArray("required")) if (!args.has(name.getAsString())) throw new IllegalArgumentException("missing " + name.getAsString());
+            if (schema.has("required")) for (var name : schema.getAsJsonArray("required")) if (!args.has(name.getAsString())) throw new IllegalArgumentException
+                ("missing " + name.getAsString());
             return execute(args);
         };
         return (needsWorld() ? client.world(action) : client.call(action)).thenApply(JsonObject::toString);

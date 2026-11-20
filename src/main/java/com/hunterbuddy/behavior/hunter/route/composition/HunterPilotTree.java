@@ -279,7 +279,8 @@ public final class HunterPilotTree {
             new HunterNoteAcquisitionFailure(route),
             new Condition("memory-loaded", sensors -> route.session().memoryLoaded()),
             new Condition("acquisition-expired", sensors -> route.acquisition().acquisitionExpired()),
-            new Condition("nothing-to-acquire", sensors -> route.acquisition().nothingToAcquire()), new HunterBeginGroupSearch(route, HunterSearchRequest.Reason.NO_TRAIL_AT_START));
+            new Condition("nothing-to-acquire", sensors -> route.acquisition().nothingToAcquire()), new HunterBeginGroupSearch(route,
+                HunterSearchRequest.Reason.NO_TRAIL_AT_START));
     }
 
     private static Node skipCrossing(HunterRoute route) {

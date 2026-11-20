@@ -4,13 +4,15 @@ import com.google.gson.JsonObject;
 import java.util.Set;
 
 public final class McpAnnotations {
-    private static final Set<String> READ = Set.of("boot_status", "hunter_status", "player_state", "log_tail", "map_data", "wait_result", "test_list", "inventory", "screen_state", "world_block", "world_scan", "nearby_entities", "chat_read", "hunter_settings_get");
+    private static final Set<String> READ = Set.of("boot_status", "hunter_status", "player_state", "log_tail", "map_data", "wait_result", "test_list",
+        "inventory", "screen_state", "world_block", "world_scan", "nearby_entities", "chat_read", "hunter_settings_get");
     private McpAnnotations() {}
     public static JsonObject of(String name) {
         boolean read = READ.contains(name);
         JsonObject result = new JsonObject();
         result.addProperty("readOnlyHint", read);
-        result.addProperty("destructiveHint", Set.of("use", "attack", "slot_click", "baritone", "hunter_toggle", "hunter_resume", "control_release", "map_order", "hunter_settings_set", "server_disconnect").contains(name));
+        result.addProperty("destructiveHint", Set.of("use", "attack", "slot_click", "baritone", "hunter_toggle", "hunter_resume", "control_release",
+            "map_order", "hunter_settings_set", "server_disconnect").contains(name));
         result.addProperty("idempotentHint", read || Set.of("look", "hotbar", "control_release", "hunter_toggle", "hunter_pause", "hunter_resume").contains(name));
         result.addProperty("openWorldHint", !Set.of("boot_status", "test_list", "wait_start", "wait_result", "wait_cancel").contains(name));
         return result;

@@ -43,7 +43,8 @@ public final class HunterSignalIntake implements AutoCloseable {
     public void clear() { signalSource.clear(); }
     public void clearWaiting() { waitingSignals.clear(); }
     public void drain() { signalPerception.drain(settings.integer("results-per-tick"), batch -> mergeSignals(batch, 0)); }
-    public void chunks(int session, HunterDimension dimension, List<HunterSignal> signals, HunterSignalPolicy policy) { signalPerception.chunks(session, dimension, signals, policy); }
+    public void chunks(int session, HunterDimension dimension, List<HunterSignal> signals, HunterSignalPolicy policy) { signalPerception.chunks(session,
+        dimension, signals, policy); }
     public long dropped() { return dropped; }
     public long captureDropped() { return signalSource.dropped() + signalPerception.dropped(); }
 

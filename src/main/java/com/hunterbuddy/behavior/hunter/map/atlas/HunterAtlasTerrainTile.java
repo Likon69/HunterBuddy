@@ -77,7 +77,8 @@ public final class HunterAtlasTerrainTile {
         byte[] lowered = cells.clone();
         boolean changed = false;
         for (int index = 0; index < lowered.length; index++) {
-            if (lowered[index] <= TRAIL || !zone.contains(HunterCell.x(key) * HunterRegion.CHUNKS + index % HunterRegion.CHUNKS, HunterCell.z(key) * HunterRegion.CHUNKS + index / HunterRegion.CHUNKS)) continue;
+            if (lowered[index] <= TRAIL || !zone.contains(HunterCell.x(key) * HunterRegion.CHUNKS + index % HunterRegion.CHUNKS,
+                HunterCell.z(key) * HunterRegion.CHUNKS + index / HunterRegion.CHUNKS)) continue;
             lowered[index] = TRAIL;
             changed = true;
         }

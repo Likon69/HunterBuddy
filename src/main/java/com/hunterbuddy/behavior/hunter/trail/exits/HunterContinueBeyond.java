@@ -33,10 +33,12 @@ public final class HunterContinueBeyond {
         Candidate chosen = ahead.getFirst();
         List<Long> cells = cells(chosen.members());
         List<HunterExit> exits = open.stream().filter(exit -> exit.overlaps(cells)).toList();
-        note(basis + ":" + exits.stream().map(HunterExit::id).sorted().toList(), () -> "CONTINUE_BEYOND basis=" + basis + " branch=" + degrees(branch) + " flown=" + degrees(flown) + " look=" + degrees(look)
+        note(basis + ":" + exits.stream().map(HunterExit::id).sorted().toList(),
+            () -> "CONTINUE_BEYOND basis=" + basis + " branch=" + degrees(branch) + " flown=" + degrees(flown) + " look=" + degrees(look)
             + " chosen=" + degrees(chosen.relative()) + " lateral=" + Math.round(chosen.lateral()) + " depth=" + chosen.depth()
             + " candidates=" + candidates.size() + " ahead=" + ahead.size() + " top3=" + ahead.stream().limit(TOP).map(HunterContinueBeyond::describe).toList()
-            + " by_branch=" + under(usable, here, midView, branch, single) + " by_flown=" + under(usable, here, midView, flown, single) + " by_look=" + under(usable, here, midView, look, single));
+            + " by_branch=" + under(usable, here, midView, branch, single) + " by_flown=" + under(usable, here, midView, flown,
+                single) + " by_look=" + under(usable, here, midView, look, single));
         return exits;
     }
 

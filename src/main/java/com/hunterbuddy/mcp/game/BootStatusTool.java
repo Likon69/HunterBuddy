@@ -1,7 +1,7 @@
 package com.hunterbuddy.mcp.game;
 
 import com.google.gson.JsonObject;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.MinecraftClient;
 import com.hunterbuddy.mcp.server.McpBuild;
 import com.hunterbuddy.mcp.server.McpClientThread;
 import com.hunterbuddy.mcp.server.McpInputs;
@@ -37,7 +37,9 @@ public final class BootStatusTool implements McpTool {
     static String instanceName(java.nio.file.Path directory) {
         java.nio.file.Path path = directory.toAbsolutePath().normalize();
         String name = path.getFileName() == null ? "unknown" : path.getFileName().toString();
-        if ((name.equalsIgnoreCase("minecraft") || name.equalsIgnoreCase(".minecraft")) && path.getParent() != null && path.getParent().getFileName() != null) return path.getParent().getFileName().toString();
+        boolean minecraftDirectory = ((name.equalsIgnoreCase("minecraft") || name.equalsIgnoreCase(".minecraft")) && path.getParent() != null
+            && path.getParent().getFileName() != null);
+        if (minecraftDirectory) return path.getParent().getFileName().toString();
         return name;
     }
 }

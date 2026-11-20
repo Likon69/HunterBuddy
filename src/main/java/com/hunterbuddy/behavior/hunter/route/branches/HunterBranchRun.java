@@ -54,12 +54,14 @@ public final class HunterBranchRun {
     public boolean publicLegRefused() { return legRefused; }
 
     public boolean traceLost() {
-        return following() && modernTrail == null && route.trailProgressTracker().trailGainAt() >= 0 && route.runState().routeTick() - route.trailProgressTracker().trailGainAt() >= route.trailProgressTracker().trailProgressTicks();
+        return following() && modernTrail == null && route.trailProgressTracker().trailGainAt() >= 0
+            && route.runState().routeTick() - route.trailProgressTracker().trailGainAt() >= route.trailProgressTracker().trailProgressTicks();
     }
 
     public boolean frontierChosen() { return frontier != null; }
 
-    public boolean branchOnHighway() { return following() && segment != null && route.navigation().highways().follows(route.session().dimension(), segment, route.navigation().tuning()); }
+    public boolean branchOnHighway() { return following() && segment != null && route.navigation().highways().follows(route.session().dimension(), segment,
+        route.navigation().tuning()); }
 
     public boolean following() { return lastKnown != null && route.acquisition().anchorReturn() == null && !frontierChosen(); }
 
@@ -77,7 +79,9 @@ public final class HunterBranchRun {
     }
 
     private Long savedAt() {
-        if (!following() || route.crossingRun().skip() != null || !route.player().present() || HunterDimension.from(route.player().dimensionKey()) != route.session().dimension()) return null;
+        boolean cannotSaveBranch = (!following() || route.crossingRun().skip() != null || !route.player().present()
+            || HunterDimension.from(route.player().dimensionKey()) != route.session().dimension());
+        if (cannotSaveBranch) return null;
         return HunterCell.key(route.navigation().x(), route.navigation().z());
     }
 
@@ -98,7 +102,8 @@ public final class HunterBranchRun {
                 resumed = branch.at() != null && route.navigation().distance(branch.at()) <= route.navigation().vd() + 2;
                 long shift = resumed ? route.runState().clockTick() - branch.follower().clock() : 0;
                 modernTrail = HunterModernTrail.restore(route.settings(), branch.follower(), branch.followed(), shift);
-                if (resumed) modernTrail.resumeView(branch.follower(), shift, route.runtime().regions().grid(), route.session().dimension(), route.navigation(), route.navigation().tuning());
+                if (resumed) modernTrail.resumeView(branch.follower(), shift, route.runtime().regions().grid(), route.session().dimension(),
+                    route.navigation(), route.navigation().tuning());
                 if (resumed && branch.progress() != null && branch.progress().valid()) route.trailProgressTracker().restoreTrailProgress(branch.progress());
             } else {
                 if (branch.follower() != null) route.runtime().log("PILOT_STATE_FOLLOWER_DROPPED dimension=" + route.session().dimension());
@@ -115,7 +120,8 @@ public final class HunterBranchRun {
         if (lastKnown != null && !resumed && route.navigation().distance(lastKnown) > route.navigation().vd() + 2) {
             route.acquisition().deferAnchorReturn(lastKnown);
             route.acquisition().deferAcquisition();
-            route.runtime().log("PILOT_STATE_RETURN_DEFERRED anchor=" + HunterCell.x(lastKnown) + "," + HunterCell.z(lastKnown) + " distance=" + Math.round(route.navigation().distance(lastKnown)));
+            route.runtime().log("PILOT_STATE_RETURN_DEFERRED anchor=" + HunterCell.x(lastKnown) + "," + HunterCell.z(lastKnown) + " distance="
+                + Math.round(route.navigation().distance(lastKnown)));
             return "ACQUIRE";
         }
         return "CONTINUE";
@@ -231,7 +237,8 @@ public final class HunterBranchRun {
     }
 
     private String seedCensus(HunterGrid grid, long center) {
-        return new HunterSeedCensus(route.navigation(), route.runtime().regions(), route.session().dimension()).describe(grid, center, HunterCell.key(route.navigation().x(), route.navigation().z()));
+        return new HunterSeedCensus(route.navigation(), route.runtime().regions(), route.session().dimension()).describe(grid, center,
+            HunterCell.key(route.navigation().x(), route.navigation().z()));
     }
 
     private static Optional<Long> nearestBeyond(HunterFrontPath.Found found) {
@@ -309,7 +316,8 @@ public final class HunterBranchRun {
     private String endDiagnostics(HunterMapView view) {
         String chosen = view == null || view.chosen() == null ? "none" : Long.toString(Math.round(Math.toDegrees(view.chosen().heading())));
         String probes = view == null ? "" : view.unseenProbes().stream()
-            .map(cell -> HunterCell.x(cell) + "," + HunterCell.z(cell) + " knowledge=" + route.navigation().knowledge(route.runtime().regions().grid(), route.session().dimension(), cell)).collect(Collectors.joining("; "));
+            .map(cell -> HunterCell.x(cell) + "," + HunterCell.z(cell) + " knowledge=" + route.navigation().knowledge(route.runtime().regions().grid(),
+                route.session().dimension(), cell)).collect(Collectors.joining("; "));
         return " playerChunk=" + (route.player().feet().getX() >> 4) + "," + (route.player().feet().getZ() >> 4)
             + " chosen=" + chosen + " probes=[" + probes + "]";
     }
@@ -378,7 +386,8 @@ public final class HunterBranchRun {
         for (Postponed branch : postponed(route.runtime().regions().grid())) {
             route.choice().settle(branch.id(), HunterBranchLedger.UNREACHABLE);
             if (branch.target() != null) route.search().noteIsland(route.session().dimension(), branch.id(), branch.target());
-            route.runtime().log("BRANCH_UNREACHABLE id=" + branch.id() + " dim=" + route.session().dimension() + " failures=" + route.settings().integer("branch-failure-resumes") + " reason=" + reason);
+            route.runtime().log("BRANCH_UNREACHABLE id=" + branch.id() + " dim=" + route.session().dimension() + " failures="
+                + route.settings().integer("branch-failure-resumes") + " reason=" + reason);
         }
     }
 

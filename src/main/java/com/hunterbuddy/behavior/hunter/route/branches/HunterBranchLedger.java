@@ -97,7 +97,8 @@ public final class HunterBranchLedger {
 
     void noteFailure(String id) {
         Parked known = parked.get(id);
-        if (known != null) parked.put(id, new Parked(known.dimension(), known.reason(), known.tick(), known.resumes(), known.failures() + 1, known.target(), known.cells(), known.woken()));
+        if (known != null) parked.put(id, new Parked(known.dimension(), known.reason(), known.tick(), known.resumes(), known.failures() + 1, known.target(),
+            known.cells(), known.woken()));
     }
 
     int failures(String id) { Parked known = parked.get(id); return known == null ? 0 : known.failures(); }

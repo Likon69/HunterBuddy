@@ -31,13 +31,15 @@ public final class McpBaritone {
             net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(ignored -> {
                 for (McpBaritone service : java.util.Set.copyOf(CLOSING)) {
                     try { service.stop(); CLOSING.remove(service); service.afterStop.run(); }
-                    catch (RuntimeException error) { if (!CLOSING.contains(service)) com.hunterbuddy.behavior.hunter.mcp.HunterMcpBridge.testMark("MCP_ACTION tool=control_release result=refused:cleanup " + error.getClass().getSimpleName()); }
+                    catch (RuntimeException error) { if (!CLOSING.contains(service)) com.hunterbuddy.behavior.hunter.mcp.HunterMcpBridge.testMark(
+                        "MCP_ACTION tool=control_release result=refused:cleanup " + error.getClass().getSimpleName()); }
                 }
             });
         }
         flags = new McpBaritoneFlags(new McpBaritoneFlags.Access() {
             public boolean get(String name) { return name.equals("allowBreak") ? bridge.settings().allowBreak.value : bridge.settings().allowPlace.value; }
-            public void set(String name, boolean value) { if (name.equals("allowBreak")) bridge.settings().allowBreak.value = value; else bridge.settings().allowPlace.value = value; }
+            public void set(String name, boolean value) { if (name.equals("allowBreak")) bridge.settings().allowBreak.value = value;
+                else bridge.settings().allowPlace.value = value; }
         });
     }
     public static boolean readOnly(JsonObject args) { String action = McpInputs.text(args, "action", "status"); return action.equals("status") || action.equals("settings_get"); }
@@ -71,7 +73,8 @@ public final class McpBaritone {
     }
     private JsonObject settings(JsonObject args) {
         JsonObject values = new JsonObject();
-        if (args.has("name")) { String name = McpInputs.text(args, "name", null); McpPermissions.baritone(name); values.add(name, new com.google.gson.Gson().toJsonTree(setting(name).value)); }
+        if (args.has("name")) { String name = McpInputs.text(args, "name", null); McpPermissions.baritone(name); values.add(name,
+            new com.google.gson.Gson().toJsonTree(setting(name).value)); }
         else for (String name : McpPermissions.BARITONE) {
             try { values.add(name, new com.google.gson.Gson().toJsonTree(setting(name).value)); }
             catch (IllegalArgumentException error) { values.add(name, JsonNull.INSTANCE); }
@@ -104,7 +107,8 @@ public final class McpBaritone {
         var snapshot = bridge.capture(); JsonObject result = new JsonObject();
         result.addProperty("available", snapshot.available()); result.addProperty("pathing", snapshot.pathing()); result.addProperty("pathLength", bridge.pathLength());
         result.addProperty("failures", bridge.failures()); result.addProperty("lastPathEvent", snapshot.lastPathEvent());
-        String event = snapshot.lastPathEvent(); result.addProperty("lastStopReason", event.contains("CANCEL") || event.contains("FAIL") || event.contains("AT_GOAL") ? event : null);
+        String event = snapshot.lastPathEvent(); result.addProperty("lastStopReason",
+            event.contains("CANCEL") || event.contains("FAIL") || event.contains("AT_GOAL") ? event : null);
         result.addProperty("elytraActive", bridge.elytraActive()); result.addProperty("ownedByMcp", owned || cleaning()); result.addProperty("cleanupPending", cleaning());
         Goal goal = bridge.goal();
         if (goal instanceof IGoalRenderPos rendered) {

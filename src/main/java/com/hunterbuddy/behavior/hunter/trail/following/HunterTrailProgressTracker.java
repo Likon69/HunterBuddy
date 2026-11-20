@@ -18,7 +18,8 @@ public final class HunterTrailProgressTracker {
 
     public HunterTrailProgress trailProgress() {
         return new HunterTrailProgress(Double.isNaN(trailStartX) ? null : trailStartX, Double.isNaN(trailStartZ) ? null : trailStartZ,
-            trailMaximum, trailProven, trailGainAt < 0 ? null : route.runState().clockTick() - trailGainAt, trailObservedAt < 0 ? null : route.runState().clockTick() - trailObservedAt);
+            trailMaximum, trailProven, trailGainAt < 0 ? null : route.runState().clockTick() - trailGainAt,
+                trailObservedAt < 0 ? null : route.runState().clockTick() - trailObservedAt);
     }
 
     public void restoreTrailProgress(HunterTrailProgress progress) {

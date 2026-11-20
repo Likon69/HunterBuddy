@@ -29,7 +29,8 @@ public final class BaritoneElytraTo extends BaritoneElytraAction {
             double away = Math.hypot(ctx.sensors().x() - pos.getX(), ctx.sensors().z() - pos.getZ());
             if (away <= ARRIVAL_RANGE) return Success.INSTANCE;
             if (ctx.sensors().onGround() && nearStart(ctx)) return fail(FailureCode.TAKEOFF_FAILED, "elytra takeoff failed near its starting position");
-            return fail(FailureCode.UNREACHABLE, "elytra landed " + Math.round(away) + " blocks from the destination " + pos.toShortString() + ", limit " + Math.round(ARRIVAL_RANGE));
+            return fail(FailureCode.UNREACHABLE, "elytra landed " + Math.round(away) + " blocks from the destination " + pos.toShortString() + ", limit "
+                + Math.round(ARRIVAL_RANGE));
         }
         return null;
     }

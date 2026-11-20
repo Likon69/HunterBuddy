@@ -22,7 +22,7 @@ public final class HunterAbandonReusedPortal extends Action {
             check.route().skipMemory().noteFailedPortal(HunterPortalGeometry.portalKey(check.originDimension(), portal));
             check.route().runtime().log("PORTAL_UNREACHABLE check=" + check.id() + " portal=" + portal.id() + " reason=" + reason);
             check.outcome().addFlag("PORTAL_UNREACHABLE");
-            check.outcome().flags().remove("REUSED_SOURCE");
+            check.outcome().removeFlag("REUSED_SOURCE");
             check.reused().lose();
             check.abort("PORTAL_UNREACHABLE: " + reason, HunterCheckRecord.Result.ABORTED);
             return Success.INSTANCE;

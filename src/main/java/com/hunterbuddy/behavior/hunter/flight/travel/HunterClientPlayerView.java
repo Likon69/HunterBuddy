@@ -65,6 +65,9 @@ public final class HunterClientPlayerView implements HunterPlayerView {
 
     @Override
     public int obsidianPickaxes() {
-        return world.countMatching(stack -> stack.isIn(ItemTags.PICKAXES) && stack.getMaxDamage() - stack.getDamage() > 10 && stack.isSuitableFor(Blocks.OBSIDIAN.getDefaultState()));
+        return world.countMatching(stack -> {
+            boolean canMineObsidian = stack.isIn(ItemTags.PICKAXES) && stack.getMaxDamage() - stack.getDamage() > 10 && stack.isSuitableFor(Blocks.OBSIDIAN.getDefaultState());
+            return canMineObsidian;
+        });
     }
 }

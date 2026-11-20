@@ -12,7 +12,9 @@ public final class LookTool extends McpGameTool {
     public LookTool(McpClientThread client, McpGame game, McpControl control) { super(client, game, control); }
     public String name() { return "look"; }
     public String description() { return "Set view angles or look at a relative block position."; }
-    public JsonObject inputSchema() { return com.google.gson.JsonParser.parseString("{\"type\":\"object\",\"properties\":{\"yaw\":{\"type\":\"number\"},\"pitch\":{\"type\":\"number\",\"minimum\":-90,\"maximum\":90},\"at\":{\"type\":\"object\",\"properties\":{\"x\":{\"type\":\"number\"},\"y\":{\"type\":\"number\"},\"z\":{\"type\":\"number\"}},\"required\":[\"x\",\"y\",\"z\"],\"additionalProperties\":false}},\"additionalProperties\":false}").getAsJsonObject(); }
+    public JsonObject inputSchema() { return com.google.gson.JsonParser.parseString(
+        "{\"type\":\"object\",\"properties\":{\"yaw\":{\"type\":\"number\"},\"pitch\":{\"type\":\"number\",\"minimum\":-90,\"maximum\":90},\"at\":{\"type\":\"object\",\"properties\":{\"x\":{\"type\":\"number\"},\"y\":{\"type\":\"number\"},\"z\":{\"type\":\"number\"}},\"required\":[\"x\",\"y\",\"z\"],\"additionalProperties\":false}},\"additionalProperties\":false}"
+        ).getAsJsonObject(); }
     protected boolean needsControl(JsonObject args) { return true; }
     protected CompletionStage<JsonObject> execute(JsonObject args) { return ready(game.movement.look(args)); }
 }

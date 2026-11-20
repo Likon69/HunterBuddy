@@ -21,7 +21,8 @@ import meteordevelopment.orbit.EventHandler;
 import meteordevelopment.orbit.EventPriority;
 import net.minecraft.item.Items;
 import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
+import net.minecraft.util.Hand;
+
 import com.hunterbuddy.behavior.mc.navigation.BaritoneBridge;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 
@@ -52,7 +53,8 @@ public final class FlightBridge {
     }
 
     public void require(TickContext ctx, Resource... resources) {
-        for (Resource resource : resources) if (ctx.leases().holder(resource).filter(holder -> holder.state() == LeaseState.GRANTED && holder.owner().equals(ctx.owner())).isEmpty()) {
+        for (Resource resource : resources) if (ctx.leases().holder(resource).filter(holder -> holder.state() == LeaseState.GRANTED
+            && holder.owner().equals(ctx.owner())).isEmpty()) {
             throw new IllegalStateException("flight action without " + resource + " lease");
         }
     }

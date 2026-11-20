@@ -43,13 +43,15 @@ public final class McpWorldScan {
         if (names.isEmpty()) throw new IllegalArgumentException("blocks list must not be empty");
         radius = (int) McpInputs.integer(args, "radius", 16, 0, 64); wanted = Set.copyOf(names);
         var mc = MinecraftClient.getInstance(); world = mc.world; center = mc.player.getBlockPos(); found = 0; hits.clear(); chunks.clear();
-        for (int x = (center.getX() - radius) >> 4; x <= (center.getX() + radius) >> 4; x++) for (int z = (center.getZ() - radius) >> 4; z <= (center.getZ() + radius) >> 4; z++) chunks.addLast(new net.minecraft.util.math.ChunkPos(x, z));
+        for (int x = (center.getX() - radius) >> 4; x <= (center.getX() + radius) >> 4; x++) for (int z = (center.getZ() - radius) >> 4;
+            z <= (center.getZ() + radius) >> 4; z++) chunks.addLast(new net.minecraft.util.math.ChunkPos(x, z));
         result = new CompletableFuture<>(); return result;
     }
     public void tick() {
         if (result == null) return;
         try { advance(); }
-        catch (RuntimeException error) { var response = result; result = null; hits.clear(); chunks.clear(); world = null; if (response != null) response.completeExceptionally(error); }
+        catch (RuntimeException error) { var response = result; result = null; hits.clear(); chunks.clear(); world = null;
+            if (response != null) response.completeExceptionally(error); }
     }
     private void advance() {
         if (MinecraftClient.getInstance().world != world) { cancel(); return; }
@@ -58,11 +60,26 @@ public final class McpWorldScan {
             var chunk = world.getChunkManager().getWorldChunk(next.x, next.z);
             if (chunk != null) {
                 int bottom = Math.max(world.getBottomY(), center.getY() - radius), top = Math.min(world.getTopYInclusive(), center.getY() + radius);
-                for (int x = Math.max(next.x * 16, center.getX() - radius); x <= Math.min(next.x * 16 + 15, center.getX() + radius); x++) for (int z = Math.max(next.z * 16, center.getZ() - radius); z <= Math.min(next.z * 16 + 15, center.getZ() + radius); z++) for (int y = bottom; y <= top; y++) {
+                for (int x = Math.max(next.x * 16, center.getX() - radius); x <= Math.min(next.x * 16 + 15, center.getX() + radius);
+                    x++) for (int z = Math.max(next.z * 16, center.getZ() - radius); z <= Math.min(next.z * 16 + 15, center.getZ() + radius);
+                    z++) for (int y = bottom; y <= top; y++) {
                     BlockPos pos = new BlockPos(x, y, z); double distance = pos.getSquaredDistance(center);
                     if (distance > (double) radius * radius) continue;
                     BlockState state = chunk.getBlockState(pos);
-                    String name = state.getBlock() instanceof ShulkerBoxBlock ? "shulker_box" : state.getBlock() instanceof BedBlock ? "bed" : state.getBlock() instanceof AbstractSignBlock ? "sign" : Registries.BLOCK.getId(state.getBlock()).getPath();
+                    String name;
+                    if (state.getBlock() instanceof ShulkerBoxBlock) {
+                        name = "shulker_box";
+                    } else {
+                        if (state.getBlock() instanceof BedBlock) {
+                            name = "bed";
+                        } else {
+                            if (state.getBlock() instanceof AbstractSignBlock) {
+                                name = "sign";
+                            } else {
+                                name = Registries.BLOCK.getId(state.getBlock()).getPath();
+                            }
+                        }
+                    }
                     if (!wanted.contains(name)) continue;
                     found++;
                     if (hits.size() < 500) hits.add(new Hit(pos, state, distance));
@@ -73,10 +90,13 @@ public final class McpWorldScan {
         if (!chunks.isEmpty()) return;
         JsonArray blocks = new JsonArray();
         hits.stream().sorted(Comparator.comparingDouble(Hit::distance)).forEach(hit -> {
-            JsonObject block = positions.json(hit.pos().toCenterPos()); block.addProperty("block", Registries.BLOCK.getId(hit.state().getBlock()).toString()); block.addProperty("state", hit.state().toString()); block.addProperty("distance", Math.sqrt(hit.distance())); block.addProperty("provenance", "loaded"); blocks.add(block);
+            JsonObject block = positions.json(hit.pos().toCenterPos()); block.addProperty("block", Registries.BLOCK.getId(hit.state().getBlock()).toString());
+                block.addProperty("state", hit.state().toString()); block.addProperty("distance", Math.sqrt(hit.distance())); block.addProperty("provenance",
+                "loaded"); blocks.add(block);
         });
         JsonObject done = new JsonObject(); done.add("blocks", blocks); done.addProperty("truncated", found > 500); done.addProperty("provenance", "loaded");
         var response = result; result = null; hits.clear(); chunks.clear(); world = null; response.complete(done);
     }
-    public void cancel() { if (result != null) { var response = result; result = null; hits.clear(); chunks.clear(); world = null; response.completeExceptionally(new IllegalArgumentException("world scan cancelled")); } }
+    public void cancel() { if (result != null) { var response = result; result = null; hits.clear(); chunks.clear(); world = null;
+        response.completeExceptionally(new IllegalArgumentException("world scan cancelled")); } }
 }

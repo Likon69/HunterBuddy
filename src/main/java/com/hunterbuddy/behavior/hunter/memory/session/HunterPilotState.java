@@ -54,5 +54,6 @@ public record HunterPilotState(int version, Map<String, Integer> attempts, Map<S
             ends, learning, search, userPortals, exits, null, null);
     }
 
-    public HunterPilotState() { this(1, Map.of(), Map.of(), Map.of(), List.of(), List.of(), List.of(), false, "", Map.of(), new HunterLearningState(), HunterSearchState.NONE, List.of(), List.of(), null, null); }
+    public HunterPilotState() { this(1, Map.of(), Map.of(), Map.of(), List.of(), List.of(), List.of(), false, "", Map.of(), new HunterLearningState(),
+        HunterSearchState.NONE, List.of(), List.of(), null, null); }
 }

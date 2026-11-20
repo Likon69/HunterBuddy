@@ -20,7 +20,8 @@ public final class McpLogFormats {
         format("view-branch-offset", "HunterViewTrace:12,24", Unit.RELATIVE_CHUNK,
             "(?<=[@])(?<pos>" + PAIR + ")" + END),
         format("block-position", "HunterCellText:10; HunterDropFlight:24; HunterRoute:1057; HunterRetargetNativePath:58",
-            Unit.BLOCK, "\\b(?:player|target|goal|pos|at|center|from|to|carrot|predictedCell|actualCell|against|cell|service|near|stand|anchor|feet|destination|start|out)=(?<pos>" + TRIPLE + ")" + END),
+            Unit.BLOCK, "\\b(?:player|target|goal|pos|at|center|from|to|carrot|predictedCell|actualCell|against|cell|service|near|stand|anchor|feet|destination|start|out)=(?<pos>"
+                + TRIPLE + ")" + END),
         format("portal-interior", "HunterCheckInterior:27,34", Unit.BLOCK,
             "(?<pos>" + TRIPLE + ")(?==minecraft:)"),
         format("landing-offset", "HunterFindNativeLandingFloor:79", Unit.RELATIVE_BLOCK,
@@ -34,7 +35,9 @@ public final class McpLogFormats {
         format("chunk-fields", "HunterExitRegistry:161,179,201; HunterPilot:710,1284; HunterRoute:626,968; HunterTrailMap:587,746",
             Unit.CHUNK, "\\b(?:chunk|attach|entrance|kept|stop|open-by|key|lastKnown|returnTo|cell|front|follow|selected|observe|tip|diverge)=(?<pos>" + PAIR + ")" + END),
         format("chunk-context", "HunterPilot:824,1284; HunterSearchSlots:82; HunterWatchSurvey:37; HunterRoute:507",
-            Unit.CHUNK, "^(?:HunterBot )?(?:GOAL_DECISION|PERCEPTION_WAIT|TRAIL_END|PILOT_DECISION|TRANSIT_ABANDONED|ACQUIRE_BAND|ISLAND_CHOSEN|GROUP_CHOSEN|GROUP_REACHED|ISLAND_REACHED|SURVEY_SEEN|APPROACH_SWITCH|MAP_HANDOFF)\\b.*?\\b(?:player|goal|center|target|from|to)=(?<pos>" + PAIR + ")" + END),
+            Unit.CHUNK,
+                "^(?:HunterBot )?(?:GOAL_DECISION|PERCEPTION_WAIT|TRAIL_END|PILOT_DECISION|TRANSIT_ABANDONED|ACQUIRE_BAND|ISLAND_CHOSEN|GROUP_CHOSEN|GROUP_REACHED|ISLAND_REACHED|SURVEY_SEEN|APPROACH_SWITCH|MAP_HANDOFF)\\b.*?\\b(?:player|goal|center|target|from|to)=(?<pos>"
+                + PAIR + ")" + END),
         format("exit-box", "HunterExitRegistry:132", Unit.CHUNK,
             "\\bbox=(?<pos>" + PAIR + ":" + PAIR + ")" + END),
         format("coverage-runs", "HunterLineCoverage:111", Unit.CHUNK,

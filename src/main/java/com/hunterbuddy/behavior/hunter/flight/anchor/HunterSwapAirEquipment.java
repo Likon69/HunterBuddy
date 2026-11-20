@@ -49,7 +49,9 @@ public final class HunterSwapAirEquipment extends Action {
             boolean glider = equipment.glider();
             ItemStack worn = player.getEquippedStack(EquipmentSlot.CHEST);
             if (expected != null) {
-                if (!glider && !crossing && !HunterGroundBelow.safeDuringFall(route.world(), ctx.sensors(), route.settings().integer("lava-anchor-margin"))) return fail(FailureCode.REFUSED, "lava appeared during the chestplate exchange");
+                boolean unsafeChestplateExchange = (!glider && !crossing && !HunterGroundBelow.safeDuringFall(route.world(), ctx.sensors(),
+                    route.settings().integer("lava-anchor-margin")));
+                if (unsafeChestplateExchange) return fail(FailureCode.REFUSED, "lava appeared during the chestplate exchange");
                 ItemStack comparable = worn.copy();
                 if (expected.isDamageable()) comparable.setDamage(expected.getDamage());
                 if ((glider || !ctx.sensors().gliding()) && ItemStack.areEqual(comparable, expected)

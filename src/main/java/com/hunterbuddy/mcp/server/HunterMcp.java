@@ -43,13 +43,18 @@ import com.hunterbuddy.mcp.tests.McpTests;
 public final class HunterMcp extends Module {
     private final McpCoords coords = new McpCoords();
     private final SettingGroup general = settings.getDefaultGroup();
-    private final Setting<String> host = general.add(new StringSetting.Builder().name("host").description("Listen on this PC only by default; change this address yourself to allow local network access.").defaultValue("127.0.0.1").build());
-    private final Setting<Integer> port = general.add(new IntSetting.Builder().name("port").description("MCP HTTP port.").defaultValue(38870).range(1, 65535).sliderRange(1024, 65535).build());
-    private final Setting<Boolean> autoEnable = general.add(new BoolSetting.Builder().name("auto-enable").description("Enable MCP when the Minecraft client starts.").defaultValue(false).build());
-    private final Setting<String> allowedServers = general.add(new StringSetting.Builder().name("allowed-servers").description("Servers permitted for manual MCP connection requests; change this list in the module UI only.").defaultValue("2b2t.org,connect.2b2t.org").build());
+    private final Setting<String> host = general.add(new StringSetting.Builder().name("host").description(
+        "Listen on this PC only by default; change this address yourself to allow local network access.").defaultValue("127.0.0.1").build());
+    private final Setting<Integer> port = general.add(new IntSetting.Builder().name("port").description("MCP HTTP port.").defaultValue(38870).range(1,
+        65535).sliderRange(1024, 65535).build());
+    private final Setting<Boolean> autoEnable = general.add(new BoolSetting.Builder().name("auto-enable").description(
+        "Enable MCP when the Minecraft client starts.").defaultValue(false).build());
+    private final Setting<String> allowedServers = general.add(new StringSetting.Builder().name("allowed-servers").description(
+        "Servers permitted for manual MCP connection requests; change this list in the module UI only.").defaultValue("2b2t.org,connect.2b2t.org").build());
     private final McpConnectPolicy connectPolicy = new McpConnectPolicy(System::nanoTime);
     private final McpToken token = new McpToken(FabricLoader.getInstance().getConfigDir());
-    private final Setting<Boolean> raw = general.add(new BoolSetting.Builder().name("raw-coordinates").description("Expose absolute coordinates instead of relative coordinates.").defaultValue(false).onChanged(value -> coords.raw(value)).build());
+    private final Setting<Boolean> raw = general.add(new BoolSetting.Builder().name("raw-coordinates").description(
+        "Expose absolute coordinates instead of relative coordinates.").defaultValue(false).onChanged(value -> coords.raw(value)).build());
     private McpServer server;
     private McpClientThread client;
     private String failure;

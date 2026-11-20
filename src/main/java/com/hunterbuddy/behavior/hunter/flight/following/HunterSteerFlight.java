@@ -24,7 +24,8 @@ public final class HunterSteerFlight extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             if (route.movement().target() != null && !route.movement().target().equals(plan.course().destination())) {
-                plan.course().steerTo(route.movement().target(), () -> Math.hypot(plan.course().destination().getX() + 0.5 - route.player().x(), plan.course().destination().getZ() + 0.5 - route.player().z()), ctx);
+                plan.course().steerTo(route.movement().target(), () -> Math.hypot(plan.course().destination().getX() + 0.5 - route.player().x(),
+                    plan.course().destination().getZ() + 0.5 - route.player().z()), ctx);
             }
             return new Running("steering toward the route target");
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }

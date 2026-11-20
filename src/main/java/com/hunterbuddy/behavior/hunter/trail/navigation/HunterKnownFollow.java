@@ -85,7 +85,8 @@ public final class HunterKnownFollow {
                 map.select(port.branch(), port.cell(), heading);
                 List<Long> ahead = map.onward(2);
                 if (ahead.size() < 2 || followed.contains(ahead.get(1))) continue;
-                double alignment = Math.cos(Math.atan2(HunterCell.z(ahead.get(1)) - HunterCell.z(ahead.getFirst()), HunterCell.x(ahead.get(1)) - HunterCell.x(ahead.getFirst())) - heading);
+                double alignment = Math.cos(Math.atan2(HunterCell.z(ahead.get(1)) - HunterCell.z(ahead.getFirst()),
+                    HunterCell.x(ahead.get(1)) - HunterCell.x(ahead.getFirst())) - heading);
                 if (alignment > bestAlignment) { best = port.branch(); bestEntrance = port.cell(); bestAlignment = alignment; }
             }
         }

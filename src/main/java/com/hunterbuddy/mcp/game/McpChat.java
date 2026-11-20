@@ -27,7 +27,8 @@ public final class McpChat {
         long since = McpInputs.integer(args, "since", 0, Long.MAX_VALUE);
         JsonArray lines = new JsonArray();
         for (Message message : messages) if (message.number() > since) {
-            JsonObject line = new JsonObject(); line.addProperty("number", message.number()); line.addProperty("text", coords.text(message.text(), message.dimension())); lines.add(line);
+            JsonObject line = new JsonObject(); line.addProperty("number", message.number()); line.addProperty("text", coords.text(message.text(),
+                message.dimension())); lines.add(line);
         }
         JsonObject result = new JsonObject(); result.add("messages", lines); result.addProperty("next", next); return result;
     }

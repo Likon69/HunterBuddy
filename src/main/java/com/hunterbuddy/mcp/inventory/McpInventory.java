@@ -34,7 +34,8 @@ public final class McpInventory {
         bridge = com.hunterbuddy.behavior.hunter.mcp.HunterMcpBridge.inventory();
     }
     private void lease() {
-        if (lease == null) lease = leases.request("mcp:inventory", Set.of(Resource.INVENTORY, Resource.SCREEN, Resource.INTERACT, Resource.LOOK)).orElseThrow(() -> new IllegalArgumentException("inventory lease unavailable"));
+        if (lease == null) lease = leases.request("mcp:inventory", Set.of(Resource.INVENTORY, Resource.SCREEN, Resource.INTERACT,
+            Resource.LOOK)).orElseThrow(() -> new IllegalArgumentException("inventory lease unavailable"));
     }
     public JsonObject inventory(JsonObject args) {
         McpInputs.only(args); guard.observed(); bridge.manualRead();
@@ -49,14 +50,16 @@ public final class McpInventory {
         JsonObject result = new JsonObject(); result.add("slots", slots); result.addProperty("selected", mc.player.getInventory().getSelectedSlot());
         result.add("offhand", McpItems.describe(mc.player.getOffHandStack(), 40));
         JsonArray armor = new JsonArray();
-        for (var slot : java.util.List.of(net.minecraft.entity.EquipmentSlot.FEET, net.minecraft.entity.EquipmentSlot.LEGS, net.minecraft.entity.EquipmentSlot.CHEST, net.minecraft.entity.EquipmentSlot.HEAD)) { JsonObject item = McpItems.describe(mc.player.getEquippedStack(slot), 36 + slot.getEntitySlotId()); item.addProperty("equipmentSlot", slot.name()); armor.add(item); }
+        for (var slot : java.util.List.of(net.minecraft.entity.EquipmentSlot.FEET, net.minecraft.entity.EquipmentSlot.LEGS,
+            net.minecraft.entity.EquipmentSlot.CHEST, net.minecraft.entity.EquipmentSlot.HEAD)) {
+            JsonObject item = McpItems.describe(mc.player.getEquippedStack(slot), 36 + slot.getEntitySlotId()); item.addProperty("equipmentSlot", slot.name()); armor.add(item); }
         result.add("armor", armor); return safe(result);
     }
     public JsonObject screen(JsonObject args) { McpInputs.only(args); guard.observed(); bridge.manualRead(); return snapshot(); }
     private JsonObject snapshot() {
         var mc = MinecraftClient.getInstance();
         JsonObject result = new JsonObject();
-        result.addProperty("screen", mc.currentScreen == null ? "none" : mc.currentScreen instanceof InventoryScreen ? "inventory" : mc.currentScreen instanceof HandledScreen<?> ? "container" : "other");
+        result.addProperty("screen", screenType(mc));
         result.addProperty("title", mc.currentScreen == null ? "" : mc.currentScreen.getTitle().getString());
         result.addProperty("syncId", mc.player.currentScreenHandler.syncId);
         result.addProperty("authority", bridge.status());
@@ -84,13 +87,16 @@ public final class McpInventory {
         if (pending != null) throw new IllegalArgumentException("inventory operation pending");
         lease();
         var mc = MinecraftClient.getInstance();
-        if (!bridge.isOurs() && !(mc.currentScreen == null ? bridge.claimPlayer(lease) : bridge.claimManualScreen(lease))) throw new IllegalArgumentException("inventory authority unavailable");
+        if (!bridge.isOurs() && !(mc.currentScreen == null ? bridge.claimPlayer(lease)
+            : bridge.claimManualScreen(lease))) throw new IllegalArgumentException("inventory authority unavailable");
         int slot = (int) McpInputs.integer(args, "slot", -1, 0, mc.player.currentScreenHandler.slots.size() - 1);
         String mode = McpInputs.text(args, "mode", "pickup");
-        SlotActionType action = switch (mode) { case "pickup" -> SlotActionType.PICKUP; case "quick_move" -> SlotActionType.QUICK_MOVE; case "swap" -> SlotActionType.SWAP; default -> throw new IllegalArgumentException("slot mode not allowed"); };
+        SlotActionType action = switch (mode) { case "pickup" -> SlotActionType.PICKUP; case "quick_move" -> SlotActionType.QUICK_MOVE;
+            case "swap" -> SlotActionType.SWAP; default -> throw new IllegalArgumentException("slot mode not allowed"); };
         if (action == SlotActionType.SWAP && !args.has("hotbar")) throw new IllegalArgumentException("missing hotbar");
         int button = action == SlotActionType.SWAP ? (int) McpInputs.integer(args, "hotbar", -1, 0, 8) : (int) McpInputs.integer(args, "button", 0, 0, 1);
-        boolean protectedItem = McpItems.protectedItem(mc.player.currentScreenHandler.slots.get(slot).getStack()) || McpItems.protectedItem(mc.player.currentScreenHandler.getCursorStack())
+        boolean protectedItem = McpItems.protectedItem(mc.player.currentScreenHandler.slots.get(slot).getStack())
+            || McpItems.protectedItem(mc.player.currentScreenHandler.getCursorStack())
             || action == SlotActionType.SWAP && McpItems.protectedItem(mc.player.getInventory().getStack(button));
         McpPermissions.confirm(protectedItem, McpInputs.flag(args, "confirm"));
         ticket = bridge.manualClick(slot, button, action, lease, System.currentTimeMillis());
@@ -123,7 +129,8 @@ public final class McpInventory {
     private void finish(JsonObject result) { var response = pending; pending = null; opening = null; ticket = null; response.complete(result); }
     public void release(boolean worldLost) {
         if (lease == null && pending == null) return;
-        if (pending != null) { var response = pending; pending = null; guard.timeout(); response.completeExceptionally(new IllegalArgumentException("inventory control released")); }
+        if (pending != null) { var response = pending; pending = null; guard.timeout();
+            response.completeExceptionally(new IllegalArgumentException("inventory control released")); }
         opening = null; ticket = null;
         if (worldLost) bridge.worldLost(); else if (safeToResume()) bridge.stopManual(lease);
         if (lease != null) { leases.release(lease); lease = null; }
@@ -133,4 +140,15 @@ public final class McpInventory {
         return mc.player == null || !bridge.transactionPending() && mc.player.currentScreenHandler.getCursorStack().isEmpty();
     }
     public void closeService() { release(MinecraftClient.getInstance().world == null); }
+
+    private String screenType(MinecraftClient mc) {
+        if (mc.currentScreen == null) {
+            return "none";
+        }
+        if (mc.currentScreen instanceof InventoryScreen) {
+            return "inventory";
+        }
+        return mc.currentScreen instanceof HandledScreen<?> ? "container" : "other";
+    }
+
 }

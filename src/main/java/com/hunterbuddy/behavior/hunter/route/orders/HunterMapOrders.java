@@ -10,7 +10,8 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 
 public final class HunterMapOrders {
     public enum Kind {
-        FORGET_POINT("forget-point"), FORGET_VISIBLE("forget-visible"), GO_POINT("go-point"), GO_CELL("go-cell"), FOLLOW_SELECTION("follow-selection"), CROSS_SELECTION("cross-selection"), CROSS_PORTAL("cross-portal"), CROSS_CELL("cross-cell"), CANCEL("cancel");
+        FORGET_POINT("forget-point"), FORGET_VISIBLE("forget-visible"), GO_POINT("go-point"), GO_CELL("go-cell"), FOLLOW_SELECTION("follow-selection"),
+            CROSS_SELECTION("cross-selection"), CROSS_PORTAL("cross-portal"), CROSS_CELL("cross-cell"), CANCEL("cancel");
 
         public final String label;
 
@@ -51,7 +52,20 @@ public final class HunterMapOrders {
     }
 
     private static String label(Order order) {
-        return order.kind() == Kind.FOLLOW_SELECTION ? "follow selection" : order.kind() == Kind.CROSS_SELECTION ? "cross and follow selection" : order.kind() == Kind.CROSS_PORTAL ? "cross portal" : order.kind() == Kind.CROSS_CELL ? "cross here" : "go to point";
+
+        if (order.kind() == Kind.FOLLOW_SELECTION) {
+            return "follow selection";
+        }
+        if (order.kind() == Kind.CROSS_SELECTION) {
+            return "cross and follow selection";
+        }
+        if (order.kind() == Kind.CROSS_PORTAL) {
+            return "cross portal";
+        }
+        if (order.kind() == Kind.CROSS_CELL) {
+            return "cross here";
+        }
+        return "go to point";
     }
 
     public static void clearMovement() {
@@ -59,7 +73,8 @@ public final class HunterMapOrders {
         GO.clear();
     }
 
-    private static boolean goes(Order order) { return order.kind() == Kind.GO_POINT || order.kind() == Kind.GO_CELL || order.selection() || order.kind() == Kind.CROSS_PORTAL || order.kind() == Kind.CROSS_CELL; }
+    private static boolean goes(Order order) { return order.kind() == Kind.GO_POINT || order.kind() == Kind.GO_CELL || order.selection()
+        || order.kind() == Kind.CROSS_PORTAL || order.kind() == Kind.CROSS_CELL; }
 
     private static Order next(String server) {
         Queue<Order> queue = PENDING.get(String.valueOf(server));

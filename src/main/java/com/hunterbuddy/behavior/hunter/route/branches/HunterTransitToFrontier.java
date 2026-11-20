@@ -66,14 +66,17 @@ public final class HunterTransitToFrontier extends Action {
             } else {
                 HunterSegment segment = grid.segments().get(route.branch().frontier().segment());
                 if (segment != null && segment.era() != ChunkEra.OLD_112) segment = null;
-                if (segment == null) segment = route.navigation().nearest(grid, route.session().dimension(), x, z, route.branch().frontier().heading(), route.navigation().tuning(), ChunkEra.OLD_112);
+                if (segment == null) segment = route.navigation().nearest(grid, route.session().dimension(), x, z, route.branch().frontier().heading(),
+                    route.navigation().tuning(), ChunkEra.OLD_112);
                 if (segment != null) route.branch().select(segment, route.branch().frontier().heading());
                 else route.branch().selectBand(route.branch().frontier().target(), route.branch().frontier().heading());
             }
-            if (entered != null && !route.choice().ledger().unseen(route.branch().frontier().id())) grid.trailMap().enter(entered, route.branch().frontier().target(), route.branch().frontier().heading());
+            if (entered != null && !route.choice().ledger().unseen(route.branch().frontier().id())) grid.trailMap().enter(entered,
+                route.branch().frontier().target(), route.branch().frontier().heading());
             else if (entered == null) grid.trailMap().release();
             route.branch().endLineReach();
-            if (route.choice().ledger().unseen(route.branch().frontier().id())) route.branch().modernTrail().resumeUnseenEnd(new HunterViewEnd(route.branch().frontier().target(), route.branch().frontier().heading()));
+            if (route.choice().ledger().unseen(route.branch().frontier().id())) route.branch().modernTrail().resumeUnseenEnd(new HunterViewEnd(route.branch().
+                frontier().target(), route.branch().frontier().heading()));
             ctx.progress("hunter frontier reached=" + route.branch().frontier().id());
             route.branch().rememberFrontier(route.branch().frontier());
             route.branch().chooseFrontier(null);

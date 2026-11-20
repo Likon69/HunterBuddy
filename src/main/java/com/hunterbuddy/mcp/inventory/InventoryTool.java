@@ -13,6 +13,6 @@ public final class InventoryTool extends McpGameTool {
     public String name() { return "inventory"; }
     public String description() { return "Read player inventory, equipment and held slot; acknowledge an inventory observation."; }
     public JsonObject inputSchema() { return com.google.gson.JsonParser.parseString("{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}").getAsJsonObject(); }
-    
+
     protected CompletionStage<JsonObject> execute(JsonObject args) { return ready(game.inventory.inventory(args)); }
 }

@@ -24,7 +24,8 @@ public final class HunterChooseGroup extends Action {
     @Override
     protected void onActionStart(TickContext ctx) {
         rules = HunterGroupRules.of(route.settings());
-        reading = route.runtime().regions().groupCandidates(new HunterGroupQuery(route.session().dimension(), route.navigation().x(), route.navigation().z(), route.navigation().vd(), route.navigation().tuning(),
+        reading = route.runtime().regions().groupCandidates(new HunterGroupQuery(route.session().dimension(), route.navigation().x(), route.navigation().z(),
+            route.navigation().vd(), route.navigation().tuning(),
             route.settings().integer("group-xaero-chunks"), route.settings().integer("xaero-busy-millis")));
     }
 

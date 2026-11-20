@@ -104,7 +104,8 @@ public final class HunterAcquireTrail extends Action {
     private HunterBand band(HunterGrid grid, double heading) {
         int vd = route.navigation().vd();
         int ahead = route.settings().integer("acquire-band-chunks");
-        HunterBand center = route.navigation().center(grid, route.session().dimension(), route.navigation().x(), route.navigation().z(), heading, vd, route.navigation().tuning(), ChunkEra.OLD_112);
+        HunterBand center = route.navigation().center(grid, route.session().dimension(), route.navigation().x(), route.navigation().z(), heading, vd,
+            route.navigation().tuning(), ChunkEra.OLD_112);
         if (center == null || route.navigation().distance(center.center()) > vd) return null;
         for (int step = 1; step <= ahead; step++) {
             long probe = route.navigation().ahead(center.center(), heading, step);
@@ -151,7 +152,8 @@ public final class HunterAcquireTrail extends Action {
 
     private NodeResult acquireVisibleTrail(TickContext ctx, HunterGrid grid) {
         double heading = route.acquisition().acquisitionHeading();
-        HunterSegment segment = route.navigation().nearest(grid, route.session().dimension(), route.navigation().x(), route.navigation().z(), heading, route.navigation().tuning(), ChunkEra.OLD_112, route.crossingRun().arrival());
+        HunterSegment segment = route.navigation().nearest(grid, route.session().dimension(), route.navigation().x(), route.navigation().z(), heading,
+            route.navigation().tuning(), ChunkEra.OLD_112, route.crossingRun().arrival());
         if (segment != null) {
             if (route.crossingRun().arrival()) heading = direction(segment.centerline().stream()
                 .max(Comparator.comparingDouble(cell -> distance(cell, ctx))).orElseThrow(), ctx);

@@ -54,7 +54,8 @@ public final class HunterMapPanels {
             }
             int row = rowHeight(text);
             context.drawTextWithShadow(text, (expanded(item.index(), screenWidth) ? "v " : "> ") + item.panel().title(), item.x() + 5, item.y() + 3, TITLE);
-            for (int number = 0; number < item.rows().size() && item.y() + row * (number + 2) <= visibleBottom; number++) drawRow(context, text, item, item.rows().get(number), item.y() + row + number * row, row, mouseX, mouseY);
+            for (int number = 0; number < item.rows().size() && item.y() + row * (number + 2) <= visibleBottom; number++) drawRow(context, text, item,
+                item.rows().get(number), item.y() + row + number * row, row, mouseX, mouseY);
         }
         context.disableScissor();
     }
@@ -98,7 +99,9 @@ public final class HunterMapPanels {
             else if (click.y() < item.y() + rowHeight(text)) toggle(item.index(), screenWidth);
             else {
                 int number = (int) ((click.y() - item.y() - rowHeight(text)) / rowHeight(text));
-                if (number >= 0 && number < item.rows().size() && item.y() + rowHeight(text) * (number + 2) <= visibleBottom && item.rows().get(number).action() != null) item.rows().get(number).action().run();
+                boolean clickableRow = (number >= 0 && number < item.rows().size() && item.y() + rowHeight(text) * (number + 2) <= visibleBottom
+                    && item.rows().get(number).action() != null);
+                if (clickableRow) item.rows().get(number).action().run();
             }
             return true;
         }

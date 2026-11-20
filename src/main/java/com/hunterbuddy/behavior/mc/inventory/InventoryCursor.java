@@ -49,7 +49,9 @@ final class InventoryCursor {
     }
 
     boolean release(Lease lease) {
-        if (tickets.current() == null || tickets.current().lease() != lease || tickets.current().stage() == Stage.QUARANTINED || tickets.current().stage() == Stage.RELEASED) return true;
+        boolean leaseAlreadyReleased = (tickets.current() == null || tickets.current().lease() != lease || tickets.current().stage() == Stage.QUARANTINED
+            || tickets.current().stage() == Stage.RELEASED);
+        if (leaseAlreadyReleased) return true;
         if (tickets.current().stage() != Stage.RETURNING) {
             tickets.current().beginReturn(ticks.getAsLong());
         }
@@ -98,17 +100,22 @@ final class InventoryCursor {
         synchronized (cursors) {
             while (!cursors.isEmpty()) {
                 CursorReceipt receipt = cursors.removeFirst();
-                if (manual.current() != null && receipt.epoch() == epoch.current() && receipt.identity().equals(session.identity()) && session.isOurs() && world.client().getNetworkHandler() != null
-                    && receipt.connection() == world.client().getNetworkHandler().getConnection()) { manual.current().cursor(receipt.detailed().copy()); manual.current().confirm(session.handler()); }
-                if (tickets.current() != null && receipt.epoch() == epoch.current() && receipt.identity().equals(session.identity()) && world.available() && world.client().getNetworkHandler() != null
-                    && receipt.connection() == world.client().getNetworkHandler().getConnection()) confirmations.acceptCursor(receipt.stack());
+                boolean manualReceiptMatches = (manual.current() != null && receipt.epoch() == epoch.current() && receipt.identity().equals(session.identity())
+                    && session.isOurs() && world.client().getNetworkHandler() != null
+                    && receipt.connection() == world.client().getNetworkHandler().getConnection());
+                if (manualReceiptMatches) { manual.current().cursor(receipt.detailed().copy()); manual.current().confirm(session.handler()); }
+                boolean transferReceiptMatches = (tickets.current() != null && receipt.epoch() == epoch.current()
+                    && receipt.identity().equals(session.identity()) && world.available() && world.client().getNetworkHandler() != null
+                    && receipt.connection() == world.client().getNetworkHandler().getConnection());
+                if (transferReceiptMatches) confirmations.acceptCursor(receipt.stack());
             }
         }
     }
 
     void advanceReturn() {
         if (tickets.current() != null && tickets.current().stage() == Stage.RETURNING) {
-            if (!restoreCursor() && ticks.getAsLong() - tickets.current().revokeAt() >= GatePolicy.LEGACY.inventoryGraceTicks()) quarantine.quarantine("cursor return not confirmed within 20 ticks");
+            if (!restoreCursor() && ticks.getAsLong() - tickets.current().revokeAt() >= GatePolicy.LEGACY.inventoryGraceTicks()) quarantine.quarantine(
+                "cursor return not confirmed within 20 ticks");
         }
     }
 

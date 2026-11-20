@@ -2,7 +2,8 @@ package com.hunterbuddy.mcp.server;
 
 import com.google.gson.JsonObject;
 import com.hunterbuddy.behavior.hunter.mcp.HunterMcpBridge;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.MinecraftClient;
+
 import com.hunterbuddy.mcp.actions.McpBaritone;
 import com.hunterbuddy.mcp.game.McpChat;
 import com.hunterbuddy.mcp.hunter.McpHunterSettings;
@@ -30,8 +31,10 @@ public final class McpGame implements AutoCloseable {
     private java.util.concurrent.CompletableFuture<JsonObject> taking;
     private long takeDeadline;
     private java.util.concurrent.CompletableFuture<JsonObject> releasing;
-    public McpGame(McpCoords coords, McpTests tests, java.util.function.UnaryOperator<String> secretFilter, McpConnectPolicy connectPolicy, java.util.function.Supplier<String> allowedServers) {
-        actionLog = new McpActionLog(coords, () -> MinecraftClient.getInstance().world == null ? "unknown" : MinecraftClient.getInstance().world.getRegistryKey().getValue().toString(), secretFilter, HunterMcpBridge::testMark);
+    public McpGame(McpCoords coords, McpTests tests, java.util.function.UnaryOperator<String> secretFilter, McpConnectPolicy connectPolicy,
+        java.util.function.Supplier<String> allowedServers) {
+        actionLog = new McpActionLog(coords, () -> MinecraftClient.getInstance().world == null ? "unknown"
+            : MinecraftClient.getInstance().world.getRegistryKey().getValue().toString(), secretFilter, HunterMcpBridge::testMark);
         McpPositions positions = new McpPositions(coords);
         movement = new McpMovement(positions); interactions = new McpInteractions(positions); baritone = new McpBaritone(positions);
         inventory = new McpInventory(positions, coords);
@@ -99,7 +102,8 @@ public final class McpGame implements AutoCloseable {
             try { control.release("take timeout"); response.completeExceptionally(new IllegalArgumentException("USER_PAUSE or inventory authority confirmation timeout")); }
             catch (RuntimeException error) { response.completeExceptionally(error); }
         }
-        if (mc.world != null && mc.player != null) { movement.tick(); interactions.tick(() -> control.taken() && HunterMcpBridge.controlReady()); inventory.tick(); baritone.tick(); world.tick(); }
+        if (mc.world != null && mc.player != null) { movement.tick(); interactions.tick(() -> control.taken() && HunterMcpBridge.controlReady());
+            inventory.tick(); baritone.tick(); world.tick(); }
     }
     public void disconnected() {
         cancelTake(); movement.clear(); interactions.cancel(); world.close(); chat.clear();

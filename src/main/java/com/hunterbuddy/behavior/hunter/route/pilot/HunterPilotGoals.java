@@ -47,7 +47,8 @@ public final class HunterPilotGoals {
         long cell = HunterPilotCourse.cellOf(destination);
         int attempts = countFailure(cell);
         double distance = Math.hypot(sensors.x() - destination.getX(), sensors.z() - destination.getZ());
-        route.runtime().log("FLIGHT_MISSED tick=" + route.runState().clockTick() + " goal=" + destination.toShortString() + " reason=landed-out-of-zone distance=" + Math.round(distance) + " limit=" + Math.round(position.landingMargin()) + " attempts=" + attempts);
+        route.runtime().log("FLIGHT_MISSED tick=" + route.runState().clockTick() + " goal=" + destination.toShortString()
+            + " reason=landed-out-of-zone distance=" + Math.round(distance) + " limit=" + Math.round(position.landingMargin()) + " attempts=" + attempts);
         if (attempts >= FLIGHT_FAILURES_PER_GOAL) abandonGoal(cell);
         relaunchPending = true;
         flewToDestination = failedGoal = false;
@@ -245,7 +246,8 @@ public final class HunterPilotGoals {
     void confirmEnd(HunterExitRegistry exits) {
         boolean confirmed = !perceptionPending && found.outcome() == HunterFrontPath.Outcome.CLOSED && found.others().isEmpty();
         int open = exits.open(route.session().dimension()).size();
-        if (confirmed && !endConfirmed) route.runtime().log("TRAIL_END tick=" + route.runState().clockTick() + " player=" + HunterPilotCourse.describe(HunterPilotCourse.cellOf(position.point())) + " reason=" + (open == 0 ? "closed" : "all-refused") + " open=" + open);
+        if (confirmed && !endConfirmed) route.runtime().log("TRAIL_END tick=" + route.runState().clockTick() + " player="
+            + HunterPilotCourse.describe(HunterPilotCourse.cellOf(position.point())) + " reason=" + (open == 0 ? "closed" : "all-refused") + " open=" + open);
         endConfirmed = confirmed;
     }
 

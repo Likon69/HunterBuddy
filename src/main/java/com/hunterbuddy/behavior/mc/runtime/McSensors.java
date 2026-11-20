@@ -18,7 +18,8 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
 import net.minecraft.item.Items;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.math.Vec3d;
+
 import com.hunterbuddy.behavior.mc.navigation.BaritoneBridge;
 import com.hunterbuddy.behavior.mc.navigation.BaritoneSnapshot;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
@@ -62,7 +63,8 @@ public final class McSensors {
             client.player.getHealth(), client.player.getHungerManager().getFoodLevel(), client.player.getAir(), client.player.isDead(), server.hurtThisTick(),
             server.lastAttackerId(), client.player.getInventory().getSelectedSlot(), ServerSlot.get().slot(),
             client.currentScreen != null, screenOwner.getAsBoolean() || regear != null && regear.isRunning()
-                && client.currentScreen instanceof HandledScreen<?>, client.currentScreen == null ? "none" : client.currentScreen.getClass().getSimpleName(), client.player.isUsingItem(),
+                && client.currentScreen instanceof HandledScreen<?>, client.currentScreen == null ? "none" : client.currentScreen.getClass().getSimpleName(),
+                    client.player.isUsingItem(),
             client.interactionManager.isBreakingBlock(), identity.dimensionKey(), identity.worldId(), identity.playerId(),
             Utils.isIn2b2tQueue(), TickRate.INSTANCE.getTimeSinceLastTick() >= 1.0f, path.available(),
             path.pathing(), path.hasPath(), path.goalActive(), path.calcInProgress(), path.inControl(), path.lastPathEvent(),

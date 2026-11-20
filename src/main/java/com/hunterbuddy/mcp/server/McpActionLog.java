@@ -22,8 +22,12 @@ public final class McpActionLog {
         String reason = failure == null ? "ok" : "refused:" + coords.relativeCopy().text(String.valueOf(root(failure).getMessage()), world);
         if (failure == null && response != null) {
             var parsed = com.google.gson.JsonParser.parseString(response);
-            if (parsed.isJsonObject() && parsed.getAsJsonObject().has("state") && parsed.getAsJsonObject().get("state").getAsString().equals("unconfirmed")) reason = "refused:unconfirmed";
-            if (parsed.isJsonObject() && parsed.getAsJsonObject().has("order") && !parsed.getAsJsonObject().get("order").isJsonNull() && parsed.getAsJsonObject().get("order").getAsString().contains("refused")) reason = "refused:" + coords.relativeCopy().text(parsed.getAsJsonObject().get("order").getAsString(), world);
+            boolean unconfirmedAction = (parsed.isJsonObject() && parsed.getAsJsonObject().has("state")
+                && parsed.getAsJsonObject().get("state").getAsString().equals("unconfirmed"));
+            if (unconfirmedAction) reason = "refused:unconfirmed";
+            boolean refusedOrder = (parsed.isJsonObject() && parsed.getAsJsonObject().has("order") && !parsed.getAsJsonObject().get("order").isJsonNull()
+                && parsed.getAsJsonObject().get("order").getAsString().contains("refused"));
+            if (refusedOrder) reason = "refused:" + coords.relativeCopy().text(parsed.getAsJsonObject().get("order").getAsString(), world);
         }
         JsonObject parameters = args.deepCopy();
         if (coords.raw() && tool.equals("map_order") && args.has("x") && args.has("z")) {

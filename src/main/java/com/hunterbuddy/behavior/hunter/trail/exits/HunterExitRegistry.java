@@ -170,7 +170,8 @@ public final class HunterExitRegistry {
         forgetOldestWhenFull();
         long minimum = stored.stream().mapToLong(Long::longValue).min().orElseThrow();
         String id = dimension + ":" + text(candidate.attach()) + ":" + text(minimum);
-        HunterExit exit = new HunterExit(id, dimension, candidate.attach(), entryAmong(stored, candidate.entry()), candidate.fragment(), stored, candidate.backbone(), HunterExit.Status.EXPLORE);
+        HunterExit exit = new HunterExit(id, dimension, candidate.attach(), entryAmong(stored, candidate.entry()), candidate.fragment(), stored,
+            candidate.backbone(), HunterExit.Status.EXPLORE);
         exits.put(id, exit);
         created++;
         note(exit, "new", "noted", candidate.origin() + " entry=" + text(exit.entry()) + " cells=" + candidate.cells().size() + " stored=" + stored.size()
@@ -205,7 +206,8 @@ public final class HunterExitRegistry {
 
     private void forgetOldestWhenFull() {
         if (openCount() < CAPACITY) return;
-        exits.values().stream().filter(exit -> exit.status() == HunterExit.Status.EXPLORE).map(HunterExit::id).findFirst().ifPresent(oldest -> { forgottenOldest++; close(oldest, "forgotten-oldest capacity=" + CAPACITY); });
+        exits.values().stream().filter(exit -> exit.status() == HunterExit.Status.EXPLORE).map(HunterExit::id).findFirst().ifPresent(oldest -> {
+            forgottenOldest++; close(oldest, "forgotten-oldest capacity=" + CAPACITY); });
     }
 
     public void release(String id) {

@@ -37,7 +37,8 @@ public final class HunterTakeSuppliesTree {
             budget += 1_200;
             steps.add(depositWornElytras(route));
             steps.add(new InventoryMilestone("record-shulker-contents-after-deposit", route.regear()::noteShulkerContents));
-            route.runtime().log("REGEAR_ELYTRA_SWAP worn=" + worn + " taken=" + takes.stream().filter(take -> take.kind() == HunterSupplyKind.ELYTRAS).mapToInt(HunterSupplyTake::count).sum());
+            route.runtime().log("REGEAR_ELYTRA_SWAP worn=" + worn + " taken="
+                + takes.stream().filter(take -> take.kind() == HunterSupplyKind.ELYTRAS).mapToInt(HunterSupplyTake::count).sum());
         }
         steps.add(new HunterConfirmSupplies(route));
         route.runtime().log("REGEAR_TAKE_PLAN " + takes.stream().map(take -> take.kind().label + "x" + take.count() + "@" + take.slot()).toList());

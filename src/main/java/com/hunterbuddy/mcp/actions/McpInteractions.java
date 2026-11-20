@@ -32,7 +32,8 @@ public final class McpInteractions {
         var mc = MinecraftClient.getInstance();
         if (mc.currentScreen != null) throw new IllegalArgumentException("screen is open");
         var held = mc.player.getMainHandStack();
-        String expected = McpItemEffects.expected(net.minecraft.registry.Registries.ITEM.getId(held.getItem()).toString(), held.getItem() instanceof BlockItem, held.contains(DataComponentTypes.CONSUMABLE));
+        String expected = McpItemEffects.expected(net.minecraft.registry.Registries.ITEM.getId(held.getItem()).toString(), held.getItem() instanceof BlockItem,
+            held.contains(DataComponentTypes.CONSUMABLE));
         McpItemEffects.require(expected, McpInputs.flag(args, "confirm"), McpInputs.text(args, "expect", ""));
         if (args.has("x") || args.has("y") || args.has("z")) {
             BlockPos pos = positions.block(args, false);
@@ -51,7 +52,8 @@ public final class McpInteractions {
             }, () -> {
                 if (mc.player != player || mc.world != world || !player.isAlive() || mc.currentScreen != null) throw new IllegalArgumentException("use context changed");
                 if (mc.getCameraEntity() != player) throw new IllegalArgumentException("not aimed at target block");
-                if (selected != player.getInventory().getSelectedSlot() || !net.minecraft.item.ItemStack.areEqual(stack, player.getMainHandStack())) throw new IllegalArgumentException("held item changed");
+                if (selected != player.getInventory().getSelectedSlot() || !net.minecraft.item.ItemStack.areEqual(stack,
+                    player.getMainHandStack())) throw new IllegalArgumentException("held item changed");
                 if (!positions.loaded(pos)) throw new IllegalArgumentException("not loaded");
                 mc.gameRenderer.updateCrosshairTarget(1);
                 var ray = mc.crosshairTarget;
@@ -71,14 +73,16 @@ public final class McpInteractions {
             if (mc.player.distanceTo(hit.getEntity()) > mc.player.getEntityInteractionRange()) throw new IllegalArgumentException("out of reach");
             mc.interactionManager.attackEntity(mc.player, hit.getEntity());
         } else if (mc.crosshairTarget instanceof BlockHitResult hit) {
-            if (!positions.loaded(hit.getBlockPos()) || mc.player.getEyePos().distanceTo(hit.getPos()) > mc.player.getBlockInteractionRange()) throw new IllegalArgumentException("out of reach");
+            if (!positions.loaded(hit.getBlockPos()) || mc.player.getEyePos().distanceTo(hit.getPos()) > mc.player.getBlockInteractionRange()) throw new
+                IllegalArgumentException("out of reach");
             if (!mc.interactionManager.attackBlock(hit.getBlockPos(), hit.getSide())) throw new IllegalArgumentException("attack refused");
         } else throw new IllegalArgumentException("no attack target");
         mc.player.swingHand(Hand.MAIN_HAND); return ok();
     }
     public JsonObject swap(JsonObject args) {
         McpInputs.only(args);
-        MinecraftClient.getInstance().getNetworkHandler().sendPacket(new PlayerActionC2SPacket(PlayerActionC2SPacket.Action.SWAP_ITEM_WITH_OFFHAND, BlockPos.ORIGIN, Direction.DOWN));
+        MinecraftClient.getInstance().getNetworkHandler().sendPacket(new PlayerActionC2SPacket(PlayerActionC2SPacket.Action.SWAP_ITEM_WITH_OFFHAND,
+            BlockPos.ORIGIN, Direction.DOWN));
         return ok();
     }
     public void tick(java.util.function.BooleanSupplier controlled) {

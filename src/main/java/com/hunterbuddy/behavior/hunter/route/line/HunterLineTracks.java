@@ -76,7 +76,8 @@ public final class HunterLineTracks {
                 int parts = (int) Math.ceil(HunterPolyline.distance(from, cell) / step);
                 for (int part = 1; part < parts; part++) {
                     double t = (double) part / parts;
-                    long mid = HunterCell.key((int) Math.round(HunterCell.x(from) + (HunterCell.x(cell) - HunterCell.x(from)) * t), (int) Math.round(HunterCell.z(from) + (HunterCell.z(cell) - HunterCell.z(from)) * t));
+                    long mid = HunterCell.key((int) Math.round(HunterCell.x(from) + (HunterCell.x(cell) - HunterCell.x(from)) * t),
+                        (int) Math.round(HunterCell.z(from) + (HunterCell.z(cell) - HunterCell.z(from)) * t));
                     if (result.getLast() != mid) result.add(mid);
                 }
             }

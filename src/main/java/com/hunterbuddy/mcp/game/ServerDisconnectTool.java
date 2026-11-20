@@ -14,7 +14,8 @@ public final class ServerDisconnectTool extends McpGameTool {
     public ServerDisconnectTool(McpClientThread client, McpGame game, McpControl control) { super(client, game, control); }
     public String name() { return "server_disconnect"; }
     public String description() { return "Request the vanilla pause-menu disconnection flow; confirm=true is required."; }
-    public JsonObject inputSchema() { return com.google.gson.JsonParser.parseString("{\"type\":\"object\",\"properties\":{\"confirm\":{\"type\":\"boolean\"}},\"required\":[\"confirm\"],\"additionalProperties\":false}").getAsJsonObject(); }
+    public JsonObject inputSchema() { return com.google.gson.JsonParser.parseString(
+        "{\"type\":\"object\",\"properties\":{\"confirm\":{\"type\":\"boolean\"}},\"required\":[\"confirm\"],\"additionalProperties\":false}").getAsJsonObject(); }
     protected boolean needsWorld() { return false; }
     protected CompletionStage<JsonObject> execute(JsonObject args) {
         McpInputs.only(args, "confirm"); McpPermissions.confirm(true, McpInputs.flag(args, "confirm"));

@@ -18,7 +18,8 @@ public final class McpItems {
         result.addProperty("remainingDurability", stack.isDamageable() ? stack.getMaxDamage() - stack.getDamage() : null);
         JsonArray enchantments = new JsonArray();
         for (var entry : stack.getEnchantments().getEnchantmentEntries()) {
-            JsonObject enchant = new JsonObject(); enchant.addProperty("id", entry.getKey().getKey().map(key -> key.getValue().toString()).orElse("unknown")); enchant.addProperty("level", entry.getIntValue()); enchantments.add(enchant);
+            JsonObject enchant = new JsonObject(); enchant.addProperty("id", entry.getKey().getKey().map(key -> key.getValue().toString()).orElse("unknown"));
+                enchant.addProperty("level", entry.getIntValue()); enchantments.add(enchant);
         }
         result.add("enchantments", enchantments);
         if (stack.getItem() instanceof BlockItem item && item.getBlock() instanceof ShulkerBoxBlock) result.addProperty("name", stack.getName().getString());

@@ -103,7 +103,8 @@ public final class HunterBoxTree {
         Key<BlockPos> key = new Key<>("hunter-box-above-chest", BlockPos.class, Scope.OWNER, false);
         return new Selector("clear-above-service-chest", new Condition("nothing-above-the-chest", sensors -> !HunterRegearBox.obstruction(route.world(), above)),
             new Sequence("break-above-the-chest", new SetValue<>(key, ctx -> above),
-                new Timeout(ABOVE_CHEST_TICKS, new WithLease(Set.of(Resource.MINING, Resource.SLOT, Resource.LOOK), LeasePolicy.WAIT, mineCell(route, above, key))))).propagateFailures();
+                new Timeout(ABOVE_CHEST_TICKS, new WithLease(Set.of(Resource.MINING, Resource.SLOT, Resource.LOOK), LeasePolicy.WAIT, mineCell(route, above,
+                    key))))).propagateFailures();
     }
 
     public static Node walkTo(HunterRoute route, BlockPos stand) {

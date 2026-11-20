@@ -141,7 +141,8 @@ public final class ExitWaterTree {
                 NodeResult scanned = children().get(4).execute(ctx);
                 if (!(scanned instanceof Success)) return scanned;
                 BlockPos target = picker.pick(ctx, ctx.owner(), path() + "/takeoff-points", ctx.bb().get(ctx.owner(), POINTS).orElseThrow().blocks(),
-                    pos -> -Math.sqrt(Math.pow(pos.getX() - ctx.sensors().x(), 2) + Math.pow(pos.getY() - ctx.sensors().y(), 2) + Math.pow(pos.getZ() - ctx.sensors().z(), 2)), BlockPos::toString).orElse(null);
+                    pos -> -Math.sqrt(Math.pow(pos.getX() - ctx.sensors().x(), 2) + Math.pow(pos.getY() - ctx.sensors().y(),
+                        2) + Math.pow(pos.getZ() - ctx.sensors().z(), 2)), BlockPos::toString).orElse(null);
                 if (target == null) {
                     if (!platformSpent) { platformSpent = true; enter(ctx, Stage.PLATFORM); return new Running("try resistant platform"); }
                     return fail(FailureCode.NO_OPTION, "no loaded takeoff point or usable ascent");
@@ -150,7 +151,8 @@ public final class ExitWaterTree {
                 ctx.bb().set(ctx.owner(), TARGET, new TargetPoint(target.getX() + 0.5, target.getY(), target.getZ() + 0.5));
                 enter(ctx, Stage.TRAVEL); return new Running("go to takeoff point=" + target);
             }
-            int branch = switch (stage) { case SWIM -> 0; case WATER -> 2; case TAKEOFF -> 3; case TRAVEL -> 5; case ASCEND -> 6; case PLATFORM -> 7; case HEAD_MINE -> 9; default -> throw new IllegalStateException("unexpected exit stage"); };
+            int branch = switch (stage) { case SWIM -> 0; case WATER -> 2; case TAKEOFF -> 3; case TRAVEL -> 5; case ASCEND -> 6; case PLATFORM -> 7;
+                case HEAD_MINE -> 9; default -> throw new IllegalStateException("unexpected exit stage"); };
             NodeResult result = children().get(branch).execute(ctx);
             if (result instanceof Running) return result;
             if (result instanceof Failure failure) {

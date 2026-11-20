@@ -12,7 +12,7 @@ public final class HunterNodeWaypoints {
     public List<Pin> pins(HunterNode node) {
         if (node.kind() != HunterNode.Kind.SQUARE && node.kind() != HunterNode.Kind.END && node.kind() != HunterNode.Kind.STOP) return List.of();
         List<Pin> pins = new ArrayList<>();
-        pins.add(new Pin(node.dimension(), node.id(), (int) node.x(), (int) node.z(), node.kind() == HunterNode.Kind.SQUARE ? "SQ" : node.kind() == HunterNode.Kind.STOP ? "ST" : "E"));
+        pins.add(new Pin(node.dimension(), node.id(), (int) node.x(), (int) node.z(), nodeLabel(node)));
         if (node.square() == HunterNode.Square.SQUARE_PORTAL_112 || node.square() == HunterNode.Square.SQUARE_PASSAGE_MODERN) {
             HunterWindow window = projection.project(node).window();
             pins.add(new Pin(node.dimension().opposite(), "SOURCE " + node.id(), window.centerX(), window.centerZ(), "SR"));
@@ -23,4 +23,15 @@ public final class HunterNodeWaypoints {
 
     public record Pin(HunterDimension dimension, String name, int x, int z, String symbol) {
     }
+
+    private static String nodeLabel(HunterNode node) {
+        if (node.kind() == HunterNode.Kind.SQUARE) {
+            return "SQ";
+        }
+        if (node.kind() == HunterNode.Kind.STOP) {
+            return "ST";
+        }
+        return "E";
+    }
+
 }

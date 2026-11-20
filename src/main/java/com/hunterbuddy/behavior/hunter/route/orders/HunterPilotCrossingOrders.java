@@ -58,7 +58,10 @@ public final class HunterPilotCrossingOrders {
     public void crossOrder(HunterMapOrders.Order order) {
         HunterDimension dimension = route.session().dimension();
         String id = order.exits().getFirst();
-        HunterNode node = order.dimension() != dimension ? null : route.skipMemory().skipsStream().filter(known -> id.equals(known.portalFrame()) && known.dimension() == dimension && known.skip() == null).findFirst().orElse(null);
+        HunterNode node = order.dimension() != dimension ? null : route.skipMemory().skipsStream().filter(known -> {
+            boolean matchingPortal = id.equals(known.portalFrame()) && known.dimension() == dimension && known.skip() == null;
+            return matchingPortal;
+        }).findFirst().orElse(null);
         String refusal = order.dimension() != dimension ? "other-dimension" : node == null ? "node-not-found" : HunterPortalMaterials.refusal(route);
         if (refusal == null) refusal = route.skipMemory().refusal(node);
         if (refusal != null) {
@@ -222,7 +225,9 @@ public final class HunterPilotCrossingOrders {
         String key = id + ":" + state + ":" + reason;
         if (key.equals(crossNote)) return;
         crossNote = key;
-        route.runtime().log("MAP_ORDER kind=" + (crossText.equals("cross portal") ? "cross-portal" : "cross-cell") + " portal=" + id + " state=" + state + " reason=" + (reason.isEmpty() ? "none" : reason));
-        HunterMapOrders.go(route.runtime().world().server(), crossText + ": " + (reason.isEmpty() ? state : state + ": " + reason), state.equals("accepted") || state.equals("waiting"));
+        route.runtime().log("MAP_ORDER kind=" + (crossText.equals("cross portal") ? "cross-portal" : "cross-cell") + " portal=" + id + " state=" + state
+            + " reason=" + (reason.isEmpty() ? "none" : reason));
+        HunterMapOrders.go(route.runtime().world().server(), crossText + ": " + (reason.isEmpty() ? state : state + ": " + reason),
+            state.equals("accepted") || state.equals("waiting"));
     }
 }

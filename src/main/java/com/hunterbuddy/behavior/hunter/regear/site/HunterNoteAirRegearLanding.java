@@ -20,7 +20,8 @@ public final class HunterNoteAirRegearLanding extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            route.runtime().log("REGEAR_AIR_LANDING platformFailures=" + route.regear().recovery().platformFailures() + "/" + HunterRegear.PLATFORM_ATTEMPTS + " reason=" + route.runState().failure(ctx));
+            route.runtime().log("REGEAR_AIR_LANDING platformFailures=" + route.regear().recovery().platformFailures() + "/" + HunterRegear.PLATFORM_ATTEMPTS
+                + " reason=" + route.runState().failure(ctx));
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }

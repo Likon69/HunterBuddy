@@ -24,7 +24,8 @@ final class HunterMapGraph {
         edges.clear();
         for (HunterTrailMap.Branch branch : map.branches()) connect(branch.line());
         for (HunterTrailMap.Junction junction : map.junctions()) {
-            List<HunterTrailMap.Port> ports = junction.ports().stream().filter(port -> map.branch(port.branch()) != null && map.branch(port.branch()).line().contains(port.cell())).toList();
+            List<HunterTrailMap.Port> ports = junction.ports().stream().filter(port -> map.branch(port.branch()) != null
+                && map.branch(port.branch()).line().contains(port.cell())).toList();
             for (int i = 0; i < ports.size(); i++) for (int j = i + 1; j < ports.size(); j++) {
                 connect(HunterTopology.interpolate(ports.get(i).cell(), ports.get(j).cell()));
             }

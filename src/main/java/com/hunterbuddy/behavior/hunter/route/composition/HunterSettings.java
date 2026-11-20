@@ -61,22 +61,27 @@ public final class HunterSettings {
     public void register(SettingGroup group) {
         if (waypoints != null) return;
         waypoints = group.add(new BoolSetting.Builder().name("hunter-waypoints").description("Publish only confirmed topology nodes to Xaero.").defaultValue(true).build());
-        announcements = group.add(new BoolSetting.Builder().name("hunter-announcements").description("Announce new nodes and changed shadow decisions in chat.").defaultValue(true).build());
+        announcements = group.add(new BoolSetting.Builder().name("hunter-announcements").description("Announce new nodes and changed shadow decisions in chat.")
+            .defaultValue(true).build());
         autopilot = group.add(new BoolSetting.Builder().name("hunter-autopilot")
             .description("Follow old trails with the behavior flight stack. Changing mode restarts HunterBot and releases its previous controls.")
             .defaultValue(false).onChanged(value -> modeChanged.run()).build());
         exitsAtOnce = group.add(new BoolSetting.Builder().name("exits-at-once")
             .description("M: test only: inspect a new open exit once, then return to the left branch front")
             .defaultValue(false).build());
-        group.add(new ButtonSetting("hunter-reset-route", "Forget the current and recent trail routes, saved frontiers, the branch map, the bot routes, saved regear and visited trace in every saved region of this server while HunterBot is stopped.",
+        group.add(new ButtonSetting("hunter-reset-route",
+            "Forget the current and recent trail routes, saved frontiers, the branch map, the bot routes, saved regear and visited trace in every saved region of this server while HunterBot is stopped."
+            ,
             "Reset route", () -> actionRunner.accept(HunterRouteReset::request)));
         endAction = group.add(new EnumSetting.Builder<HunterEndAction>().name("hunter-end-action")
             .description("Disconnect or stay connected after an explained HunterBot end.").defaultValue(HunterEndAction.DISCONNECT).build());
         trailKind = group.add(new EnumSetting.Builder<HunterTrailKind>().name("hunter-trail-kind")
             .description("Which trails to follow: both, only 1.12 old trails, or only modern stored trails.").defaultValue(HunterTrailKind.BOTH).build());
-        mapKey = group.add(new KeybindSetting.Builder().name("hunter-open-map").description("Open the global trail atlas, even while the module is off. Drag to pan and scroll to zoom.").defaultValue(Keybind.none()).build());
+        mapKey = group.add(new KeybindSetting.Builder().name("hunter-open-map").description(
+            "Open the global trail atlas, even while the module is off. Drag to pan and scroll to zoom.").defaultValue(Keybind.none()).build());
         group.add(new ButtonSetting("hunter-map-screen", "Open the global trail atlas.", "Open map", HunterMapScreen::open));
-        group.add(new ButtonSetting("hunter-reset-map", "Clear only this server's global map atlas. Route reset keeps the atlas.", "Reset map", () -> actionRunner.accept(HunterAtlasMaps::resetCurrent)));
+        group.add(new ButtonSetting("hunter-reset-map", "Clear only this server's global map atlas. Route reset keeps the atlas.", "Reset map",
+            () -> actionRunner.accept(HunterAtlasMaps::resetCurrent)));
         legacyMapRadius = group.add(new IntSetting.Builder().name("hunter-map-zoom").description("Previous minimap radius, used when creating its HUD element.")
             .defaultValue(32).min(4).max(256).visible(() -> false).build());
         legacyMapSize = group.add(new IntSetting.Builder().name("hunter-map-size").description("Previous minimap size, used when creating its HUD element.")
@@ -123,7 +128,8 @@ public final class HunterSettings {
         integer(group, "modern-highway-corridor", 192, 16, 1024, "M: modern trail cells within this block distance of a highway are excluded.");
         decimal(group, "crossing-min-angle", 30, 5, 90, "M: minimum angle in degrees between two border groups for the view to count a crossing.");
         integer(group, "crossing-hold-ticks", 40, 1, 400, "M: ticks a changed crossing state must be seen without interruption before the stable crossing state changes.");
-        decimal(group, "highway-relevance-blocks", 10000, 200, 30000000, "M: block distance from the nearest highway beyond which no highway rule applies: no approach count, no escape, no highway branch and no highway end.");
+        decimal(group, "highway-relevance-blocks", 10000, 200, 30000000,
+            "M: block distance from the nearest highway beyond which no highway rule applies: no approach count, no escape, no highway branch and no highway end.");
         integer(group, "modern-end-min-chunks", 16, 1, 256, "M: minimum followed distance in chunks for a first-rank modern trail end.");
         decimal(group, "modern-heading-smoothing", 0.5, 0.05, 1, "M: fraction of the angular difference toward the modern trail average applied at each view.");
         decimal(group, "modern-path-distance", 400, 100, 2000, "M: projected modern trail flight target distance in blocks.");
@@ -133,7 +139,8 @@ public final class HunterSettings {
         decimal(group, "native-advance-distance", 160, 64, 350, "M: remaining target distance that advances a continuous native trail flight before landing.");
         decimal(group, "native-turn-angle", 20, 1, 90, "M: heading change in degrees that permits a new native flight target.");
         decimal(group, "native-arrival-distance", 96, 64, 160, "M: finite flight handoff distance before Baritone selects an internal landing destination.");
-        decimal(group, "native-min-carrot", 208, 64, 2000, "M: shortest distance in blocks from the bot to a native flight goal; 208 is the 160 blocks that advance a flight plus the 48 blocks over which Baritone lands.");
+        decimal(group, "native-min-carrot", 208, 64, 2000,
+            "M: shortest distance in blocks from the bot to a native flight goal; 208 is the 160 blocks that advance a flight plus the 48 blocks over which Baritone lands.");
         decimal(group, "native-retarget-min-blocks", 32, 1, 400, "M: blocks the wanted native flight goal must differ from the goal Baritone holds before the goal is sent again.");
         integer(group, "native-retarget-min-ticks", 10, 1, 200, "M: minimum ticks between two native flight goals sent to Baritone.");
         decimal(group, "air-arrival-blocks", 24, 4, 96, "M: horizontal distance in blocks at which a bot flying toward a point counts as arrived.");
@@ -144,26 +151,37 @@ public final class HunterSettings {
         integer(group, "fallback-reads", 2, 1, 16, "M: seen portals read per tick for the fallback platform signature.");
         integer(group, "fallback-retry-seconds", 30, 1, 600, "M: seconds a seen portal waits for its neighbouring chunks and classification before the fallback read is dropped.");
         integer(group, "fallback-pending", 64, 8, 1024, "Maximum seen portals waiting for the fallback platform read.");
-        integer(group, "lava-glide-min-height", 6, 1, 64, "M: blocks above the lava surface under which a falling bot stops trying to redeploy its elytra and places an obsidian block instead.");
-        decimal(group, "lava-fall-min-speed", 0.5, 0.1, 4, "M: downward speed in blocks per tick above which a fall over lava counts as a real fall and takes the bot over from the route.");
+        integer(group, "lava-glide-min-height", 6, 1, 64,
+            "M: blocks above the lava surface under which a falling bot stops trying to redeploy its elytra and places an obsidian block instead.");
+        decimal(group, "lava-fall-min-speed", 0.5, 0.1, 4,
+            "M: downward speed in blocks per tick above which a fall over lava counts as a real fall and takes the bot over from the route.");
         integer(group, "lava-fall-min-gap", 3, 1, 64, "M: blocks above the lava surface above which a fast fall over lava takes the bot over from the route.");
-        integer(group, "lava-cushion-health-margin", 4, 0, 20, "M: with fire resistance, the lava cushions the fall instead of an obsidian block when the damage of landing on the block reaches the remaining health minus this margin.");
+        integer(group, "lava-cushion-health-margin", 4, 0, 20,
+            "M: with fire resistance, the lava cushions the fall instead of an obsidian block when the damage of landing on the block reaches the remaining health minus this margin."
+            );
         integer(group, "lava-low-flight-blocks", 9, 1, 64, "M: height above a lava column under which a gliding bot logs LAVA_LOW_FLIGHT.");
         integer(group, "lava-low-flight-log-seconds", 5, 1, 600, "M: minimum seconds between two LAVA_LOW_FLIGHT lines.");
-        integer(group, "lava-glide-escape-ticks", 10, 1, 200, "M: consecutive ticks a gliding bot stays in lava before LAVA_ESCAPE_WHILE_GLIDING is logged; the flight keeps control while gliding.");
-        integer(group, "lava-anchor-margin", 8, 0, 64, "M: blocks above the lava surface at which the predicted anchor cell must lie for the chestplate cut over lava to be allowed.");
-        integer(group, "steady-flight-max-ticks", 40, 1, 400, "M: ticks a step outside every flight may hold a steady glide before the bot anchors in the air and the step resumes standing.");
+        integer(group, "lava-glide-escape-ticks", 10, 1, 200,
+            "M: consecutive ticks a gliding bot stays in lava before LAVA_ESCAPE_WHILE_GLIDING is logged; the flight keeps control while gliding.");
+        integer(group, "lava-anchor-margin", 8, 0, 64,
+            "M: blocks above the lava surface at which the predicted anchor cell must lie for the chestplate cut over lava to be allowed.");
+        integer(group, "steady-flight-max-ticks", 40, 1, 400,
+            "M: ticks a step outside every flight may hold a steady glide before the bot anchors in the air and the step resumes standing.");
         integer(group, "branch-request-ticks", 1200, 20, 72000, "M: ticks a placed branch request waits before it expires.");
         integer(group, "branch-failure-resumes", 3, 1, 20, "M: times the same branch may fail or stay unreachable before it ends as unreachable.");
         integer(group, "nether-lava-clearance", 24, 0, 96, "M: blocks above the lava surface under which a flight goal in the Nether is never placed.");
         integer(group, "trail-end-confirm-ticks", 10, 1, 200, "M: ticks a seen off-trail cell must block the trail carrot ahead before the branch ends at the visible trail end.");
-        integer(group, "crossing-now-chunks", 12, 1, 64, "M: chunks around the bot inside which a seen portal or a crossing decided on signs is crossed at once, the current branch being parked.");
-        integer(group, "return-arrival-chunks", 8, 1, 64, "M: chunks around the return crossing source beyond which a returned arrival flies back toward the source before the return completes.");
+        integer(group, "crossing-now-chunks", 12, 1, 64,
+            "M: chunks around the bot inside which a seen portal or a crossing decided on signs is crossed at once, the current branch being parked.");
+        integer(group, "return-arrival-chunks", 8, 1, 64,
+            "M: chunks around the return crossing source beyond which a returned arrival flies back toward the source before the return completes.");
         integer(group, "motif-enderman-carry-min-total", 4, 1, 1000, "M: endermen carrying a natural block required in a motif window for a concentrated carry signal.");
         integer(group, "user-portal-start-radius", 512, 16, 4096, "M: blocks around the pilot start inside which an active portal counts as the user's and is never crossed.");
-        decimal(group, "user-portal-arrival-radius", 16, 1, 128, "M: blocks around the spawn position after the last dimension change inside which a portal is the user's arrival portal.");
+        decimal(group, "user-portal-arrival-radius", 16, 1, 128,
+            "M: blocks around the spawn position after the last dimension change inside which a portal is the user's arrival portal.");
         integer(group, "flight-retry-ticks", 40, 1, 1200, "M: ticks a bot standing after a failed flight waits before it flies the same branch again.");
-        integer(group, "stalled-wait-ticks", 1200, 60, 72000, "M: ticks a bot standing on the ground at its course end waits without moving, with nothing newly received and an unchanged course before the wait fails.");
+        integer(group, "stalled-wait-ticks", 1200, 60, 72000,
+            "M: ticks a bot standing on the ground at its course end waits without moving, with nothing newly received and an unchanged course before the wait fails.");
         integer(group, "stalled-move-blocks", 4, 1, 64, "M: blocks the player may drift while the stalled wait keeps counting.");
         integer(group, "lava-escape-retry-ticks", 20, 1, 200, "M: ticks spent swimming up and forward between two failed lava escape rounds.");
         integer(group, "lava-shore-reach", 2, 1, 4, "M: blocks around the bot searched for a dry standing cell when it is in lava.");
@@ -178,8 +196,12 @@ public final class HunterSettings {
         decimal(group, "stop-width-factor", 1.9, 1, 8, "M: width relative to the per-era median segment width required for a stop point.");
         integer(group, "stop-max-length", 12, 1, 128, "M: maximum widened run length in chunks for a stop point.");
         integer(group, "stop-approach", 16, 1, 64, "M: distance in chunks at which an uninspected stop point is approached.");
-        squareSides = text(group, "hunter-portal-sides", "13,15,17", "Candidate historical portal square sides, comma separated values from 3 to 31, odd or even; an even side can also come from an odd square whose fringe is still old, which biases the radius estimate; M1 is measured per dimension.");
-        passageSides = text(group, "hunter-passage-sides", "7-41", "M: side range in chunks, written min-max, of reloaded old chunk blocks read as modern portal passages; the exact preload sides are 21 in the Overworld and 7 in the Nether.");
+        squareSides = text(group, "hunter-portal-sides", "13,15,17",
+            "Candidate historical portal square sides, comma separated values from 3 to 31, odd or even; an even side can also come from an odd square whose fringe is still old, which biases the radius estimate; M1 is measured per dimension."
+            );
+        passageSides = text(group, "hunter-passage-sides", "7-41",
+            "M: side range in chunks, written min-max, of reloaded old chunk blocks read as modern portal passages; the exact preload sides are 21 in the Overworld and 7 in the Nether."
+            );
         decimal(group, "passage-reloaded", 0.9, 0.5, 1, "M: minimum reloaded share of the known old cells inside a passage block.");
         decimal(group, "passage-virgin", 0.7, 0.5, 1, "M: minimum virgin share of the known old cells on the ring around a passage block.");
         integer(group, "passage-min-cells", 16, 1, 1024, "M: minimum known old cells inside a passage block and on its ring.");
@@ -255,7 +277,8 @@ public final class HunterSettings {
         integer(group, "motif-window-chunks", 1, 1, 4, "M: chunk radius of the window that groups player signals into one motif.");
         integer(group, "motif-max-chunks", 3, 1, 9, "M: chunks of a motif window that may carry a concentrated signal.");
         decimal(group, "motif-concentration-factor", 4, 1, 100, "M: times the trail median per chunk required for a concentrated signal.");
-        integer(group, "census-min-chunks", 16, 1, 10000, "M: trail chunks carrying a signal kind outside the motif window required before the trail median replaces the absolute minimum.");
+        integer(group, "census-min-chunks", 16, 1, 10000,
+            "M: trail chunks carrying a signal kind outside the motif window required before the trail median replaces the absolute minimum.");
         integer(group, "motif-mob-mass-min-total", 8, 1, 1000, "M: monsters required in a motif window for a concentrated mob mass.");
         integer(group, "motif-lava-flow-min-total", 12, 1, 1000, "M: flowing lava positions required in a motif window for a concentrated lava flow.");
         integer(group, "motif-cumul-threshold", 5, 1, 100, "M: summed signal weights required from at least two cumulated signal types.");
@@ -269,7 +292,8 @@ public final class HunterSettings {
         integer(group, "geometry-weight", 1, 0, 100, "M: weight for a geometric junction.");
         integer(group, "portal-weight", 4, 0, 100, "M: weight for an observed active portal.");
         decimal(group, "group-heading-degrees", 20, 1, 90, "M: largest heading difference in degrees between two trails of a parallel group.");
-        decimal(group, "group-distance-blocks", 1500, 100, 100000, "M: largest distance in blocks between two parallel trails, and between a convergence point and each trail of its group.");
+        decimal(group, "group-distance-blocks", 1500, 100, 100000,
+            "M: largest distance in blocks between two parallel trails, and between a convergence point and each trail of its group.");
         integer(group, "group-min-segments", 2, 2, 64, "M: unfollowed segments required to form a group.");
         integer(group, "group-segment-cap", 400, 10, 4000, "M: nearest unfollowed segments compared pairwise when looking for groups.");
         integer(group, "group-separation-chunks", 4, 1, 32, "M: chunks two segments must stay apart to count as distinct trails of a group.");

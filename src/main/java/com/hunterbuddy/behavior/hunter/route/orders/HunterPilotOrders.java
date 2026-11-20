@@ -58,7 +58,8 @@ public final class HunterPilotOrders {
                     if (resumedForOrder(order.exits().getFirst())) goOrder(order.exits().getFirst());
                 }
                 case GO_CELL -> {
-                    if (resumedForOrder(order.dimension() + ":cell:" + HunterExitRegistry.text(order.cell()))) goCell(order.dimension(), order.cell(), order.exits().isEmpty() ? null : order.exits().getFirst());
+                    if (resumedForOrder(order.dimension() + ":cell:" + HunterExitRegistry.text(order.cell()))) goCell(order.dimension(), order.cell(),
+                        order.exits().isEmpty() ? null : order.exits().getFirst());
                 }
                 case CROSS_PORTAL -> crossingOrders.crossOrder(order);
                 case CROSS_CELL -> {
@@ -80,7 +81,20 @@ public final class HunterPilotOrders {
 
     private void noteWaiting(String server, HunterMapOrders.Order order) {
         if (!waitingNoted.add(order)) return;
-        String label = order.kind() == HunterMapOrders.Kind.CROSS_PORTAL ? "cross portal" : order.kind() == HunterMapOrders.Kind.CROSS_CELL ? "cross here" : order.kind() == HunterMapOrders.Kind.GO_POINT || order.kind() == HunterMapOrders.Kind.GO_CELL ? "go to point" : null;
+        String label;
+        if (order.kind() == HunterMapOrders.Kind.CROSS_PORTAL) {
+            label = "cross portal";
+        } else {
+            if (order.kind() == HunterMapOrders.Kind.CROSS_CELL) {
+                label = "cross here";
+            } else {
+                if (order.kind() == HunterMapOrders.Kind.GO_POINT || order.kind() == HunterMapOrders.Kind.GO_CELL) {
+                    label = "go to point";
+                } else {
+                    label = null;
+                }
+            }
+        }
         if (label == null) return;
         route.runtime().log("MAP_ORDER kind=" + order.kind().label + " state=waiting reason=not following a trail yet");
         HunterMapOrders.go(server, label + ": waiting: not following a trail yet", true);
@@ -107,7 +121,7 @@ public final class HunterPilotOrders {
         if (cross || route.branch().following()) return true;
         boolean parked = route.requestParked();
         if (parked && route.resumeFollowing()) return true;
-        refuseOrder(id, !route.acquisition().acquired() ? "not following a trail yet" : parked ? "no trail to resume from" : route.branch().frontierChosen() ? "busy: transit to a frontier" : route.acquisition().returningToAnchor() ? "busy: anchor return" : "busy: not following a trail", cross);
+        refuseOrder(id, orderResumeRefusal(parked), cross);
         return false;
     }
 
@@ -144,8 +158,9 @@ public final class HunterPilotOrders {
         for (HunterExit exit : exits.open(route.session().dimension())) {
             if (exit.status() != HunterExit.Status.EXPLORE || HunterExitRegistry.user(exit)) continue;
             int gap = HunterFrontPath.cellsApart(exit.attach(), click);
-            if (best == null || gap < HunterFrontPath.cellsApart(best.attach(), click)
-                || gap == HunterFrontPath.cellsApart(best.attach(), click) && HunterFrontPath.cellsApart(exit.attach(), here) < HunterFrontPath.cellsApart(best.attach(), here)) best = exit;
+            boolean closerExit = (best == null || gap < HunterFrontPath.cellsApart(best.attach(), click)
+                || gap == HunterFrontPath.cellsApart(best.attach(), click) && HunterFrontPath.cellsApart(exit.attach(), here) < HunterFrontPath.cellsApart(best.attach(), here));
+            if (closerExit) best = exit;
         }
         boolean player = best == null || HunterFrontPath.cellsApart(here, click) <= HunterFrontPath.cellsApart(best.attach(), click);
         boolean fronts = goalsRun.frontPlan().outcome() == HunterFrontPath.Outcome.FRONT || goalsRun.frontPlan().outcome() == HunterFrontPath.Outcome.REACH;
@@ -260,7 +275,8 @@ public final class HunterPilotOrders {
             HunterFrontier open = position.grid().frontier().get(branchId + suffix);
             if (open == null || route.choice().ledger().ended(route.session().dimension(), open.id())) continue;
             if (left.isPresent() && left.get().overlaps(List.of(open.target()))) continue;
-            if (end == NO_FRONT || HunterFrontPath.cellsApart(open.target(), HunterPilotCourse.cellOf(position.point())) > HunterFrontPath.cellsApart(end, HunterPilotCourse.cellOf(position.point()))) end = open.target();
+            if (end == NO_FRONT || HunterFrontPath.cellsApart(open.target(), HunterPilotCourse.cellOf(position.point())) > HunterFrontPath.cellsApart(end,
+                HunterPilotCourse.cellOf(position.point()))) end = open.target();
         }
         if (end != NO_FRONT) position.grid().trailMap().orient(branchId, end);
     }
@@ -294,7 +310,8 @@ public final class HunterPilotOrders {
         if (key.equals(orderNote)) return;
         orderNote = key;
         route.runtime().log("MAP_ORDER kind=go-point exit=" + id + " state=" + state + " reason=" + (reason.isEmpty() ? "none" : reason));
-        HunterMapOrders.go(route.runtime().world().server(), "go to point: " + (reason.isEmpty() ? state : state + ": " + reason), state.equals("accepted") || state.equals("waiting"));
+        HunterMapOrders.go(route.runtime().world().server(), "go to point: " + (reason.isEmpty() ? state : state + ": " + reason),
+            state.equals("accepted") || state.equals("waiting"));
     }
 
     private static final long NO_FRONT = Long.MIN_VALUE;
@@ -338,6 +355,23 @@ public final class HunterPilotOrders {
 
     public void leaveFront(String id) {
         if (id.equals(orderLeftFront)) orderLeftFront = null;
+    }
+
+
+    private String orderResumeRefusal(boolean parked) {
+        if (!route.acquisition().acquired()) {
+            return "not following a trail yet";
+        }
+        if (parked) {
+            return "no trail to resume from";
+        }
+        if (route.branch().frontierChosen()) {
+            return "busy: transit to a frontier";
+        }
+        if (route.acquisition().returningToAnchor()) {
+            return "busy: anchor return";
+        }
+        return "busy: not following a trail";
     }
 
 }

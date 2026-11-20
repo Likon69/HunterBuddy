@@ -57,7 +57,9 @@ final class InventoryManual {
         lease(lease);
         if (!quiet.readyForClick(lease) || !session.ready() || quarantine.cause() != null) throw new IllegalArgumentException("inventory not ready");
         if (transactionPending()) throw new IllegalArgumentException("inventory transaction already pending");
-        if (slot < 0 || slot >= session.handler().slots.size() || action != SlotActionType.PICKUP && action != SlotActionType.QUICK_MOVE && action != SlotActionType.SWAP) throw new IllegalArgumentException("invalid slot action");
+        boolean invalidSlotAction = (slot < 0 || slot >= session.handler().slots.size() || action != SlotActionType.PICKUP
+            && action != SlotActionType.QUICK_MOVE && action != SlotActionType.SWAP);
+        if (invalidSlotAction) throw new IllegalArgumentException("invalid slot action");
         if (action == SlotActionType.SWAP ? button < 0 || button > 8 : button < 0 || button > 1) throw new IllegalArgumentException("invalid slot button");
         Slot source = session.handler().slots.get(slot);
         ItemStack cursor = session.handler().getCursorStack();
@@ -67,8 +69,11 @@ final class InventoryManual {
         if (action == SlotActionType.SWAP) {
             Slot destination = session.playerSlot(button);
             if (destination.id == source.id) throw new IllegalArgumentException("same swap slot");
-            if (!destination.canInsert(source.getStack()) || !destination.getStack().isEmpty() && !source.canInsert(destination.getStack())) throw new IllegalArgumentException("swap destination refused");
-            if (source.getStack().getCount() > destination.getMaxItemCount(source.getStack()) || !destination.getStack().isEmpty() && destination.getStack().getCount() > source.getMaxItemCount(destination.getStack())) throw new IllegalArgumentException("swap exceeds slot capacity");
+            boolean swapRefused = (!destination.canInsert(source.getStack()) || !destination.getStack().isEmpty() && !source.canInsert(destination.getStack()));
+            if (swapRefused) throw new IllegalArgumentException("swap destination refused");
+            boolean swapExceedsCapacity = (source.getStack().getCount() > destination.getMaxItemCount(source.getStack()) || !destination.getStack().isEmpty()
+                && destination.getStack().getCount() > source.getMaxItemCount(destination.getStack()));
+            if (swapExceedsCapacity) throw new IllegalArgumentException("swap exceeds slot capacity");
         }
         if (action == SlotActionType.QUICK_MOVE && !planner.depositAllowed(source)) throw new IllegalArgumentException("deposit would enter the reserve of 25 obsidian");
         manual = new ManualTicket(session.handler(), slot, button, action, nowMs);

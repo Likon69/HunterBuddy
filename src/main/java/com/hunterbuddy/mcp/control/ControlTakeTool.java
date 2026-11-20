@@ -12,6 +12,6 @@ public final class ControlTakeTool extends McpGameTool {
     public String name() { return "control_take"; }
     public String description() { return "Take manual control and pause HunterBot through USER_PAUSE."; }
     public JsonObject inputSchema() { return com.google.gson.JsonParser.parseString("{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}").getAsJsonObject(); }
-    
+
     protected CompletionStage<JsonObject> execute(JsonObject args) { return game.take(args); }
 }

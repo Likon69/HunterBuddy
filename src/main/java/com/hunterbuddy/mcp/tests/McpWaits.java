@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeUnit;
 import com.hunterbuddy.mcp.game.McpCoords;
 
 public final class McpWaits implements AutoCloseable {
@@ -30,12 +30,18 @@ public final class McpWaits implements AutoCloseable {
         if (name.equals("goal_within_chunks")) {
             if (!condition.get(name).isJsonPrimitive() || !condition.getAsJsonPrimitive(name).isNumber()
                 || !Double.isFinite(condition.get(name).getAsDouble()) || condition.get(name).getAsDouble() < 0) throw new IllegalArgumentException("invalid goal distance");
-        } else if (!condition.get(name).isJsonPrimitive() || !condition.getAsJsonPrimitive(name).isString() || condition.get(name).getAsString().isBlank()) throw new IllegalArgumentException("condition text required");
+        } else {
+            boolean invalidConditionText = (!condition.get(name).isJsonPrimitive() || !condition.getAsJsonPrimitive(name).isString()
+                || condition.get(name).getAsString().isBlank());
+            if (invalidConditionText) throw new IllegalArgumentException("condition text required");
+        }
         if (from < 0 || from > HunterLogBuffer.get().next()) throw new IllegalArgumentException("invalid log cursor");
         if (seconds < 0 || seconds > 600) throw new IllegalArgumentException("invalid expiry");
-        if (waits.values().stream().filter(wait -> wait.result.get("state").getAsString().equals("pending")).count() >= 8) throw new IllegalArgumentException("eight active waits maximum");
+        if (waits.values().stream().filter(wait -> wait.result.get("state").getAsString().equals("pending")).count() >= 8) throw new IllegalArgumentException(
+            "eight active waits maximum");
         while (waits.size() >= 64) {
-            String oldest = waits.entrySet().stream().filter(entry -> !entry.getValue().result.get("state").getAsString().equals("pending")).map(Map.Entry::getKey).findFirst().orElseThrow();
+            String oldest = waits.entrySet().stream().filter(entry -> !entry.getValue().result.get("state").getAsString().equals("pending")).map(Map.Entry::
+                getKey).findFirst().orElseThrow();
             waits.remove(oldest);
         }
         String id = UUID.randomUUID().toString();

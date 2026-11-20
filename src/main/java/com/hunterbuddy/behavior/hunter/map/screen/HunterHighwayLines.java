@@ -15,7 +15,9 @@ public final class HunterHighwayLines {
     private List<HunterAtlasCanvas.Segment> lines = List.of();
 
     public List<HunterAtlasCanvas.Segment> within(HunterDimension next, HunterAtlasData.Bounds view) {
-        if (next == dimension && window != null && view.minX() >= window.minX() && view.minZ() >= window.minZ() && view.maxX() <= window.maxX() && view.maxZ() <= window.maxZ()) return lines;
+        boolean windowCoversView = (next == dimension && window != null && view.minX() >= window.minX() && view.minZ() >= window.minZ()
+            && view.maxX() <= window.maxX() && view.maxZ() <= window.maxZ());
+        if (windowCoversView) return lines;
         double width = view.maxX() - view.minX();
         double height = view.maxZ() - view.minZ();
         HunterAtlasData.Bounds wide = new HunterAtlasData.Bounds(view.minX() - width, view.minZ() - height, view.maxX() + width, view.maxZ() + height);

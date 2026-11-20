@@ -27,7 +27,9 @@ public final class HunterAcquisition {
     public HunterAcquisition(HunterRoute route) { this.route = route; }
 
     public boolean deferOrders() {
-        if (route.branch().lastKnown() != null || acquired || acquireFailure != null || nothingToAcquire || route.search().active() || route.branch().frontierChosen() || anchorReturn != null || route.lineRun().lineActive()) startWindow = false;
+        boolean acquisitionNotWaiting = (route.branch().lastKnown() != null || acquired || acquireFailure != null || nothingToAcquire
+            || route.search().active() || route.branch().frontierChosen() || anchorReturn != null || route.lineRun().lineActive());
+        if (acquisitionNotWaiting) startWindow = false;
         return startWindow;
     }
 
@@ -46,7 +48,8 @@ public final class HunterAcquisition {
     }
 
     public void reopenIsland(HunterSearchTarget island) {
-        if (route.choice().ledger().reopen(route.session().dimension(), island.id())) route.runtime().log("BRANCH_REOPENED id=" + island.id() + " dim=" + route.session().dimension() + " was=" + HunterBranchLedger.UNREACHABLE);
+        if (route.choice().ledger().reopen(route.session().dimension(),
+            island.id())) route.runtime().log("BRANCH_REOPENED id=" + island.id() + " dim=" + route.session().dimension() + " was=" + HunterBranchLedger.UNREACHABLE);
         route.search().forgetIsland(route.session().dimension(), island.id());
         route.choice().forgetUnknownFrontiers();
         route.branch().reopenFrontiers();
@@ -58,8 +61,10 @@ public final class HunterAcquisition {
 
     public boolean knownGroupAvailable() {
         HunterGrid grid = route.runtime().regions().grid();
-        return grid != null && HunterGroupLookup.find(route, HunterGroupCandidates.fromGrid(grid), HunterGroupRules.of(route.settings()), route.branch().branchIdentity(grid)).stream()
-            .anyMatch(group -> route.flightRecovery().flightTargetAllowed(group.point(route.player().feet().getY())) && route.session().dataSearchLineOnTrail(group.chunkX(), group.chunkZ()));
+        return grid != null && HunterGroupLookup.find(route, HunterGroupCandidates.fromGrid(grid), HunterGroupRules.of(route.settings()),
+            route.branch().branchIdentity(grid)).stream()
+            .anyMatch(group -> route.flightRecovery().flightTargetAllowed(group.point(route.player().feet().getY()))
+                && route.session().dataSearchLineOnTrail(group.chunkX(), group.chunkZ()));
     }
 
     public void markAcquired() { acquired = true; startingHeading = null; route.crossingRun().noteArrival(false); returnAnchor = null; route.session().noteDataSuspended(false); }
@@ -70,7 +75,8 @@ public final class HunterAcquisition {
         anchorReturn = returnAnchor;
         returnAnchor = null;
         acquired = true;
-        route.runtime().log("ACQUIRE_FAILED_RETURN_TO_ANCHOR anchor=" + HunterCell.x(anchorReturn) + "," + HunterCell.z(anchorReturn) + " distance=" + Math.round(route.navigation().distance(anchorReturn)));
+        route.runtime().log("ACQUIRE_FAILED_RETURN_TO_ANCHOR anchor=" + HunterCell.x(anchorReturn) + "," + HunterCell.z(anchorReturn) + " distance="
+            + Math.round(route.navigation().distance(anchorReturn)));
     }
 
     public boolean acquisitionExpired() { return acquireFailure != null && acquireFailure.startsWith("TIMEOUT"); }

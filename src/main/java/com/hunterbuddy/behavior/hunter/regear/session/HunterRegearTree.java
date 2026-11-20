@@ -99,7 +99,8 @@ public final class HunterRegearTree {
 
     static Node placeShulker(HunterRoute route) {
         return new Timeout(SHULKER_UNIT_TICKS, new Sequence("place-supply-shulker",
-            EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(route.world()), stack -> route.regear().shulker().signature().matches(stack), 8, route.outputs(), route.journal()),
+            EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(route.world()), stack -> route.regear().shulker().signature().matches(stack), 8,
+                route.outputs(), route.journal()),
             HunterBoxTree.recenter(route, HunterCenterOnBox.DONE_DISTANCE),
             placeOrSkipSupplyShulker(route)));
     }

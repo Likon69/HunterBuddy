@@ -93,7 +93,9 @@ final class InventoryScreenSession {
         if (!world.loaded(requested) || world.state(requested).getBlock() != requestedBlock) return;
         ScreenHandler candidate = world.client().player.currentScreenHandler;
         if ((requestedBlock instanceof net.minecraft.block.ShulkerBoxBlock) != (candidate instanceof ShulkerBoxScreenHandler)) return;
-        if ((candidate instanceof GenericContainerScreenHandler || candidate instanceof ShulkerBoxScreenHandler) && candidate.syncId > 0 && world.client().currentScreen instanceof HandledScreen<?>) {
+        boolean claimableContainer = ((candidate instanceof GenericContainerScreenHandler || candidate instanceof ShulkerBoxScreenHandler)
+            && candidate.syncId > 0 && world.client().currentScreen instanceof HandledScreen<?>);
+        if (claimableContainer) {
             handler = candidate;
             screen = world.client().currentScreen;
             opened = requested;

@@ -19,7 +19,8 @@ public final class McpFailures {
         Throwable cause = cause(failure);
         String location = location(cause);
         String key = tool + "|" + cause.getClass().getName() + "|" + location;
-        if (reported.add(key)) log.accept(sanitize.apply("HunterMcp TOOL_ERROR tool=" + tool + " exception=" + describe(cause) + " message=" + String.valueOf(cause.getMessage()).replaceAll("[\\r\\n]+", " ")));
+        if (reported.add(key)) log.accept(sanitize.apply("HunterMcp TOOL_ERROR tool=" + tool + " exception=" + describe(cause) + " message="
+            + String.valueOf(cause.getMessage()).replaceAll("[\\r\\n]+", " ")));
         String detail = cause instanceof IllegalArgumentException ? String.valueOf(cause.getMessage()) + ": " : "tool failed: ";
         return sanitize.apply(detail + describe(cause));
     }

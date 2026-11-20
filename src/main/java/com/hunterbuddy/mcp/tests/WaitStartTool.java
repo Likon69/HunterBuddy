@@ -1,6 +1,7 @@
 package com.hunterbuddy.mcp.tests;
 
-import com.google.gson.JsonObject;
+import com.google.gson.JsonObject;
+
 import com.hunterbuddy.mcp.server.McpClientThread;
 import com.hunterbuddy.mcp.server.McpInputs;
 import com.hunterbuddy.mcp.server.McpTool;
@@ -11,7 +12,9 @@ public final class WaitStartTool implements McpTool {
     public WaitStartTool(McpClientThread client, McpWaits waits) { this.client = client; this.waits = waits; }
     public String name() { return "wait_start"; }
     public String description() { return "Register one condition after the required log cursor. Conditions are checked at game ticks."; }
-    public JsonObject inputSchema() { return McpInputs.schema("{\"condition\":{\"type\":\"object\",\"minProperties\":1,\"maxProperties\":1},\"from\":{\"type\":\"integer\",\"minimum\":0},\"expires_s\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":600,\"default\":60}}"); }
+    public JsonObject inputSchema() { return McpInputs.schema(
+        "{\"condition\":{\"type\":\"object\",\"minProperties\":1,\"maxProperties\":1},\"from\":{\"type\":\"integer\",\"minimum\":0},\"expires_s\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":600,\"default\":60}}"
+        ); }
     public String call(JsonObject args) throws Exception {
         McpInputs.only(args, "condition", "from", "expires_s");
         if (!args.has("condition") || !args.get("condition").isJsonObject() || !args.has("from")) throw new IllegalArgumentException("condition and from required");

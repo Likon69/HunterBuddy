@@ -9,7 +9,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import java.util.regex.Pattern;
+
 import com.hunterbuddy.mcp.server.McpLogFormats;
 
 public final class McpCoords {
@@ -44,7 +45,8 @@ public final class McpCoords {
     public double absoluteBlock(String dimension, double value, String axis) {
         Origin origin = origins.get(McpDimension.key(dimension));
         if (!Double.isFinite(value) || !raw && origin == null) throw new IllegalArgumentException("coordinate origin unavailable");
-        double absolute = raw ? value : value + switch (axis) { case "x" -> origin.x(); case "y" -> origin.y(); case "z" -> origin.z(); default -> throw new IllegalArgumentException("invalid axis"); };
+        double absolute = raw ? value : value + switch (axis) { case "x" -> origin.x(); case "y" -> origin.y(); case "z" -> origin.z();
+            default -> throw new IllegalArgumentException("invalid axis"); };
         if (!Double.isFinite(absolute) || absolute < Integer.MIN_VALUE || absolute > Integer.MAX_VALUE) throw new IllegalArgumentException("position out of range");
         return absolute;
     }

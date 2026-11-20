@@ -41,7 +41,9 @@ public final class HunterMcpBridge {
         return true;
     }
     public static void controlResume() { if (HunterBotPause.paused()) HunterBotPause.toggle(); }
-    public static boolean controlReady() { TreeJava value = module(); return (!value.pauseAvailable() || value.userPaused() && value.snapshot().state() == com.hunterbuddy.behavior.core.result.RootState.PAUSED) && value.mcpInventory().manualReady(); }
+    public static boolean controlReady() { TreeJava value = module();
+        return (!value.pauseAvailable() || value.userPaused() && value.snapshot().state() == com.hunterbuddy.behavior.core.result.RootState.PAUSED)
+        && value.mcpInventory().manualReady(); }
     public static com.hunterbuddy.behavior.mc.inventory.InventoryBridge inventory() { return module().mcpInventory(); }
     public static meteordevelopment.meteorclient.settings.Settings settings() { return module().settings; }
     public static boolean botActive() { return module().isActive(); }
@@ -73,15 +75,18 @@ public final class HunterMcpBridge {
             String id = ids.decode(scope, token);
             HunterTrailMap.Branch branch = grid == null ? null : grid.trailMap().branch(id);
             if (branch == null) {
-                HunterAtlasData.Line saved = HunterAtlasMaps.atlas(server, dimension).mcpLines().stream().filter(line -> line.id().equals(id) && line.kind() == HunterAtlasData.Kind.BRANCH).findFirst().orElse(null);
+                HunterAtlasData.Line saved = HunterAtlasMaps.atlas(server,
+                    dimension).mcpLines().stream().filter(line -> line.id().equals(id) && line.kind() == HunterAtlasData.Kind.BRANCH).findFirst().orElse(null);
                 if (saved == null) throw new IllegalArgumentException("branch no longer available");
                 selection.add(id);
                 lengths.put(id, saved.summary().blocks() / BLOCKS_PER_CHUNK);
                 continue;
             }
             selection.add(id);
-            HunterAtlasData.Line line = HunterAtlasMaps.atlas(server, dimension).mcpLines().stream().filter(saved -> saved.id().equals(id) && saved.kind() == HunterAtlasData.Kind.BRANCH).findFirst().orElse(null);
-            HunterAtlasData.Summary summary = line == null ? new HunterAtlasData.Summary(HunterPolyline.length(branch.line()) * BLOCKS_PER_CHUNK, HunterAtlasData.State.KNOWN) : line.summary();
+            HunterAtlasData.Line line = HunterAtlasMaps.atlas(server,
+                dimension).mcpLines().stream().filter(saved -> saved.id().equals(id) && saved.kind() == HunterAtlasData.Kind.BRANCH).findFirst().orElse(null);
+            HunterAtlasData.Summary summary = line == null ? new HunterAtlasData.Summary(HunterPolyline.length(branch.line()) * BLOCKS_PER_CHUNK,
+                HunterAtlasData.State.KNOWN) : line.summary();
             lengths.put(id, summary.blocks() / BLOCKS_PER_CHUNK);
         }
         HunterMapScreen.mcpSelection(server, dimension, selection, lengths);
@@ -103,13 +108,15 @@ public final class HunterMcpBridge {
             case "forget_point" -> HunterMapOrders.Kind.FORGET_POINT;
             default -> throw new IllegalArgumentException("unknown map order");
         };
-        if ((action == HunterMapOrders.Kind.FOLLOW_SELECTION || action == HunterMapOrders.Kind.CROSS_SELECTION) && selected.isEmpty()) throw new IllegalArgumentException("selection is empty");
+        boolean selectionMissing = ((action == HunterMapOrders.Kind.FOLLOW_SELECTION || action == HunterMapOrders.Kind.CROSS_SELECTION) && selected.isEmpty());
+        if (selectionMissing) throw new IllegalArgumentException("selection is empty");
         long cell = 0;
         java.util.List<String> targets = java.util.List.of();
         if (action == HunterMapOrders.Kind.GO_CELL || action == HunterMapOrders.Kind.CROSS_CELL) {
             long absoluteX = coords.absoluteChunk(dimension.key(), x, true);
             long absoluteZ = coords.absoluteChunk(dimension.key(), z, false);
-            if (absoluteX < Integer.MIN_VALUE || absoluteX > Integer.MAX_VALUE || absoluteZ < Integer.MIN_VALUE || absoluteZ > Integer.MAX_VALUE) throw new IllegalArgumentException("map cell out of range");
+            boolean cellOutOfRange = (absoluteX < Integer.MIN_VALUE || absoluteX > Integer.MAX_VALUE || absoluteZ < Integer.MIN_VALUE || absoluteZ > Integer.MAX_VALUE);
+            if (cellOutOfRange) throw new IllegalArgumentException("map cell out of range");
             cell = HunterCell.key((int) absoluteX, (int) absoluteZ);
             HunterGrid grid = runtime == null ? null : runtime.regions().grid(dimension);
             String branch = grid == null ? null : grid.trailMap().owner(cell);
@@ -129,7 +136,8 @@ public final class HunterMcpBridge {
         HunterMapOrders.place(server, order);
     }
 
-    static boolean orderActive(String server) { return HunterMapOrders.active(server) || HunterBranchRequest.current(server) != null && HunterBranchRequest.current(server).active(); }
+    static boolean orderActive(String server) { return HunterMapOrders.active(server) || HunterBranchRequest.current(server) != null
+        && HunterBranchRequest.current(server).active(); }
 
     static int highwayCorridor() {
         HunterRoute route = runtime == null ? null : runtime.evaluation().mcpRoute();

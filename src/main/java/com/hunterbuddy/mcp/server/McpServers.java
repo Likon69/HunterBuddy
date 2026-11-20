@@ -44,6 +44,7 @@ public final class McpServers {
         return state(mc);
     }
     private static JsonObject state(MinecraftClient client) {
-        JsonObject result = new JsonObject(); result.addProperty("state", "requested"); result.addProperty("screen", McpScreens.label(client)); result.addProperty("worldOpen", client.world != null); return result;
+        JsonObject result = new JsonObject(); result.addProperty("state", "requested"); result.addProperty("screen", McpScreens.label(client));
+            result.addProperty("worldOpen", client.world != null); return result;
     }
 }

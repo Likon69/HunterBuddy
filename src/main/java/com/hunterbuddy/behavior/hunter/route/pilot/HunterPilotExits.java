@@ -77,8 +77,10 @@ public final class HunterPilotExits {
     void observeSelectionExits() {
         position.refreshGrid();
         if (position.grid() == null) return;
-        route.navigation().fronts().refresh(position.grid(), HunterCell.key(route.navigation().x(), route.navigation().z()), HunterTrailFronts.radius(position.grid(), route.player().viewDistance()));
-        HunterFrontPath.Found observed = HunterFrontPath.search(new HunterFrontTerrain(route, position.grid()), HunterCell.key(route.navigation().x(), route.navigation().z()), null, route.branch().heading());
+        route.navigation().fronts().refresh(position.grid(), HunterCell.key(route.navigation().x(), route.navigation().z()),
+            HunterTrailFronts.radius(position.grid(), route.player().viewDistance()));
+        HunterFrontPath.Found observed = HunterFrontPath.search(new HunterFrontTerrain(route, position.grid()), HunterCell.key(route.navigation().x(),
+            route.navigation().z()), null, route.branch().heading());
         List<HunterFrontPath.Other> others = new ArrayList<>(observed.others().stream().filter(other -> !route.selection().contains(other.cell())).toList());
         if (!observed.path().isEmpty() && !route.selection().contains(observed.path().getLast())) {
             long attach = observed.path().getFirst();
@@ -99,8 +101,10 @@ public final class HunterPilotExits {
         if (position.grid() == null || route.lineRun().lineCells().size() < 2) return;
         long started = System.nanoTime();
         try {
-            lineTrails.observe(position.grid(), route.session().dimension(), route.lineRun().lineCells(), route.lineRun().lineCells().get(Math.clamp(route.lineRun().lineIndex(), 0, route.lineRun().lineCells().size() - 1)),
-                HunterCell.key(route.navigation().x(), route.navigation().z()), HunterTrailFronts.radius(position.grid(), route.player().viewDistance()), route.settings().decimal("crossing-angle"));
+            lineTrails.observe(position.grid(), route.session().dimension(), route.lineRun().lineCells(),
+                route.lineRun().lineCells().get(Math.clamp(route.lineRun().lineIndex(), 0, route.lineRun().lineCells().size() - 1)),
+                HunterCell.key(route.navigation().x(), route.navigation().z()), HunterTrailFronts.radius(position.grid(), route.player().viewDistance()),
+                    route.settings().decimal("crossing-angle"));
         } finally {
             route.noteTiming(HunterMeasurements::lineTrails, System.nanoTime() - started);
         }
@@ -125,7 +129,8 @@ public final class HunterPilotExits {
         exits.open(route.session().dimension()).forEach(exit -> { remembered.addAll(exit.fragment()); remembered.addAll(exit.cells()); remembered.addAll(exit.backbone()); });
         return new HunterExitReturn.Terrain() {
             @Override public boolean known(long cell) { return remembered.contains(cell) || position.grid().wasFlown(cell); }
-            @Override public boolean step(long from, long cell) { return !route.navigation().trailExclusions().forbidden(cell) && route.navigation().trailExclusions().allowedStep(from, cell); }
+            @Override public boolean step(long from, long cell) {
+                return !route.navigation().trailExclusions().forbidden(cell) && route.navigation().trailExclusions().allowedStep(from, cell); }
         };
     }
 
@@ -261,7 +266,8 @@ public final class HunterPilotExits {
         int radius = HunterTrailFronts.radius(position.grid(), route.player().viewDistance());
         List<Long> fronts = new ArrayList<>(List.of(result.path().getLast()));
         result.others().stream().map(HunterFrontPath.Other::cell).filter(cell -> HunterFrontPath.cellsApart(cell, here) <= radius).forEach(fronts::add);
-        return fronts.stream().map(cell -> Math.round(Math.toDegrees(Math.abs(Math.IEEEremainder(Math.atan2(HunterCell.z(cell) - HunterCell.z(here), HunterCell.x(cell) - HunterCell.x(here)) - base, 2 * Math.PI))))
+        return fronts.stream().map(cell -> Math.round(Math.toDegrees(Math.abs(Math.IEEEremainder(Math.atan2(HunterCell.z(cell) - HunterCell.z(here),
+            HunterCell.x(cell) - HunterCell.x(here)) - base, 2 * Math.PI))))
             + (orders.departedFront() != null && exits.byId(orders.departedFront()).filter(exit -> exit.overlaps(List.of(cell))).isPresent() ? "L" : "")).toList().toString();
     }
 
@@ -278,12 +284,14 @@ public final class HunterPilotExits {
             known.clearStopped();
             return Optional.empty();
         }
-        return known.plan(position.grid().trailMap(), terrain, here, HunterTrailFronts.radius(position.grid(), route.player().viewDistance()), plan -> goalsRun.reachable(plan, terrain, goalsRun::unavailable));
+        return known.plan(position.grid().trailMap(), terrain, here, HunterTrailFronts.radius(position.grid(), route.player().viewDistance()),
+            plan -> goalsRun.reachable(plan, terrain, goalsRun::unavailable));
     }
 
     private List<HunterExit> continuation(HunterFrontPath.Found closed, long here) {
         if (returning != null || peeks.current() != null || orders.forcedActive()) return List.of();
-        return beyond.narrow(forks.groups(closed), openExits().stream().filter(exit -> !exit.id().equals(orders.departedFront())).toList(), here, position.grid().trailMap().establishedTangent(), position.grid().trailMap().followedHeading(), route.acquisition().acquisitionHeading(), midView());
+        return beyond.narrow(forks.groups(closed), openExits().stream().filter(exit -> !exit.id().equals(orders.departedFront())).toList(), here,
+            position.grid().trailMap().establishedTangent(), position.grid().trailMap().followedHeading(), route.acquisition().acquisitionHeading(), midView());
     }
 
     double forwardHeading() {
@@ -412,7 +420,8 @@ public final class HunterPilotExits {
     private void arrive(HunterExit exit) {
         if (peeks.current() != null) {
             if (!peeks.current().back()) return;
-            route.runtime().log("PEEK_END id=" + peeks.current().exit() + " result=" + peeks.current().result() + " ticks=" + (route.runState().clockTick() - peeks.current().started())
+            route.runtime().log("PEEK_END id=" + peeks.current().exit() + " result=" + peeks.current().result() + " ticks="
+                + (route.runState().clockTick() - peeks.current().started())
                 + " received=" + peeks.current().received() + " newExits=" + peeks.current().newExits());
             peeks.clear();
             departingFront = null;
@@ -426,11 +435,13 @@ public final class HunterPilotExits {
     private int marginCells() { return (int) Math.ceil(position.landingMargin() / HunterPilotCourse.CELL_BLOCKS); }
 
     private void closeReached(long here) {
-        exits.open(route.session().dimension()).stream().filter(exit -> !reservedForPeek(exit) && !HunterExitRegistry.user(exit)).filter(exit -> exit.cells().contains(here)).map(HunterExit::id).forEach(exits::close);
+        exits.open(route.session().dimension()).stream().filter(exit -> !reservedForPeek(exit)
+            && !HunterExitRegistry.user(exit)).filter(exit -> exit.cells().contains(here)).map(HunterExit::id).forEach(exits::close);
     }
 
     private void closeReceived() {
-        exits.open(route.session().dimension()).stream().filter(exit -> !reservedForPeek(exit) && !HunterExitRegistry.user(exit)).filter(exit -> exit.cells().stream().noneMatch(this::touchesUnreceived))
+        exits.open(route.session().dimension()).stream().filter(exit -> !reservedForPeek(exit)
+            && !HunterExitRegistry.user(exit)).filter(exit -> exit.cells().stream().noneMatch(this::touchesUnreceived))
             .map(HunterExit::id).forEach(id -> exits.close(id, "received"));
     }
 
@@ -446,7 +457,8 @@ public final class HunterPilotExits {
     }
 
     private List<HunterExit> openExits() {
-        if (orders.forcedActive()) return exits.open(route.session().dimension()).stream().filter(exit -> exit.id().equals(orders.requestedExit()) && !skipped.contains(exit.id())).toList();
+        if (orders.forcedActive()) return exits.open(route.session().dimension()).stream().filter(exit -> exit.id().equals(orders.requestedExit())
+            && !skipped.contains(exit.id())).toList();
         return exits.open(route.session().dimension()).stream().filter(exit -> !skipped.contains(exit.id()) && !HunterExitRegistry.user(exit))
             .filter(exit -> peeks.current() != null ? exit.id().equals(peeks.current().target()) : departingFront == null || earlyExit(exit)).toList();
     }
@@ -457,7 +469,8 @@ public final class HunterPilotExits {
         returning = exit.id();
         orders.leaveFront(exit.id());
         route.runtime().log("RETURN_BEGIN exit=" + exit.id() + " attach=" + HunterExitRegistry.text(exit.attach()) + " path=" + pick.path().size()
-            + " reason=" + (exit.id().equals(orders.requestedExit()) ? "order" : returnCause) + " heading=" + HunterContinueBeyond.degrees(HunterPilotCourse.cellOf(position.point()), pick.path(), midView(), carriedHeading())
+            + " reason=" + (exit.id().equals(orders.requestedExit()) ? "order" : returnCause) + " heading="
+                + HunterContinueBeyond.degrees(HunterPilotCourse.cellOf(position.point()), pick.path(), midView(), carriedHeading())
             + " near=" + returnCensus.view() + " far=" + returnCensus.far());
         noteKept(exit);
     }
@@ -480,7 +493,8 @@ public final class HunterPilotExits {
         this.position = position;
         this.goalsRun = goalsRun;
         exits = new HunterExitRegistry(message -> route.runtime().log(message), cell -> !touchesUnreceived(cell));
-        exits.planning(() -> route.selection().active() || route.lineRun().lineActive(), () -> HunterMapOrders.go(route.runtime().world().server(), "exit limit reached: new exits not kept", false));
+        exits.planning(() -> route.selection().active() || route.lineRun().lineActive(), () -> HunterMapOrders.go(route.runtime().world().server(),
+            "exit limit reached: new exits not kept", false));
         forks = new HunterForkExits(exits, message -> route.runtime().log(message), line -> route.navigation().trailExclusions().towardHighway(line));
         lineTrails = new HunterLineTrails(exits, forks, message -> route.runtime().log(message),
             line -> route.navigation().trailExclusions().permitted(line).size() == line.size());

@@ -47,7 +47,8 @@ public final class HunterForkExits {
         for (List<HunterFrontPath.Other> members : groups(found)) {
             HunterExitRegistry.Candidate candidate = candidate(members);
             if (!candidate.beyondView() && towardHighway.test(candidate.fragment())) {
-                log.accept("EXIT_REFUSED branch=" + dimension + ":" + HunterExitRegistry.text(candidate.attach()) + ":" + HunterExitRegistry.text(candidate.entry()) + " reason=toward-highway cells=" + candidate.cells().size());
+                log.accept("EXIT_REFUSED branch=" + dimension + ":" + HunterExitRegistry.text(candidate.attach()) + ":"
+                    + HunterExitRegistry.text(candidate.entry()) + " reason=toward-highway cells=" + candidate.cells().size());
                 continue;
             }
             exits.register(dimension, candidate, preserved);

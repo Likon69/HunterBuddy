@@ -24,7 +24,7 @@ import net.minecraft.network.packet.s2c.play.BlockUpdateS2CPacket;
 import net.minecraft.network.packet.s2c.play.ChunkDeltaUpdateS2CPacket;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.Direction;
 import com.hunterbuddy.behavior.mc.navigation.BaritoneBridge;
 import com.hunterbuddy.behavior.mc.inventory.InventoryLayout;
 import com.hunterbuddy.behavior.mc.runtime.WorldIdentity;
@@ -226,9 +226,11 @@ public final class MiningBridge {
 
     @EventHandler
     private void onSend(PacketEvent.Send event) {
-        if (event.packet instanceof PlayerActionC2SPacket protectedAction && world.available()
+        boolean protectedMiningAction = (event.packet instanceof PlayerActionC2SPacket protectedAction && world.available()
             && (protectedAction.getAction() == PlayerActionC2SPacket.Action.START_DESTROY_BLOCK || protectedAction.getAction() == PlayerActionC2SPacket.Action.STOP_DESTROY_BLOCK)
-            && (ownBaritone.getAsBoolean() || ownsMining()) && (protectedPosition(protectedAction.getPos(), !ownBaritone.getAsBoolean()) || outsideBreakRule(protectedAction.getPos()))) { event.cancel(); return; }
+            && (ownBaritone.getAsBoolean() || ownsMining()) && (protectedPosition(protectedAction.getPos(),
+                !ownBaritone.getAsBoolean()) || outsideBreakRule(protectedAction.getPos())));
+        if (protectedMiningAction) { event.cancel(); return; }
         if (event.packet instanceof PlayerActionC2SPacket action
             && action.getAction() == PlayerActionC2SPacket.Action.STOP_DESTROY_BLOCK
             && world.available() && world.identity().equals(temporaryChests.get(action.getPos()))

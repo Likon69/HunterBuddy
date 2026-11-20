@@ -53,7 +53,8 @@ public final class EquipmentTree {
             pos -> true, pos -> pos, () -> equipment.shulkerReceived(outputs.inventory()));
     }
 
-    public static Node prepareHeldKeepingHotbar(InventoryLayout layout, java.util.function.Predicate<net.minecraft.item.ItemStack> filter, int slot, Outputs outputs, EquipmentJournal journal) {
+    public static Node prepareHeldKeepingHotbar(InventoryLayout layout, java.util.function.Predicate<net.minecraft.item.ItemStack> filter, int slot,
+        Outputs outputs, EquipmentJournal journal) {
         return new Selector("reuse-hotbar-or-prepare-held",
             new Condition("matching-item-in-hotbar", sensors -> {
                 int found = layout.find(filter, 0);

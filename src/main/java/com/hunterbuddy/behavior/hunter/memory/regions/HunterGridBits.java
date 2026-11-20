@@ -50,13 +50,15 @@ public record HunterGridBits(int version, List<Entry> regions, List<Rect> forgot
     }
 
     HunterGridBits withoutExplored(Rect zone) {
-        return new HunterGridBits(version, regions.stream().map(entry -> new Entry(entry.key(), cleared(entry.received(), entry.key(), zone), cleared(entry.flown(), entry.key(), zone))).toList(), forgotten);
+        return new HunterGridBits(version, regions.stream().map(entry -> new Entry(entry.key(), cleared(entry.received(), entry.key(), zone),
+            cleared(entry.flown(), entry.key(), zone))).toList(), forgotten);
     }
 
     private static long[] cleared(long[] words, long key, Rect zone) {
         long[] copy = words.clone();
         for (int index = 0; index < HunterRegion.CHUNKS * HunterRegion.CHUNKS; index++) {
-            if (zone.contains(HunterCell.x(key) * HunterRegion.CHUNKS + index % HunterRegion.CHUNKS, HunterCell.z(key) * HunterRegion.CHUNKS + index / HunterRegion.CHUNKS)) copy[index / Long.SIZE] &= ~(1L << index % Long.SIZE);
+            if (zone.contains(HunterCell.x(key) * HunterRegion.CHUNKS + index % HunterRegion.CHUNKS,
+                HunterCell.z(key) * HunterRegion.CHUNKS + index / HunterRegion.CHUNKS)) copy[index / Long.SIZE] &= ~(1L << index % Long.SIZE);
         }
         return copy;
     }

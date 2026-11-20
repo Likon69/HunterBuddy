@@ -49,6 +49,8 @@ public final class StatsPlugin implements Plugin {
     public void observe(TraceEvent event) {
         BotStats current = stats.get();
         if (current != null) current.observe(event);
-        if (event.kind() == com.hunterbuddy.behavior.trace.Kind.BOT && (event.reason().equals(TraceReasons.STARTED) || event.reason().equals(TraceReasons.SWITCHED))) previous = null;
+        boolean botSessionChanged = (event.kind() == com.hunterbuddy.behavior.trace.Kind.BOT && (event.reason().equals(TraceReasons.STARTED)
+            || event.reason().equals(TraceReasons.SWITCHED)));
+        if (botSessionChanged) previous = null;
     }
 }

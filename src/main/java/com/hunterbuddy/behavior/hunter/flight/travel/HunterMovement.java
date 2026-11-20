@@ -63,7 +63,8 @@ public final class HunterMovement {
     private void observe(Outcome outcome) {
         HunterGrid grid = route.runtime().regions().grid();
         observed = new Observation(intent, outcome, grid == null ? null : grid.trailMap().engaged(), grid == null ? 0 : grid.trailMap().cursor(), arrival.closest());
-        route.runtime().log("MOVE_OBSERVED id=" + intent.id() + " version=" + intent.version() + " outcome=" + outcome + " branch=" + observed.branch() + " cursor=" + observed.cursor());
+        route.runtime().log("MOVE_OBSERVED id=" + intent.id() + " version=" + intent.version() + " outcome=" + outcome + " branch=" + observed.branch()
+            + " cursor=" + observed.cursor());
     }
 
     public void reset() { if (observed != null && observed.outcome() == Outcome.ARRIVED) intent = null; arrival.reset(); }
@@ -104,7 +105,8 @@ public final class HunterMovement {
             route.runtime().log("PUBLIC_LEG_REFUSED target=" + destination.toShortString());
             return;
         }
-        if (route.flightRecovery().attemptedFlightAnchor() != null && !route.flightRecovery().attemptedFlightAnchor().matches(destination)) route.flightRecovery().resetFlightAnchor();
+        if (route.flightRecovery().attemptedFlightAnchor() != null
+            && !route.flightRecovery().attemptedFlightAnchor().matches(destination)) route.flightRecovery().resetFlightAnchor();
         target = destination;
         if (route.search().active()) noteGoal(HunterGoalSource.SEARCH, target);
         else if (route.branch().frontierChosen() || route.acquisition().returningToAnchor() || route.branch().returnToTrailDue()) noteGoal(HunterGoalSource.BACKTRACK, target);
@@ -127,7 +129,8 @@ public final class HunterMovement {
         long turn = cellOf(route.branch().modernTrail().turnPoint());
         double distance = Math.hypot((HunterCell.x(turn) - HunterCell.x(route.branch().lastKnown())) * 16.0,
             (HunterCell.z(turn) - HunterCell.z(route.branch().lastKnown())) * 16.0);
-        return route.navigation().highways().distance(route.session().dimension(), turn) - route.navigation().highways().distance(route.session().dimension(), route.branch().lastKnown()) > 0.5 * distance;
+        return route.navigation().highways().distance(route.session().dimension(), turn) - route.navigation().highways().distance(route.session().dimension(),
+            route.branch().lastKnown()) > 0.5 * distance;
     }
 
     public static long cellOf(BlockPos point) { return HunterCell.key(point.getX() >> 4, point.getZ() >> 4); }
@@ -138,7 +141,8 @@ public final class HunterMovement {
     }
 
     public boolean flyingAlongTrail() {
-        return !(route.branch().modernTrail() != null && route.branch().modernTrail().returning()) && route.trailObservation().stopPoint() == null && route.branch().returnToTrail() == null && route.branch().following();
+        return !(route.branch().modernTrail() != null && route.branch().modernTrail().returning()) && route.trailObservation().stopPoint() == null
+            && route.branch().returnToTrail() == null && route.branch().following();
     }
 
     public double trailFlightDistance() {
@@ -146,7 +150,8 @@ public final class HunterMovement {
     }
 
     public int cruiseY(List<HunterGroundPoint> path, int feetY) {
-        return route.session().dimension() == HunterDimension.OVERWORLD ? route.settings().integer("overworld-cruise-y") : new HunterCruiseAltitude(route.world()).choose(path, feetY);
+        return route.session().dimension() == HunterDimension.OVERWORLD ? route.settings().integer("overworld-cruise-y")
+            : new HunterCruiseAltitude(route.world()).choose(path, feetY);
     }
 
     public FlightPlan flightPlan() { return flightPlan; }

@@ -55,7 +55,9 @@ public final class HunterRouteSession {
     }
 
     public boolean resumableAfterMissingData() {
-        if (!dataSuspended || route.acquisition().acquired() || route.crossingRun().arrival() && !route.acquisition().acquisitionExpired() || route.branch().lastKnown() != null) return false;
+        boolean resumeNotRequired = (!dataSuspended || route.acquisition().acquired() || route.crossingRun().arrival()
+            && !route.acquisition().acquisitionExpired() || route.branch().lastKnown() != null);
+        if (resumeNotRequired) return false;
         HunterGrid grid = route.runtime().regions().grid();
         boolean dataBack = grid != null && grid.perceptionRevision() != suspendedRevision
             && route.navigation().distance(suspendedCell) * 16 <= route.settings().integer("stalled-move-blocks");
@@ -90,7 +92,11 @@ public final class HunterRouteSession {
     public HunterPilotState pilotState() {
         Map<HunterDimension, HunterBranchState> snapshot = new EnumMap<>(branches);
         if (dimension != null && !dataSuspended) snapshot.put(dimension, route.branch().branchState());
-        return new HunterPilotState(1, route.choice().attempts(), route.choice().ledger().deferrals(route.runState().clockTick()), snapshot, route.runtime().found().reported(), route.skipMemory().skipsStream().filter(node -> !node.user()).map(node -> HunterSkip.at(node, route.runState().clockTick())).toList(), route.passageZones().crossings(), false, route.runState().endCandidate(), route.choice().ledger().ends(), route.crossingLearning().learningState(), route.lineRun().lineSnapshot() != null ? route.lineRun().lineSnapshot() : route.search().state(), route.ownPortals().userPortals().snapshot(), route.pilot().exitState(), route.selection().plan(), route.lineRun().lineState());
+        return new HunterPilotState(1, route.choice().attempts(), route.choice().ledger().deferrals(route.runState().clockTick()), snapshot,
+            route.runtime().found().reported(), route.skipMemory().skipsStream().filter(node -> !node.user()).map(node -> HunterSkip.at(node,
+            route.runState().clockTick())).toList(), route.passageZones().crossings(), false, route.runState().endCandidate(), route.choice().ledger().ends(),
+            route.crossingLearning().learningState(), route.lineRun().lineSnapshot() != null ? route.lineRun().lineSnapshot() : route.search().state(),
+            route.ownPortals().userPortals().snapshot(), route.pilot().exitState(), route.selection().plan(), route.lineRun().lineState());
     }
 
     void restore(HunterPilotState state) {

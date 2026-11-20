@@ -89,7 +89,8 @@ public final class HunterRoute {
 
     private final HunterSelectionRun selection = new HunterSelectionRun(this);
 
-    public HunterRoute(HunterRouteRuntime runtime, HunterSettings settings, WorldReader world, BaritoneBridge baritone, Outputs outputs, HunterPassage passage, HunterPlayerView player, HunterNavigation navigation) {
+    public HunterRoute(HunterRouteRuntime runtime, HunterSettings settings, WorldReader world, BaritoneBridge baritone, Outputs outputs, HunterPassage passage,
+        HunterPlayerView player, HunterNavigation navigation) {
         this.runtime = runtime;
         search = new HunterSearchSlots(runtime::log);
         this.settings = settings;
@@ -130,7 +131,8 @@ public final class HunterRoute {
         runState().noteRouteTick(tick);
         navigation().measureTuning(settings.tuning());
         if (player.present()) ownPortals().userPortals().observe(HunterDimension.from(player.dimensionKey()), player.x(), player.z());
-        if (passageZones().refresh(navigation(), session().dimension(), navigation().vd(), passageZones().crossings(), runtime.regions().grid(), runtime::log)) navigation().paths().invalidate();
+        if (passageZones().refresh(navigation(), session().dimension(), navigation().vd(), passageZones().crossings(), runtime.regions().grid(),
+            runtime::log)) navigation().paths().invalidate();
     }
 
     public void refuseOffTrail(HunterGrid grid, BlockPos destination) {

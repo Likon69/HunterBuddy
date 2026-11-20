@@ -32,9 +32,11 @@ final class HunterAcceptCrossSelection extends Action {
                 HunterTrailMap.Branch first = request.branches().get(tracks.getFirst().id());
                 long cell = request.plan().steps().stream().filter(step -> step.start() != null && step.id().equals(first.id())).findFirst().orElseThrow().start();
                 String text = "selection: " + tracks.size() + " tracks, " + Math.round(HunterLineTracks.chunks(tracks) * 16) + " blocks";
-                refusal = route.pilot().crossSelectionOrder(new HunterMapOrders.Order(HunterMapOrders.Kind.CROSS_SELECTION, List.of(first.id()), route.session().dimension(), cell), tracks, text);
+                refusal = route.pilot().crossSelectionOrder(new HunterMapOrders.Order(HunterMapOrders.Kind.CROSS_SELECTION, List.of(first.id()),
+                    route.session().dimension(), cell), tracks, text);
                 if (refusal == null) route.selection().cancel("replaced");
-                if (refusal == null) route.runtime().log("SELECTION_CROSS tracks=" + tracks.size() + " ids=" + tracks.stream().map(HunterLineTrack::id).toList() + " cell=" + HunterCell.x(cell) + "," + HunterCell.z(cell));
+                if (refusal == null) route.runtime().log("SELECTION_CROSS tracks=" + tracks.size() + " ids="
+                    + tracks.stream().map(HunterLineTrack::id).toList() + " cell=" + HunterCell.x(cell) + "," + HunterCell.z(cell));
             }
             if (refusal != null) {
                 route.runtime().log("SELECTION_CROSS_REFUSED reason=" + refusal);

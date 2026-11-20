@@ -36,7 +36,8 @@ public final class HunterTrailCourse extends HunterNativeCourse {
     public Node flight() {
         Condition commandCurrent = new Condition("trail goal commanded", sensors -> commandCurrent());
         return new ReactiveSelector("trail-flight",
-            new Guard(commandCurrent, new BaritoneElytraFollow(HunterNativeCourse.destinationKey(), plan().baritone(), plan().outputs(), this::noteAirborne, route.branch()::frontierChosen)),
+            new Guard(commandCurrent, new BaritoneElytraFollow(HunterNativeCourse.destinationKey(), plan().baritone(), plan().outputs(), this::noteAirborne,
+                route.branch()::frontierChosen)),
             new Guard(commandCurrent.not(), new HunterAwaitTrailGoal(this)));
     }
 

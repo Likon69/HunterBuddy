@@ -114,7 +114,8 @@ public final class HunterChunkIntake implements AutoCloseable {
         long now = System.nanoTime() / 1_000_000;
         boolean first = lastDropNote == Long.MIN_VALUE;
         if (!first && now - lastDropNote < DROP_NOTE_MILLIS) return;
-        log.accept("DROPPED_CHUNK " + (first ? "first" : "count=" + droppedSinceNote) + " rel=" + (chunk.getPos().x - originX) + "," + (chunk.getPos().z - originZ) + " loaded=yes analysed=no total=" + dropped);
+        log.accept("DROPPED_CHUNK " + (first ? "first" : "count=" + droppedSinceNote) + " rel=" + (chunk.getPos().x - originX) + ","
+            + (chunk.getPos().z - originZ) + " loaded=yes analysed=no total=" + dropped);
         lastDropNote = now;
         droppedSinceNote = 0;
     }

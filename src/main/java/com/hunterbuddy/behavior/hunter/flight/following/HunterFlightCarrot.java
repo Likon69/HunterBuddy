@@ -137,7 +137,8 @@ final class HunterFlightCarrot {
 
     private boolean freeFollow(HunterFollowGoal goal) {
         return goal.source() == HunterGoalSource.AHEAD && !route.selection().active() && !route.lineRun().lineActive()
-            && !route.branch().frontierChosen() && !route.acquisition().returningToAnchor() && !route.branch().returnToTrailDue() && !route.crossingApproach().crossingApproachActive();
+            && !route.branch().frontierChosen() && !route.acquisition().returningToAnchor() && !route.branch().returnToTrailDue()
+                && !route.crossingApproach().crossingApproachActive();
     }
 
     private BlockPos carrotAt(List<HunterGroundPoint> path, Sensors sensors) {
@@ -259,7 +260,14 @@ final class HunterFlightCarrot {
         route.runtime().log("GOAL_RAISED from=" + from.toShortString() + " to=" + to.toShortString());
     }
 
-    private BlockPos routePoint(FlightPlan plan) { return route.movement().target() != null ? route.movement().target() : desired != null ? desired : plan.course().destination(); }
+    private BlockPos routePoint(FlightPlan plan) {
+        if (route.movement().target() != null) {
+            return route.movement().target();
+        }
+        if (desired != null) {
+            return desired;
+        }
+        return plan.course().destination(); }
 
     private void logTrailCarrot(double distance, BlockPos carrot) {
         if (route.runState().clockTick() - trailLoggedAt < TRAIL_LOG_TICKS) return;

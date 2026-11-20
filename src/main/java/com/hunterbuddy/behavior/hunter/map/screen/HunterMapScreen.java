@@ -116,7 +116,8 @@ public final class HunterMapScreen extends Screen {
     private void buildPanels() {
         panels = new HunterMapPanels(List.of(
             new HunterMapBotPanel(() -> HunterActivity.current(server)),
-            new HunterMapSelectionPanel(selection.ids(), selection.lengths(), () -> HunterSelectionView.get(server), () -> dimension, menuActions::followSelection, this::clearSelection, menuActions::crossFollowSelection, menuActions::crossFollowLabel, () -> HunterLineCoverage.panel(server)),
+            new HunterMapSelectionPanel(selection.ids(), selection.lengths(), () -> HunterSelectionView.get(server), () -> dimension,
+                menuActions::followSelection, this::clearSelection, menuActions::crossFollowSelection, menuActions::crossFollowLabel, () -> HunterLineCoverage.panel(server)),
             new HunterMapFoundPanel(() -> HunterAtlasMaps.atlas(server, dimension), () -> dimension, layers, this::goTo)));
     }
 
@@ -154,7 +155,8 @@ public final class HunterMapScreen extends Screen {
         legend.draw(context, textRenderer);
         if (!menu.isOpen() && !layersMenu.isOpen() && !legend.isOpen() && !panels.contains(mouseX, mouseY) && mouseY >= TOP && mouseY < height - bottom()) {
             HunterAtlasScene.Group group = canvas.group(atlas);
-            if (group != null) shortTooltip(context, group.marks().size() == 1 ? markText(atlas, group.marks().getFirst()) : group.marks().size() + " objects | Click to expand", mouseX, mouseY, group.color());
+            if (group != null) shortTooltip(context, group.marks().size() == 1 ? markText(atlas,
+                group.marks().getFirst()) : group.marks().size() + " objects | Click to expand", mouseX, mouseY, group.color());
             else {
                 if (canvas.hover() != null) tooltip(context, canvas.hover(), new HunterGroundPoint(mouseX, mouseY));
                 else shortTooltip(context, canvas.terrainLabel(atlas), mouseX, mouseY, TEXT_COLOR);
@@ -192,13 +194,15 @@ public final class HunterMapScreen extends Screen {
         if (client.player == null || client.world == null) return;
         HunterDimension playerDimension = HunterDimension.from(client.world.getRegistryKey().getValue().toString());
         if (playerDimension == null || playerDimension != dimension) return;
-        canvas.player(new HunterGroundPoint(client.player.getX() / HunterMapViewport.BLOCKS_PER_CHUNK, client.player.getZ() / HunterMapViewport.BLOCKS_PER_CHUNK), Math.toRadians(client.player.getYaw() + 90));
+        canvas.player(new HunterGroundPoint(client.player.getX() / HunterMapViewport.BLOCKS_PER_CHUNK,
+            client.player.getZ() / HunterMapViewport.BLOCKS_PER_CHUNK), Math.toRadians(client.player.getYaw() + 90));
     }
 
     private void tooltip(DrawContext context, HunterAtlasCanvas.Hover hover, HunterGroundPoint mouse) {
         String id = hover.line().id();
         double width = HunterAtlasMaps.atlas(server, dimension).width(id);
-        shortTooltip(context, CoordinateCensor.apply((CoordinateCensor.active() ? "branch" : shortId(id)) + " | " + hover.role().label + (width > 0 ? " | width " + Math.round(width) + " chunks" : "")), (int) mouse.x(), (int) mouse.z(), HunterAtlasCanvas.idColor(id));
+        shortTooltip(context, CoordinateCensor.apply((CoordinateCensor.active() ? "branch" : shortId(id)) + " | " + hover.role().label + (width > 0
+            ? " | width " + Math.round(width) + " chunks" : "")), (int) mouse.x(), (int) mouse.z(), HunterAtlasCanvas.idColor(id));
     }
 
     private static String markText(HunterAtlas atlas, HunterAtlasData.Mark mark) {
@@ -210,7 +214,8 @@ public final class HunterMapScreen extends Screen {
         String text = CoordinateCensor.apply(shown);
         int x = Math.clamp(mouseX + 12, MARGIN, Math.max(MARGIN, width - textRenderer.getWidth(text) - MARGIN - TOOLTIP_SWATCH));
         int y = Math.clamp(mouseY + 12, TOP, Math.max(TOP, height - bottom() - textRenderer.fontHeight - MARGIN));
-        context.fill(x - TOOLTIP_PADDING, y - TOOLTIP_PADDING, x + TOOLTIP_SWATCH + textRenderer.getWidth(text) + TOOLTIP_PADDING, y + textRenderer.fontHeight + TOOLTIP_PADDING, 0xee172437);
+        context.fill(x - TOOLTIP_PADDING, y - TOOLTIP_PADDING, x + TOOLTIP_SWATCH + textRenderer.getWidth(text) + TOOLTIP_PADDING,
+            y + textRenderer.fontHeight + TOOLTIP_PADDING, 0xee172437);
         context.fill(x, y + 1, x + TOOLTIP_SWATCH - TOOLTIP_PADDING, y + textRenderer.fontHeight - 1, color);
         context.drawTextWithShadow(textRenderer, text, x + TOOLTIP_SWATCH, y, TEXT_COLOR);
     }
@@ -221,7 +226,16 @@ public final class HunterMapScreen extends Screen {
     private void panel(DrawContext context, HunterAtlas atlas) {
         int row = 0;
         HunterActivity activity = HunterActivity.current(server);
-        List<String> lines = HunterBotPause.paused() ? List.of("paused by user (you have control)") : panels.expanded(0, width) ? List.of(activity.action() + " | Why: " + activity.reason()) : activity.lines();
+        List<String> lines;
+        if (HunterBotPause.paused()) {
+            lines = List.of("paused by user (you have control)");
+        } else {
+            if (panels.expanded(0, width)) {
+                lines = List.of(activity.action() + " | Why: " + activity.reason());
+            } else {
+                lines = activity.lines();
+            }
+        }
         for (String line : lines) {
             context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(CoordinateCensor.apply(line), Math.max(0, width - MARGIN * 2)),
                 MARGIN, height - bottom() + MARGIN + row++ * textRenderer.fontHeight, TEXT_COLOR);
@@ -267,7 +281,8 @@ public final class HunterMapScreen extends Screen {
     private HunterGridBits.Rect visibleZone() {
         HunterAtlasData.Bounds screen = view().screen();
         double halfX = (screen.maxX() - screen.minX()) / 2 / viewport.scale(), halfZ = (screen.maxZ() - screen.minZ()) / 2 / viewport.scale();
-        return new HunterGridBits.Rect((int) Math.floor(viewport.center().x() - halfX), (int) Math.floor(viewport.center().x() + halfX), (int) Math.floor(viewport.center().z() - halfZ), (int) Math.floor(viewport.center().z() + halfZ));
+        return new HunterGridBits.Rect((int) Math.floor(viewport.center().x() - halfX), (int) Math.floor(viewport.center().x() + halfX),
+            (int) Math.floor(viewport.center().z() - halfZ), (int) Math.floor(viewport.center().z() + halfZ));
     }
 
     private int visibleRegions() {
@@ -360,7 +375,8 @@ public final class HunterMapScreen extends Screen {
 
         @Override
         public void goCell(HunterAtlasTarget target) {
-            HunterMapOrders.place(server, new HunterMapOrders.Order(HunterMapOrders.Kind.GO_CELL, target.line() == null ? List.of() : List.of(target.line().id()), dimension, target.cell()));
+            HunterMapOrders.place(server, new HunterMapOrders.Order(HunterMapOrders.Kind.GO_CELL,
+                target.line() == null ? List.of() : List.of(target.line().id()), dimension, target.cell()));
         }
 
         @Override
@@ -409,7 +425,8 @@ public final class HunterMapScreen extends Screen {
                 return;
             }
             confirmations.clearCross();
-            HunterMapOrders.place(server, new HunterMapOrders.Order(HunterMapOrders.Kind.CROSS_CELL, target.line() == null ? List.of() : List.of(target.line().id()), dimension, target.cell()));
+            HunterMapOrders.place(server, new HunterMapOrders.Order(HunterMapOrders.Kind.CROSS_CELL,
+                target.line() == null ? List.of() : List.of(target.line().id()), dimension, target.cell()));
         }
 
         @Override
@@ -472,7 +489,8 @@ public final class HunterMapScreen extends Screen {
         List<HunterMapMenuEntries.Entry> entries = new ArrayList<>();
         int first = page * 8, end = Math.min(group.marks().size(), first + 8);
         for (HunterAtlasData.Mark mark : group.marks().subList(first, end)) {
-            entries.add(new HunterMapMenuEntries.Entry(CoordinateCensor.active() ? mark.marker().label : mark.marker().label + " " + HunterCell.x(mark.cell()) * 16 + ", " + HunterCell.z(mark.cell()) * 16, () -> {
+            entries.add(new HunterMapMenuEntries.Entry(CoordinateCensor.active() ? mark.marker().label : mark.marker().label + " "
+                + HunterCell.x(mark.cell()) * 16 + ", " + HunterCell.z(mark.cell()) * 16, () -> {
                 viewport.focusMark(mark);
             }));
         }

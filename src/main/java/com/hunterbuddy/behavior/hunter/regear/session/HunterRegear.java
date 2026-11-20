@@ -222,7 +222,8 @@ public final class HunterRegear {
         shulkerReturns = 0;
         rejectedBoxes.clear();
         started = true;
-        route.runtime().log("REGEAR_START needs=" + needs.triggerSummary() + " requested=" + (this.regearRequested ? Objects.toString(requestReason, "unknown") : "none") + route.operationPosition());
+        route.runtime().log("REGEAR_START needs=" + needs.triggerSummary() + " requested=" + (this.regearRequested ? Objects.toString(requestReason,
+            "unknown") : "none") + route.operationPosition());
     }
 
     public void tick(long tick, Sensors sensors) {

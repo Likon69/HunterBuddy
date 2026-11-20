@@ -23,12 +23,15 @@ public final class McpHunterSettings {
     private final McpCoords coords;
     private final Gson gson = new Gson();
     public McpHunterSettings(McpControl control, McpTests tests, McpCoords coords) { this.control = control; this.tests = tests; this.coords = coords; }
-    private boolean allowedType(Setting<?> setting) { return setting instanceof IntSetting || setting instanceof DoubleSetting || setting instanceof BoolSetting || setting instanceof EnumSetting || setting instanceof StringSetting && java.util.Set.of("hunter-portal-sides", "hunter-passage-sides").contains(setting.name); }
+    private boolean allowedType(Setting<?> setting) { return setting instanceof IntSetting || setting instanceof DoubleSetting
+        || setting instanceof BoolSetting || setting instanceof EnumSetting || setting instanceof StringSetting && java.util.Set.of("hunter-portal-sides",
+        "hunter-passage-sides").contains(setting.name); }
     public JsonObject get(JsonObject args) {
         McpInputs.only(args); JsonArray settings = new JsonArray();
         for (var group : HunterMcpBridge.settings()) for (Setting<?> setting : group) {
             if (!setting.name.startsWith("hunter-") && !group.name.equals("Bot: hunterbot") && !group.name.equals("Regear")) continue;
-            JsonObject result = new JsonObject(); result.addProperty("name", setting.name); result.addProperty("description", coords.relativeCopy().text(setting.description, "unknown"));
+            JsonObject result = new JsonObject(); result.addProperty("name", setting.name); result.addProperty("description",
+                coords.relativeCopy().text(setting.description, "unknown"));
             boolean readable = allowedType(setting) && (!(setting instanceof StringSetting) || McpSideSettings.valid(setting.name, setting.get().toString()));
             result.add("value", readable ? gson.toJsonTree(setting.get()) : new com.google.gson.JsonPrimitive("unavailable: unsupported or position setting"));
             result.add("default", allowedType(setting) ? gson.toJsonTree(setting.getDefaultValue()) : com.google.gson.JsonNull.INSTANCE);
@@ -50,14 +53,16 @@ public final class McpHunterSettings {
         var value = args.getAsJsonPrimitive("value"); Object next;
         if (setting instanceof IntSetting number) next = (int) McpInputs.integer(args, "value", 0, number.min, number.max);
         else if (setting instanceof DoubleSetting number) {
-            double numeric = McpInputs.number(args, "value", 0); if (numeric < number.min || numeric > number.max) throw new IllegalArgumentException("setting out of range"); next = numeric;
+            double numeric = McpInputs.number(args, "value", 0); if (numeric < number.min
+                || numeric > number.max) throw new IllegalArgumentException("setting out of range"); next = numeric;
         } else if (setting instanceof BoolSetting) { if (!value.isBoolean()) throw new IllegalArgumentException("boolean required"); next = value.getAsBoolean(); }
         else if (setting instanceof StringSetting) {
             if (!value.isString() || !McpSideSettings.valid(name, value.getAsString())) throw new IllegalArgumentException("trail side list or range outside declared bounds");
             next = value.getAsString();
         } else {
             if (!value.isString()) throw new IllegalArgumentException("enum name required");
-            next = java.util.Arrays.stream(setting.get().getClass().getEnumConstants()).filter(constant -> ((Enum<?>) constant).name().equals(value.getAsString())).findFirst().orElseThrow(() -> new IllegalArgumentException("enum value not allowed"));
+            next = java.util.Arrays.stream(setting.get().getClass().getEnumConstants()).filter(constant -> ((Enum<
+                ?>) constant).name().equals(value.getAsString())).findFirst().orElseThrow(() -> new IllegalArgumentException("enum value not allowed"));
         }
         JsonElement before = gson.toJsonTree(setting.get());
         if (!setting.set(next)) throw new IllegalArgumentException("setting refused");

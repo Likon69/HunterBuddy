@@ -21,7 +21,9 @@ public final class HunterNoteFound extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             HunterFoundSite found = route.runtime().found().latest();
-            if (route.session().stateRestored() && !route.runState().foundEnd() && found != null && found != route.runState().found() && found.dimension() == route.runtime().world().dimension()) {
+            boolean restoredDiscoveryChanged = (route.session().stateRestored() && !route.runState().foundEnd() && found != null
+                && found != route.runState().found() && found.dimension() == route.runtime().world().dimension());
+            if (restoredDiscoveryChanged) {
                 route.runState().noteFound(found);
                 route.crossingLearning().trailFoundAfterCrossing();
                 route.runState().finishRun(new HunterRouteEnd(HunterRouteEnd.Kind.FOUND, "found " + found.kind() + " at " + found.center()));

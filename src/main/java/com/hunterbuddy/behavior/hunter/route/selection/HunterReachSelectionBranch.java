@@ -15,7 +15,8 @@ final class HunterReachSelectionBranch extends Action {
     private final HunterRoute route;
     private final HunterSelectionAccess access;
 
-    HunterReachSelectionBranch(HunterRoute route) { super("reach-selected-branch"); this.route = route; this.access = new HunterSelectionAccess(route.runtime()::log); limit(Integer.MAX_VALUE); }
+    HunterReachSelectionBranch(HunterRoute route) { super("reach-selected-branch"); this.route = route;
+        this.access = new HunterSelectionAccess(route.runtime()::log); limit(Integer.MAX_VALUE); }
 
     @Override protected NodeResult onActionTick(TickContext ctx) {
         try {

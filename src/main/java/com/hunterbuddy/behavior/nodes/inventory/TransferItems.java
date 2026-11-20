@@ -31,12 +31,12 @@ public final class TransferItems extends Action {
     private final BiConsumer<TickContext, InventoryTransaction> before;
     private final Consumer<TickContext> confirmed;
 
-    public TransferItems(InventoryBridge inventory, Supplier<InventoryTransaction> transaction, 
+    public TransferItems(InventoryBridge inventory, Supplier<InventoryTransaction> transaction,
                          Predicate<ItemStack> deposit, EquipmentJournal journal, String label) {
         this(inventory, transaction, deposit, journal, label, null, null);
     }
 
-    public TransferItems(InventoryBridge inventory, Supplier<InventoryTransaction> transaction, 
+    public TransferItems(InventoryBridge inventory, Supplier<InventoryTransaction> transaction,
                          Predicate<ItemStack> deposit, EquipmentJournal journal, String label,
                          BiConsumer<TickContext, InventoryTransaction> before, Consumer<TickContext> confirmed) {
         super("transfer-items");

@@ -127,8 +127,7 @@ public final class HunterObserveActivity extends Action {
         } else if (crossing) {
             HunterCheckContext check = route.crossingRun().skip();
             action = "Crossing: " + stageName(check.stages().current());
-            reason = check.inPlace() ? "Building a portal here to return to the Nether" : check.skipNode() == null ? "Returning through a known portal"
-                : check.skipNode().square() == HunterNode.Square.SEEN_PORTAL ? "Reusing a seen portal" : "Crossing approved from trail evidence";
+            reason = crossingReason(check);
             goal = new HunterActivity.Target(check.journey().source().x() / 16, check.journey().source().z() / 16, "portal");
             if (check.originDimension() != route.session().dimension()) goal = check.journey().destination() == null ? null
                 : new HunterActivity.Target(check.journey().destination().x() / 16, check.journey().destination().z() / 16, "portal");
@@ -155,7 +154,7 @@ public final class HunterObserveActivity extends Action {
             goal = HunterActivity.Target.cell(route.branch().frontier().target(), "trail");
         } else if (route.branch().lastKnown() != null) {
             goal = route.pilot().activityTarget();
-            action = goal == null ? "Waiting for the trail" : route.pilot().activityReturning() ? "Returning to an exit" : "Following the trail";
+            action = followingAction(goal);
             reason = route.pilot().activityReason();
             HunterNode candidate = route.skipMemory().activityNext();
             if (candidate != null) next = HunterActivity.Target.cell(HunterCell.key(candidate.chunkX(), candidate.chunkZ()),
@@ -171,13 +170,28 @@ public final class HunterObserveActivity extends Action {
         lines.add(intent.next() == null ? "Next: unknown" : "Next: " + intent.next().label() + ", " + relative(intent.next(), ctx));
         String order = HunterMapOrders.describe(route.runtime().world().server(), route.settings().integer("branch-request-ticks") * MILLIS_PER_TICK);
         if (order != null) lines.add("Order: " + order);
-        String stack = route.passageZones().crossingsStream().map(pending -> label(pending.from()) + " \u2192 " + label(pending.to())).collect(java.util.stream.Collectors.joining(", "));
+        String stack = route.passageZones().crossingsStream().map(pending -> label(pending.from()) + " \u2192 "
+            + label(pending.to())).collect(java.util.stream.Collectors.joining(", "));
         if (!stack.isEmpty()) lines.add("Stack: " + stack + " (return by arrival portal)");
         if (regear) lines.add("Regear: obsidian " + route.world().count(Items.OBSIDIAN) + "/" + route.regear().needs().obsidianTarget());
         String crossingWait = route.skipMemory().activityWait();
         lines.add("Why: " + intent.reason());
         if (intent.action().equals("Following the trail") && crossingWait != null) lines.add("Crossing waits: " + crossingWait);
         return lines;
+    }
+
+
+    private String crossingReason(HunterCheckContext check) {
+        if (check.inPlace()) return "Building a portal here to return to the Nether";
+        if (check.skipNode() == null) return "Returning through a known portal";
+        if (check.skipNode().square() == HunterNode.Square.SEEN_PORTAL) return "Reusing a seen portal";
+        return "Crossing approved from trail evidence";
+    }
+
+    private String followingAction(HunterActivity.Target goal) {
+        if (goal == null) return "Waiting for the trail";
+        if (route.pilot().activityReturning()) return "Returning to an exit";
+        return "Following the trail";
     }
 
 }

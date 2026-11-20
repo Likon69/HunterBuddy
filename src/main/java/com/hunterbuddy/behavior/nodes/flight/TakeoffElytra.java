@@ -49,7 +49,8 @@ public final class TakeoffElytra extends RocketAction implements PostTickable {
             stage = Stage.ACTIVE;
         }
         if (outputs.flight().succeeded()) {
-            return ctx.progress(new ProgressEvidence(EvidenceKind.MILESTONE, 1, "native takeoff confirmed")) ? Success.INSTANCE : new Running("takeoff confirmation rejected=setback");
+            return ctx.progress(new ProgressEvidence(EvidenceKind.MILESTONE, 1,
+                "native takeoff confirmed")) ? Success.INSTANCE : new Running("takeoff confirmation rejected=setback");
         }
         if (outputs.flight().failure() != null) return fail(FailureCode.NOT_CONFIRMED, outputs.flight().failure());
         float yaw = yawKey == null ? ctx.sensors().yaw() : ctx.bb().get(ctx.owner(), yawKey).orElse(ctx.sensors().yaw());

@@ -121,7 +121,8 @@ public final class HunterTopology {
         }
         String noSegment = dense || !segments.isEmpty() ? "" : !hasEraCells ? "no-era-cells"
             : !hasSkeleton ? "empty-skeleton" : "no-fitted-segments";
-        return new HunterTopologyResult(dimension, x, z, tuning.radius(), List.copyOf(segments), List.copyOf(nodes), Map.copyOf(widths), dense, noSegment, trace.describe(), List.copyOf(refused));
+        return new HunterTopologyResult(dimension, x, z, tuning.radius(), List.copyOf(segments), List.copyOf(nodes), Map.copyOf(widths), dense, noSegment,
+            trace.describe(), List.copyOf(refused));
     }
 
     private Set<Long> holes(Map<Long, HunterCell> cells, Set<Long> mask, int area) {

@@ -35,7 +35,7 @@ public final class HunterReadSeenPortal extends Action {
         check.outcome().addFlag("PORTAL_GONE");
         check.outcome().addFlag("PORTAL_UNREACHABLE");
         check.route().runtime().log("PORTAL_UNREACHABLE check=" + check.id() + " portal=" + gone.id() + " reason=portal disappeared");
-        check.outcome().flags().remove("REUSED_SOURCE");
+        check.outcome().removeFlag("REUSED_SOURCE");
         check.reused().lose();
         check.abort("PORTAL_UNREACHABLE: seen portal disappeared", HunterCheckRecord.Result.ABORTED);
     }

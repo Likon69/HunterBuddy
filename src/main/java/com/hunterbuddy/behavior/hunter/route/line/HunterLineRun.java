@@ -78,9 +78,10 @@ public final class HunterLineRun {
         double z = route.player().z() / 16;
         int start = 0;
         for (int at = 1; !lineFromStart && at < lineCells.size(); at++) {
-            if (Math.hypot(HunterCell.x(lineCells.get(at)) - x, HunterCell.z(lineCells.get(at)) - z) < Math.hypot(HunterCell.x(lineCells.get(start)) - x, HunterCell.z(lineCells.get(start)) - z)) start = at;
+            if (Math.hypot(HunterCell.x(lineCells.get(at)) - x, HunterCell.z(lineCells.get(at)) - z) < Math.hypot(HunterCell.x(lineCells.get(start)) - x,
+                HunterCell.z(lineCells.get(start)) - z)) start = at;
         }
-        while (!lineFromStart && start < lineCells.size() - 1 && Math.cos(Math.atan2(HunterCell.z(lineCells.get(start)) - z, HunterCell.x(lineCells.get(start)) - x) - lineHeading) < 0) start++;
+        while (lineStartBehind(start, x, z)) start++;
         lineSnapshot = route.search().state();
         route.pilot().beginLineTrails();
         route.search().begin(new HunterSearchRequest(route.session().dimension(), route.runState().clockTick(), HunterSearchRequest.Reason.USER_LINE));
@@ -104,7 +105,8 @@ public final class HunterLineRun {
             skipForbiddenVertices();
         }
         long vertex = lineCells.get(lineIndex);
-        route.search().noteTarget(new HunterSearchTarget(HunterSearchTarget.Kind.USER_LINE, route.session().dimension(), HunterCell.x(vertex), HunterCell.z(vertex), "line:" + lineTrack + ":" + lineIndex, List.of("line")));
+        route.search().noteTarget(new HunterSearchTarget(HunterSearchTarget.Kind.USER_LINE, route.session().dimension(), HunterCell.x(vertex),
+            HunterCell.z(vertex), "line:" + lineTrack + ":" + lineIndex, List.of("line")));
         route.runtime().log("LINE_VERTEX track=" + (lineTrack + 1) + "/" + lineTracks.size() + " index=" + lineIndex + " of=" + lineCells.size());
     }
 
@@ -132,19 +134,35 @@ public final class HunterLineRun {
     }
 
     public HunterLineState lineState() {
-        if (lineActive()) return new HunterLineState(route.session().dimension(), lineTracks, coverage.snapshot(), lineTrack, Math.max(0, lineIndex), lineHeading, lineText, false, 0);
-        return route.pilot().selectionCrossing() && linePlanned() ? new HunterLineState(route.session().dimension(), lineTracks, List.of(), 0, 0, lineHeading, lineText, true, route.pilot().crossCell()) : null;
+        if (lineActive()) return new HunterLineState(route.session().dimension(), lineTracks, coverage.snapshot(), lineTrack, Math.max(0, lineIndex),
+            lineHeading, lineText, false, 0);
+        return route.pilot().selectionCrossing() && linePlanned() ? new HunterLineState(route.session().dimension(), lineTracks, List.of(), 0, 0, lineHeading,
+            lineText, true, route.pilot().crossCell()) : null;
     }
 
     private String resumePendingCrossing(HunterLineState saved) {
         try {
-            return route.pilot().crossSelectionOrder(new HunterMapOrders.Order(HunterMapOrders.Kind.CROSS_SELECTION, List.of(saved.tracks().getFirst().id()), route.session().dimension(), saved.cell()), saved.tracks(), saved.text());
+            return route.pilot().crossSelectionOrder(new HunterMapOrders.Order(HunterMapOrders.Kind.CROSS_SELECTION, List.of(saved.tracks().getFirst().id()),
+                route.session().dimension(), saved.cell()), saved.tracks(), saved.text());
         } catch (RuntimeException ex) { return "map not ready: " + java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName()); }
     }
 
     public void restoreLine(HunterLineState saved) {
         if (saved == null) return;
-        String reason = saved.invalid() != null ? saved.invalid() : saved.dimension() != route.session().dimension() ? "other dimension" : lineActive() ? "line already active" : null;
+        String reason;
+        if (saved.invalid() != null) {
+            reason = saved.invalid();
+        } else {
+            if (saved.dimension() != route.session().dimension()) {
+                reason = "other dimension";
+            } else {
+                if (lineActive()) {
+                    reason = "line already active";
+                } else {
+                    reason = null;
+                }
+            }
+        }
         if (reason == null && saved.pending()) reason = resumePendingCrossing(saved);
         if (reason == null && saved.pending()) {
             route.runtime().log("LINE_PENDING_RESUMED tracks=" + saved.tracks().size());
@@ -186,7 +204,8 @@ public final class HunterLineRun {
         failedIndex = lineIndex;
         route.runtime().log("LINE_RETRY reason=" + reason + " attempt=1 vertex=" + lineIndex);
         long vertex = lineCells.get(lineIndex);
-        route.search().noteTarget(new HunterSearchTarget(HunterSearchTarget.Kind.USER_LINE, route.session().dimension(), HunterCell.x(vertex), HunterCell.z(vertex), "line:" + lineTrack + ":" + lineIndex, List.of("line")));
+        route.search().noteTarget(new HunterSearchTarget(HunterSearchTarget.Kind.USER_LINE, route.session().dimension(), HunterCell.x(vertex),
+            HunterCell.z(vertex), "line:" + lineTrack + ":" + lineIndex, List.of("line")));
     }
 
     public void markLineCoverage() {
@@ -219,7 +238,8 @@ public final class HunterLineRun {
     private void finishLine(String text) {
         int to = Math.min(lineIndex, lineCells.size() - 1);
         int from = Math.max(0, to - 1);
-        double cap = to > from ? Math.atan2(HunterCell.z(lineCells.get(to)) - HunterCell.z(lineCells.get(from)), HunterCell.x(lineCells.get(to)) - HunterCell.x(lineCells.get(from))) : lineHeading;
+        double cap = to > from ? Math.atan2(HunterCell.z(lineCells.get(to)) - HunterCell.z(lineCells.get(from)),
+            HunterCell.x(lineCells.get(to)) - HunterCell.x(lineCells.get(from))) : lineHeading;
         dropLine(text.startsWith("done") ? "LINE_FLOWN" : "LINE_CANCELLED");
         route.acquisition().beginArrivalAcquisition(cap);
         HunterMapOrders.go(route.runtime().world().server(), "cross here: " + text, false);
@@ -234,4 +254,10 @@ public final class HunterLineRun {
     public String lineText() { return lineText; }
 
     public void noteLineText(String value) { lineText = value; }
+
+    private boolean lineStartBehind(int start, double x, double z) {
+        return (!lineFromStart && start < lineCells.size() - 1 && Math.cos(Math.atan2(HunterCell.z(lineCells.get(start)) - z,
+            HunterCell.x(lineCells.get(start)) - x) - lineHeading) < 0);
+    }
+
 }

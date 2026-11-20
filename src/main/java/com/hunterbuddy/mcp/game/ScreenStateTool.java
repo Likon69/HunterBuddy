@@ -13,6 +13,6 @@ public final class ScreenStateTool extends McpGameTool {
     public String name() { return "screen_state"; }
     public String description() { return "Read current screen and slot contents; acknowledge an inventory observation."; }
     public JsonObject inputSchema() { return com.google.gson.JsonParser.parseString("{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}").getAsJsonObject(); }
-    
+
     protected CompletionStage<JsonObject> execute(JsonObject args) { return ready(game.inventory.screen(args)); }
 }

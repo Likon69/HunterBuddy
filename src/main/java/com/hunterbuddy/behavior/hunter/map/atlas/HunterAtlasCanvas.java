@@ -104,7 +104,8 @@ public final class HunterAtlasCanvas {
         for (HunterAtlasScene.Path path : frame.paths()) {
             HunterAtlasScene.Hit hit = path.hit();
             HunterGroundPoint a = point(hit.x1() * factor, hit.z1() * factor), b = point(hit.x2() * factor, hit.z2() * factor);
-            surface.line(new Segment(a.x(), a.z(), b.x(), b.z()), path.role().color, path.role() == HunterAtlasData.Role.RETURN ? 2 : 1, 0, path.role() == HunterAtlasData.Role.CROSSING);
+            surface.line(new Segment(a.x(), a.z(), b.x(), b.z()), path.role().color, path.role() == HunterAtlasData.Role.RETURN ? 2 : 1, 0,
+                path.role() == HunterAtlasData.Role.CROSSING);
         }
         if (!selected.isEmpty()) {
             Set<Segment> highlighted = new HashSet<>();
@@ -131,7 +132,9 @@ public final class HunterAtlasCanvas {
         HunterAtlasData.Mark mark = group.marks().getFirst();
         int color = mark.marker().color;
         if (mark.marker() == HunterAtlasData.Marker.JUNCTION) { surface.box(x, y, x + 1, y + 1, color); return; }
-        if (mark.marker() == HunterAtlasData.Marker.USER_PORTAL || mark.marker() == HunterAtlasData.Marker.BOT_PORTAL || mark.marker() == HunterAtlasData.Marker.PORTAL || mark.marker() == HunterAtlasData.Marker.USED_PORTAL) {
+        boolean portalMarker = (mark.marker() == HunterAtlasData.Marker.USER_PORTAL || mark.marker() == HunterAtlasData.Marker.BOT_PORTAL
+            || mark.marker() == HunterAtlasData.Marker.PORTAL || mark.marker() == HunterAtlasData.Marker.USED_PORTAL);
+        if (portalMarker) {
             surface.box(x - 3, y - 4, x + 4, y - 3, color);
             surface.box(x - 3, y + 3, x + 4, y + 4, color);
             surface.box(x - 3, y - 3, x - 2, y + 3, color);
@@ -259,7 +262,8 @@ public final class HunterAtlasCanvas {
 
     private HunterAtlasScene.Frame frame(HunterAtlas atlas, double factor) { return frame(atlas, factor, false); }
 
-    private HunterAtlasScene.Frame frame(HunterAtlas atlas, double factor, boolean overlay) { return atlas.scene(bounds(factor), view.scale() * factor, view.history() && !overlay, overlay, overlay ? 0 : view.hiddenMarkers()); }
+    private HunterAtlasScene.Frame frame(HunterAtlas atlas, double factor, boolean overlay) { return atlas.scene(bounds(factor), view.scale() * factor,
+        view.history() && !overlay, overlay, overlay ? 0 : view.hiddenMarkers()); }
 
     private HunterAtlasData.Bounds bounds(double factor) {
         double cos = Math.abs(Math.cos(view.rotation())), sin = Math.abs(Math.sin(view.rotation()));
@@ -280,6 +284,7 @@ public final class HunterAtlasCanvas {
     private boolean inside(double x, double y) { return x >= view.screen().minX() && x <= view.screen().maxX() && y >= view.screen().minZ() && y <= view.screen().maxZ(); }
     private HunterGroundPoint point(double x, double z) {
         double dx = (x - view.center().x()) * view.scale(), dz = (z - view.center().z()) * view.scale();
-        return new HunterGroundPoint(middleX() + dx * Math.cos(view.rotation()) - dz * Math.sin(view.rotation()), middleZ() + dx * Math.sin(view.rotation()) + dz * Math.cos(view.rotation()));
+        return new HunterGroundPoint(middleX() + dx * Math.cos(view.rotation()) - dz * Math.sin(view.rotation()),
+            middleZ() + dx * Math.sin(view.rotation()) + dz * Math.cos(view.rotation()));
     }
 }

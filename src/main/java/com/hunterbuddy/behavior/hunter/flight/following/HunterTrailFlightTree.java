@@ -84,8 +84,10 @@ public final class HunterTrailFlightTree {
         return List.of(
             HunterTreeKit.service("recover-flight-or-wait", HunterRouteTree.recoverFlightPath(route)),
             settleRequest(route),
-            HunterTreeKit.service("cross-now-or-wait", new Guard(new Condition("selection-inactive-for-crossing", sensors -> !route.selection().active()), HunterRouteTree.crossingDueNow(route))),
-            HunterTreeKit.service("end-trail-or-wait", new Guard(new Condition("end-mode", sensors -> !route.selection().active() && route.pilot().endMode()), HunterRouteTree.end(route))));
+            HunterTreeKit.service("cross-now-or-wait", new Guard(new Condition("selection-inactive-for-crossing", sensors -> !route.selection().active()),
+                HunterRouteTree.crossingDueNow(route))),
+            HunterTreeKit.service("end-trail-or-wait", new Guard(new Condition("end-mode", sensors -> !route.selection().active() && route.pilot().endMode()),
+                HunterRouteTree.end(route))));
     }
 
     private static Node settleRequest(HunterRoute route) {

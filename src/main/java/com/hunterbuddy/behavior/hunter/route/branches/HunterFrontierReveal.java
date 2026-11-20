@@ -69,7 +69,8 @@ final class HunterFrontierReveal {
             skipped.remove(frontier.id());
             return true;
         }
-        if (skipped.add(frontier.id())) route.runtime().log("FRONTIER_SKIPPED_NO_FRONT id=" + frontier.id() + " target=" + HunterCell.x(frontier.target()) + "," + HunterCell.z(frontier.target()));
+        if (skipped.add(frontier.id())) route.runtime().log("FRONTIER_SKIPPED_NO_FRONT id=" + frontier.id() + " target=" + HunterCell.x(frontier.target())
+            + "," + HunterCell.z(frontier.target()));
         return false;
     }
 

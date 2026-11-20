@@ -12,13 +12,15 @@ public final class LogTailTool implements McpTool {
     public String name() { return "log_tail"; }
     public String description() { return "Read recent HunterBot log entries. Pass next as since on the next call."; }
     public JsonObject inputSchema() {
-        return McpInputs.schema("{\"lines\":{\"type\":\"integer\",\"default\":100,\"minimum\":1,\"maximum\":1000},\"contains\":{\"type\":\"string\"},\"since\":{\"type\":\"integer\",\"minimum\":0}}");
+        return McpInputs.schema(
+            "{\"lines\":{\"type\":\"integer\",\"default\":100,\"minimum\":1,\"maximum\":1000},\"contains\":{\"type\":\"string\"},\"since\":{\"type\":\"integer\",\"minimum\":0}}");
     }
     public String call(JsonObject args) {
         McpInputs.only(args, "lines", "contains", "since");
         int lines = (int) McpInputs.integer(args, "lines", 100, 1, 1000);
         long since = McpInputs.integer(args, "since", 0, Long.MAX_VALUE);
-        if (args.has("contains") && (!args.get("contains").isJsonPrimitive() || !args.getAsJsonPrimitive("contains").isString())) throw new IllegalArgumentException("contains must be a string");
+        boolean invalidContainsFilter = (args.has("contains") && (!args.get("contains").isJsonPrimitive() || !args.getAsJsonPrimitive("contains").isString()));
+        if (invalidContainsFilter) throw new IllegalArgumentException("contains must be a string");
         String filter = args.has("contains") ? args.get("contains").getAsString() : "";
         HunterLogBuffer buffer = HunterLogBuffer.get();
         JsonArray entries = new JsonArray();

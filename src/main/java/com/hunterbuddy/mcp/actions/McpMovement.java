@@ -26,7 +26,8 @@ public final class McpMovement {
         if (!args.has("keys") || !args.get("keys").isJsonArray()) throw new IllegalArgumentException("keys list required");
         List<String> pressed = new java.util.ArrayList<>();
         for (var key : args.getAsJsonArray("keys")) {
-            if (!key.isJsonPrimitive() || !key.getAsJsonPrimitive().isString() || !keys.containsKey(key.getAsString())) throw new IllegalArgumentException("movement key not allowed");
+            boolean invalidMovementKey = (!key.isJsonPrimitive() || !key.getAsJsonPrimitive().isString() || !keys.containsKey(key.getAsString()));
+            if (invalidMovementKey) throw new IllegalArgumentException("movement key not allowed");
             pressed.add(key.getAsString());
         }
         int ticks = (int) McpInputs.integer(args, "ticks", 1, 1, 100);
@@ -42,7 +43,8 @@ public final class McpMovement {
         keys.values().forEach(key -> key.setPressed(false));
         var mc = MinecraftClient.getInstance();
         mc.options.useKey.setPressed(false); mc.options.attackKey.setPressed(false);
-        if (mc.player != null && mc.interactionManager != null) { if (mc.player.isUsingItem()) mc.interactionManager.stopUsingItem(mc.player); mc.interactionManager.cancelBlockBreaking(); }
+        if (mc.player != null && mc.interactionManager != null) { if (mc.player.isUsingItem()) mc.interactionManager.stopUsingItem(mc.player);
+            mc.interactionManager.cancelBlockBreaking(); }
     }
     public JsonObject look(JsonObject args) {
         McpInputs.only(args, "yaw", "pitch", "at");

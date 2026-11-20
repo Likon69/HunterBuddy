@@ -60,7 +60,8 @@ public final class HunterAtlasStatus {
             if (site.dimension() != dimension) continue;
             String id = "found:" + site.waypoint();
             String seed = route.runtime().found().seed(site);
-            map.mark(new HunterAtlasData.Mark(id, HunterAtlasData.Marker.BASE, HunterCell.key(Math.floorDiv((int) Math.round(site.x()), 16), Math.floorDiv((int) Math.round(site.z()), 16))));
+            map.mark(new HunterAtlasData.Mark(id, HunterAtlasData.Marker.BASE, HunterCell.key(Math.floorDiv((int) Math.round(site.x()), 16),
+                Math.floorDiv((int) Math.round(site.z()), 16))));
             map.note(id, site.kind() + " | " + site.evidenceText() + (seed.isEmpty() ? "" : " | seed=" + seed));
         }
     }
@@ -113,7 +114,8 @@ public final class HunterAtlasStatus {
 
     private HunterAtlasData.Activity activity() {
         String waiting = Objects.toString(route.runState().waiting(tick), NO_WAITING);
-        return new HunterAtlasData.Activity(world.dimension().name(), route.runState().stage(), waiting, target(), route.search().active(), portal(), route.settings().integer("branch-request-ticks"));
+        return new HunterAtlasData.Activity(world.dimension().name(), route.runState().stage(), waiting, target(), route.search().active(), portal(),
+            route.settings().integer("branch-request-ticks"));
     }
 
     private String target() {

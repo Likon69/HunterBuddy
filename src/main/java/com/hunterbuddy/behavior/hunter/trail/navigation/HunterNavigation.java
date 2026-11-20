@@ -166,7 +166,8 @@ public final class HunterNavigation {
 
     public boolean trailAllowed(HunterGrid grid, int x, int z) {
         return route.selection().following() && route.selection().contains(HunterCell.key(x, z)) && !trailExclusions().forbidden(HunterCell.key(x, z))
-            || route.search().active() && !route.search().dataUnavailable() || route.branch().modernTrail() != null && route.branch().following() && route.branch().modernTrail().unseenAllowed(route, x, z)
+            || route.search().active() && !route.search().dataUnavailable() || route.branch().modernTrail() != null && route.branch().following()
+                && route.branch().modernTrail().unseenAllowed(route, x, z)
             || this.allowed(grid, route.session().dimension(), x, z) || grid != null && grid.trailMap().owner(HunterCell.key(x, z)) != null;
     }
 
@@ -192,7 +193,9 @@ public final class HunterNavigation {
     private boolean frontierFieldPending() {
         route.choice().clearFieldPending();
         route.choice().best();
-        if (!route.crossingRun().stayAfterUserCrossing() && !route.choice().fieldPending() && !route.crossingRun().crossingRefused() && route.branch().frontierExhausted()) route.ownPortals().noteOwnPortalFieldPending();
+        boolean ownPortalSearchDue = (!route.crossingRun().stayAfterUserCrossing() && !route.choice().fieldPending() && !route.crossingRun().crossingRefused()
+            && route.branch().frontierExhausted());
+        if (ownPortalSearchDue) route.ownPortals().noteOwnPortalFieldPending();
         return route.choice().fieldPending();
     }
 
@@ -296,7 +299,8 @@ public final class HunterNavigation {
     public boolean trailCell(long cell) { return eraOf(cell).trail(); }
 
     public HunterTrailExclusions trailExclusions() {
-        return new HunterTrailExclusions(route.session().dimension(), route.settings().integer("modern-highway-corridor"), route.settings().decimal("highway-relevance-blocks"), this::userPortalCell);
+        return new HunterTrailExclusions(route.session().dimension(), route.settings().integer("modern-highway-corridor"),
+            route.settings().decimal("highway-relevance-blocks"), this::userPortalCell);
     }
 
     public boolean userPortalCell(long cell) {

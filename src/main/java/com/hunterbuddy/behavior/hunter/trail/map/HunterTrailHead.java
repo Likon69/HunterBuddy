@@ -131,7 +131,8 @@ final class HunterTrailHead {
         List<Long> tail = adopted.size() >= kept.size() ? adopted.subList(kept.size(), adopted.size()) : List.of();
         Optional<Long> diverge = divergence(other, tail);
         Optional<Long> stop = other.stream().filter(cell -> !adopted.contains(cell)).findFirst();
-        geometry.log().accept("MAP_HEAD_MISMATCH branch=" + cursorState.engaged() + " kept=" + HunterExitRegistry.text(kept.getLast()) + " other=" + other.size() + " adopted=" + tail.size()
+        geometry.log().accept("MAP_HEAD_MISMATCH branch=" + cursorState.engaged() + " kept=" + HunterExitRegistry.text(kept.getLast()) + " other="
+            + other.size() + " adopted=" + tail.size()
             + " diverge=" + cellText(diverge) + " divergeOwner=" + ownerText(diverge) + " divergeAdded=" + diverge.map(cut::contains).orElse(false)
             + " stop=" + cellText(stop) + " stopOwner=" + ownerText(stop));
         return new IllegalStateException("adopted head differs from the probed continuation");

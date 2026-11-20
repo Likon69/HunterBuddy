@@ -19,7 +19,18 @@ final class InventoryStatus {
 
     String status() {
         if (quarantine.cause() != null) return "INVENTORY QUARANTINED: " + quarantine.cause();
-        if (manual.current() != null) return "INVENTORY MANUAL " + (manual.current().confirmed() ? "CONFIRMED" : manual.current().failed() || manual.current().expired(System.currentTimeMillis()) ? "UNCONFIRMED" : "PENDING") + " syncId=" + manual.current().syncId();
+        if (manual.current() != null) return "INVENTORY MANUAL " + (manualStatus()) + " syncId=" + manual.current().syncId();
         return tickets.current() == null ? "INVENTORY idle" : "INVENTORY " + tickets.current().stage() + " syncId=" + tickets.current().transaction().syncId();
     }
+
+    private String manualStatus() {
+        if (manual.current().confirmed()) {
+            return "CONFIRMED";
+        }
+        if (manual.current().failed() || manual.current().expired(System.currentTimeMillis())) {
+            return "UNCONFIRMED";
+        }
+        return "PENDING";
+    }
+
 }

@@ -4,7 +4,8 @@ import java.util.Set;
 import com.hunterbuddy.mcp.server.McpPermissions;
 
 public final class McpItemEffects {
-    private static final Set<String> CONSUMED = Set.of("firework_rocket", "ender_pearl", "ender_eye", "snowball", "egg", "experience_bottle", "splash_potion", "lingering_potion", "bone_meal", "bow", "crossbow", "trident");
+    private static final Set<String> CONSUMED = Set.of("firework_rocket", "ender_pearl", "ender_eye", "snowball", "egg", "experience_bottle", "splash_potion",
+        "lingering_potion", "bone_meal", "bow", "crossbow", "trident");
     private static final Set<String> PLACED = Set.of("bucket", "flint_and_steel", "fire_charge", "armor_stand", "end_crystal", "painting", "item_frame", "glow_item_frame");
     private McpItemEffects() {}
     public static String expected(String id, boolean block, boolean consumable) {

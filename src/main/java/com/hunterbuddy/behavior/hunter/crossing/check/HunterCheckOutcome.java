@@ -79,6 +79,7 @@ public final class HunterCheckOutcome {
     public ChunkEra noteEra(Long key, ChunkEra era) { return eras.put(key, era); }
 
     public boolean addFlag(String value) { return flags.add(value); }
+    public boolean removeFlag(String value) { return flags.remove(value); }
 
     public Long noteSignals(HunterSignal.Kind kind, Long count, java.util.function.BiFunction<? super Long, ? super Long, ? extends Long> merge) {
         return signals.merge(kind, count, merge); }

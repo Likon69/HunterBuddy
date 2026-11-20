@@ -439,7 +439,8 @@ public final class HunterBranchChoice {
 
 
     public int transitBudgetTicks() {
-        double blocks = route.branch().frontier() == null ? 0 : route.navigation().travelDistance(route.runtime().regions().grid(), route.player().x() / 16, route.player().z() / 16, route.branch().frontier().target()) * 16;
+        double blocks = route.branch().frontier() == null ? 0 : route.navigation().travelDistance(route.runtime().regions().grid(), route.player().x() / 16,
+            route.player().z() / 16, route.branch().frontier().target()) * 16;
         int ticks = Double.isFinite(blocks) ? budgetTicks(blocks) : UNKNOWN_TRANSIT_BUDGET_TICKS;
         route.runtime().log("TRANSIT_BUDGET blocks=" + blocks + " ticks=" + ticks);
         return ticks;

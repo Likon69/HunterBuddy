@@ -59,7 +59,8 @@ public class HunterNativeCourse {
 
     boolean finished() { return flightState.arrived() || failed() && !takeoffRecoveryDue() && !takeoffStuck(); }
     boolean takeoffRecoveryDue() { return flightState.failureCode() == FailureCode.TAKEOFF_FAILED && takeoffState.takeoffAttempts() < MAX_TAKEOFF_RETRIES; }
-    boolean takeoffStuck() { return flightState.failureCode() == FailureCode.TAKEOFF_FAILED && takeoffState.takeoffAttempts() >= MAX_TAKEOFF_RETRIES && !takeoffState.takeoffStopped(); }
+    boolean takeoffStuck() { return flightState.failureCode() == FailureCode.TAKEOFF_FAILED && takeoffState.takeoffAttempts() >= MAX_TAKEOFF_RETRIES
+        && !takeoffState.takeoffStopped(); }
     HunterTakeoffExit stuckExit() { return HunterTakeoffExit.choose(takeoffState.stuckPillared(), pillarAvailable(), spareObsidian(), TAKEOFF_PILLAR_BLOCKS); }
     int spareObsidian() { return Math.max(0, plan.world().count(Items.OBSIDIAN) - ConsumablePolicy.OBSIDIAN_RESERVE); }
     String stuckReason() {

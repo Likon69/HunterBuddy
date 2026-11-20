@@ -12,7 +12,8 @@ import java.util.Set;
 import java.util.function.Supplier;
 
 public final class HunterMapSelectionPanel implements HunterMapSidePanel {
-    private record Key(List<String> ids, List<HunterSelectionPlan.Step> steps, int index, Map<String, String> skipped, boolean censored, List<String> coverage, String crossLabel) {}
+    private record Key(List<String> ids, List<HunterSelectionPlan.Step> steps, int index, Map<String, String> skipped, boolean censored, List<String> coverage,
+        String crossLabel) {}
 
     private static final int MAX_LISTED = 6;
     private static final int SHORT_ID = 12;
@@ -30,7 +31,8 @@ public final class HunterMapSelectionPanel implements HunterMapSidePanel {
     private List<HunterMapPanelRow> rows = List.of();
 
     public HunterMapSelectionPanel(Set<String> selected, Map<String, Double> chunks, Supplier<HunterSelectionView.View> plan,
-                            Supplier<HunterDimension> dimension, Runnable follow, Runnable clear, Runnable crossFollow, Supplier<String> crossLabel, Supplier<List<String>> coverage) {
+                            Supplier<HunterDimension> dimension, Runnable follow, Runnable clear, Runnable crossFollow, Supplier<String> crossLabel,
+                                Supplier<List<String>> coverage) {
         this.selected = selected;
         this.chunks = chunks;
         this.plan = plan;
@@ -68,7 +70,8 @@ public final class HunterMapSelectionPanel implements HunterMapSidePanel {
         built.add(HunterMapPanelRow.text("Branches: " + state.ids().size()));
         built.add(HunterMapPanelRow.text(String.format(Locale.ROOT, "Length: %.1f chunks", total)));
         built.add(HunterMapPanelRow.text("Distance: " + Math.round(total * BLOCKS_PER_CHUNK) + " blocks"));
-        built.add(HunterMapPanelRow.text(accepted ? "Plan order (step " + Math.min(state.index() + 1, order.size()) + "/" + order.size() + ")" : "Click order", HunterMapPanelRow.DIM));
+        built.add(HunterMapPanelRow.text(accepted ? "Plan order (step " + Math.min(state.index() + 1, order.size()) + "/" + order.size() + ")" : "Click order",
+            HunterMapPanelRow.DIM));
         for (int number = 0; number < Math.min(MAX_LISTED, order.size()); number++) {
             String id = order.get(number);
             String skipped = state.skipped().get(id);

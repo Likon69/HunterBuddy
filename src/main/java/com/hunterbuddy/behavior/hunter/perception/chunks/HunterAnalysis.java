@@ -63,7 +63,8 @@ public final class HunterAnalysis implements AutoCloseable {
         long key = HunterCell.key(x, z);
         if (regions.ready(world.dimension(), grid, x, z)) {
             Long previous = lastTrace.put(world.dimension(), key);
-            if (previous == null || previous != key) exploration.trace(grid, world.dimension(), previous == null ? key : previous, key, settings.tuning(), System.currentTimeMillis());
+            if (previous == null || previous != key) exploration.trace(grid, world.dimension(), previous == null ? key : previous, key, settings.tuning(),
+                System.currentTimeMillis());
         }
     }
 

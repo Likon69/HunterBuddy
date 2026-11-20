@@ -15,7 +15,8 @@ public final class HunterBranchRequest {
     private static final long MILLIS_PER_TICK = 50;
 
     public enum State { PLACED, ENGAGED, DONE, REFUSED, CANCELLED, EXPIRED }
-    public enum Reason { STALE, OTHER_DIMENSION, ALREADY_FOLLOWED, ENDED, NO_FRONTIER, NO_KNOWN_PATH, TOWARD_HIGHWAY, PORTAL_BUSY, SEARCH_ACTIVE, REGEAR_DUE, NOT_FOLLOWING, EXPIRED, RETRY_LATER }
+    public enum Reason { STALE, OTHER_DIMENSION, ALREADY_FOLLOWED, ENDED, NO_FRONTIER, NO_KNOWN_PATH, TOWARD_HIGHWAY, PORTAL_BUSY, SEARCH_ACTIVE, REGEAR_DUE,
+        NOT_FOLLOWING, EXPIRED, RETRY_LATER }
 
     public record Intent(String server, HunterDimension dimension, String branchId, long accessCell) {}
 
