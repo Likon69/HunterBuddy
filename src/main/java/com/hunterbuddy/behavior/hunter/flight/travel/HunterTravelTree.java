@@ -1,5 +1,7 @@
 package com.hunterbuddy.behavior.hunter.flight.travel;
 
+import com.hunterbuddy.behavior.mc.navigation.BaritoneBridge;
+import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteSession;
 import com.hunterbuddy.behavior.core.result.FailureCode;
 import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.hunter.crossing.approach.HunterHandOffToAirApproach;
@@ -26,10 +28,13 @@ public final class HunterTravelTree {
 
     private HunterTravelTree() {}
 
-    public static boolean nativeMode(HunterRoute route) {
-        return route.player().underCeiling() && route.player().feet().getY() < NETHER_ROOF_Y
-            || route.session().dimension() == HunterDimension.OVERWORLD && route.baritone().elytraAvailable();
-    }
+    public static boolean nativeMode(HunterRoute route) { return nativeMode(route.player(), route.session(), route.baritone()); }
+
+    public static boolean nativeMode(HunterPlayerView player, HunterRouteSession session, BaritoneBridge baritone) {
+        return player.underCeiling() && player.feet().getY() < NETHER_ROOF_Y
+            || session.dimension() == HunterDimension.OVERWORLD && baritone.elytraAvailable();
+        }
+
 
     public static Node airborne(HunterRoute route, HunterAirApproach approach) {
         return new Timeout(Integer.MAX_VALUE, new Deferred("hunter-select-flight-backend", () -> {

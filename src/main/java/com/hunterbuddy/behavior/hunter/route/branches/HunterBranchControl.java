@@ -152,7 +152,7 @@ public final class HunterBranchControl {
     }
 
     public void suspendForMissingData(long revision) {
-        route.session().rememberBranch(route.session().dimension(), route.branch().branchState());
+        route.session().rememberBranch(route.session().dimension(), route.branch().branchState(route.crossingRun().skipSelected()));
         route.session().suspend(revision, HunterCell.key(route.navigation().x(), route.navigation().z()),
             route.branch().branchIdentity(route.runtime().regions().grid()));
         clearBranch();

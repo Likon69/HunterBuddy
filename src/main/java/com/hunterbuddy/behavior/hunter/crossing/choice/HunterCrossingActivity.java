@@ -1,23 +1,28 @@
 package com.hunterbuddy.behavior.hunter.crossing.choice;
 
+import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNavigation;
+import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
+import com.hunterbuddy.behavior.mc.world.WorldReader;
+import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteSession;
 import static com.hunterbuddy.behavior.hunter.crossing.choice.HunterSkipMemory.identity;
 
-import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNode;
 import java.util.HashMap;
 import java.util.Map;
 
 final class HunterCrossingActivity {
-    private final HunterRoute route;
+    private final HunterRouteSession session;
+    private final WorldReader world;
+    private final HunterRouteRuntime runtime;
+    private final HunterNavigation navigation;
+
     private final Map<String, String> notNow = new HashMap<>();
     private HunterNode observedNext;
     private HunterNode observedBlocked;
     private boolean multipleBlocked;
     private String observedWait;
     private HunterNode waitNode;
-
-    HunterCrossingActivity(HunterRoute route) { this.route = route; }
 
     void beginSelection() { observedBlocked = null; multipleBlocked = false; }
 
@@ -39,20 +44,20 @@ final class HunterCrossingActivity {
     }
 
     void noteNotNow(HunterNode node, String reason, String knownPath) {
-        if (node.dimension() != route.session().dimension() || node.skip() != null || node.late() || node.kind() == HunterNode.Kind.END || !route.world().available()) return;
+        if (node.dimension() != this.session.dimension() || node.skip() != null || node.late() || node.kind() == HunterNode.Kind.END || !this.world.available()) return;
         if (HunterCrossingValue.CROSS.equals(node.decision()) || node.square() == HunterNode.Square.SEEN_PORTAL) { observedWait = reason; waitNode = node; }
         if (reason.equals(notNow.put(identity(node), reason))) return;
-        route.runtime().log("CROSS_NOT_NOW node=" + node.id() + " reason=" + reason
-            + " distanceChunks=" + route.navigation().distance(HunterCell.key(node.chunkX(), node.chunkZ())) + " knownPath=" + knownPath);
+        this.runtime.log("CROSS_NOT_NOW node=" + node.id() + " reason=" + reason
+            + " distanceChunks=" + this.navigation.distance(HunterCell.key(node.chunkX(), node.chunkZ())) + " knownPath=" + knownPath);
     }
 
     public HunterNode activityNext() {
-        return observedNext != null && observedNext.dimension() == route.session().dimension() && observedNext.skip() == null && !observedNext.late()
+        return observedNext != null && observedNext.dimension() == this.session.dimension() && observedNext.skip() == null && !observedNext.late()
             && (observedNext.square() == HunterNode.Square.SEEN_PORTAL || HunterCrossingValue.CROSS.equals(observedNext.decision())) ? observedNext : null;
     }
 
     public String activityWait() {
-        if (observedWait == null || waitNode == null || waitNode.dimension() != route.session().dimension() || waitNode.skip() != null || waitNode.late()
+        if (observedWait == null || waitNode == null || waitNode.dimension() != this.session.dimension() || waitNode.skip() != null || waitNode.late()
             || !(HunterCrossingValue.CROSS.equals(waitNode.decision()) || waitNode.square() == HunterNode.Square.SEEN_PORTAL)) return null;
         return reasonText(observedWait);
     }
@@ -73,4 +78,12 @@ final class HunterCrossingActivity {
             default -> "waiting for a crossing decision";
         };
     }
+
+    HunterCrossingActivity(HunterRouteSession session, WorldReader world, HunterRouteRuntime runtime, HunterNavigation navigation) {
+        this.session = session;
+        this.world = world;
+        this.runtime = runtime;
+        this.navigation = navigation;
+    }
+
 }

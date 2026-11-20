@@ -1,5 +1,7 @@
 package com.hunterbuddy.behavior.hunter.flight.travel;
 
+import com.hunterbuddy.behavior.hunter.route.composition.HunterSettings;
+import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import java.util.List;
@@ -59,4 +61,10 @@ public final class HunterCruiseAltitude {
         }
         return true;
     }
+
+    public static int cruiseY(HunterDimension dimension, HunterSettings settings, WorldReader world, List<HunterGroundPoint> path, int feetY) {
+        return dimension == HunterDimension.OVERWORLD ? settings.integer("overworld-cruise-y")
+            : new HunterCruiseAltitude(world).choose(path, feetY);
+        }
+
 }

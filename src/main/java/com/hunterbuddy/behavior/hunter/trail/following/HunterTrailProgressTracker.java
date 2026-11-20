@@ -1,11 +1,12 @@
 package com.hunterbuddy.behavior.hunter.trail.following;
 
+import com.hunterbuddy.behavior.hunter.route.composition.HunterRunState;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.flight.following.HunterTrailProgress;
-import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 
 public final class HunterTrailProgressTracker {
-    private final HunterRoute route;
+    private final HunterRunState runState;
+
     private static final long TRAIL_PROGRESS_TICKS = 60 * 20L;
     private double trailStartX = Double.NaN;
     private double trailStartZ = Double.NaN;
@@ -14,12 +15,11 @@ public final class HunterTrailProgressTracker {
     private long trailGainAt = -1;
     private long trailObservedAt = -1;
 
-    public HunterTrailProgressTracker(HunterRoute route) { this.route = route; }
 
     public HunterTrailProgress trailProgress() {
         return new HunterTrailProgress(Double.isNaN(trailStartX) ? null : trailStartX, Double.isNaN(trailStartZ) ? null : trailStartZ,
-            trailMaximum, trailProven, trailGainAt < 0 ? null : route.runState().clockTick() - trailGainAt,
-                trailObservedAt < 0 ? null : route.runState().clockTick() - trailObservedAt);
+            trailMaximum, trailProven, trailGainAt < 0 ? null : this.runState.clockTick() - trailGainAt,
+                trailObservedAt < 0 ? null : this.runState.clockTick() - trailObservedAt);
     }
 
     public void restoreTrailProgress(HunterTrailProgress progress) {
@@ -27,8 +27,8 @@ public final class HunterTrailProgressTracker {
         trailStartZ = progress.startZ() == null ? Double.NaN : progress.startZ();
         trailMaximum = progress.maximum();
         trailProven = progress.proven();
-        trailGainAt = progress.gainAge() == null ? -1 : route.runState().clockTick() - progress.gainAge();
-        trailObservedAt = progress.observedAge() == null ? -1 : route.runState().clockTick() - progress.observedAge();
+        trailGainAt = progress.gainAge() == null ? -1 : this.runState.clockTick() - progress.gainAge();
+        trailObservedAt = progress.observedAge() == null ? -1 : this.runState.clockTick() - progress.observedAge();
     }
 
     public void resetTrailProgress() {
@@ -55,5 +55,10 @@ public final class HunterTrailProgressTracker {
     public long trailProgressTicks() { return TRAIL_PROGRESS_TICKS; }
 
     public long trailGainAt() { return trailGainAt; }
+
+
+    public HunterTrailProgressTracker(HunterRunState runState) {
+        this.runState = runState;
+    }
 
 }

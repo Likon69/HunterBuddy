@@ -1,8 +1,9 @@
 package com.hunterbuddy.behavior.hunter.crossing.passage;
 
+import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
+import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteSession;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortal;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
-import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNavigation;
@@ -19,10 +20,12 @@ import java.util.function.Consumer;
 
 
 public final class HunterPassageZones {
-    private final List<HunterCrossing> crossings = new ArrayList<>();
-    private final HunterRoute route;
+    private final HunterRouteSession session;
+    private final HunterNavigation navigation;
+    private final HunterRouteRuntime runtime;
 
-    public HunterPassageZones(HunterRoute route) { this.route = route; }
+    private final List<HunterCrossing> crossings = new ArrayList<>();
+
 
     private static final int CORRIDOR_RADIUS = 1;
     private final Map<String, List<HunterPassageZone>> corridors = new LinkedHashMap<>();
@@ -98,22 +101,22 @@ public final class HunterPassageZones {
 
     public void openPortalCorridor(HunterNode node) {
         if (node.square() != HunterNode.Square.SEEN_PORTAL) return;
-        if (route.passageZones().open(node, route.navigation(), route.runtime().regions().grid(), route.navigation().vd() + HunterTrailChunks.ALLOWED_REACH)) {
-            route.runtime().log("OFF_TRAIL_EXCEPTION_ENTERED reason=SEEN_PORTAL portal=" + node.id() + " dim=" + node.dimension() + " chunk=" + node.chunkX()
+        if (this.open(node, this.navigation, this.runtime.regions().grid(), this.navigation.vd() + HunterTrailChunks.ALLOWED_REACH)) {
+            this.runtime.log("OFF_TRAIL_EXCEPTION_ENTERED reason=SEEN_PORTAL portal=" + node.id() + " dim=" + node.dimension() + " chunk=" + node.chunkX()
                 + "," + node.chunkZ());
         }
     }
 
     public void closePortalCorridor(HunterNode node, String result) {
-        if (node != null && route.passageZones().opened(node)) {
-            route.runtime().log("OFF_TRAIL_EXCEPTION_EXITED reason=SEEN_PORTAL portal=" + node.id() + " result=" + result + " kept=true");
+        if (node != null && this.opened(node)) {
+            this.runtime.log("OFF_TRAIL_EXCEPTION_EXITED reason=SEEN_PORTAL portal=" + node.id() + " result=" + result + " kept=true");
         }
     }
 
     public HunterCrossing openCrossing() {
         if (crossings.isEmpty()) return null;
         HunterCrossing crossing = crossings.getLast();
-        return crossing.to() == route.session().dimension() ? crossing : null;
+        return crossing.to() == this.session.dimension() ? crossing : null;
     }
 
     public List<HunterCrossing> crossings() { return List.copyOf(crossings); }
@@ -135,4 +138,11 @@ public final class HunterPassageZones {
     public int crossingsSize() { return crossings.size(); }
 
     public java.util.stream.Stream<HunterCrossing> crossingsStream() { return crossings.stream(); }
+
+    public HunterPassageZones(HunterRouteSession session, HunterNavigation navigation, HunterRouteRuntime runtime) {
+        this.session = session;
+        this.navigation = navigation;
+        this.runtime = runtime;
+    }
+
 }

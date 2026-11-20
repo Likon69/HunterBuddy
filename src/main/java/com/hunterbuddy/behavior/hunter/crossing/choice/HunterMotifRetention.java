@@ -1,8 +1,13 @@
 package com.hunterbuddy.behavior.hunter.crossing.choice;
 
+import com.hunterbuddy.behavior.hunter.crossing.passage.HunterPassageZones;
+import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteSession;
+import com.hunterbuddy.behavior.hunter.route.composition.HunterSettings;
+import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNavigation;
+import com.hunterbuddy.behavior.hunter.flight.travel.HunterPlayerView;
+import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import com.hunterbuddy.behavior.hunter.perception.signals.HunterSignal;
-import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNode;
 import java.util.EnumSet;
@@ -15,35 +20,34 @@ import java.util.Optional;
 import java.util.Set;
 
 final class HunterMotifRetention {
+    private final HunterSkipMemory memory;
+    private final HunterRouteRuntime runtime;
+    private final HunterPlayerView player;
+    private final HunterNavigation navigation;
+    private final HunterSettings settings;
+    private final HunterRouteSession session;
+    private final HunterPassageZones passageZones;
+    private final HunterMotifRules rules;
+    private final HunterMotifDetector detector;
+
     private static final int MEMORY_LIMIT = 4096;
     private static final Set<HunterMotifRefusal> STABLE_REFUSALS = EnumSet.of(HunterMotifRefusal.HIGHWAY, HunterMotifRefusal.HUB, HunterMotifRefusal.OWN);
     private static final int SEED_RADIUS_MARGIN_CHUNKS = 2;
     private static final double BLOCKS_PER_CHUNK = 16;
-    private final HunterRoute route;
-    private final HunterSkipMemory memory;
-    private final HunterMotifRules rules;
-    private final HunterMotifDetector detector;
     private final Map<Long, Integer> evaluated = new HashMap<>();
     private final Set<String> refusals = new HashSet<>();
 
-    HunterMotifRetention(HunterRoute route, HunterSkipMemory memory, HunterMotifRules rules, HunterMotifDetector detector) {
-        this.route = route;
-        this.memory = memory;
-        this.rules = rules;
-        this.detector = detector;
-    }
-
     void retain(HunterGrid grid) {
-        long now = route.player().epochMs();
+        long now = this.player.epochMs();
         if (evaluated.size() > MEMORY_LIMIT) evaluated.clear();
         if (refusals.size() > MEMORY_LIMIT) refusals.clear();
         for (long seed : seeds(grid, now)) retainAround(grid, HunterCell.x(seed), HunterCell.z(seed), now);
     }
 
     private Set<Long> seeds(HunterGrid grid, long now) {
-        double reach = (route.navigation().vd() + rules.windowChunks() + SEED_RADIUS_MARGIN_CHUNKS) * BLOCKS_PER_CHUNK;
+        double reach = (this.navigation.vd() + rules.windowChunks() + SEED_RADIUS_MARGIN_CHUNKS) * BLOCKS_PER_CHUNK;
         Set<Long> seeds = new HashSet<>();
-        for (HunterSignal signal : grid.signals(route.player().x(), route.player().z(), (int) reach, now, route.settings().signalPolicy())) {
+        for (HunterSignal signal : grid.signals(this.player.x(), this.player.z(), (int) reach, now, this.settings.signalPolicy())) {
             if (rules.relevant(signal.kind())) seeds.add(HunterCell.key(signal.chunkX(), signal.chunkZ()));
         }
         return seeds;
@@ -68,18 +72,18 @@ final class HunterMotifRetention {
     private void remember(long seed, HunterMotif motif) { evaluated.put(seed, motif.counts().hashCode()); }
 
     private void refuse(HunterMotifRefusal reason, HunterNode node, HunterMotif motif, long seed) {
-        if (refusals.add(node.id() + ":" + reason)) route.runtime().log("SIGNAL_STOP_REFUSED reason=" + reason + " node=" + node.id() + " reasons=" + motif.describe());
+        if (refusals.add(node.id() + ":" + reason)) this.runtime.log("SIGNAL_STOP_REFUSED reason=" + reason + " node=" + node.id() + " reasons=" + motif.describe());
         if (STABLE_REFUSALS.contains(reason)) remember(seed, motif);
     }
 
     private HunterNode motifNode(HunterGrid grid, HunterMotif motif, long now) {
-        return new HunterNode(route.session().dimension(), motif.centerX(), motif.centerZ(), HunterNode.Kind.STOP, HunterNode.Square.SIGNAL_MOTIF, 0,
-            route.navigation().era(grid, route.session().dimension(), motif.centerX(), motif.centerZ()), List.of(), now);
+        return new HunterNode(this.session.dimension(), motif.centerX(), motif.centerZ(), HunterNode.Kind.STOP, HunterNode.Square.SIGNAL_MOTIF, 0,
+            this.navigation.era(grid, this.session.dimension(), motif.centerX(), motif.centerZ()), List.of(), now);
     }
 
     private boolean alreadyRetained(HunterNode node) {
-        int radius = route.settings().integer("motif-window-chunks");
-        return route.skipMemory().skipsStream().anyMatch(known -> motifWithin(known, node, radius));
+        int radius = this.settings.integer("motif-window-chunks");
+        return this.memory.skipsStream().anyMatch(known -> motifWithin(known, node, radius));
     }
 
     private boolean motifWithin(HunterNode known, HunterNode node, int radius) {
@@ -88,7 +92,7 @@ final class HunterMotifRetention {
     }
 
     private HunterMotifScene scene(HunterGrid grid) {
-        return new HunterMotifScene(grid, route.navigation(), route.passageZones().crossings(), dimension -> route.runtime().regions().grid(dimension));
+        return new HunterMotifScene(grid, this.navigation, this.passageZones.crossings(), dimension -> this.runtime.regions().grid(dimension));
     }
 
     private void retainNode(HunterGrid grid, HunterNode node, HunterMotif motif) {
@@ -97,7 +101,21 @@ final class HunterMotifRetention {
         if (memory.oppositeCrossing(stored)) stored.noteSkip(HunterNode.Skip.EXPLORED);
         if (stored == node) grid.putNode(stored);
         grid.touch(node.chunkX(), node.chunkZ());
-        route.skipMemory().retainSkip(stored.snapshot());
-        route.runtime().log("SIGNAL_STOP_RETAINED kind=" + stored.kind() + " node=" + stored.id() + " dim=" + stored.dimension() + " reasons=" + motif.describe());
+        this.memory.retainSkip(stored.snapshot());
+        this.runtime.log("SIGNAL_STOP_RETAINED kind=" + stored.kind() + " node=" + stored.id() + " dim=" + stored.dimension() + " reasons=" + motif.describe());
     }
+
+    HunterMotifRetention(HunterSkipMemory memory, HunterRouteRuntime runtime, HunterPlayerView player, HunterNavigation navigation, HunterSettings settings,
+        HunterRouteSession session, HunterPassageZones passageZones, HunterMotifRules rules, HunterMotifDetector detector) {
+        this.memory = memory;
+        this.runtime = runtime;
+        this.player = player;
+        this.navigation = navigation;
+        this.settings = settings;
+        this.session = session;
+        this.passageZones = passageZones;
+        this.rules = rules;
+        this.detector = detector;
+    }
+
 }

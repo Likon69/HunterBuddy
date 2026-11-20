@@ -1,14 +1,19 @@
 package com.hunterbuddy.behavior.hunter.route.acquisition;
 
-import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
+import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
+import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNavigation;
+import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteSession;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
 
 public final class HunterAcquisition {
-    private final HunterRoute route;
-    private boolean paletteChunksEnabled;
+    private final HunterRouteSession session;
+    private final HunterNavigation navigation;
+    private final HunterRouteRuntime runtime;
+
+    private final boolean paletteChunksEnabled;
     private Double startingHeading;
     private final Deque<Long> eraAnchors = new ArrayDeque<>();
     private Long anchorReturn;
@@ -19,7 +24,6 @@ public final class HunterAcquisition {
     private boolean nothingToAcquire;
     private String acquireFailure;
 
-    public HunterAcquisition(HunterRoute route) { this.route = route; }
 
     public boolean startWindowOpen() { return startWindow; }
 
@@ -37,7 +41,7 @@ public final class HunterAcquisition {
 
     public boolean noTrailYet() { return true; }
 
-    public void markAcquired() { acquired = true; startingHeading = null; route.acquisition().noteArrival(false); returnAnchor = null; route.session().noteDataSuspended(false); }
+    public void markAcquired() { acquired = true; startingHeading = null; this.noteArrival(false); returnAnchor = null; this.session.noteDataSuspended(false); }
 
     public boolean returnAnchorPending() { return returnAnchor != null; }
 
@@ -45,8 +49,8 @@ public final class HunterAcquisition {
         anchorReturn = returnAnchor;
         returnAnchor = null;
         acquired = true;
-        route.runtime().log("ACQUIRE_FAILED_RETURN_TO_ANCHOR anchor=" + HunterCell.x(anchorReturn) + "," + HunterCell.z(anchorReturn) + " distance="
-            + Math.round(route.navigation().distance(anchorReturn)));
+        this.runtime.log("ACQUIRE_FAILED_RETURN_TO_ANCHOR anchor=" + HunterCell.x(anchorReturn) + "," + HunterCell.z(anchorReturn) + " distance="
+            + Math.round(this.navigation.distance(anchorReturn)));
     }
 
     public boolean acquisitionExpired() { return acquireFailure != null && acquireFailure.startsWith("TIMEOUT"); }
@@ -77,7 +81,6 @@ public final class HunterAcquisition {
 
     public void clearNoTrailResult() { nothingToAcquire = false; }
 
-    public void initializePaletteChunks(boolean value) { paletteChunksEnabled = value; }
 
     public void deferAnchorReturn(Long value) { returnAnchor = value; }
 
@@ -92,4 +95,13 @@ public final class HunterAcquisition {
     public boolean hasEraAnchor(Long anchor) { return eraAnchors.contains(anchor); }
 
     public int eraAnchorCount() { return eraAnchors.size(); }
+
+    public HunterAcquisition(HunterRouteSession session, HunterNavigation navigation, HunterRouteRuntime runtime, boolean paletteChunksEnabled, Double startHeading) {
+        this.session = session;
+        this.navigation = navigation;
+        this.runtime = runtime;
+        this.paletteChunksEnabled = paletteChunksEnabled;
+        startingHeading = startHeading;
+    }
+
 }

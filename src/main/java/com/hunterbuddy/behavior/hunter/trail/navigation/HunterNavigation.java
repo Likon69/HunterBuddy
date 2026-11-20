@@ -1,10 +1,15 @@
 package com.hunterbuddy.behavior.hunter.trail.navigation;
 
+import com.hunterbuddy.behavior.hunter.crossing.portals.HunterUserPortals;
+import com.hunterbuddy.behavior.hunter.route.composition.HunterRunState;
+import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteSession;
+import com.hunterbuddy.behavior.hunter.route.composition.HunterSettings;
+import com.hunterbuddy.behavior.hunter.flight.travel.HunterPlayerView;
+import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterPassageZone;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterPathQuery;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterPathResult;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
-import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.spatial.ChunkEra;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCellKnowledge;
@@ -22,18 +27,21 @@ import java.util.function.Consumer;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterNavigation {
-    private final HunterHighways localHighways = new HunterHighways();
     private final HunterTrailChunks chunks;
-    private HunterRoute route;
+    private final HunterRouteRuntime runtime;
+    private final HunterPlayerView player;
+    private final HunterSettings settings;
+    private final HunterRouteSession session;
+    private final HunterUserPortals userPortals;
+
+    private final HunterHighways localHighways = new HunterHighways();
     private static final int NEAREST_TRAIL_REACH = 64;
-    private HunterTrailFronts fronts;
-    private HunterKnownPaths paths;
+    private final HunterTrailFronts fronts;
+    private final HunterKnownPaths paths;
     private final HunterHighways highways = new HunterHighways();
     private HunterTuning measuredTuning;
 
-    public HunterNavigation() { this(new HunterTrailChunks()); }
 
-    public HunterNavigation(HunterTrailChunks chunks) { this.chunks = Objects.requireNonNull(chunks); }
 
     public HunterSegment nearest(HunterGrid grid, HunterDimension dimension, int x, int z, double heading, HunterTuning tuning, ChunkEra era) {
         return nearest(grid, dimension, x, z, heading, tuning, era, false);
@@ -165,31 +173,31 @@ public final class HunterNavigation {
     }
 
     public boolean dataFlightLineValid(double blockX, double blockZ, BlockPos point) {
-        HunterGrid grid = route.runtime().regions().grid();
-        return grid != null && route.navigation().knownLine(grid, route.session().dimension(), blockX / 16, blockZ / 16, HunterCell.key(point.getX() >> 4, point.getZ() >> 4));
+        HunterGrid grid = runtime.regions().grid();
+        return grid != null && this.knownLine(grid, session.dimension(), blockX / 16, blockZ / 16, HunterCell.key(point.getX() >> 4, point.getZ() >> 4));
     }
 
     public boolean dataSearchLineOnTrail(int chunkX, int chunkZ) {
-        HunterGrid grid = route.runtime().regions().grid();
-        return grid != null && route.navigation().knownLine(grid, route.session().dimension(), route.player().x() / 16, route.player().z() / 16, HunterCell.key(chunkX, chunkZ));
+        HunterGrid grid = runtime.regions().grid();
+        return grid != null && this.knownLine(grid, session.dimension(), player.x() / 16, player.z() / 16, HunterCell.key(chunkX, chunkZ));
     }
 
     public ChunkEra eraOf(long cell) {
-        return this.era(route.runtime().regions().grid(), route.session().dimension(), HunterCell.x(cell), HunterCell.z(cell));
+        return this.era(runtime.regions().grid(), session.dimension(), HunterCell.x(cell), HunterCell.z(cell));
     }
 
     private boolean inCorridor(long cell) {
-        return highways.distance(route.session().dimension(), cell) <= route.settings().integer("modern-highway-corridor");
+        return highways.distance(session.dimension(), cell) <= settings.integer("modern-highway-corridor");
     }
 
-    public int vd() { HunterGrid grid = route.runtime().regions().grid(); return grid == null || grid.measuredVd() == 0 ? 4 : grid.measuredVd(); }
+    public int vd() { HunterGrid grid = runtime.regions().grid(); return grid == null || grid.measuredVd() == 0 ? 4 : grid.measuredVd(); }
 
-    public int x() { return route.player().feet().getX() >> 4; }
+    public int x() { return player.feet().getX() >> 4; }
 
-    public int z() { return route.player().feet().getZ() >> 4; }
+    public int z() { return player.feet().getZ() >> 4; }
 
     public HunterTuning tuning() {
-        if (measuredTuning == null) measuredTuning = route.settings().tuning();
+        if (measuredTuning == null) measuredTuning = settings.tuning();
         return measuredTuning;
     }
 
@@ -198,15 +206,15 @@ public final class HunterNavigation {
     public double travelDistance(HunterGrid grid, double x, double z, long key) {
         long current = HunterCell.key((int) Math.floor(x), (int) Math.floor(z));
         if (grid != null && grid.trailMap().contains(current) && grid.trailMap().contains(key)) return graphDistance(grid, current, key);
-        if (paths.straight(grid, route.session().dimension(), x, z, key)) return distance(key);
-        return paths.fieldLength(grid, route.session().dimension(), x, z, key);
+        if (paths.straight(grid, session.dimension(), x, z, key)) return distance(key);
+        return paths.fieldLength(grid, session.dimension(), x, z, key);
     }
 
     public double travelDistance(HunterGrid grid, double x, double z, long key, Long2ByteMap cells) {
         long current = HunterCell.key((int) Math.floor(x), (int) Math.floor(z));
         if (grid != null && grid.trailMap().contains(current) && grid.trailMap().contains(key)) return graphDistance(grid, current, key);
-        if (paths.straight(grid, route.session().dimension(), x, z, key, cells)) return distance(key);
-        return paths.fieldLength(grid, route.session().dimension(), x, z, key);
+        if (paths.straight(grid, session.dimension(), x, z, key, cells)) return distance(key);
+        return paths.fieldLength(grid, session.dimension(), x, z, key);
     }
 
     public HunterPathResult<List<Long>> graphPath(HunterGrid grid, long from, long to) {
@@ -219,7 +227,7 @@ public final class HunterNavigation {
     }
 
     public boolean frontierTowardHighway(HunterFrontier frontier) {
-        HunterGrid grid = route.runtime().regions().grid();
+        HunterGrid grid = runtime.regions().grid();
         HunterTrailMap.Branch branch = grid == null ? null : grid.trailMap().branch(frontier.segment());
         List<Long> line = branch == null ? List.of(frontier.target(), this.ahead(frontier.target(), frontier.heading(), HunterPredictionAdvance.MAX_BLOCKS / 16))
             : grid.trailMap().oriented(branch, frontier.target());
@@ -233,18 +241,18 @@ public final class HunterNavigation {
     public boolean trailCell(long cell) { return eraOf(cell).trail(); }
 
     public HunterTrailExclusions trailExclusions() {
-        return new HunterTrailExclusions(route.session().dimension(), route.settings().integer("modern-highway-corridor"),
-            route.settings().decimal("highway-relevance-blocks"), this::userPortalCell);
+        return new HunterTrailExclusions(session.dimension(), settings.integer("modern-highway-corridor"),
+            settings.decimal("highway-relevance-blocks"), this::userPortalCell);
     }
 
     public boolean userPortalCell(long cell) {
-        HunterGrid grid = route.runtime().regions().grid();
+        HunterGrid grid = runtime.regions().grid();
         if (grid == null) return false;
         int x = HunterCell.x(cell);
         int z = HunterCell.z(cell);
         return grid.portalIndex().query(x, z, x, z).stream()
             .filter(portal -> (int) Math.floor(portal.x() / 16) == x && (int) Math.floor(portal.z() / 16) == z)
-            .anyMatch(portal -> route.ownPortals().userPortals().isUser(route.session().dimension(), portal));
+            .anyMatch(portal -> userPortals.isUser(session.dimension(), portal));
     }
 
     public int nearestTrailReach() { return NEAREST_TRAIL_REACH; }
@@ -255,11 +263,21 @@ public final class HunterNavigation {
 
     public HunterKnownPaths paths() { return paths; }
 
-    public void initializeFronts(HunterTrailFronts value) { fronts = value; }
 
     public void measureTuning(HunterTuning value) { measuredTuning = value; }
 
-    public void initializePaths(HunterKnownPaths value) { paths = value; }
 
-    public void bindRoute(HunterRoute route) { this.route = route; }
+
+    public HunterNavigation(HunterTrailChunks chunks, HunterRouteRuntime runtime, HunterPlayerView player, HunterSettings settings, HunterRouteSession session, HunterRunState runState, HunterUserPortals userPortals) {
+        this.chunks = Objects.requireNonNull(chunks);
+        this.runtime = runtime;
+        this.player = player;
+        this.settings = settings;
+        this.session = session;
+        this.userPortals = userPortals;
+        fronts = new HunterTrailFronts(chunks);
+        paths = new HunterKnownPaths(this, () -> tuning().highwayTolerance(), player::viewDistance,
+            () -> settings.integer("analysis-ticks"), runState::clockTick, runtime::log);
+    }
+
 }

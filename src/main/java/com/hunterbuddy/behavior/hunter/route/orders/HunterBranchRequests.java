@@ -82,7 +82,7 @@ public final class HunterBranchRequests {
     private void parkForRequest(HunterBranchRequest.Request request) {
         request.engage();
         route.runtime().log("REQUEST_ENGAGED branch=" + request.intent().branchId());
-        route.session().rememberBranch(route.session().dimension(), route.branch().branchState());
+        route.session().rememberBranch(route.session().dimension(), route.branch().branchState(route.crossingRun().skipSelected()));
         route.branchControl().postpone(HunterBranchLedger.REQUESTED, " request=" + request.intent().branchId());
         route.branchControl().clearBranch();
     }

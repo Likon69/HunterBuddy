@@ -1,9 +1,13 @@
 package com.hunterbuddy.behavior.hunter.route.branches;
 
+import com.hunterbuddy.behavior.hunter.route.composition.HunterSettings;
+import com.hunterbuddy.behavior.hunter.flight.travel.HunterPlayerView;
+import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
+import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteSession;
+import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNavigation;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterUserPortals;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterRegion;
-import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.trail.map.HunterTrailMap;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterCourseSearch;
@@ -19,9 +23,15 @@ import java.util.Set;
 import net.minecraft.server.network.ChunkFilter;
 
 final class HunterFrontierReveal {
+    private final HunterNavigation navigation;
+    private final HunterRouteSession session;
+    private final HunterRouteRuntime runtime;
+    private final HunterPlayerView player;
+    private final HunterSettings settings;
+    private final HunterUserPortals userPortals;
+
     private static final int CELL_BLOCKS = 16;
     private static final int BUDGET = 50;
-    private final HunterRoute route;
     private final Map<String, Entry> entries = new HashMap<>();
     private final Set<String> skipped = new HashSet<>();
     private final Map<Integer, Integer> discExtents = new HashMap<>();
@@ -31,8 +41,6 @@ final class HunterFrontierReveal {
     private long stamp;
     private boolean windowLogged;
     private boolean dirtyTurn;
-
-    HunterFrontierReveal(HunterRoute route) { this.route = route; }
 
     void reset() {
         entries.clear();
@@ -53,8 +61,8 @@ final class HunterFrontierReveal {
         }
         entries.keySet().retainAll(grid.frontier().keySet());
         skipped.retainAll(grid.frontier().keySet());
-        forbidden = route.navigation().trailExclusions();
-        Exclusions current = new Exclusions(grid.portalEpoch(), route.ownPortals().userPortals().state(), route.settings().integer("modern-highway-corridor"));
+        forbidden = this.navigation.trailExclusions();
+        Exclusions current = new Exclusions(grid.portalEpoch(), this.userPortals.state(), this.settings.integer("modern-highway-corridor"));
         if (!current.equals(exclusions)) {
             entries.values().forEach(Entry::forget);
             exclusions = current;
@@ -69,15 +77,15 @@ final class HunterFrontierReveal {
             skipped.remove(frontier.id());
             return true;
         }
-        if (skipped.add(frontier.id())) route.runtime().log("FRONTIER_SKIPPED_NO_FRONT id=" + frontier.id() + " target=" + HunterCell.x(frontier.target())
+        if (skipped.add(frontier.id())) this.runtime.log("FRONTIER_SKIPPED_NO_FRONT id=" + frontier.id() + " target=" + HunterCell.x(frontier.target())
             + "," + HunterCell.z(frontier.target()));
         return false;
     }
 
     private void recheckOldestRefusal(HunterGrid grid) {
-        long flush = route.navigation().fronts().flushes();
-        long player = HunterCell.key(route.navigation().x(), route.navigation().z());
-        int regions = route.navigation().trailChunks().reliableRegions();
+        long flush = this.navigation.fronts().flushes();
+        long player = HunterCell.key(this.navigation.x(), this.navigation.z());
+        int regions = this.navigation.trailChunks().reliableRegions();
         Entry active = null;
         for (Entry entry : entries.values()) if (entry.scan != null) active = entry;
         if (active != null && (!active.refused() || active.outside(HunterCell.x(player), HunterCell.z(player), regions))) {
@@ -107,32 +115,32 @@ final class HunterFrontierReveal {
     private boolean judge(HunterGrid grid, HunterFrontier frontier) {
         logWindow();
         Entry entry = entry(grid, frontier);
-        long player = HunterCell.key(route.navigation().x(), route.navigation().z());
-        int regions = route.navigation().trailChunks().reliableRegions();
+        long player = HunterCell.key(this.navigation.x(), this.navigation.z());
+        int regions = this.navigation.trailChunks().reliableRegions();
         if (entry.outside(HunterCell.x(player), HunterCell.z(player), regions)) {
-            entry.settle(true, null, ++stamp, route.navigation().fronts().flushes());
+            entry.settle(true, null, ++stamp, this.navigation.fronts().flushes());
             return true;
         }
         if (entry.known && entry.candidate && entry.witness != null && stillFront(grid, player, entry.witness)) return true;
         if (entry.refused()) return false;
-        entry.begin(route.navigation().fronts().flushes());
+        entry.begin(this.navigation.fronts().flushes());
         advance(grid, entry, Integer.MAX_VALUE);
         return entry.candidate;
     }
 
     private Entry entry(HunterGrid grid, HunterFrontier frontier) {
         HunterTrailMap.Branch branch = frontier.segment().isEmpty() ? null : grid.trailMap().branch(frontier.segment());
-        int view = Math.max(1, Math.min(HunterCourseSearch.VIEW_CHUNKS, route.player().viewDistance()));
-        int reach = Math.min(view, HunterTrailFronts.radius(grid, route.player().viewDistance()));
+        int view = Math.max(1, Math.min(HunterCourseSearch.VIEW_CHUNKS, this.player.viewDistance()));
+        int reach = Math.min(view, HunterTrailFronts.radius(grid, this.player.viewDistance()));
         Entry entry = entries.get(frontier.id());
         if (entry != null && entry.target == frontier.target() && entry.reach == reach && entry.sameBranch(branch)) return entry;
-        entry = new Entry(frontier.target(), branch, reach, extent(reach), HunterWorldEdge.blocks(route.session().dimension()) / CELL_BLOCKS);
+        entry = new Entry(frontier.target(), branch, reach, extent(reach), HunterWorldEdge.blocks(this.session.dimension()) / CELL_BLOCKS);
         entries.put(frontier.id(), entry);
         return entry;
     }
 
     private boolean stillFront(HunterGrid grid, long player, long cell) {
-        return route.navigation().fronts().inside(player, cell) && !forbidden.forbidden(cell) && route.navigation().fronts().front(grid, route.session().dimension(), cell);
+        return this.navigation.fronts().inside(player, cell) && !forbidden.forbidden(cell) && this.navigation.fronts().front(grid, this.session.dimension(), cell);
     }
 
     private void advance(HunterGrid grid, Entry entry, int budget) {
@@ -150,7 +158,7 @@ final class HunterFrontierReveal {
                     if (!ChunkFilter.isWithinDistance(centerX, centerZ, entry.reach, x, z, false) || Math.abs(x) > entry.limit || Math.abs(z) > entry.limit) continue;
                     long cell = HunterCell.key(x, z);
                     if (!scan.testCell(cell)) continue;
-                    if (!forbidden.forbidden(cell) && route.navigation().fronts().front(grid, route.session().dimension(), cell)) {
+                    if (!forbidden.forbidden(cell) && this.navigation.fronts().front(grid, this.session.dimension(), cell)) {
                         entry.settle(true, cell, ++stamp, scan.flush());
                         return;
                     }
@@ -176,8 +184,8 @@ final class HunterFrontierReveal {
     private void logWindow() {
         if (windowLogged) return;
         windowLogged = true;
-        int regions = route.navigation().trailChunks().reliableRegions();
-        route.runtime().log("FRONT_WINDOW regions=" + regions + " chunks=" + (2L * regions + 1) * HunterRegion.CHUNKS);
+        int regions = this.navigation.trailChunks().reliableRegions();
+        this.runtime.log("FRONT_WINDOW regions=" + regions + " chunks=" + (2L * regions + 1) * HunterRegion.CHUNKS);
     }
 
     private record Exclusions(long portals, HunterUserPortals.State user, int corridor) {}
@@ -310,4 +318,15 @@ final class HunterFrontierReveal {
             }
         }
     }
+
+    HunterFrontierReveal(HunterNavigation navigation, HunterRouteSession session, HunterRouteRuntime runtime, HunterPlayerView player, HunterSettings settings,
+        HunterUserPortals userPortals) {
+        this.navigation = navigation;
+        this.session = session;
+        this.runtime = runtime;
+        this.player = player;
+        this.settings = settings;
+        this.userPortals = userPortals;
+    }
+
 }

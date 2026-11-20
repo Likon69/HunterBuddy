@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.route.composition;
 
+import com.hunterbuddy.behavior.hunter.trail.navigation.HunterTrailChunks;
 import com.hunterbuddy.behavior.hunter.trail.exits.HunterLineTrails;
 import com.hunterbuddy.behavior.hunter.trail.exits.HunterForkExits;
 import com.hunterbuddy.behavior.hunter.trail.exits.HunterExitRegistry;
@@ -22,7 +23,6 @@ import com.hunterbuddy.behavior.hunter.crossing.passage.HunterPassage;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterPassageZones;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterOwnPortals;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterUserPortals;
-import com.hunterbuddy.behavior.hunter.flight.lava.HunterLavaClearance;
 import com.hunterbuddy.behavior.hunter.flight.lava.HunterLavaHazard;
 import com.hunterbuddy.behavior.hunter.flight.recovery.HunterFlightRecovery;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterFlightDistance;
@@ -42,9 +42,7 @@ import com.hunterbuddy.behavior.hunter.search.HunterSearchSlots;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.trail.following.HunterTrailObservation;
 import com.hunterbuddy.behavior.hunter.trail.following.HunterTrailProgressTracker;
-import com.hunterbuddy.behavior.hunter.trail.navigation.HunterKnownPaths;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNavigation;
-import com.hunterbuddy.behavior.hunter.trail.navigation.HunterTrailFronts;
 import com.hunterbuddy.behavior.mc.navigation.BaritoneBridge;
 import com.hunterbuddy.behavior.mc.inventory.BlackboardEquipmentJournal;
 import com.hunterbuddy.behavior.mc.inventory.EquipmentJournal;
@@ -68,7 +66,7 @@ public final class HunterRoute {
     private final HunterFlightRecovery flightRecovery;
     private final HunterCrossingRun crossingRun;
     private final HunterCrossingApproach crossingApproach;
-    private final HunterCrossingLearning crossingLearning = new HunterCrossingLearning();
+    private final HunterCrossingLearning crossingLearning;
     private final HunterRouteRuntime runtime;
     private final HunterSettings settings;
     private final WorldReader world;
@@ -97,63 +95,59 @@ public final class HunterRoute {
     private final HunterSelectionRun selection;
 
     public HunterRoute(HunterRouteRuntime runtime, HunterSettings settings, WorldReader world, BaritoneBridge baritone, Outputs outputs, HunterPassage passage,
-        HunterPlayerView player, HunterNavigation navigation) {
-        HunterCourse course = new HunterCourse();
-        HunterPilotPosition position = new HunterPilotPosition(this);
-        HunterExitRegistry exits = new HunterExitRegistry(message -> runtime().log(message), cell -> !position.touchesUnreceived(cell));
-        HunterForkExits forks = new HunterForkExits(exits, message -> runtime().log(message), line -> navigation().trailExclusions().towardHighway(line));
-        HunterLineTrails lineTrails = new HunterLineTrails(exits, forks, message -> runtime().log(message),
-            line -> navigation().trailExclusions().permitted(line).size() == line.size());
-        branch = new HunterBranchRun(this);
-        branchControl = new HunterBranchControl(this);
-        requests = new HunterBranchRequests(this);
-        acquisition = new HunterAcquisition(this);
-        lineRun = new HunterLineRun(this, lineTrails, position);
-        trailProgressTracker = new HunterTrailProgressTracker(this);
-        trailObservation = new HunterTrailObservation(this);
-        runState = new HunterRunState(this);
-        session = new HunterRouteSession(this);
-        sessionKeeper = new HunterSessionKeeper(this);
-        flightRecovery = new HunterFlightRecovery(this);
-        HunterCrossingHold hold = new HunterCrossingHold(world, runtime::log);
-        crossingRun = new HunterCrossingRun(this, hold);
-        crossingApproach = new HunterCrossingApproach(this);
-        pilot = new HunterPilot(this, course, position, exits, forks);
-        choice = new HunterBranchChoice(this);
-        movement = new HunterMovement(this);
-        lava = new HunterLavaHazard(this);
-        passageZones = new HunterPassageZones(this);
-        selection = new HunterSelectionRun(this, exits);
+        HunterPlayerView player, HunterTrailChunks trailChunks) {
         this.runtime = runtime;
-        search = new HunterSearchSlots(runtime::log);
         this.settings = settings;
         this.world = world;
-        pendingCells = new HunterPendingCells(world);
-        lava().initializeClearance(new HunterLavaClearance(lava()::floorBelow,
-            lava()::flyingUnderCeiling, () -> settings.integer("nether-lava-clearance")));
         this.baritone = baritone;
         this.outputs = outputs;
         this.passage = passage;
         this.player = Objects.requireNonNull(player);
-        this.navigation = Objects.requireNonNull(navigation);
-        navigation.bindRoute(this);
-        navigation().initializeFronts(new HunterTrailFronts(navigation.trailChunks()));
-        navigation.trailChunks().kind(settings.trailKind());
-        skipMemory = new HunterSkipMemory(this);
+        search = new HunterSearchSlots(runtime::log);
+        pendingCells = new HunterPendingCells(world);
         crossingState = new HunterCrossingState(settings, runtime::log);
-        crossingLearning().initializeKnowledge(new HunterKnowledge(new HunterSignalLearning(settings), new HunterCrossingCost(settings), new HunterCrossingGain(settings)));
-        crossingLearning().initializeCrossingValue(new HunterCrossingValue(settings));
-        navigation().initializePaths(new HunterKnownPaths(navigation, () -> navigation().tuning().highwayTolerance(), player::viewDistance,
-            () -> settings.integer("analysis-ticks"), runState()::clockTick, runtime::log));
-        acquisition().beginHeading(!player.present() ? null : Math.toRadians(player.yaw() + 90));
-        branch().followHeading(acquisition().startingHeading() == null ? 0 : acquisition().startingHeading());
-        acquisition().initializePaletteChunks(player.paletteChunksEnabled());
-        regear = new HunterRegear(this);
+        crossingLearning = new HunterCrossingLearning(new HunterKnowledge(new HunterSignalLearning(settings), new HunterCrossingCost(settings), new HunterCrossingGain(settings)), new HunterCrossingValue(settings));
+        trailChunks.kind(settings.trailKind());
         HunterUserPortals userPortals = new HunterUserPortals(settings, runtime::log, () -> runtime.world().arrival(), startOf(player));
-        ownPortals = new HunterOwnPortals(this, userPortals);
-        runtime.world().ignoreArrivalsWhile(crossingRun()::botCrossing);
-        sessionKeeper().switchDimension(HunterDimension.from(player.dimensionKey()));
+        HunterCourse course = new HunterCourse();
+        HunterPilotPosition position = new HunterPilotPosition(this);
+        HunterCrossingHold hold = new HunterCrossingHold(world, runtime::log);
+        runState = new HunterRunState(settings, runtime);
+        session = new HunterRouteSession(runtime);
+        lava = new HunterLavaHazard(settings, world, runtime, player);
+        flightRecovery = new HunterFlightRecovery(runState, runtime, world);
+        navigation = new HunterNavigation(trailChunks, runtime, player, settings, session, runState, userPortals);
+        HunterExitRegistry exits = new HunterExitRegistry(runtime::log, cell -> !position.touchesUnreceived(cell));
+        HunterForkExits forks = new HunterForkExits(exits, runtime::log, line -> navigation.trailExclusions().towardHighway(line));
+        HunterLineTrails lineTrails = new HunterLineTrails(exits, forks, runtime::log, line -> navigation.trailExclusions().permitted(line).size() == line.size());
+        passageZones = new HunterPassageZones(session, navigation, runtime);
+        trailProgressTracker = new HunterTrailProgressTracker(runState);
+        Double startHeading = !player.present() ? null : Math.toRadians(player.yaw() + 90);
+        acquisition = new HunterAcquisition(session, navigation, runtime, player.paletteChunksEnabled(), startHeading);
+        branch = new HunterBranchRun(acquisition, runState, trailProgressTracker, navigation, session, player, settings, runtime, startHeading == null ? 0 : startHeading);
+        choice = new HunterBranchChoice(branch, navigation, session, runState, search, player, runtime, settings, userPortals);
+        skipMemory = new HunterSkipMemory(branch, choice, passageZones, hold, exits, navigation, session, player, runState, crossingLearning, userPortals, settings, runtime, world);
+        selection = new HunterSelectionRun(choice, exits, session, runtime, player);
+        ownPortals = new HunterOwnPortals(choice, skipMemory, session, navigation, player, runState, runtime, userPortals);
+        movement = new HunterMovement(this);
+        trailObservation = new HunterTrailObservation(this);
+        regear = new HunterRegear(this);
+        branchControl = new HunterBranchControl(this);
+        lineRun = new HunterLineRun(this, lineTrails, position);
+        crossingApproach = new HunterCrossingApproach(this);
+        crossingRun = new HunterCrossingRun(this, hold);
+        requests = new HunterBranchRequests(this);
+        pilot = new HunterPilot(this, course, position, exits, forks);
+        sessionKeeper = new HunterSessionKeeper(this);
+        runtime.world().ignoreArrivalsWhile(crossingRun::botCrossing);
+        sessionKeeper.switchDimension(HunterDimension.from(player.dimensionKey()));
     }
+
+
+
+
+
+
 
     private static HunterUserPortals.Start startOf(HunterPlayerView player) {
         return player.present() ? new HunterUserPortals.Start(HunterDimension.from(player.dimensionKey()), player.x(), player.z()) : null;

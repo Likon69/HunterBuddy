@@ -12,7 +12,7 @@ import com.hunterbuddy.behavior.hunter.crossing.passage.HunterPassage;
 import com.hunterbuddy.behavior.hunter.flight.recovery.HunterRecoveryLanding;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterClientPlayerView;
 import com.hunterbuddy.behavior.hunter.regear.site.HunterMiningRule;
-import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNavigation;
+import com.hunterbuddy.behavior.hunter.trail.navigation.HunterTrailChunks;
 import com.hunterbuddy.behavior.mc.navigation.BaritoneBridge;
 import com.hunterbuddy.behavior.mc.runtime.WorldIdentity;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
@@ -64,7 +64,7 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
         super.onStart(context);
         identity = world.identity();
         passage.clear();
-        route = new HunterRoute(runtime, settings, world, baritone, outputs, passage, new HunterClientPlayerView(world), new HunterNavigation());
+        route = new HunterRoute(runtime, settings, world, baritone, outputs, passage, new HunterClientPlayerView(world), new HunterTrailChunks());
         outputs.mining().breakRule(new HunterMiningRule(route)::allows);
         outputs.mining().protectFromBaritone(List.of(Blocks.OBSIDIAN));
         outputs.placement().airClicks(text -> runtime.log("FRAME_CLICK " + text));

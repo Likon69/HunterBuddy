@@ -1,13 +1,14 @@
 package com.hunterbuddy.behavior.hunter.memory.session;
 
+import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchState;
-import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import java.util.EnumMap;
 import java.util.Map;
 
 public final class HunterRouteSession {
-    private final HunterRoute route;
+    private final HunterRouteRuntime runtime;
+
     private HunterDimension dimension;
     private final Map<HunterDimension, HunterBranchState> branches = new EnumMap<>(HunterDimension.class);
     private boolean stateRestored;
@@ -16,7 +17,6 @@ public final class HunterRouteSession {
     private long suspendedCell;
     private String suspendedSegment;
 
-    public HunterRouteSession(HunterRoute route) { this.route = route; }
 
     public HunterDimension dimension() { return dimension; }
 
@@ -24,7 +24,7 @@ public final class HunterRouteSession {
 
     public String groupExclusion() { return dataSuspended ? suspendedSegment : null; }
 
-    public boolean memoryLoaded() { return route.runtime().regions().memory() != null; }
+    public boolean memoryLoaded() { return runtime.regions().memory() != null; }
 
 
 
@@ -58,5 +58,10 @@ public final class HunterRouteSession {
     public void markRestored() { stateRestored = true; }
 
     public Map<HunterDimension, HunterBranchState> branchesSnapshot() { return new EnumMap<>(branches); }
+
+
+    public HunterRouteSession(HunterRouteRuntime runtime) {
+        this.runtime = runtime;
+    }
 
 }

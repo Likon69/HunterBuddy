@@ -4,8 +4,8 @@ import com.hunterbuddy.behavior.hunter.memory.session.HunterLearningState;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterPendingResult;
 
 public final class HunterCrossingLearning {
-    private HunterKnowledge knowledge;
-    private HunterCrossingValue crossingValue;
+    private final HunterKnowledge knowledge;
+    private final HunterCrossingValue crossingValue;
     private final HunterPendingResult pending = new HunterPendingResult();
 
     public HunterLearningState learningState() {
@@ -24,7 +24,10 @@ public final class HunterCrossingLearning {
 
     public HunterPendingResult pending() { return pending; }
 
-    public void initializeCrossingValue(HunterCrossingValue value) { crossingValue = value; }
 
-    public void initializeKnowledge(HunterKnowledge value) { knowledge = value; }
+    public HunterCrossingLearning(HunterKnowledge knowledge, HunterCrossingValue crossingValue) {
+        this.knowledge = knowledge;
+        this.crossingValue = crossingValue;
+    }
+
 }

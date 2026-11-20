@@ -17,7 +17,7 @@ public final class HunterSessionKeeper {
     public void switchDimension(HunterDimension nextDimension) {
         HunterDimension previous = route.session().dimension();
         route.crossingRun().noteSurfaceExitPending(false);
-        if (previous != null) route.session().rememberBranch(previous, route.branch().branchState());
+        if (previous != null) route.session().rememberBranch(previous, route.branch().branchState(route.crossingRun().skipSelected()));
         route.branchControl().clearBranch();
         route.flightRecovery().resetFlightAnchor();
         route.pendingCells().clear();
@@ -32,7 +32,7 @@ public final class HunterSessionKeeper {
 
     public HunterPilotState pilotState() {
         Map<HunterDimension, HunterBranchState> snapshot = route.session().branchesSnapshot();
-        if (route.session().dimension() != null && !route.session().dataSuspended()) snapshot.put(route.session().dimension(), route.branch().branchState());
+        if (route.session().dimension() != null && !route.session().dataSuspended()) snapshot.put(route.session().dimension(), route.branch().branchState(route.crossingRun().skipSelected()));
         return new HunterPilotState(1, route.choice().attempts(), route.choice().ledger().deferrals(route.runState().clockTick()), snapshot,
             route.runtime().found().reported(), route.skipMemory().skipsStream().filter(node -> !node.user()).map(node -> HunterSkip.at(node,
             route.runState().clockTick())).toList(), route.passageZones().crossings(), false, route.runState().endCandidate(), route.choice().ledger().ends(),

@@ -35,7 +35,7 @@ public final class HunterMovement {
     private int attempts;
     private long version;
 
-    public HunterMovement(HunterRoute route) { this.route = route; arrival = new HunterAirArrival(route); }
+    public HunterMovement(HunterRoute route) { this.route = route; arrival = new HunterAirArrival(this, route.branch(), route.player(), route.settings(), route.runtime()); }
 
     void begin(HunterMoveKind kind, BlockPos goal) {
         if (intent != null && intent.kind() == kind && intent.goal().getX() == goal.getX() && intent.goal().getZ() == goal.getZ()) return;
@@ -76,7 +76,7 @@ public final class HunterMovement {
 
     public boolean netherRoofUnsupported() { return !route.session().stateRestored() && nativeMode() && !route.baritone().elytraAvailable(); }
 
-    public boolean nativeMode() { return nativeProbe != null ? nativeProbe.getAsBoolean() : HunterTravelTree.nativeMode(route); }
+    public boolean nativeMode() { return nativeProbe != null ? nativeProbe.getAsBoolean() : HunterTravelTree.nativeMode(route.player(), route.session(), route.baritone()); }
 
     public boolean classicMode() { return !nativeMode(); }
 
@@ -154,9 +154,9 @@ public final class HunterMovement {
     }
 
     public int cruiseY(List<HunterGroundPoint> path, int feetY) {
-        return route.session().dimension() == HunterDimension.OVERWORLD ? route.settings().integer("overworld-cruise-y")
-            : new HunterCruiseAltitude(route.world()).choose(path, feetY);
+        return HunterCruiseAltitude.cruiseY(route.session().dimension(), route.settings(), route.world(), path, feetY);
     }
+
 
     public boolean trailAllowed(HunterGrid grid, int x, int z) {
         return route.selection().following() && route.selection().contains(HunterCell.key(x, z)) && !route.navigation().trailExclusions().forbidden(HunterCell.key(x, z))

@@ -1,16 +1,21 @@
 package com.hunterbuddy.behavior.hunter.flight.recovery;
 
+import com.hunterbuddy.behavior.mc.world.WorldReader;
+import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
+import com.hunterbuddy.behavior.hunter.route.composition.HunterRunState;
 import com.hunterbuddy.behavior.core.result.ExitReason;
 import com.hunterbuddy.behavior.core.result.FailureCode;
 import com.hunterbuddy.behavior.core.result.OperationFailure;
 import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterGroundBelow;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterPathReason;
-import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterFlightRecovery {
-    private final HunterRoute route;
+    private final HunterRunState runState;
+    private final HunterRouteRuntime runtime;
+    private final WorldReader world;
+
     private static final int BLOCKED_UNREAD_TICKS = 2;
     private static final int MAX_FLIGHT_ANCHOR_ATTEMPTS = 3;
     private HunterBlockedMove blockedMove;
@@ -21,12 +26,11 @@ public final class HunterFlightRecovery {
     private String flightFailure;
     private FailureCode flightFailureCode;
 
-    public HunterFlightRecovery(HunterRoute route) { this.route = route; }
 
     public void noteBlockedFlight(BlockPos goal, HunterPathReason reason) {
         if (rejectedFlight(goal) != null || blockedMove != null && blockedMove.matches(goal)) return;
-        blockedMove = new HunterBlockedMove(goal.toImmutable(), reason, route.runState().clockTick());
-        route.runtime().log("CARROT_BLOCKED reason=" + reason.label() + " target=" + goal.toShortString());
+        blockedMove = new HunterBlockedMove(goal.toImmutable(), reason, runState.clockTick());
+        runtime.log("CARROT_BLOCKED reason=" + reason.label() + " target=" + goal.toShortString());
     }
 
     public void checkRejectedFlight(BlockPos stepTarget) {
@@ -42,7 +46,7 @@ public final class HunterFlightRecovery {
 
     public boolean flightPathBlocked(BlockPos target) {
         return blockedMove != null && blockedMove.matches(target) && rejectedFlight(target) == null
-            && route.runState().clockTick() - blockedMove.notedAt() > BLOCKED_UNREAD_TICKS;
+            && runState.clockTick() - blockedMove.notedAt() > BLOCKED_UNREAD_TICKS;
     }
 
     boolean blockedFlightHeld(Sensors sensors, BlockPos target) {
@@ -57,7 +61,7 @@ public final class HunterFlightRecovery {
     public boolean blockedFlightControlRequired(Sensors sensors, BlockPos target) { return blockedFlightHeld(sensors, target) || blockedFlightControlDue(sensors, target); }
 
     public boolean anchorStanding(Sensors sensors) {
-        return sensors.onGround() && !sensors.gliding() && HunterGroundBelow.drySupportUnderfoot(route.world());
+        return sensors.onGround() && !sensors.gliding() && HunterGroundBelow.drySupportUnderfoot(world);
     }
 
     public boolean flightAnchorExhausted() { return flightAnchorAttempts >= MAX_FLIGHT_ANCHOR_ATTEMPTS; }
@@ -70,7 +74,7 @@ public final class HunterFlightRecovery {
         if (attemptedFlightAnchor == null || !attemptedFlightAnchor.matches(blockedMove.target())) resetFlightAnchor();
         attemptedFlightAnchor = blockedMove;
         flightAnchorAttempts++;
-        route.runtime().log("FLIGHT_PATH_ANCHOR attempt=" + flightAnchorAttempts + " reason=" + blockedMove.reason().label()
+        runtime.log("FLIGHT_PATH_ANCHOR attempt=" + flightAnchorAttempts + " reason=" + blockedMove.reason().label()
             + " target=" + blockedMove.target().toShortString());
         return attemptedFlightAnchor;
     }
@@ -82,10 +86,10 @@ public final class HunterFlightRecovery {
             blockedMove = null;
             return;
         }
-        route.runtime().log("FLIGHT_PATH_ANCHOR_FAILED attempt=" + flightAnchorAttempts + " target=" + attempted.target().toShortString()
+        runtime.log("FLIGHT_PATH_ANCHOR_FAILED attempt=" + flightAnchorAttempts + " target=" + attempted.target().toShortString()
             + " reason=" + reason);
         if (!attempted.matches(target)) return;
-        blockedMove = new HunterBlockedMove(attempted.target(), attempted.reason(), route.runState().clockTick());
+        blockedMove = new HunterBlockedMove(attempted.target(), attempted.reason(), runState.clockTick());
         if (flightAnchorExhausted()) {
             refusedFlight = blockedMove;
             blockedMove = null;
@@ -123,4 +127,11 @@ public final class HunterFlightRecovery {
     void noteFlightFailure(String value) { flightFailure = value; }
 
     void noteFlightFailureCode(FailureCode value) { flightFailureCode = value; }
+
+    public HunterFlightRecovery(HunterRunState runState, HunterRouteRuntime runtime, WorldReader world) {
+        this.runState = runState;
+        this.runtime = runtime;
+        this.world = world;
+    }
+
 }

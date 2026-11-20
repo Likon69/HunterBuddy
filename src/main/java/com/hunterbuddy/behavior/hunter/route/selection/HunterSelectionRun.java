@@ -1,8 +1,11 @@
 package com.hunterbuddy.behavior.hunter.route.selection;
 
+import com.hunterbuddy.behavior.hunter.flight.travel.HunterPlayerView;
+import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
+import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteSession;
+import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchChoice;
 import com.hunterbuddy.behavior.hunter.trail.exits.HunterExitRegistry;
 import com.hunterbuddy.behavior.hunter.flight.following.HunterFollowGoal;
-import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.trail.map.HunterTrailMap;
@@ -15,9 +18,13 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
 public final class HunterSelectionRun {
-    enum Phase { PENDING, ACCESS, FOLLOW }
-    private final HunterRoute route;
+    private final HunterBranchChoice choice;
     private final HunterExitRegistry exits;
+    private final HunterRouteSession session;
+    private final HunterRouteRuntime runtime;
+    private final HunterPlayerView player;
+
+    enum Phase { PENDING, ACCESS, FOLLOW }
     private final Map<String, String> skipped = new HashMap<>();
     private final Map<String, HunterTrailMap.Branch> prepared = new HashMap<>();
     private HunterSelectionPlan plan;
@@ -32,7 +39,6 @@ public final class HunterSelectionRun {
     private HunterFollowGoal goal;
     private int budget;
 
-    public HunterSelectionRun(HunterRoute route, HunterExitRegistry exits) { this.route = route; this.exits = exits; }
 
     public boolean active() { return plan != null; }
     boolean finished() { return active() && plan.finished(); }
@@ -86,23 +92,23 @@ public final class HunterSelectionRun {
 
     public void restore(HunterSelectionPlan value) {
         if (value == null) return;
-        if (!value.valid() || value.dimension() != route.session().dimension()) {
+        if (!value.valid() || value.dimension() != this.session.dimension()) {
             show("selection lost: " + (!value.valid() ? "invalid saved plan" : "other dimension"), false);
-            route.runtime().log("SELECTION_LOST reason=" + (!value.valid() ? "invalid-saved-plan" : "other-dimension"));
+            this.runtime.log("SELECTION_LOST reason=" + (!value.valid() ? "invalid-saved-plan" : "other-dimension"));
             return;
         }
         Map<String, HunterTrailMap.Branch> bits = new HashMap<>();
         value.steps().stream().filter(step -> step.path() != null && step.path().size() >= 2).forEach(step -> bits.put(step.id(), step.branch()));
         install(new HunterSelectionPlan(value.dimension(), List.copyOf(value.steps()), value.index(), value.vertex()), bits);
         List<String> unread = value.steps().stream().filter(step -> step.path() == null && step.start() != null).map(HunterSelectionPlan.Step::id).distinct().toList();
-        if (!unread.isEmpty()) reading = route.runtime().regions().selectionBranches(unread);
+        if (!unread.isEmpty()) reading = this.runtime.regions().selectionBranches(unread);
         show("selection resumed " + Math.min(value.index() + 1, value.steps().size()) + "/" + value.steps().size(), true);
     }
 
     void access(List<Long> cells) {
         line = List.copyOf(cells);
-        budget = route.choice().budgetTicks(HunterPolyline.length(line) * 16
-            + Math.hypot(route.player().x() - (HunterCell.x(line.getFirst()) + .5) * 16, route.player().z() - (HunterCell.z(line.getFirst()) + .5) * 16));
+        budget = this.choice.budgetTicks(HunterPolyline.length(line) * 16
+            + Math.hypot(this.player.x() - (HunterCell.x(line.getFirst()) + .5) * 16, this.player.z() - (HunterCell.z(line.getFirst()) + .5) * 16));
         phase = Phase.ACCESS;
         goal = null;
     }
@@ -118,7 +124,7 @@ public final class HunterSelectionRun {
     }
 
     private void logExits() {
-        route.runtime().log("SELECTION_EXITS added=" + (exits.created() - createdAtStart) + " open=" + exits.open());
+        this.runtime.log("SELECTION_EXITS added=" + (exits.created() - createdAtStart) + " open=" + exits.open());
     }
 
     void follow() { phase = Phase.FOLLOW; waiting = false; }
@@ -128,9 +134,9 @@ public final class HunterSelectionRun {
         int number = plan.index() + 1;
         String finished = plan.current().id();
         if (plan.steps().stream().skip(plan.index() + 1).noneMatch(step -> step.id().equals(finished))) prepared.remove(finished);
-        if (reason == null) route.runtime().log("SELECTION_BRANCH " + number + "/" + plan.steps().size() + " id=" + plan.current().id() + " done");
+        if (reason == null) this.runtime.log("SELECTION_BRANCH " + number + "/" + plan.steps().size() + " id=" + plan.current().id() + " done");
         else {
-            route.runtime().log("SELECTION_SKIP " + number + " id=" + plan.current().id() + " reason=" + reason);
+            this.runtime.log("SELECTION_SKIP " + number + " id=" + plan.current().id() + " reason=" + reason);
             skipped.put(plan.current().id(), "skipped " + number + ": " + reason);
         }
         plan = plan.next();
@@ -144,7 +150,7 @@ public final class HunterSelectionRun {
 
     void cancel(String reason) {
         if (!active()) return;
-        route.runtime().log("SELECTION_CANCEL reason=" + reason);
+        this.runtime.log("SELECTION_CANCEL reason=" + reason);
         logExits();
         corridor.clear();
         reading = null;
@@ -157,7 +163,7 @@ public final class HunterSelectionRun {
     }
 
     void complete() {
-        route.runtime().log("SELECTION_DONE");
+        this.runtime.log("SELECTION_DONE");
         logExits();
         corridor.clear();
         reading = null;
@@ -170,8 +176,17 @@ public final class HunterSelectionRun {
     }
 
     void show(String text, boolean active) {
-        String server = route.runtime().world().server();
+        String server = this.runtime.world().server();
         HunterSelectionView.show(server, plan, text, skipped);
         HunterMapOrders.go(server, text, active);
     }
+
+    public HunterSelectionRun(HunterBranchChoice choice, HunterExitRegistry exits, HunterRouteSession session, HunterRouteRuntime runtime, HunterPlayerView player) {
+        this.choice = choice;
+        this.exits = exits;
+        this.session = session;
+        this.runtime = runtime;
+        this.player = player;
+    }
+
 }
