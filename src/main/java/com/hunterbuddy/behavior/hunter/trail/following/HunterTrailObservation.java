@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.trail.following;
 
+import java.util.function.LongConsumer;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.journal.trace.HunterViewTrace;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
@@ -48,7 +49,7 @@ public final class HunterTrailObservation {
         if (view == null || view.hasVisibleContinuation()) return HunterEndCause.CONTINUES;
         if (route.branch().modernTrail().unseenCorridor(route)) return HunterEndCause.CORRIDOR;
         if (view.endAtBorder() || route.branch().modernTrail().unseenProbesPending(route.world())) return HunterEndCause.CONTINUES;
-        if (route.branch().modernTrail().probesConfirmed(route)) return HunterEndCause.OFF_TRAIL;
+        if (route.branch().modernTrail().probesConfirmed(route.pilot().course().continuing())) return HunterEndCause.OFF_TRAIL;
         if (!view.lost()) return view.endCause();
         return HunterEndCause.CONTINUES;
     }
@@ -58,7 +59,7 @@ public final class HunterTrailObservation {
     }
 
     public boolean confirmedTrailEnd() { return route.movement().nativeMode() ? route.trailObservation().nativeEndConfirmed() : route.branch().modernTrail() != null
-        && route.branch().modernTrail().probesConfirmed(route); }
+        && route.branch().modernTrail().probesConfirmed(route.pilot().course().continuing()); }
 
     public boolean trailEndSeenAhead() {
         if (route.movement().nativeMode()) return route.branch().following() && route.trailObservation().nativeEndConfirmed() && endCause == HunterEndCause.OFF_TRAIL
@@ -104,12 +105,12 @@ public final class HunterTrailObservation {
         else if (endSeenSince == NOT_SEEN) endSeenSince = route.runState().clockTick();
     }
 
-    public void observeVisibleTrail(TickContext ctx) {
+    public void observeVisibleTrail(TickContext ctx, Runnable retrySeed, LongConsumer reengage) {
         HunterModernTrail modernTrail = route.branch().modernTrail();
         if (modernTrail == null || !route.branch().following()) return;
         int radius = route.player().viewDistance();
         modernTrail.route(route);
-        if (modernTrail.observe(ctx, route.runtime().regions().grid(), route.session().dimension(), route.navigation(), radius, route.navigation().tuning())) {
+        if (modernTrail.observe(ctx, route.runtime().regions().grid(), route.session().dimension(), route.navigation(), radius, route.navigation().tuning(), retrySeed, reengage)) {
             HunterMapView view = modernTrail.view();
             route.crossingPolicy().observe(view.branches(), route.runState().clockTick());
             noteUnseenAhead(view);

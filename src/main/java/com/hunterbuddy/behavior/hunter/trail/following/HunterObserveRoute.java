@@ -23,7 +23,7 @@ public final class HunterObserveRoute extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             route.refresh(ctx.tick());
-            route.trailObservation().observeVisibleTrail(ctx);
+            route.trailObservation().observeVisibleTrail(ctx, route.branchControl()::retrySeed, route.branchControl()::reengageBranch);
             route.branch().noteTrailProgress(ctx);
             if (route.movement().nativeMode() && route.movement().flightPlan() != null) {
                 route.movement().flightPlan().pilot().observe(ctx);

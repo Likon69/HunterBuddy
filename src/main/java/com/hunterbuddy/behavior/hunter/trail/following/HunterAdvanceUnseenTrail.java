@@ -58,7 +58,7 @@ public final class HunterAdvanceUnseenTrail extends Action {
                 trail.resetUnseen();
                 return Success.INSTANCE;
             }
-            if (trail.probesConfirmed(route)) {
+            if (trail.probesConfirmed(route.pilot().course().continuing())) {
                 route.branchControl().endBranch("loaded-after-neighborhood-survey", true, HunterEndPlace.LOST, ctx);
                 return Success.INSTANCE;
             }
