@@ -24,10 +24,10 @@ public final class HunterNoteTargetReached extends Action {
             String where = "center=" + reached.chunkX() + "," + reached.chunkZ();
             if (reached.kind() == HunterSearchTarget.Kind.ISLAND) {
                 route.runtime().log("ISLAND_REACHED branch=" + reached.id() + " " + where);
-                route.acquisition().reopenIsland(reached);
+                route.branchControl().reopenIsland(reached);
             } else {
                 route.runtime().log("GROUP_REACHED group=" + reached.id() + " kind=" + reached.kind() + " trails=" + reached.members().size() + " " + where);
-                route.acquisition().beginArrivalAcquisition(heading);
+                route.branchControl().beginArrivalAcquisition(heading);
             }
             route.search().reject(reached);
             route.search().end(reached.kind() == HunterSearchTarget.Kind.ISLAND ? "ISLAND_REACHED" : "GROUP_REACHED");

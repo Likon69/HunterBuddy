@@ -90,7 +90,7 @@ public final class HunterModernTrail {
         forgetSpentIfFar(ctx, radius);
         grid.trailMap().logger(route == null ? line -> {} : route.runtime()::log, ctx.tick());
         grid.trailMap().crossingAngle(settings.decimal("crossing-angle"));
-        if (route != null && grid.trailMap().engaged() == null) route.branch().retrySeed();
+        if (route != null && grid.trailMap().engaged() == null) route.branchControl().retrySeed();
         viewInput = new HunterViewInput(ctx.sensors().x(), ctx.sensors().z(), steadyHeading(), radius);
         view = view(grid, dimension, navigation, viewInput);
         if (view.hasVisibleContinuation()) resetUnseen();
@@ -117,7 +117,7 @@ public final class HunterModernTrail {
         long off = ctx.tick() - offBranchSince;
         if (route == null || off < HunterTrailMap.REENGAGE_TICKS || !onTrail) return;
         if (grid.trailMap().under(new HunterGroundPoint(viewInput.x() / 16, viewInput.z() / 16))) return;
-        route.branch().reengageBranch(off);
+        route.branchControl().reengageBranch(off);
         offBranchSince = ctx.tick();
     }
 

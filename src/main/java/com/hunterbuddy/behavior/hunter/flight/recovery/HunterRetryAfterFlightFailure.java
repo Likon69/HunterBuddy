@@ -23,7 +23,7 @@ public final class HunterRetryAfterFlightFailure extends Action {
                 route.runtime().log("FLIGHT_RETRY reason=" + route.flightRecovery().flightFailure());
             } else if (route.branch().frontier() != null) {
                 route.choice().park(route.branch().frontier().id(), "flight failed: " + route.flightRecovery().flightFailure(), route.branch().frontier().target());
-                route.branch().clearBranch();
+                route.branchControl().clearBranch();
             } else route.runtime().log("FLIGHT_RETRY reason=" + route.flightRecovery().flightFailure());
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }

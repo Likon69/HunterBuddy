@@ -96,11 +96,11 @@ public final class HunterEndCrossing extends Action {
         if (current == HunterDimension.OVERWORLD && current != check.originDimension()) route.crossingRun().noteSurfaceExitPending(true);
         if (!check.returning() && !check.inPlace() && current != check.originDimension()) {
             if (check.skipNode().user() || route.pilot().crossingOrdered(check.skipNode())) route.crossingRun().noteStayAfterUserCrossing(true);
-            route.branch().clearBranch();
+            route.branchControl().clearBranch();
             route.acquisition().deferAcquisition();
             if (check.skipNode().id().equals(route.crossingRun().crossHeadingNode())) {
                 if (route.lineRun().linePlanned()) route.lineRun().beginLine();
-                else route.acquisition().beginArrivalAcquisition(route.crossingRun().crossHeading());
+                else route.branchControl().beginArrivalAcquisition(route.crossingRun().crossHeading());
                 route.crossingRun().noteCrossHeadingNode(null);
             } else route.acquisition().noteArrival(true);
         }

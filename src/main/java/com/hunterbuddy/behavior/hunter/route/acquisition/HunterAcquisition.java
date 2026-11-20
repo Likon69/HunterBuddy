@@ -1,8 +1,6 @@
 package com.hunterbuddy.behavior.hunter.route.acquisition;
 
-import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchLedger;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
-import com.hunterbuddy.behavior.hunter.search.HunterSearchTarget;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -37,24 +35,6 @@ public final class HunterAcquisition {
 
     public boolean trailAcquired() { return acquired; }
 
-    public void beginArrivalAcquisition(double direction) {
-        route.branch().clearBranch();
-        acquired = false;
-        nothingToAcquire = false;
-        acquireFailure = null;
-        startingHeading = direction;
-        route.acquisition().noteArrival(true);
-        route.branch().reopenFrontiers();
-    }
-
-    public void reopenIsland(HunterSearchTarget island) {
-        if (route.choice().ledger().reopen(route.session().dimension(),
-            island.id())) route.runtime().log("BRANCH_REOPENED id=" + island.id() + " dim=" + route.session().dimension() + " was=" + HunterBranchLedger.UNREACHABLE);
-        route.search().forgetIsland(route.session().dimension(), island.id());
-        route.choice().forgetUnknownFrontiers();
-        route.branch().reopenFrontiers();
-    }
-
     public boolean noTrailYet() { return true; }
 
     public void markAcquired() { acquired = true; startingHeading = null; route.acquisition().noteArrival(false); returnAnchor = null; route.session().noteDataSuspended(false); }
@@ -85,7 +65,7 @@ public final class HunterAcquisition {
 
     public Double startingHeading() { return startingHeading; }
 
-    void noteAcquisitionFailure(String value) { acquireFailure = value; }
+    public void noteAcquisitionFailure(String value) { acquireFailure = value; }
 
     public void restoreAcquisition(boolean value) { acquired = value; }
 
@@ -95,7 +75,7 @@ public final class HunterAcquisition {
 
     void noteNoTrailAvailable() { nothingToAcquire = true; }
 
-    void clearNoTrailResult() { nothingToAcquire = false; }
+    public void clearNoTrailResult() { nothingToAcquire = false; }
 
     public void initializePaletteChunks(boolean value) { paletteChunksEnabled = value; }
 

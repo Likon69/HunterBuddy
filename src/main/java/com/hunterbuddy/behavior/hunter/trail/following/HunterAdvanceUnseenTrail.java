@@ -59,7 +59,7 @@ public final class HunterAdvanceUnseenTrail extends Action {
                 return Success.INSTANCE;
             }
             if (trail.probesConfirmed(route)) {
-                route.branch().endBranch("loaded-after-neighborhood-survey", true, HunterEndPlace.LOST, ctx);
+                route.branchControl().endBranch("loaded-after-neighborhood-survey", true, HunterEndPlace.LOST, ctx);
                 return Success.INSTANCE;
             }
             if (view.state() == HunterMapView.EndState.WAIT) surveyTicks++;

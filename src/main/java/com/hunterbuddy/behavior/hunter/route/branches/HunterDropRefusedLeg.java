@@ -20,8 +20,8 @@ public final class HunterDropRefusedLeg extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             if (route.branch().frontier() != null) route.choice().park(route.branch().frontier().id(), route.runState().result(), route.branch().frontier().target());
-            else route.branch().postpone(route.runState().result());
-            route.branch().clearBranch();
+            else route.branchControl().postpone(route.runState().result());
+            route.branchControl().clearBranch();
             route.branch().clearLegRefusal();
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }

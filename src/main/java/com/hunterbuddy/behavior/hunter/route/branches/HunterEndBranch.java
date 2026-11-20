@@ -23,7 +23,7 @@ public final class HunterEndBranch extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            route.branch().endBranch(reason, endPlace == HunterEndPlace.LOST && route.trailObservation().confirmedTrailEnd(), endPlace, ctx);
+            route.branchControl().endBranch(reason, endPlace == HunterEndPlace.LOST && route.trailObservation().confirmedTrailEnd(), endPlace, ctx);
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }

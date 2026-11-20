@@ -26,7 +26,7 @@ public final class HunterNoteSurveyEnded extends Action {
             HunterSurveyRun run = route.search().survey();
             route.runtime().log("SURVEY_END reason=" + end + " round=" + run.round());
             if (end == End.TRAIL) {
-                route.acquisition().beginArrivalAcquisition(run.heading());
+                route.branchControl().beginArrivalAcquisition(run.heading());
                 route.search().finishSurvey();
                 route.search().end("SURVEY_TRAIL");
             } else route.search().finishSurvey();

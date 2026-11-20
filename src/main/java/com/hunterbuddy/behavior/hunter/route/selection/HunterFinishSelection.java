@@ -13,7 +13,7 @@ final class HunterFinishSelection extends Action {
 
     @Override protected NodeResult onActionTick(TickContext ctx) {
         route.selection().complete();
-        route.acquisition().beginArrivalAcquisition(route.branch().heading());
+        route.branchControl().beginArrivalAcquisition(route.branch().heading());
         return Success.INSTANCE;
     }
 }

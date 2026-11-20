@@ -170,7 +170,7 @@ public final class HunterPilotTree {
     }
 
     private static Node resumeSuspended(HunterRoute route) {
-        return guard("branch-suspended-and-resumable", route.session()::resumableAfterMissingData,
+        return guard("branch-suspended-and-resumable", route.branchControl()::resumableAfterMissingData,
             HunterTreeKit.fallback("RESUME", new HunterResumeBranch(route), new HunterNoteRouteFailure(route, "RESUME")));
     }
 

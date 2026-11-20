@@ -40,7 +40,7 @@ final class HunterBeginSelectionBranch extends Action {
             if (start < 0 || end <= start) return fail(FailureCode.UNREACHABLE, "planned branch endpoints no longer available");
             line = line.subList(start, end + 1);
             if (plan.vertex() >= line.size()) return fail(FailureCode.UNREACHABLE, "saved branch cursor outside planned path");
-            route.branch().clearBranch();
+            route.branchControl().clearBranch();
             route.acquisition().markAcquired();
             route.navigation().paths().forget();
             route.selection().access(line);

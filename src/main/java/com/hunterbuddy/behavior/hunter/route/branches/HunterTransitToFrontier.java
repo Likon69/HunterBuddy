@@ -57,19 +57,19 @@ public final class HunterTransitToFrontier extends Action {
             HunterTrailMap.Branch entered = grid.trailMap().branch(route.branch().frontier().segment());
             if (entered != null && route.choice().ledger().unseen(route.branch().frontier().id())) {
                 grid.trailMap().resumeEnd(entered.id(), route.branch().frontier().heading());
-                route.branch().resumeBand(route.branch().frontier().target(), grid.trailMap().tangent());
+                route.branchControl().resumeBand(route.branch().frontier().target(), grid.trailMap().tangent());
             } else if (route.branch().frontier().segment().isEmpty()) {
                 grid.removeFrontier(route.branch().frontier().id());
-                route.branch().selectBand(route.branch().frontier().target(), route.branch().frontier().heading());
+                route.branchControl().selectBand(route.branch().frontier().target(), route.branch().frontier().heading());
             } else if (route.navigation().era(grid, route.session().dimension(), x, z) == ChunkEra.MODERN_STORED) {
-                route.branch().selectBand(route.branch().frontier().target(), route.branch().frontier().heading());
+                route.branchControl().selectBand(route.branch().frontier().target(), route.branch().frontier().heading());
             } else {
                 HunterSegment segment = grid.segments().get(route.branch().frontier().segment());
                 if (segment != null && segment.era() != ChunkEra.OLD_112) segment = null;
                 if (segment == null) segment = route.navigation().nearest(grid, route.session().dimension(), x, z, route.branch().frontier().heading(),
                     route.navigation().tuning(), ChunkEra.OLD_112);
-                if (segment != null) route.branch().select(segment, route.branch().frontier().heading());
-                else route.branch().selectBand(route.branch().frontier().target(), route.branch().frontier().heading());
+                if (segment != null) route.branchControl().select(segment, route.branch().frontier().heading());
+                else route.branchControl().selectBand(route.branch().frontier().target(), route.branch().frontier().heading());
             }
             if (entered != null && !route.choice().ledger().unseen(route.branch().frontier().id())) grid.trailMap().enter(entered,
                 route.branch().frontier().target(), route.branch().frontier().heading());

@@ -20,7 +20,7 @@ final class HunterResumeSelectionTrail extends Action {
         Long anchor = line.isEmpty() ? plan.steps().get(Math.min(plan.index(), plan.steps().size() - 1)).start()
             : line.get(Math.min(plan.vertex(), line.size() - 1));
         if (anchor == null) return fail(FailureCode.UNREACHABLE, "selected branch has no path to resume");
-        route.branch().resumeBand(anchor, route.branch().heading());
+        route.branchControl().resumeBand(anchor, route.branch().heading());
         route.runtime().log("SELECTION_HANDOFF reason=replaced-by-map-order following=" + route.branch().following());
         return Success.INSTANCE;
     }

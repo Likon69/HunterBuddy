@@ -21,7 +21,7 @@ final class HunterAdvanceSelection extends Action {
 
     @Override protected NodeResult onActionTick(TickContext ctx) {
         route.selection().advance(skipped ? reason != null ? reason : route.runState().failure(ctx) : null);
-        route.branch().clearBranch();
+        route.branchControl().clearBranch();
         return Success.INSTANCE;
     }
 }

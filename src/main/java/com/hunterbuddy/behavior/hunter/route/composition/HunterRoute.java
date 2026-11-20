@@ -26,6 +26,7 @@ import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteSession;
 import com.hunterbuddy.behavior.hunter.regear.session.HunterRegear;
 import com.hunterbuddy.behavior.hunter.route.acquisition.HunterAcquisition;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchChoice;
+import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchControl;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchLedger;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchRun;
 import com.hunterbuddy.behavior.hunter.route.line.HunterLineRun;
@@ -38,7 +39,6 @@ import com.hunterbuddy.behavior.hunter.trail.following.HunterTrailObservation;
 import com.hunterbuddy.behavior.hunter.trail.following.HunterTrailProgressTracker;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterKnownPaths;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNavigation;
-import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNode;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterTrailFronts;
 import com.hunterbuddy.behavior.mc.navigation.BaritoneBridge;
 import com.hunterbuddy.behavior.mc.inventory.BlackboardEquipmentJournal;
@@ -51,6 +51,7 @@ import net.minecraft.util.math.BlockPos;
 public final class HunterRoute {
 
     private final HunterBranchRun branch;
+    private final HunterBranchControl branchControl;
     private final HunterAcquisition acquisition;
     private final HunterLineRun lineRun;
     private final HunterTrailProgressTracker trailProgressTracker;
@@ -91,6 +92,7 @@ public final class HunterRoute {
     public HunterRoute(HunterRouteRuntime runtime, HunterSettings settings, WorldReader world, BaritoneBridge baritone, Outputs outputs, HunterPassage passage,
         HunterPlayerView player, HunterNavigation navigation) {
         branch = new HunterBranchRun(this);
+        branchControl = new HunterBranchControl(this);
         acquisition = new HunterAcquisition(this);
         lineRun = new HunterLineRun(this);
         trailProgressTracker = new HunterTrailProgressTracker(this);
@@ -225,7 +227,7 @@ public final class HunterRoute {
 
     public boolean resumeFollowing() {
         choice().ledger().release(session().dimension(), HunterBranchLedger.REQUESTED);
-        runtime.log("REQUEST_RESUMED case=" + branch().applyBranch() + " following=" + branch().following());
+        runtime.log("REQUEST_RESUMED case=" + branchControl().applyBranch() + " following=" + branch().following());
         return branch().following();
     }
 
@@ -240,19 +242,14 @@ public final class HunterRoute {
         request.engage();
         runtime.log("REQUEST_ENGAGED branch=" + request.intent().branchId());
         session().rememberBranch(session().dimension(), branch().branchState());
-        branch().postpone(HunterBranchLedger.REQUESTED, " request=" + request.intent().branchId());
-        branch().clearBranch();
+        branchControl().postpone(HunterBranchLedger.REQUESTED, " request=" + request.intent().branchId());
+        branchControl().clearBranch();
     }
 
     public void finishRequest() {
         HunterBranchRequest.Request request = request();
         request.finish();
         runtime.log("REQUEST_DONE branch=" + request.intent().branchId() + " engaged=" + runtime.regions().grid().trailMap().engaged());
-    }
-
-    public void parkForCrossing(HunterNode node) {
-        branch().postpone(HunterBranchLedger.CROSSING_NOW, " node=" + node.id());
-        branch().clearBranch();
     }
 
     int escapeBudgetTicks() {
@@ -269,6 +266,8 @@ public final class HunterRoute {
     }
 
     public HunterBranchRun branch() { return branch; }
+
+    public HunterBranchControl branchControl() { return branchControl; }
 
     public HunterCrossingState crossingPolicy() { return crossingState; }
 

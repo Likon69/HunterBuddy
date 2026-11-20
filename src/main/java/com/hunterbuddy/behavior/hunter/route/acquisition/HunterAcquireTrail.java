@@ -61,7 +61,7 @@ public final class HunterAcquireTrail extends Action {
 
 
     private void followBand(long center, double direction, TickContext ctx) {
-        route.branch().selectBand(center, direction);
+        route.branchControl().selectBand(center, direction);
         route.trailObservation().observeVisibleTrail(ctx);
         if (route.branch().modernTrail() != null) route.branch().followHeading(route.branch().modernTrail().steadyHeading());
         HunterMapView view = route.branch().modernTrail() == null ? null : route.branch().modernTrail().view();
@@ -157,7 +157,7 @@ public final class HunterAcquireTrail extends Action {
         if (segment != null) {
             if (route.acquisition().arrival()) heading = direction(segment.centerline().stream()
                 .max(Comparator.comparingDouble(cell -> distance(cell, ctx))).orElseThrow(), ctx);
-            route.branch().select(segment, heading);
+            route.branchControl().select(segment, heading);
             route.movement().aim(route.branch().lastKnown(), ctx);
             noteTrailAfterCrossing();
             route.acquisition().markAcquired();

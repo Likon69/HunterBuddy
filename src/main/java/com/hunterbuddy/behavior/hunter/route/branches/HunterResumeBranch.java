@@ -18,7 +18,7 @@ public final class HunterResumeBranch extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            route.session().resumeAfterMissingData();
+            route.branchControl().resumeAfterMissingData();
             return Success.INSTANCE;
         } catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
     }

@@ -241,7 +241,7 @@ public final class HunterLineRun {
         double cap = to > from ? Math.atan2(HunterCell.z(lineCells.get(to)) - HunterCell.z(lineCells.get(from)),
             HunterCell.x(lineCells.get(to)) - HunterCell.x(lineCells.get(from))) : lineHeading;
         dropLine(text.startsWith("done") ? "LINE_FLOWN" : "LINE_CANCELLED");
-        route.acquisition().beginArrivalAcquisition(cap);
+        route.branchControl().beginArrivalAcquisition(cap);
         HunterMapOrders.go(route.runtime().world().server(), "cross here: " + text, false);
     }
 

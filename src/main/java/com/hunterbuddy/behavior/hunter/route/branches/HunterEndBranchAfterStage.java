@@ -24,7 +24,7 @@ public final class HunterEndBranchAfterStage extends Action {
             String failure = route.runState().failure(ctx);
             route.runState().noteFailure(ctx, stage);
             int colon = failure.indexOf(": ");
-            route.branch().endBranch("stage " + stage + ": " + (colon < 0 ? failure : failure.substring(colon + 2)), false, HunterEndPlace.NONE, ctx);
+            route.branchControl().endBranch("stage " + stage + ": " + (colon < 0 ? failure : failure.substring(colon + 2)), false, HunterEndPlace.NONE, ctx);
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
