@@ -99,7 +99,7 @@ public final class HunterMovement {
         route.flightRecovery().checkRefusedFlight(destination);
         if (route.flightRecovery().blockedMove() != null && !route.flightRecovery().blockedMove().matches(destination)) route.flightRecovery().noteBlockedMove(null);
         HunterGrid grid = route.runtime().regions().grid();
-        if (!route.navigation().trailAllowed(grid, destination.getX() >> 4, destination.getZ() >> 4)) {
+        if (!route.movement().trailAllowed(grid, destination.getX() >> 4, destination.getZ() >> 4)) {
             refuseOffTrail(grid, destination);
             return;
         }
@@ -153,6 +153,13 @@ public final class HunterMovement {
     public int cruiseY(List<HunterGroundPoint> path, int feetY) {
         return route.session().dimension() == HunterDimension.OVERWORLD ? route.settings().integer("overworld-cruise-y")
             : new HunterCruiseAltitude(route.world()).choose(path, feetY);
+    }
+
+    public boolean trailAllowed(HunterGrid grid, int x, int z) {
+        return route.selection().following() && route.selection().contains(HunterCell.key(x, z)) && !route.navigation().trailExclusions().forbidden(HunterCell.key(x, z))
+            || route.search().active() && !route.search().dataUnavailable() || route.branch().modernTrail() != null && route.branch().following()
+                && route.branch().modernTrail().unseenAllowed(route, x, z)
+            || route.navigation().allowed(grid, route.session().dimension(), x, z) || grid != null && grid.trailMap().owner(HunterCell.key(x, z)) != null;
     }
 
     public FlightPlan flightPlan() { return flightPlan; }

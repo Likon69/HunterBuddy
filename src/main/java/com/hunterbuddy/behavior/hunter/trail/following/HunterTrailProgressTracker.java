@@ -40,11 +40,10 @@ public final class HunterTrailProgressTracker {
         trailObservedAt = -1;
     }
 
-    void noteTrailProgress(TickContext ctx) {
-        if (route.branch().lastKnown() == null || route.branch().frontierChosen()) return;
+    public void noteTrailProgress(TickContext ctx, HunterModernTrail modernTrail) {
         if (trailGainAt < 0 || trailObservedAt >= 0 && ctx.tick() - trailObservedAt > 40) trailGainAt = ctx.tick();
         trailObservedAt = ctx.tick();
-        double gained = route.branch().modernTrail() == null ? 0 : route.branch().modernTrail().gain(ctx.tick());
+        double gained = modernTrail == null ? 0 : modernTrail.gain(ctx.tick());
         if (gained <= 0) return;
         trailMaximum += gained / 16;
         if (trailMaximum - trailProven < 1) return;

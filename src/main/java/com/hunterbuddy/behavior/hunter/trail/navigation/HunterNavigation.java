@@ -164,44 +164,14 @@ public final class HunterNavigation {
         return nearest;
     }
 
-    public boolean trailAllowed(HunterGrid grid, int x, int z) {
-        return route.selection().following() && route.selection().contains(HunterCell.key(x, z)) && !trailExclusions().forbidden(HunterCell.key(x, z))
-            || route.search().active() && !route.search().dataUnavailable() || route.branch().modernTrail() != null && route.branch().following()
-                && route.branch().modernTrail().unseenAllowed(route, x, z)
-            || this.allowed(grid, route.session().dimension(), x, z) || grid != null && grid.trailMap().owner(HunterCell.key(x, z)) != null;
+    public boolean dataFlightLineValid(double blockX, double blockZ, BlockPos point) {
+        HunterGrid grid = route.runtime().regions().grid();
+        return grid != null && route.navigation().knownLine(grid, route.session().dimension(), blockX / 16, blockZ / 16, HunterCell.key(point.getX() >> 4, point.getZ() >> 4));
     }
 
-    public boolean knownFieldPending() {
-        if (!route.branch().noCurrentBranch() || route.crossingApproach().approachKey() != null) return false;
-        route.choice().clearFieldPending();
-        HunterNode node = route.crossingRun().stayAfterUserCrossing() ? null : route.skipMemory().best();
-        if (skipFieldPending(node)) return true;
-        if (node != null) return false;
-        if (!route.crossingRun().stayAfterUserCrossing() && !route.crossingRun().crossingRefused() && route.branch().frontierExhausted()) {
-            route.choice().clearFieldPending();
-            node = route.skipMemory().lateBest();
-            if (skipFieldPending(node)) return true;
-            if (node != null) return false;
-        }
-        return frontierFieldPending();
-    }
-
-    private boolean skipFieldPending(HunterNode node) {
-        return route.choice().fieldPending() || node != null && Double.isNaN(nodeDistance(node));
-    }
-
-    private boolean frontierFieldPending() {
-        route.choice().clearFieldPending();
-        route.choice().best();
-        boolean ownPortalSearchDue = (!route.crossingRun().stayAfterUserCrossing() && !route.choice().fieldPending() && !route.crossingRun().crossingRefused()
-            && route.branch().frontierExhausted());
-        if (ownPortalSearchDue) route.ownPortals().noteOwnPortalFieldPending();
-        return route.choice().fieldPending();
-    }
-
-    private double nodeDistance(HunterNode node) {
-        return travelDistance(route.runtime().regions().grid(node.dimension()), route.player().feet().getX() / 16.0, route.player().feet().getZ() / 16.0,
-            HunterCell.key(node.chunkX(), node.chunkZ()));
+    public boolean dataSearchLineOnTrail(int chunkX, int chunkZ) {
+        HunterGrid grid = route.runtime().regions().grid();
+        return grid != null && route.navigation().knownLine(grid, route.session().dimension(), route.player().x() / 16, route.player().z() / 16, HunterCell.key(chunkX, chunkZ));
     }
 
     public ChunkEra eraOf(long cell) {
@@ -239,8 +209,12 @@ public final class HunterNavigation {
         return paths.fieldLength(grid, route.session().dimension(), x, z, key);
     }
 
+    public HunterPathResult<List<Long>> graphPath(HunterGrid grid, long from, long to) {
+        return grid.trailMap().path(from, to, cell -> inCorridor(cell) || userPortalCell(cell));
+    }
+
     private double graphDistance(HunterGrid grid, long from, long to) {
-        HunterPathResult<List<Long>> path = grid.trailMap().path(from, to, cell -> inCorridor(cell) || userPortalCell(cell));
+        HunterPathResult<List<Long>> path = graphPath(grid, from, to);
         return path instanceof HunterPathResult.Ready<List<Long>> ready ? HunterPolyline.length(ready.value()) : Double.POSITIVE_INFINITY;
     }
 

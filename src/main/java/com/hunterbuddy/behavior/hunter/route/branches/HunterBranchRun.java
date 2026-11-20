@@ -67,7 +67,14 @@ public final class HunterBranchRun {
 
     public boolean frontiersExhausted() { return noCurrentBranch() && frontierExhausted; }
 
-    public boolean overworldTrailExhausted() { return frontierExhausted && route.pilot().noOpenExits(HunterDimension.OVERWORLD); }
+    public double acquisitionHeading() { return route.acquisition().startingHeading() == null ? route.branch().heading() : route.acquisition().startingHeading(); }
+
+    public boolean keepsRestoredSegment() { return route.branch().segment().era() == ChunkEra.OLD_112 && route.navigation().trailChunks().follows(route.branch().segment().era()); }
+
+    public void noteTrailProgress(TickContext ctx) {
+        if (route.branch().lastKnown() == null || route.branch().frontierChosen()) return;
+        route.trailProgressTracker().noteTrailProgress(ctx, modernTrail);
+    }
 
     public boolean noBranch() { return true; }
 
@@ -110,7 +117,7 @@ public final class HunterBranchRun {
                 modernTrail = new HunterModernTrail(route.settings(), heading);
                 modernTrail.restoreFollowed(branch.followed());
             }
-            if (segment != null && !route.session().keepsRestoredSegment()) segment = null;
+            if (segment != null && !route.branch().keepsRestoredSegment()) segment = null;
         }
         if (lastKnown == null && frontier == null) {
             clearBranch();
@@ -188,7 +195,7 @@ public final class HunterBranchRun {
         if (Math.cos(heading - direction) < 0) heading += Math.PI;
         lastKnown = chosen.centerline().stream().min(Comparator.comparingDouble(route.navigation()::distance)).orElseThrow();
         route.runtime().regions().grid().trailMap().select(chosen.id(), lastKnown, direction);
-        modernTrail = new HunterModernTrail(route.settings(), heading, route.crossingRun().arrival());
+        modernTrail = new HunterModernTrail(route.settings(), heading, route.acquisition().arrival());
         route.acquisition().clearEraAnchors();
         route.acquisition().rememberEraAnchor(lastKnown);
         route.trailProgressTracker().resetTrailProgress();
@@ -201,7 +208,7 @@ public final class HunterBranchRun {
         route.choice().forgetUnknownFrontiers();
         heading = direction;
         lastKnown = center;
-        modernTrail = new HunterModernTrail(route.settings(), direction, route.crossingRun().arrival());
+        modernTrail = new HunterModernTrail(route.settings(), direction, route.acquisition().arrival());
         route.acquisition().clearEraAnchors();
         route.acquisition().rememberEraAnchor(lastKnown);
         route.trailProgressTracker().resetTrailProgress();
@@ -215,7 +222,7 @@ public final class HunterBranchRun {
         segment = null;
         heading = direction;
         lastKnown = center;
-        modernTrail = new HunterModernTrail(route.settings(), direction, route.crossingRun().arrival());
+        modernTrail = new HunterModernTrail(route.settings(), direction, route.acquisition().arrival());
         route.acquisition().clearEraAnchors();
         route.acquisition().rememberEraAnchor(center);
         route.trailProgressTracker().resetTrailProgress();
@@ -259,7 +266,7 @@ public final class HunterBranchRun {
             : HunterTrailSeed.component(center, reach, trail.and(HunterTrailSeed.corridor(center, followed, grid.trailMap().width() / 2)));
         Double toward = towardFront(grid, center);
         if (toward == null) { route.runtime().log("MAP_SEED_SKIPPED reason=no-front-or-hold cells=" + cells.size() + " " + seedCensus(grid, center)); return null; }
-        HunterTrailSeed.Fit fit = HunterTrailSeed.fit(cells, grid.trailMap().followedHeading() == null ? route.acquisition().acquisitionHeading() : toward);
+        HunterTrailSeed.Fit fit = HunterTrailSeed.fit(cells, grid.trailMap().followedHeading() == null ? route.branch().acquisitionHeading() : toward);
         if (fit == null) { route.runtime().log("MAP_SEED_SKIPPED reason=insufficient-known-trail cells=" + cells.size()); return null; }
         boolean continues = followed != null && HunterTrailSeed.reachesAhead(corridor, reach)
             && HunterTrailSeed.apart(fit.direction().axis(), followed, Math.toRadians(route.settings().decimal("crossing-angle")));
@@ -270,7 +277,7 @@ public final class HunterBranchRun {
         if (seeded == null) { route.runtime().log("MAP_SEED_SKIPPED reason=seed-region-or-overlap " + seedCensus(grid, center)); return null; }
         route.runtime().log("MAP_SEED id=" + seeded.id() + " cells=" + fit.cells() + " line=" + seeded.line().size() + " width=" + fit.width()
             + " axis=" + Math.round(Math.toDegrees(fit.direction().axis())) + " sense=" + Math.round(Math.toDegrees(fit.direction().sense()))
-            + " toward=" + Math.round(Math.toDegrees(toward)) + " look=" + Math.round(Math.toDegrees(route.acquisition().acquisitionHeading()))
+            + " toward=" + Math.round(Math.toDegrees(toward)) + " look=" + Math.round(Math.toDegrees(route.branch().acquisitionHeading()))
             + " followed=" + (followed == null ? "none" : Math.round(Math.toDegrees(followed))) + " corridor=" + corridor.size() + " continues=" + continues);
         return seeded;
     }

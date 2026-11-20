@@ -6,15 +6,11 @@ import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterKnownPaths;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNode;
-import com.hunterbuddy.behavior.hunter.trail.navigation.HunterTrailChunks;
 import java.util.Comparator;
-import java.util.HashMap;
-import java.util.Map;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterCrossingApproach {
     private final HunterRoute route;
-    private final Map<Long, Integer> approachFailures = new HashMap<>();
     private Long approachKey;
     private HunterNode approachNode;
     private HunterCrossing approachCrossing;
@@ -56,20 +52,6 @@ public final class HunterCrossingApproach {
 
     private BlockPos approachPoint(HunterNode node) {
         return new BlockPos((int) Math.floor(node.x()), route.player().feet().getY(), (int) Math.floor(node.z()));
-    }
-
-    public void openPortalCorridor(HunterNode node) {
-        if (node.square() != HunterNode.Square.SEEN_PORTAL) return;
-        if (route.passageZones().open(node, route.navigation(), route.runtime().regions().grid(), route.navigation().vd() + HunterTrailChunks.ALLOWED_REACH)) {
-            route.runtime().log("OFF_TRAIL_EXCEPTION_ENTERED reason=SEEN_PORTAL portal=" + node.id() + " dim=" + node.dimension() + " chunk=" + node.chunkX()
-                + "," + node.chunkZ());
-        }
-    }
-
-    public void closePortalCorridor(HunterNode node, String result) {
-        if (node != null && route.passageZones().opened(node)) {
-            route.runtime().log("OFF_TRAIL_EXCEPTION_EXITED reason=SEEN_PORTAL portal=" + node.id() + " result=" + result + " kept=true");
-        }
     }
 
     void startApproach() {
@@ -118,8 +100,6 @@ public final class HunterCrossingApproach {
         return approachPoint;
     }
 
-    public int approachFailures(HunterNode node) { return approachFailures.getOrDefault(HunterCell.key(node.chunkX(), node.chunkZ()), 0); }
-
     public int approachBudgetTicks() {
         BlockPos point = crossingApproachPoint();
         double blocks = point == null ? 0 : route.navigation().travelDistance(route.runtime().regions().grid(), route.player().x() / 16, route.player().z() / 16,
@@ -132,7 +112,4 @@ public final class HunterCrossingApproach {
     public boolean crossingApproachActive() { return approachKey != null; }
 
     public Long approachKey() { return approachKey; }
-
-    Integer noteApproachFailure(Long key, Integer value, java.util.function.BiFunction<? super Integer, ? super Integer, ? extends Integer> merge) {
-        return approachFailures.merge(key, value, merge); }
 }

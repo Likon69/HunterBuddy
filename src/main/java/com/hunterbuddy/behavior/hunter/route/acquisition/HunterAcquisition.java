@@ -1,11 +1,7 @@
 package com.hunterbuddy.behavior.hunter.route.acquisition;
 
-import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchLedger;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
-import com.hunterbuddy.behavior.hunter.search.HunterGroupCandidates;
-import com.hunterbuddy.behavior.hunter.search.HunterGroupLookup;
-import com.hunterbuddy.behavior.hunter.search.HunterGroupRules;
 import com.hunterbuddy.behavior.hunter.search.HunterSearchTarget;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import java.util.ArrayDeque;
@@ -20,18 +16,22 @@ public final class HunterAcquisition {
     private Long anchorReturn;
     private Long returnAnchor;
     private boolean startWindow = true;
+    private boolean arrival;
     private boolean acquired;
     private boolean nothingToAcquire;
     private String acquireFailure;
 
     public HunterAcquisition(HunterRoute route) { this.route = route; }
 
-    public boolean deferOrders() {
-        boolean acquisitionNotWaiting = (route.branch().lastKnown() != null || acquired || acquireFailure != null || nothingToAcquire
-            || route.search().active() || route.branch().frontierChosen() || anchorReturn != null || route.lineRun().lineActive());
-        if (acquisitionNotWaiting) startWindow = false;
-        return startWindow;
-    }
+    public boolean startWindowOpen() { return startWindow; }
+
+    public void closeStartWindow() { startWindow = false; }
+
+    public boolean settled() { return acquired || acquireFailure != null || nothingToAcquire || anchorReturn != null; }
+
+    public boolean arrival() { return arrival; }
+
+    public void noteArrival(boolean value) { arrival = value; }
 
     public boolean paletteChunksDisabled() { return !paletteChunksEnabled; }
 
@@ -43,7 +43,7 @@ public final class HunterAcquisition {
         nothingToAcquire = false;
         acquireFailure = null;
         startingHeading = direction;
-        route.crossingRun().noteArrival(true);
+        route.acquisition().noteArrival(true);
         route.branch().reopenFrontiers();
     }
 
@@ -57,17 +57,7 @@ public final class HunterAcquisition {
 
     public boolean noTrailYet() { return true; }
 
-    public double acquisitionHeading() { return startingHeading == null ? route.branch().heading() : startingHeading; }
-
-    public boolean knownGroupAvailable() {
-        HunterGrid grid = route.runtime().regions().grid();
-        return grid != null && HunterGroupLookup.find(route, HunterGroupCandidates.fromGrid(grid), HunterGroupRules.of(route.settings()),
-            route.branch().branchIdentity(grid)).stream()
-            .anyMatch(group -> route.flightRecovery().flightTargetAllowed(group.point(route.player().feet().getY()))
-                && route.session().dataSearchLineOnTrail(group.chunkX(), group.chunkZ()));
-    }
-
-    public void markAcquired() { acquired = true; startingHeading = null; route.crossingRun().noteArrival(false); returnAnchor = null; route.session().noteDataSuspended(false); }
+    public void markAcquired() { acquired = true; startingHeading = null; route.acquisition().noteArrival(false); returnAnchor = null; route.session().noteDataSuspended(false); }
 
     public boolean returnAnchorPending() { return returnAnchor != null; }
 

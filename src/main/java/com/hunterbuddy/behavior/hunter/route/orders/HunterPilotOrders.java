@@ -39,9 +39,16 @@ public final class HunterPilotOrders {
 
     private final Set<HunterMapOrders.Order> waitingNoted = Collections.newSetFromMap(new IdentityHashMap<>());
 
+    private boolean deferOrders() {
+        boolean acquisitionNotWaiting = (route.branch().lastKnown() != null || route.acquisition().settled()
+            || route.search().active() || route.branch().frontierChosen() || route.lineRun().lineActive());
+        if (acquisitionNotWaiting) route.acquisition().closeStartWindow();
+        return route.acquisition().startWindowOpen();
+    }
+
     public void applyMapOrders() {
         String server = route.runtime().world().server();
-        boolean waiting = route.acquisition().deferOrders();
+        boolean waiting = deferOrders();
         if (!waiting) waitingNoted.clear();
         List<HunterMapOrders.Order> held = new ArrayList<>();
         for (HunterMapOrders.Order order : HunterMapOrders.drain(server)) {

@@ -92,7 +92,7 @@ public final class HunterAtlasStatus {
     private void publishEnd(HunterAtlas map) {
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.player == null) return;
-        map.closedEnd(route.pilot().endConfirmed(), HunterCell.key(client.player.getChunkPos().x, client.player.getChunkPos().z));
+        map.closedEnd(route.trailObservation().nativeEndConfirmed(), HunterCell.key(client.player.getChunkPos().x, client.player.getChunkPos().z));
     }
 
     private HunterAtlasData.Fates fates(HunterGrid grid, HunterDimension dimension) {

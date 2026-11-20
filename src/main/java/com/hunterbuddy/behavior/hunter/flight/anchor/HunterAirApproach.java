@@ -57,7 +57,7 @@ public final class HunterAirApproach {
     public BlockPos commanded() { return destination != null ? destination : target.get(); }
 
     public boolean dataSearchOffTrail() {
-        return route.search().dataUnavailable() && !route.session().dataFlightLineValid(route.player().x(), route.player().z(), commanded());
+        return route.search().dataUnavailable() && !route.navigation().dataFlightLineValid(route.player().x(), route.player().z(), commanded());
     }
 
     public double distance(Sensors sensors) { return horizontalDistance(sensors, target.get()); }

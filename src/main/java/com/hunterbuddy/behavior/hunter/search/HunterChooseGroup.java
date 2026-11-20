@@ -39,7 +39,7 @@ public final class HunterChooseGroup extends Action {
             HunterGroupCandidates all = HunterGroupCandidates.fromGrid(route.runtime().regions().grid()).merge(read);
             List<HunterSearchTarget> groups = HunterGroupLookup.find(route, all, rules, route.session().groupExclusion()).stream()
                 .filter(group -> route.flightRecovery().flightTargetAllowed(group.point(ctx.sensors().feetY())))
-                .filter(group -> !route.search().dataUnavailable() || route.session().dataSearchLineOnTrail(group.chunkX(), group.chunkZ())).toList();
+                .filter(group -> !route.search().dataUnavailable() || route.navigation().dataSearchLineOnTrail(group.chunkX(), group.chunkZ())).toList();
             HunterSearchTarget nearest = HunterGroupChoice.nearest(groups, route.player().x(), route.player().z());
             if (nearest == null) {
                 route.runtime().log("GROUP_NONE candidates=" + all.segments().size());

@@ -164,7 +164,7 @@ public final class HunterPilotGoals {
     void beginBranch() {
         destination = null;
         followCandidate = null;
-        endConfirmed = false;
+        route.trailObservation().noteNativeEnd(false);
     }
 
     void noteReached(long cell) {
@@ -191,8 +191,6 @@ public final class HunterPilotGoals {
 
     private boolean perceptionPending = true;
 
-    private boolean endConfirmed;
-
     private long relocationAt = Long.MIN_VALUE;
 
     private boolean relocation;
@@ -202,8 +200,6 @@ public final class HunterPilotGoals {
     private HunterFrontGoal.Goal goal;
 
     private HunterFrontGoal.Goal produced;
-
-    boolean endConfirmed() { return endConfirmed; }
 
     HunterActivity.Target activityTarget() {
         return destination != null ? HunterActivity.Target.block(destination, "trail")
@@ -231,7 +227,8 @@ public final class HunterPilotGoals {
     boolean endMode() {
         if (route.selection().active()) return !route.selection().following();
         HunterBranchRun branch = route.branch();
-        return !branch.following() || endConfirmed || route.acquisition().returningToAnchor() || branch.frontierChosen() || branch.returnToTrailDue()
+        return !branch.following() || route.trailObservation().nativeEndConfirmed() || route.acquisition().returningToAnchor() || branch.frontierChosen()
+            || branch.returnToTrailDue()
             || relocationDue();
     }
 
@@ -246,14 +243,14 @@ public final class HunterPilotGoals {
     void confirmEnd(HunterExitRegistry exits) {
         boolean confirmed = !perceptionPending && found.outcome() == HunterFrontPath.Outcome.CLOSED && found.others().isEmpty();
         int open = exits.open(route.session().dimension()).size();
-        if (confirmed && !endConfirmed) route.runtime().log("TRAIL_END tick=" + route.runState().clockTick() + " player="
+        if (confirmed && !route.trailObservation().nativeEndConfirmed()) route.runtime().log("TRAIL_END tick=" + route.runState().clockTick() + " player="
             + HunterPilotCourse.describe(HunterPilotCourse.cellOf(position.point())) + " reason=" + (open == 0 ? "closed" : "all-refused") + " open=" + open);
-        endConfirmed = confirmed;
+        route.trailObservation().noteNativeEnd(confirmed);
     }
 
     void awaitPerception() {
         perceptionPending = true;
-        endConfirmed = false;
+        route.trailObservation().noteNativeEnd(false);
         followCandidate = null;
     }
 
@@ -264,7 +261,7 @@ public final class HunterPilotGoals {
 
     void markCourseMissing() {
         perceptionPending = true;
-        endConfirmed = false;
+        route.trailObservation().noteNativeEnd(false);
     }
 
     void observePerception(boolean waiting) {

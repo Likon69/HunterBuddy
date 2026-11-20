@@ -19,7 +19,7 @@ public final class HunterRouteTerrain implements HunterTrailCarrot.Terrain {
     @Override
     public boolean allowed(int cellX, int cellZ) {
         HunterGrid grid = route.runtime().regions().grid();
-        if (!route.navigation().trailAllowed(grid, cellX, cellZ)) return false;
+        if (!route.movement().trailAllowed(grid, cellX, cellZ)) return false;
         route.navigation().noteZoneUse(grid, route.session().dimension(), cellX, cellZ);
         return true;
     }

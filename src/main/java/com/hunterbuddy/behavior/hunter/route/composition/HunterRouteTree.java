@@ -177,7 +177,7 @@ public final class HunterRouteTree {
     private static List<Node> choosingTheNextBranch(HunterRoute route) {
         return List.of(
             requestUnservable(route),
-            guard("known-field-pending", route.navigation()::knownFieldPending, fallback("ROUTE", new HunterAwaitKnownField(route), noteRouteFailure(route, "ROUTE"))),
+            guard("known-field-pending", route.crossingRun()::knownFieldPending, fallback("ROUTE", new HunterAwaitKnownField(route), noteRouteFailure(route, "ROUTE"))),
             guard("crossing-approach-due", route.crossingApproach()::crossingApproachDue, fallback("CROSSING", new Deferred("crossing-approach",
                 () -> approachCrossing(route)), new HunterNoteApproachFailure(route))),
             guard("user-crossing-stay-over", route.crossingRun()::userCrossingStayOver, fallback("CROSSING", new HunterEndUserCrossingStay(route),

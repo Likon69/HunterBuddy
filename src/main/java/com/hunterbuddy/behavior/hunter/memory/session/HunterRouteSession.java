@@ -28,19 +28,7 @@ public final class HunterRouteSession {
 
     public boolean pilotStatePending() { return !stateRestored; }
 
-    public boolean dataFlightLineValid(double blockX, double blockZ, BlockPos point) {
-        HunterGrid grid = route.runtime().regions().grid();
-        return grid != null && route.navigation().knownLine(grid, dimension, blockX / 16, blockZ / 16, HunterCell.key(point.getX() >> 4, point.getZ() >> 4));
-    }
-
-    public boolean dataSearchLineOnTrail(int chunkX, int chunkZ) {
-        HunterGrid grid = route.runtime().regions().grid();
-        return grid != null && route.navigation().knownLine(grid, dimension, route.player().x() / 16, route.player().z() / 16, HunterCell.key(chunkX, chunkZ));
-    }
-
     public String groupExclusion() { return dataSuspended ? suspendedSegment : null; }
-
-    public boolean keepsRestoredSegment() { return route.branch().segment().era() == ChunkEra.OLD_112 && route.navigation().trailChunks().follows(route.branch().segment().era()); }
 
     public void suspendForMissingData(long revision) {
         branches.put(dimension, route.branch().branchState());
@@ -55,7 +43,7 @@ public final class HunterRouteSession {
     }
 
     public boolean resumableAfterMissingData() {
-        boolean resumeNotRequired = (!dataSuspended || route.acquisition().acquired() || route.crossingRun().arrival()
+        boolean resumeNotRequired = (!dataSuspended || route.acquisition().acquired() || route.acquisition().arrival()
             && !route.acquisition().acquisitionExpired() || route.branch().lastKnown() != null);
         if (resumeNotRequired) return false;
         HunterGrid grid = route.runtime().regions().grid();
@@ -116,7 +104,7 @@ public final class HunterRouteSession {
         route.search().restore(state.search());
         route.ownPortals().userPortals().restore(state.userPortals());
         route.pilot().restoreExits(state.exits());
-        route.crossingRun().noteArrival(false);
+        route.acquisition().noteArrival(false);
         route.branch().clearBranch();
         route.acquisition().deferAcquisition();
         route.branch().reopenFrontiers();

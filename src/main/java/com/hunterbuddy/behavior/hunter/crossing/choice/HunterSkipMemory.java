@@ -10,6 +10,7 @@ import com.hunterbuddy.behavior.hunter.memory.regions.HunterRegion;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.spatial.ChunkEra;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
+import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.spatial.HunterWindow;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNode;
 import com.hunterbuddy.behavior.hunter.trail.topology.HunterHubProximity;
@@ -47,12 +48,13 @@ public final class HunterSkipMemory {
     private boolean postponed;
     private boolean retentionSkipped;
     private final Set<String> notRetained = new HashSet<>();
+    private final Map<Long, Integer> approachFailures = new HashMap<>();
 
     public HunterSkipMemory(HunterRoute route) {
         this.route = route;
         activity = new HunterCrossingActivity(route);
         HunterMotifRules rules = new HunterMotifRules(route.settings());
-        eligibility = new HunterCrossingEligibility(route.branch()::overworldTrailExhausted);
+        eligibility = new HunterCrossingEligibility(this::overworldTrailExhausted);
         candidates = new HunterCandidates(route.settings(), route.navigation().highways(), rules, dimension -> route.runtime().regions().grid(dimension));
         motifs = new HunterMotifRetention(route, this, rules, new HunterMotifDetector(route.settings(), route.navigation().highways(), rules, exclusion));
     }
@@ -189,7 +191,7 @@ public final class HunterSkipMemory {
             HunterNode node = new HunterNode(route.session().dimension(), x, z, HunterNode.Kind.STOP, HunterNode.Square.SEEN_PORTAL, 0,
                 route.navigation().era(grid, route.session().dimension(), x, z), List.of(), route.player().epochMs()).withPortalFrame(portal.id());
             migrateSeenNodes(grid, node, portal);
-            route.crossingApproach().openPortalCorridor(node);
+            route.passageZones().openPortalCorridor(node);
             if (retained(node) != null) continue;
             HunterNode stored = grid.nodes().getOrDefault(node.id(), node);
             stored.noteInspected(true);
@@ -347,7 +349,7 @@ public final class HunterSkipMemory {
 
     private Comparator<HunterNode> preference(Long2ByteMap cells) {
         return Comparator.comparingInt(HunterSkipMemory::crossingClass)
-            .thenComparingInt(route.crossingApproach()::approachFailures)
+            .thenComparingInt(this::approachFailures)
             .thenComparing(Comparator.comparingDouble((HunterNode node) -> node.evaluation().crossingRatio()).reversed())
             .thenComparingDouble(node -> travelDistance(node, cells))
             .thenComparing(node -> node.id());
@@ -374,7 +376,7 @@ public final class HunterSkipMemory {
         Long2ByteOpenHashMap cells = new Long2ByteOpenHashMap();
         return this.skips.stream().filter(node -> node.dimension() == route.session().dimension() && node.kind() == HunterNode.Kind.END && node.confirmedEnd()
                 && node.skip() == null && node.late() && eligible(node) && knownPath(node, cells))
-            .min(Comparator.<HunterNode>comparingInt(route.crossingApproach()::approachFailures)
+            .min(Comparator.<HunterNode>comparingInt(this::approachFailures)
                 .thenComparingDouble((HunterNode node) -> travelDistance(node, cells))
                 .thenComparing(node -> node.id())).orElse(null);
     }
@@ -469,4 +471,11 @@ public final class HunterSkipMemory {
     public HunterNode activityNext() { return activity.activityNext(); }
     public String activityWait() { return activity.activityWait(); }
     public String activityReason(HunterNode node) { return activity.activityReason(node); }
+
+    public int approachFailures(HunterNode node) { return approachFailures.getOrDefault(HunterCell.key(node.chunkX(), node.chunkZ()), 0); }
+
+    public Integer noteApproachFailure(Long key, Integer value, java.util.function.BiFunction<? super Integer, ? super Integer, ? extends Integer> merge) {
+        return approachFailures.merge(key, value, merge); }
+
+    private boolean overworldTrailExhausted() { return route.branch().frontierExhausted() && route.pilot().noOpenExits(HunterDimension.OVERWORLD); }
 }

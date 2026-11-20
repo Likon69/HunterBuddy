@@ -3,10 +3,11 @@ package com.hunterbuddy.behavior.hunter.crossing.passage;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckContext;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
+import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
+import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNode;
 
 public final class HunterCrossingRun {
     private final HunterRoute route;
-    private boolean arrival;
     private String crossHeadingNode;
     private String crossingFailure;
     private double crossHeading;
@@ -54,7 +55,7 @@ public final class HunterCrossingRun {
 
     public void completeReturn(HunterCrossing crossing) {
         if (route.session().dimension() != crossing.from()) route.session().switchDimension(crossing.from());
-        arrival = false;
+        route.acquisition().noteArrival(false);
         route.acquisition().markAcquired();
         route.choice().ledger().wakeAll();
         if (route.passageZones().crossingsRemoveIf(known -> known.id().equals(crossing.id()))) route.runtime().log("CROSSING_RETURNED crossing=" + crossing.id());
@@ -72,8 +73,6 @@ public final class HunterCrossingRun {
     public boolean crossingNotSelected() { return skip == null; }
 
     public boolean portalBusy() { return skip != null || route.crossingApproach().approachKey() != null; }
-
-    public boolean arrival() { return arrival; }
 
     public double crossHeading() { return crossHeading; }
 
@@ -93,8 +92,6 @@ public final class HunterCrossingRun {
 
     boolean surfaceExitPending() { return surfaceExitPending; }
 
-    public void noteArrival(boolean value) { arrival = value; }
-
     public void noteCrossHeading(double value) { crossHeading = value; }
 
     public void noteCrossHeadingNode(String value) { crossHeadingNode = value; }
@@ -110,6 +107,39 @@ public final class HunterCrossingRun {
     public void noteStayAfterUserCrossing(boolean value) { stayAfterUserCrossing = value; }
 
     public void noteSurfaceExitPending(boolean value) { surfaceExitPending = value; }
+
+    public boolean knownFieldPending() {
+        if (!route.branch().noCurrentBranch() || route.crossingApproach().approachKey() != null) return false;
+        route.choice().clearFieldPending();
+        HunterNode node = route.crossingRun().stayAfterUserCrossing() ? null : route.skipMemory().best();
+        if (skipFieldPending(node)) return true;
+        if (node != null) return false;
+        if (!route.crossingRun().stayAfterUserCrossing() && !route.crossingRun().crossingRefused() && route.branch().frontierExhausted()) {
+            route.choice().clearFieldPending();
+            node = route.skipMemory().lateBest();
+            if (skipFieldPending(node)) return true;
+            if (node != null) return false;
+        }
+        return frontierFieldPending();
+    }
+
+    private boolean skipFieldPending(HunterNode node) {
+        return route.choice().fieldPending() || node != null && Double.isNaN(nodeDistance(node));
+    }
+
+    private boolean frontierFieldPending() {
+        route.choice().clearFieldPending();
+        route.choice().best();
+        boolean ownPortalSearchDue = (!route.crossingRun().stayAfterUserCrossing() && !route.choice().fieldPending() && !route.crossingRun().crossingRefused()
+            && route.branch().frontierExhausted());
+        if (ownPortalSearchDue) route.ownPortals().noteOwnPortalFieldPending();
+        return route.choice().fieldPending();
+    }
+
+    private double nodeDistance(HunterNode node) {
+        return route.navigation().travelDistance(route.runtime().regions().grid(node.dimension()), route.player().feet().getX() / 16.0, route.player().feet().getZ() / 16.0,
+            HunterCell.key(node.chunkX(), node.chunkZ()));
+    }
 
     private String crossingDelayReason() {
         if (stayAfterUserCrossing) {

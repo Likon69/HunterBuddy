@@ -262,7 +262,7 @@ public final class HunterPilotExits {
 
     private String frontAngles(HunterFrontPath.Found result, long here) {
         double tangent = position.grid().trailMap().tangent();
-        double base = Double.isFinite(tangent) ? tangent : route.acquisition().acquisitionHeading();
+        double base = Double.isFinite(tangent) ? tangent : route.branch().acquisitionHeading();
         int radius = HunterTrailFronts.radius(position.grid(), route.player().viewDistance());
         List<Long> fronts = new ArrayList<>(List.of(result.path().getLast()));
         result.others().stream().map(HunterFrontPath.Other::cell).filter(cell -> HunterFrontPath.cellsApart(cell, here) <= radius).forEach(fronts::add);
@@ -291,7 +291,7 @@ public final class HunterPilotExits {
     private List<HunterExit> continuation(HunterFrontPath.Found closed, long here) {
         if (returning != null || peeks.current() != null || orders.forcedActive()) return List.of();
         return beyond.narrow(forks.groups(closed), openExits().stream().filter(exit -> !exit.id().equals(orders.departedFront())).toList(), here,
-            position.grid().trailMap().establishedTangent(), position.grid().trailMap().followedHeading(), route.acquisition().acquisitionHeading(), midView());
+            position.grid().trailMap().establishedTangent(), position.grid().trailMap().followedHeading(), route.branch().acquisitionHeading(), midView());
     }
 
     double forwardHeading() {
@@ -302,7 +302,7 @@ public final class HunterPilotExits {
 
     private double carriedHeading() {
         Double flown = position.grid().trailMap().followedHeading();
-        return flown != null ? flown : route.acquisition().acquisitionHeading();
+        return flown != null ? flown : route.branch().acquisitionHeading();
     }
 
     private int midView() {
@@ -344,14 +344,14 @@ public final class HunterPilotExits {
             noteExitAtOnce(pick.exit());
             if (peeks.current() != null && within(pick.exit(), here)) {
                 arrive(pick.exit());
-                return settle(HunterFrontPath.search(terrain, here, goalsRun.producedGoal(), route.acquisition().acquisitionHeading()), here, terrain);
+                return settle(HunterFrontPath.search(terrain, here, goalsRun.producedGoal(), route.branch().acquisitionHeading()), here, terrain);
             }
             return plan;
         }
         if (within(pick.exit(), here)) {
             noteExitAtOnce(pick.exit());
             arrive(pick.exit());
-            return settle(HunterFrontPath.search(terrain, here, goalsRun.producedGoal(), route.acquisition().acquisitionHeading()), here, terrain);
+            return settle(HunterFrontPath.search(terrain, here, goalsRun.producedGoal(), route.branch().acquisitionHeading()), here, terrain);
         }
         route.runtime().log("RETURN_REFUSED exit=" + pick.exit().id() + " reason=no-goal");
         if (peeks.current() != null) {

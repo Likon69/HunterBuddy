@@ -289,7 +289,7 @@ public final class HunterPilotCourse {
             if (representsSameTrail(engaged)) adoptBranch(engaged, exitsRun);
             else resetBranch(engaged, goalsRun, exitsRun);
         }
-        return !goalsRun.endMode() || goalsRun.endConfirmed();
+        return !goalsRun.endMode() || route.trailObservation().nativeEndConfirmed();
     }
 
     private boolean keepBranch(HunterPilotGoals goalsRun) {
@@ -299,7 +299,7 @@ public final class HunterPilotCourse {
         }
         if (!mapLost) route.runtime().log("MAP_ENGAGED_LOST tick=" + route.runState().clockTick() + " keep=" + branchId());
         mapLost = true;
-        return !goalsRun.endMode() || goalsRun.endConfirmed();
+        return !goalsRun.endMode() || route.trailObservation().nativeEndConfirmed();
     }
 
     private boolean sameDimension() { return memoryKey() != null && memoryKey().startsWith(route.session().dimension() + ":"); }

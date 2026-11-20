@@ -41,7 +41,6 @@ public final class HunterPilot {
         candidates = new HunterPilotCandidates(route, position, courseRun, goalsRun, exitsRun, orders);
     }
 
-    public boolean endConfirmed() { return goalsRun.endConfirmed(); }
     public HunterActivity.Target activityTarget() { return goalsRun.activityTarget(); }
     public boolean activityReturning() { return exitsRun.activityReturning(); }
     public String activityReason() { return goalsRun.activityReason(exitsRun.returning()); }

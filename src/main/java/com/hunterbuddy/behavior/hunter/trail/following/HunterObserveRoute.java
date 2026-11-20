@@ -24,7 +24,7 @@ public final class HunterObserveRoute extends Action {
         try {
             route.refresh(ctx.tick());
             route.trailObservation().observeVisibleTrail(ctx);
-            route.trailProgressTracker().noteTrailProgress(ctx);
+            route.branch().noteTrailProgress(ctx);
             if (route.movement().nativeMode() && route.movement().flightPlan() != null) {
                 route.movement().flightPlan().pilot().observe(ctx);
                 noteFollow(ctx);
@@ -38,7 +38,7 @@ public final class HunterObserveRoute extends Action {
         if (route.selection().active()) return;
         if (!route.branch().following() || route.branch().modernTrail() == null) return;
         HunterMapView view = route.branch().modernTrail().view();
-        route.trailObservation().noteTrailEnd(route.pilot().endConfirmed() ? route.trailObservation().viewEndCause() : HunterEndCause.CONTINUES);
+        route.trailObservation().noteTrailEnd(route.trailObservation().nativeEndConfirmed() ? route.trailObservation().viewEndCause() : HunterEndCause.CONTINUES);
         if (view == null || view.lost()) return;
         route.branch().modernTrail().noteVisibleFollow();
         route.branch().modernTrail().noteFollow(ctx, route.navigation().highways(), route.session().dimension());

@@ -23,6 +23,7 @@ public final class HunterTrailObservation {
     private static final int VIEW_LOG_TICKS = 20;
     private long unseenLoggedAt = -UNSEEN_LOG_TICKS;
     private long viewLoggedAt = -VIEW_LOG_TICKS;
+    private boolean endConfirmed;
 
     public HunterTrailObservation(HunterRoute route) { this.route = route; }
 
@@ -42,7 +43,7 @@ public final class HunterTrailObservation {
 
     HunterEndCause viewEndCause() {
         HunterMapView view = route.branch().modernTrail() == null ? null : route.branch().modernTrail().view();
-        if (route.movement().nativeMode()) return !route.pilot().endConfirmed() ? HunterEndCause.CONTINUES
+        if (route.movement().nativeMode()) return !route.trailObservation().nativeEndConfirmed() ? HunterEndCause.CONTINUES
             : view != null && view.onlyTowardHighway() ? HunterEndCause.CORRIDOR : HunterEndCause.OFF_TRAIL;
         if (view == null || view.hasVisibleContinuation()) return HunterEndCause.CONTINUES;
         if (route.branch().modernTrail().unseenCorridor(route)) return HunterEndCause.CORRIDOR;
@@ -56,11 +57,12 @@ public final class HunterTrailObservation {
         return endSeenSince != NOT_SEEN && route.runState().clockTick() - endSeenSince >= route.settings().integer("trail-end-confirm-ticks");
     }
 
-    public boolean confirmedTrailEnd() { return route.movement().nativeMode() ? route.pilot().endConfirmed() : route.branch().modernTrail() != null
+    public boolean confirmedTrailEnd() { return route.movement().nativeMode() ? route.trailObservation().nativeEndConfirmed() : route.branch().modernTrail() != null
         && route.branch().modernTrail().probesConfirmed(route); }
 
     public boolean trailEndSeenAhead() {
-        if (route.movement().nativeMode()) return route.branch().following() && route.pilot().endConfirmed() && endCause == HunterEndCause.OFF_TRAIL && endConfirmed();
+        if (route.movement().nativeMode()) return route.branch().following() && route.trailObservation().nativeEndConfirmed() && endCause == HunterEndCause.OFF_TRAIL
+            && endConfirmed();
         return route.branch().following() && confirmedTrailEnd() && endCause == HunterEndCause.OFF_TRAIL && route.branch().modernTrail() != null
             && !route.branch().modernTrail().unseenProbesPending(route.world()) && !route.branch().modernTrail().view().lost() && endConfirmed();
     }
@@ -165,4 +167,8 @@ public final class HunterTrailObservation {
     }
 
     public void clearStopPoint() { stopPoint = null; }
+
+    public boolean nativeEndConfirmed() { return endConfirmed; }
+
+    public void noteNativeEnd(boolean value) { endConfirmed = value; }
 }

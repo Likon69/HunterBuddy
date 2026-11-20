@@ -102,10 +102,10 @@ public final class HunterEndCrossing extends Action {
                 if (route.lineRun().linePlanned()) route.lineRun().beginLine();
                 else route.acquisition().beginArrivalAcquisition(route.crossingRun().crossHeading());
                 route.crossingRun().noteCrossHeadingNode(null);
-            } else route.crossingRun().noteArrival(true);
+            } else route.acquisition().noteArrival(true);
         }
         route.passage().clear();
-        if (!check.returning() && !check.inPlace()) route.crossingApproach().closePortalCorridor(check.skipNode(), check.outcome().result().toString());
+        if (!check.returning() && !check.inPlace()) route.passageZones().closePortalCorridor(check.skipNode(), check.outcome().result().toString());
         route.runtime().display().checkLines(List.of("Portal crossing=idle last=" + check.outcome().result() + ": " + check.outcome().detail()));
         route.crossingRun().selectSkip(null);
         route.runtime().regions().savePilotState(route.session().pilotState()).exceptionally(ex -> {

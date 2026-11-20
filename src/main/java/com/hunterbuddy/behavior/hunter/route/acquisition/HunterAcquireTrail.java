@@ -33,7 +33,7 @@ public final class HunterAcquireTrail extends Action {
     }
 
     public static int budgetTicks(HunterRoute route) {
-        return route.settings().integer("acquire-seconds") * 20 + (route.crossingRun().arrival() ? ARRIVAL_VIEW_WAIT_TICKS : 0);
+        return route.settings().integer("acquire-seconds") * 20 + (route.acquisition().arrival() ? ARRIVAL_VIEW_WAIT_TICKS : 0);
     }
 
     @Override
@@ -98,7 +98,7 @@ public final class HunterAcquireTrail extends Action {
     }
 
     private void noteTrailAfterCrossing() {
-        if (route.crossingRun().arrival()) route.crossingLearning().trailFoundAfterCrossing();
+        if (route.acquisition().arrival()) route.crossingLearning().trailFoundAfterCrossing();
     }
 
     private HunterBand band(HunterGrid grid, double heading) {
@@ -138,7 +138,7 @@ public final class HunterAcquireTrail extends Action {
     }
 
     private NodeResult awaitArrivalView(TickContext ctx, HunterGrid grid) {
-        ArrivalView view = route.crossingRun().arrival() && (ctx.tick() - arrivalWaitStarted < ARRIVAL_VIEW_WAIT_TICKS || !arrivalViewLogged) ? arrivalView(grid) : null;
+        ArrivalView view = route.acquisition().arrival() && (ctx.tick() - arrivalWaitStarted < ARRIVAL_VIEW_WAIT_TICKS || !arrivalViewLogged) ? arrivalView(grid) : null;
         if (view != null && ctx.tick() - arrivalWaitStarted < ARRIVAL_VIEW_WAIT_TICKS && !view.ready()) {
             return waiting(ctx, "waiting for the arrival view to load");
         }
@@ -151,11 +151,11 @@ public final class HunterAcquireTrail extends Action {
     }
 
     private NodeResult acquireVisibleTrail(TickContext ctx, HunterGrid grid) {
-        double heading = route.acquisition().acquisitionHeading();
+        double heading = route.branch().acquisitionHeading();
         HunterSegment segment = route.navigation().nearest(grid, route.session().dimension(), route.navigation().x(), route.navigation().z(), heading,
-            route.navigation().tuning(), ChunkEra.OLD_112, route.crossingRun().arrival());
+            route.navigation().tuning(), ChunkEra.OLD_112, route.acquisition().arrival());
         if (segment != null) {
-            if (route.crossingRun().arrival()) heading = direction(segment.centerline().stream()
+            if (route.acquisition().arrival()) heading = direction(segment.centerline().stream()
                 .max(Comparator.comparingDouble(cell -> distance(cell, ctx))).orElseThrow(), ctx);
             route.branch().select(segment, heading);
             route.movement().aim(route.branch().lastKnown(), ctx);
@@ -164,9 +164,9 @@ public final class HunterAcquireTrail extends Action {
             route.runState().waiting(null, ctx.tick());
             return Success.INSTANCE;
         }
-        HunterBand band = route.crossingRun().arrival() ? arrivalBand(grid) : band(grid, heading);
+        HunterBand band = route.acquisition().arrival() ? arrivalBand(grid) : band(grid, heading);
         if (band != null) {
-            if (route.crossingRun().arrival()) heading = direction(band.center(), ctx);
+            if (route.acquisition().arrival()) heading = direction(band.center(), ctx);
             followBand(band.center(), heading, ctx);
             return Success.INSTANCE;
         }
@@ -198,7 +198,7 @@ public final class HunterAcquireTrail extends Action {
         route.choice().selectNext();
         route.branch().chooseFrontier(route.choice().next());
         route.branch().reopenFrontiers();
-        if (route.crossingRun().arrival()) route.crossingLearning().nothingFoundAfterCrossing();
+        if (route.acquisition().arrival()) route.crossingLearning().nothingFoundAfterCrossing();
         route.acquisition().markAcquired();
         route.navigation().paths().forget();
         HunterPathResult<Long> waypoint = route.navigation().travelWaypoint(route.branch().frontier().target(), "FRONTIER_PATH id=" + route.branch().frontier().id());
