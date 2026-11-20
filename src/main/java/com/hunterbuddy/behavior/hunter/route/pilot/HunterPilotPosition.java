@@ -1,0 +1,53 @@
+package com.hunterbuddy.behavior.hunter.route.pilot;
+
+import com.hunterbuddy.behavior.core.Sensors;
+import com.hunterbuddy.behavior.hunter.flight.following.HunterTrailCourse;
+import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
+import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
+import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
+import com.hunterbuddy.behavior.hunter.trail.navigation.HunterCourseSearch;
+
+public final class HunterPilotPosition {
+    private static final int CELL_BLOCKS = 16;
+    private final HunterRoute route;
+    private HunterGrid grid;
+    private HunterGroundPoint player;
+    private double margin;
+    private int radius;
+    private boolean grounded;
+
+    HunterPilotPosition(HunterRoute route) {
+        this.route = route;
+    }
+
+    public void refreshGrid() {
+        grid = route.runtime().regions().grid();
+    }
+
+    void observe(Sensors sensors) {
+        player = new HunterGroundPoint(sensors.x() / CELL_BLOCKS, sensors.z() / CELL_BLOCKS);
+        margin = HunterTrailCourse.landingRisk(sensors, route.settings());
+        radius = Math.max(1, Math.min(HunterCourseSearch.VIEW_CHUNKS, route.player().viewDistance()));
+        grounded = sensors.onGround() && !sensors.gliding();
+    }
+
+    public HunterGrid grid() {
+        return grid;
+    }
+
+    public HunterGroundPoint point() {
+        return player;
+    }
+
+    public double landingMargin() {
+        return margin;
+    }
+
+    public int radius() {
+        return radius;
+    }
+
+    public boolean grounded() {
+        return grounded;
+    }
+}

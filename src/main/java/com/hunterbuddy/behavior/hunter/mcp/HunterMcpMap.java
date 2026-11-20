@@ -88,7 +88,7 @@ final class HunterMcpMap {
     private void branches() {
         JsonArray branches = array("branches");
         if (grid != null) {
-            for (HunterTrailMap.Branch branch : grid.trailMap.around((int) Math.floor(x), (int) Math.floor(z), radius)) {
+            for (HunterTrailMap.Branch branch : grid.trailMap().around((int) Math.floor(x), (int) Math.floor(z), radius)) {
                 JsonObject item = branch(branch);
                 if (item != null && !limit.add(branches, item)) break;
             }
@@ -110,7 +110,7 @@ final class HunterMcpMap {
     private void junctions() {
         JsonArray junctions = array("junctions");
         if (grid != null) {
-            for (HunterTrailMap.Junction junction : grid.trailMap.junctions()) {
+            for (HunterTrailMap.Junction junction : grid.trailMap().junctions()) {
                 if (!near(junction.cell())) continue;
                 JsonObject item = base(junction.id(), junction.cell());
                 JsonArray ports = new JsonArray();
@@ -189,7 +189,7 @@ final class HunterMcpMap {
         item.addProperty("parent", id(branch.parent()));
         item.addProperty("widthChunks", grid == null ? atlas.mcpWidth(branch.id()) : Double.valueOf(branch.width()));
         if (grid == null) item.add("followed", com.google.gson.JsonNull.INSTANCE);
-        else item.addProperty("followed", branch.line().stream().allMatch(cell -> grid.trailMap.followed(cell, branch.width())));
+        else item.addProperty("followed", branch.line().stream().allMatch(cell -> grid.trailMap().followed(cell, branch.width())));
         item.addProperty("clipped", clipped.size() != branch.line().size());
         JsonArray points = new JsonArray();
         for (long cell : HunterPolyline.simplify(clipped, 1)) points.add(point(cell));

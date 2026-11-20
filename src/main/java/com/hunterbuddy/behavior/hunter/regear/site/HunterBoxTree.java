@@ -89,13 +89,7 @@ public final class HunterBoxTree {
         return new Deferred("build-box", () -> {
             HunterRegearBox box = route.regear().box();
             Key<BlockPos> key = new Key<>("hunter-box-block", BlockPos.class, Scope.OWNER, false);
-            return new Timeout(route.settings().integer("regear-seconds") * 20, new Sequence("build-box",
-                new RepeatUntil("box-closed", () -> box.missing(route.world()) == 0, ROUNDS, new Sequence("box-round",
-                    cells(route, "floor", box.floor(), key),
-                    new Sequence("walls-from-the-center", recenter(route, RECENTER_WITHIN), cells(route, "walls", box.walls(), key)),
-                    cells(route, "roof", box.roof(), key),
-                    new HunterNoteBoxRound(route))),
-                new HunterFinishBox(route)));
+            return new Timeout(route.settings().integer("regear-seconds") * 20, buildBox(box, route, key));
         });
     }
 
@@ -128,15 +122,7 @@ public final class HunterBoxTree {
             List<Node> breaks = new ArrayList<>();
             breaks.add(EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(route.world()), HunterRegear::obsidianPickaxe, PICKAXE_SLOT, route.outputs(), route.journal()));
             for (BlockPos pos : box.exitOrder()) breaks.add(breakCell(route, pos, key));
-            return new Timeout(ticks, new Sequence("exit-box",
-                bestEffort("break-above-floor", new While(new Condition("on-box-floor", box::onFloor),
-                    new Sequence("break-above-floor", breaks.toArray(Node[]::new)))),
-                bestEffort("collect-box-obsidian", new Sequence("collect-box-obsidian", new Condition("on-box-floor", box::onFloor),
-                    new RepeatUntil("box-obsidian-collected", () -> !box.dropsNear(route.world()), 24, new Sequence("pick-up-box-obsidian",
-                        new HunterBoxPickupBaseline(route),
-                        new Timeout(500, new PickupItem(box.center(), stack -> stack.isOf(Items.OBSIDIAN), () -> box.baseline(), "box-obsidian",
-                            route.world(), route.baritone(), route.outputs(), route.journal(), box::ownDrop)))))),
-                new HunterEndBox(route)));
+            return new Timeout(ticks, exitBox(box, breaks, route));
         });
     }
 
@@ -155,10 +141,7 @@ public final class HunterBoxTree {
             cleanup.add(new Delay(5));
             cleanup.add(bestEffort("collect-missed-box-obsidian", new RepeatUntil("nearby-box-obsidian-collected",
                 () -> !HunterRegearBox.dropsNear(route.world(), origin), Math.max(24, box.placed().size()),
-                new Sequence("pick-up-missed-box-obsidian", new HunterBoxPickupBaseline(route),
-                    new Timeout(500, new PickupItem(origin, stack -> stack.isOf(Items.OBSIDIAN), () -> box.baseline(),
-                        "missed-box-obsidian", route.world(), route.baritone(), route.outputs(), route.journal(),
-                        pos -> pos.getSquaredDistance(origin) <= 64))))));
+                pickUpMissedBoxObsidian(route, origin, box))));
             cleanup.add(new HunterForgetMissedBox(route));
             return new Timeout(Integer.MAX_VALUE, new Sequence("dismantle-and-forget-box", cleanup.toArray(Node[]::new)));
         });
@@ -188,10 +171,7 @@ public final class HunterBoxTree {
                     recenter(route, HunterCenterOnBox.DONE_DISTANCE)),
                 floor ? new Condition("floor-needs-obsidian", sensors -> !HunterRegearBox.floorFilled(route.world(), pos)) : clearWall(route, pos, key),
                 new SetValue<>(key, ctx -> pos),
-                new Retry(CELL_ATTEMPTS, 0, new Sequence("step-aside-delay-and-place", stepAside(route, pos), new Delay(delay),
-                    new Timeout(100, new WithLease(Set.of(Resource.SLOT, Resource.LOOK, Resource.INTERACT), LeasePolicy.WAIT,
-                        PlaceBlock.box(key, stack -> stack.isOf(Items.OBSIDIAN), false, route.world(), route.outputs()))),
-                    new HunterNoteBoxBlock(route, key)))),
+                new Retry(CELL_ATTEMPTS, 0, stepAsideDelayAndPlace(route, pos, delay, key))),
             new Succeed());
     }
 
@@ -260,5 +240,53 @@ public final class HunterBoxTree {
 
     private static Node bestEffort(String name, Node child) {
         return new Selector("best-effort(" + name + ")", child, new Succeed());
+    }
+
+    private static Sequence pickUpBoxObsidian(HunterRoute route, HunterRegearBox box) {
+        return new Sequence("pick-up-box-obsidian",
+                        new HunterBoxPickupBaseline(route),
+                        new Timeout(500, new PickupItem(box.center(), stack -> stack.isOf(Items.OBSIDIAN), () -> box.baseline(), "box-obsidian",
+                            route.world(), route.baritone(), route.outputs(), route.journal(), box::ownDrop)));
+    }
+
+    private static Sequence boxRound(HunterRoute route, HunterRegearBox box, Key<BlockPos> key) {
+        return new Sequence("box-round",
+                    cells(route, "floor", box.floor(), key),
+                    new Sequence("walls-from-the-center", recenter(route, RECENTER_WITHIN), cells(route, "walls", box.walls(), key)),
+                    cells(route, "roof", box.roof(), key),
+                    new HunterNoteBoxRound(route));
+    }
+
+    private static Sequence collectBoxObsidian(HunterRegearBox box, HunterRoute route) {
+        return new Sequence("collect-box-obsidian", new Condition("on-box-floor", box::onFloor),
+                    new RepeatUntil("box-obsidian-collected", () -> !box.dropsNear(route.world()), 24, pickUpBoxObsidian(route, box)));
+    }
+
+    private static Sequence stepAsideDelayAndPlace(HunterRoute route, BlockPos pos, int delay, Key<BlockPos> key) {
+        return new Sequence("step-aside-delay-and-place", stepAside(route, pos), new Delay(delay),
+                    new Timeout(100, new WithLease(Set.of(Resource.SLOT, Resource.LOOK, Resource.INTERACT), LeasePolicy.WAIT,
+                        PlaceBlock.box(key, stack -> stack.isOf(Items.OBSIDIAN), false, route.world(), route.outputs()))),
+                    new HunterNoteBoxBlock(route, key));
+    }
+
+    private static Sequence buildBox(HunterRegearBox box, HunterRoute route, Key<BlockPos> key) {
+        return new Sequence("build-box",
+                new RepeatUntil("box-closed", () -> box.missing(route.world()) == 0, ROUNDS, boxRound(route, box, key)),
+                new HunterFinishBox(route));
+    }
+
+    private static Sequence exitBox(HunterRegearBox box, List<Node> breaks, HunterRoute route) {
+        return new Sequence("exit-box",
+                bestEffort("break-above-floor", new While(new Condition("on-box-floor", box::onFloor),
+                    new Sequence("break-above-floor", breaks.toArray(Node[]::new)))),
+                bestEffort("collect-box-obsidian", collectBoxObsidian(box, route)),
+                new HunterEndBox(route));
+    }
+
+    private static Sequence pickUpMissedBoxObsidian(HunterRoute route, BlockPos origin, HunterRegearBox box) {
+        return new Sequence("pick-up-missed-box-obsidian", new HunterBoxPickupBaseline(route),
+                    new Timeout(500, new PickupItem(origin, stack -> stack.isOf(Items.OBSIDIAN), () -> box.baseline(),
+                        "missed-box-obsidian", route.world(), route.baritone(), route.outputs(), route.journal(),
+                        pos -> pos.getSquaredDistance(origin) <= 64)));
     }
 }

@@ -151,10 +151,10 @@ final class HunterFlightCarrot {
         BlockPos goal = routePoint(plan);
         HunterGrid grid = route.runtime().regions().grid();
         if (source == HunterGoalSource.BACKTRACK && grid != null) {
-            Long from = grid.trailMap.nearestCell(new HunterGroundPoint(sensors.x() / 16, sensors.z() / 16));
+            Long from = grid.trailMap().nearestCell(new HunterGroundPoint(sensors.x() / 16, sensors.z() / 16));
             long to = HunterCell.key(goal.getX() >> 4, goal.getZ() >> 4);
-            if (from != null && grid.trailMap.contains(to)) {
-                HunterPathResult<List<Long>> back = grid.trailMap.path(from, to, cell -> false);
+            if (from != null && grid.trailMap().contains(to)) {
+                HunterPathResult<List<Long>> back = grid.trailMap().path(from, to, cell -> false);
                 if (back instanceof HunterPathResult.Ready<List<Long>> ready && !ready.value().isEmpty()) {
                     HunterGroundPoint here = new HunterGroundPoint(sensors.x(), sensors.z());
                     List<HunterGroundPoint> along = trail.extendedToMinimumUnlessGoalNear(follow.along(ready.value(), sensors), here,
@@ -183,7 +183,7 @@ final class HunterFlightCarrot {
             if (!route.selection().following() && view != null) line = route.branch().modernTrail().flightLine(line);
             Set<Long> corridor = new HashSet<>();
             HunterTrailExclusions exclusions = route.navigation().trailExclusions();
-            for (long cell : band.cells(grid.trailMap, line)) {
+            for (long cell : band.cells(grid.trailMap(), line)) {
                 if (!exclusions.forbidden(cell) && route.navigation().knowledge(grid, route.session().dimension(), cell).trail()) corridor.add(cell);
             }
             for (int i = 1; i < path.size(); i++) {

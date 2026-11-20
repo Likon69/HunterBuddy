@@ -43,17 +43,9 @@ public final class HunterPortalWalkTrace extends Action {
     public static Node build(HunterCheckContext check, String name, Supplier<BlockPos> target, Node walk) {
         HunterPortalWalkTrace trace = new HunterPortalWalkTrace(check, name, target);
         Node measured = new Sequence("trace-portal-walk",
-            new InventoryMilestone("record-walk-start", ctx -> {
-                trace.setbacks = ctx.sensors().setbacks();
-                trace.dimension = ctx.sensors().dimensionKey();
-                trace.reported = false;
-            }),
+            recordWalkStart(trace),
             new Selector("capture-walk-result", new RecordFailure(FAILURE, walk), new Succeed()),
-            new InventoryMilestone("record-walk-result", ctx -> {
-                Failure failure = RecordFailure.recorded(ctx, FAILURE);
-                trace.record(ctx, failure == null ? "reached" : failure.code() + ": " + failure.reason());
-                if (failure != null) throw new OperationFailure(failure.code(), failure.reason());
-            }));
+            recordWalkResult(trace));
         return new Parallel("walk-with-result-trace", ParallelPolicy.MAIN, RestartPolicy.ONCE, measured, trace);
     }
 
@@ -75,5 +67,21 @@ public final class HunterPortalWalkTrace extends Action {
         check.route().runtime().log("PORTAL_WALK_END check=" + check.id() + " walk=" + walkName + " distance=" + distance
             + " onGround=" + sensors.onGround() + " sneak=" + sneak + " setbacks=" + (sensors.setbacks() - setbacks)
             + " reason=" + reason);
+    }
+
+    private static Node recordWalkStart(HunterPortalWalkTrace trace) {
+        return new InventoryMilestone("record-walk-start", ctx -> {
+                trace.setbacks = ctx.sensors().setbacks();
+                trace.dimension = ctx.sensors().dimensionKey();
+                trace.reported = false;
+            });
+    }
+
+    private static Node recordWalkResult(HunterPortalWalkTrace trace) {
+        return new InventoryMilestone("record-walk-result", ctx -> {
+                Failure failure = RecordFailure.recorded(ctx, FAILURE);
+                trace.record(ctx, failure == null ? "reached" : failure.code() + ": " + failure.reason());
+                if (failure != null) throw new OperationFailure(failure.code(), failure.reason());
+            });
     }
 }

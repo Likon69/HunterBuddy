@@ -21,8 +21,8 @@ final class HunterEnterSelectionBranch extends Action {
             int next = Math.min(at + 1, line.size() - 1);
             double heading = Math.atan2(HunterCell.z(line.get(next)) - HunterCell.z(line.get(at)), HunterCell.x(line.get(next)) - HunterCell.x(line.get(at)));
             route.branch().resumeBand(line.get(at), heading);
-            route.runtime().regions().grid().trailMap.resume(route.selection().plan().current().id(), line.get(at), heading);
-            route.runtime().regions().grid().trailMap.orient(route.selection().plan().current().id(), line.getLast());
+            route.runtime().regions().grid().trailMap().resume(route.selection().plan().current().id(), line.get(at), heading);
+            route.runtime().regions().grid().trailMap().orient(route.selection().plan().current().id(), line.getLast());
             route.pilot().enterSelectedBranch(route.selection().plan().current().id());
             route.selection().follow();
             route.movement().reset();

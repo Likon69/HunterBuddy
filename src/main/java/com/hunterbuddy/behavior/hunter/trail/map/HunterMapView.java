@@ -34,7 +34,7 @@ public final class HunterMapView {
     public record Policy(double heading, int follow, HunterTrailExclusions exclusions) {}
 
     public HunterMapView(Input input, Policy policy) {
-        map = input.grid().trailMap;
+        map = input.grid().trailMap();
         map.residentRegions(input.grid().regions().keySet());
         player = input.player();
         heading = policy.heading();

@@ -62,7 +62,7 @@ public final class HunterMovement {
 
     private void observe(Outcome outcome) {
         HunterGrid grid = route.runtime().regions().grid();
-        observed = new Observation(intent, outcome, grid == null ? null : grid.trailMap.engaged(), grid == null ? 0 : grid.trailMap.cursor(), arrival.closest());
+        observed = new Observation(intent, outcome, grid == null ? null : grid.trailMap().engaged(), grid == null ? 0 : grid.trailMap().cursor(), arrival.closest());
         route.runtime().log("MOVE_OBSERVED id=" + intent.id() + " version=" + intent.version() + " outcome=" + outcome + " branch=" + observed.branch() + " cursor=" + observed.cursor());
     }
 

@@ -51,7 +51,7 @@ public final class HunterLineTrails {
     public int count() { return seen.size(); }
 
     public void observe(HunterGrid grid, HunterDimension dimension, List<Long> line, long vertex, long here, int radius, double minimumAngle) {
-        if (here == lastCell && radius == lastRadius && revision == grid.perceptionRevision() && mapRevision == grid.trailMap.revision()) return;
+        if (here == lastCell && radius == lastRadius && revision == grid.perceptionRevision() && mapRevision == grid.trailMap().revision()) return;
         if (flown.isEmpty()) begin(here);
         if (flown.getLast() != here) {
             List<Long> movement = dense(List.of(flown.getLast(), here));
@@ -63,8 +63,8 @@ public final class HunterLineTrails {
         lastCell = here;
         lastRadius = radius;
         revision = grid.perceptionRevision();
-        mapRevision = grid.trailMap.revision();
-        for (HunterTrailMap.Branch branch : grid.trailMap.around(HunterCell.x(here), HunterCell.z(here), radius)) {
+        mapRevision = grid.trailMap().revision();
+        for (HunterTrailMap.Branch branch : grid.trailMap().around(HunterCell.x(here), HunterCell.z(here), radius)) {
             if (processed.getOrDefault(branch.id(), -1L) == mapRevision) continue;
             if (branch.line().stream().noneMatch(cell -> HunterPolyline.distance(here, cell) <= radius)) continue;
             List<Long> cells = dense(branch.line());

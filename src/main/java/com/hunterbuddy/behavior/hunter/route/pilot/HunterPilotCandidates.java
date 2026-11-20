@@ -1,0 +1,180 @@
+package com.hunterbuddy.behavior.hunter.route.pilot;
+
+import com.hunterbuddy.behavior.core.Sensors;
+import com.hunterbuddy.behavior.hunter.flight.following.HunterFollowGoal;
+import com.hunterbuddy.behavior.hunter.flight.travel.HunterGoalSource;
+import com.hunterbuddy.behavior.hunter.journal.trace.HunterMeasurements;
+import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
+import com.hunterbuddy.behavior.hunter.route.orders.HunterPilotOrders;
+import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
+import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
+import com.hunterbuddy.behavior.hunter.trail.navigation.HunterFrontPath;
+import com.hunterbuddy.behavior.hunter.trail.navigation.HunterFrontTerrain;
+import com.hunterbuddy.behavior.hunter.trail.navigation.HunterTrailFronts;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+final class HunterPilotCandidates {
+    private HunterFrontPath.Found searched = HunterFrontPath.NOWHERE;
+
+    private long foundRevision = -1;
+
+    private long foundCell;
+
+    private boolean holdLogged;
+
+    private String decided = "";
+
+    private String refusals = "";
+
+    private String searchKey = "";
+
+    private long searchedAt = -HunterPilotCourse.PASS_TICKS;
+
+    private int searchRuns;
+
+    void updateCandidates() {
+        goalsRun.observePerception(new HunterFrontTerrain(route, position.grid()).waiting());
+        selectCandidates();
+        goalsRun.confirmEnd(exitsRun.registry());
+        courseRun.course().judge();
+    }
+
+    private void selectCandidates() {
+        route.navigation().fronts().refresh(position.grid(), HunterPilotCourse.cellOf(position.point()), HunterTrailFronts.radius(position.grid(), route.player().viewDistance()));
+        noteHold();
+        if (route.navigation().fronts().held()) {
+            goalsRun.keepProduced(searched);
+        } else produce();
+        goalsRun.updateFollowCandidate();
+        noteDecision();
+    }
+
+    private void noteHold() {
+        if (route.navigation().fronts().held() == holdLogged) return;
+        holdLogged = route.navigation().fronts().held();
+        route.runtime().log("FRONTS_HOLD " + (holdLogged ? "begin" : "end") + " tick=" + route.runState().clockTick());
+    }
+
+    private void produce() {
+        long started = System.nanoTime();
+        long here = HunterPilotCourse.cellOf(position.point());
+        HunterFrontTerrain terrain = new HunterFrontTerrain(route, position.grid());
+        if ((position.grid().perceptionRevision() != foundRevision || here != foundCell) && route.runState().clockTick() - searchedAt >= HunterPilotCourse.PASS_TICKS) search(terrain, here);
+        decide(terrain);
+        if (goalsRun.frontGoal() == null && retryable()) {
+            long refreshing = System.nanoTime();
+            refresh(terrain, here);
+            route.noteTiming(HunterMeasurements::refresh, System.nanoTime() - refreshing);
+        }
+        goalsRun.rememberProduced();
+        long refusing = System.nanoTime();
+        refusals = goalsRun.frontGoal() == null ? goalsRun.refusals(goalsRun.frontPlan(), terrain, goalsRun::unavailable) : "";
+        route.noteTiming(HunterMeasurements::refusals, System.nanoTime() - refusing);
+        route.noteTiming(HunterMeasurements::searches, searchRuns);
+        searchRuns = 0;
+        position.grid().measurements.fronts(System.nanoTime() - started);
+    }
+
+    private void decide(HunterFrontTerrain terrain) {
+        long deciding = System.nanoTime();
+        goalsRun.chooseFrom(searched, terrain);
+        route.noteTiming(HunterMeasurements::decide, System.nanoTime() - deciding);
+    }
+
+    private boolean retryable() {
+        return goalsRun.frontPlan().outcome() == HunterFrontPath.Outcome.DEAD_END || goalsRun.frontPlan().outcome() == HunterFrontPath.Outcome.RETURN || exitsRun.known().active();
+    }
+
+    private void refresh(HunterFrontTerrain terrain, long here) {
+        search(terrain, here);
+        decide(terrain);
+    }
+
+    private void search(HunterFrontTerrain terrain, long here) {
+        long searching = System.nanoTime();
+        searchedAt = route.runState().clockTick();
+        searchRuns++;
+        if (exitsRun.returning() == null && !exitsRun.peeking() && !goalsRun.endMode()) exitsRun.known().advance(position.grid().trailMap());
+        HunterFrontPath.Found raw = HunterFrontPath.search(terrain, here, goalsRun.producedGoal(), route.acquisition().acquisitionHeading());
+        orders.controlClick(raw, here, terrain);
+        noteSearch(raw, System.nanoTime() - searching);
+        searched = exitsRun.settle(raw, here, terrain);
+        route.noteTiming(HunterMeasurements::search, System.nanoTime() - searching);
+        foundRevision = position.grid().perceptionRevision();
+        foundCell = here;
+    }
+
+    private void noteSearch(HunterFrontPath.Found raw, long nanos) {
+        String key = raw.outcome() + ":" + raw.census().view() + ":" + raw.census().far() + ":" + raw.census().edges();
+        if (key.equals(searchKey)) return;
+        searchKey = key;
+        route.runtime().log("FRONT_SEARCH outcome=" + raw.outcome() + " near=" + raw.census().view() + " beyond=" + raw.census().far()
+            + " edges=" + raw.census().edges() + " visited=" + raw.census().visited() + String.format(java.util.Locale.ROOT, " ms=%.1f", nanos / 1e6));
+    }
+
+    private void noteDecision() {
+        String reason = route.navigation().fronts().held() ? "map-open-hold" : goalsRun.frontGoal() == null ? "none" : goalsRun.frontGoal().reason() + (goalsRun.frontPlan().tie() ? "-tie" : "");
+        String key = reason + ":" + goalsRun.frontPlan().outcome() + ":" + HunterPilotCourse.describe(goalsRun.frontGoal() == null ? null : goalsRun.frontGoal().target());
+        if (reason.equals("none")) reason += "[" + refusals + "]";
+        if (key.equals(decided)) return;
+        decided = key;
+        route.runtime().log("GOAL_DECISION tick=" + route.runState().clockTick() + " player=" + HunterPilotCourse.describe(HunterPilotCourse.cellOf(position.point())) + " outcome=" + goalsRun.frontPlan().outcome()
+            + " front=" + HunterPilotCourse.describe(goalsRun.frontPlan().outcome() == HunterFrontPath.Outcome.FRONT ? goalsRun.frontPlan().path().getLast() : null) + " pathLen=" + goalsRun.frontPlan().path().size()
+            + " view=" + goalsRun.frontPlan().census().view() + " far=" + goalsRun.frontPlan().census().far() + " edges=" + goalsRun.frontPlan().census().edges()
+            + " goal=" + HunterPilotCourse.describe(goalsRun.frontGoal() == null ? null : goalsRun.frontGoal().target()) + " reason=" + reason
+            + (goalsRun.frontGoal() == null ? " cut=0 cutDx=unknown cutDz=unknown" : goalsRun.frontGoal().sectionLog()) + goalMeasure());
+        route.runtime().log("FRONT_VIEW tick=" + route.runState().clockTick() + " fronts=" + frontView());
+    }
+
+    private String goalMeasure() {
+        if (goalsRun.frontGoal() == null) return " goalDistanceChunks=unknown depthBefore=unknown depthAfter=unknown";
+        double distance = Math.hypot(HunterCell.x(goalsRun.frontGoal().target()) + 0.5 - position.point().x(), HunterCell.z(goalsRun.frontGoal().target()) + 0.5 - position.point().z());
+        Integer before = goalsRun.frontPlan().sections() == null ? null : goalsRun.frontPlan().sections().depth(goalsRun.frontGoal().cell());
+        Integer after = goalsRun.frontPlan().sections() == null ? null : goalsRun.frontPlan().sections().depth(goalsRun.frontGoal().target());
+        return String.format(Locale.ROOT, " goalDistanceChunks=%.3f depthBefore=%s depthAfter=%s", distance,
+            before == null ? "unknown" : before, after == null ? "unknown" : after);
+    }
+
+    private String frontView() {
+        StringBuilder fronts = new StringBuilder();
+        for (HunterFrontPath.Other other : goalsRun.frontPlan().others()) {
+            if (!other.origin().equals("fork")) continue;
+            if (fronts.length() > 0) fronts.append(";");
+            fronts.append(HunterPilotCourse.describe(other.cell())).append(":").append(other.depth());
+        }
+        return fronts.toString();
+    }
+
+    HunterFollowGoal path(Sensors sensors) {
+        if (route.selection().following()) return route.selection().goal();
+        if (goalsRun.frontGoal() == null || goalsRun.endMode()) return null;
+        List<HunterGroundPoint> path = new ArrayList<>(List.of(new HunterGroundPoint(sensors.x(), sensors.z())));
+        if (goalsRun.frontGoal().centered() != null) {
+            for (long cell : goalsRun.frontGoal().centered().path()) path.add(HunterPilotCourse.center(cell));
+        } else {
+            for (long cell : goalsRun.frontPlan().path().subList(0, goalsRun.frontGoal().index())) path.add(HunterPilotCourse.center(cell));
+            path.add(HunterPilotCourse.center(goalsRun.frontGoal().cell()));
+        }
+        return new HunterFollowGoal(HunterGoalSource.AHEAD, List.copyOf(path));
+    }
+
+    private final HunterRoute route;
+    private final HunterPilotPosition position;
+    private final HunterPilotCourse courseRun;
+    private final HunterPilotGoals goalsRun;
+    private final HunterPilotExits exitsRun;
+    private final HunterPilotOrders orders;
+
+    HunterPilotCandidates(HunterRoute route, HunterPilotPosition position, HunterPilotCourse courseRun, HunterPilotGoals goalsRun,
+                          HunterPilotExits exitsRun, HunterPilotOrders orders) {
+        this.route = route;
+        this.position = position;
+        this.courseRun = courseRun;
+        this.goalsRun = goalsRun;
+        this.exitsRun = exitsRun;
+        this.orders = orders;
+    }
+
+}

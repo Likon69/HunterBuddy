@@ -1,9 +1,9 @@
 package com.hunterbuddy.behavior.hunter.route.line;
 
+import com.hunterbuddy.behavior.hunter.route.pilot.HunterPilotCourse;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
-import com.hunterbuddy.behavior.hunter.route.pilot.HunterPilot;
 import com.hunterbuddy.behavior.hunter.search.HunterSearchRequest;
 import com.hunterbuddy.behavior.hunter.search.HunterSearchState;
 import com.hunterbuddy.behavior.hunter.search.HunterSearchTarget;
@@ -190,7 +190,7 @@ public final class HunterLineRun {
     }
 
     public void markLineCoverage() {
-        if (!lineActive() || route.runState().clockTick() - coverageMarkedAt < HunterPilot.PASS_TICKS) return;
+        if (!lineActive() || route.runState().clockTick() - coverageMarkedAt < HunterPilotCourse.PASS_TICKS) return;
         coverageMarkedAt = route.runState().clockTick();
         coverage.markNear(lineTrack, route.player().x() / 16, route.player().z() / 16, route.player().viewDistance(), this::chunkLoaded);
     }

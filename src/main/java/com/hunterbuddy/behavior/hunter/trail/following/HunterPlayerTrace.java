@@ -15,7 +15,7 @@ public final class HunterPlayerTrace {
         if (node.square() != HunterNode.Square.SQUARE_PORTAL_112 || node.arrival() != null) return false;
         int maxX = node.squareMinX() + node.side() - 1;
         int maxZ = node.squareMinZ() + node.side() - 1;
-        for (HunterSegment segment : grids.get(node.dimension()).segmentIndex.query(node.squareMinX() - 1, node.squareMinZ() - 1, maxX + 1, maxZ + 1)) {
+        for (HunterSegment segment : grids.get(node.dimension()).segmentIndex().query(node.squareMinX() - 1, node.squareMinZ() - 1, maxX + 1, maxZ + 1)) {
             if (segment.era().trail() && crosses(segment, node, maxX, maxZ)) return false;
         }
         HunterWindow blocks = new HunterWindow(node.squareMinX() * 16, node.squareMinZ() * 16, maxX * 16 + 15, maxZ * 16 + 15);

@@ -47,12 +47,8 @@ import com.hunterbuddy.behavior.nodes.Sequence;
 import com.hunterbuddy.behavior.nodes.StopBot;
 import com.hunterbuddy.behavior.nodes.Succeed;
 import com.hunterbuddy.behavior.nodes.Timeout;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
 import java.util.function.BooleanSupplier;
 import static com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit.guard;
-
 
 public final class HunterPilotTree {
     private static final String XAERO_MESSAGE = "XaeroPlus Palette New Chunks must be enabled and saved to disk";
@@ -71,7 +67,29 @@ public final class HunterPilotTree {
     }
 
     private static Node decide(HunterRoute route) {
-        return new ReactiveSelector("hunter-pilot-decision", decisionGuards(route).toArray(Node[]::new));
+        return new ReactiveSelector("hunter-pilot-decision",
+            fallingTowardLava(route),
+            escapeLava(route),
+            forgetMissedBox(route),
+            refuseWhen("palette-new-chunks-disabled", route.acquisition()::paletteChunksDisabled, route, new Refusal("REFUSE_XAERO",
+                "refuse-xaero-and-stop", "finish-xaero-refusal-report", "REFUSE_XAERO_REPORT", XAERO_MESSAGE)),
+            refuseWhen("nether-roof-unsupported", route.movement()::netherRoofUnsupported, route, new Refusal("REFUSE_PILOT",
+                "refuse-pilot-and-stop", "finish-refusal-report", "REFUSE", ROOF_MESSAGE)),
+            refuseWhen("gliding-without-chestplate", route.movement()::glidingWithoutChestplate, route, new Refusal("REFUSE_NO_CHESTPLATE",
+                "refuse-no-chestplate-and-stop", "finish-no-chestplate-report", "REFUSE_CHESTPLATE", CHESTPLATE_MESSAGE)),
+            restoreState(route),
+            HunterSelectionTree.orders(route),
+            HunterSelectionTree.crossOrders(route),
+            endRun(route),
+            crossAndEnd(route),
+            HunterSurfaceExit.build(route),
+            regear(route),
+            HunterSelectionTree.build(route),
+            resumeSuspended(route),
+            searchForGroups(route),
+            relaunchWhenStalled(route),
+            flyTrail(route),
+            acquireTrail(route));
     }
 
     private static Node fallingTowardLava(HunterRoute route) {
@@ -178,63 +196,6 @@ public final class HunterPilotTree {
         return new Selector("acquisition-failure", returnToSavedAnchor(route),
             searchWithoutSavedTrail(route),
             new HunterNoteRouteFailure(route, "ACQUIRE"));
-    }
-
-    private static List<Node> decisionGuards(HunterRoute route) {
-        List<Node> guards = new ArrayList<>();
-        guards.addAll(reactToHazards(route));
-        guards.addAll(refuseInvalidSetup(route));
-        guards.addAll(restoreOrAcceptOrders(route));
-        guards.addAll(serveActiveTasks(route));
-        guards.addAll(continueExploration(route));
-        return guards;
-    }
-
-    private static List<Node> reactToHazards(HunterRoute route) {
-        return Arrays.asList(
-            fallingTowardLava(route),
-            escapeLava(route),
-            forgetMissedBox(route)
-        );
-    }
-
-    private static List<Node> refuseInvalidSetup(HunterRoute route) {
-        return Arrays.asList(
-            refuseWhen("palette-new-chunks-disabled", route.acquisition()::paletteChunksDisabled, route, new Refusal("REFUSE_XAERO",
-                "refuse-xaero-and-stop", "finish-xaero-refusal-report", "REFUSE_XAERO_REPORT", XAERO_MESSAGE)),
-            refuseWhen("nether-roof-unsupported", route.movement()::netherRoofUnsupported, route, new Refusal("REFUSE_PILOT",
-                "refuse-pilot-and-stop", "finish-refusal-report", "REFUSE", ROOF_MESSAGE)),
-            refuseWhen("gliding-without-chestplate", route.movement()::glidingWithoutChestplate, route, new Refusal("REFUSE_NO_CHESTPLATE",
-                "refuse-no-chestplate-and-stop", "finish-no-chestplate-report", "REFUSE_CHESTPLATE", CHESTPLATE_MESSAGE))
-        );
-    }
-
-    private static List<Node> restoreOrAcceptOrders(HunterRoute route) {
-        return Arrays.asList(
-            restoreState(route),
-            HunterSelectionTree.orders(route),
-            HunterSelectionTree.crossOrders(route)
-        );
-    }
-
-    private static List<Node> serveActiveTasks(HunterRoute route) {
-        return Arrays.asList(
-            endRun(route),
-            crossAndEnd(route),
-            HunterSurfaceExit.build(route),
-            regear(route),
-            HunterSelectionTree.build(route)
-        );
-    }
-
-    private static List<Node> continueExploration(HunterRoute route) {
-        return Arrays.asList(
-            resumeSuspended(route),
-            searchForGroups(route),
-            relaunchWhenStalled(route),
-            flyTrail(route),
-            acquireTrail(route)
-        );
     }
 
     private static Node pilotTasks(HunterRoute route) {

@@ -71,7 +71,7 @@ public final class HunterMcpBridge {
         java.util.Map<String, Double> lengths = new java.util.HashMap<>();
         for (String token : tokens) {
             String id = ids.decode(scope, token);
-            HunterTrailMap.Branch branch = grid == null ? null : grid.trailMap.branch(id);
+            HunterTrailMap.Branch branch = grid == null ? null : grid.trailMap().branch(id);
             if (branch == null) {
                 HunterAtlasData.Line saved = HunterAtlasMaps.atlas(server, dimension).mcpLines().stream().filter(line -> line.id().equals(id) && line.kind() == HunterAtlasData.Kind.BRANCH).findFirst().orElse(null);
                 if (saved == null) throw new IllegalArgumentException("branch no longer available");
@@ -112,7 +112,7 @@ public final class HunterMcpBridge {
             if (absoluteX < Integer.MIN_VALUE || absoluteX > Integer.MAX_VALUE || absoluteZ < Integer.MIN_VALUE || absoluteZ > Integer.MAX_VALUE) throw new IllegalArgumentException("map cell out of range");
             cell = HunterCell.key((int) absoluteX, (int) absoluteZ);
             HunterGrid grid = runtime == null ? null : runtime.regions().grid(dimension);
-            String branch = grid == null ? null : grid.trailMap.owner(cell);
+            String branch = grid == null ? null : grid.trailMap().owner(cell);
             if (branch != null) targets = java.util.List.of(branch);
         } else if (action == HunterMapOrders.Kind.FORGET_POINT) {
             targets = java.util.List.of(ids.decode(server + "|" + dimension, token));

@@ -109,11 +109,11 @@ public final class HunterAnalysis implements AutoCloseable {
             HunterTopologyResult result = analysis.get();
             if (analyzing.session() != world.session() || regions.memory() == null) return;
             HunterGrid grid = regions.memory().server(analyzing.server()).get(result.dimension());
-            Set<String> known = grid.trailMap.branches().stream().map(HunterTrailMap.Branch::id).collect(Collectors.toSet());
+            Set<String> known = grid.trailMap().branches().stream().map(HunterTrailMap.Branch::id).collect(Collectors.toSet());
             exploration.merge(grid, ownPassages.exclude(result, regions.memory().server(analyzing.server())), settings.tuning(),
                 settings.integer("metadata-per-region"), System.currentTimeMillis(), log);
             long mergedAt = System.currentTimeMillis();
-            long created = grid.trailMap.branches().stream().filter(branch -> !known.contains(branch.id())).count();
+            long created = grid.trailMap().branches().stream().filter(branch -> !known.contains(branch.id())).count();
             log.accept("HunterBot WINDOW_DONE x=" + result.centerX() + " z=" + result.centerZ() + " radius=" + result.radius()
                 + " segments=" + result.segments().size() + " branchesCreated=" + created
                 + " nodes=" + nodeCounts(result) + " dense=" + result.dense() + " analysisMs=" + (mergedAt - analysisStartedAt)

@@ -76,7 +76,7 @@ public final class HunterEvaluation {
             if (entry.getKey() == world.dimension()) {
                 int x = client.player.getChunkPos().x;
                 int z = client.player.getChunkPos().z;
-                grid.nodeIndex.query(x - 16, z - 16, x + 16, z + 16).stream()
+                grid.nodeIndex().query(x - 16, z - 16, x + 16, z + 16).stream()
                     .sorted(java.util.Comparator.comparingLong(node -> node.evaluation().evaluatedAt())).forEach(node -> selected.add(node.id()));
             }
             int count = 0;

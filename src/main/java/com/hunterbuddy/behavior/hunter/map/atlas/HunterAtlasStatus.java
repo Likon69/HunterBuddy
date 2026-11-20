@@ -80,7 +80,7 @@ public final class HunterAtlasStatus {
         for (HunterAtlasData.Mark mark : map.marks(HunterAtlasData.Marker.FRONTIER)) {
             if (!mark.id().startsWith(HunterAtlas.EXIT_PREFIX)) continue;
             HunterExit exit = registered.get(mark.id());
-            boolean settled = exit == null ? grid.trailMap.followed(mark.cell(), grid.trailMap.width()) : !exit.open() || exit.entry() != mark.cell();
+            boolean settled = exit == null ? grid.trailMap().followed(mark.cell(), grid.trailMap().width()) : !exit.open() || exit.entry() != mark.cell();
             if (settled) map.unmark(mark);
         }
         for (var entry : registered.entrySet()) {
@@ -97,7 +97,7 @@ public final class HunterAtlasStatus {
     private HunterAtlasData.Fates fates(HunterGrid grid, HunterDimension dimension) {
         Set<String> parked = new HashSet<>();
         Set<String> ended = new HashSet<>();
-        for (HunterTrailMap.Branch branch : grid.trailMap.branches()) {
+        for (HunterTrailMap.Branch branch : grid.trailMap().branches()) {
             List<String> ids = ledgerIds(grid, branch.id());
             if (ids.stream().anyMatch(route.choice().ledger()::parked)) parked.add(branch.id());
             if (ids.stream().anyMatch(id -> route.choice().ledger().ended(dimension, id))) ended.add(branch.id());

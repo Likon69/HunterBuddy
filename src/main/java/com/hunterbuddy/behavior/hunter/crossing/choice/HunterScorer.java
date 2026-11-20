@@ -48,7 +48,7 @@ public final class HunterScorer {
         }
         if (freshOther) { score += tuning.freshWeight(); reasons.add("FRESH_OTHER_M_ESTIMATE +" + tuning.freshWeight()); }
         if (virginOther) reasons.add("OLD_112_FIRST_LOAD_BY_OTHER +0");
-        if (grid.portalIndex.query(node.chunkX() - 8, node.chunkZ() - 8, node.chunkX() + 8, node.chunkZ() + 8).stream()
+        if (grid.portalIndex().query(node.chunkX() - 8, node.chunkZ() - 8, node.chunkX() + 8, node.chunkZ() + 8).stream()
             .anyMatch(portal -> portal.source() == HunterPortal.Source.OBSERVED && portal.marker() != HunterPortal.Marker.FLOATING
                 && Math.hypot(portal.x() - node.x(), portal.z() - node.z()) <= 128)) {
             score += tuning.portalWeight();
@@ -84,7 +84,7 @@ public final class HunterScorer {
     public static boolean remote(HunterNode node, HunterGrid grid, int minimum) {
         int radius = (minimum + 15) / 16;
         return new HunterHighways().distance(node.dimension(), node.x(), node.z()) > minimum
-            && grid.nodeIndex.query(node.chunkX() - radius, node.chunkZ() - radius, node.chunkX() + radius, node.chunkZ() + radius).stream()
+            && grid.nodeIndex().query(node.chunkX() - radius, node.chunkZ() - radius, node.chunkX() + radius, node.chunkZ() + radius).stream()
                 .filter(other -> other.kind() == HunterNode.Kind.HUB)
                 .noneMatch(other -> Math.hypot(other.x() - node.x(), other.z() - node.z()) <= minimum);
     }

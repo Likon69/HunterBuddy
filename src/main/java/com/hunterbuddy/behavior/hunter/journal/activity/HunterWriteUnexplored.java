@@ -62,7 +62,7 @@ public final class HunterWriteUnexplored extends Action {
 
     private List<HunterUnlinkedTrails.Trail> unlinked() {
         HunterGrid grid = route.runtime().regions().grid();
-        return grid == null ? List.of() : HunterUnlinkedTrails.find(grid.trailMap);
+        return grid == null ? List.of() : HunterUnlinkedTrails.find(grid.trailMap());
     }
 
     private String rows(List<HunterExit> open, List<HunterUnlinkedTrails.Trail> unlinked) {

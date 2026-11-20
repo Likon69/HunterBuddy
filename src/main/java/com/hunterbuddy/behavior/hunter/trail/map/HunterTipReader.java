@@ -68,7 +68,7 @@ public final class HunterTipReader {
             if (excluded.contains(cell) || cell == last) continue;
             if (!view.exclusions().allowedStep(last, cell)) return new HunterTrailMap.Ray(last, List.copyOf(support), HunterCellKnowledge.State.OUTSIDE, heading);
             HunterCellKnowledge knowledge = view.knowledge(cell);
-            if (knowledge.trail() && view.grid().trailMap.followed(cell, width))
+            if (knowledge.trail() && view.grid().trailMap().followed(cell, width))
                 return new HunterTrailMap.Ray(last, List.copyOf(support), HunterCellKnowledge.State.OUTSIDE, heading);
             if (!knowledge.trail()) return new HunterTrailMap.Ray(last, List.copyOf(support), knowledge.state(), heading);
             support.add(cell);
@@ -84,7 +84,7 @@ public final class HunterTipReader {
             long cell = HunterCell.key(HunterCell.x(cap) + dx, HunterCell.z(cap) + dz);
             if (excluded.contains(cell)) continue;
             HunterCellKnowledge knowledge = view.knowledge(cell);
-            if (!knowledge.fresh() && !(knowledge.trail() && (distance <= lobeReach || view.grid().trailMap.followed(cell, width)))) return false;
+            if (!knowledge.fresh() && !(knowledge.trail() && (distance <= lobeReach || view.grid().trailMap().followed(cell, width)))) return false;
         }
         return true;
     }

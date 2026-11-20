@@ -34,7 +34,7 @@ public final class HunterPortalExclusion {
         double localX = x / scale / BLOCKS_PER_CHUNK;
         double localZ = z / scale / BLOCKS_PER_CHUNK;
         int radius = (int) Math.ceil(EXCLUSION_BLOCKS / scale / BLOCKS_PER_CHUNK) + 1;
-        for (HunterPortal portal : grid.portalIndex.query((int) Math.floor(localX) - radius, (int) Math.floor(localZ) - radius,
+        for (HunterPortal portal : grid.portalIndex().query((int) Math.floor(localX) - radius, (int) Math.floor(localZ) - radius,
             (int) Math.floor(localX) + radius, (int) Math.floor(localZ) + radius)) {
             if (counted.test(portal) && Math.abs(portal.x() * scale - x) <= EXCLUSION_BLOCKS && Math.abs(portal.z() * scale - z) <= EXCLUSION_BLOCKS) return true;
         }

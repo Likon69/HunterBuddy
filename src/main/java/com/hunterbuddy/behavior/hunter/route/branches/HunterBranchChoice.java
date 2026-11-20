@@ -234,7 +234,7 @@ public final class HunterBranchChoice {
         EndObservation known = endObservations.get(frontier.id());
         if (known != null && route.runState().clockTick() - known.tick() < TRAIL_COUNT_TICKS) return known.signature();
         HunterGrid grid = route.runtime().regions().grid();
-        HunterTrailMap.Branch branch = grid == null ? null : grid.trailMap.branch(frontier.segment());
+        HunterTrailMap.Branch branch = grid == null ? null : grid.trailMap().branch(frontier.segment());
         if (branch == null) return null;
         int reach = Math.min(MAX_END_OBSERVATION_REACH, HunterTipReader.lobeReach(branch.width()) + 1);
         long signature = reach;
@@ -295,7 +295,7 @@ public final class HunterBranchChoice {
             HunterFrontier branch = candidate.branch();
             double length = route.navigation().travelDistance(grid, route.player().x() / 16, route.player().z() / 16, branch.target(), cells);
             if (!knownFrontierPath(grid, branch, length)) continue;
-            long order = grid.trailMap.order(branch.segment().isEmpty() ? branch.id() : branch.segment());
+            long order = grid.trailMap().order(branch.segment().isEmpty() ? branch.id() : branch.segment());
             RatedFrontier rated = new RatedFrontier(branch, attemptsOf.applyAsInt(branch), branch.priority() / (1 + length), order);
             if (best == null || ranking.compare(rated, best) < 0) best = rated;
         }

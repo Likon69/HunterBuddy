@@ -21,7 +21,7 @@ public interface HunterRouteRegions {
         Map<String, HunterTrailMap.Branch> found = new HashMap<>();
         HunterGrid grid = grid();
         if (grid != null) for (String id : ids) {
-            HunterTrailMap.Branch branch = grid.trailMap.branch(id);
+            HunterTrailMap.Branch branch = grid.trailMap().branch(id);
             if (branch != null) found.put(id, branch);
         }
         return CompletableFuture.completedFuture(Map.copyOf(found));
@@ -29,7 +29,7 @@ public interface HunterRouteRegions {
     default CompletableFuture<Map<String, List<HunterLineBit>>> selectionBits(List<String> ids) {
         Map<String, List<HunterLineBit>> found = new HashMap<>();
         HunterGrid grid = grid();
-        if (grid != null) for (String id : ids) found.put(id, grid.trailMap.bits(id));
+        if (grid != null) for (String id : ids) found.put(id, grid.trailMap().bits(id));
         return CompletableFuture.completedFuture(Map.copyOf(found));
     }
     HunterMemory memory();

@@ -40,7 +40,7 @@ public final class HunterNavigation {
     }
 
     public HunterSegment nearest(HunterGrid grid, HunterDimension dimension, int x, int z, double heading, HunterTuning tuning, ChunkEra era, boolean anyHeading) {
-        return grid.segmentIndex.query(x - 16, z - 16, x + 16, z + 16).stream()
+        return grid.segmentIndex().query(x - 16, z - 16, x + 16, z + 16).stream()
             .filter(segment -> segment.era() == era && !grid.traversed().contains(segment.id())
                 && !localHighways.follows(dimension, segment, tuning))
             .filter(segment -> anyHeading || Math.abs(Math.IEEEremainder(segment.heading() - heading, Math.PI)) < Math.toRadians(tuning.crossingAngle()))
@@ -167,7 +167,7 @@ public final class HunterNavigation {
     public boolean trailAllowed(HunterGrid grid, int x, int z) {
         return route.selection().following() && route.selection().contains(HunterCell.key(x, z)) && !trailExclusions().forbidden(HunterCell.key(x, z))
             || route.search().active() && !route.search().dataUnavailable() || route.branch().modernTrail() != null && route.branch().following() && route.branch().modernTrail().unseenAllowed(route, x, z)
-            || this.allowed(grid, route.session().dimension(), x, z) || grid != null && grid.trailMap.owner(HunterCell.key(x, z)) != null;
+            || this.allowed(grid, route.session().dimension(), x, z) || grid != null && grid.trailMap().owner(HunterCell.key(x, z)) != null;
     }
 
     public boolean knownFieldPending() {
@@ -224,28 +224,28 @@ public final class HunterNavigation {
 
     public double travelDistance(HunterGrid grid, double x, double z, long key) {
         long current = HunterCell.key((int) Math.floor(x), (int) Math.floor(z));
-        if (grid != null && grid.trailMap.contains(current) && grid.trailMap.contains(key)) return graphDistance(grid, current, key);
+        if (grid != null && grid.trailMap().contains(current) && grid.trailMap().contains(key)) return graphDistance(grid, current, key);
         if (paths.straight(grid, route.session().dimension(), x, z, key)) return distance(key);
         return paths.fieldLength(grid, route.session().dimension(), x, z, key);
     }
 
     public double travelDistance(HunterGrid grid, double x, double z, long key, Long2ByteMap cells) {
         long current = HunterCell.key((int) Math.floor(x), (int) Math.floor(z));
-        if (grid != null && grid.trailMap.contains(current) && grid.trailMap.contains(key)) return graphDistance(grid, current, key);
+        if (grid != null && grid.trailMap().contains(current) && grid.trailMap().contains(key)) return graphDistance(grid, current, key);
         if (paths.straight(grid, route.session().dimension(), x, z, key, cells)) return distance(key);
         return paths.fieldLength(grid, route.session().dimension(), x, z, key);
     }
 
     private double graphDistance(HunterGrid grid, long from, long to) {
-        HunterPathResult<List<Long>> path = grid.trailMap.path(from, to, cell -> inCorridor(cell) || userPortalCell(cell));
+        HunterPathResult<List<Long>> path = grid.trailMap().path(from, to, cell -> inCorridor(cell) || userPortalCell(cell));
         return path instanceof HunterPathResult.Ready<List<Long>> ready ? HunterPolyline.length(ready.value()) : Double.POSITIVE_INFINITY;
     }
 
     public boolean frontierTowardHighway(HunterFrontier frontier) {
         HunterGrid grid = route.runtime().regions().grid();
-        HunterTrailMap.Branch branch = grid == null ? null : grid.trailMap.branch(frontier.segment());
+        HunterTrailMap.Branch branch = grid == null ? null : grid.trailMap().branch(frontier.segment());
         List<Long> line = branch == null ? List.of(frontier.target(), this.ahead(frontier.target(), frontier.heading(), HunterPredictionAdvance.MAX_BLOCKS / 16))
-            : grid.trailMap.oriented(branch, frontier.target());
+            : grid.trailMap().oriented(branch, frontier.target());
         HunterTrailExclusions exclusions = trailExclusions();
         return exclusions.towardHighway(line) || userPortalCell(frontier.target())
             || line.size() > 1 && !exclusions.allowedStep(line.getFirst(), line.get(1));
@@ -266,8 +266,8 @@ public final class HunterNavigation {
         double x = route.player().x() / 16;
         double z = route.player().z() / 16;
         long current = HunterCell.key((int) Math.floor(x), (int) Math.floor(z));
-        if (grid != null && grid.trailMap.contains(current) && grid.trailMap.contains(key)) {
-            HunterPathResult<List<Long>> graph = grid.trailMap.path(current, key, cell -> inCorridor(cell) || userPortalCell(cell));
+        if (grid != null && grid.trailMap().contains(current) && grid.trailMap().contains(key)) {
+            HunterPathResult<List<Long>> graph = grid.trailMap().path(current, key, cell -> inCorridor(cell) || userPortalCell(cell));
             return graph.map(line -> line.get(Math.min(line.size() - 1, Math.max(1, (int) Math.ceil(route.settings().decimal("native-advance-distance") / 16)))));
         }
         HunterKnownPaths.Travel previous = paths.current();
@@ -304,7 +304,7 @@ public final class HunterNavigation {
         if (grid == null) return false;
         int x = HunterCell.x(cell);
         int z = HunterCell.z(cell);
-        return grid.portalIndex.query(x, z, x, z).stream()
+        return grid.portalIndex().query(x, z, x, z).stream()
             .filter(portal -> (int) Math.floor(portal.x() / 16) == x && (int) Math.floor(portal.z() / 16) == z)
             .anyMatch(portal -> route.ownPortals().userPortals().isUser(route.session().dimension(), portal));
     }

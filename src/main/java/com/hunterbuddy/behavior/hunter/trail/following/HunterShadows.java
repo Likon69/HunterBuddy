@@ -35,7 +35,7 @@ public final class HunterShadows {
         int maxZ = dimension == HunterDimension.NETHER ? node.chunkZ() * 8 + 15 : minZ + 2;
         double x = dimension.project(node.x());
         double z = dimension.project(node.z());
-        HunterNode linked = opposite.nodeIndex.query(minX, minZ, maxX, maxZ).stream()
+        HunterNode linked = opposite.nodeIndex().query(minX, minZ, maxX, maxZ).stream()
             .filter(other -> other.chunkX() >= minX && other.chunkX() <= maxX && other.chunkZ() >= minZ && other.chunkZ() <= maxZ)
             .min(Comparator.<HunterNode>comparingInt(other -> compatible(node, other) ? 0 : 1)
                 .thenComparingDouble(other -> Math.hypot(other.x() - x, other.z() - z))).orElse(null);
@@ -48,7 +48,7 @@ public final class HunterShadows {
         HunterWindow window = square.window();
         double x = window.centerX();
         double z = window.centerZ();
-        List<HunterNode> inside = grids.get(target).nodeIndex
+        List<HunterNode> inside = grids.get(target).nodeIndex()
             .query(window.minChunkX(), window.minChunkZ(), window.maxChunkX(), window.maxChunkZ()).stream()
             .filter(other -> window.intersectsChunk(other.chunkX(), other.chunkZ())).toList();
         HunterNode linked = inside.stream()

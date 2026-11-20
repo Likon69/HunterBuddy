@@ -41,10 +41,10 @@ public final class HunterRegearCleanupTree {
                 new Deferred("cleanup-walk-to-chest", () -> GroundTravel.build(chest.pos(), 2, route.baritone(), route.outputs()))).propagateFailures()),
             attempt(route, "BREAK_SERVICE", new Selector("cleanup-break-service-chest",
                 new Condition("service-chest-absent", sensors -> !chest.present(route.world())),
-                new Deferred("cleanup-break-chest", () -> new Timeout(700, HunterConsumedChestTree.breakChest(route, chest)))).propagateFailures()),
+                cleanupBreakChest(route, chest)).propagateFailures()),
             attempt(route, "COLLECT_SERVICE", new Selector("cleanup-collect-service-obsidian",
                 new Condition("no-broken-service-chest", sensors -> !chest.broken(route.world())),
-                new Deferred("cleanup-collect-obsidian", () -> new Timeout(600, HunterRegearTree.collectObsidian(route, chest)))).propagateFailures()),
+                cleanupCollectObsidian(route, chest)).propagateFailures()),
             attempt(route, "SAVE", new HunterFinishRegearCleanup(route)));
     }
 
@@ -61,5 +61,13 @@ public final class HunterRegearCleanupTree {
         int ticks = Math.max(1, route.settings().integer("regear-seconds") * 20 / 6 - 1);
         return new Selector("best-effort(" + stage + ")", new RecordFailure(HunterRunState.failureKey(), new Timeout(ticks, child)),
             new HunterNoteCleanupFailure(route, stage), new Succeed());
+    }
+
+    private static Deferred cleanupBreakChest(HunterRoute route, HunterRegearChest chest) {
+        return new Deferred("cleanup-break-chest", () -> new Timeout(700, HunterConsumedChestTree.breakChest(route, chest)));
+    }
+
+    private static Deferred cleanupCollectObsidian(HunterRoute route, HunterRegearChest chest) {
+        return new Deferred("cleanup-collect-obsidian", () -> new Timeout(600, HunterRegearTree.collectObsidian(route, chest)));
     }
 }

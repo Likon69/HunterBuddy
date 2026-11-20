@@ -47,7 +47,7 @@ public final class HunterCandidates {
     }
 
     private boolean topologyStop(HunterNode node, HunterGrid grid) {
-        return loopStopNear(node, node) || grid.nodeIndex.query(node.chunkX() - TOPOLOGY_REACH_CHUNKS, node.chunkZ() - TOPOLOGY_REACH_CHUNKS,
+        return loopStopNear(node, node) || grid.nodeIndex().query(node.chunkX() - TOPOLOGY_REACH_CHUNKS, node.chunkZ() - TOPOLOGY_REACH_CHUNKS,
             node.chunkX() + TOPOLOGY_REACH_CHUNKS, node.chunkZ() + TOPOLOGY_REACH_CHUNKS).stream().anyMatch(other -> loopStopNear(other, node));
     }
 
@@ -78,7 +78,7 @@ public final class HunterCandidates {
         double tolerance = settings.decimal("highway-tolerance");
         int hub = (int) (settings.integer("hub-radius") * SOFT_PUBLIC_FACTOR);
         return highways.distance(node.dimension(), node.x(), node.z()) <= tolerance * SOFT_PUBLIC_FACTOR
-            || grid.nodeIndex.query(node.chunkX() - hub, node.chunkZ() - hub, node.chunkX() + hub, node.chunkZ() + hub).stream()
+            || grid.nodeIndex().query(node.chunkX() - hub, node.chunkZ() - hub, node.chunkX() + hub, node.chunkZ() + hub).stream()
                 .anyMatch(other -> hubWithin(other, node, hub * BLOCKS_PER_CHUNK));
     }
 

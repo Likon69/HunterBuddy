@@ -19,9 +19,9 @@ public final class HunterExploration {
     private final HunterHighways highways = new HunterHighways();
 
     public void merge(HunterGrid grid, HunterTopologyResult result, HunterTuning tuning, int budget, long now, Consumer<String> log) {
-        grid.trailMap.residentRegions(grid.regions().keySet());
-        Map<String, String> aliases = grid.trailMap.consolidate(result, log);
-        grid.measurements.keepBits(grid.trailMap.keepBitsNanos());
+        grid.trailMap().residentRegions(grid.regions().keySet());
+        Map<String, String> aliases = grid.trailMap().consolidate(result, log);
+        grid.measurements.keepBits(grid.trailMap().keepBitsNanos());
         int interior = result.radius() - 18;
         Set<String> updated = new HashSet<>();
         Map<String, HunterSegment> incoming = new HashMap<>();
@@ -41,7 +41,7 @@ public final class HunterExploration {
             if (node.kind() != HunterNode.Kind.SQUARE && !incident.isEmpty()
                 && incident.stream().allMatch(segment -> highways.follows(result.dimension(), segment, tuning))) continue;
             int reach = Math.max(18, node.side());
-            HunterNode old = grid.nodeIndex.query(node.chunkX() - reach, node.chunkZ() - reach, node.chunkX() + reach, node.chunkZ() + reach).stream()
+            HunterNode old = grid.nodeIndex().query(node.chunkX() - reach, node.chunkZ() - reach, node.chunkX() + reach, node.chunkZ() + reach).stream()
                 .filter(candidate -> candidate.kind() == node.kind() && candidate.square() == node.square() && candidate.era() == node.era())
                 .filter(candidate -> node.kind() == HunterNode.Kind.SQUARE ? overlaps(candidate, node)
                     : !java.util.Collections.disjoint(candidate.segments(), node.segments())
@@ -85,13 +85,13 @@ public final class HunterExploration {
                 grid.putPortal(new HunterPortal(old.id(), old.x(), 0, old.z(), HunterPortal.Source.INFERRED, old.seenAt()));
             }
         }
-        for (HunterNode node : grid.nodeIndex.query(result.centerX() - interior, result.centerZ() - interior,
+        for (HunterNode node : grid.nodeIndex().query(result.centerX() - interior, result.centerZ() - interior,
             result.centerX() + interior, result.centerZ() + interior)) {
             int limit = result.radius() - Math.max(18, node.side() / 2 + 2);
             if (Math.abs(node.chunkX() - result.centerX()) < limit && Math.abs(node.chunkZ() - result.centerZ()) < limit
                 && !updated.contains(node.id())) { grid.removeNode(node.id(), true); grid.removePortal(node.id()); }
         }
-        for (HunterSegment segment : grid.segmentIndex.query(result.centerX() - interior, result.centerZ() - interior,
+        for (HunterSegment segment : grid.segmentIndex().query(result.centerX() - interior, result.centerZ() - interior,
             result.centerX() + interior, result.centerZ() + interior)) {
             if (!incoming.containsKey(segment.id()) && segment.centerline().stream().allMatch(key ->
                 Math.abs(HunterCell.x(key) - result.centerX()) < interior && Math.abs(HunterCell.z(key) - result.centerZ()) < interior)) grid.removeSegment(segment.id());
@@ -162,15 +162,15 @@ public final class HunterExploration {
     public void trace(HunterGrid grid, HunterDimension dimension, long previous, long current, HunterTuning tuning, long now) {
         boolean jump = Math.max(Math.abs(HunterCell.x(current) - HunterCell.x(previous)), Math.abs(HunterCell.z(current) - HunterCell.z(previous))) > 8;
         List<Long> path = jump ? List.of(current) : HunterTopology.interpolate(previous, current);
-        grid.trailMap.residentRegions(grid.regions().keySet());
-        if (jump) grid.trailMap.trace().end();
-        grid.trailMap.trace().add(current);
+        grid.trailMap().residentRegions(grid.regions().keySet());
+        if (jump) grid.trailMap().trace().end();
+        grid.trailMap().trace().add(current);
         path.forEach(grid::noteFlown);
         grid.saveMapChanges();
         for (long key : path) if (grid.regions().containsKey(HunterRegion.key(HunterCell.x(key), HunterCell.z(key)))) grid.visit(key);
         int x = HunterCell.x(current);
         int z = HunterCell.z(current);
-        for (HunterSegment segment : grid.segmentIndex.query(x - 3, z - 3, x + 3, z + 3)) refresh(grid, dimension, segment, tuning, now);
+        for (HunterSegment segment : grid.segmentIndex().query(x - 3, z - 3, x + 3, z + 3)) refresh(grid, dimension, segment, tuning, now);
     }
 
     public void refresh(HunterGrid grid, HunterDimension dimension, HunterSegment segment, HunterTuning tuning, long now) {
@@ -201,10 +201,10 @@ public final class HunterExploration {
         double heading = Math.atan2(HunterCell.z(target) - HunterCell.z(next), HunterCell.x(target) - HunterCell.x(next));
         int x = HunterCell.x(target);
         int z = HunterCell.z(target);
-        HunterNode node = grid.nodeIndex.query(x - 3, z - 3, x + 3, z + 3).stream()
+        HunterNode node = grid.nodeIndex().query(x - 3, z - 3, x + 3, z + 3).stream()
             .filter(candidate -> candidate.segments().contains(segment.id()) && Math.hypot(candidate.chunkX() - x, candidate.chunkZ() - z) <= 3)
             .min(Comparator.comparingDouble(candidate -> Math.hypot(candidate.chunkX() - x, candidate.chunkZ() - z))).orElse(null);
-        long hubs = grid.nodeIndex.query(x - tuning.hubRadius(), z - tuning.hubRadius(), x + tuning.hubRadius(), z + tuning.hubRadius()).stream()
+        long hubs = grid.nodeIndex().query(x - tuning.hubRadius(), z - tuning.hubRadius(), x + tuning.hubRadius(), z + tuning.hubRadius()).stream()
             .filter(candidate -> candidate.kind() == HunterNode.Kind.HUB && Math.hypot(candidate.chunkX() - x, candidate.chunkZ() - z) <= tuning.hubRadius()).count();
         double freshness = 1.0 / (1 + Math.max(0, now - segment.observedAt()) / (double) tuning.freshMaxAgeMs());
         double priority = Math.max(1, node == null ? 1 : node.score()) * freshness / (1 + hubs)

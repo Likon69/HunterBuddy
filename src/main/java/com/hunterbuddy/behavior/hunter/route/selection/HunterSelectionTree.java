@@ -49,19 +49,31 @@ public final class HunterSelectionTree {
             HunterTreeKit.guard("selection-cancelled-or-branch-requested", () -> HunterMapOrders.cancelPending(route.runtime().world().server())
                 || route.request() != null && route.request().active(), new HunterCancelSelection(route)),
             HunterTreeKit.guard("selection-finished", route.selection()::finished, new HunterFinishSelection(route)),
-            new Guard(new Condition("selected-branch-stalled", progress::stalled), new Selector("relaunch-or-skip-stalled-branch",
-                new Sequence("relaunch-stalled-branch", new Condition("not-relaunched-yet", sensors -> !progress.relaunched()), new HunterRelaunchSelection(route, progress)),
-                new HunterAdvanceSelection(route, "no progress"))),
+            new Guard(new Condition("selected-branch-stalled", progress::stalled), relaunchOrSkipStalledBranch(progress, route)),
             HunterTreeKit.guard("selected-branch-pending", route.selection()::pending,
                 HunterTreeKit.fallback("SELECTION_BEGIN", new HunterBeginSelectionBranch(route), new HunterAdvanceSelection(route, true))),
             HunterTreeKit.guard("selected-branch-access", route.selection()::accessing,
                 HunterTreeKit.fallback("SELECTION_ACCESS", new Sequence("access-selected-branch",
-                    new Deferred("selected-branch-access-budget", () -> new Timeout(route.selection().budget(), "budget exceeded", new HunterReachSelectionBranch(route))), new HunterEnterSelectionBranch(route)), new HunterAdvanceSelection(route, true))),
+                    selectedBranchAccessBudget(route), new HunterEnterSelectionBranch(route)), new HunterAdvanceSelection(route, true))),
             HunterTreeKit.guard("selected-branch-follow", route.selection()::following,
                 HunterTreeKit.fallback("SELECTION_FOLLOW", new Sequence("follow-selected-branch",
-                    new Deferred("selected-branch-follow-budget", () -> new Timeout(route.selection().budget(), "budget exceeded", new HunterFollowSelectionBranch(route))), new HunterAdvanceSelection(route, false)), new HunterAdvanceSelection(route, true))));
+                    selectedBranchFollowBudget(route), new HunterAdvanceSelection(route, false)), new HunterAdvanceSelection(route, true))));
         return HunterTreeKit.guard("selection-plan-active", route.selection()::active,
             new Parallel("selection-with-existing-flight", ParallelPolicy.MAIN, RestartPolicy.restart(Integer.MAX_VALUE),
                 decision, HunterTrailFlightTree.build(route), new HunterObserveSelectionExits(route)));
+    }
+
+    private static Deferred selectedBranchAccessBudget(HunterRoute route) {
+        return new Deferred("selected-branch-access-budget", () -> new Timeout(route.selection().budget(), "budget exceeded", new HunterReachSelectionBranch(route)));
+    }
+
+    private static Deferred selectedBranchFollowBudget(HunterRoute route) {
+        return new Deferred("selected-branch-follow-budget", () -> new Timeout(route.selection().budget(), "budget exceeded", new HunterFollowSelectionBranch(route)));
+    }
+
+    private static Selector relaunchOrSkipStalledBranch(HunterSelectionProgress progress, HunterRoute route) {
+        return new Selector("relaunch-or-skip-stalled-branch",
+                new Sequence("relaunch-stalled-branch", new Condition("not-relaunched-yet", sensors -> !progress.relaunched()), new HunterRelaunchSelection(route, progress)),
+                new HunterAdvanceSelection(route, "no progress"));
     }
 }

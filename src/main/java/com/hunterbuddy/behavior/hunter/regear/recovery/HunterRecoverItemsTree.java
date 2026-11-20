@@ -28,18 +28,7 @@ public final class HunterRecoverItemsTree {
     public static Node build(HunterRoute route) {
         int ticks = route.settings().integer("regear-seconds") * 20;
         return new Timeout(ticks, new Sequence("recover-items-before-exit",
-            new Selector("recover-items-best-effort", new Timeout(ticks - 1, new Sequence("recover-items",
-                attempt(route, "CLOSE", ContainerTree.close(route.outputs())),
-                attempt(route, "SHULKER", new Selector("recover-standing-shulker",
-                    new Condition("no-shulker-standing", sensors -> !route.regear().shulkerStanding()),
-                    new Retry(ATTEMPTS, 0, new Deferred("recover-shulker-once", () -> recoverShulker(route)))).propagateFailures()),
-                new HunterLeaveStandingShulker(route),
-                attempt(route, "STORE", new Selector("store-recovered-shulker",
-                    new Condition("no-shulker-to-store", sensors -> !storable(route)),
-                    new Retry(ATTEMPTS, 0, new Sequence("open-service-chest-and-store", HunterRegearTree.openServiceChest(route),
-                        HunterRegearTree.openDelay(route), HunterRegearTree.storeShulker(route)))).propagateFailures()),
-                chest(route, route.regear().service()),
-                chest(route, route.regear().spare()))), new Succeed()),
+            recoverItemsBestEffort(ticks, route),
             new HunterForgetItems(route)));
     }
 
@@ -70,5 +59,28 @@ public final class HunterRecoverItemsTree {
         int ticks = Math.max(1, route.settings().integer("regear-seconds") * 20 / 3 - 1);
         return new Selector("best-effort(" + stage + ")", new RecordFailure(HunterRunState.failureKey(), new Timeout(ticks, child)),
             new HunterNoteCleanupFailure(route, stage), new Succeed());
+    }
+
+    private static Selector recoverStandingShulker(HunterRoute route) {
+        return new Selector("recover-standing-shulker",
+                    new Condition("no-shulker-standing", sensors -> !route.regear().shulkerStanding()),
+                    new Retry(ATTEMPTS, 0, new Deferred("recover-shulker-once", () -> recoverShulker(route))));
+    }
+
+    private static Selector storeRecoveredShulker(HunterRoute route) {
+        return new Selector("store-recovered-shulker",
+                    new Condition("no-shulker-to-store", sensors -> !storable(route)),
+                    new Retry(ATTEMPTS, 0, new Sequence("open-service-chest-and-store", HunterRegearTree.openServiceChest(route),
+                        HunterRegearTree.openDelay(route), HunterRegearTree.storeShulker(route))));
+    }
+
+    private static Selector recoverItemsBestEffort(int ticks, HunterRoute route) {
+        return new Selector("recover-items-best-effort", new Timeout(ticks - 1, new Sequence("recover-items",
+                attempt(route, "CLOSE", ContainerTree.close(route.outputs())),
+                attempt(route, "SHULKER", recoverStandingShulker(route).propagateFailures()),
+                new HunterLeaveStandingShulker(route),
+                attempt(route, "STORE", storeRecoveredShulker(route).propagateFailures()),
+                chest(route, route.regear().service()),
+                chest(route, route.regear().spare()))), new Succeed());
     }
 }

@@ -48,7 +48,7 @@ public final class HunterFrontTerrain implements HunterFrontPath.Terrain, Hunter
 
     @Override public double travelHeading() {
         double click = route.pilot().clickHeading();
-        return Double.isFinite(click) ? click : grid.trailMap.settledHeading();
+        return Double.isFinite(click) ? click : grid.trailMap().settledHeading();
     }
 
     @Override public double forwardHeading() { return route.pilot().forwardHeading(); }
@@ -70,7 +70,7 @@ public final class HunterFrontTerrain implements HunterFrontPath.Terrain, Hunter
         return false;
     }
 
-    @Override public boolean flown(long cell) { return grid.trailMap.followed(cell, grid.trailMap.width()); }
+    @Override public boolean flown(long cell) { return grid.trailMap().followed(cell, grid.trailMap().width()); }
 
     @Override public boolean inWindow(long cell) {
         return Math.abs(HunterCell.x(cell) - route.navigation().x()) <= radius && Math.abs(HunterCell.z(cell) - route.navigation().z()) <= radius;

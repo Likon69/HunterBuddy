@@ -53,11 +53,7 @@ public final class HunterTravelTree {
             HunterNativeCourse course = course(route, plan);
             Condition local = new Condition("local-crossing-approach", sensors -> course.flightState().launched() || !check.aim().first()
                 || !nativeMode(route) || leg.approach().distance(sensors) <= route.settings().decimal("native-arrival-distance"));
-            return new Timeout(ticks, new ReactiveSelector("native-to-local-crossing-flight",
-                new Guard(local, new Sequence("take-over-final-crossing-approach",
-                    new HunterHandOffToAirApproach(check, leg, course), FlyToTree.build(plan)))
-                    .stayWhile(new Condition("keep-local-crossing-flight", sensors -> true)),
-                new Guard(local.not(), HunterNativeTravelTree.airborne(course))));
+            return new Timeout(ticks, nativeToLocalCrossingFlight(local, check, leg, course, plan));
         });
     }
 
@@ -90,5 +86,13 @@ public final class HunterTravelTree {
         FlightPlan plan = HunterTreeKit.flightPlan(route, target);
         plan.equipmentJournal = route.journal();
         return plan;
+    }
+
+    private static ReactiveSelector nativeToLocalCrossingFlight(Condition local, HunterCheckContext check, HunterAirLeg leg, HunterNativeCourse course, FlightPlan plan) {
+        return new ReactiveSelector("native-to-local-crossing-flight",
+                new Guard(local, new Sequence("take-over-final-crossing-approach",
+                    new HunterHandOffToAirApproach(check, leg, course), FlyToTree.build(plan)))
+                    .stayWhile(new Condition("keep-local-crossing-flight", sensors -> true)),
+                new Guard(local.not(), HunterNativeTravelTree.airborne(course)));
     }
 }

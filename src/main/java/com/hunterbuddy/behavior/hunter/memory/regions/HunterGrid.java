@@ -16,6 +16,8 @@ import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNode;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterSegment;
 import com.hunterbuddy.behavior.hunter.trail.topology.HunterTrailCensus;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -27,7 +29,7 @@ import java.util.Set;
 import java.util.UUID;
 
 public final class HunterGrid {
-    public final HunterTrailMap trailMap = new HunterTrailMap();
+    private final HunterTrailMap trailMap = new HunterTrailMap();
     private final Set<Long> loadedChunks = new HashSet<>();
     private final HunterChunkBits received = new HunterChunkBits();
     private final HunterChunkBits flown = new HunterChunkBits();
@@ -97,9 +99,9 @@ public final class HunterGrid {
     private final Map<String, HunterPortal> portals = new HashMap<>();
     private final HunterPortalReadings portalReadings = new HunterPortalReadings();
     private final Map<String, HunterCheckRecord> checks = new HashMap<>();
-    public final HunterSpatialIndex<HunterNode> nodeIndex = new HunterSpatialIndex<>();
-    public final HunterSpatialIndex<HunterSegment> segmentIndex = new HunterSpatialIndex<>();
-    public final HunterSpatialIndex<HunterPortal> portalIndex = new HunterSpatialIndex<>();
+    private final HunterSpatialIndex<HunterNode> nodeIndex = new HunterSpatialIndex<>();
+    private final HunterSpatialIndex<HunterSegment> segmentIndex = new HunterSpatialIndex<>();
+    private final HunterSpatialIndex<HunterPortal> portalIndex = new HunterSpatialIndex<>();
     private final Set<String> changedNodes = new HashSet<>();
     private final Set<String> waypointChanges = new HashSet<>();
     private final Set<String> waypointRemoved = new HashSet<>();
@@ -403,22 +405,81 @@ public final class HunterGrid {
 
     public HunterPortalReadings portalReadings() { return portalReadings; }
 
-    public Map<Long,HunterRegion> regions() { return java.util.Collections.unmodifiableMap(regions); }
-    public Map<String,HunterNode> nodes() { return java.util.Collections.unmodifiableMap(nodes); }
-    public Map<String,HunterSegment> segments() { return java.util.Collections.unmodifiableMap(segments); }
-    public Set<String> traversed() { return java.util.Collections.unmodifiableSet(traversed); }
-    public Map<String,HunterFrontier> frontier() { return java.util.Collections.unmodifiableMap(frontier); }
-    public Map<String,HunterPortal> portals() { return java.util.Collections.unmodifiableMap(portals); }
-    public Map<String,HunterCheckRecord> checks() { return java.util.Collections.unmodifiableMap(checks); }
-    public Set<String> changedNodes() { return java.util.Collections.unmodifiableSet(changedNodes); }
-    public Set<String> waypointChanges() { return java.util.Collections.unmodifiableSet(waypointChanges); }
-    public Set<String> waypointRemoved() { return java.util.Collections.unmodifiableSet(waypointRemoved); }
-    public Map<Integer,Long> squareCounts() { return java.util.Collections.unmodifiableMap(squareCounts); }
-    public List<HunterPassageZone> passageZones() { return java.util.Collections.unmodifiableList(passageZones); }
-    public int measuredVd() { return measuredVd; }
-    public int measuredWidthSamples() { return measuredWidthSamples; }
+    public HunterTrailMap trailMap() {
+        return trailMap;
+    }
 
-    public void publishPassageZones(List<HunterPassageZone> zones) { passageZones = zones; }
+    public HunterSpatialIndex<HunterNode> nodeIndex() {
+        return nodeIndex;
+    }
+
+    public HunterSpatialIndex<HunterSegment> segmentIndex() {
+        return segmentIndex;
+    }
+
+    public HunterSpatialIndex<HunterPortal> portalIndex() {
+        return portalIndex;
+    }
+
+    public Map<Long, HunterRegion> regions() {
+        return Collections.unmodifiableMap(regions);
+    }
+
+    public Map<String, HunterNode> nodes() {
+        return Collections.unmodifiableMap(nodes);
+    }
+
+    public Map<String, HunterSegment> segments() {
+        return Collections.unmodifiableMap(segments);
+    }
+
+    public Set<String> traversed() {
+        return Collections.unmodifiableSet(traversed);
+    }
+
+    public Map<String, HunterFrontier> frontier() {
+        return Collections.unmodifiableMap(frontier);
+    }
+
+    public Map<String, HunterPortal> portals() {
+        return Collections.unmodifiableMap(portals);
+    }
+
+    public Map<String, HunterCheckRecord> checks() {
+        return Collections.unmodifiableMap(checks);
+    }
+
+    public Set<String> changedNodes() {
+        return Collections.unmodifiableSet(changedNodes);
+    }
+
+    public Set<String> waypointChanges() {
+        return Collections.unmodifiableSet(waypointChanges);
+    }
+
+    public Set<String> waypointRemoved() {
+        return Collections.unmodifiableSet(waypointRemoved);
+    }
+
+    public Map<Integer, Long> squareCounts() {
+        return Collections.unmodifiableMap(squareCounts);
+    }
+
+    public List<HunterPassageZone> passageZones() {
+        return Collections.unmodifiableList(passageZones);
+    }
+
+    public int measuredVd() {
+        return measuredVd;
+    }
+
+    public int measuredWidthSamples() {
+        return measuredWidthSamples;
+    }
+
+    public void publishPassageZones(List<HunterPassageZone> zones) {
+        passageZones = zones;
+    }
 
     public void recordViewMeasurement(Map.Entry<Integer, Integer> mode) {
         measuredVd = (mode.getKey() - 1) / 2;
@@ -439,12 +500,36 @@ public final class HunterGrid {
         waypointRemoved.clear();
     }
 
-    public void clearWaypointUpdates() { waypointChanges.clear(); waypointRemoved.clear(); }
-    public boolean requestWaypointUpdate(String id) { return waypointChanges.add(id); }
-    public boolean noteNodeChanged(String id) { return changedNodes.add(id); }
-    public boolean noteNodesChanged(java.util.Collection<? extends String> ids) { return changedNodes.addAll(ids); }
-    public boolean acknowledgeNodeChange(Object id) { return changedNodes.remove(id); }
-    public boolean noteSegmentTraversed(String id) { return traversed.add(id); }
-    public Long forgetSquareMeasurement(Integer side) { return squareCounts.computeIfPresent(side, (key, count) -> Math.max(0, count - 1)); }
-    public Long noteSquareMeasurement(Integer side) { return squareCounts.merge(side, 1L, Long::sum); }
+    public void clearWaypointUpdates() {
+        waypointChanges.clear();
+        waypointRemoved.clear();
+    }
+
+    public boolean requestWaypointUpdate(String id) {
+        return waypointChanges.add(id);
+    }
+
+    public boolean noteNodeChanged(String id) {
+        return changedNodes.add(id);
+    }
+
+    public boolean noteNodesChanged(Collection<? extends String> ids) {
+        return changedNodes.addAll(ids);
+    }
+
+    public boolean acknowledgeNodeChange(Object id) {
+        return changedNodes.remove(id);
+    }
+
+    public boolean noteSegmentTraversed(String id) {
+        return traversed.add(id);
+    }
+
+    public Long forgetSquareMeasurement(Integer side) {
+        return squareCounts.computeIfPresent(side, (key, count) -> Math.max(0, count - 1));
+    }
+
+    public Long noteSquareMeasurement(Integer side) {
+        return squareCounts.merge(side, 1L, Long::sum);
+    }
 }

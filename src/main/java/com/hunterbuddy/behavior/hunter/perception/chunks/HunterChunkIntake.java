@@ -169,7 +169,7 @@ public final class HunterChunkIntake implements AutoCloseable {
                 if (portal.marker() == HunterPortal.Marker.UNREAD) readPortal.accept(portal.id(), HunterPortalGeometry.portalPoint(portal));
             }
         }
-        for (HunterNode node : grid.nodeIndex.query(cell.x() - 8, cell.z() - 8, cell.x() + 8, cell.z() + 8)) grid.noteNodeChanged(node.id());
+        for (HunterNode node : grid.nodeIndex().query(cell.x() - 8, cell.z() - 8, cell.x() + 8, cell.z() + 8)) grid.noteNodeChanged(node.id());
         analysis.dirty(cell.x(), cell.z());
     }
 

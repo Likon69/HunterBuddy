@@ -206,8 +206,8 @@ public final class HunterRoute {
 
     private HunterBranchRequest.Reason branchRefusal(HunterBranchRequest.Intent intent) {
         HunterGrid grid = runtime.regions().grid();
-        if (grid == null || !intent.branchId().equals(grid.trailMap.owner(intent.accessCell()))) return HunterBranchRequest.Reason.STALE;
-        if (intent.branchId().equals(grid.trailMap.engaged())) return HunterBranchRequest.Reason.ALREADY_FOLLOWED;
+        if (grid == null || !intent.branchId().equals(grid.trailMap().owner(intent.accessCell()))) return HunterBranchRequest.Reason.STALE;
+        if (intent.branchId().equals(grid.trailMap().engaged())) return HunterBranchRequest.Reason.ALREADY_FOLLOWED;
         return choice().requestRefusal(grid, intent.branchId());
     }
 
@@ -237,7 +237,7 @@ public final class HunterRoute {
     public void finishRequest() {
         HunterBranchRequest.Request request = request();
         request.finish();
-        runtime.log("REQUEST_DONE branch=" + request.intent().branchId() + " engaged=" + runtime.regions().grid().trailMap.engaged());
+        runtime.log("REQUEST_DONE branch=" + request.intent().branchId() + " engaged=" + runtime.regions().grid().trailMap().engaged());
     }
 
     public void parkForCrossing(HunterNode node) {
@@ -260,7 +260,7 @@ public final class HunterRoute {
 
     public String operationPosition() {
         HunterGrid grid = runtime.regions().grid();
-        return " branch=" + (grid == null ? "none" : grid.trailMap.engaged()) + " cursor=" + (grid == null ? 0 : grid.trailMap.cursor());
+        return " branch=" + (grid == null ? "none" : grid.trailMap().engaged()) + " cursor=" + (grid == null ? 0 : grid.trailMap().cursor());
     }
 
     int escapeBudgetTicks() {

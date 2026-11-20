@@ -147,7 +147,7 @@ final class HunterTipSearch {
     }
 
     private boolean wasFollowed(long cell) {
-        return followed.computeIfAbsent(cell, key -> view.grid().trailMap.followed(key, width));
+        return followed.computeIfAbsent(cell, key -> view.grid().trailMap().followed(key, width));
     }
 
     private boolean inEntryBand(long cell) {

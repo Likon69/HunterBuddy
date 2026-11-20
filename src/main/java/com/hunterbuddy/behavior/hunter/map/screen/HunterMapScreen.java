@@ -53,16 +53,14 @@ public final class HunterMapScreen extends Screen {
     private static final int RIGHT_BUTTON = 1;
     private static final int TEXT_COLOR = 0xffdee8f5;
     private static final int BACKGROUND = 0xff0c121d;
-    private static final double MIN_SCALE = 1.0 / 1000000;
-    private static final double MAX_SCALE = 16;
-    private static final double ZOOM_FACTOR = 1.3;
-    private static final double BLOCKS_PER_CHUNK = 16;
+
+    private final HunterMapViewport viewport = new HunterMapViewport();
     private final String server;
     private HunterDimension dimension;
     private final HunterDimension home;
     private boolean overlay;
     private final HunterHighwayLines highwayLines = new HunterHighwayLines();
-    private HunterGroundPoint center;
+
     private HunterGroundPoint drag;
     private HunterGroundPoint press;
     private boolean moved;
@@ -71,7 +69,7 @@ public final class HunterMapScreen extends Screen {
     private final Map<HunterDimension, Set<String>> keptSelected = new java.util.EnumMap<>(HunterDimension.class);
     private final Map<HunterDimension, Map<String, Double>> keptLengths = new java.util.EnumMap<>(HunterDimension.class);
     private final HunterMapMenu menu = new HunterMapMenu();
-    private double scale = 1;
+
     private final HunterMapLayers layers = new HunterMapLayers();
     private final HunterMapLayersMenu layersMenu = new HunterMapLayersMenu(layers);
     private final HunterMapLegend legend = new HunterMapLegend();
@@ -129,8 +127,7 @@ public final class HunterMapScreen extends Screen {
     }
 
     private void goTo(HunterAtlasData.Mark mark) {
-        center = new HunterGroundPoint(HunterCell.x(mark.cell()) + .5, HunterCell.z(mark.cell()) + .5);
-        scale = Math.max(4, scale);
+        viewport.focusMark(mark);
         followBot = false;
     }
 
@@ -202,7 +199,7 @@ public final class HunterMapScreen extends Screen {
         if (client.player == null || client.world == null) return;
         HunterDimension playerDimension = HunterDimension.from(client.world.getRegistryKey().getValue().toString());
         if (playerDimension == null || playerDimension != dimension) return;
-        canvas.player(new HunterGroundPoint(client.player.getX() / BLOCKS_PER_CHUNK, client.player.getZ() / BLOCKS_PER_CHUNK), Math.toRadians(client.player.getYaw() + 90));
+        canvas.player(new HunterGroundPoint(client.player.getX() / HunterMapViewport.BLOCKS_PER_CHUNK, client.player.getZ() / HunterMapViewport.BLOCKS_PER_CHUNK), Math.toRadians(client.player.getYaw() + 90));
     }
 
     private void tooltip(DrawContext context, HunterAtlasCanvas.Hover hover, HunterGroundPoint mouse) {
@@ -252,10 +249,10 @@ public final class HunterMapScreen extends Screen {
     private List<String> visibleExits() {
         if (!layers.shows(HunterAtlasData.Marker.FRONTIER)) return List.of();
         HunterAtlasData.Bounds screen = view().screen();
-        double halfX = (screen.maxX() - screen.minX()) / 2 / scale, halfZ = (screen.maxZ() - screen.minZ()) / 2 / scale;
+        double halfX = (screen.maxX() - screen.minX()) / 2 / viewport.scale(), halfZ = (screen.maxZ() - screen.minZ()) / 2 / viewport.scale();
         return HunterAtlasMaps.atlas(server, dimension).marks(HunterAtlasData.Marker.FRONTIER).stream()
             .filter(mark -> mark.id().startsWith(HunterAtlas.EXIT_PREFIX)
-                && Math.abs(HunterCell.x(mark.cell()) + .5 - center.x()) <= halfX && Math.abs(HunterCell.z(mark.cell()) + .5 - center.z()) <= halfZ)
+                && Math.abs(HunterCell.x(mark.cell()) + .5 - viewport.center().x()) <= halfX && Math.abs(HunterCell.z(mark.cell()) + .5 - viewport.center().z()) <= halfZ)
             .map(mark -> mark.id().substring(HunterAtlas.EXIT_PREFIX.length())).toList();
     }
 
@@ -276,8 +273,8 @@ public final class HunterMapScreen extends Screen {
 
     private HunterGridBits.Rect visibleZone() {
         HunterAtlasData.Bounds screen = view().screen();
-        double halfX = (screen.maxX() - screen.minX()) / 2 / scale, halfZ = (screen.maxZ() - screen.minZ()) / 2 / scale;
-        return new HunterGridBits.Rect((int) Math.floor(center.x() - halfX), (int) Math.floor(center.x() + halfX), (int) Math.floor(center.z() - halfZ), (int) Math.floor(center.z() + halfZ));
+        double halfX = (screen.maxX() - screen.minX()) / 2 / viewport.scale(), halfZ = (screen.maxZ() - screen.minZ()) / 2 / viewport.scale();
+        return new HunterGridBits.Rect((int) Math.floor(viewport.center().x() - halfX), (int) Math.floor(viewport.center().x() + halfX), (int) Math.floor(viewport.center().z() - halfZ), (int) Math.floor(viewport.center().z() + halfZ));
     }
 
     private int visibleRegions() {
@@ -286,10 +283,7 @@ public final class HunterMapScreen extends Screen {
             * (Math.floorDiv(zone.maxZ(), HunterRegion.CHUNKS) - Math.floorDiv(zone.minZ(), HunterRegion.CHUNKS) + 1);
     }
 
-    private HunterAtlasCanvas.View view() {
-        HunterAtlasData.Bounds screen = new HunterAtlasData.Bounds(0, TOP, width, Math.max(TOP + 1, height - bottom()));
-        return new HunterAtlasCanvas.View(center, scale, screen, HunterAtlasCanvas.NO_ROTATION, layers.history(), layers.hiddenMarkers());
-    }
+    private HunterAtlasCanvas.View view() { return viewport.view(width, height, this::bottom, layers); }
 
     private void select(Click click) {
         HunterAtlasCanvas probe = new HunterAtlasCanvas(null, view(), new HunterGroundPoint(click.x(), click.y()), Set.of());
@@ -307,7 +301,7 @@ public final class HunterMapScreen extends Screen {
         if (toggle && selected.remove(line.id())) selectedLengths.remove(line.id());
         else {
             selected.add(line.id());
-            selectedLengths.put(line.id(), line.summary().blocks() / BLOCKS_PER_CHUNK);
+            selectedLengths.put(line.id(), line.summary().blocks() / HunterMapViewport.BLOCKS_PER_CHUNK);
         }
         HunterMapSelection.set(server, dimension, List.copyOf(selected), selectedLengths);
     }
@@ -329,7 +323,7 @@ public final class HunterMapScreen extends Screen {
 
     private void noteSelection(Click click, String reason) {
         HunterBuddyAddon.LOG.info("HunterBot MAP_SELECT click=" + Math.round(click.x()) + "," + Math.round(click.y()) + " dimension=" + dimension
-            + " scale=" + scale + " " + reason + " selected=" + (selected.isEmpty() ? "none" : String.join(",", selected)));
+            + " scale=" + viewport.scale() + " " + reason + " selected=" + (selected.isEmpty() ? "none" : String.join(",", selected)));
     }
 
     private void openMenu(Click click) {
@@ -494,7 +488,7 @@ public final class HunterMapScreen extends Screen {
     }
 
     private void flipDimension() {
-        center = new HunterGroundPoint(dimension.project(center.x()), dimension.project(center.z()));
+        viewport.projectCenter(dimension);
         keptSelected.put(dimension, new LinkedHashSet<>(selected));
         keptLengths.put(dimension, new HashMap<>(selectedLengths));
         dimension = dimension.opposite();
@@ -511,8 +505,7 @@ public final class HunterMapScreen extends Screen {
         int first = page * 8, end = Math.min(group.marks().size(), first + 8);
         for (HunterAtlasData.Mark mark : group.marks().subList(first, end)) {
             entries.add(new HunterMapMenuEntries.Entry(CoordinateCensor.active() ? mark.marker().label : mark.marker().label + " " + HunterCell.x(mark.cell()) * 16 + ", " + HunterCell.z(mark.cell()) * 16, () -> {
-                center = new HunterGroundPoint(HunterCell.x(mark.cell()) + .5, HunterCell.z(mark.cell()) + .5);
-                scale = Math.max(4, scale);
+                viewport.focusMark(mark);
             }));
         }
         if (page > 0) entries.add(new HunterMapMenuEntries.Entry("Previous", () -> openGroup(group, page - 1, x, y)));
@@ -566,7 +559,7 @@ public final class HunterMapScreen extends Screen {
         if (drag == null || click.button() != 0) return super.mouseDragged(click, dx, dy);
         moved |= pressDistance(click) >= SELECT_PIXELS;
         if (moved) followBot = false;
-        center = new HunterGroundPoint(center.x() - dx / scale, center.z() - dy / scale);
+        viewport.pan(dx, dy);
         return true;
     }
 
@@ -588,11 +581,7 @@ public final class HunterMapScreen extends Screen {
     @Override
     public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
         if (y < TOP || y >= height - bottom() || panels.contains(x, y)) return super.mouseScrolled(x, y, horizontal, vertical);
-        double next = Math.clamp(scale * Math.pow(ZOOM_FACTOR, vertical), MIN_SCALE, MAX_SCALE);
-        double screenX = x - width / 2.0;
-        double screenY = y - (TOP + height - bottom()) / 2.0;
-        center = new HunterGroundPoint(center.x() + screenX / scale - screenX / next, center.z() + screenY / scale - screenY / next);
-        scale = next;
+        viewport.zoom(x, y, vertical, width, height, this::bottom);
         return true;
     }
 
@@ -601,19 +590,7 @@ public final class HunterMapScreen extends Screen {
         if (client.player != null && client.world != null && HunterDimension.from(client.world.getRegistryKey().getValue().toString()) == dimension) centerOnPlayer();
     }
 
-    private void centerOnPlayer() {
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client.player == null || client.world == null) { center = new HunterGroundPoint(0, 0); return; }
-        HunterDimension playerDimension = HunterDimension.from(client.world.getRegistryKey().getValue().toString());
-        double factor = playerDimension == null || playerDimension == dimension ? 1 : playerDimension.project(1);
-        center = new HunterGroundPoint(client.player.getX() / BLOCKS_PER_CHUNK * factor, client.player.getZ() / BLOCKS_PER_CHUNK * factor);
-    }
+    private void centerOnPlayer() { viewport.centerOnPlayer(dimension); }
 
-    private void fit() {
-        HunterAtlasData.Bounds bounds = HunterAtlasMaps.atlas(server, dimension).bounds();
-        if (bounds == null) return;
-        center = new HunterGroundPoint((bounds.minX() + bounds.maxX()) / 2, (bounds.minZ() + bounds.maxZ()) / 2);
-        scale = Math.clamp(Math.min((width - MARGIN * 2.0) / Math.max(1, bounds.maxX() - bounds.minX()),
-            (height - TOP - bottom() - MARGIN * 2.0) / Math.max(1, bounds.maxZ() - bounds.minZ())), MIN_SCALE, MAX_SCALE);
-    }
+    private void fit() { viewport.fit(server, dimension, width, height, this::bottom); }
 }

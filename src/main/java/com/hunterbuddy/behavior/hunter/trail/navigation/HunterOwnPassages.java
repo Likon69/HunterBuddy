@@ -27,7 +27,7 @@ public final class HunterOwnPassages {
 
     public boolean near(HunterDimension dimension, HunterSignal signal, Map<HunterDimension, HunterGrid> grids, List<HunterCrossing> crossings) {
         HunterGrid grid = grids.get(dimension);
-        for (HunterPortal portal : grid.portalIndex.query(signal.chunkX() - 1, signal.chunkZ() - 1, signal.chunkX() + 1, signal.chunkZ() + 1)) {
+        for (HunterPortal portal : grid.portalIndex().query(signal.chunkX() - 1, signal.chunkZ() - 1, signal.chunkX() + 1, signal.chunkZ() + 1)) {
             if (portal.id().startsWith("check:") && (portal.id().endsWith(":source") || portal.id().endsWith(":destination"))
                 && near(signal, new HunterCheckPoint(portal.x(), portal.y(), portal.z()))) return true;
         }

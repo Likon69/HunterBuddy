@@ -106,17 +106,17 @@ public final class HunterAtlas {
             flownLines.clear();
             observedGrid = new WeakReference<>(grid);
         }
-        followed = grid.trailMap.engaged();
+        followed = grid.trailMap().engaged();
         sceneRevision++;
         Set<String> frontiers = new HashSet<>();
         for (HunterFrontier frontier : grid.frontier().values()) frontiers.add(frontier.segment());
-        for (HunterTrailMap.Branch branch : grid.trailMap.branches()) {
+        for (HunterTrailMap.Branch branch : grid.trailMap().branches()) {
             branchWidths.put(branch.id(), branch.width());
             HunterAtlasData.State state = grid.traversed().contains(branch.id()) || flown(grid, branch) ? HunterAtlasData.State.CLOSED
                 : frontiers.contains(branch.id()) ? HunterAtlasData.State.FRONTIER : HunterAtlasData.State.KNOWN;
             line(branch.id(), HunterAtlasData.Kind.BRANCH, branch.line(), state);
         }
-        for (HunterTrailMap.Junction junction : grid.trailMap.junctions()) mark(new HunterAtlasData.Mark(junction.id(), HunterAtlasData.Marker.JUNCTION, junction.cell()));
+        for (HunterTrailMap.Junction junction : grid.trailMap().junctions()) mark(new HunterAtlasData.Mark(junction.id(), HunterAtlasData.Marker.JUNCTION, junction.cell()));
         for (HunterNode node : grid.nodes().values()) {
             if (node.score() > 0) mark(new HunterAtlasData.Mark(node.id(), HunterAtlasData.Marker.CANDIDATE, HunterCell.key(node.chunkX(), node.chunkZ())));
         }
@@ -367,7 +367,7 @@ public final class HunterAtlas {
 
     private boolean flown(HunterGrid grid, HunterTrailMap.Branch branch) {
         if (branch.line().equals(flownLines.get(branch.id()))) return true;
-        boolean flown = branch.line().stream().allMatch(cell -> grid.trailMap.followed(cell, branch.width()));
+        boolean flown = branch.line().stream().allMatch(cell -> grid.trailMap().followed(cell, branch.width()));
         if (flown) flownLines.put(branch.id(), branch.line());
         return flown;
     }

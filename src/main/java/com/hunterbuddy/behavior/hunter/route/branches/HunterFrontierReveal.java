@@ -120,7 +120,7 @@ final class HunterFrontierReveal {
     }
 
     private Entry entry(HunterGrid grid, HunterFrontier frontier) {
-        HunterTrailMap.Branch branch = frontier.segment().isEmpty() ? null : grid.trailMap.branch(frontier.segment());
+        HunterTrailMap.Branch branch = frontier.segment().isEmpty() ? null : grid.trailMap().branch(frontier.segment());
         int view = Math.max(1, Math.min(HunterCourseSearch.VIEW_CHUNKS, route.player().viewDistance()));
         int reach = Math.min(view, HunterTrailFronts.radius(grid, route.player().viewDistance()));
         Entry entry = entries.get(frontier.id());

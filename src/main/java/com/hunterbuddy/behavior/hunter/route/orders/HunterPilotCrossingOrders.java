@@ -124,8 +124,8 @@ public final class HunterPilotCrossingOrders {
         crossFrom = dimension;
         crossingRun.noteStayAfterUserCrossing(false);
         crossingRun.noteCrossHeadingNode(node.id());
-        HunterTrailMap.Branch branch = order.exits().isEmpty() ? null : currentGrid.trailMap.branch(order.exits().getFirst());
-        if (branch == null) branch = currentGrid.trailMap.nearest(new HunterGroundPoint(HunterCell.x(cell) + .5, HunterCell.z(cell) + .5),
+        HunterTrailMap.Branch branch = order.exits().isEmpty() ? null : currentGrid.trailMap().branch(order.exits().getFirst());
+        if (branch == null) branch = currentGrid.trailMap().nearest(new HunterGroundPoint(HunterCell.x(cell) + .5, HunterCell.z(cell) + .5),
             HunterTrailFronts.radius(currentGrid, route.player().viewDistance()));
         crossingRun.noteCrossHeading(crossHeading(branch, cell));
         if (selectionTracks != null) lineRun.planTracks(selectionTracks, HunterLineTracks.heading(selectionTracks.getFirst()), selectionText, true);
@@ -137,7 +137,7 @@ public final class HunterPilotCrossingOrders {
 
     private double crossHeading(HunterTrailMap.Branch branch, long cell) {
         double approach = Math.atan2(HunterCell.z(cell) - route.navigation().z(), HunterCell.x(cell) - route.navigation().x());
-        double tangent = branch == null ? Double.NaN : grid.get().trailMap.tangentAt(branch.id(), cell);
+        double tangent = branch == null ? Double.NaN : grid.get().trailMap().tangentAt(branch.id(), cell);
         if (!Double.isFinite(tangent)) return approach;
         return Math.cos(tangent - approach) < 0 ? tangent + Math.PI : tangent;
     }

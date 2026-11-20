@@ -65,7 +65,7 @@ public final class HunterFoundDetector {
 
     private boolean nearHub(HunterGrid grid, HunterSignal signal, HunterTuning tuning) {
         int radius = tuning.hubRadius();
-        return grid.nodeIndex.query(signal.chunkX() - radius, signal.chunkZ() - radius, signal.chunkX() + radius, signal.chunkZ() + radius).stream()
+        return grid.nodeIndex().query(signal.chunkX() - radius, signal.chunkZ() - radius, signal.chunkX() + radius, signal.chunkZ() + radius).stream()
             .anyMatch(node -> node.kind() == HunterNode.Kind.HUB && Math.hypot(node.x() - signal.x(), node.z() - signal.z()) <= radius * 16.0);
     }
 
