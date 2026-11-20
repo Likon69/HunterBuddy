@@ -12,7 +12,8 @@ import net.minecraft.block.FallingBlock;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.Heightmap;
+import net.minecraft.world.Heightmap;
+
 import com.hunterbuddy.behavior.mc.runtime.Conditions;
 import com.hunterbuddy.behavior.mc.world.MineGeometry;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
@@ -118,20 +119,20 @@ public final class FlightTerrain {
     }
 
     public static double clearance(FlightPlan plan, Sensors sensors, float yaw) {
-        double altitude = plan.altitude;
-        if (plan.world.client().world.getDimension().hasCeiling() && sensors.y() < 128) return altitude;
+        double altitude = plan.course().altitude();
+        if (plan.world().client().world.getDimension().hasCeiling() && sensors.y() < 128) return altitude;
         double angle = Math.toRadians(yaw);
         for (int distance = 8; distance <= 96; distance += 8) {
             for (int side = -3; side <= 3; side += 3) {
                 int x = (int) Math.floor(sensors.x() - Math.sin(angle) * distance + Math.cos(angle) * side);
                 int z = (int) Math.floor(sensors.z() + Math.cos(angle) * distance + Math.sin(angle) * side);
                 BlockPos column = new BlockPos(x, (int) sensors.y(), z);
-                if (!plan.world.loaded(column)) return altitude;
-                int top = plan.world.client().world.getTopY(Heightmap.Type.MOTION_BLOCKING, x, z);
+                if (!plan.world().loaded(column)) return altitude;
+                int top = plan.world().client().world.getTopY(Heightmap.Type.MOTION_BLOCKING, x, z);
                 altitude = Math.max(altitude, top + 24);
             }
         }
-        return Math.min(plan.world.topY() + 48, altitude);
+        return Math.min(plan.world().topY() + 48, altitude);
     }
 
     public static boolean corridor(WorldReader world, Sensors sensors, float yaw, double distance) {

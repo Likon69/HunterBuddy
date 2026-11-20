@@ -14,7 +14,8 @@ import com.hunterbuddy.behavior.resource.Resource;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
-import net.minecraft.item.ItemStack;
+import net.minecraft.item.ItemStack;
+
 import com.hunterbuddy.behavior.trees.inventory.ContainerTree;
 import com.hunterbuddy.behavior.trees.inventory.EquipmentTree;
 
@@ -23,13 +24,13 @@ public final class LogisticsOperations {
 
     public static Node prepare(LogisticsContext logistics, Predicate<ItemStack> filter, int slot) {
         return new Deferred("prepare-slot-" + slot, () ->
-            EquipmentTree.prepareHeld(logistics.layout, filter, slot, logistics.outputs, logistics.mission));
+            EquipmentTree.prepareHeld(logistics.layout(), filter, slot, logistics.outputs(), logistics.mission()));
     }
 
     public static Node open(LogisticsContext logistics, String role, boolean inShulker) {
         return new Deferred("open-" + (inShulker ? role : "ender-chest"), () -> new Sequence("container-verified",
-            ContainerTree.open(inShulker ? logistics.facts.shulker() : logistics.facts.chest(),
-                logistics.world, logistics.outputs, logistics.mission),
+            ContainerTree.open(inShulker ? logistics.facts().shulker() : logistics.facts().chest(),
+                logistics.world(), logistics.outputs(), logistics.mission()),
             new ReconcileLogisticsTransfer(logistics, role, inShulker),
             new InventoryMilestone("tracked-container-evidence", ctx -> {
                 String equipment = inShulker ? role : LogisticsRoles.CHEST;
@@ -43,15 +44,15 @@ public final class LogisticsOperations {
                                 Supplier<InventoryTransaction> transaction) {
         LogisticsTransferReceipt receipt = new LogisticsTransferReceipt(logistics, role, inShulker, purpose);
         return new Timeout(120, new WithLease(Set.of(Resource.INVENTORY), LeasePolicy.WAIT,
-            new TransferItems(logistics.outputs.inventory(), transaction, null, logistics.mission,
+            new TransferItems(logistics.outputs().inventory(), transaction, null, logistics.mission(),
                 role + " " + purpose, receipt::before, receipt::confirmed)));
     }
 
     public static Node pendingTransfer(LogisticsContext logistics) {
-        return TreeOperations.unless("no transfer to reconcile", () -> !logistics.facts.transfer.pending,
+        return TreeOperations.unless("no transfer to reconcile", () -> !logistics.facts().transfer.pending,
             new Deferred("open-interrupted-transfer-container", () -> new Sequence("resume-transfer-evidence",
-                ContainerTree.close(logistics.outputs),
-                open(logistics, logistics.facts.transfer.role, logistics.facts.transfer.container.equals("shulker")),
-                ContainerTree.close(logistics.outputs))));
+                ContainerTree.close(logistics.outputs()),
+                open(logistics, logistics.facts().transfer.role, logistics.facts().transfer.container.equals("shulker")),
+                ContainerTree.close(logistics.outputs()))));
     }
 }

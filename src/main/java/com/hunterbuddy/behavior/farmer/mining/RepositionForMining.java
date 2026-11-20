@@ -22,7 +22,7 @@ public final class RepositionForMining extends Node {
         this.point = point;
         this.stand = stand;
         this.mining = mining;
-        travel = GroundTravel.build(stand, 0, mine.baritone, mine.outputs);
+        travel = GroundTravel.build(stand, 0, mine.baritone(), mine.outputs());
     }
 
     @Override
@@ -32,13 +32,13 @@ public final class RepositionForMining extends Node {
 
     @Override
     protected NodeResult onTick(TickContext ctx) {
-        boolean confirmed = mine.world.cleared(point) && mine.outputs.mining().confirmed(point);
-        if (!confirmed && (mine.world.feet().getSquaredDistance(stand) > 4 || point.equals(mine.world.feet().down()))) {
+        boolean confirmed = mine.world().cleared(point) && mine.outputs().mining().confirmed(point);
+        if (!confirmed && (mine.world().feet().getSquaredDistance(stand) > 4 || point.equals(mine.world().feet().down()))) {
             mining.halt(ctx, ExitReason.PREEMPTED);
             NodeResult result = travel.execute(ctx);
             if (!(result instanceof Success)) return result;
         }
-        mine.outputs.mining().holdTool(point, 0);
+        mine.outputs().mining().holdTool(point, 0);
         return mining.execute(ctx);
     }
 }

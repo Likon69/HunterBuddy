@@ -16,6 +16,6 @@ public final class ConfirmMiningPickup extends Decorator {
 
     @Override
     protected NodeResult onTick(TickContext ctx) {
-        return mine.receipt.collected() ? Success.INSTANCE : child().execute(ctx);
+        return mine.work().receipt().collected() ? Success.INSTANCE : child().execute(ctx);
     }
 }

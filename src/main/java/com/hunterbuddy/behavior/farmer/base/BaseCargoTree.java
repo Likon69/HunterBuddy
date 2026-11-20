@@ -14,7 +14,8 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.BlockPos;
+
 import com.hunterbuddy.behavior.trees.inventory.ContainerTree;
 import com.hunterbuddy.behavior.trees.inventory.EquipmentTree;
 import com.hunterbuddy.behavior.nodes.flow.TreeOperations;
@@ -46,44 +47,44 @@ public final class BaseCargoTree {
 
     private static Node selectedTake(BaseVisitContext visit, Supplier<BlockPos> source, String role,
                              ToIntFunction<List<ItemStack>> select) {
-        return TreeOperations.unless("item " + role + " already carried", () -> visit.facts.cargoRole.equals(role),
+        return TreeOperations.unless("item " + role + " already carried", () -> visit.facts().cargoRole.equals(role),
             new Sequence(TransferPurposes.TAKE_PREFIX + role,
-                TreeOperations.unless("cargo slot already free", () -> visit.logistics.layout.stack(8).isEmpty(),
-                    new Sequence("prepare-cargo-slot", ContainerTree.close(visit.logistics.outputs),
-                        EquipmentTree.prepareHeld(visit.logistics.layout, ItemStack::isEmpty, 8,
-                            visit.logistics.outputs, visit.logistics.mission))), BaseOperations.open(visit, source),
+                TreeOperations.unless("cargo slot already free", () -> visit.logistics().layout().stack(8).isEmpty(),
+                    new Sequence("prepare-cargo-slot", ContainerTree.close(visit.logistics().outputs()),
+                        EquipmentTree.prepareHeld(visit.logistics().layout(), ItemStack::isEmpty, 8,
+                            visit.logistics().outputs(), visit.logistics().mission()))), BaseOperations.open(visit, source),
                 new InventoryMilestone("free-slot-preserved-" + role, ctx -> {
-                    if (!visit.facts.cargo.isEmpty()) {
+                    if (!visit.facts().cargo.isEmpty()) {
                         throw new IllegalStateException("another carried item is pending");
                     }
-                    if (LogisticsInventory.player(visit.logistics.world).stream().filter(ItemStack::isEmpty).count() < 2) {
+                    if (LogisticsInventory.player(visit.logistics().world()).stream().filter(ItemStack::isEmpty).count() < 2) {
                         throw new IllegalStateException("two free slots required to carry an item and keep one slot free");
                     }
                 }), BaseOperations.transfer(visit, source, TransferPurposes.TAKE_PREFIX + role, () -> {
-                    List<ItemStack> contents = visit.logistics.outputs.inventory().containerContents();
-                    if (source.get().equals(visit.logistics.facts.chest())
+                    List<ItemStack> contents = visit.logistics().outputs().inventory().containerContents();
+                    if (source.get().equals(visit.logistics().facts().chest())
                         && !LogisticsInventory.equal(visit.enderContents(), contents)) {
                         throw new IllegalStateException("ender chest changed without confirmed transfer");
                     }
                     int index = select.applyAsInt(contents);
                     if (index < 0) {
-                        FailureCode code = source.get().equals(visit.position(visit.facts.supply))
-                            || source.get().equals(visit.position(visit.facts.empties))
+                        FailureCode code = source.get().equals(visit.position(visit.facts().supply))
+                            || source.get().equals(visit.position(visit.facts().empties))
                             ? FailureCode.MISSION_STOP : FailureCode.MISSING_ITEM;
                         throw new OperationFailure(code, "base has no " + role + " at chest " + source.get().toShortString());
                     }
-                    return visit.logistics.outputs.inventory().takeStackToHotbar(index, contents.get(index), 8);
-                }), ContainerTree.close(visit.logistics.outputs)));
+                    return visit.logistics().outputs().inventory().takeStackToHotbar(index, contents.get(index), 8);
+                }), ContainerTree.close(visit.logistics().outputs())));
     }
 
     public static Node send(BaseVisitContext visit, Supplier<BlockPos> target, String purpose) {
-        return TreeOperations.unless("no item to transfer " + purpose, () -> visit.facts.cargo.isEmpty(),
+        return TreeOperations.unless("no item to transfer " + purpose, () -> visit.facts().cargo.isEmpty(),
             new Sequence("deposit-" + purpose, BaseOperations.open(visit, target),
-                new RepeatUntil("complete-receipt-" + purpose, () -> visit.facts.cargo.isEmpty(), 72,
+                new RepeatUntil("complete-receipt-" + purpose, () -> visit.facts().cargo.isEmpty(), 72,
                     BaseOperations.transfer(visit, target, purpose, () -> {
                         ItemStack expected = BaseOperations.cargo(visit);
-                        return visit.logistics.outputs.inventory().firstDeposit(
+                        return visit.logistics().outputs().inventory().firstDeposit(
                             stack -> ItemStack.areEqual(stack, expected), FailureCode.MISSION_STOP);
-                    })), ContainerTree.close(visit.logistics.outputs)));
+                    })), ContainerTree.close(visit.logistics().outputs())));
     }
 }

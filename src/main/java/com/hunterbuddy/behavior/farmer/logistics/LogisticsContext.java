@@ -15,7 +15,8 @@ import java.util.function.Supplier;
 import net.minecraft.block.Blocks;
 import net.minecraft.item.Items;
 import net.minecraft.registry.Registries;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.BlockPos;
+
 import com.hunterbuddy.behavior.mc.navigation.BaritoneBridge;
 import com.hunterbuddy.behavior.mc.inventory.InventoryLayout;
 import com.hunterbuddy.behavior.mc.inventory.ShulkerSignature;
@@ -24,26 +25,24 @@ import com.hunterbuddy.behavior.mc.runtime.WorldIdentity;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 
 public final class LogisticsContext {
-    public final WorldReader world;
-    public final BaritoneBridge baritone;
-    public final Outputs outputs;
-    public final MissionJournal mission;
-    public final Supplier<FarmerZone> zones;
+    private final WorldReader world;
+    private final BaritoneBridge baritone;
+    private final Outputs outputs;
+    private final MissionJournal mission;
+    private final Supplier<FarmerZone> zones;
     private final Supplier<FarmerProfile> profiles;
     private final boolean store;
     private final BooleanSupplier regear;
     private final BooleanSupplier exitTop;
     private final IntSupplier step;
     private final Map<String, TemporaryEquipment> equipment = new HashMap<>();
-    public LogisticsFacts facts;
-    public LogisticsMemory memory;
-    public FarmerProfile profile;
-    public InventoryLayout layout;
-    public int requiredFlightWear;
+    private LogisticsFacts facts;
+    private LogisticsMemory memory;
+    private FarmerProfile profile;
+    private InventoryLayout layout;
     private WorldIdentity identity;
-    public Supplier<String> materialSite = () -> "";
-    public String equipmentPrefix = "logistics";
-    public BooleanSupplier evacuationRequested = () -> false;
+
+    private final LogisticsRequest request = new LogisticsRequest();
 
     public LogisticsContext(Supplier<FarmerProfile> profiles, Supplier<FarmerZone> zones, boolean store,
                             BooleanSupplier regear, BooleanSupplier exitTop, IntSupplier step, WorldReader world,
@@ -60,6 +59,32 @@ public final class LogisticsContext {
         this.mission = mission;
     }
 
+    public WorldReader world() { return world; }
+    public BaritoneBridge baritone() { return baritone; }
+    public Outputs outputs() { return outputs; }
+    public MissionJournal mission() { return mission; }
+    public Supplier<FarmerZone> zones() { return zones; }
+    public LogisticsFacts facts() { return facts; }
+    public LogisticsMemory memory() { return memory; }
+    public FarmerProfile profile() { return profile; }
+    public InventoryLayout layout() { return layout; }
+
+    public LogisticsRequest request() { return request; }
+
+    public void prepareBase(FarmerProfile material) {
+        profile = material;
+        request.useEquipmentPrefix("base");
+    }
+
+    public void restoreBaseMemory(LogisticsMemory recorded, TickContext ctx) {
+        memory = recorded;
+        facts = memory.load(ctx);
+    }
+
+    public void beginBaseOperation() { facts = new LogisticsFacts(); }
+
+    public void prepareBaseInventory() { layout = new InventoryLayout(world); }
+
     public void initialize(TickContext ctx) {
         memory = new LogisticsMemory(mission, ctx.owner());
         facts = memory.load(ctx);
@@ -70,7 +95,7 @@ public final class LogisticsContext {
             if (profile == null) throw new IllegalStateException("logistics profile missing");
             facts = new LogisticsFacts();
             facts.profile = profile.key();
-            facts.materialSite = materialSite.get();
+            facts.materialSite = request.materialSite();
             facts.dimension = identity.dimensionKey();
             facts.store = store;
             facts.regear = regear.getAsBoolean();
@@ -143,7 +168,7 @@ public final class LogisticsContext {
     }
 
     public String equipmentName(String role) {
-        return equipmentPrefix + (role.equals(LogisticsRoles.CHEST) ? "-chest" : "-box-" + role);
+        return request.equipmentName(role);
     }
 
     public void forget(String role) {
@@ -193,7 +218,7 @@ public final class LogisticsContext {
     }
 
     public boolean topExitRequested() {
-        return exitTop.getAsBoolean() || evacuationRequested.getAsBoolean() || facts.baseRequested
+        return exitTop.getAsBoolean() || request.evacuationRequested() || facts.baseRequested
             || !facts.material.unavailable.isEmpty() || !facts.divers.unavailable.isEmpty();
     }
 

@@ -4,7 +4,6 @@ import com.hunterbuddy.behavior.core.result.FailureCode;
 import com.hunterbuddy.behavior.core.runtime.Key;
 import com.hunterbuddy.behavior.core.result.OperationFailure;
 import com.hunterbuddy.behavior.core.runtime.Scope;
-import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.farmer.knowledge.ChunkObservation;
 import com.hunterbuddy.behavior.farmer.knowledge.CoverageState;
@@ -14,49 +13,37 @@ import com.hunterbuddy.behavior.farmer.zones.FarmerZoneLookup;
 import com.hunterbuddy.behavior.farmer.mission.MissionJournal;
 import com.hunterbuddy.behavior.farmer.knowledge.WorldKnowledge;
 import com.hunterbuddy.behavior.resource.Outputs;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.LinkedHashSet;
-import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import net.minecraft.block.FallingBlock;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.Direction;
+
 import com.hunterbuddy.behavior.mc.navigation.BaritoneBridge;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import com.hunterbuddy.behavior.farmer.survey.ZoneCoverage;
 
 public final class MineSiteContext {
-    public final MaterialSite site;
-    public final FarmerProfile profile;
-    public final WorldReader world;
-    public final BaritoneBridge baritone;
-    public final Outputs outputs;
-    public final MissionJournal journal;
-    public final MineSiteMemory memory;
-    public final Supplier<FarmerZone> zoneSource;
-    public final Key<BlockPos> targetKey = new Key<>("mine-site-block", BlockPos.class, Scope.OWNER, false);
-    public final Key<BlockPos> swimKey = new Key<>("mine-site-swim", BlockPos.class, Scope.OWNER, false);
-    public final Set<BlockPos> patch = new LinkedHashSet<>();
-    public final Set<BlockPos> rejected = new HashSet<>();
-    public final Set<BlockPos> surfaceColumns = new LinkedHashSet<>();
-    public boolean surfaceInitialized;
-    public final ArrayDeque<BlockPos> steps = new ArrayDeque<>();
-    public final ArrayDeque<BlockPos> returnSteps = new ArrayDeque<>();
-    public MineSiteFacts facts;
-    public FarmerZone zone;
-    public FarmerZone recordedZone;
-    public WorldKnowledge knowledge;
-    public BlockPos target;
-    public BlockPos stand;
-    public BlockPos nextFeet;
-    public MineDropReceipt receipt;
-    public String failure = "";
-    public BooleanSupplier retreatRequested = () -> false;
-    private boolean breathing;
-    public BlockPos breathingPoint;
+    private final MaterialSite site;
+    private final FarmerProfile profile;
+    private final WorldReader world;
+    private final BaritoneBridge baritone;
+    private final Outputs outputs;
+    private final MissionJournal journal;
+    private final MineSiteMemory memory;
+    private final Supplier<FarmerZone> zoneSource;
+    private final Key<BlockPos> targetKey = new Key<>("mine-site-block", BlockPos.class, Scope.OWNER, false);
+    private final Key<BlockPos> swimKey = new Key<>("mine-site-swim", BlockPos.class, Scope.OWNER, false);
+    private MineSiteFacts facts;
+    private FarmerZone zone;
+    private FarmerZone recordedZone;
+    private WorldKnowledge knowledge;
+    private String failure = "";
+    private BooleanSupplier retreatRequested = () -> false;
+
+    private final MineBlockWork work = new MineBlockWork();
+    private final MineAccessPlan access = new MineAccessPlan();
 
     public MineSiteContext(MaterialSite site, FarmerProfile profile, Supplier<FarmerZone> zoneSource, WorldReader world,
                            BaritoneBridge baritone, Outputs outputs, MissionJournal journal) {
@@ -68,6 +55,52 @@ public final class MineSiteContext {
         this.outputs = outputs;
         this.journal = journal;
         memory = new MineSiteMemory(journal);
+    }
+
+    public MaterialSite site() { return site; }
+    public FarmerProfile profile() { return profile; }
+    public WorldReader world() { return world; }
+    public BaritoneBridge baritone() { return baritone; }
+    public Outputs outputs() { return outputs; }
+    public MissionJournal journal() { return journal; }
+    public MineSiteMemory memory() { return memory; }
+    public Key<BlockPos> targetKey() { return targetKey; }
+    public Key<BlockPos> swimKey() { return swimKey; }
+    public MineSiteFacts facts() { return facts; }
+    public FarmerZone zone() { return zone; }
+    public FarmerZone recordedZone() { return recordedZone; }
+    public WorldKnowledge knowledge() { return knowledge; }
+    public String failure() { return failure; }
+
+    public MineBlockWork work() { return work; }
+    public MineAccessPlan access() { return access; }
+
+    public void beginInitialization() {
+        zone = zoneSource.get();
+        work.clearRejections();
+        failure = "";
+    }
+
+    public void refreshZone() { zone = recordedZone == null ? zoneSource.get() : recordedZone; }
+    public void resolveCurrentZone() { zone = zoneSource.get(); }
+    public void restoreZone(FarmerZone saved) { zone = saved; }
+    public void restoreFacts(MineSiteFacts saved) { facts = saved; }
+    public void noteFailure(String reason) { failure = reason; }
+    public void retreatWhen(BooleanSupplier requested) { retreatRequested = requested; }
+
+    public void refuseInvalidZone(IllegalStateException ex) {
+        zone = null;
+        failure = "invalid mining zone: " + ex.getMessage();
+    }
+
+    public void loadKnowledge(TickContext ctx) {
+        knowledge = WorldKnowledge.load(ctx);
+        recordedZone = zone;
+    }
+
+    public void chooseSurfaceBlock(BlockPos point, BlockPos stand) {
+        work.chooseTarget(point);
+        access.standAt(stand);
     }
 
     public boolean inside(BlockPos point) {
@@ -105,13 +138,13 @@ public final class MineSiteContext {
             site.started = true;
         }
         else facts.excavated++;
-        patch.remove(point);
+        work.removeBlock(point);
         for (Direction direction : Direction.values()) {
             BlockPos next = point.offset(direction);
             if (inside(next) && !world.loaded(next)) facts.unexplored = true;
-            if (material(next)) patch.add(next);
+            if (material(next)) work.discoverBlock(next);
         }
-        if (material(point)) patch.add(point);
+        if (material(point)) work.discoverBlock(point);
         String chunk = ZoneCoverage.key(point.getX() >> 4, point.getZ() >> 4);
         knowledge.zone(recordedZone, profile).coverage.put(chunk,
             new ChunkObservation(CoverageState.OBSERVED, System.currentTimeMillis()));
@@ -126,15 +159,8 @@ public final class MineSiteContext {
         closeBlock(ctx, milestone);
     }
 
-    public void changedSurface(BlockPos point) {
-        surfaceColumns.add(point);
-        for (int x = -1; x <= 1; x++) {
-            for (int z = -1; z <= 1; z++) surfaceColumns.add(point.add(x, 0, z));
-        }
-    }
-
     public void closeBlock(TickContext ctx, String milestone) {
-        if (facts.pending != null) changedSurface(BlockPos.fromLong(facts.pending));
+        if (facts.pending != null) work.changedSurface(BlockPos.fromLong(facts.pending));
         facts.pending = null;
         facts.broken = false;
         facts.before.clear();
@@ -146,13 +172,8 @@ public final class MineSiteContext {
     }
 
     public void save(TickContext ctx, String milestone) {
-        facts.blocks = new ArrayList<>(patch.stream().map(BlockPos::asLong).toList());
+        facts.blocks = new ArrayList<>(work.blocks().stream().map(BlockPos::asLong).toList());
         memory.save(ctx, facts, milestone);
     }
 
-    public boolean needsBreath(Sensors sensors) {
-        if (sensors.submerged() && sensors.air() < 200) breathing = true;
-        if (sensors.air() >= 280) breathing = false;
-        return breathing;
-    }
 }

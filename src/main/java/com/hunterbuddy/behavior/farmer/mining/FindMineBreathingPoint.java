@@ -20,12 +20,12 @@ public final class FindMineBreathingPoint extends Node {
 
     @Override
     protected NodeResult onTick(TickContext ctx) {
-        if (mine.facts == null) return fail(FailureCode.NO_OPTION, "mine access not initialized");
-        mine.breathingPoint = Stream.concat(mine.facts.stairs.stream(), mine.facts.gallery.stream())
-            .map(BlockPos::fromLong).filter(point -> MineGeometry.standing(mine.world, point)
-                && mine.world.state(point.up()).isAir())
-            .min(Comparator.comparingDouble(point -> point.getSquaredDistance(mine.world.feet()))).orElse(null);
-        if (mine.breathingPoint == null) return fail(FailureCode.NO_OPTION, "no air point on the carved access");
+        if (mine.facts() == null) return fail(FailureCode.NO_OPTION, "mine access not initialized");
+        mine.access().chooseBreathingPoint(Stream.concat(mine.facts().stairs.stream(), mine.facts().gallery.stream())
+            .map(BlockPos::fromLong).filter(point -> MineGeometry.standing(mine.world(), point)
+                && mine.world().state(point.up()).isAir())
+            .min(Comparator.comparingDouble(point -> point.getSquaredDistance(mine.world().feet()))).orElse(null));
+        if (mine.access().breathingPoint() == null) return fail(FailureCode.NO_OPTION, "no air point on the carved access");
         return Success.INSTANCE;
     }
 }

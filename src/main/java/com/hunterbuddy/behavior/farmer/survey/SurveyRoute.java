@@ -11,7 +11,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkPos;
+import net.minecraft.util.math.ChunkPos;
+
 import com.hunterbuddy.behavior.mc.flight.FlightPlan;
 import com.hunterbuddy.behavior.mc.world.LoadedChunks;
 
@@ -36,24 +37,24 @@ public final class SurveyRoute {
         if (hint != null) return hint;
         MaterialSite site = survey.best();
         if (site != null) return site.seed();
-        return waypoints.isEmpty() ? survey.home : waypoints.peekFirst();
+        return waypoints.isEmpty() ? survey.home() : waypoints.peekFirst();
     }
 
     private void bands() {
-        spacing = Math.max(1, LoadedChunks.measuredRadius(survey.world) - 1);
-        int min = survey.coverage.chunks().stream().mapToInt(pos -> pos.x).min().orElse(0);
+        spacing = Math.max(1, LoadedChunks.measuredRadius(survey.world()) - 1);
+        int min = survey.coverage().chunks().stream().mapToInt(pos -> pos.x).min().orElse(0);
         Map<Integer, List<ChunkPos>> strips = new LinkedHashMap<>();
-        for (ChunkPos chunk : survey.coverage.chunks()) {
-            if (survey.memory.state(ZoneCoverage.key(chunk.x, chunk.z)) == CoverageState.VERIFIED) continue;
+        for (ChunkPos chunk : survey.coverage().chunks()) {
+            if (survey.memory().state(ZoneCoverage.key(chunk.x, chunk.z)) == CoverageState.VERIFIED) continue;
             strips.computeIfAbsent(Math.floorDiv(chunk.x - min, spacing), ignored -> new ArrayList<>()).add(chunk);
         }
         BlockPos hint = unverifiedHint();
-        BlockPos anchor = hint != null ? hint : survey.knowledge.biomeHints(survey.profile, survey.world.feet(), 8).stream()
-            .filter(pos -> survey.coverage.intersects(pos.x, pos.z)).findFirst()
-            .map(pos -> point(pos.x, pos.z)).orElse(survey.world.feet());
+        BlockPos anchor = hint != null ? hint : survey.knowledge().biomeHints(survey.profile(), survey.world().feet(), 8).stream()
+            .filter(pos -> survey.coverage().intersects(pos.x, pos.z)).findFirst()
+            .map(pos -> point(pos.x, pos.z)).orElse(survey.world().feet());
         if (hint != null) waypoints.add(hint);
         List<List<ChunkPos>> ordered = new ArrayList<>(strips.values());
-        int max = survey.coverage.chunks().stream().mapToInt(pos -> pos.x).max().orElse(min);
+        int max = survey.coverage().chunks().stream().mapToInt(pos -> pos.x).max().orElse(min);
         if (Math.abs((anchor.getX() >> 4) - max) < Math.abs((anchor.getX() >> 4) - min)) Collections.reverse(ordered);
         boolean reverse = false;
         if (!ordered.isEmpty()) {
@@ -73,47 +74,42 @@ public final class SurveyRoute {
     }
 
     private BlockPos unverifiedHint() {
-        BlockPos hint = survey.siteHint;
-        return hint != null && survey.memory.state(ZoneCoverage.key(hint.getX() >> 4, hint.getZ() >> 4)) != CoverageState.VERIFIED
+        BlockPos hint = survey.siteHint();
+        return hint != null && survey.memory().state(ZoneCoverage.key(hint.getX() >> 4, hint.getZ() >> 4)) != CoverageState.VERIFIED
             ? hint : null;
     }
 
     private BlockPos point(int x, int z) {
-        return new BlockPos(x * 16 + 8, survey.home.getY(), z * 16 + 8);
+        return new BlockPos(x * 16 + 8, survey.home().getY(), z * 16 + 8);
     }
 
     public void observe(TickContext ctx, FlightPlan plan) {
         if (finished) return;
-        survey.scanner.tick(ctx);
-        if (survey.missionMode && survey.returnRequested.getAsBoolean()) {
-            survey.interrupted = true;
-            survey.selected = null;
-            survey.result = "survey interrupted for mission retreat";
-            finish(plan, survey.home, ctx);
+        survey.scanner().tick(ctx);
+        if (survey.policy().missionMode() && survey.policy().returnRequested()) {
+            survey.outcome().interruptForRetreat();
+            finish(plan, survey.home(), ctx);
             return;
         }
         MaterialSite site = survey.best();
         if (site != null) {
-            survey.selected = site;
-            survey.result = "site measured: " + site.quantity + " blocks, on-site validation required";
+            survey.outcome().selectMeasuredSite(site);
             finish(plan, site.seed(), ctx);
             return;
         }
-        if (survey.coverage.complete()) {
-            survey.interrupted = survey.missionMode && survey.temporarilyUnavailable();
-            survey.result = survey.interrupted ? "survey paused while known sites are temporarily avoided"
-                : "zone fully verified; no accessible site with at least 1728 blocks";
-            finish(plan, survey.world.feet(), ctx);
+        if (survey.coverage().complete()) {
+            survey.outcome().completeCoverage(survey.policy().missionMode() && survey.temporarilyUnavailable());
+            finish(plan, survey.world().feet(), ctx);
             return;
         }
-        plan.cruiseThrough = true;
+        plan.course().continueCruising();
         if (waypoint == null) {
             waypoint = waypoints.pollFirst();
             if (waypoint == null) waypoint = remaining(ctx, plan);
             steer(plan, waypoint, ctx);
         }
-        if (!ctx.sensors().gliding() || plan.distance(waypoint) > 16 || !survey.world.loaded(waypoint)) return;
-        int measured = Math.max(1, LoadedChunks.measuredRadius(survey.world) - 1);
+        if (!ctx.sensors().gliding() || plan.distance(waypoint) > 16 || !survey.world().loaded(waypoint)) return;
+        int measured = Math.max(1, LoadedChunks.measuredRadius(survey.world()) - 1);
         if (measured < spacing) {
             waypoints.clear();
             bands();
@@ -125,7 +121,7 @@ public final class SurveyRoute {
     }
 
     private BlockPos remaining(TickContext ctx, FlightPlan plan) {
-        if (!survey.scanner.idle()) {
+        if (!survey.scanner().idle()) {
             if (waitingAt < 0) waitingAt = ctx.tick();
             if (ctx.tick() - waitingAt < 600) {
                 if (orbitCentre == null) orbitCentre = waypoint;
@@ -135,36 +131,34 @@ public final class SurveyRoute {
         }
         waitingAt = -1;
         orbitCentre = null;
-        ChunkPos next = survey.coverage.chunks().stream()
-            .filter(pos -> survey.memory.state(ZoneCoverage.key(pos.x, pos.z)) != CoverageState.VERIFIED)
+        ChunkPos next = survey.coverage().chunks().stream()
+            .filter(pos -> survey.memory().state(ZoneCoverage.key(pos.x, pos.z)) != CoverageState.VERIFIED)
             .filter(pos -> visits.getOrDefault(ZoneCoverage.key(pos.x, pos.z), 0) < 3)
             .min(Comparator.comparingDouble(pos -> plan.distance(point(pos.x, pos.z)))).orElse(null);
         if (next == null) {
-            survey.result = "Warning: incomplete survey, " + survey.coverageReport()
-                + "; chunks unloaded or continuity unverifiable, absence of material has not been established";
-            finish(plan, survey.world.feet(), ctx);
-            return survey.home;
+            survey.outcome().noteResult("Warning: incomplete survey, " + survey.coverageReport()
+                + "; chunks unloaded or continuity unverifiable, absence of material has not been established");
+            finish(plan, survey.world().feet(), ctx);
+            return survey.home();
         }
         String key = ZoneCoverage.key(next.x, next.z);
         visits.merge(key, 1, Integer::sum);
-        survey.scanner.rescan();
+        survey.scanner().rescan();
         return point(next.x, next.z);
     }
 
     private void steer(FlightPlan plan, BlockPos target, TickContext ctx) {
         if (target == null) throw new IllegalStateException("survey route has no destination");
-        if (target.equals(plan.destination)) return;
-        plan.destination = target;
-        plan.bestDistance = plan.distance(target);
-        plan.improvedAt = ctx.tick();
+        if (target.equals(plan.course().destination())) return;
+        plan.course().retarget(target, () -> plan.distance(target), ctx);
     }
 
     private void finish(FlightPlan plan, BlockPos target, TickContext ctx) {
         finished = true;
-        plan.cruiseThrough = false;
-        if (survey.selected == null) {
+        plan.course().approachDestination();
+        if (survey.outcome().selected() == null) {
             plan.beginReturn(ctx);
         } else steer(plan, target, ctx);
-        survey.scanner.save(ctx);
+        survey.scanner().save(ctx);
     }
 }

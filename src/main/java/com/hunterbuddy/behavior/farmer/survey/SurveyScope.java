@@ -19,44 +19,42 @@ public final class SurveyScope extends Decorator {
 
     @Override
     protected void onStart(TickContext ctx) {
-        survey.zone = null;
-        survey.step = null;
-        survey.budgetRefused = false;
+        survey.beginScope();
     }
 
     @Override
     protected NodeResult onTick(TickContext ctx) {
-        if (!survey.worldKey.equals(survey.world.storageKey())) return fail(FailureCode.REFUSED, "survey world or dimension changed");
-        if (survey.zone != null && survey.step != null) {
-            FarmerZoneLookup.Resolved current = survey.lookup.resolve(survey.step.hint());
+        if (!survey.worldKey().equals(survey.world().storageKey())) return fail(FailureCode.REFUSED, "survey world or dimension changed");
+        if (survey.zone() != null && survey.step() != null) {
+            FarmerZoneLookup.Resolved current = survey.lookup().resolve(survey.step().hint());
             if (!current.ok()) {
-                survey.result = "Invalid Xaero zone: " + current.refusal();
-                return fail(FailureCode.REFUSED, survey.result);
+                survey.outcome().noteResult("Invalid Xaero zone: " + current.refusal());
+                return fail(FailureCode.REFUSED, survey.outcome().result());
             }
-            if (!survey.zone.sameFootprint(current.zone())) {
-                survey.result = "Xaero zone moved: new coverage must be verified";
-                survey.zone = current.zone();
-                return fail(FailureCode.NO_PROGRESS, survey.result);
+            if (!survey.zone().sameFootprint(current.zone())) {
+                survey.outcome().noteResult("Xaero zone moved: new coverage must be verified");
+                survey.followMovedZone(current.zone());
+                return fail(FailureCode.NO_PROGRESS, survey.outcome().result());
             }
         }
         NodeResult result = child().execute(ctx);
         if (result instanceof Failure failure) {
-            survey.budgetRefused = failure.code() == FailureCode.BUDGET;
-            survey.result = failure.reason() + (survey.coverage == null ? "" : "; " + survey.coverageReport())
-                + "; absence of material has not been established";
+            survey.outcome().noteFailure(failure.code() == FailureCode.BUDGET,
+                () -> failure.reason() + (survey.coverage() == null ? "" : "; " + survey.coverageReport())
+                + "; absence of material has not been established");
         }
         return result;
     }
 
     @Override
     protected void onResume(TickContext ctx, long ticks, long ms) {
-        if (survey.scanner != null) survey.scanner.resumed();
+        if (survey.scanner() != null) survey.scanner().resumed();
     }
 
     @Override
     protected void onStop(TickContext ctx, ExitReason reason) {
-        if (survey.scanner != null && survey.world.available() && survey.worldKey.equals(survey.world.storageKey())) {
-            survey.scanner.save(ctx);
+        if (survey.scanner() != null && survey.world().available() && survey.worldKey().equals(survey.world().storageKey())) {
+            survey.scanner().save(ctx);
         }
     }
 }

@@ -16,8 +16,8 @@ public final class ChooseGalleryStep extends Node {
     @Override
     protected NodeResult onTick(TickContext ctx) {
         if (!GallerySelection.choose(mine)) {
-            mine.facts.siteState = "inaccessible";
-            mine.facts.outcome = "no new safe gallery in the patch; return supports preserved";
+            mine.facts().siteState = "inaccessible";
+            mine.facts().outcome = "no new safe gallery in the patch; return supports preserved";
         }
         return Success.INSTANCE;
     }

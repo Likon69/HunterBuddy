@@ -17,7 +17,7 @@ public final class ConfirmFlightArrival extends Action {
     private int stable;
 
     public ConfirmFlightArrival(FlightPlan plan) {
-        this(plan, point -> FlightTerrain.landing(point, plan.world));
+        this(plan, point -> FlightTerrain.landing(point, plan.world()));
     }
 
     public ConfirmFlightArrival(FlightPlan plan, Predicate<BlockPos> landing) {
@@ -38,8 +38,8 @@ public final class ConfirmFlightArrival extends Action {
             stable = 0;
             return new Running("waiting for grounded landing evidence");
         }
-        if (ctx.sensors().inWater() || plan.landing == null || plan.distance(plan.landing) > 12
-            || !landing.test(plan.world.feet())) {
+        if (ctx.sensors().inWater() || plan.course().landing() == null || plan.distance(plan.course().landing()) > 12
+            || !landing.test(plan.world().feet())) {
             return fail(FailureCode.UNREACHABLE, "landing missed the selected dry flat point; choose the next candidate");
         }
         if (!ctx.monitor().samplesValid(ctx.tick())) stable = 0;

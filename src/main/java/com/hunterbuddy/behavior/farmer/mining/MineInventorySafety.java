@@ -19,15 +19,15 @@ public final class MineInventorySafety {
         if (block == Blocks.DEEPSLATE) possible.add(Items.COBBLED_DEEPSLATE);
         if (block == Blocks.GRASS_BLOCK || block == Blocks.COARSE_DIRT) possible.add(Items.DIRT);
         int free = 0;
-        for (int slot = 0; slot < 36; slot++) if (mine.world.client().player.getInventory().getStack(slot).isEmpty()) free++;
-        boolean known = mine.profile.blocks().contains(block) || block == Blocks.STONE || block == Blocks.DEEPSLATE;
+        for (int slot = 0; slot < 36; slot++) if (mine.world().client().player.getInventory().getStack(slot).isEmpty()) free++;
+        boolean known = mine.profile().blocks().contains(block) || block == Blocks.STONE || block == Blocks.DEEPSLATE;
         if (free >= (known ? 2 : 4)) return true;
         if (!known) return false;
         if (free < 1) return false;
         for (Item item : possible) {
             boolean fits = false;
             for (int slot = 0; slot < 36; slot++) {
-                ItemStack stack = mine.world.client().player.getInventory().getStack(slot);
+                ItemStack stack = mine.world().client().player.getInventory().getStack(slot);
                 if (stack.isOf(item) && stack.getMaxCount() - stack.getCount() >= 16) fits = true;
             }
             if (!fits) return false;

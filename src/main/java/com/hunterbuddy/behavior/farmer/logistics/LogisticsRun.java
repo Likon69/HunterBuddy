@@ -37,13 +37,13 @@ public final class LogisticsRun extends Decorator {
     }
 
     private void stop(TickContext ctx, String reason) {
-        logistics.mission.milestone(ctx, "logistics ambiguous: " + reason);
+        logistics.mission().milestone(ctx, "logistics ambiguous: " + reason);
         ctx.stopBot(ExitReason.FAILED, "Logistics operation cannot be verified: " + reason);
     }
 
     @Override
     protected void onResume(TickContext ctx, long ticks, long ms) {
-        if (logistics.worldChanged() || !logistics.outputs.inventory().container()) {
+        if (logistics.worldChanged() || !logistics.outputs().inventory().container()) {
             child().halt(ctx, ExitReason.PREEMPTED);
             child().resetMemory();
         }
@@ -51,12 +51,12 @@ public final class LogisticsRun extends Decorator {
 
     @Override
     protected void onStop(TickContext ctx, ExitReason reason) {
-        logistics.outputs.mining().releaseExit();
-        logistics.outputs.mining().breakRule(null);
+        logistics.outputs().mining().releaseExit();
+        logistics.outputs().mining().breakRule(null);
     }
 
     @Override
     protected void onSuspend(TickContext ctx) {
-        logistics.outputs.mining().releaseExit();
+        logistics.outputs().mining().releaseExit();
     }
 }

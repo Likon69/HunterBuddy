@@ -18,35 +18,34 @@ public final class MineSiteScope extends Decorator {
 
     @Override
     protected void onStart(TickContext ctx) {
-        activation().defer(mine.outputs.mining()::releaseTool);
+        activation().defer(mine.outputs().mining()::releaseTool);
     }
 
     @Override
     protected NodeResult onTick(TickContext ctx) {
-        if (mine.facts != null && !mine.facts.world.equals(mine.world.storageKey())) {
-            mine.failure = "mining belongs to another world or dimension";
-            return fail(FailureCode.REFUSED, mine.failure);
+        if (mine.facts() != null && !mine.facts().world.equals(mine.world().storageKey())) {
+            mine.noteFailure("mining belongs to another world or dimension");
+            return fail(FailureCode.REFUSED, mine.failure());
         }
         try {
-            mine.zone = mine.recordedZone == null ? mine.zoneSource.get() : mine.recordedZone;
+            mine.refreshZone();
         } catch (IllegalStateException ex) {
-            mine.zone = null;
-            mine.failure = "invalid mining zone: " + ex.getMessage();
-            return fail(FailureCode.REFUSED, mine.failure);
+            mine.refuseInvalidZone(ex);
+            return fail(FailureCode.REFUSED, mine.failure());
         }
         NodeResult result = child().execute(ctx);
-        if (result instanceof Failure failure) mine.failure = failure.reason();
+        if (result instanceof Failure failure) mine.noteFailure(failure.reason());
         return result;
     }
 
     @Override
     protected void onResume(TickContext ctx, long ticks, long ms) {
-        mine.outputs.inventory().observePlayer();
-        if (mine.facts == null || mine.facts.pending == null) return;
-        mine.facts.receiptVersion = mine.outputs.inventory().playerVersion() - 1;
-        BlockPos point = BlockPos.fromLong(mine.facts.pending);
-        if (!mine.facts.broken && mine.world.loaded(point) && mine.world.cleared(point) && !mine.outputs.mining().confirmed(point)) {
-            mine.patch.remove(point);
+        mine.outputs().inventory().observePlayer();
+        if (mine.facts() == null || mine.facts().pending == null) return;
+        mine.facts().receiptVersion = mine.outputs().inventory().playerVersion() - 1;
+        BlockPos point = BlockPos.fromLong(mine.facts().pending);
+        if (!mine.facts().broken && mine.world().loaded(point) && mine.world().cleared(point) && !mine.outputs().mining().confirmed(point)) {
+            mine.work().removeBlock(point);
             mine.closeBlock(ctx, "resumed empty mining cell skipped without a server receipt at " + point.toShortString());
         }
     }

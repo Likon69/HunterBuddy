@@ -23,9 +23,9 @@ public final class FarmerSiteResult extends Decorator {
     @Override
     protected NodeResult onTick(TickContext ctx) {
         NodeResult result = child().execute(ctx);
-        if (result instanceof Success && mission.selected != null) mission.facts.siteFailures.remove(mission.selected.shelterId);
+        if (result instanceof Success && mission.selected() != null) mission.facts().siteFailures.remove(mission.selected().shelterId);
         if (!(result instanceof Running) && !mission.unfinishedMine()) {
-            mission.facts.siteActive = false;
+            mission.facts().siteActive = false;
             mission.save(ctx, "site operation finished");
         }
         if (!(result instanceof Failure failure)) return result;
@@ -39,12 +39,12 @@ public final class FarmerSiteResult extends Decorator {
             if (!mission.unfinishedMine()) ctx.stopBot(ExitReason.FAILED, "[" + failure.code() + "] " + failure.reason());
             return result;
         }
-        int failures = mission.selected == null ? 0 : mission.facts.siteFailures.merge(mission.selected.shelterId, 1, Integer::sum);
-        if (mission.selected != null && failures >= 3) {
-            mission.selected.avoidFlight(failure.reason());
-            mission.facts.changeRequested = true;
-            mission.facts.changeReason = "";
-            mission.knowledge.saveNow(ctx);
+        int failures = mission.selected() == null ? 0 : mission.facts().siteFailures.merge(mission.selected().shelterId, 1, Integer::sum);
+        if (mission.selected() != null && failures >= 3) {
+            mission.selected().avoidFlight(failure.reason());
+            mission.facts().changeRequested = true;
+            mission.facts().changeReason = "";
+            mission.knowledge().saveNow(ctx);
         }
         mission.save(ctx, "site attempt failed [" + failure.code() + "] count=" + failures + ": " + failure.reason());
         return mission.unfinishedMine() ? result : Success.INSTANCE;

@@ -24,15 +24,15 @@ public final class ReconcileLogisticsTransfer extends Node {
 
     @Override
     protected NodeResult onTick(TickContext ctx) {
-        TransferFacts transfer = logistics.facts.transfer;
-        List<ItemStack> actual = logistics.outputs.inventory().containerContents();
+        TransferFacts transfer = logistics.facts().transfer;
+        List<ItemStack> actual = logistics.outputs().inventory().containerContents();
         if (!transfer.pending) {
-            if (inShulker && !ShulkerSignature.decode(logistics.cycle(role).signature, logistics.world).matchesContents(actual)) {
+            if (inShulker && !ShulkerSignature.decode(logistics.cycle(role).signature, logistics.world()).matchesContents(actual)) {
                 throw new OperationFailure(FailureCode.MISSION_STOP, "shulker content changed without a transfer intent");
             }
-            String expected = logistics.facts.enderContents;
+            String expected = logistics.facts().enderContents;
             if (!inShulker && !expected.isEmpty()
-                && !LogisticsInventory.equal(LogisticsInventory.decode(expected, 27, logistics.world), actual)) {
+                && !LogisticsInventory.equal(LogisticsInventory.decode(expected, 27, logistics.world()), actual)) {
                 throw new OperationFailure(FailureCode.MISSION_STOP, "ender chest changed without a transfer intent");
             }
             return Success.INSTANCE;
@@ -41,15 +41,15 @@ public final class ReconcileLogisticsTransfer extends Node {
         if (!transfer.container.equals(container) || !transfer.role.equals(role)) {
             throw new IllegalStateException("pending transfer belongs to another container or shulker role");
         }
-        List<ItemStack> beforePlayer = LogisticsInventory.decode(transfer.player, 36, logistics.world);
-        List<ItemStack> beforeContainer = LogisticsInventory.decode(transfer.contents, 27, logistics.world);
-        List<ItemStack> player = LogisticsInventory.player(logistics.world);
+        List<ItemStack> beforePlayer = LogisticsInventory.decode(transfer.player, 36, logistics.world());
+        List<ItemStack> beforeContainer = LogisticsInventory.decode(transfer.contents, 27, logistics.world());
+        List<ItemStack> player = LogisticsInventory.player(logistics.world());
         if (LogisticsInventory.playerUnchanged(beforePlayer, player) && LogisticsInventory.equal(beforeContainer, actual)) {
             transfer.pending = false;
             logistics.save(ctx, "transfer not applied: container unchanged and player totals conserved allowing meals");
             return Success.INSTANCE;
         }
-        ItemStack stack = LogisticsInventory.decode(transfer.stack, 1, logistics.world).getFirst();
+        ItemStack stack = LogisticsInventory.decode(transfer.stack, 1, logistics.world()).getFirst();
         if (!LogisticsInventory.authorizedTransfer(beforePlayer, beforeContainer, player, actual, stack, transfer.deposit)) {
             throw new OperationFailure(FailureCode.MISSION_STOP, "pending transfer fails exact item, component, direction and conservation checks");
         }

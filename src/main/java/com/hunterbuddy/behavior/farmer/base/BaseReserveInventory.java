@@ -5,7 +5,8 @@ import com.hunterbuddy.behavior.farmer.logistics.LogisticsRoles;
 import com.hunterbuddy.util.GliderSwap;
 import java.util.List;
 import net.minecraft.component.DataComponentTypes;
-import net.minecraft.item.ItemStack;
+import net.minecraft.item.ItemStack;
+
 import com.hunterbuddy.behavior.mc.flight.FlightPlan;
 import com.hunterbuddy.behavior.mc.inventory.InventoryLayout;
 import com.hunterbuddy.behavior.farmer.logistics.LogisticsInventory;
@@ -22,9 +23,9 @@ public final class BaseReserveInventory {
         if (!ShulkerSignature.isShulker(stack)) {
             return false;
         }
-        List<ItemStack> contents = ShulkerSignature.of(stack, visit.logistics.world).contents();
-        boolean pickaxe = !visit.logistics.profile.tool().equals("shovel") && !visit.logistics.profile.tool().equals("axe");
-        long tools = contents.stream().filter(item -> LogisticsInventory.tool(item, visit.logistics.profile)
+        List<ItemStack> contents = ShulkerSignature.of(stack, visit.logistics().world()).contents();
+        boolean pickaxe = !visit.logistics().profile().tool().equals("shovel") && !visit.logistics().profile().tool().equals("axe");
+        long tools = contents.stream().filter(item -> LogisticsInventory.tool(item, visit.logistics().profile())
             && ItemEquipmentRules.remaining(item) >= 0.25).count();
         return tools >= (pickaxe ? 2 : 1)
             && contents.stream().anyMatch(item -> InventoryLayout.silkPickaxe(item) && ItemEquipmentRules.remaining(item) >= 0.25)
@@ -35,8 +36,8 @@ public final class BaseReserveInventory {
 
     public int carriedWear() {
         int wear = 0;
-        for (int i = 0; i < visit.logistics.world.client().player.getInventory().size(); i++) {
-            ItemStack stack = visit.logistics.world.client().player.getInventory().getStack(i);
+        for (int i = 0; i < visit.logistics().world().client().player.getInventory().size(); i++) {
+            ItemStack stack = visit.logistics().world().client().player.getInventory().getStack(i);
             if (GliderSwap.isGlider(stack) && stack.getCount() == 1) wear += FlightPlan.usableDurability(stack);
         }
         return wear;
@@ -47,11 +48,11 @@ public final class BaseReserveInventory {
         if (slot < 0) {
             return false;
         }
-        List<ItemStack> contents = ShulkerSignature.of(visit.enderContents().get(slot), visit.logistics.world).contents();
+        List<ItemStack> contents = ShulkerSignature.of(visit.enderContents().get(slot), visit.logistics().world()).contents();
         int spareWear = contents.stream().filter(item -> GliderSwap.isGlider(item) && item.getCount() == 1)
             .mapToInt(FlightPlan::usableDurability).sum();
-        return (carriedWear() >= visit.facts.wearBudget || spareWear > 0)
-            && LogisticsInventory.missing(visit.logistics.world, visit.logistics.profile, contents).isEmpty();
+        return (carriedWear() >= visit.facts().wearBudget || spareWear > 0)
+            && LogisticsInventory.missing(visit.logistics().world(), visit.logistics().profile(), contents).isEmpty();
     }
 
     public int slot() {

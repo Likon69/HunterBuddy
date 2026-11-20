@@ -17,7 +17,7 @@ public final class HunterClearRefusedFlightTarget extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         route.movement().clearTarget();
-        if (route.movement().flightPlan() != null) route.movement().flightPlan().destination = null;
+        if (route.movement().flightPlan() != null) route.movement().flightPlan().course().clearRefusedDestination();
         return Success.INSTANCE;
     }
 }

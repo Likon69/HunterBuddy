@@ -24,8 +24,8 @@ public final class ObserveMiningDrop extends Action {
 
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
-        if (!mine.facts.broken) return fail(FailureCode.NOT_CONFIRMED, "drop observation requires a confirmed break");
-        if (!mine.receipt.observe() && ticks++ < 100) return new Running("waiting for dropped entity or inventory update");
+        if (!mine.facts().broken) return fail(FailureCode.NOT_CONFIRMED, "drop observation requires a confirmed break");
+        if (!mine.work().receipt().observe() && ticks++ < 100) return new Running("waiting for dropped entity or inventory update");
         mine.save(ctx, "mine-site drops observed");
         return Success.INSTANCE;
     }

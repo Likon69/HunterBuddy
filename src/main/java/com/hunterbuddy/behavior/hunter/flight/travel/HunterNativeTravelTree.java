@@ -73,7 +73,7 @@ public final class HunterNativeTravelTree {
 
     private static Node nativePortalAttempt(HunterNativeCourse course) {
         return new WithLease(Set.of(Resource.BARITONE, Resource.ROCKETS), LeasePolicy.WAIT,
-            new BaritoneElytraTo(HunterNativeCourse.destinationKey(), course.plan().baritone, course.plan().outputs, course::noteAirborne));
+            new BaritoneElytraTo(HunterNativeCourse.destinationKey(), course.plan().baritone(), course.plan().outputs(), course::noteAirborne));
     }
 
     private static Node build(HunterNativeCourse course, Function<HunterNativeCourse, Node> flyPath) {
@@ -110,7 +110,7 @@ public final class HunterNativeTravelTree {
             new Condition("stuck-pillar-possible", sensors -> course.stuckExit() == HunterTakeoffExit.PILLAR),
             preparePillarBlock(course),
             new Timeout(TAKEOFF_PILLAR_TICKS, new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK, Resource.SLOT, Resource.INTERACT),
-                LeasePolicy.WAIT, new PillarUp(ctx -> course.takeoffState().takeoffPillarY(), course.plan().world, course.plan().outputs))),
+                LeasePolicy.WAIT, new PillarUp(ctx -> course.takeoffState().takeoffPillarY(), course.plan().world(), course.plan().outputs()))),
             new HunterEndTakeoffStuck(course, false));
     }
 
@@ -126,8 +126,8 @@ public final class HunterNativeTravelTree {
     }
 
     private static Node preparePillarBlock(HunterNativeCourse course) {
-        return EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(course.plan().world),
-            stack -> stack.isOf(Items.OBSIDIAN), TAKEOFF_BLOCK_SLOT, course.plan().outputs, course.plan().equipmentJournal);
+        return EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(course.plan().world()),
+            stack -> stack.isOf(Items.OBSIDIAN), TAKEOFF_BLOCK_SLOT, course.plan().outputs(), course.plan().pilot().equipmentJournal());
     }
 
     private static Node guardedPillar(HunterNativeCourse course) {
@@ -137,7 +137,7 @@ public final class HunterNativeTravelTree {
 
     private static Node climbTakeoffPillar(HunterNativeCourse course) {
         return new Timeout(TAKEOFF_PILLAR_TICKS, new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK, Resource.SLOT, Resource.INTERACT),
-            LeasePolicy.WAIT, new PillarUp(ctx -> course.takeoffState().takeoffPillarY(), course.plan().world, course.plan().outputs,
+            LeasePolicy.WAIT, new PillarUp(ctx -> course.takeoffState().takeoffPillarY(), course.plan().world(), course.plan().outputs(),
                 stack -> stack.isOf(Items.OBSIDIAN))));
     }
 
@@ -218,8 +218,8 @@ public final class HunterNativeTravelTree {
 
     private static Node confirmPortalTouchdown(FlightPlan plan) {
         return new Sequence("touch-down-at-portal",
-                            new Timeout(TOUCHDOWN_TICKS, new Touchdown(plan, point -> HunterPortalLandingFloor.allowed(plan.world, point))),
-                            new Timeout(CONFIRM_TICKS, new ConfirmFlightArrival(plan, point -> HunterPortalLandingFloor.allowed(plan.world, point))));
+                            new Timeout(TOUCHDOWN_TICKS, new Touchdown(plan, point -> HunterPortalLandingFloor.allowed(plan.world(), point))),
+                            new Timeout(CONFIRM_TICKS, new ConfirmFlightArrival(plan, point -> HunterPortalLandingFloor.allowed(plan.world(), point))));
     }
 
     private static Node retryTakeoff(HunterNativeCourse course) {
@@ -250,7 +250,7 @@ public final class HunterNativeTravelTree {
 
     private static Node walkToArrival(FlightPlan plan) {
         return new Deferred("finish-native-arrival-on-foot", () -> new Timeout(ON_FOOT_TICKS,
-                GroundTravel.horizontal(plan.destination, plan.baritone, plan.outputs)));
+                GroundTravel.horizontal(plan.course().destination(), plan.baritone(), plan.outputs())));
     }
 
     private static Node prepareNativeFlight(HunterNativeCourse course, FlightPlan plan) {

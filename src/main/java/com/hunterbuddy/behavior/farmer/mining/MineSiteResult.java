@@ -18,7 +18,7 @@ public final class MineSiteResult extends Decorator {
     @Override
     protected NodeResult onTick(TickContext ctx) {
         NodeResult result = child().execute(ctx);
-        if (result instanceof Failure && !mine.failure.isEmpty()) return fail(FailureCode.UNREACHABLE, mine.failure);
+        if (result instanceof Failure && !mine.failure().isEmpty()) return fail(FailureCode.UNREACHABLE, mine.failure());
         return result;
     }
 }

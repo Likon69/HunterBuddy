@@ -25,13 +25,13 @@ public final class RepeatShulkerCycle extends Decorator {
         if (!(result instanceof Success)) return result;
         ShulkerCycleFacts cycle = logistics.cycle(role);
         Predicate<ItemStack> filter = role.equals(LogisticsRoles.MATERIAL)
-            ? LogisticsInventory.accepted(logistics.profile) : LogisticsInventory.miscellaneous(logistics.profile);
-        if (logistics.evacuationRequested.getAsBoolean() || !cycle.unavailable.isEmpty()
-            || logistics.world.countMatching(filter) == 0) return result;
+            ? LogisticsInventory.accepted(logistics.profile()) : LogisticsInventory.miscellaneous(logistics.profile());
+        if (logistics.request().evacuationRequested() || !cycle.unavailable.isEmpty()
+            || logistics.world().countMatching(filter) == 0) return result;
         if (!logistics.stored(role)) throw new IllegalStateException("repeating a shulker cycle without a storage receipt");
         ShulkerCycleFacts next = new ShulkerCycleFacts();
-        if (role.equals(LogisticsRoles.MATERIAL)) logistics.facts.material = next;
-        else logistics.facts.divers = next;
+        if (role.equals(LogisticsRoles.MATERIAL)) logistics.facts().material = next;
+        else logistics.facts().divers = next;
         logistics.forget(role);
         logistics.save(ctx, "another " + role + " shulker needed after confirmed storage");
         child().resetMemory();

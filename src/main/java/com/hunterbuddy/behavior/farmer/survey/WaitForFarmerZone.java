@@ -19,9 +19,9 @@ public final class WaitForFarmerZone extends Node {
 
     @Override
     protected void onStart(TickContext ctx) {
-        if (mission.facts.waitUntil <= 0) {
-            mission.facts.baseRequested = false;
-            mission.facts.waitUntil = System.currentTimeMillis() + mission.settings.playerWaitMillis();
+        if (mission.facts().waitUntil <= 0) {
+            mission.facts().baseRequested = false;
+            mission.facts().waitUntil = System.currentTimeMillis() + mission.settings().playerWaitMillis();
             mission.save(ctx, "waiting again at the supplied base without another visit");
         }
         provedAt = ctx.nowMs() - PROOF_INTERVAL_MS;
@@ -29,7 +29,7 @@ public final class WaitForFarmerZone extends Node {
 
     @Override
     protected NodeResult onTick(TickContext ctx) {
-        long remaining = mission.facts.waitUntil - System.currentTimeMillis();
+        long remaining = mission.facts().waitUntil - System.currentTimeMillis();
         if (remaining > 0) {
             if (ctx.nowMs() - provedAt >= PROOF_INTERVAL_MS) {
                 provedAt = ctx.nowMs();
@@ -37,9 +37,9 @@ public final class WaitForFarmerZone extends Node {
             }
             return new Running("zone occupied, remaining wait at base=" + remaining / 1000 + "s");
         }
-        mission.facts.waitUntil = 0;
-        mission.facts.waitAtBase = false;
-        mission.facts.occupied.entrySet().removeIf(entry -> entry.getValue() <= System.currentTimeMillis());
+        mission.facts().waitUntil = 0;
+        mission.facts().waitAtBase = false;
+        mission.facts().occupied.entrySet().removeIf(entry -> entry.getValue() <= System.currentTimeMillis());
         mission.save(ctx, "wait finished, selecting another site");
         return Success.INSTANCE;
     }

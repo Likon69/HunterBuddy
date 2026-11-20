@@ -17,12 +17,12 @@ public final class NoteTakeoffFailure extends Decorator {
     }
 
     @Override
-    protected void onStart(TickContext ctx) { plan.takeoffFailure = null; }
+    protected void onStart(TickContext ctx) { plan.attempts().clearTakeoffFailure(); }
 
     @Override
     protected NodeResult onTick(TickContext ctx) {
         NodeResult result = child().execute(ctx);
-        if (result instanceof Failure failure) plan.takeoffFailure = failure.code();
+        if (result instanceof Failure failure) plan.attempts().noteTakeoffFailure(failure.code());
         return result;
     }
 }

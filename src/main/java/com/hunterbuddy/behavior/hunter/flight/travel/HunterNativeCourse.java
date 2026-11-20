@@ -45,7 +45,7 @@ public class HunterNativeCourse {
     }
 
     public Node flight() {
-        return new BaritoneElytraTo(DESTINATION, plan.baritone, plan.outputs, this::noteAirborne).limit(Integer.MAX_VALUE);
+        return new BaritoneElytraTo(DESTINATION, plan.baritone(), plan.outputs(), this::noteAirborne).limit(Integer.MAX_VALUE);
     }
 
     public BlockPos nextTarget(HunterNativeTargetWait wait) { return wait.observe(destination.get()); }
@@ -61,7 +61,7 @@ public class HunterNativeCourse {
     boolean takeoffRecoveryDue() { return flightState.failureCode() == FailureCode.TAKEOFF_FAILED && takeoffState.takeoffAttempts() < MAX_TAKEOFF_RETRIES; }
     boolean takeoffStuck() { return flightState.failureCode() == FailureCode.TAKEOFF_FAILED && takeoffState.takeoffAttempts() >= MAX_TAKEOFF_RETRIES && !takeoffState.takeoffStopped(); }
     HunterTakeoffExit stuckExit() { return HunterTakeoffExit.choose(takeoffState.stuckPillared(), pillarAvailable(), spareObsidian(), TAKEOFF_PILLAR_BLOCKS); }
-    int spareObsidian() { return Math.max(0, plan.world.count(Items.OBSIDIAN) - ConsumablePolicy.OBSIDIAN_RESERVE); }
+    int spareObsidian() { return Math.max(0, plan.world().count(Items.OBSIDIAN) - ConsumablePolicy.OBSIDIAN_RESERVE); }
     String stuckReason() {
         if (takeoffState.stuckPillared()) return "takeoff failed again after the pillar";
         return pillarAvailable() ? "not enough obsidian above the reserve to pillar" : "no free column to pillar at this spot";
@@ -71,12 +71,12 @@ public class HunterNativeCourse {
         return !sensors.inLava() && pillarColumnDry();
     }
     boolean pillarAvailable() {
-        BlockPos feet = plan.world.feet();
-        if (!HunterRegearBox.floorFilled(plan.world, feet.down())
-            || !plan.world.state(feet.down()).getFluidState().isEmpty()) return false;
+        BlockPos feet = plan.world().feet();
+        if (!HunterRegearBox.floorFilled(plan.world(), feet.down())
+            || !plan.world().state(feet.down()).getFluidState().isEmpty()) return false;
         for (int above = 2; above <= TAKEOFF_PILLAR_BLOCKS + 1; above++) {
-            if (!plan.world.loaded(feet.up(above)) || !plan.world.cleared(feet.up(above))
-                || !plan.world.state(feet.up(above)).getFluidState().isEmpty()) return false;
+            if (!plan.world().loaded(feet.up(above)) || !plan.world().cleared(feet.up(above))
+                || !plan.world().state(feet.up(above)).getFluidState().isEmpty()) return false;
         }
         return pillarColumnDry();
     }
@@ -92,20 +92,20 @@ public class HunterNativeCourse {
         return true;
     }
     private boolean pillarCellDry(BlockPos cell) {
-        return plan.world.inBounds(cell) && plan.world.loaded(cell) && !plan.world.state(cell).getFluidState().isIn(FluidTags.LAVA);
+        return plan.world().inBounds(cell) && plan.world().loaded(cell) && !plan.world().state(cell).getFluidState().isIn(FluidTags.LAVA);
     }
     boolean failed() { return flightState.failureCode() != null; }
     boolean settingsInvalid() { return settings.decimal("native-advance-distance") >= settings.decimal("native-path-distance"); }
     boolean landingDue(Sensors sensors) {
-        return !plan.cruiseThrough && sensors.gliding() && plan.distance(plan.destination) <= settings.decimal("native-arrival-distance");
+        return !plan.course().cruiseThrough() && sensors.gliding() && plan.distance(plan.course().destination()) <= settings.decimal("native-arrival-distance");
     }
     boolean arrivedOnFoot(Sensors sensors) {
-        return !plan.cruiseThrough && sensors.onGround() && !sensors.gliding() && plan.distance(plan.destination) <= 12;
+        return !plan.course().cruiseThrough() && sensors.onGround() && !sensors.gliding() && plan.distance(plan.course().destination()) <= 12;
     }
     boolean landedAway(Sensors sensors) {
-        return !plan.cruiseThrough && sensors.onGround() && !sensors.gliding() && flightState.launched() && plan.distance(plan.destination) > 12;
+        return !plan.course().cruiseThrough() && sensors.onGround() && !sensors.gliding() && flightState.launched() && plan.distance(plan.course().destination()) > 12;
     }
-    boolean flightReserveReached() { return !plan.outputs.flight().rocketAvailable() || plan.totalDurability() <= plan.returnWear() + 16; }
+    boolean flightReserveReached() { return !plan.outputs().flight().rocketAvailable() || plan.totalDurability() <= plan.returnWear() + 16; }
     boolean needsPreparation() { return !flightState.prepared() || plan.equipmentNeeded(); }
     boolean flightPrepared() { return flightState.prepared(); }
 

@@ -22,16 +22,16 @@ public final class FieldLogisticsResult extends Decorator {
     @Override
     protected NodeResult onTick(TickContext ctx) {
         NodeResult result = child().execute(ctx);
-        if (result instanceof Success && logistics.facts != null && logistics.facts.baseRequested) {
-            mission.facts.baseRequested = true;
+        if (result instanceof Success && logistics.facts() != null && logistics.facts().baseRequested) {
+            mission.facts().baseRequested = true;
             mission.save(ctx, "base requested after confirmed field logistics cleanup");
         }
-        if (!(result instanceof Failure failure) || logistics.facts == null
+        if (!(result instanceof Failure failure) || logistics.facts() == null
             || failure.code() != FailureCode.BUDGET && failure.code() != FailureCode.NO_OPTION) return result;
-        if (logistics.facts.site != null && logistics.equipment(LogisticsRoles.CHEST).placementRequested()) return result;
-        logistics.facts.departure = LogisticsFacts.coordinates(logistics.world.feet());
+        if (logistics.facts().site != null && logistics.equipment(LogisticsRoles.CHEST).placementRequested()) return result;
+        logistics.facts().departure = LogisticsFacts.coordinates(logistics.world().feet());
         logistics.save(ctx, "field logistics deferred to base: " + failure.reason());
-        mission.facts.baseRequested = true;
+        mission.facts().baseRequested = true;
         mission.save(ctx, "base requested for loose inventory or shelter blocks: " + failure.reason());
         return Success.INSTANCE;
     }

@@ -510,8 +510,8 @@ public final class HunterRegear {
     }
 
     boolean flightReserveReached() {
-        return route.movement().flightPlan() != null && route.movement().flightPlan().budget != null
-            && (route.movement().flightPlan().world.countMatching(Rockets::isPlain) < route.movement().flightPlan().budget.tripRockets(1, 0, false)
+        return route.movement().flightPlan() != null && route.movement().flightPlan().budget() != null
+            && (route.movement().flightPlan().world().countMatching(Rockets::isPlain) < route.movement().flightPlan().budget().tripRockets(1, 0, false)
                 || route.movement().flightPlan().totalDurability() <= route.movement().flightPlan().returnWear() + 16);
     }
 

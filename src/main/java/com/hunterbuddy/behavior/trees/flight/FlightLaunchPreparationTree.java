@@ -26,7 +26,8 @@ import com.hunterbuddy.behavior.resource.LeasePolicy;
 import com.hunterbuddy.behavior.resource.Resource;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.BlockPos;
+
 import com.hunterbuddy.behavior.trees.inventory.EquipmentTree;
 
 public final class FlightLaunchPreparationTree {
@@ -50,40 +51,40 @@ public final class FlightLaunchPreparationTree {
             new WaitUntil(new Condition("native launch travel finished", sensors -> !plan.nativeMovement()), 100),
             new Deferred("prepare-supported-air-column", () -> switch (mode) {
                 case PILLAR -> new Sequence("prepare-disposable-block-and-rise",
-                    EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(plan.world), plan.outputs.placement()::pillarItem,
-                        5, plan.outputs, plan.equipmentJournal),
+                    EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(plan.world()), plan.outputs().placement()::pillarItem,
+                        5, plan.outputs(), plan.pilot().equipmentJournal()),
                     new Timeout(1800, new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK, Resource.SLOT, Resource.INTERACT),
-                        LeasePolicy.WAIT, new PillarUp(ctx -> ctx.bb().get(ctx.owner(), HEIGHT).orElseThrow(), plan.world, plan.outputs))));
+                        LeasePolicy.WAIT, new PillarUp(ctx -> ctx.bb().get(ctx.owner(), HEIGHT).orElseThrow(), plan.world(), plan.outputs()))));
                 case THROUGH -> through(plan);
                 case CLEAR -> new Timeout(2400, new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK, Resource.MINING, Resource.SLOT),
                     LeasePolicy.WAIT, new ClearLaunchHeadroom(plan)));
             }),
-            new RecordFailedTakeoff(plan, TakeoffTree.build(plan.world, plan.outputs,
+            new RecordFailedTakeoff(plan, TakeoffTree.build(plan.world(), plan.outputs(),
                 FlightTakeoffTree.YAW, FlightTakeoffTree.launchCondition(plan))));
     }
 
     private static Node through(FlightPlan plan) {
         AtomicInteger target = new AtomicInteger();
         return new Sequence("prepare-disposable-block-and-climb-through",
-            EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(plan.world), plan.outputs.placement()::pillarItem,
-                5, plan.outputs, plan.equipmentJournal),
+            EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(plan.world()), plan.outputs().placement()::pillarItem,
+                5, plan.outputs(), plan.pilot().equipmentJournal()),
             new InventoryMilestone("read-through-pillar-height", ctx -> target.set(ctx.bb().get(ctx.owner(), HEIGHT)
                 .orElseThrow(() -> new OperationFailure(FailureCode.NO_OPTION, "through-pillar height is missing")))),
             new Timeout(24 * (3 * 301 + 1800 + 1), new WithLease(
                 Set.of(Resource.MOVEMENT, Resource.LOOK, Resource.SLOT, Resource.INTERACT, Resource.MINING), LeasePolicy.WAIT,
-                new RepeatUntil("through-pillar-height-reached", () -> plan.world.available()
-                    && plan.world.client().player.isOnGround() && plan.world.client().player.getY() >= target.get(), 24,
+                new RepeatUntil("through-pillar-height-reached", () -> plan.world().available()
+                    && plan.world().client().player.isOnGround() && plan.world().client().player.getY() >= target.get(), 24,
                     new Deferred("clear-and-rise-one-block", () -> {
-                        int nextHeight = Math.min(target.get(), plan.world.feet().getY() + 1);
+                        int nextHeight = Math.min(target.get(), plan.world().feet().getY() + 1);
                         return new Sequence("clear-headroom-and-pillar-once",
                             new InventoryMilestone("through-pillar-block-available", ctx -> {
-                                if (ConsumablePolicy.pillarBlocks(plan.world, plan.baritone) == 0) {
+                                if (ConsumablePolicy.pillarBlocks(plan.world(), plan.baritone()) == 0) {
                                     throw new OperationFailure(FailureCode.MISSING_ITEM, "pillar reserve=25; no usable throwaway block");
                                 }
                             }),
                             new Retry(3, 0, new Timeout(301, new ClearLaunchHeadroom(plan, true)))
                                 .on(FailureCode.TIMEOUT, FailureCode.NOT_CONFIRMED, FailureCode.NO_PROGRESS),
-                            new Timeout(1800, new PillarUp(nextHeight, plan.world, plan.outputs)));
+                            new Timeout(1800, new PillarUp(nextHeight, plan.world(), plan.outputs())));
                     })))));
     }
 }

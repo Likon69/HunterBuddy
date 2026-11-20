@@ -9,76 +9,68 @@ import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.resource.Outputs;
 import com.hunterbuddy.util.GliderSwap;
 import com.hunterbuddy.util.Rockets;
-import java.util.HashSet;
-import java.util.Set;
-import java.util.function.Consumer;
 import java.util.function.Supplier;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.BlockPos;
+
 import com.hunterbuddy.behavior.mc.navigation.BaritoneBridge;
 import com.hunterbuddy.behavior.mc.navigation.BaritoneSnapshot;
-import com.hunterbuddy.behavior.mc.inventory.BlackboardEquipmentJournal;
-import com.hunterbuddy.behavior.mc.inventory.EquipmentJournal;
 import com.hunterbuddy.behavior.mc.inventory.InventoryLayout;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 
 public final class FlightPlan {
     public static final Key<String> LAST_FAILURE = new Key<>("flight-last-failure", String.class, Scope.WORLD, true);
-    public final WorldReader world;
-    public final BaritoneBridge baritone;
-    public final Outputs outputs;
-    public EquipmentJournal equipmentJournal = new BlackboardEquipmentJournal("farmer", null);
+    private final WorldReader world;
+    private final BaritoneBridge baritone;
+    private final Outputs outputs;
     private final Supplier<BlockPos> destinationSource;
     private final Supplier<BlockPos> homeSource;
-    public boolean returning;
-    public FlightPerformance performance;
-    public FlightBudget budget;
-    public FailureCode takeoffFailure;
-    public BlockPos destination;
-    public BlockPos home;
-    public BlockPos landing;
-    public String worldKey;
-    public double altitude;
-    public int minimumCruiseY = 96;
-    public double bestDistance = Double.POSITIVE_INFINITY;
-    public long improvedAt;
-    public boolean cruiseThrough;
-    public boolean pilotClaimHeld;
-    public int cruiseRounds = 72;
-    public Consumer<TickContext> observer = ctx -> {};
-    public final Set<BlockPos> failedLandings = new HashSet<>();
-    public final Set<BlockPos> failedTakeoffs = new HashSet<>();
+    private final FlightCourse course;
+    private final FlightPilotSettings pilot = new FlightPilotSettings();
+    private final FlightAttempts attempts = new FlightAttempts();
+    private FlightPerformance performance;
+    private FlightBudget budget;
 
     public FlightPlan(Supplier<BlockPos> destination, Supplier<BlockPos> home, boolean returning,
                       WorldReader world, BaritoneBridge baritone, Outputs outputs) {
         destinationSource = destination;
         homeSource = home;
-        this.returning = returning;
+        course = new FlightCourse(returning);
         this.world = world;
         this.baritone = baritone;
         this.outputs = outputs;
     }
 
+    public WorldReader world() { return world; }
+    public BaritoneBridge baritone() { return baritone; }
+    public Outputs outputs() { return outputs; }
+    public FlightCourse course() { return course; }
+    public FlightPilotSettings pilot() { return pilot; }
+    public FlightAttempts attempts() { return attempts; }
+    public FlightPerformance performance() { return performance; }
+    public FlightBudget budget() { return budget; }
+
+    public void beginAttempt(TickContext ctx) {
+        attempts.clearTakeoffFailure();
+        course.restartProgress(ctx);
+    }
+
+    public void rejectLanding() {
+        if (course.landing() != null) attempts.noteFailedLanding(course.landing());
+        course.clearLanding();
+    }
+
     public void initialize(TickContext ctx) {
-        destination = destinationSource.get().toImmutable();
-        home = homeSource.get().toImmutable();
-        worldKey = world.storageKey();
+        course.initialize(destinationSource, homeSource, world);
         FlightKnowledge knowledge = outputs.flight().knowledge(ctx);
-        if (!knowledge.biomeBounded()) knowledge.biomeBounds(home, 3000);
+        if (!knowledge.biomeBounded()) knowledge.biomeBounds(course.home(), 3000);
         performance = FlightPerformance.load(ctx);
         budget = new FlightBudget(performance, outputs.flight().minimumRockets());
-        landing = null;
-        failedLandings.clear();
-        failedTakeoffs.clear();
-        bestDistance = Double.POSITIVE_INFINITY;
-        improvedAt = ctx.tick();
-        altitude = Math.max(world.feet().getY() + 24, minimumCruiseY);
-        if (world.client().world.getDimension().hasCeiling() && world.feet().getY() < 128) {
-            altitude = Math.min(112, world.feet().getY() + 16);
-        }
-        altitude = Math.min(world.topY() - 8, altitude);
-        if (!world.client().world.getWorldBorder().contains(destination)) {
+        course.clearLanding();
+        attempts.resetSites();
+        course.prepareCruise(ctx, world, pilot.minimumCruiseY());
+        if (!world.client().world.getWorldBorder().contains(course.destination())) {
             throw new OperationFailure(FailureCode.REFUSED, "flight destination outside world border");
         }
         if (atDestination()) return;
@@ -89,7 +81,7 @@ public final class FlightPlan {
             && world.countMatching(GliderSwap::isChestPiece) == 0) {
             throw new OperationFailure(FailureCode.MISSING_ITEM, "chestplate missing for landing");
         }
-        if (!returning && new InventoryLayout(world).freeSlot() < 0) {
+        if (!course.returning() && new InventoryLayout(world).freeSlot() < 0) {
             throw new OperationFailure(FailureCode.MISSING_ITEM, "flight needs a free inventory slot; nothing will be discarded");
         }
     }
@@ -99,15 +91,11 @@ public final class FlightPlan {
     }
 
     public void beginReturn(TickContext ctx) {
-        returning = true;
-        destination = home;
-        bestDistance = distance(home);
-        improvedAt = ctx.tick();
-        cruiseThrough = false;
+        course.beginReturn(this, ctx);
     }
 
     public int rocketReserve() {
-        return returning ? 0 : budget.reserve(0);
+        return course.returning() ? 0 : budget.reserve(0);
     }
 
     public ItemStack bestGlider() {
@@ -145,11 +133,11 @@ public final class FlightPlan {
     }
 
     public boolean nearDestination() {
-        return !cruiseThrough && distance(destination) <= 96 && world.loaded(destination);
+        return !course.cruiseThrough() && distance(course.destination()) <= 96 && world.loaded(course.destination());
     }
 
     public boolean atDestination() {
-        return !cruiseThrough && world.client().player.isOnGround() && distance(destination) <= 12
+        return !course.cruiseThrough() && world.client().player.isOnGround() && distance(course.destination()) <= 12
             && FlightTerrain.landing(world.feet(), world);
     }
 

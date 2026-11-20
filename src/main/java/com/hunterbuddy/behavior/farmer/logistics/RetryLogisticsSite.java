@@ -21,14 +21,14 @@ public final class RetryLogisticsSite extends Decorator {
         NodeResult result = child().execute(ctx);
         if (!(result instanceof Failure failure)) return result;
         if (failure.code() == FailureCode.REFUSED || failure.code() == FailureCode.BUDGET
-            || failure.code() == FailureCode.MISSING_ITEM || failure.code() == FailureCode.NO_OPTION || logistics.facts.building != null
-            || logistics.facts.site != null && logistics.equipment(LogisticsRoles.CHEST).placementRequested()) return failure;
-        logistics.facts.site = null;
-        logistics.facts.reusedShelter = false;
-        logistics.facts.walls.clear();
-        logistics.facts.wallItems.clear();
-        logistics.facts.siteAttempts = Math.min(LogisticsSite.MAX_ATTEMPTS, logistics.facts.siteAttempts + 1);
-        if (logistics.facts.siteAttempts == LogisticsSite.MAX_ATTEMPTS) {
+            || failure.code() == FailureCode.MISSING_ITEM || failure.code() == FailureCode.NO_OPTION || logistics.facts().building != null
+            || logistics.facts().site != null && logistics.equipment(LogisticsRoles.CHEST).placementRequested()) return failure;
+        logistics.facts().site = null;
+        logistics.facts().reusedShelter = false;
+        logistics.facts().walls.clear();
+        logistics.facts().wallItems.clear();
+        logistics.facts().siteAttempts = Math.min(LogisticsSite.MAX_ATTEMPTS, logistics.facts().siteAttempts + 1);
+        if (logistics.facts().siteAttempts == LogisticsSite.MAX_ATTEMPTS) {
             return fail(FailureCode.NO_OPTION, "all bounded shelter site attempts failed");
         }
         logistics.save(ctx, "another site or raised platform: " + failure.reason());

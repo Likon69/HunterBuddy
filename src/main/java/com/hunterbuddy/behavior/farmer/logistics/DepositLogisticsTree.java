@@ -14,9 +14,9 @@ public final class DepositLogisticsTree {
             LogisticsOperations.open(logistics, role, true), MoveLogisticsOffhandTree.build(logistics, role, filter),
             LogisticsOperations.open(logistics, role, true),
             new RepeatUntil("transfers-confirmed-" + role,
-                () -> !logistics.outputs.inventory().hasMatchingItem(filter)
-                    || !logistics.outputs.inventory().containerCapacity(filter), 72,
+                () -> !logistics.outputs().inventory().hasMatchingItem(filter)
+                    || !logistics.outputs().inventory().containerCapacity(filter), 72,
                 LogisticsOperations.transfer(logistics, role, true, TransferPurposes.WORK,
-                    () -> logistics.outputs.inventory().firstDeposit(filter))));
+                    () -> logistics.outputs().inventory().firstDeposit(filter))));
     }
 }

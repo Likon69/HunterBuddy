@@ -110,7 +110,7 @@ public final class HunterFlightRecovery {
         flightAnchorAttempts = 0;
     }
 
-    private BlockPos flightTarget() { return route.movement().target() == null && route.movement().flightPlan() != null ? route.movement().flightPlan().destination : route.movement().target(); }
+    private BlockPos flightTarget() { return route.movement().target() == null && route.movement().flightPlan() != null ? route.movement().flightPlan().course().destination() : route.movement().target(); }
 
     public void noteBlockedMove(HunterBlockedMove value) { blockedMove = value; }
 

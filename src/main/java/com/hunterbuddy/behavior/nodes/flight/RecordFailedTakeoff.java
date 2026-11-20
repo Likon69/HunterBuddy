@@ -19,13 +19,13 @@ public final class RecordFailedTakeoff extends Decorator {
 
     @Override
     protected void onStart(TickContext ctx) {
-        origin = plan.world.feet().toImmutable();
+        origin = plan.world().feet().toImmutable();
     }
 
     @Override
     protected NodeResult onTick(TickContext ctx) {
         NodeResult result = child().execute(ctx);
-        if (result instanceof Failure) plan.failedTakeoffs.add(origin);
+        if (result instanceof Failure) plan.attempts().noteFailedTakeoff(origin);
         return result;
     }
 }

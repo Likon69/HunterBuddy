@@ -61,7 +61,7 @@ public final class HunterTreeKit {
 
     public static FlightPlan flightPlan(HunterRoute route, Supplier<BlockPos> destination) {
         FlightPlan plan = new FlightPlan(destination, route.player()::feet, false, route.world(), route.baritone(), route.outputs());
-        plan.pilotClaimHeld = true;
+        plan.pilot().retainPilotClaim();
         return plan;
     }
 
@@ -75,7 +75,7 @@ public final class HunterTreeKit {
 
     public static Node heldGlide(HunterRoute route, Node waiting) {
         FlightPlan hold = flightPlan(route, route.player()::feet);
-        hold.equipmentJournal = route.journal();
+        hold.pilot().useEquipmentJournal(route.journal());
         return new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK), LeasePolicy.WAIT, new SteadyFlight(hold, waiting));
     }
 

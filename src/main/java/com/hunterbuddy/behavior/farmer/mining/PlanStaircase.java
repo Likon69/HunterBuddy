@@ -17,8 +17,7 @@ public final class PlanStaircase extends Node {
     @Override
     protected NodeResult onTick(TickContext ctx) {
         try {
-            mine.steps.clear();
-            mine.steps.addAll(StaircasePlan.choose(mine));
+            mine.access().planStaircase(() -> StaircasePlan.choose(mine));
             mine.save(ctx, "mine-site staircase planned");
             return Success.INSTANCE;
         } catch (IllegalStateException ex) {

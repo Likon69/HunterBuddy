@@ -18,13 +18,13 @@ public final class ObserveSurvey extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         if (ctx.sensors().gliding()) return Success.INSTANCE;
-        survey.scanner.tick(ctx);
-        if (survey.best() != null || survey.scanner.idle()) return Success.INSTANCE;
+        survey.scanner().tick(ctx);
+        if (survey.best() != null || survey.scanner().idle()) return Success.INSTANCE;
         return new Running(survey.coverageReport());
     }
 
     @Override
     protected void onResume(TickContext ctx, long ticks, long ms) {
-        survey.scanner.resumed();
+        survey.scanner().resumed();
     }
 }

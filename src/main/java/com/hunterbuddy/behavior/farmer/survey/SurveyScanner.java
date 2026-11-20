@@ -13,7 +13,8 @@ import java.util.List;
 import java.util.Set;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.world.chunk.ChunkStatus;
-import net.minecraft.world.chunk.WorldChunk;
+import net.minecraft.world.chunk.WorldChunk;
+
 import com.hunterbuddy.behavior.farmer.mining.ChunkMaterialScan;
 import com.hunterbuddy.behavior.mc.world.LoadedChunks;
 import com.hunterbuddy.behavior.mc.world.WorldReader;

@@ -19,7 +19,7 @@ public final class HunterHandOffToLanding extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             course.flightState().noteLaunched();
-            course.log().accept("NATIVE_LANDING_HANDOFF distance=" + course.plan().distance(course.plan().destination));
+            course.log().accept("NATIVE_LANDING_HANDOFF distance=" + course.plan().distance(course.plan().course().destination()));
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.FAULT, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }

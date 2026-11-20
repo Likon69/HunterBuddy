@@ -20,7 +20,7 @@ public final class BaseVisitScope extends Decorator {
     @Override
     protected NodeResult onTick(TickContext ctx) {
         try {
-            if (visit.facts != null && !visit.facts.world.equals(visit.logistics.world.storageKey())) {
+            if (visit.facts() != null && !visit.facts().world.equals(visit.logistics().world().storageKey())) {
                 return fail(FailureCode.REFUSED, "base visit interrupted by a world change");
             }
             NodeResult result = child().execute(ctx);
@@ -40,7 +40,7 @@ public final class BaseVisitScope extends Decorator {
     }
 
     private void stop(TickContext ctx, String cause) {
-        visit.logistics.mission.milestone(ctx, "base interrupted: " + cause);
+        visit.logistics().mission().milestone(ctx, "base interrupted: " + cause);
         ctx.stopBot(ExitReason.FAILED, "Base visit stopped: " + cause);
     }
 
@@ -52,6 +52,6 @@ public final class BaseVisitScope extends Decorator {
 
     @Override
     protected void onStop(TickContext ctx, ExitReason reason) {
-        visit.logistics.outputs.mining().breakRule(null);
+        visit.logistics().outputs().mining().breakRule(null);
     }
 }

@@ -19,9 +19,9 @@ public final class SteadyFlight extends Decorator {
     @Override
     protected NodeResult onTick(TickContext ctx) {
         if (ctx.sensors().gliding() && !plan.nativeMovement()) {
-            float yaw = FlightTerrain.heading(plan.world, ctx.sensors(), ctx.sensors().yaw());
-            plan.outputs.look(ctx.owner(), FlightTerrain.rotation(ctx.sensors(), yaw, -10));
-            plan.outputs.movement(ctx.owner(), new MovementIntent(false, false, false, false, false, false, false));
+            float yaw = FlightTerrain.heading(plan.world(), ctx.sensors(), ctx.sensors().yaw());
+            plan.outputs().look(ctx.owner(), FlightTerrain.rotation(ctx.sensors(), yaw, -10));
+            plan.outputs().movement(ctx.owner(), new MovementIntent(false, false, false, false, false, false, false));
         }
         return child().execute(ctx);
     }

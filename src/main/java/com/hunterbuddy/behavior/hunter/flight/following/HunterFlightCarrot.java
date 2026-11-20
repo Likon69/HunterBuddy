@@ -76,7 +76,7 @@ final class HunterFlightCarrot {
             route.noteTiming(HunterMeasurements::pilot, System.nanoTime() - evaluating);
             boolean following = !route.pilot().endMode();
             if (following) route.movement().clearTarget();
-            if (!plan.cruiseThrough) route.baritone().clearPathCorridor();
+            if (!plan.course().cruiseThrough()) route.baritone().clearPathCorridor();
             long choosing = System.nanoTime();
             HunterPathResult<BlockPos> carrot = chosenCarrot(sensors, plan);
             route.noteTiming(HunterMeasurements::chosen, System.nanoTime() - choosing);
@@ -98,7 +98,7 @@ final class HunterFlightCarrot {
                     route.flightRecovery().noteBlockedFlight(routePoint(plan), none.reason());
             }
             if (following) desired = route.pilot().destination(desired, sensors);
-            plan.destination = desired;
+            plan.course().followDestination(desired);
             route.pilot().noteGoal(desired);
             keepDesired();
             exceptionTicks = 0;
@@ -177,7 +177,7 @@ final class HunterFlightCarrot {
         BlockPos carrot = carrotAt(path, sensors);
         lavaPath = path;
         HunterGrid grid = route.runtime().regions().grid();
-        if (activePlan.cruiseThrough && route.movement().flyingAlongTrail() && grid != null) {
+        if (activePlan.course().cruiseThrough() && route.movement().flyingAlongTrail() && grid != null) {
             HunterMapView view = route.branch().modernTrail().view();
             List<Long> line = route.selection().following() || view == null ? List.of() : view.flightLine(256);
             if (!route.selection().following() && view != null) line = route.branch().modernTrail().flightLine(line);
@@ -259,7 +259,7 @@ final class HunterFlightCarrot {
         route.runtime().log("GOAL_RAISED from=" + from.toShortString() + " to=" + to.toShortString());
     }
 
-    private BlockPos routePoint(FlightPlan plan) { return route.movement().target() != null ? route.movement().target() : desired != null ? desired : plan.destination; }
+    private BlockPos routePoint(FlightPlan plan) { return route.movement().target() != null ? route.movement().target() : desired != null ? desired : plan.course().destination(); }
 
     private void logTrailCarrot(double distance, BlockPos carrot) {
         if (route.runState().clockTick() - trailLoggedAt < TRAIL_LOG_TICKS) return;

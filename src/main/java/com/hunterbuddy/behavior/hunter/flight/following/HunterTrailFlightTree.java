@@ -53,7 +53,7 @@ public final class HunterTrailFlightTree {
 
     private static Node nativeFlight(HunterRoute route, FlightPlan plan) {
         HunterFlightCarrot carrot = new HunterFlightCarrot(route);
-        plan.observer = ctx -> carrot.observe(ctx.sensors(), plan);
+        plan.pilot().observeWith(ctx -> carrot.observe(ctx.sensors(), plan));
         HunterNativeCourse course = new HunterTrailCourse(route, plan, carrot::desired);
         course.commandState().trackSendNote(carrot::lavaGapNote);
         return HunterNativeTravelTree.landing(course);
@@ -114,11 +114,11 @@ public final class HunterTrailFlightTree {
 
     private static FlightPlan trailPlan(HunterRoute route) {
         FlightPlan plan = HunterTreeKit.flightPlan(route, route.player()::feet);
-        plan.equipmentJournal = route.journal();
-        if (route.session().dimension() == HunterDimension.OVERWORLD) plan.minimumCruiseY = route.settings().integer("overworld-cruise-y");
+        plan.pilot().useEquipmentJournal(route.journal());
+        if (route.session().dimension() == HunterDimension.OVERWORLD) plan.pilot().cruiseAtLeast(route.settings().integer("overworld-cruise-y"));
         route.movement().installFlightPlan(plan);
-        plan.cruiseThrough = true;
-        plan.cruiseRounds = Integer.MAX_VALUE;
+        plan.course().continueCruising();
+        plan.pilot().allowCruiseRounds(Integer.MAX_VALUE);
         return plan;
     }
 

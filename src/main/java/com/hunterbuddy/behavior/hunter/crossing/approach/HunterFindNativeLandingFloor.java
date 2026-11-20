@@ -55,10 +55,10 @@ public final class HunterFindNativeLandingFloor extends Action {
                 int next = index++;
                 int layer = next / 289;
                 int dy = layer == 0 ? 0 : (layer + 1) / 2 * (layer % 2 == 1 ? -1 : 1);
-                int y = Math.floorMod(plan.destination.getY() - 2 + dy, 120) + 2;
-                BlockPos pos = new BlockPos(plan.destination.getX() + next % 17 - 8, y, plan.destination.getZ() + next / 17 % 17 - 8);
-                if (!plan.world.loaded(pos) || !plan.world.state(pos).isAir() || !FlightTerrain.landing(pos, plan.world) || !HunterPortalSite.dry(plan.world, pos)) continue;
-                plan.landing = pos;
+                int y = Math.floorMod(plan.course().destination().getY() - 2 + dy, 120) + 2;
+                BlockPos pos = new BlockPos(plan.course().destination().getX() + next % 17 - 8, y, plan.course().destination().getZ() + next / 17 % 17 - 8);
+                if (!plan.world().loaded(pos) || !plan.world().state(pos).isAir() || !FlightTerrain.landing(pos, plan.world()) || !HunterPortalSite.dry(plan.world(), pos)) continue;
+                plan.course().chooseLanding(pos);
                 return Success.INSTANCE;
             }
             return index >= 17 * 17 * 120 ? fail(FailureCode.UNREACHABLE, "no loaded dry landing floor below the Nether roof")
@@ -70,9 +70,8 @@ public final class HunterFindNativeLandingFloor extends Action {
     private NodeResult findPortalFloor(FlightPlan plan) {
         while (index < portalFloors.size()) {
             BlockPos pos = portalFloors.get(index++);
-            if (!HunterPortalLandingFloor.allowed(plan.world, pos)) continue;
-            plan.landing = pos;
-            plan.destination = pos;
+            if (!HunterPortalLandingFloor.allowed(plan.world(), pos)) continue;
+            plan.course().choosePortalLanding(pos);
             return Success.INSTANCE;
         }
         if (!refusalLogged) {
@@ -81,7 +80,7 @@ public final class HunterFindNativeLandingFloor extends Action {
             for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
                 if (!reasons.isEmpty()) reasons.append(';');
                 reasons.append(dx).append(',').append(dz).append(':')
-                    .append(HunterPortalLandingFloor.refusal(plan.world, portalStand.add(dx, 0, dz)));
+                    .append(HunterPortalLandingFloor.refusal(plan.world(), portalStand.add(dx, 0, dz)));
             }
             course.log().accept("PORTAL_LANDING_REFUSED check=" + check.id() + " cells=" + reasons);
         }

@@ -8,9 +8,15 @@ import com.hunterbuddy.behavior.core.runtime.TickContext;
 public final class FlightPerformance {
     private static final Gson GSON = new Gson();
     private static final Key<String> DATA = new Key<>("flight-performance", String.class, Scope.WORLD, true);
-    public double metres;
-    public long rockets;
-    public long durability;
+    private double metres;
+    private long rockets;
+    private long durability;
+
+    public void noteDistanceFlown(double distance) { metres += distance; }
+
+    public void noteRocketsConsumed(long count) { rockets += count; }
+
+    public void noteDurabilityUsed(long wear) { durability += wear; }
 
     public static FlightPerformance load(TickContext ctx) {
         String data = ctx.bb().get(FlightKnowledge.OWNER, DATA).orElse("");

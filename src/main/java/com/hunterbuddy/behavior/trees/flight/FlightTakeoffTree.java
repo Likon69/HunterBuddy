@@ -40,7 +40,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.math.Vec3d;
+
 import com.hunterbuddy.behavior.trees.navigation.ExitWaterTree;
 import com.hunterbuddy.behavior.nodes.flow.TreeOperations;
 
@@ -56,7 +57,7 @@ public final class FlightTakeoffTree {
         return new NoteTakeoffFailure(plan, new Sequence("recover-glide-or-launch",
             new InventoryMilestone("check-new-dry-launch-fuel", ctx -> {
                 if (ctx.sensors().onGround() && !ctx.sensors().gliding() && !ctx.sensors().inWater()
-                    && !ctx.sensors().submerged() && !plan.outputs.flight().rocketAvailable()) {
+                    && !ctx.sensors().submerged() && !plan.outputs().flight().rocketAvailable()) {
                     throw new OperationFailure(FailureCode.BUDGET, "no plain rockets above the reserve for a new launch");
                 }
             }),
@@ -65,28 +66,28 @@ public final class FlightTakeoffTree {
                 && !sensors.inWater() && !sensors.submerged()),
                 new Sequence("airborne-redeployment-before-any-ground-search",
                     new Timeout(200, new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK), LeasePolicy.WAIT,
-                        new RedeployGlide(plan.world, plan.outputs))),
-                    TreeOperations.unless("redeployment needs no boost", () -> !plan.world.client().player.isGliding()
-                        || plan.outputs.flight().landing() || plan.nearDestination()
-                        || Math.hypot(plan.world.client().player.getVelocity().x, plan.world.client().player.getVelocity().z) >= 1.2,
+                        new RedeployGlide(plan.world(), plan.outputs()))),
+                    TreeOperations.unless("redeployment needs no boost", () -> !plan.world().client().player.isGliding()
+                        || plan.outputs().flight().landing() || plan.nearDestination()
+                        || Math.hypot(plan.world().client().player.getVelocity().x, plan.world().client().player.getVelocity().z) >= 1.2,
                         boost(plan)))),
             new Guard(new Condition("already gliding", sensors -> sensors.gliding()), new Succeed()),
             new If(new Condition("water escape", sensors -> sensors.inWater() || sensors.submerged()),
-                ExitWaterTree.build(plan.world, plan.baritone, plan.outputs)),
+                ExitWaterTree.build(plan.world(), plan.baritone(), plan.outputs())),
             new If(new Condition("clear dry launch", sensors -> sensors.onGround()
-                && !plan.failedTakeoffs.contains(plan.world.feet())
-                && FlightTerrain.launch(new Vec3d(sensors.x(), sensors.y(), sensors.z()), plan.world)),
-                new RecordFailedTakeoff(plan, TakeoffTree.build(plan.world, plan.outputs, YAW, launchCondition(plan)))),
+                && !plan.attempts().takeoffFailed(plan.world().feet())
+                && FlightTerrain.launch(new Vec3d(sensors.x(), sensors.y(), sensors.z()), plan.world())),
+                new RecordFailedTakeoff(plan, TakeoffTree.build(plan.world(), plan.outputs(), YAW, launchCondition(plan)))),
             new If(new Condition("supported launch search", sensors -> sensors.onGround()),
             new Sequence("find-another-launch-point",
-                new SetValue<>(HERE, ctx -> plan.world.feet()),
-                new Timeout(2400, new FindTakeoffPoints(HERE, POINTS, plan.world,
-                    pos -> FlightTerrain.launch(pos, plan.world) && !plan.failedTakeoffs.contains(pos), 0)),
+                new SetValue<>(HERE, ctx -> plan.world().feet()),
+                new Timeout(2400, new FindTakeoffPoints(HERE, POINTS, plan.world(),
+                    pos -> FlightTerrain.launch(pos, plan.world()) && !plan.attempts().takeoffFailed(pos), 0)),
                 chooseLaunch(plan),
                 new Deferred("travel-or-prepare-a-supported-launch", () -> new Selector("loaded-or-prepared-launch",
                     new Sequence("travel-to-loaded-launch", new TravelToFlightLaunch(plan, CHOSEN),
                         new WaitUntil(new Condition("Baritone finished before takeoff", sensors -> !plan.nativeMovement()), 100),
-                        new RecordFailedTakeoff(plan, TakeoffTree.build(plan.world, plan.outputs, YAW, launchCondition(plan)))),
+                        new RecordFailedTakeoff(plan, TakeoffTree.build(plan.world(), plan.outputs(), YAW, launchCondition(plan)))),
                     FlightLaunchPreparationTree.build(plan))))))));
     }
 
@@ -99,7 +100,7 @@ public final class FlightTakeoffTree {
             protected void onStart(TickContext ctx) {
                 ctx.bb().remove(ctx.owner(), CHOSEN);
                 candidates = ctx.bb().get(ctx.owner(), POINTS).orElseThrow().blocks().stream()
-                    .filter(pos -> FlightTerrain.launch(pos, plan.world) && !plan.failedTakeoffs.contains(pos))
+                    .filter(pos -> FlightTerrain.launch(pos, plan.world()) && !plan.attempts().takeoffFailed(pos))
                     .sorted(Comparator.comparing((BlockPos pos) -> pos.getY() < ctx.sensors().y())
                         .thenComparingDouble(pos -> distanceSquared(pos, ctx.sensors())))
                     .toList();
@@ -110,9 +111,9 @@ public final class FlightTakeoffTree {
             protected NodeResult onTick(TickContext ctx) {
                 if (index >= candidates.size()) return Success.INSTANCE;
                 BlockPos point = candidates.get(index++);
-                if (!plan.failedTakeoffs.contains(point)
+                if (!plan.attempts().takeoffFailed(point)
                     && FlightTerrain.launchYaw(new Vec3d(point.getX() + 0.5, point.getY(), point.getZ() + 0.5),
-                        plan.world, plan.destination, ctx.sensors().yaw()).isPresent()) {
+                        plan.world(), plan.course().destination(), ctx.sensors().yaw()).isPresent()) {
                     ctx.bb().set(ctx.owner(), CHOSEN, point);
                     return Success.INSTANCE;
                 }
@@ -126,7 +127,7 @@ public final class FlightTakeoffTree {
             ctx.bb().remove(ctx.owner(), YAW);
             if (!ctx.sensors().onGround()) throw new OperationFailure(FailureCode.CONDITION_FALSE, "launch needs ground support");
             float yaw = FlightTerrain.launchYaw(new Vec3d(ctx.sensors().x(), ctx.sensors().y(), ctx.sensors().z()),
-                plan.world, plan.destination, ctx.sensors().yaw())
+                plan.world(), plan.course().destination(), ctx.sensors().yaw())
                 .orElseThrow(() -> new OperationFailure(FailureCode.CONDITION_FALSE, "no clear dry launch direction"));
             ctx.bb().set(ctx.owner(), YAW, yaw);
         });
@@ -141,8 +142,8 @@ public final class FlightTakeoffTree {
 
     private static Node boost(FlightPlan plan) {
         Node rocket = new Timeout(100, new WithLease(Set.of(Resource.SLOT, Resource.ROCKETS, Resource.INTERACT), LeasePolicy.WAIT,
-            new Sequence("boost-after-redeployment", new SetValue<>(ROCKET, ctx -> plan.world.findSlot(Rockets::isPlain)),
-                new SelectSlot(Rockets::isPlain, true, plan.world, plan.outputs), new FireRocket(ROCKET, plan.outputs))));
+            new Sequence("boost-after-redeployment", new SetValue<>(ROCKET, ctx -> plan.world().findSlot(Rockets::isPlain)),
+                new SelectSlot(Rockets::isPlain, true, plan.world(), plan.outputs()), new FireRocket(ROCKET, plan.outputs()))));
         return new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK), LeasePolicy.WAIT,
             new SteadyFlight(plan, new AfterEating(rocket)));
     }

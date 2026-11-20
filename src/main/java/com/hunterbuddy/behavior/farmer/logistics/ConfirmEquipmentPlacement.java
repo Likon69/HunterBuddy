@@ -24,18 +24,18 @@ public final class ConfirmEquipmentPlacement extends Node {
             return fail(FailureCode.CONDITION_FALSE, "no pending placement");
         }
         boolean block = item.enderChest()
-            ? logistics.world.state(item.pos()).isOf(net.minecraft.block.Blocks.ENDER_CHEST)
-            : item.signature().matchesBlock(logistics.world.state(item.pos()));
+            ? logistics.world().state(item.pos()).isOf(net.minecraft.block.Blocks.ENDER_CHEST)
+            : item.signature().matchesBlock(logistics.world().state(item.pos()));
         if (!block) {
             if (item.tracked()) throw new IllegalStateException("tracked " + role + " disappeared before opening");
             return fail(FailureCode.CONDITION_FALSE, "placement has not reached the server");
         }
-        if (logistics.world.countMatching(item.filter()) != item.beforePickup()) {
+        if (logistics.world().countMatching(item.filter()) != item.beforePickup()) {
             throw new IllegalStateException("placement of " + role + " lacks matching inventory evidence");
         }
-        item.placed(ctx, logistics.outputs.inventory());
-        logistics.outputs.mining().trackTemporaryBlock(item.pos());
-        if (item.enderChest()) logistics.outputs.mining().trackTemporaryChest(item.pos());
+        item.placed(ctx, logistics.outputs().inventory());
+        logistics.outputs().mining().trackTemporaryBlock(item.pos());
+        if (item.enderChest()) logistics.outputs().mining().trackTemporaryChest(item.pos());
         return Success.INSTANCE;
     }
 }

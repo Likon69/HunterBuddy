@@ -50,7 +50,7 @@ public class HunterRetargetNativePath extends Action {
     }
 
     private void confirmCommand() {
-        boolean applied = course.plan().baritone.ownsFlight(course.commandState().commanded());
+        boolean applied = course.plan().baritone().ownsFlight(course.commandState().commanded());
         if (!applied && course.commandState().advancePendingTick() < PENDING_LIMIT) return;
         course.log().accept("NATIVE_PATH_TO reason=" + course.commandState().pendingReason() + " target=" + course.commandState().commanded().toShortString()
             + " travelledSincePrevious=" + course.flightDistance().command() + course.commandState().pendingTrace().fields() + course.commandState().sendNote().get() + (applied ? "" : " applied=false"));

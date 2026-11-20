@@ -6,7 +6,8 @@ import com.hunterbuddy.behavior.farmer.zones.FarmerZoneLookup;
 import com.hunterbuddy.behavior.farmer.mining.MaterialSite;
 import com.hunterbuddy.behavior.farmer.mining.MineSiteFacts;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.Heightmap;
+import net.minecraft.world.Heightmap;
+
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 
 public final class SiteArrival {

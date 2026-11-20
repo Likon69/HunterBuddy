@@ -11,7 +11,8 @@ import com.hunterbuddy.behavior.nodes.flow.Deferred;
 import com.hunterbuddy.behavior.nodes.lifecycle.InventoryMilestone;
 import com.hunterbuddy.behavior.nodes.recovery.RepeatUntil;
 import com.hunterbuddy.behavior.nodes.flow.Sequence;
-import java.util.List;
+import java.util.List;
+
 import com.hunterbuddy.behavior.trees.inventory.ContainerTree;
 import com.hunterbuddy.behavior.nodes.flow.TreeOperations;
 
@@ -22,26 +23,26 @@ public final class BaseReserveTree {
         BaseReserveInventory inventory = new BaseReserveInventory(visit);
         return new Sequence("base-reserve-and-regear",
             TreeOperations.unless("no interrupted reserve cycle",
-                () -> visit.logistics.facts.reserve.signature.isEmpty() || visit.logistics.stored(LogisticsRoles.RESERVE),
+                () -> visit.logistics().facts().reserve.signature.isEmpty() || visit.logistics().stored(LogisticsRoles.RESERVE),
                 BaseReserveWorkTree.build(visit)),
             BaseOperations.ender(visit),
             TreeOperations.unless("previous regear unnecessary or reserve unable to supply it",
-                () -> (!LogisticsInventory.needsRegear(visit.logistics.world, visit.logistics.profile)
-                    && inventory.carriedWear() >= visit.facts.wearBudget) || !inventory.canRegear(),
+                () -> (!LogisticsInventory.needsRegear(visit.logistics().world(), visit.logistics().profile())
+                    && inventory.carriedWear() >= visit.facts().wearBudget) || !inventory.canRegear(),
                 BaseReserveWorkTree.build(visit)),
-            new RepeatUntil("equipment-and-durability-ready", () -> inventory.carriedWear() >= visit.facts.wearBudget
-                && LogisticsInventory.missing(visit.logistics.world, visit.logistics.profile, List.of()).isEmpty(), 36,
+            new RepeatUntil("equipment-and-durability-ready", () -> inventory.carriedWear() >= visit.facts().wearBudget
+                && LogisticsInventory.missing(visit.logistics().world(), visit.logistics().profile(), List.of()).isEmpty(), 36,
                 new Sequence("restock-carried-equipment", refresh(visit, inventory),
-                    new InventoryMilestone("durability-before-regear", ctx -> visit.wearBeforeRegear = inventory.carriedWear()),
+                    new InventoryMilestone("durability-before-regear", ctx -> visit.noteWearBeforeRegear(inventory.carriedWear())),
                     BaseReserveWorkTree.build(visit),
                     new InventoryMilestone("carried-equipment-verified", ctx -> {
-                        List<String> missing = LogisticsInventory.missing(visit.logistics.world, visit.logistics.profile, List.of());
+                        List<String> missing = LogisticsInventory.missing(visit.logistics().world(), visit.logistics().profile(), List.of());
                         if (!missing.isEmpty()) {
                             throw new IllegalStateException("regear not confirmed: " + String.join(", ", missing)
-                                + " " + visit.logistics.facts.incomplete);
+                                + " " + visit.logistics().facts().incomplete);
                         }
-                        if (inventory.carriedWear() < visit.facts.wearBudget
-                            && inventory.carriedWear() <= visit.wearBeforeRegear) {
+                        if (inventory.carriedWear() < visit.facts().wearBudget
+                            && inventory.carriedWear() <= visit.wearBeforeRegear()) {
                             throw new IllegalStateException("no additional durability received: "
                                 + "check free inventory slots");
                         }
@@ -51,16 +52,16 @@ public final class BaseReserveTree {
                 if (!inventory.ready()) {
                     throw new OperationFailure(FailureCode.MISSION_STOP, "base has no complete prepared reserve");
                 }
-                List<String> missing = LogisticsInventory.missing(visit.logistics.world, visit.logistics.profile, List.of());
+                List<String> missing = LogisticsInventory.missing(visit.logistics().world(), visit.logistics().profile(), List.of());
                 if (!missing.isEmpty()) {
                     throw new IllegalStateException("regear not confirmed: " + String.join(", ", missing)
-                        + " " + visit.logistics.facts.incomplete);
+                        + " " + visit.logistics().facts().incomplete);
                 }
-                visit.logistics.facts.incomplete = "";
-                if (inventory.carriedWear() < visit.facts.wearBudget) {
+                visit.logistics().facts().incomplete = "";
+                if (inventory.carriedWear() < visit.facts().wearBudget) {
                     throw new OperationFailure(FailureCode.MISSION_STOP, "base has insufficient elytra durability for the measured round trip");
                 }
-                visit.logistics.mission.equipment(ctx, "reserve-status", "ready");
+                visit.logistics().mission().equipment(ctx, "reserve-status", "ready");
                 visit.save(ctx, "prepared reserve stored in the ender chest");
             }));
     }
@@ -73,15 +74,15 @@ public final class BaseReserveTree {
                         new Deferred("identify-used-reserve", () -> {
                             int sourceSlot = inventory.slot();
                             ShulkerSignature signature = ShulkerSignature.of(
-                                visit.enderContents().get(inventory.slot()), visit.logistics.world);
+                                visit.enderContents().get(inventory.slot()), visit.logistics().world());
                             return new Sequence("return-used-reserve",
-                                BaseCargoTree.takeAt(visit, () -> visit.logistics.facts.chest(),
+                                BaseCargoTree.takeAt(visit, () -> visit.logistics().facts().chest(),
                                     LogisticsRoles.USED_RESERVE, () -> sourceSlot, signature::matches),
-                                BaseCargoTree.send(visit, () -> visit.position(visit.facts.returns), TransferPurposes.RETURN_RESERVE));
+                                BaseCargoTree.send(visit, () -> visit.position(visit.facts().returns), TransferPurposes.RETURN_RESERVE));
                         })),
-                    BaseCargoTree.take(visit, () -> visit.position(visit.facts.supply), LogisticsRoles.PREPARED_RESERVE, inventory::prepared),
-                    BaseCargoTree.send(visit, () -> visit.logistics.facts.chest(), TransferPurposes.STORE_RESERVE),
+                    BaseCargoTree.take(visit, () -> visit.position(visit.facts().supply), LogisticsRoles.PREPARED_RESERVE, inventory::prepared),
+                    BaseCargoTree.send(visit, () -> visit.logistics().facts().chest(), TransferPurposes.STORE_RESERVE),
                     BaseOperations.ender(visit))),
-            ContainerTree.close(visit.logistics.outputs));
+            ContainerTree.close(visit.logistics().outputs()));
     }
 }

@@ -37,7 +37,7 @@ public final class FlightScope extends Decorator {
     protected void onStart(TickContext ctx) {
         initialized = false;
         String owner = ctx.owner();
-        if (!plan.pilotClaimHeld) activation().defer(() -> plan.outputs.flight().releasePilot(owner));
+        if (!plan.pilot().pilotClaimHeld()) activation().defer(() -> plan.outputs().flight().releasePilot(owner));
     }
 
     @Override
@@ -46,23 +46,23 @@ public final class FlightScope extends Decorator {
             if (!initialized) {
                 plan.initialize(ctx);
                 claimOrVerify(ctx);
-                plan.outputs.inventory().observePlayer();
+                plan.outputs().inventory().observePlayer();
                 if (measured) {
                     measurement = new FlightMeasurement(plan);
                     measurement.reset(ctx);
-                    biomes = new FlightBiomes(plan.world, plan.outputs.flight().knowledge(ctx), ctx);
+                    biomes = new FlightBiomes(plan.world(), plan.outputs().flight().knowledge(ctx), ctx);
                 }
                 initialized = true;
             }
-            if (!plan.worldKey.equals(plan.world.storageKey())) {
+            if (!plan.course().worldKey().equals(plan.world().storageKey())) {
                 return fail(FailureCode.REFUSED, "flight belongs to another world or dimension");
             }
             if (measured) {
                 measurement.sample(ctx);
                 biomes.sample(ctx);
             }
-            plan.observer.accept(ctx);
-            if (!plan.returning && ctx.sensors().gliding() && plan.totalDurability() <= plan.returnWear() + 16) {
+            plan.pilot().observe(ctx);
+            if (!plan.course().returning() && ctx.sensors().gliding() && plan.totalDurability() <= plan.returnWear() + 16) {
                 String reason = "untouchable return elytra durability reserve reached";
                 rememberFailure(ctx, reason);
                 return fail(FailureCode.BUDGET, reason);
@@ -80,11 +80,11 @@ public final class FlightScope extends Decorator {
     }
 
     private void claimOrVerify(TickContext ctx) {
-        if (!plan.pilotClaimHeld) {
-            plan.outputs.flight().claim(ctx.owner(), plan::rocketReserve);
+        if (!plan.pilot().pilotClaimHeld()) {
+            plan.outputs().flight().claim(ctx.owner(), plan::rocketReserve);
             return;
         }
-        if (!plan.outputs.flight().ownsPilot(ctx.owner())) throw new IllegalStateException("the pilot flight claim is not held by " + ctx.owner());
+        if (!plan.outputs().flight().ownsPilot(ctx.owner())) throw new IllegalStateException("the pilot flight claim is not held by " + ctx.owner());
     }
 
     private void rememberFailure(TickContext ctx, String reason) {
@@ -94,18 +94,18 @@ public final class FlightScope extends Decorator {
 
     @Override
     protected void onResume(TickContext ctx, long ticks, long ms) {
-        if (measured && initialized && plan.world.available()) measurement.reset(ctx);
-        if (initialized && !plan.pilotClaimHeld && !plan.outputs.flight().ownsPilot(ctx.owner())) {
-            plan.outputs.flight().claim(ctx.owner(), plan::rocketReserve);
+        if (measured && initialized && plan.world().available()) measurement.reset(ctx);
+        if (initialized && !plan.pilot().pilotClaimHeld() && !plan.outputs().flight().ownsPilot(ctx.owner())) {
+            plan.outputs().flight().claim(ctx.owner(), plan::rocketReserve);
         }
-        plan.improvedAt += ticks;
+        plan.course().resumeAfter(ticks);
     }
 
     @Override
     protected void onStop(TickContext ctx, ExitReason reason) {
-        if (measured && initialized && plan.world.available() && plan.worldKey.equals(plan.world.storageKey())) {
+        if (measured && initialized && plan.world().available() && plan.course().worldKey().equals(plan.world().storageKey())) {
             measurement.sample(ctx);
-            plan.performance.save(ctx);
+            plan.performance().save(ctx);
             biomes.save(ctx);
         }
     }

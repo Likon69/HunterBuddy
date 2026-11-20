@@ -25,7 +25,8 @@ import com.hunterbuddy.behavior.resource.Outputs;
 import com.hunterbuddy.behavior.resource.Resource;
 import java.util.Set;
 import java.util.function.Supplier;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.BlockPos;
+
 import com.hunterbuddy.behavior.nodes.flow.TreeOperations;
 
 public final class FlyToTree {
@@ -52,9 +53,7 @@ public final class FlyToTree {
     private static Node flight(FlightPlan plan) {
         return new Sequence("prepare-takeoff-cruise-land",
             new InventoryMilestone("new-flight-attempt", ctx -> {
-                plan.takeoffFailure = null;
-                plan.improvedAt = ctx.tick();
-                plan.bestDistance = Double.POSITIVE_INFINITY;
+                plan.beginAttempt(ctx);
             }),
             FlightEquipmentTree.wear(plan, true), FlightEquipmentTree.rockets(plan), FlightTakeoffTree.build(plan),
             cruise(plan), FlightEquipmentTree.wear(plan, true), landing(plan),
@@ -62,7 +61,7 @@ public final class FlyToTree {
     }
 
     private static Node cruise(FlightPlan plan) {
-        return new RepeatUntil("cruise-until-approach-range", plan::nearDestination, plan.cruiseRounds,
+        return new RepeatUntil("cruise-until-approach-range", plan::nearDestination, plan.pilot().cruiseRounds(),
             new Sequence("flight-and-equipment-maintenance", FlightEquipmentTree.wear(plan, true),
                 FlightEquipmentTree.rockets(plan), FlightTakeoffTree.build(plan),
                 new Timeout(72000, new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK, Resource.ROCKETS),
@@ -78,6 +77,6 @@ public final class FlyToTree {
             new Timeout(3600, new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK), LeasePolicy.WAIT, new Approach(plan))),
             new Selector("landing-with-KeepFlying-fallback",
                 new Timeout(400, new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK), LeasePolicy.WAIT, new Touchdown(plan))),
-                new Timeout(2400, new KeepFlying(plan.world, plan.baritone, plan.outputs, () -> plan.landing, point -> plan.landing = point)))));
+                new Timeout(2400, new KeepFlying(plan.world(), plan.baritone(), plan.outputs(), () -> plan.course().landing(), point -> plan.course().chooseLanding(point))))));
     }
 }

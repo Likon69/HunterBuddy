@@ -26,7 +26,7 @@ public final class HunterObserveRoute extends Action {
             route.trailObservation().observeVisibleTrail(ctx);
             route.trailProgressTracker().noteTrailProgress(ctx);
             if (route.movement().nativeMode() && route.movement().flightPlan() != null) {
-                route.movement().flightPlan().observer.accept(ctx);
+                route.movement().flightPlan().pilot().observe(ctx);
                 noteFollow(ctx);
             }
             return new Running("hunter route " + route.runState().stage());

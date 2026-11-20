@@ -59,32 +59,32 @@ public final class HunterTravelTree {
 
     private static FlightPlan airbornePlan(HunterRoute route, HunterAirApproach approach) {
         FlightPlan plan = plan(route, approach::destination);
-        plan.cruiseThrough = true;
-        plan.observer = ctx -> {
+        plan.course().continueCruising();
+        plan.pilot().observeWith(ctx -> {
             if (!approach.followLine(ctx.sensors())) return;
             approach.aim(ctx.sensors());
-            plan.destination = approach.destination();
-            route.movement().noteGoal(route.search().active() ? HunterGoalSource.SEARCH : HunterGoalSource.BRANCH, plan.destination);
-        };
+            plan.course().followDestination(approach.destination());
+            route.movement().noteGoal(route.search().active() ? HunterGoalSource.SEARCH : HunterGoalSource.BRANCH, plan.course().destination());
+        });
         return plan;
     }
 
     private static HunterNativeCourse course(HunterRoute route, FlightPlan plan) {
-        return new HunterNativeCourse(plan, route.settings(), () -> plan.destination, route.runtime()::log, route.flightDistance());
+        return new HunterNativeCourse(plan, route.settings(), () -> plan.course().destination(), route.runtime()::log, route.flightDistance());
     }
 
     public static Node portalLanding(HunterCheckContext check, Supplier<BlockPos> target) {
         return new Deferred("native-portal-landing", () -> {
             HunterRoute route = check.route();
             FlightPlan plan = plan(route, target);
-            plan.observer = ctx -> route.movement().noteGoal(HunterGoalSource.BRANCH, plan.destination);
+            plan.pilot().observeWith(ctx -> route.movement().noteGoal(HunterGoalSource.BRANCH, plan.course().destination()));
             return HunterNativeTravelTree.portalLanding(course(route, plan), check);
         });
     }
 
     private static FlightPlan plan(HunterRoute route, Supplier<BlockPos> target) {
         FlightPlan plan = HunterTreeKit.flightPlan(route, target);
-        plan.equipmentJournal = route.journal();
+        plan.pilot().useEquipmentJournal(route.journal());
         return plan;
     }
 

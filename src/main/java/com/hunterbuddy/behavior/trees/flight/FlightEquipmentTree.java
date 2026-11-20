@@ -18,7 +18,8 @@ import com.hunterbuddy.util.GliderSwap;
 import com.hunterbuddy.util.Rockets;
 import java.util.Set;
 import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.item.ItemStack;
+import net.minecraft.item.ItemStack;
+
 import com.hunterbuddy.behavior.trees.inventory.EquipmentTree;
 import com.hunterbuddy.behavior.nodes.flow.TreeOperations;
 
@@ -28,41 +29,41 @@ public final class FlightEquipmentTree {
     public static Node wear(FlightPlan plan, boolean glider) {
         return TreeOperations.unless(glider ? "elytra budget equipped" : "chestplate held after landing",
             () -> glider ? !plan.renewalNeeded()
-                : GliderSwap.isChestPiece(plan.world.client().player.getEquippedStack(EquipmentSlot.CHEST)),
+                : GliderSwap.isChestPiece(plan.world().client().player.getEquippedStack(EquipmentSlot.CHEST)),
             new Deferred(glider ? "choose-replacement-elytra" : "hold-chestplate", () -> {
                 ItemStack chosen = glider ? plan.bestGlider() : chestplate(plan);
                 if (chosen.isEmpty()) {
-                    throw new OperationFailure(glider && plan.world.countMatching(GliderSwap::isGlider) > 0
+                    throw new OperationFailure(glider && plan.world().countMatching(GliderSwap::isGlider) > 0
                         ? FailureCode.BUDGET : FailureCode.MISSING_ITEM, "usable wearable missing for flight or landing");
                 }
                 ItemStack expected = chosen.copy();
                 Node exchange = new Timeout(600, new Sequence("prepare-and-equip-flight-item",
-                    EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(plan.world), stack -> ItemStack.areEqual(stack, expected),
-                        8, plan.outputs, plan.equipmentJournal),
+                    EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(plan.world()), stack -> ItemStack.areEqual(stack, expected),
+                        8, plan.outputs(), plan.pilot().equipmentJournal()),
                     new WithLease(Set.of(Resource.SLOT, Resource.INTERACT), LeasePolicy.WAIT,
-                        new FlightEquipmentSwap(expected, plan.world, plan.outputs))));
+                        new FlightEquipmentSwap(expected, plan.world(), plan.outputs()))));
                 return steady(plan, exchange);
             }));
     }
 
     public static Node rockets(FlightPlan plan) {
-        return TreeOperations.unless("plain rocket hotbar ready", () -> plan.world.findSlot(Rockets::isPlain) >= 0
-                || plan.returning && plan.nearDestination() && plan.world.client().player.isGliding(),
+        return TreeOperations.unless("plain rocket hotbar ready", () -> plan.world().findSlot(Rockets::isPlain) >= 0
+                || plan.course().returning() && plan.nearDestination() && plan.world().client().player.isGliding(),
             new Deferred("prepare-plain-rockets", () -> steady(plan,
-                EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(plan.world), Rockets::isPlain, 3, plan.outputs, plan.equipmentJournal))));
+                EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(plan.world()), Rockets::isPlain, 3, plan.outputs(), plan.pilot().equipmentJournal()))));
     }
 
     private static Node steady(FlightPlan plan, Node operation) {
         Node waiting = new AfterEating(operation);
-        return plan.world.client().player.isGliding()
+        return plan.world().client().player.isGliding()
             ? new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK), LeasePolicy.WAIT, new SteadyFlight(plan, waiting))
             : waiting;
     }
 
     private static ItemStack chestplate(FlightPlan plan) {
         ItemStack best = ItemStack.EMPTY;
-        for (int i = 0; i < plan.world.client().player.getInventory().size(); i++) {
-            ItemStack stack = plan.world.client().player.getInventory().getStack(i);
+        for (int i = 0; i < plan.world().client().player.getInventory().size(); i++) {
+            ItemStack stack = plan.world().client().player.getInventory().getStack(i);
             if (GliderSwap.isChestPiece(stack) && stack.getCount() == 1 && !stack.willBreakNextUse()
                 && (best.isEmpty() || FlightPlan.remaining(stack) > FlightPlan.remaining(best))) best = stack.copy();
         }

@@ -18,13 +18,12 @@ import com.hunterbuddy.behavior.resource.Outputs;
 import java.util.List;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.BlockPos;
+
 import com.hunterbuddy.behavior.mc.navigation.BaritoneBridge;
-import com.hunterbuddy.behavior.farmer.base.BaseVisitMemory;
 import com.hunterbuddy.behavior.mc.flight.FlightBudget;
 import com.hunterbuddy.behavior.mc.flight.FlightPerformance;
 import com.hunterbuddy.behavior.farmer.logistics.LogisticsInventory;
-import com.hunterbuddy.behavior.farmer.mining.MineSiteMemory;
 import com.hunterbuddy.behavior.farmer.logistics.ProtectionRegistry;
 import com.hunterbuddy.behavior.mc.inventory.ShulkerSignature;
 import com.hunterbuddy.behavior.farmer.survey.SiteSelection;
@@ -32,28 +31,23 @@ import com.hunterbuddy.behavior.mc.world.WorldReader;
 
 public final class FarmerMissionContext {
     private static final long OCCUPATION_SAVE_MS = 10_000;
-    public final FarmerSettings settings;
-    public final FarmerCatalog catalog;
-    public final WorldReader world;
-    public final BaritoneBridge baritone;
-    public final Outputs outputs;
-    public final FarmerZoneLookup lookup;
-    public final MissionJournal journal;
-    public final FarmerMissionMemory memory;
-    public TickContext tick;
-    public FarmerStepConfig step;
-    public FarmerProfile profile;
-    public FarmerZone zone;
-    public WorldKnowledge knowledge;
-    public ZoneKnowledge sites;
-    public FarmerMissionFacts facts;
-    public MaterialSite selected;
-    private String miningData;
-    private MineSiteFacts savedMining;
-    private String fieldData;
-    private LogisticsFacts savedField;
-    private String baseData;
-    private BaseVisitFacts savedBase;
+    private final FarmerSettings settings;
+    private final FarmerCatalog catalog;
+    private final WorldReader world;
+    private final BaritoneBridge baritone;
+    private final Outputs outputs;
+    private final FarmerZoneLookup lookup;
+    private final MissionJournal journal;
+    private final FarmerMissionMemory memory;
+    private TickContext tick;
+    private FarmerStepConfig step;
+    private FarmerProfile profile;
+    private FarmerZone zone;
+    private WorldKnowledge knowledge;
+    private ZoneKnowledge sites;
+    private FarmerMissionFacts facts;
+    private MaterialSite selected;
+    private final FarmerOperationFacts operations;
     private long occupationSavedAt;
 
     public FarmerMissionContext(FarmerSettings settings, FarmerCatalog catalog, WorldReader world,
@@ -66,7 +60,29 @@ public final class FarmerMissionContext {
         this.lookup = lookup;
         this.journal = journal;
         memory = new FarmerMissionMemory(journal);
+        operations = new FarmerOperationFacts(journal);
     }
+
+    public FarmerSettings settings() { return settings; }
+    public FarmerCatalog catalog() { return catalog; }
+    public WorldReader world() { return world; }
+    public BaritoneBridge baritone() { return baritone; }
+    public Outputs outputs() { return outputs; }
+    public FarmerZoneLookup lookup() { return lookup; }
+    public MissionJournal journal() { return journal; }
+    public TickContext tick() { return tick; }
+    public FarmerStepConfig step() { return step; }
+    public FarmerProfile profile() { return profile; }
+    public FarmerZone zone() { return zone; }
+    public WorldKnowledge knowledge() { return knowledge; }
+    public ZoneKnowledge sites() { return sites; }
+    public FarmerMissionFacts facts() { return facts; }
+    public MaterialSite selected() { return selected; }
+    public BlockPos arrivalStand() { return arrivalStand; }
+
+    public void observeTick(TickContext ctx) { tick = ctx; }
+
+    public void noteArrivalStand(BlockPos point) { arrivalStand = point; }
 
     public boolean resolve(TickContext ctx, FarmerStepConfig current, FarmerProfile material) {
         tick = ctx;
@@ -129,14 +145,7 @@ public final class FarmerMissionContext {
         return true;
     }
 
-    public MineSiteFacts mineFacts() {
-        String data = journal.equipment(tick, "mine-site");
-        if (!data.equals(miningData)) {
-            savedMining = new MineSiteMemory(journal).load(tick);
-            miningData = data;
-        }
-        return savedMining;
-    }
+    public MineSiteFacts mineFacts() { return operations.mining(tick); }
 
     public boolean unfinishedMine() {
         MineSiteFacts mine = mineFacts();
@@ -148,23 +157,9 @@ public final class FarmerMissionContext {
         return field != null && field.departure == null;
     }
 
-    public LogisticsFacts fieldFacts() {
-        String data = journal.equipment(tick, "logistics-facts");
-        if (!data.equals(fieldData)) {
-            savedField = new LogisticsMemory(journal, journal.owner(tick)).load(tick);
-            fieldData = data;
-        }
-        return savedField;
-    }
+    public LogisticsFacts fieldFacts() { return operations.field(tick); }
 
-    public BaseVisitFacts baseFacts() {
-        String data = journal.equipment(tick, "base-visit-facts");
-        if (!data.equals(baseData)) {
-            savedBase = new BaseVisitMemory(journal).load(tick);
-            baseData = data;
-        }
-        return savedBase;
-    }
+    public BaseVisitFacts baseFacts() { return operations.base(tick); }
 
     public boolean baseActive() {
         BaseVisitFacts base = baseFacts();
@@ -184,7 +179,7 @@ public final class FarmerMissionContext {
         return selected != null && !eligible(selected);
     }
 
-    public BlockPos arrivalStand;
+    private BlockPos arrivalStand;
 
     public boolean eligible(MaterialSite site) {
         long now = System.currentTimeMillis();
