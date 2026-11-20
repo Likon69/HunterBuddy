@@ -1,0 +1,82 @@
+package com.hunterbuddy.behavior.hunter.crossing.approach;
+
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.util.math.BlockPos;
+
+public final class HunterCrossingAim {
+    private java.util.function.IntSupplier crossingTicks = () -> 0;
+    private java.util.function.IntSupplier approachTicks = () -> 0;
+    private String diag = "";
+    private BlockPos unloadedPoint;
+    private boolean budgetAbort;
+    private boolean transientAbort;
+
+    static final int ATTEMPTS = 3;
+    private final List<BlockPos> tried = new ArrayList<>();
+    private BlockPos target;
+    private int flightY;
+    private double arrivalHeading;
+    private int attempt;
+    private long lastShiftAt;
+
+    public BlockPos target() { return target; }
+    int flightY() { return flightY; }
+    double arrivalHeading() { return arrivalHeading; }
+    List<BlockPos> tried() { return List.copyOf(tried); }
+    public int attemptNumber() { return attempt + 1; }
+    public boolean chosen() { return target != null; }
+    boolean untried() { return tried.isEmpty(); }
+    public boolean first() { return attempt == 0; }
+    public boolean attemptsLeft() { return attempt + 1 < ATTEMPTS; }
+    public boolean lastAttemptUsed() { return attempt + 1 >= ATTEMPTS; }
+
+    void beginFlight(int altitude, double heading) {
+        flightY = altitude;
+        arrivalHeading = heading;
+    }
+
+    void aimAt(BlockPos point) {
+        target = point;
+        tried.add(point);
+    }
+
+    public void aimAtAgain(BlockPos point) {
+        target = point;
+        if (!tried.contains(point)) tried.add(point);
+    }
+
+    void adjustAltitude(BlockPos point) { target = point; }
+
+    public boolean shiftReady(long now) { return first() || now - lastShiftAt >= 1_000_000_000L; }
+
+    public void shift(long now) {
+        lastShiftAt = now;
+        attempt++;
+        target = null;
+    }
+
+    public void trackCrossingTicks(java.util.function.IntSupplier source) { crossingTicks = source; }
+    void trackApproachTicks(java.util.function.IntSupplier source) { approachTicks = source; }
+    void noteDiagnostic(String line) { diag = line; }
+    void noteUnloadedPoint(BlockPos point) { unloadedPoint = point; }
+    public void noteFailure(com.hunterbuddy.behavior.core.Failure typed) {
+        budgetAbort = typed != null && typed.code() == com.hunterbuddy.behavior.core.FailureCode.BUDGET;
+        transientAbort = budgetAbort || unloadedPoint != null;
+    }
+
+    public String takeDiag(String fallback) {
+        String line = diag.isEmpty() ? "reason=" + fallback + " target=unknown" : diag;
+        diag = "";
+        return line;
+    }
+    public java.util.function.IntSupplier crossingTicks() { return crossingTicks; }
+
+    public java.util.function.IntSupplier approachTicks() { return approachTicks; }
+
+    public BlockPos unloadedPoint() { return unloadedPoint; }
+
+    public boolean budgetAbort() { return budgetAbort; }
+
+    public boolean transientAbort() { return transientAbort; }
+}

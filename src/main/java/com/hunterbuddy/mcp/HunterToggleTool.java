@@ -2,7 +2,7 @@ package com.hunterbuddy.mcp;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import com.hunterbuddy.behavior.hunter.HunterMcpBridge;
+import com.hunterbuddy.behavior.hunter.mcp.HunterMcpBridge;
 
 public final class HunterToggleTool implements McpTool {
     private final McpClientThread client;

@@ -28,7 +28,7 @@ public final class McpBaritone {
             net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(ignored -> {
                 for (McpBaritone service : java.util.Set.copyOf(CLOSING)) {
                     try { service.stop(); CLOSING.remove(service); service.afterStop.run(); }
-                    catch (RuntimeException error) { if (!CLOSING.contains(service)) com.hunterbuddy.behavior.hunter.HunterMcpBridge.testMark("MCP_ACTION tool=control_release result=refused:cleanup " + error.getClass().getSimpleName()); }
+                    catch (RuntimeException error) { if (!CLOSING.contains(service)) com.hunterbuddy.behavior.hunter.mcp.HunterMcpBridge.testMark("MCP_ACTION tool=control_release result=refused:cleanup " + error.getClass().getSimpleName()); }
                 }
             });
         }

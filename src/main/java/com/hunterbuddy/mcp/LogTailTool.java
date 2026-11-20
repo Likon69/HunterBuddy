@@ -2,7 +2,7 @@ package com.hunterbuddy.mcp;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import com.hunterbuddy.behavior.hunter.HunterLogBuffer;
+import com.hunterbuddy.behavior.hunter.journal.trace.HunterLogBuffer;
 
 public final class LogTailTool implements McpTool {
     private final McpCoords coords;

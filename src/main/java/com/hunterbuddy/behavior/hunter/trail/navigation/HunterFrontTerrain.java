@@ -1,0 +1,78 @@
+package com.hunterbuddy.behavior.hunter.trail.navigation;
+
+import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
+import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
+import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
+import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
+import java.util.List;
+import net.minecraft.server.network.ChunkFilter;
+
+public final class HunterFrontTerrain implements HunterFrontPath.Terrain, HunterFrontGoal.Aim {
+    private static final int CELL_BLOCKS = 16;
+    private final HunterRoute route;
+    private final HunterGrid grid;
+    private final HunterTrailExclusions exclusions;
+    private final int radius;
+    private static final byte UNKNOWN = 0;
+    private static final byte ALLOWED = 1;
+    private static final byte FORBIDDEN = 2;
+    private final Long2ByteOpenHashMap forbidden = new Long2ByteOpenHashMap();
+
+    public HunterFrontTerrain(HunterRoute route, HunterGrid grid) {
+        this.route = route;
+        this.grid = grid;
+        exclusions = route.navigation().trailExclusions();
+        radius = Math.max(1, Math.min(HunterCourseSearch.VIEW_CHUNKS, route.player().viewDistance()));
+    }
+
+    @Override public boolean trail(long cell) { return route.navigation().fronts().trail(grid, route.session().dimension(), cell); }
+
+    @Override public boolean front(long cell) { return route.navigation().fronts().front(grid, route.session().dimension(), cell); }
+
+    @Override public boolean inside(long cell) { return route.navigation().fronts().inside(HunterCell.key(route.navigation().x(), route.navigation().z()), cell); }
+
+    @Override public boolean fresh(long cell) { return !grid.wasReceived(cell); }
+
+    @Override public boolean step(long from, long to) { return !forbidden(to) && exclusions.allowedStep(from, to); }
+
+    private boolean forbidden(long cell) {
+        byte known = forbidden.get(cell);
+        if (known == UNKNOWN) {
+            known = exclusions.forbidden(cell) ? FORBIDDEN : ALLOWED;
+            forbidden.put(cell, known);
+        }
+        return known == FORBIDDEN;
+    }
+
+    @Override public boolean towardHighway(List<Long> line) { return exclusions.towardHighway(line); }
+
+    @Override public double travelHeading() {
+        double click = route.pilot().clickHeading();
+        return Double.isFinite(click) ? click : grid.trailMap.settledHeading();
+    }
+
+    @Override public double forwardHeading() { return route.pilot().forwardHeading(); }
+    @Override public void behindFronts(int count, boolean closed) { route.pilot().noteBehindFronts(count, closed); }
+
+    @Override public double blocks(long cell) {
+        return Math.hypot(route.player().x() - (HunterCell.x(cell) + .5) * CELL_BLOCKS, route.player().z() - (HunterCell.z(cell) + .5) * CELL_BLOCKS);
+    }
+
+    @Override public boolean view(long cell) { return inWindow(cell); }
+
+    public boolean waiting() {
+        int reach = Math.min(radius, HunterTrailFronts.radius(grid, route.player().viewDistance()));
+        for (int dx = -reach; dx <= reach; dx++) for (int dz = -reach; dz <= reach; dz++) {
+            int x = route.navigation().x() + dx;
+            int z = route.navigation().z() + dz;
+            if (ChunkFilter.isWithinDistance(route.navigation().x(), route.navigation().z(), reach, x, z, false) && !grid.wasReceived(HunterCell.key(x, z))) return true;
+        }
+        return false;
+    }
+
+    @Override public boolean flown(long cell) { return grid.trailMap.followed(cell, grid.trailMap.width()); }
+
+    @Override public boolean inWindow(long cell) {
+        return Math.abs(HunterCell.x(cell) - route.navigation().x()) <= radius && Math.abs(HunterCell.z(cell) - route.navigation().z()) <= radius;
+    }
+}

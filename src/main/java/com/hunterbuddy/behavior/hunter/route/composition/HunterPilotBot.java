@@ -1,0 +1,124 @@
+package com.hunterbuddy.behavior.hunter.route.composition;
+
+import com.hunterbuddy.behavior.bot.BotContext;
+import com.hunterbuddy.behavior.bot.LiveWorldBot;
+import com.hunterbuddy.behavior.core.Node;
+import com.hunterbuddy.behavior.core.Sensors;
+import com.hunterbuddy.behavior.core.StopReport;
+import com.hunterbuddy.behavior.hooks.Contributor;
+import com.hunterbuddy.behavior.hooks.Hook;
+import com.hunterbuddy.behavior.hooks.HookEntry;
+import com.hunterbuddy.behavior.hunter.crossing.passage.HunterPassage;
+import com.hunterbuddy.behavior.hunter.flight.recovery.HunterRecoveryLanding;
+import com.hunterbuddy.behavior.hunter.flight.travel.HunterClientPlayerView;
+import com.hunterbuddy.behavior.hunter.regear.site.HunterMiningRule;
+import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNavigation;
+import com.hunterbuddy.behavior.mc.BaritoneBridge;
+import com.hunterbuddy.behavior.mc.WorldIdentity;
+import com.hunterbuddy.behavior.mc.WorldReader;
+import com.hunterbuddy.behavior.nodes.Condition;
+import com.hunterbuddy.behavior.nodes.Deferred;
+import com.hunterbuddy.behavior.nodes.Guard;
+import com.hunterbuddy.behavior.resource.Outputs;
+import com.hunterbuddy.behavior.resource.Resource;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import net.minecraft.block.Blocks;
+
+public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
+    private final WorldReader world;
+    private final BaritoneBridge baritone;
+    private final Outputs outputs;
+    private WorldIdentity identity;
+    private final HunterPassage passage;
+    private HunterRoute route;
+
+    public HunterPilotBot(HunterSettings settings, WorldReader world, BaritoneBridge baritone, Outputs outputs) {
+        super(settings);
+        this.world = world;
+        this.baritone = baritone;
+        this.outputs = outputs;
+        passage = new HunterPassage(world, settings);
+        identity = world.identity();
+    }
+
+    @Override
+    public HookEntry taskEntry(BotContext context) {
+        requireContext(context);
+        Node work = new Deferred("hunter-pilot", () -> HunterPilotTree.build(Objects.requireNonNull(route, "HunterBot has not started")));
+        return new HookEntry(Hook.BOT, context.owner(), Contributor.BOT, 0,
+            new Guard(new Condition("hunter-pilot-ready", sensors -> true), work), true, work);
+    }
+
+    @Override
+    public List<HookEntry> extraEntries(BotContext context) {
+        requireContext(context);
+        Node landing = new Deferred("land-before-safe-idle", () -> HunterRecoveryLanding.build(Objects.requireNonNull(route, "HunterBot has not started")));
+        Guard guard = new Guard(new Condition("gliding-without-pilot", Sensors::gliding), landing);
+        return List.of(new HookEntry(Hook.RECOVERY, context.owner(), Contributor.BOT, 0, guard, true, landing, 2));
+    }
+
+    @Override
+    public void onStart(BotContext context) {
+        super.onStart(context);
+        identity = world.identity();
+        passage.clear();
+        route = new HunterRoute(runtime, settings, world, baritone, outputs, passage, new HunterClientPlayerView(world), new HunterNavigation());
+        outputs.mining().breakRule(new HunterMiningRule(route)::allows);
+        outputs.mining().protectFromBaritone(List.of(Blocks.OBSIDIAN));
+        outputs.placement().airClicks(text -> runtime.log("FRAME_CLICK " + text));
+        outputs.placement().airWaits(text -> runtime.log("FRAME_WAIT " + text));
+        runtime.display().route(route);
+        outputs.flight().claim(context.owner(), () -> outputs.flight().minimumRockets());
+    }
+
+    @Override
+    public void onResume(BotContext context) {
+        requireContext(context);
+        identity = world.identity();
+        outputs.mining().breakRule(new HunterMiningRule(route)::allows);
+        outputs.mining().protectFromBaritone(List.of(Blocks.OBSIDIAN));
+    }
+
+    @Override
+    public void onStop(StopReport report) {
+        if (runtime != null) runtime.world().ignoreArrivalsWhile(() -> false);
+        outputs.mining().breakRule(null);
+        outputs.mining().protectFromBaritone(List.of());
+        outputs.placement().airClicks(null);
+        outputs.placement().airWaits(null);
+        if (route != null && route.session().stateRestored()) {
+            try {
+                runtime.regions().savePilotState(route.session().pilotState()).exceptionally(ex -> {
+                    runtime.log("PILOT_STATE_SAVE_FAILED reason=" + ex.getMessage());
+                    return null;
+                });
+            } catch (RuntimeException ex) { runtime.log("PILOT_STATE_SAVE_FAILED reason=" + ex.getMessage()); }
+        }
+        if (runtime != null) runtime.log("PILOT_TREE_STOP reason=" + report.reason() + " detail=" + report.detail());
+        try {
+            if (route != null) route.regear().releaseTool();
+            if (route != null && route.crossingRun().skip() != null) {
+                route.crossingRun().skip().saveInterrupted(report.reason());
+            }
+        } finally {
+            passage.clear();
+            baritone.clearPathCorridor();
+            outputs.flight().releasePilot("bot:" + name());
+            super.onStop(report);
+        }
+    }
+
+    @Override
+    public WorldIdentity identity() {
+        boolean entering = route != null && route.crossingRun().skip() != null && "ENTER".equals(route.crossingRun().skip().stages().current());
+        identity = passage.follow(identity, entering);
+        return identity;
+    }
+
+    @Override
+    public Set<Resource> resources() {
+        return Set.of(Resource.MOVEMENT, Resource.LOOK, Resource.SLOT, Resource.BARITONE, Resource.ROCKETS, Resource.INVENTORY, Resource.INTERACT, Resource.MINING);
+    }
+}

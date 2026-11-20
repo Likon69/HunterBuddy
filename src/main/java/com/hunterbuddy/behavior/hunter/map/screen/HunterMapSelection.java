@@ -1,0 +1,20 @@
+package com.hunterbuddy.behavior.hunter.map.screen;
+
+import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+
+public final class HunterMapSelection {
+    private static final Map<String, List<String>> SELECTED = new HashMap<>();
+    private static final Map<String, Map<String, Double>> LENGTHS = new HashMap<>();
+    private HunterMapSelection() {}
+    public static List<String> get(String server, HunterDimension dimension) { return SELECTED.getOrDefault(server + "|" + dimension, List.of()); }
+    static void set(String server, HunterDimension dimension, List<String> ids) { SELECTED.put(server + "|" + dimension, List.copyOf(new LinkedHashSet<>(ids))); }
+    static Map<String, Double> lengths(String server, HunterDimension dimension) { return LENGTHS.getOrDefault(server + "|" + dimension, Map.of()); }
+    static void set(String server, HunterDimension dimension, List<String> ids, Map<String, Double> lengths) {
+        set(server, dimension, ids);
+        LENGTHS.put(server + "|" + dimension, Map.copyOf(lengths));
+    }
+}

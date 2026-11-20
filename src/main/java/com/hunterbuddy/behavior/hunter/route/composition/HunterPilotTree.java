@@ -1,0 +1,328 @@
+package com.hunterbuddy.behavior.hunter.route.composition;
+
+import com.hunterbuddy.behavior.core.ExitReason;
+import com.hunterbuddy.behavior.core.Node;
+import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckContext;
+import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossingFailures;
+import com.hunterbuddy.behavior.hunter.crossing.passage.HunterSkipCrossingTree;
+import com.hunterbuddy.behavior.hunter.crossing.passage.HunterSurfaceExit;
+import com.hunterbuddy.behavior.hunter.crossing.returns.HunterReturnCrossingTree;
+import com.hunterbuddy.behavior.hunter.flight.following.HunterTrailFlightTree;
+import com.hunterbuddy.behavior.hunter.flight.lava.HunterLavaEscapeTree;
+import com.hunterbuddy.behavior.hunter.flight.lava.HunterLavaFallTree;
+import com.hunterbuddy.behavior.hunter.flight.lava.HunterNoteLavaEscapeFailed;
+import com.hunterbuddy.behavior.hunter.flight.lava.HunterWatchLava;
+import com.hunterbuddy.behavior.hunter.flight.travel.HunterRetreatTree;
+import com.hunterbuddy.behavior.hunter.journal.activity.HunterObserveActivity;
+import com.hunterbuddy.behavior.hunter.journal.activity.HunterWatchSetbacks;
+import com.hunterbuddy.behavior.hunter.journal.activity.HunterWriteUnexplored;
+import com.hunterbuddy.behavior.hunter.memory.session.HunterPersistPilotState;
+import com.hunterbuddy.behavior.hunter.memory.session.HunterRestorePilotState;
+import com.hunterbuddy.behavior.hunter.perception.chunks.HunterOwnBlocks;
+import com.hunterbuddy.behavior.hunter.regear.recovery.HunterNoteCleanupFailure;
+import com.hunterbuddy.behavior.hunter.regear.recovery.HunterRegearCleanupTree;
+import com.hunterbuddy.behavior.hunter.regear.session.HunterNoteRegearFailure;
+import com.hunterbuddy.behavior.hunter.regear.session.HunterRegearTree;
+import com.hunterbuddy.behavior.hunter.regear.site.HunterBoxTree;
+import com.hunterbuddy.behavior.hunter.regear.site.HunterRegearAirTree;
+import com.hunterbuddy.behavior.hunter.route.acquisition.HunterAcquireTrail;
+import com.hunterbuddy.behavior.hunter.route.acquisition.HunterArmAnchorReturn;
+import com.hunterbuddy.behavior.hunter.route.acquisition.HunterNoteAcquisitionFailure;
+import com.hunterbuddy.behavior.hunter.route.branches.HunterEndBranch;
+import com.hunterbuddy.behavior.hunter.route.branches.HunterEndPlace;
+import com.hunterbuddy.behavior.hunter.route.branches.HunterResumeBranch;
+import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionTree;
+import com.hunterbuddy.behavior.hunter.search.HunterBeginGroupSearch;
+import com.hunterbuddy.behavior.hunter.search.HunterSearchRequest;
+import com.hunterbuddy.behavior.hunter.search.HunterSearchTree;
+import com.hunterbuddy.behavior.nodes.Condition;
+import com.hunterbuddy.behavior.nodes.Deferred;
+import com.hunterbuddy.behavior.nodes.Guard;
+import com.hunterbuddy.behavior.nodes.Parallel;
+import com.hunterbuddy.behavior.nodes.ParallelPolicy;
+import com.hunterbuddy.behavior.nodes.ReactiveSelector;
+import com.hunterbuddy.behavior.nodes.RestartPolicy;
+import com.hunterbuddy.behavior.nodes.Selector;
+import com.hunterbuddy.behavior.nodes.Sequence;
+import com.hunterbuddy.behavior.nodes.StopBot;
+import com.hunterbuddy.behavior.nodes.Succeed;
+import com.hunterbuddy.behavior.nodes.Timeout;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.function.BooleanSupplier;
+import static com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit.guard;
+
+
+public final class HunterPilotTree {
+    private static final String XAERO_MESSAGE = "XaeroPlus Palette New Chunks must be enabled and saved to disk";
+    private static final String ROOF_MESSAGE = "Nether under-roof autopilot requires the native Baritone elytra process";
+    private static final String CHESTPLATE_MESSAGE = "no chestplate while gliding";
+
+    private HunterPilotTree() {}
+
+    private record Refusal(String label, String stopName, String reportName, String reportLabel, String message) {}
+
+    public static Node build(HunterRoute route) {
+        HunterRouteRuntime runtime = route.runtime();
+        runtime.found().follow(() -> route.session().dimension() == runtime.world().dimension() ? route.branch().segment() : null, () -> route.session().stateRestored());
+        runtime.found().ignore(new HunterOwnBlocks(route)::contains);
+        return new Timeout(Integer.MAX_VALUE, pilotTasks(route));
+    }
+
+    private static Node decide(HunterRoute route) {
+        return new ReactiveSelector("hunter-pilot-decision", decisionGuards(route).toArray(Node[]::new));
+    }
+
+    private static Node fallingTowardLava(HunterRoute route) {
+        return new Guard(new Condition("falling-toward-lava", route.lava()::fallingTowardLava), HunterTreeKit.fallback("LAVA_FALL",
+            HunterLavaFallTree.build(route), new HunterNoteRouteFailure(route, "LAVA_FALL")))
+            .stayWhile(new Condition("until-lava-catch-finished", route.lava()::outOfLava));
+    }
+
+    private static Node escapeLava(HunterRoute route) {
+        return new Guard(new Condition("in-lava", route.lava()::escapeWanted), HunterTreeKit.fallback("LAVA_ESCAPE",
+            HunterLavaEscapeTree.build(route), noteLavaEscapeFailure(route)));
+    }
+
+    private static Node forgetMissedBox(HunterRoute route) {
+        return new Guard(new Condition("missed-box-cleanup-first", sensors -> route.regear().boxMissed()),
+            HunterTreeKit.fallback("BOX_MISSED", HunterBoxTree.forget(route), new HunterNoteRegearFailure(route, "note-box-cleanup-failure", "BOX_MISSED")))
+            .stayWhile(new Condition("until-missed-box-forgotten", sensors -> true));
+    }
+
+    private static Node refuseWhen(String name, BooleanSupplier fact, HunterRoute route, Refusal refusal) {
+        return guard(name, fact, HunterTreeKit.fallback(refusal.label(), refuseAndStop(route, refusal), new HunterNoteRouteFailure(route, refusal.label())));
+    }
+
+    private static Node relaunchWhenStalled(HunterRoute route) {
+        return guard("trail-follower-stalled", route::followerStalled, HunterTreeKit.fallback("STALL", relaunchAfterStall(route), new HunterNoteRouteFailure(route, "STALL")));
+    }
+
+    private static Node restoreState(HunterRoute route) {
+        return guard("pilot-state-pending", route.session()::pilotStatePending, HunterTreeKit.fallback("RESTORE",
+            new Timeout(Integer.MAX_VALUE, HunterTreeKit.steadyFlight(route, new HunterRestorePilotState(route))), new HunterNoteRouteFailure(route, "RESTORE")));
+    }
+
+    private static Node endRun(HunterRoute route) {
+        return guard("end-reached", route.runState()::endReached, HunterTreeKit.fallback("END_ACTION", reportEndAndStop(route),
+            new HunterNoteRouteFailure(route, "END_ACTION")));
+    }
+
+    private static Node cleanupBeforeEnd(HunterRoute route) {
+        return new Selector("finish-regear-cleanup", new Sequence("cleanup-before-end",
+            new Condition("regear-cleanup-needed", sensors -> route.regear().cleanupNeeded()),
+            runRegearCleanup(route)), new Succeed());
+    }
+
+    private static Node writeUnexplored(HunterRoute route) {
+        return new Selector("finish-unexplored-file",
+            HunterTreeKit.fallback("UNEXPLORED", new HunterWriteUnexplored(route), new HunterNoteRouteFailure(route, "UNEXPLORED")), new Succeed());
+    }
+
+    private static Node reportEnd(HunterRoute route) {
+        return new Selector("finish-end-report",
+            HunterTreeKit.fallback("END", new HunterReportEnd(route), new HunterNoteRouteFailure(route, "END")), new Succeed());
+    }
+
+    private static Node retreatWhenFound(HunterRoute route) {
+        return new Selector("finish-found-retreat", new Sequence("found-retreat",
+            new Condition("found-end", sensors -> route.runState().foundEnd()),
+            retreatOutOfSight(route)), new Succeed());
+    }
+
+    private static Node finishEndAction(HunterRoute route) {
+        return new Selector("end-action", new Sequence("disconnect-at-end",
+            new Condition("end-action-disconnect", sensors -> route.runState().endActionDisconnect()),
+            StopBot.disconnecting(ExitReason.COMPLETED, ctx -> route.runState().end().reason())),
+            StopBot.withReason(ExitReason.COMPLETED, ctx -> route.runState().end().reason()));
+    }
+
+    private static Node crossAndEnd(HunterRoute route) {
+        return guard("skip-selected", route.crossingRun()::skipSelected, HunterTreeKit.fallback("CROSSING",
+            crossingAndEnd(route),
+            HunterCrossingFailures.end(route)));
+    }
+
+    private static Node regear(HunterRoute route) {
+        return new Guard(new Condition("regear-needed", sensors -> route.regear().needed()), HunterTreeKit.fallback("REGEAR",
+            new Deferred("regear", () -> HunterRegearTree.build(route)),
+            recoverBeforeRegearFailure(route)))
+            .stayWhile(new Condition("until-finished", sensors -> true));
+    }
+
+    private static Node resumeSuspended(HunterRoute route) {
+        return guard("branch-suspended-and-resumable", route.session()::resumableAfterMissingData,
+            HunterTreeKit.fallback("RESUME", new HunterResumeBranch(route), new HunterNoteRouteFailure(route, "RESUME")));
+    }
+
+    private static Node searchForGroups(HunterRoute route) {
+        return guard("group-search-active", route.search()::active,
+            HunterTreeKit.fallback("SEARCH", HunterSearchTree.build(route), new HunterNoteRouteFailure(route, "SEARCH")));
+    }
+
+    private static Node flyTrail(HunterRoute route) {
+        return guard("trail-acquired", route.acquisition()::trailAcquired,
+            HunterTreeKit.fallback("FLIGHT", HunterTrailFlightTree.build(route), new HunterNoteRouteFailure(route, "FLIGHT")));
+    }
+
+    private static Node acquireTrail(HunterRoute route) {
+        return guard("no-trail-yet", route.acquisition()::noTrailYet, HunterTreeKit.fallback("ACQUIRE", acquire(route), noTrailAtStart(route)));
+    }
+
+    private static Node acquire(HunterRoute route) {
+        return new Timeout(HunterAcquireTrail.budgetTicks(route), HunterTreeKit.steadyFlight(route, new HunterAcquireTrail(route)));
+    }
+
+    private static Node noTrailAtStart(HunterRoute route) {
+        return new Selector("acquisition-failure", returnToSavedAnchor(route),
+            searchWithoutSavedTrail(route),
+            new HunterNoteRouteFailure(route, "ACQUIRE"));
+    }
+
+    private static List<Node> decisionGuards(HunterRoute route) {
+        List<Node> guards = new ArrayList<>();
+        guards.addAll(reactToHazards(route));
+        guards.addAll(refuseInvalidSetup(route));
+        guards.addAll(restoreOrAcceptOrders(route));
+        guards.addAll(serveActiveTasks(route));
+        guards.addAll(continueExploration(route));
+        return guards;
+    }
+
+    private static List<Node> reactToHazards(HunterRoute route) {
+        return Arrays.asList(
+            fallingTowardLava(route),
+            escapeLava(route),
+            forgetMissedBox(route)
+        );
+    }
+
+    private static List<Node> refuseInvalidSetup(HunterRoute route) {
+        return Arrays.asList(
+            refuseWhen("palette-new-chunks-disabled", route.acquisition()::paletteChunksDisabled, route, new Refusal("REFUSE_XAERO",
+                "refuse-xaero-and-stop", "finish-xaero-refusal-report", "REFUSE_XAERO_REPORT", XAERO_MESSAGE)),
+            refuseWhen("nether-roof-unsupported", route.movement()::netherRoofUnsupported, route, new Refusal("REFUSE_PILOT",
+                "refuse-pilot-and-stop", "finish-refusal-report", "REFUSE", ROOF_MESSAGE)),
+            refuseWhen("gliding-without-chestplate", route.movement()::glidingWithoutChestplate, route, new Refusal("REFUSE_NO_CHESTPLATE",
+                "refuse-no-chestplate-and-stop", "finish-no-chestplate-report", "REFUSE_CHESTPLATE", CHESTPLATE_MESSAGE))
+        );
+    }
+
+    private static List<Node> restoreOrAcceptOrders(HunterRoute route) {
+        return Arrays.asList(
+            restoreState(route),
+            HunterSelectionTree.orders(route),
+            HunterSelectionTree.crossOrders(route)
+        );
+    }
+
+    private static List<Node> serveActiveTasks(HunterRoute route) {
+        return Arrays.asList(
+            endRun(route),
+            crossAndEnd(route),
+            HunterSurfaceExit.build(route),
+            regear(route),
+            HunterSelectionTree.build(route)
+        );
+    }
+
+    private static List<Node> continueExploration(HunterRoute route) {
+        return Arrays.asList(
+            resumeSuspended(route),
+            searchForGroups(route),
+            relaunchWhenStalled(route),
+            flyTrail(route),
+            acquireTrail(route)
+        );
+    }
+
+    private static Node pilotTasks(HunterRoute route) {
+        return new Parallel("hunter-pilot", ParallelPolicy.MAIN, RestartPolicy.restart(Integer.MAX_VALUE),
+            decide(route),
+            HunterTreeKit.fallback("PERCEIVE", new HunterPerceive(route), new HunterNoteRouteFailure(route, "PERCEIVE")),
+            HunterTreeKit.fallback("FOUND", new HunterNoteFound(route), new HunterNoteRouteFailure(route, "FOUND")),
+            HunterTreeKit.fallback("BUDGET", new HunterNoteBudgetSpent(route), new HunterNoteRouteFailure(route, "BUDGET")),
+            HunterTreeKit.fallback("PERSIST", new HunterPersistPilotState(route), new HunterNoteRouteFailure(route, "PERSIST")),
+            HunterTreeKit.fallback("LAVA_WATCH", new HunterWatchLava(route), new HunterNoteRouteFailure(route, "LAVA_WATCH")),
+            HunterTreeKit.fallback("SETBACK_WATCH", new HunterWatchSetbacks(route), new HunterNoteRouteFailure(route, "SETBACK_WATCH")),
+            HunterTreeKit.fallback("ACTIVITY", new HunterObserveActivity(route), new HunterNoteRouteFailure(route, "ACTIVITY")));
+    }
+
+    private static Node noteLavaEscapeFailure(HunterRoute route) {
+        return new Sequence("note-failure-then-move", new HunterNoteLavaEscapeFailed(route), HunterLavaEscapeTree.moveBeforeRetry(route));
+    }
+
+    private static Node refuseAndStop(HunterRoute route, Refusal refusal) {
+        return new Sequence(refusal.stopName(),
+            reportRefusal(route, refusal),
+            HunterTreeKit.anchorIfGliding(route), StopBot.withReason(ExitReason.STOPPED, ctx -> route.runState().result()));
+    }
+
+    private static Node reportRefusal(HunterRoute route, Refusal refusal) {
+        return new Selector(refusal.reportName(), HunterTreeKit.fallback(refusal.reportLabel(), new HunterRefusePilot(route, refusal.message()),
+                new HunterNoteRouteFailure(route, refusal.reportLabel())), new Succeed());
+    }
+
+    private static Node endStalledBranch(HunterRoute route) {
+        return new Sequence("end-the-current-branch", new Condition("branch-present", sensors -> route.branch().branchPresent()),
+            new HunterEndBranch(route, "stalled at course end", HunterEndPlace.STALLED));
+    }
+
+    private static Node endBranchOrSearch(HunterRoute route) {
+        return new Selector("end-the-branch-or-search", endStalledBranch(route),
+            new HunterBeginGroupSearch(route, HunterSearchRequest.Reason.EXHAUSTED));
+    }
+
+    private static Node relaunchAfterStall(HunterRoute route) {
+        return new Sequence("relaunch-after-stall",
+            new HunterNoteStallRelaunch(route),
+            endBranchOrSearch(route));
+    }
+
+    private static Node reportEndAndStop(HunterRoute route) {
+        return new Sequence("report-end-and-stop",
+            cleanupBeforeEnd(route), writeUnexplored(route), reportEnd(route), retreatWhenFound(route), HunterTreeKit.anchorIfGliding(route), finishEndAction(route));
+    }
+
+    private static Node runRegearCleanup(HunterRoute route) {
+        return HunterTreeKit.fallback("REGEAR_CLEANUP", new Deferred("cleanup-regear", () ->
+                new Timeout(HunterTreeKit.regearTicks(route), HunterRegearCleanupTree.build(route))),
+            new HunterNoteCleanupFailure(route, "UNIT"));
+    }
+
+    private static Node retreatOutOfSight(HunterRoute route) {
+        return HunterTreeKit.fallback("RETREAT", new Deferred("retreat-out-of-sight", () -> HunterRetreatTree.build(route)),
+            new HunterNoteRouteFailure(route, "RETREAT"));
+    }
+
+    private static Node crossingAndEnd(HunterRoute route) {
+        return new Sequence("crossing-and-end", new Deferred("skip-crossing", () -> skipCrossing(route)), HunterCrossingFailures.end(route));
+    }
+
+    private static Node recoverBeforeRegearFailure(HunterRoute route) {
+        return new Sequence("recover-before-regear-failure", HunterRegearAirTree.recoverDrop(route),
+            new HunterNoteRegearFailure(route, "note-regear-failure", "REGEAR"));
+    }
+
+    private static Node returnToSavedAnchor(HunterRoute route) {
+        return new Sequence("return-to-the-saved-anchor",
+            new HunterNoteAcquisitionFailure(route),
+            new Condition("memory-loaded", sensors -> route.session().memoryLoaded()),
+            new Condition("acquisition-expired", sensors -> route.acquisition().acquisitionExpired()),
+            new Condition("saved-anchor-pending", sensors -> route.acquisition().returnAnchorPending()), new HunterArmAnchorReturn(route));
+    }
+
+    private static Node searchWithoutSavedTrail(HunterRoute route) {
+        return new Sequence("no-trail-in-loaded-memory",
+            new HunterNoteAcquisitionFailure(route),
+            new Condition("memory-loaded", sensors -> route.session().memoryLoaded()),
+            new Condition("acquisition-expired", sensors -> route.acquisition().acquisitionExpired()),
+            new Condition("nothing-to-acquire", sensors -> route.acquisition().nothingToAcquire()), new HunterBeginGroupSearch(route, HunterSearchRequest.Reason.NO_TRAIL_AT_START));
+    }
+
+    private static Node skipCrossing(HunterRoute route) {
+        HunterCheckContext context = route.crossingRun().skip();
+        return context.returning() ? HunterReturnCrossingTree.build(context) : HunterSkipCrossingTree.build(context);
+    }
+}

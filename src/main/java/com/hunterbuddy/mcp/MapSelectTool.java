@@ -1,7 +1,7 @@
 package com.hunterbuddy.mcp;
 
 import com.google.gson.JsonObject;
-import com.hunterbuddy.behavior.hunter.HunterMcpBridge;
+import com.hunterbuddy.behavior.hunter.mcp.HunterMcpBridge;
 import java.util.ArrayList;
 import java.util.List;
 

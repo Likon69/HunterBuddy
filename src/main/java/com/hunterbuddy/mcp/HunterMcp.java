@@ -82,7 +82,7 @@ public final class HunterMcp extends Module {
     private void disconnected(GameLeftEvent event) {
         if (game != null) tickGuard.run(game::disconnected);
         if (waits != null) waits.close();
-        com.hunterbuddy.behavior.hunter.HunterMcpBridge.releaseAtlas();
+        com.hunterbuddy.behavior.hunter.mcp.HunterMcpBridge.releaseAtlas();
     }
 
     @EventHandler
@@ -91,8 +91,8 @@ public final class HunterMcp extends Module {
             if (failure != null) { toggle(); return; }
             captureOrigin();
             if (game != null) game.tick();
-            com.hunterbuddy.behavior.hunter.HunterMcpBridge.pumpAtlas();
-            if (waits != null && waits.pending()) waits.tick(com.hunterbuddy.behavior.hunter.HunterMcpBridge.waitSample(coords), coords);
+            com.hunterbuddy.behavior.hunter.mcp.HunterMcpBridge.pumpAtlas();
+            if (waits != null && waits.pending()) waits.tick(com.hunterbuddy.behavior.hunter.mcp.HunterMcpBridge.waitSample(coords), coords);
         });
     }
 
@@ -108,7 +108,7 @@ public final class HunterMcp extends Module {
 
     private void stop() {
         if (game != null) { try { tickGuard.run(game::close); } finally { game = null; } }
-        com.hunterbuddy.behavior.hunter.HunterMcpBridge.releaseAtlas();
+        com.hunterbuddy.behavior.hunter.mcp.HunterMcpBridge.releaseAtlas();
         if (waits != null) waits.close();
         if (client != null) client.close();
         if (server != null) server.close();

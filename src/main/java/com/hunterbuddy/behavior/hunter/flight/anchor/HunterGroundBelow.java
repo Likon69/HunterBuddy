@@ -1,0 +1,102 @@
+package com.hunterbuddy.behavior.hunter.flight.anchor;
+
+import com.hunterbuddy.behavior.core.Sensors;
+import com.hunterbuddy.behavior.hunter.regear.site.HunterRegearBox;
+import com.hunterbuddy.behavior.mc.WorldReader;
+import java.util.OptionalDouble;
+import net.minecraft.block.Block;
+import net.minecraft.block.Blocks;
+import net.minecraft.registry.tag.FluidTags;
+import net.minecraft.util.math.BlockPos;
+
+public final class HunterGroundBelow {
+    private static final int PLATFORM_SCAN_MIN = -2;
+    private static final int PLATFORM_SCAN_MAX = 4;
+    private static final int PLATFORM_SCAN_HEIGHT = 3;
+
+    private HunterGroundBelow() {}
+
+    public record Floor(BlockPos cell, boolean lava, boolean solid) {}
+
+    public static Floor scan(WorldReader world, BlockPos feet) {
+        for (int y = feet.getY() - 1; y >= world.bottomY(); y--) {
+            BlockPos probe = new BlockPos(feet.getX(), y, feet.getZ());
+            if (!world.inBounds(probe) || !world.loaded(probe)) return null;
+            var state = world.state(probe);
+            if (!state.getFluidState().isEmpty()) return new Floor(probe, state.isOf(Blocks.LAVA) || state.getFluidState().isIn(FluidTags.LAVA), false);
+            if (!state.isReplaceable()) return new Floor(probe, false, true);
+        }
+        return null;
+    }
+
+    public static boolean dryFloorUnderfoot(WorldReader world) {
+        BlockPos feet = world.feet();
+        return drySupportUnderfoot(world)
+            && Block.isShapeFullCube(world.state(feet.down()).getCollisionShape(world.client().world, feet.down()));
+    }
+
+    public static boolean drySupportUnderfoot(WorldReader world) {
+        BlockPos floor = world.feet().down();
+        return HunterRegearBox.floorFilled(world, floor) && world.state(floor).getFluidState().isEmpty()
+            && !hasLavaNearPlatform(world, floor);
+    }
+
+    public static boolean cutForRegear(WorldReader world, Sensors sensors, int lavaMargin) {
+        Floor floor = scan(world, HunterDropPhysics.Motion.of(sensors).feet());
+        BlockPos cell = HunterDropPhysics.predict(sensors).cell();
+        Floor predicted = scan(world, new BlockPos(cell.getX(), sensors.feetY(), cell.getZ()));
+        return !sensors.inLava() && regearCuttable(floor, predicted);
+    }
+
+    static boolean regearCuttable(Floor floor, Floor predicted) { return drySolid(floor) && drySolid(predicted); }
+
+    private static boolean drySolid(Floor floor) { return floor != null && floor.solid() && !floor.lava(); }
+
+    public static boolean cutForCrossing(WorldReader world, Sensors sensors, int lavaMargin) {
+        Floor floor = scan(world, HunterDropPhysics.Motion.of(sensors).feet());
+        return !sensors.inLava() && cuttable(floor, HunterDropPhysics.predict(sensors).cell().getY(), lavaMargin);
+    }
+
+    public static boolean targetCuttable(WorldReader world, BlockPos point, double fallToAnchor, int lavaMargin) {
+        return columnCuttable(world.loaded(point), scan(world, point), (int) Math.floor(point.getY() - fallToAnchor), lavaMargin);
+    }
+
+    static boolean columnCuttable(boolean loaded, Floor floor, int fallY, int lavaMargin) {
+        return !loaded || cuttable(floor, fallY, lavaMargin);
+    }
+
+    static boolean cuttable(Floor floor, int fallY, int lavaMargin) {
+        return floor != null && (floor.solid() || floor.lava() && fallY >= floor.cell().getY() + 1 + lavaMargin);
+    }
+
+    static boolean hasLavaNearPlatform(WorldReader world, BlockPos platform) {
+        for (int dx = PLATFORM_SCAN_MIN; dx <= PLATFORM_SCAN_MAX; dx++) {
+            for (int dz = PLATFORM_SCAN_MIN; dz <= PLATFORM_SCAN_MAX; dz++) {
+                for (int dy = 0; dy <= PLATFORM_SCAN_HEIGHT; dy++) {
+                    if (world.state(platform.add(dx, dy, dz)).getFluidState().isIn(FluidTags.LAVA)) return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    public static boolean targetAllowed(WorldReader world, BlockPos point) {
+        if (!world.loaded(point)) return true;
+        Floor floor = scan(world, point);
+        return floor == null || !floor.lava();
+    }
+
+    static boolean safeDuringFall(WorldReader world, Sensors sensors, int lavaMargin) {
+        return clearOfLava(sensors, scan(world, HunterDropPhysics.Motion.of(sensors).feet()), lavaMargin);
+    }
+
+    private static boolean clearOfLava(Sensors sensors, Floor floor, int lavaMargin) {
+        if (sensors.inLava() || floor == null) return false;
+        return !floor.lava() || HunterDropPhysics.predict(sensors).cell().getY() >= floor.cell().getY() + 1 + lavaMargin;
+    }
+
+    public static OptionalDouble lavaGap(WorldReader world, Sensors sensors) {
+        Floor floor = scan(world, HunterDropPhysics.Motion.of(sensors).feet());
+        return floor != null && floor.lava() ? OptionalDouble.of(sensors.y() - floor.cell().getY() - 1) : OptionalDouble.empty();
+    }
+}

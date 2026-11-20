@@ -1,0 +1,13 @@
+package com.hunterbuddy.behavior.hunter.regear.inventory;
+
+import com.hunterbuddy.behavior.mc.InventoryBridge;
+import com.hunterbuddy.behavior.mc.InventoryTransaction;
+import net.minecraft.item.ItemStack;
+
+public record HunterSupplyTake(HunterSupplyKind kind, int slot, ItemStack stack, int count) {
+    boolean partial() { return count < stack.getCount(); }
+
+    InventoryTransaction transaction(InventoryBridge inventory) {
+        return partial() ? inventory.takeStackUpTo(slot, stack, count) : inventory.takeStack(slot, stack);
+    }
+}

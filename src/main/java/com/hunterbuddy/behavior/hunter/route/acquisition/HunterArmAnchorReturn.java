@@ -1,0 +1,25 @@
+package com.hunterbuddy.behavior.hunter.route.acquisition;
+
+import com.hunterbuddy.behavior.core.Action;
+import com.hunterbuddy.behavior.core.FailureCode;
+import com.hunterbuddy.behavior.core.NodeResult;
+import com.hunterbuddy.behavior.core.Success;
+import com.hunterbuddy.behavior.core.TickContext;
+import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
+
+public final class HunterArmAnchorReturn extends Action {
+    private final HunterRoute route;
+
+    public HunterArmAnchorReturn(HunterRoute route) {
+        super("arm-anchor-return");
+        this.route = route;
+    }
+
+    @Override
+    protected NodeResult onActionTick(TickContext ctx) {
+        try {
+            route.acquisition().armAnchorReturn();
+            return Success.INSTANCE;
+        } catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
+    }
+}

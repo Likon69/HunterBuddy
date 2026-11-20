@@ -1,0 +1,91 @@
+package com.hunterbuddy.behavior.hunter.crossing.check;
+
+import com.hunterbuddy.behavior.core.Key;
+import com.hunterbuddy.behavior.core.Node;
+import com.hunterbuddy.behavior.core.Scope;
+import com.hunterbuddy.behavior.hunter.crossing.passage.HunterNotePlacedBlock;
+import com.hunterbuddy.behavior.hunter.crossing.passage.HunterPortalPassageTree;
+import com.hunterbuddy.behavior.hunter.crossing.portals.HunterIgniteFrame;
+import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAnchorSupport;
+import com.hunterbuddy.behavior.mc.InventoryLayout;
+import com.hunterbuddy.behavior.nodes.Condition;
+import com.hunterbuddy.behavior.nodes.Deferred;
+import com.hunterbuddy.behavior.nodes.PlaceBlock;
+import com.hunterbuddy.behavior.nodes.Retry;
+import com.hunterbuddy.behavior.nodes.Selector;
+import com.hunterbuddy.behavior.nodes.Sequence;
+import com.hunterbuddy.behavior.nodes.SetValue;
+import com.hunterbuddy.behavior.nodes.Timeout;
+import com.hunterbuddy.behavior.nodes.WithLease;
+import com.hunterbuddy.behavior.resource.LeasePolicy;
+import com.hunterbuddy.behavior.resource.Resource;
+import com.hunterbuddy.behavior.trees.EquipmentTree;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import net.minecraft.block.Blocks;
+import net.minecraft.item.Items;
+import net.minecraft.util.math.BlockPos;
+
+public final class HunterPortalCheckTree {
+    private static final int OBSIDIAN_SLOT = 6;
+    private static final int TOOL_SLOT = 7;
+    private static final int PLACE_TICKS = 100;
+    private static final int STEP_TICKS = 200;
+    private static final int FRAME_PASSES = 3;
+    private static final int IGNITE_PASSES = 3;
+
+    private HunterPortalCheckTree() {}
+
+    public static Node enter(HunterCheckContext check) {
+        return HunterPortalPassageTree.build(check, check.targetDimension());
+    }
+
+    public static Node frame(HunterCheckContext check) {
+        var route = check.route();
+        Key<BlockPos> key = new Key<>("hunter-frame-block", BlockPos.class, Scope.OWNER, false);
+        var actions = new ArrayList<Node>();
+        actions.add(EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(route.world()), stack -> stack.isOf(Items.OBSIDIAN), OBSIDIAN_SLOT, route.outputs(), route.journal()));
+        actions.add(supportUnlessSolid(check, check.portalState().site().stand().offset(check.portalState().site().front().getOpposite()).down()));
+        for (BlockPos pos : check.portalState().site().frame()) {
+            actions.addAll(placeFrameBlock(check, key, pos));
+        }
+        actions.add(new Condition("frame-complete", sensors -> frameComplete(check)));
+        return new Retry(FRAME_PASSES, 0, new Sequence("place-frame-in-air", actions.toArray(Node[]::new)));
+    }
+
+    private static boolean frameComplete(HunterCheckContext check) {
+        return check.portalState().site().frame().stream().allMatch(pos -> check.route().world().state(pos).isOf(Blocks.OBSIDIAN));
+    }
+
+    private static List<Node> placeFrameBlock(HunterCheckContext check, Key<BlockPos> key, BlockPos pos) {
+        var route = check.route();
+        return List.of(new SetValue<>(key, ctx -> pos),
+            new Timeout(PLACE_TICKS, new WithLease(Set.of(Resource.SLOT, Resource.LOOK, Resource.INTERACT), LeasePolicy.WAIT,
+                PlaceBlock.againstAir(key, stack -> stack.isOf(Items.OBSIDIAN), route.world(), route.outputs()))),
+            new HunterNotePlacedBlock(check, pos));
+    }
+
+    private static Node support(HunterCheckContext check, BlockPos pos) {
+        Key<BlockPos> key = new Key<>("hunter-portal-support", BlockPos.class, Scope.OWNER, false);
+        return new Sequence("place-aerial-support", new SetValue<>(key, ctx -> pos),
+            new Timeout(PLACE_TICKS, new WithLease(Set.of(Resource.SLOT, Resource.LOOK, Resource.INTERACT), LeasePolicy.WAIT,
+                PlaceBlock.boxAgainstAir(key, stack -> stack.isOf(Items.OBSIDIAN), check.route().world(), check.route().outputs()))),
+            new HunterNotePlacedBlock(check, pos));
+    }
+
+    private static Node supportUnlessSolid(HunterCheckContext check, BlockPos pos) {
+        return new Selector("solid-ground-or-placed-support",
+            new Condition("approach-support-is-solid", sensors -> HunterAnchorSupport.solidSupport(check.route().world(), pos.up())),
+            support(check, pos));
+    }
+
+    public static Node ignite(HunterCheckContext check) {
+        return new Sequence("check-interior-then-light", new HunterCheckInterior(check), new Retry(IGNITE_PASSES, 0, new Sequence("complete-frame-and-light",
+            new Selector("frame-whole-or-rebuilt", new Condition("frame-in-world", sensors -> frameComplete(check)),
+                new Deferred("rebuild-frame", () -> new Timeout(STEP_TICKS, frame(check)))),
+            EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(check.route().world()),
+                stack -> stack.isOf(Items.FLINT_AND_STEEL) && !stack.willBreakNextUse(), TOOL_SLOT, check.route().outputs(), check.route().journal()),
+            new WithLease(Set.of(Resource.SLOT, Resource.LOOK, Resource.INTERACT), LeasePolicy.WAIT, new HunterIgniteFrame(check)))));
+    }
+}

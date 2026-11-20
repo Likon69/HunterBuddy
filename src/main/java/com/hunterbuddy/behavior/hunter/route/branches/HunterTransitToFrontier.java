@@ -1,0 +1,89 @@
+package com.hunterbuddy.behavior.hunter.route.branches;
+
+import com.hunterbuddy.behavior.core.Action;
+import com.hunterbuddy.behavior.core.FailureCode;
+import com.hunterbuddy.behavior.core.NodeResult;
+import com.hunterbuddy.behavior.core.OperationFailure;
+import com.hunterbuddy.behavior.core.Running;
+import com.hunterbuddy.behavior.core.Success;
+import com.hunterbuddy.behavior.core.TickContext;
+import com.hunterbuddy.behavior.hunter.flight.travel.HunterMoveKind;
+import com.hunterbuddy.behavior.hunter.flight.travel.HunterMovement;
+import com.hunterbuddy.behavior.hunter.flight.travel.HunterPathResult;
+import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
+import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
+import com.hunterbuddy.behavior.hunter.spatial.ChunkEra;
+import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
+import com.hunterbuddy.behavior.hunter.trail.following.HunterViewEnd;
+import com.hunterbuddy.behavior.hunter.trail.map.HunterTrailMap;
+import com.hunterbuddy.behavior.hunter.trail.navigation.HunterSegment;
+
+public final class HunterTransitToFrontier extends Action {
+    private final HunterRoute route;
+    private final HunterMovement arrival;
+    private boolean reached;
+
+    public HunterTransitToFrontier(HunterRoute route, int budget) {
+        super("transit-to-frontier");
+        this.route = route;
+        arrival = route.movement();
+        limit(budget);
+    }
+
+    @Override
+    protected void onActionStart(TickContext ctx) { arrival.reset(); reached = false; }
+
+    @Override
+    protected NodeResult onActionTick(TickContext ctx) {
+        try {
+            reached |= arrival.reached(route.navigation().point(route.branch().frontier().target(), ctx.sensors().feetY()), HunterMoveKind.TRANSIT);
+            if (!reached) {
+                HunterPathResult<Long> waypoint = route.navigation().travelWaypoint(route.branch().frontier().target(), "FRONTIER_PATH id=" + route.branch().frontier().id());
+                if (waypoint instanceof HunterPathResult.Pending<Long>) return new Running("waiting for the known-terrain frontier path");
+                route.movement().aim(waypoint.require(), ctx);
+            }
+            if (route.branch().legRefused()) return Success.INSTANCE;
+            double distance = route.navigation().distance(route.branch().frontier().target());
+            if (!Double.isFinite(route.choice().transitBestDistance())) route.choice().noteTransitDistance(distance);
+            if (distance <= route.choice().transitBestDistance() - 1) {
+                route.choice().noteTransitDistance(distance);
+                ctx.progress("hunter frontier closer=" + route.branch().frontier().id());
+            }
+            if (!reached) return new Running("transferring to unvisited branch including backtracking");
+            int x = HunterCell.x(route.branch().frontier().target());
+            int z = HunterCell.z(route.branch().frontier().target());
+            if (!route.runtime().regions().loadAt(x, z)) return new Running("loading frontier region");
+            HunterGrid grid = route.runtime().regions().grid();
+            HunterTrailMap.Branch entered = grid.trailMap.branch(route.branch().frontier().segment());
+            if (entered != null && route.choice().ledger().unseen(route.branch().frontier().id())) {
+                grid.trailMap.resumeEnd(entered.id(), route.branch().frontier().heading());
+                route.branch().resumeBand(route.branch().frontier().target(), grid.trailMap.tangent());
+            } else if (route.branch().frontier().segment().isEmpty()) {
+                grid.removeFrontier(route.branch().frontier().id());
+                route.branch().selectBand(route.branch().frontier().target(), route.branch().frontier().heading());
+            } else if (route.navigation().era(grid, route.session().dimension(), x, z) == ChunkEra.MODERN_STORED) {
+                route.branch().selectBand(route.branch().frontier().target(), route.branch().frontier().heading());
+            } else {
+                HunterSegment segment = grid.segments().get(route.branch().frontier().segment());
+                if (segment != null && segment.era() != ChunkEra.OLD_112) segment = null;
+                if (segment == null) segment = route.navigation().nearest(grid, route.session().dimension(), x, z, route.branch().frontier().heading(), route.navigation().tuning(), ChunkEra.OLD_112);
+                if (segment != null) route.branch().select(segment, route.branch().frontier().heading());
+                else route.branch().selectBand(route.branch().frontier().target(), route.branch().frontier().heading());
+            }
+            if (entered != null && !route.choice().ledger().unseen(route.branch().frontier().id())) grid.trailMap.enter(entered, route.branch().frontier().target(), route.branch().frontier().heading());
+            else if (entered == null) grid.trailMap.release();
+            route.branch().endLineReach();
+            if (route.choice().ledger().unseen(route.branch().frontier().id())) route.branch().modernTrail().resumeUnseenEnd(new HunterViewEnd(route.branch().frontier().target(), route.branch().frontier().heading()));
+            ctx.progress("hunter frontier reached=" + route.branch().frontier().id());
+            route.branch().rememberFrontier(route.branch().frontier());
+            route.branch().chooseFrontier(null);
+            return Success.INSTANCE;
+        } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
+        catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
+    }
+    @Override
+    protected void onActionStop(TickContext ctx, com.hunterbuddy.behavior.core.ExitReason reason) {
+        if (reason == com.hunterbuddy.behavior.core.ExitReason.FAILED || reason == com.hunterbuddy.behavior.core.ExitReason.FAULT) route.movement().missed();
+    }
+
+}

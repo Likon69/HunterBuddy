@@ -123,10 +123,10 @@ public final class TreeJava extends Module {
         runInMainMenu = true;
         autoSubscribe = false;
         engine.bots().register("farmerbuddy", () -> new FarmerBuddyBot(farmerSettings, farmerCatalog, world, baritone, engine.outputs(), farmerWaypoints));
-        com.hunterbuddy.behavior.hunter.HunterSettings hunterSettings = new com.hunterbuddy.behavior.hunter.HunterSettings();
+        com.hunterbuddy.behavior.hunter.route.composition.HunterSettings hunterSettings = new com.hunterbuddy.behavior.hunter.route.composition.HunterSettings();
         engine.bots().register("hunterbot", () -> hunterSettings.autopilot()
-            ? new com.hunterbuddy.behavior.hunter.HunterPilotBot(hunterSettings, world, baritone, engine.outputs())
-            : new com.hunterbuddy.behavior.hunter.HunterBot(hunterSettings));
+            ? new com.hunterbuddy.behavior.hunter.route.composition.HunterPilotBot(hunterSettings, world, baritone, engine.outputs())
+            : new com.hunterbuddy.behavior.hunter.route.composition.HunterBot(hunterSettings));
         hunterSettings.actionRunner(this::runBotAction);
         hunterSettings.modeChanged(() -> mc.execute(() -> {
             if (isActive() && selectedBot.get().equals("hunterbot")) switchBot("hunterbot");
@@ -136,7 +136,7 @@ public final class TreeJava extends Module {
             if (!bot.equals("farmerbuddy")) engine.bots().create(bot).onRegister(settings.createGroup("Bot: " + bot));
         }
         hunterSettings.registerRegear(settings.createGroup("Regear"));
-        MeteorClient.EVENT_BUS.subscribe(new com.hunterbuddy.behavior.hunter.HunterMapKey(hunterSettings));
+        MeteorClient.EVENT_BUS.subscribe(new com.hunterbuddy.behavior.hunter.map.screen.HunterMapKey(hunterSettings));
         engine.outputs().connect(new MovementOutput(baritone), new LookOutput(mc), new SlotOutput(mc), serverFacts::tick);
         engine.outputs().connectBaritone(new BaritoneOutput(baritone, engine.leases(), consumables, serverFacts::tick));
         engine.outputs().connectMinecraft(mining, placement);
@@ -301,7 +301,7 @@ public final class TreeJava extends Module {
             }
             else if (!engine.landingToStop() && !live.identity().equals(world.identity())) engine.requestStop(
                 ExitReason.WORLD_CHANGED, "Live world or player changed", mcSensors.capture());
-            else if (userPaused && com.hunterbuddy.behavior.hunter.HunterMcpBridge.controlsGame()) engine.tickCaptured(mcSensors::capture, serverFacts::samplesValid);
+            else if (userPaused && com.hunterbuddy.behavior.hunter.mcp.HunterMcpBridge.controlsGame()) engine.tickCaptured(mcSensors::capture, serverFacts::samplesValid);
             else {
                 String refusal = world.refusal(live.resources(), baritone.capture(), engine.outputs().ownBaritone() || engine.outputs().borrowedBaritone());
                 if (refusal == null && !world.legacyRegear() && engine.outputs().foreignMovement()) refusal = "Another producer owns Baritone movement inputs";

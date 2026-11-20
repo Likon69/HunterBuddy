@@ -115,7 +115,7 @@ public class HunterBuddyAddon extends MeteorAddon {
         Hud.get().register(com.hunterbuddy.hud.SpawnerRunHud.INFO);
         Hud.get().register(com.hunterbuddy.behavior.hud.BehaviorHud.INFO);
         Hud.get().register(com.hunterbuddy.hud.MessengerBubbleHud.INFO);
-        Hud.get().register(com.hunterbuddy.behavior.hunter.HunterMapPanel.INFO);
+        Hud.get().register(com.hunterbuddy.behavior.hunter.map.panels.HunterMapPanel.INFO);
 
 
 

@@ -1,6 +1,6 @@
 package com.hunterbuddy.mcp;
 
-import com.hunterbuddy.behavior.hunter.HunterDimension;
+import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import java.util.Locale;
 
 public final class McpDimension {

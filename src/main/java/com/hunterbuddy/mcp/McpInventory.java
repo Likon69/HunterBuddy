@@ -27,7 +27,7 @@ public final class McpInventory {
     private long deadline;
     public McpInventory(McpPositions positions, McpCoords coords) {
         this.positions = positions; this.coords = coords;
-        bridge = com.hunterbuddy.behavior.hunter.HunterMcpBridge.inventory();
+        bridge = com.hunterbuddy.behavior.hunter.mcp.HunterMcpBridge.inventory();
     }
     private void lease() {
         if (lease == null) lease = leases.request("mcp:inventory", Set.of(Resource.INVENTORY, Resource.SCREEN, Resource.INTERACT, Resource.LOOK)).orElseThrow(() -> new IllegalArgumentException("inventory lease unavailable"));

@@ -2,7 +2,7 @@ package com.hunterbuddy.mcp;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import com.hunterbuddy.behavior.hunter.HunterLogBuffer;
+import com.hunterbuddy.behavior.hunter.journal.trace.HunterLogBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
