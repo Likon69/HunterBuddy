@@ -120,7 +120,7 @@ public class HunterBuddyAddon extends MeteorAddon {
 
 
         Modules.get().add(new AutoLogPlus());
-        Modules.get().add(new com.hunterbuddy.mcp.HunterMcp());
+        Modules.get().add(new com.hunterbuddy.mcp.server.HunterMcp());
         Modules.get().add(new AutoEXPPlus());
         Modules.get().add(new ClientSideTime());
         Modules.get().add(new ShulkerPeek());

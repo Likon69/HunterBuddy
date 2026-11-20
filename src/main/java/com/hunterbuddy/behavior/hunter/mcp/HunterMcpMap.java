@@ -20,9 +20,9 @@ import com.hunterbuddy.behavior.hunter.trail.map.HunterTrailMap;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterFrontier;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterHighways;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterPolyline;
-import com.hunterbuddy.mcp.McpCoords;
-import com.hunterbuddy.mcp.McpIds;
-import com.hunterbuddy.mcp.McpMapLimit;
+import com.hunterbuddy.mcp.game.McpCoords;
+import com.hunterbuddy.mcp.hunter.McpIds;
+import com.hunterbuddy.mcp.hunter.McpMapLimit;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.MinecraftClient;
@@ -65,7 +65,7 @@ final class HunterMcpMap {
         result.addProperty("observedAt", java.time.Instant.now().toString());
         result.add("center", coords.chunk(dimension.key(), x, z));
         atlasState(result, atlas.mcpRequest(x, z, radius), grid != null);
-        com.hunterbuddy.mcp.McpMapSections sections = new com.hunterbuddy.mcp.McpMapSections(result);
+        com.hunterbuddy.mcp.hunter.McpMapSections sections = new com.hunterbuddy.mcp.hunter.McpMapSections(result);
         sections.read("branches", this::branches);
         sections.read("junctions", this::junctions);
         sections.read("openFronts", this::fronts);
@@ -163,7 +163,7 @@ final class HunterMcpMap {
     }
 
     private void highways() {
-        JsonObject highways = com.hunterbuddy.mcp.McpHighwaySummary.of(new HunterHighways().distance(dimension, x * 16, z * 16), HunterMcpBridge.highwayCorridor());
+        JsonObject highways = com.hunterbuddy.mcp.hunter.McpHighwaySummary.of(new HunterHighways().distance(dimension, x * 16, z * 16), HunterMcpBridge.highwayCorridor());
         result.add("highways", highways);
     }
 

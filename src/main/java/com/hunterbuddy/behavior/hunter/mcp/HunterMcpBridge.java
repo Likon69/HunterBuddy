@@ -21,8 +21,8 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.trail.map.HunterTrailMap;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterPolyline;
-import com.hunterbuddy.mcp.McpCoords;
-import com.hunterbuddy.mcp.McpDimension;
+import com.hunterbuddy.mcp.game.McpCoords;
+import com.hunterbuddy.mcp.game.McpDimension;
 import com.hunterbuddy.modules.TreeJava;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 
@@ -51,7 +51,7 @@ public final class HunterMcpBridge {
     public static void pumpAtlas() { HunterAtlasMaps.mcpTick(); }
     public static void releaseAtlas() { HunterAtlasMaps.mcpRelease(); }
 
-    public static JsonObject map(com.hunterbuddy.mcp.McpCoords coords, com.hunterbuddy.mcp.McpIds ids, String dimension, int radius) {
+    public static JsonObject map(com.hunterbuddy.mcp.game.McpCoords coords, com.hunterbuddy.mcp.hunter.McpIds ids, String dimension, int radius) {
         return new HunterMcpMap(coords, ids, dimension(dimension), radius).read();
     }
 
@@ -62,7 +62,7 @@ public final class HunterMcpBridge {
         throw new IllegalArgumentException("unsupported map dimension");
     }
 
-    public static JsonObject select(com.hunterbuddy.mcp.McpIds ids, String key, java.util.List<String> tokens) {
+    public static JsonObject select(com.hunterbuddy.mcp.hunter.McpIds ids, String key, java.util.List<String> tokens) {
         HunterDimension dimension = dimension(key);
         String server = HunterWorldSession.serverOf(net.minecraft.client.MinecraftClient.getInstance());
         String scope = server + "|" + dimension;
@@ -90,7 +90,7 @@ public final class HunterMcpBridge {
         return result;
     }
 
-    public static JsonObject order(McpCoords coords, com.hunterbuddy.mcp.McpIds ids, String key, String kind, long x, long z, String token) {
+    public static JsonObject order(McpCoords coords, com.hunterbuddy.mcp.hunter.McpIds ids, String key, String kind, long x, long z, String token) {
         HunterDimension dimension = dimension(key);
         String server = HunterWorldSession.serverOf(net.minecraft.client.MinecraftClient.getInstance());
         java.util.List<String> selected = HunterMapSelection.get(server, dimension);

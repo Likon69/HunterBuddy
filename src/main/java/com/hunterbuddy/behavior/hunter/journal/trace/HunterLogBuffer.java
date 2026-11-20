@@ -4,7 +4,7 @@ import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.List;
 import java.util.function.Supplier;
-import com.hunterbuddy.mcp.McpDimension;
+import com.hunterbuddy.mcp.game.McpDimension;
 
 public final class HunterLogBuffer {
     public record Entry(long number, String time, String dimension, String text) {}

@@ -164,7 +164,7 @@ public final class HunterRuntime implements AutoCloseable, HunterRouteRuntime {
     public void log(String message) { log.accept("HunterBot " + message); }
     public void trace(String message) { traceSink.accept("HunterBot " + message); }
     public HunterWorldSession world() { return world; }
-    private String mcpDimension() { return com.hunterbuddy.mcp.McpDimension.key(world == null || world.dimension() == null ? null : world.dimension().key()); }
+    private String mcpDimension() { return com.hunterbuddy.mcp.game.McpDimension.key(world == null || world.dimension() == null ? null : world.dimension().key()); }
     public HunterRegionMemory regions() { return regions; }
     public HunterChunkIntake chunks() { return chunks; }
     public HunterSignalIntake signals() { return signals; }
