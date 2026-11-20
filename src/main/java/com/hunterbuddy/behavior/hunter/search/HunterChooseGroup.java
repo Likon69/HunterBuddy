@@ -37,7 +37,7 @@ public final class HunterChooseGroup extends Action {
             if (read.xaeroUnavailable() != null) route.runtime().log("GROUP_XAERO_UNAVAILABLE reason=" + read.xaeroUnavailable());
             if (read.xaeroRead() != null) route.runtime().log(read.xaeroRead().line());
             HunterGroupCandidates all = HunterGroupCandidates.fromGrid(route.runtime().regions().grid()).merge(read);
-            List<HunterSearchTarget> groups = HunterGroupLookup.find(route, all, rules, route.session().groupExclusion()).stream()
+            List<HunterSearchTarget> groups = HunterGroupLookup.find(route.session(), route.choice(), route.search(), route.navigation(), all, rules, route.session().groupExclusion()).stream()
                 .filter(group -> route.flightRecovery().flightTargetAllowed(group.point(ctx.sensors().feetY())))
                 .filter(group -> !route.search().dataUnavailable() || route.navigation().dataSearchLineOnTrail(group.chunkX(), group.chunkZ())).toList();
             HunterSearchTarget nearest = HunterGroupChoice.nearest(groups, route.player().x(), route.player().z());

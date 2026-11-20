@@ -115,7 +115,7 @@ public final class HunterRegear {
             && !InventoryLayout.silkPickaxe(stack) && stack.isSuitableFor(Blocks.ENDER_CHEST.getDefaultState());
     }
 
-    public boolean wanted() { return this.regearRequested || needs.triggered() || this.flightReserveReached(); }
+    public boolean wanted() { return regearRequested || needs.triggered() || flightReserveReached(); }
     public boolean needed() { return box.known() || (paused() ? standing() : wanted() || cleanupNeeded()); }
     boolean paused() { return now < retryAt; }
     boolean standing() { return started && !done && (service.placed() || spare.placed()) || spareConversionClosed && spare.placed() || shulkerStanding(); }
@@ -133,24 +133,24 @@ public final class HunterRegear {
     boolean nextRoundDue() { return stored && !hasShortage() && !roundsState.roundsDone(); }
     boolean shulkerStored() { return stored || noSupplyShulker(); }
     boolean shulkerRecovered() { return shulker != null && shulker.pickedUpConfirmed(); }
-    boolean serviceChestBroken() { return service.broken(this.world); }
-    boolean serviceChestPlaced() { return service.placed() && service.present(this.world); }
-    boolean serviceChestOpen() { return service.pos() != null && this.outputs.inventory().at(service.pos()); }
-    boolean shulkerOpen() { return shulker != null && this.outputs.inventory().at(shulker.pos()); }
+    boolean serviceChestBroken() { return service.broken(world); }
+    boolean serviceChestPlaced() { return service.placed() && service.present(world); }
+    boolean serviceChestOpen() { return service.pos() != null && outputs.inventory().at(service.pos()); }
+    boolean shulkerOpen() { return shulker != null && outputs.inventory().at(shulker.pos()); }
     public boolean cleanupNeeded() { return standing(); }
     public boolean boxKnown() { return box.known(); }
     boolean boxBuilt() { return box.known() && box.built(); }
-    boolean boxShort() { return box.known() && !box.built() && this.world.count(Items.OBSIDIAN) < box.missing(this.world); }
+    boolean boxShort() { return box.known() && !box.built() && world.count(Items.OBSIDIAN) < box.missing(world); }
     public boolean platformAttemptsLeft() { return recovery.platformFailures() < PLATFORM_ATTEMPTS; }
-    public boolean returnAttemptsLeft() { return recovery.returnFailures() < this.settings.integer("regear-return-attempts"); }
+    public boolean returnAttemptsLeft() { return recovery.returnFailures() < settings.integer("regear-return-attempts"); }
 
     public boolean landedOnSite() {
-        var player = this.world.client().player;
+        var player = world.client().player;
         return player.isOnGround() && (box.known() ? box.onFloor(player.getBlockPos(), true) : !awayFromSite());
     }
 
     public BlockPos site() { return service.pos() == null ? shulkerPos : service.pos(); }
-    public boolean inCurrentDimension() { return dimension != null && dimension.equals(this.world.identity().dimensionKey()); }
+    public boolean inCurrentDimension() { return dimension != null && dimension.equals(world.identity().dimensionKey()); }
 
     public boolean shulkerStanding() {
         return shulker != null && (shulker.tracked() || shulker.placementRequested() && shulkerBlockPresent());
@@ -159,19 +159,19 @@ public final class HunterRegear {
     boolean shulkerPlaced() { return shulkerStanding() && shulkerBlockPresent(); }
 
     public boolean shulkerBlockPresent() {
-        return this.world.loaded(shulker.pos()) && shulker.signature().matchesBlock(this.world.state(shulker.pos()));
+        return world.loaded(shulker.pos()) && shulker.signature().matchesBlock(world.state(shulker.pos()));
     }
 
     public boolean shulkerInInventory() {
-        return shulker != null && this.world.countMatching(shulker.signature()::matches) > 0;
+        return shulker != null && world.countMatching(shulker.signature()::matches) > 0;
     }
 
-    boolean breakPickaxeAvailable() { return this.world.countMatching(HunterRegear::breakPickaxe) > 0; }
+    boolean breakPickaxeAvailable() { return world.countMatching(HunterRegear::breakPickaxe) > 0; }
 
     private boolean lowBoxCase() {
         if (needs.enderChests() <= needs.enderChestFloor() + 1 || !breakPickaxeAvailable()) return false;
         List<HunterSupplyNeed> triggers = needs.triggers();
-        return boxShort() || !this.flightReserveReached() && triggers.size() == 1 && triggers.getFirst().kind() == HunterSupplyKind.OBSIDIAN;
+        return boxShort() || !flightReserveReached() && triggers.size() == 1 && triggers.getFirst().kind() == HunterSupplyKind.OBSIDIAN;
     }
 
     private void chooseBoxShape() {
@@ -180,13 +180,13 @@ public final class HunterRegear {
 
     boolean lowBoxConversionDue() {
         return boxBuilt() && box.low() && !spareConversionClosed && !hasShortage() && (spare.running()
-            || this.world.count(Items.OBSIDIAN) < needs.obsidianTarget()
+            || world.count(Items.OBSIDIAN) < needs.obsidianTarget()
                 && needs.enderChests() > needs.enderChestFloor() + 1 && breakPickaxeAvailable());
     }
 
     boolean spareConversionDue() {
-        return !spareConversionClosed && !hasShortage() && (spare.running() || (service.confirmed() && this.settings.autopilot()
-            && this.world.count(Items.OBSIDIAN) < needs.obsidianTarget()
+        return !spareConversionClosed && !hasShortage() && (spare.running() || (service.confirmed() && settings.autopilot()
+            && world.count(Items.OBSIDIAN) < needs.obsidianTarget()
             && needs.enderChests() > needs.enderChestFloor() + 1 && breakPickaxeAvailable()));
     }
 
@@ -194,12 +194,12 @@ public final class HunterRegear {
         if (impossible != null) return impossible;
         if (boxShort()) return BOX_SHORTAGE;
         if (boxBuilt() && box.low()) return null;
-        if (service.placed() || service.present(this.world)) return null;
+        if (service.placed() || service.present(world)) return null;
         if (!spareChestAvailable()) return "no spare ender chest";
         if (!breakPickaxeAvailable()) return "no pickaxe without silk touch";
-        if (this.world.client().player.isGliding() && this.noChestplate()) return "no chestplate";
+        if (world.client().player.isGliding() && noChestplate()) return "no chestplate";
         int free = needs.freeSlots();
-        int obsidian = this.world.count(Items.OBSIDIAN);
+        int obsidian = world.count(Items.OBSIDIAN);
         int needed = HunterRegearNeeds.reservedSlots(obsidian) + (box.known() ? 0 : 1);
         if (free < needed) return HunterRegearNeeds.inventoryFull(free, obsidian);
         return null;
@@ -207,7 +207,7 @@ public final class HunterRegear {
 
     public String step() {
         if (failure != null) return "failed " + failures + ": " + failure;
-        if (!started) return this.regearRequested ? "requested" : "idle";
+        if (!started) return regearRequested ? "requested" : "idle";
         if (done) return "done";
         if (awayFromSite()) return "RETURN_SITE";
         if (impossible()) return "EXHAUSTED: " + impossibleReason();
@@ -234,7 +234,7 @@ public final class HunterRegear {
         stepFailures.clear();
         placementFailures.clear();
         spareConversionClosed = false;
-        dimension = this.world.identity().dimensionKey();
+        dimension = world.identity().dimensionKey();
         done = false;
         failure = null;
         impossible = null;
@@ -244,8 +244,8 @@ public final class HunterRegear {
         shulkerReturns = 0;
         rejectedBoxes.clear();
         started = true;
-        this.runtime.log("REGEAR_START needs=" + needs.triggerSummary() + " requested=" + (this.regearRequested ? Objects.toString(requestReason,
-            "unknown") : "none") + this.branch.operationPosition());
+        runtime.log("REGEAR_START needs=" + needs.triggerSummary() + " requested=" + (regearRequested ? Objects.toString(requestReason,
+            "unknown") : "none") + branch.operationPosition());
     }
 
     public void tick(long tick, Sensors sensors) {
@@ -261,10 +261,10 @@ public final class HunterRegear {
             reason = "off the box floor for " + BOX_MISSED_TICKS + " ticks";
         }
         recovery.noteBoxForgotten();
-        this.runtime.log("REGEAR_BOX_FORGOTTEN center=" + (box.known() ? box.center().toShortString() : "none") + " forgotten=" + recovery.forgottenBoxes()
+        runtime.log("REGEAR_BOX_FORGOTTEN center=" + (box.known() ? box.center().toShortString() : "none") + " forgotten=" + recovery.forgottenBoxes()
             + "/" + MAX_FORGOTTEN_BOXES + " platformFailures=" + recovery.platformFailures() + " reason=" + reason);
         if (box.known()) rejectedBoxes.add(box.center());
-        box.release(this.outputs.mining());
+        box.release(outputs.mining());
         box.clear();
         recovery.noteFloorReset();
         save(ctx, "box-missed");
@@ -274,26 +274,26 @@ public final class HunterRegear {
     public void complete(TickContext ctx) {
         done = true;
         failures = 0;
-        this.regearRequested = false;
-        this.hold.regearDone();
-        obsidianExhausted = this.world.count(Items.OBSIDIAN) < needs.obsidianTarget();
-        if (this.hold.crossingRefused()) {
-            String refusal = HunterPortalMaterials.refusal(this.player, this.settings);
-            this.hold.noteCrossingRefused(refusal != null);
-            this.hold.noteCrossingRefusal(refusal);
+        regearRequested = false;
+        hold.regearDone();
+        obsidianExhausted = world.count(Items.OBSIDIAN) < needs.obsidianTarget();
+        if (hold.crossingRefused()) {
+            String refusal = HunterPortalMaterials.refusal(player, settings);
+            hold.noteCrossingRefused(refusal != null);
+            hold.noteCrossingRefusal(refusal);
         }
-        this.runtime.log("REGEAR_DONE obsidian=" + this.world.count(Items.OBSIDIAN) + " enderChests=" + needs.enderChests());
+        runtime.log("REGEAR_DONE obsidian=" + world.count(Items.OBSIDIAN) + " enderChests=" + needs.enderChests());
         save(ctx, "done");
     }
 
     public void stepFailed(TickContext ctx, String label) {
-        String reason = this.runState.failure(ctx);
+        String reason = runState.failure(ctx);
         int attempt = stepFailures.merge(label, 1, Integer::sum);
         if (boxBuilt() && attempt < STEP_ATTEMPTS) {
-            this.runtime.log("REGEAR_STEP_RETRY step=" + label + " attempt=" + attempt + "/" + STEP_ATTEMPTS + " reason=" + reason);
+            runtime.log("REGEAR_STEP_RETRY step=" + label + " attempt=" + attempt + "/" + STEP_ATTEMPTS + " reason=" + reason);
             return;
         }
-        this.runState.noteFailure(ctx, "REGEAR_STEP");
+        runState.noteFailure(ctx, "REGEAR_STEP");
         if (boxBuilt() && label.equals("SPARE")) {
             spareConversionClosed = true;
             spare.endConversion();
@@ -309,8 +309,8 @@ public final class HunterRegear {
         if (done || impossible != null || failure != null) return;
         failure = reason;
         failures++;
-        retryAt = ctx.tick() + this.settings.integer("regear-retry-seconds") * 20L;
-        this.runtime.log("REGEAR_FAILED count=" + failures + " reason=" + reason);
+        retryAt = ctx.tick() + settings.integer("regear-retry-seconds") * 20L;
+        runtime.log("REGEAR_FAILED count=" + failures + " reason=" + reason);
         if (!standing()) forgetSite();
         save(ctx, "failed");
     }
@@ -328,38 +328,38 @@ public final class HunterRegear {
 
     public void releaseBox(TickContext ctx) {
         releaseTool();
-        box.release(this.outputs.mining());
+        box.release(outputs.mining());
         box.clear();
         save(ctx, "box-released");
     }
 
     public void request(TickContext ctx, String reason) {
-        this.regearRequested = true;
+        regearRequested = true;
         requestReason = reason;
-        this.runtime.log("REGEAR_REQUESTED reason=" + reason);
+        runtime.log("REGEAR_REQUESTED reason=" + reason);
         save(ctx, "requested");
     }
 
     public void refreshSupplies(TickContext ctx) {
-        if (obsidianExhausted && this.world.count(Items.OBSIDIAN) >= needs.obsidianTarget()) {
+        if (obsidianExhausted && world.count(Items.OBSIDIAN) >= needs.obsidianTarget()) {
             obsidianExhausted = false;
             save(ctx, "obsidian-restored");
         }
-        if (this.hold.crossingRefused() && HunterPortalMaterials.refusal(this.player, this.settings) == null) {
-            this.hold.noteCrossingRefused(false);
-            this.hold.noteCrossingRefusal(null);
+        if (hold.crossingRefused() && HunterPortalMaterials.refusal(player, settings) == null) {
+            hold.noteCrossingRefused(false);
+            hold.noteCrossingRefusal(null);
         }
     }
 
     public void holdTool(BlockPos pos, int slot) {
-        this.outputs.mining().trackTemporaryBlock(pos);
-        this.outputs.mining().holdTool(pos, slot);
+        outputs.mining().trackTemporaryBlock(pos);
+        outputs.mining().holdTool(pos, slot);
         toolHeld = true;
     }
 
     public void releaseTool() {
         if (!toolHeld) return;
-        this.outputs.mining().releaseTool();
+        outputs.mining().releaseTool();
         toolHeld = false;
     }
 
@@ -369,7 +369,7 @@ public final class HunterRegear {
     }
 
     public void noteShulkerContents(TickContext ctx) {
-        shulker.contents(ctx, this.outputs.inventory());
+        shulker.contents(ctx, outputs.inventory());
         save(ctx, "shulker-contents");
     }
 
@@ -380,36 +380,36 @@ public final class HunterRegear {
 
     InventoryTransaction takeShulkerTransaction() {
         requireShulker();
-        return this.outputs.inventory().takeShulker(shulker.signature());
+        return outputs.inventory().takeShulker(shulker.signature());
     }
 
     InventoryTransaction storeShulkerTransaction() {
         requireShulker();
-        return this.outputs.inventory().storeShulker(shulker.signature());
+        return outputs.inventory().storeShulker(shulker.signature());
     }
 
     public void save(TickContext ctx, String event) {
-        this.journal.equipment(ctx, JOURNAL, json().toString());
-        this.journal.milestone(ctx, "regear " + event);
+        journal.equipment(ctx, JOURNAL, json().toString());
+        journal.milestone(ctx, "regear " + event);
     }
 
     public void restore(TickContext ctx, boolean resetRequested) {
-        String saved = this.journal.equipment(ctx, JOURNAL);
+        String saved = journal.equipment(ctx, JOURNAL);
         if (saved.isEmpty()) return;
         try {
             JsonObject state = JsonParser.parseString(saved).getAsJsonObject();
             dimension = state.get("dimension").getAsString();
             if (!inCurrentDimension()) {
-                this.runtime.log("REGEAR_STATE_DROPPED reason=dimension changed");
+                runtime.log("REGEAR_STATE_DROPPED reason=dimension changed");
                 reset();
                 return;
             }
             started = state.get("started").getAsBoolean();
             done = state.get("done").getAsBoolean();
-            this.regearRequested = state.get("requested").getAsBoolean();
-            if (this.regearRequested && !started && !needs.triggered()) {
-                this.regearRequested = false;
-                this.runtime.log("REGEAR_REQUEST_DROPPED reason=no minimum below its threshold");
+            regearRequested = state.get("requested").getAsBoolean();
+            if (regearRequested && !started && !needs.triggered()) {
+                regearRequested = false;
+                runtime.log("REGEAR_REQUEST_DROPPED reason=no minimum below its threshold");
             }
             suppliesTaken = state.get("suppliesTaken").getAsBoolean();
             stored = state.get("stored").getAsBoolean();
@@ -422,27 +422,27 @@ public final class HunterRegear {
             spare.read(state.getAsJsonObject("spare"));
             box.read(state.has("box") ? state.getAsJsonObject("box") : null);
             if (state.get("shulkerChosen").getAsBoolean()) {
-                shulker = new TemporaryEquipment(SHULKER, shulkerPos, false, this.world, this.journal);
+                shulker = new TemporaryEquipment(SHULKER, shulkerPos, false, world, journal);
                 shulker.restore(ctx);
                 shulker.signature();
             }
             if (resetRequested) {
-                if (standing()) this.runtime.log("REGEAR_FORGOTTEN left=" + String.join(", ", standingItems()));
+                if (standing()) runtime.log("REGEAR_FORGOTTEN left=" + String.join(", ", standingItems()));
                 reset();
                 save(ctx, "reset");
                 return;
             }
-            this.runtime.log("REGEAR_STATE_RESTORED started=" + started + " done=" + done + " failures=" + failures
+            runtime.log("REGEAR_STATE_RESTORED started=" + started + " done=" + done + " failures=" + failures
                 + " service=" + (service.pos() == null ? "none" : service.pos().toShortString()) + " shulker=" + (shulker != null));
         } catch (RuntimeException ex) {
-            this.runtime.log("REGEAR_STATE_UNREADABLE reason=" + ex.getMessage());
+            runtime.log("REGEAR_STATE_UNREADABLE reason=" + ex.getMessage());
             reset();
         }
     }
 
     public boolean awayFromSite() {
         if (!cleanupNeeded()) return false;
-        BlockPos feet = this.world.feet();
+        BlockPos feet = world.feet();
         return service.pos() != null && service.pos().getSquaredDistance(feet) > 1024
             || shulkerPos != null && shulkerPos.getSquaredDistance(feet) > 1024;
     }
@@ -496,17 +496,17 @@ public final class HunterRegear {
         failure = null;
         impossible = null;
         requestReason = null;
-        this.hold.regearDone();
-        this.regearRequested = false;
+        hold.regearDone();
+        regearRequested = false;
         obsidianExhausted = false;
     }
 
     private JsonObject json() {
         JsonObject state = new JsonObject();
-        state.addProperty("dimension", dimension == null ? this.world.identity().dimensionKey() : dimension);
+        state.addProperty("dimension", dimension == null ? world.identity().dimensionKey() : dimension);
         state.addProperty("started", started);
         state.addProperty("done", done);
-        state.addProperty("requested", this.regearRequested);
+        state.addProperty("requested", regearRequested);
         if (requestReason != null) state.addProperty("requestReason", requestReason);
         state.addProperty("suppliesTaken", suppliesTaken);
         state.addProperty("stored", stored);
@@ -525,27 +525,27 @@ public final class HunterRegear {
     }
 
     boolean flightReserveReached() {
-        return this.movement.flightPlan() != null && this.movement.flightPlan().budget() != null
-            && (this.movement.flightPlan().world().countMatching(Rockets::isPlain) < this.movement.flightPlan().budget().tripRockets(1, 0, false)
-                || this.movement.flightPlan().totalDurability() <= this.movement.flightPlan().returnWear() + 16);
+        return movement.flightPlan() != null && movement.flightPlan().budget() != null
+            && (movement.flightPlan().world().countMatching(Rockets::isPlain) < movement.flightPlan().budget().tripRockets(1, 0, false)
+                || movement.flightPlan().totalDurability() <= movement.flightPlan().returnWear() + 16);
     }
 
     public boolean noChestplate() {
-        return !GliderSwap.isChestPiece(this.world.client().player.getEquippedStack(EquipmentSlot.CHEST))
-            && this.world.countMatching(GliderSwap::isChestPiece) == 0;
+        return !GliderSwap.isChestPiece(world.client().player.getEquippedStack(EquipmentSlot.CHEST))
+            && world.countMatching(GliderSwap::isChestPiece) == 0;
     }
 
-    public boolean flightBudgetShort() { return this.flightRecovery.flightFailureCode() == FailureCode.BUDGET; }
+    public boolean flightBudgetShort() { return flightRecovery.flightFailureCode() == FailureCode.BUDGET; }
 
-    public boolean noFreeInventorySlot() { return new InventoryLayout(this.world).freeSlot() < 0; }
+    public boolean noFreeInventorySlot() { return new InventoryLayout(world).freeSlot() < 0; }
 
     public void noteInventoryFull() {
-        if (this.runState.clockTick() - inventoryFullLoggedAt < INVENTORY_FULL_LOG_TICKS || !this.noFreeInventorySlot()) return;
-        inventoryFullLoggedAt = this.runState.clockTick();
-        this.runtime.log("INVENTORY_FULL");
+        if (runState.clockTick() - inventoryFullLoggedAt < INVENTORY_FULL_LOG_TICKS || !noFreeInventorySlot()) return;
+        inventoryFullLoggedAt = runState.clockTick();
+        runtime.log("INVENTORY_FULL");
     }
 
-    public boolean glidingWithoutChestplate() { return !this.session.stateRestored() && this.world.client().player.isGliding() && this.noChestplate(); }
+    public boolean glidingWithoutChestplate() { return !session.stateRestored() && world.client().player.isGliding() && noChestplate(); }
 
     public boolean regearRequested() { return regearRequested; }
 
@@ -589,7 +589,7 @@ public final class HunterRegear {
         } else {
             shortage = blocked != null ? blocked : contents.stream().anyMatch(com.hunterbuddy.behavior.mc.inventory.ShulkerSignature::isShulker)
                 ? "supplies missing: " + String.join(", ", missing) : "no supply shulker";
-            this.runtime.log("REGEAR_SUPPLIES_MISSING " + missing);
+            runtime.log("REGEAR_SUPPLIES_MISSING " + missing);
         }
     }
 

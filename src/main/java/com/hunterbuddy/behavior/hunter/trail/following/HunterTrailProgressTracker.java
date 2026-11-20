@@ -18,8 +18,8 @@ public final class HunterTrailProgressTracker {
 
     public HunterTrailProgress trailProgress() {
         return new HunterTrailProgress(Double.isNaN(trailStartX) ? null : trailStartX, Double.isNaN(trailStartZ) ? null : trailStartZ,
-            trailMaximum, trailProven, trailGainAt < 0 ? null : this.runState.clockTick() - trailGainAt,
-                trailObservedAt < 0 ? null : this.runState.clockTick() - trailObservedAt);
+            trailMaximum, trailProven, trailGainAt < 0 ? null : runState.clockTick() - trailGainAt,
+                trailObservedAt < 0 ? null : runState.clockTick() - trailObservedAt);
     }
 
     public void restoreTrailProgress(HunterTrailProgress progress) {
@@ -27,8 +27,8 @@ public final class HunterTrailProgressTracker {
         trailStartZ = progress.startZ() == null ? Double.NaN : progress.startZ();
         trailMaximum = progress.maximum();
         trailProven = progress.proven();
-        trailGainAt = progress.gainAge() == null ? -1 : this.runState.clockTick() - progress.gainAge();
-        trailObservedAt = progress.observedAge() == null ? -1 : this.runState.clockTick() - progress.observedAge();
+        trailGainAt = progress.gainAge() == null ? -1 : runState.clockTick() - progress.gainAge();
+        trailObservedAt = progress.observedAge() == null ? -1 : runState.clockTick() - progress.observedAge();
     }
 
     public void resetTrailProgress() {

@@ -1,12 +1,23 @@
 package com.hunterbuddy.behavior.hunter.route.pilot;
 
+import com.hunterbuddy.behavior.hunter.route.acquisition.HunterAcquisition;
+import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossingRun;
+import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNavigation;
+import com.hunterbuddy.behavior.hunter.flight.travel.HunterPlayerView;
+import com.hunterbuddy.behavior.hunter.route.orders.HunterBranchRequests;
+import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteSession;
+import com.hunterbuddy.behavior.hunter.trail.following.HunterTrailObservation;
+import com.hunterbuddy.behavior.mc.navigation.BaritoneBridge;
+import com.hunterbuddy.behavior.hunter.flight.travel.HunterMovement;
+import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
+import com.hunterbuddy.behavior.hunter.route.composition.HunterRunState;
+import com.hunterbuddy.behavior.resource.Outputs;
 import com.hunterbuddy.behavior.hunter.flight.recovery.HunterFlightRecovery;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchRun;
 import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionRun;
 import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirApproach;
 import com.hunterbuddy.behavior.hunter.journal.activity.HunterActivity;
-import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.trail.exits.HunterExitRegistry;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterFrontGoal;
@@ -19,6 +30,24 @@ import java.util.Set;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterPilotGoals {
+    private final HunterPilotPosition position;
+    private final HunterPilotCourse courseRun;
+    private final Outputs outputs;
+    private final HunterRunState runState;
+    private final HunterRouteRuntime runtime;
+    private final HunterSelectionRun selection;
+    private final HunterFlightRecovery flightRecovery;
+    private final HunterMovement movement;
+    private final BaritoneBridge baritone;
+    private final HunterTrailObservation trailObservation;
+    private final HunterRouteSession session;
+    private final HunterBranchRequests requests;
+    private final HunterPlayerView player;
+    private final HunterNavigation navigation;
+    private final HunterCrossingRun crossingRun;
+    private final HunterBranchRun branch;
+    private final HunterAcquisition acquisition;
+
     private final Map<String, Set<Long>> refused = new HashMap<>();
 
     private final Map<String, Set<Long>> reached = new HashMap<>();
@@ -47,7 +76,7 @@ public final class HunterPilotGoals {
         long cell = HunterPilotCourse.cellOf(destination);
         int attempts = countFailure(cell);
         double distance = Math.hypot(sensors.x() - destination.getX(), sensors.z() - destination.getZ());
-        route.runtime().log("FLIGHT_MISSED tick=" + route.runState().clockTick() + " goal=" + destination.toShortString()
+        runtime.log("FLIGHT_MISSED tick=" + runState.clockTick() + " goal=" + destination.toShortString()
             + " reason=landed-out-of-zone distance=" + Math.round(distance) + " limit=" + Math.round(position.landingMargin()) + " attempts=" + attempts);
         if (attempts >= FLIGHT_FAILURES_PER_GOAL) abandonGoal(cell);
         relaunchPending = true;
@@ -57,7 +86,7 @@ public final class HunterPilotGoals {
 
     private void abandonGoal(long cell) {
         refused.computeIfAbsent(courseRun.memoryKey(), key -> new HashSet<>()).add(cell);
-        route.runtime().log("TRANSIT_ABANDONED tick=" + route.runState().clockTick() + " goal=" + HunterCell.x(cell) + "," + HunterCell.z(cell) + " reason=budget-exhausted");
+        runtime.log("TRANSIT_ABANDONED tick=" + runState.clockTick() + " goal=" + HunterCell.x(cell) + "," + HunterCell.z(cell) + " reason=budget-exhausted");
     }
 
     private int countFailure(long cell) {
@@ -69,7 +98,7 @@ public final class HunterPilotGoals {
         if (destination != null && blockedDestinationHeld(sensors)) return destination;
         noteFlight(sensors);
         renewAfterFailure();
-        if (relaunchPending && destination != null && !route.outputs().completedElytra(destination)) relaunchPending = false;
+        if (relaunchPending && destination != null && !outputs.completedElytra(destination)) relaunchPending = false;
         boolean finished = !relaunchPending && (destinationCompleted(sensors) || landedAfterFlight(sensors));
         boolean completed = finished && withinZone(sensors);
         if (finished && !completed) {
@@ -81,7 +110,7 @@ public final class HunterPilotGoals {
         if (!completed && groundCommandHeld(sensors)) return destination;
         if (proposed != null) return adopt(proposed);
         if (destination != null && !unavailable(HunterPilotCourse.cellOf(destination)) && !completed
-            && (route.baritone().elytraActive() || route.outputs().launchedElytra(destination))) {
+            && (baritone.elytraActive() || outputs.launchedElytra(destination))) {
             return destination;
         }
         return destination = null;
@@ -92,7 +121,7 @@ public final class HunterPilotGoals {
             failedEnded = false;
             return;
         }
-        if (route.outputs().completedElytra(destination)) failedEnded = true;
+        if (outputs.completedElytra(destination)) failedEnded = true;
         else if (failedEnded) failedGoal = flewToDestination = failedEnded = false;
     }
 
@@ -106,22 +135,22 @@ public final class HunterPilotGoals {
     private void noteFlight(Sensors sensors) {
         if (destination == null) return;
         if (sensors.gliding()) flewToDestination = true;
-        if (flewToDestination && sensors.gliding() && !route.baritone().elytraActive() && route.outputs().launchedElytra(destination)) failedGoal = true;
+        if (flewToDestination && sensors.gliding() && !baritone.elytraActive() && outputs.launchedElytra(destination)) failedGoal = true;
     }
 
     private boolean landedAfterFlight(Sensors sensors) {
         return destination != null && flewToDestination && !failedGoal && sensors.onGround() && !sensors.gliding()
-            && !route.baritone().elytraActive() && route.outputs().completedElytra(destination);
+            && !baritone.elytraActive() && outputs.completedElytra(destination);
     }
 
     private boolean destinationCompleted(Sensors sensors) {
-        return destination != null && !failedGoal && sensors.onGround() && !sensors.gliding() && route.outputs().completedElytra(destination)
+        return destination != null && !failedGoal && sensors.onGround() && !sensors.gliding() && outputs.completedElytra(destination)
             && Math.hypot(sensors.x() - destination.getX(), sensors.z() - destination.getZ()) <= position.landingMargin();
     }
 
     private boolean groundCommandHeld(Sensors sensors) {
         return destination != null && sensors.onGround() && !sensors.gliding() && !unavailable(HunterPilotCourse.cellOf(destination))
-            && route.outputs().launchedElytra(destination);
+            && outputs.launchedElytra(destination);
     }
 
     void noteFlightFailure() {
@@ -129,33 +158,25 @@ public final class HunterPilotGoals {
         failedGoal = true;
         long cell = HunterPilotCourse.cellOf(destination);
         int count = countFailure(cell);
-        route.runtime().log("PILOT_FLIGHT_FAILURE goal=" + destination.toShortString() + " attempts=" + count);
+        runtime.log("PILOT_FLIGHT_FAILURE goal=" + destination.toShortString() + " attempts=" + count);
         if (count >= FLIGHT_FAILURES_PER_GOAL) refused.computeIfAbsent(courseRun.memoryKey(), key -> new HashSet<>()).add(cell);
     }
 
     void rememberRejection() {
-        if (destination != null && courseRun.memoryKey() != null && route.flightRecovery().rejectedFlight(destination) != null)
+        if (destination != null && courseRun.memoryKey() != null && flightRecovery.rejectedFlight(destination) != null)
             refused.computeIfAbsent(courseRun.memoryKey(), key -> new HashSet<>()).add(HunterPilotCourse.cellOf(destination));
     }
 
     boolean unavailable(long cell) {
         return refused.getOrDefault(courseRun.memoryKey(), Set.of()).contains(cell) || isReached(cell)
-            || route.flightRecovery().rejectedFlight(route.navigation().point(cell, route.player().feet().getY())) != null;
+            || flightRecovery.rejectedFlight(navigation.point(cell, player.feet().getY())) != null;
     }
 
     boolean isReached(long cell) { return reached.getOrDefault(courseRun.memoryKey(), Set.of()).contains(cell); }
 
     boolean hasReachedGoals() { return !reached.getOrDefault(courseRun.memoryKey(), Set.of()).isEmpty(); }
 
-    private final HunterRoute route;
-    private final HunterPilotPosition position;
-    private final HunterPilotCourse courseRun;
 
-    HunterPilotGoals(HunterRoute route, HunterPilotPosition position, HunterPilotCourse courseRun) {
-        this.route = route;
-        this.position = position;
-        this.courseRun = courseRun;
-    }
 
     BlockPos destination() {
         return destination;
@@ -164,14 +185,14 @@ public final class HunterPilotGoals {
     void beginBranch() {
         destination = null;
         followCandidate = null;
-        route.trailObservation().noteNativeEnd(false);
+        trailObservation.noteNativeEnd(false);
     }
 
     void noteReached(long cell) {
         reached.computeIfAbsent(courseRun.memoryKey(), key -> new HashSet<>()).add(cell);
     }
 
-    HunterFrontGoal.Goal choose(HunterFrontPath.Found found, HunterFrontTerrain terrain, java.util.function.LongPredicate unavailable) {
+    HunterFrontGoal.Goal choose(HunterFrontTerrain terrain, java.util.function.LongPredicate unavailable) {
         return goals.choose(found, terrain, unavailable);
     }
 
@@ -179,7 +200,7 @@ public final class HunterPilotGoals {
         return goals.reachable(found, terrain, unavailable);
     }
 
-    String refusals(HunterFrontPath.Found found, HunterFrontTerrain terrain, java.util.function.LongPredicate unavailable) {
+    String refusals(HunterFrontTerrain terrain, java.util.function.LongPredicate unavailable) {
         return goals.refusals(found, terrain, unavailable);
     }
 
@@ -207,7 +228,7 @@ public final class HunterPilotGoals {
     }
 
     String activityReason(String returning) {
-        HunterSelectionRun selection = route.selection();
+        HunterSelectionRun selection = this.selection;
         if (selection.active()) {
             var plan = selection.plan();
             return "Following selection " + Math.min(plan.index() + 1, plan.steps().size()) + "/" + plan.steps().size();
@@ -225,32 +246,32 @@ public final class HunterPilotGoals {
     }
 
     boolean endMode() {
-        if (route.selection().active()) return !route.selection().following();
-        HunterBranchRun branch = route.branch();
-        return !branch.following() || route.trailObservation().nativeEndConfirmed() || route.acquisition().returningToAnchor() || branch.frontierChosen()
+        if (selection.active()) return !selection.following();
+        HunterBranchRun branch = this.branch;
+        return !branch.following() || trailObservation.nativeEndConfirmed() || acquisition.returningToAnchor() || branch.frontierChosen()
             || branch.returnToTrailDue()
             || relocationDue();
     }
 
     private boolean relocationDue() {
-        if (relocationAt != route.runState().clockTick()) {
-            relocationAt = route.runState().clockTick();
-            relocation = route.crossingRun().crossingDueNow() || route.trailObservation().inspectionPending() || route.requests().requestDue();
+        if (relocationAt != runState.clockTick()) {
+            relocationAt = runState.clockTick();
+            relocation = crossingRun.crossingDueNow() || trailObservation.inspectionPending() || requests.requestDue();
         }
         return relocation;
     }
 
     void confirmEnd(HunterExitRegistry exits) {
         boolean confirmed = !perceptionPending && found.outcome() == HunterFrontPath.Outcome.CLOSED && found.others().isEmpty();
-        int open = exits.open(route.session().dimension()).size();
-        if (confirmed && !route.trailObservation().nativeEndConfirmed()) route.runtime().log("TRAIL_END tick=" + route.runState().clockTick() + " player="
+        int open = exits.open(session.dimension()).size();
+        if (confirmed && !trailObservation.nativeEndConfirmed()) runtime.log("TRAIL_END tick=" + runState.clockTick() + " player="
             + HunterPilotCourse.describe(HunterPilotCourse.cellOf(position.point())) + " reason=" + (open == 0 ? "closed" : "all-refused") + " open=" + open);
-        route.trailObservation().noteNativeEnd(confirmed);
+        trailObservation.noteNativeEnd(confirmed);
     }
 
     void awaitPerception() {
         perceptionPending = true;
-        route.trailObservation().noteNativeEnd(false);
+        trailObservation.noteNativeEnd(false);
         followCandidate = null;
     }
 
@@ -261,7 +282,7 @@ public final class HunterPilotGoals {
 
     void markCourseMissing() {
         perceptionPending = true;
-        route.trailObservation().noteNativeEnd(false);
+        trailObservation.noteNativeEnd(false);
     }
 
     void observePerception(boolean waiting) {
@@ -279,7 +300,7 @@ public final class HunterPilotGoals {
 
     void chooseFrom(HunterFrontPath.Found searched, HunterFrontTerrain terrain) {
         found = searched;
-        goal = choose(found, terrain, this::unavailable);
+        goal = choose(terrain, this::unavailable);
     }
 
     void rememberProduced() {
@@ -307,8 +328,33 @@ public final class HunterPilotGoals {
     }
 
     private boolean blockedDestinationHeld(Sensors sensors) {
-        HunterFlightRecovery recovery = route.flightRecovery();
-        return recovery.blockedFlightControlRequired(sensors, route.movement().flightTarget())
+        HunterFlightRecovery recovery = flightRecovery;
+        return recovery.blockedFlightControlRequired(sensors, movement.flightTarget())
             && recovery.rejectedFlight(destination) == null && recovery.flightTargetAllowed(destination);
     }
+
+    HunterPilotGoals(HunterPilotPosition position, HunterPilotCourse courseRun, Outputs outputs, HunterRunState runState,
+                     HunterRouteRuntime runtime, HunterSelectionRun selection, HunterFlightRecovery flightRecovery,
+                     HunterMovement movement, BaritoneBridge baritone, HunterTrailObservation trailObservation, HunterRouteSession session,
+                     HunterBranchRequests requests, HunterPlayerView player, HunterNavigation navigation, HunterCrossingRun crossingRun,
+                     HunterBranchRun branch, HunterAcquisition acquisition) {
+        this.position = position;
+        this.courseRun = courseRun;
+        this.outputs = outputs;
+        this.runState = runState;
+        this.runtime = runtime;
+        this.selection = selection;
+        this.flightRecovery = flightRecovery;
+        this.movement = movement;
+        this.baritone = baritone;
+        this.trailObservation = trailObservation;
+        this.session = session;
+        this.requests = requests;
+        this.player = player;
+        this.navigation = navigation;
+        this.crossingRun = crossingRun;
+        this.branch = branch;
+        this.acquisition = acquisition;
+    }
+
 }

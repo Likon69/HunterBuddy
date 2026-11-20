@@ -35,20 +35,20 @@ public final class HunterAirArrival {
     public boolean reached(BlockPos point, HunterMoveKind kind) {
         if (reason != null) return true;
         transit = kind == HunterMoveKind.TRANSIT;
-        double dx = this.player.x() - point.getX();
-        double dz = this.player.z() - point.getZ();
+        double dx = player.x() - point.getX();
+        double dz = player.z() - point.getZ();
         double distance = Math.hypot(dx, dz);
         closest = Math.min(closest, distance);
         if (Double.isNaN(heading)) heading = switch (kind) {
-            case TRANSIT -> this.branch.frontier() == null ? this.movement.onwardHeading() : this.branch.frontier().heading();
-            case UNSEEN -> this.branch.modernTrail() == null ? this.movement.onwardHeading() : this.branch.modernTrail().unseenHeading();
+            case TRANSIT -> branch.frontier() == null ? movement.onwardHeading() : branch.frontier().heading();
+            case UNSEEN -> branch.modernTrail() == null ? movement.onwardHeading() : branch.modernTrail().unseenHeading();
             default -> Math.atan2(-dz, -dx);
         };
-        if (distance <= this.settings.decimal("air-arrival-blocks")) reason = Reason.RADIUS;
+        if (distance <= settings.decimal("air-arrival-blocks")) reason = Reason.RADIUS;
         else if (kind != HunterMoveKind.UNSEEN && passed(dx, dz)) reason = Reason.PASSED;
         if (reason == null) return false;
-        this.movement.finishFlightPoint();
-        this.runtime.log("MOVE_ARRIVED kind=" + kind + " closest=" + closest + " reason=" + reason.label);
+        movement.finishFlightPoint();
+        runtime.log("MOVE_ARRIVED kind=" + kind + " closest=" + closest + " reason=" + reason.label);
         return true;
     }
 

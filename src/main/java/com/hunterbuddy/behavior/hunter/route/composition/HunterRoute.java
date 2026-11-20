@@ -106,11 +106,13 @@ public final class HunterRoute {
         search = new HunterSearchSlots(runtime::log);
         pendingCells = new HunterPendingCells(world);
         crossingState = new HunterCrossingState(settings, runtime::log);
-        crossingLearning = new HunterCrossingLearning(new HunterKnowledge(new HunterSignalLearning(settings), new HunterCrossingCost(settings), new HunterCrossingGain(settings)), new HunterCrossingValue(settings));
+        crossingLearning = new HunterCrossingLearning(
+            new HunterKnowledge(new HunterSignalLearning(settings), new HunterCrossingCost(settings), new HunterCrossingGain(settings)),
+            new HunterCrossingValue(settings));
         trailChunks.kind(settings.trailKind());
         HunterUserPortals userPortals = new HunterUserPortals(settings, runtime::log, () -> runtime.world().arrival(), startOf(player));
         HunterCourse course = new HunterCourse();
-        HunterPilotPosition position = new HunterPilotPosition(this);
+        HunterPilotPosition position = new HunterPilotPosition(runtime, settings, player);
         HunterCrossingHold hold = new HunterCrossingHold(world, runtime::log);
         runState = new HunterRunState(settings, runtime);
         session = new HunterRouteSession(runtime);
@@ -126,7 +128,8 @@ public final class HunterRoute {
         acquisition = new HunterAcquisition(session, navigation, runtime, player.paletteChunksEnabled(), startHeading);
         branch = new HunterBranchRun(acquisition, runState, trailProgressTracker, navigation, session, player, settings, runtime, startHeading == null ? 0 : startHeading);
         choice = new HunterBranchChoice(branch, navigation, session, runState, search, player, runtime, settings, userPortals);
-        skipMemory = new HunterSkipMemory(branch, choice, passageZones, hold, exits, navigation, session, player, runState, crossingLearning, userPortals, settings, runtime, world);
+        skipMemory = new HunterSkipMemory(branch, choice, passageZones, hold, exits, navigation, session, player, runState,
+            crossingLearning, userPortals, settings, runtime, world);
         selection = new HunterSelectionRun(choice, exits, session, runtime, player);
         ownPortals = new HunterOwnPortals(choice, skipMemory, session, navigation, player, runState, runtime, userPortals);
         movement = new HunterMovement(selection, branch, acquisition, flightRecovery, navigation, session, runState,
@@ -143,8 +146,11 @@ public final class HunterRoute {
         crossingRun = new HunterCrossingRun(crossingApproach, ownPortals, regear, lineRun, skipMemory, passageZones, choice, branch, hold,
             passage, navigation, player, world, runtime);
         requests = new HunterBranchRequests(crossingRun, regear, branchControl, choice, branch, session, search, runtime);
-        pilot = new HunterPilot(this, course, position, exits, forks);
-        sessionKeeper = new HunterSessionKeeper(this);
+        pilot = new HunterPilot(runtime, settings, player, outputs, baritone, session, runState, navigation, branch, acquisition, choice,
+            search, selection, flightRecovery, movement, trailObservation, skipMemory, passageZones, lineRun, crossingRun, requests,
+            branchControl, course, position, exits, forks, lineTrails);
+        sessionKeeper = new HunterSessionKeeper(session, branch, branchControl, crossingRun, acquisition, choice, flightRecovery,
+            pendingCells, runState, runtime, skipMemory, passageZones, crossingLearning, lineRun, search, userPortals, pilot, selection);
         runtime.world().ignoreArrivalsWhile(crossingRun::botCrossing);
         sessionKeeper.switchDimension(HunterDimension.from(player.dimensionKey()));
     }
@@ -165,7 +171,7 @@ public final class HunterRoute {
         runState().noteRouteTick(tick);
         navigation().measureTuning(settings.tuning());
         if (player.present()) ownPortals().userPortals().observe(HunterDimension.from(player.dimensionKey()), player.x(), player.z());
-        if (passageZones().refresh(navigation(), session().dimension(), navigation().vd(), passageZones().crossings(), runtime.regions().grid(),
+        if (passageZones().refresh(session().dimension(), navigation().vd(), passageZones().crossings(), runtime.regions().grid(),
             runtime::log)) navigation().paths().invalidate();
     }
 

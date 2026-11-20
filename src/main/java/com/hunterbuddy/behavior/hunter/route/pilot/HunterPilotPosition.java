@@ -1,34 +1,36 @@
 package com.hunterbuddy.behavior.hunter.route.pilot;
 
+import com.hunterbuddy.behavior.hunter.flight.travel.HunterPlayerView;
+import com.hunterbuddy.behavior.hunter.route.composition.HunterSettings;
+import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hunter.flight.following.HunterTrailCourse;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
-import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterCourseSearch;
 
 public final class HunterPilotPosition {
+    private final HunterRouteRuntime runtime;
+    private final HunterSettings settings;
+    private final HunterPlayerView playerView;
+
     private static final int CELL_BLOCKS = 16;
-    private final HunterRoute route;
     private HunterGrid grid;
     private HunterGroundPoint player;
     private double margin;
     private int radius;
     private boolean grounded;
 
-    public HunterPilotPosition(HunterRoute route) {
-        this.route = route;
-    }
 
     public void refreshGrid() {
-        grid = route.runtime().regions().grid();
+        grid = runtime.regions().grid();
     }
 
     void observe(Sensors sensors) {
         player = new HunterGroundPoint(sensors.x() / CELL_BLOCKS, sensors.z() / CELL_BLOCKS);
-        margin = HunterTrailCourse.landingRisk(sensors, route.settings());
-        radius = Math.max(1, Math.min(HunterCourseSearch.VIEW_CHUNKS, route.player().viewDistance()));
+        margin = HunterTrailCourse.landingRisk(sensors, settings);
+        radius = Math.max(1, Math.min(HunterCourseSearch.VIEW_CHUNKS, playerView.viewDistance()));
         grounded = sensors.onGround() && !sensors.gliding();
     }
 
@@ -57,6 +59,13 @@ public final class HunterPilotPosition {
             if (!grid().wasReceived(HunterCell.key(HunterCell.x(cell) + dx, HunterCell.z(cell) + dz))) return true;
         }
         return false;
+    }
+
+
+    public HunterPilotPosition(HunterRouteRuntime runtime, HunterSettings settings, HunterPlayerView playerView) {
+        this.runtime = runtime;
+        this.settings = settings;
+        this.playerView = playerView;
     }
 
 }

@@ -31,7 +31,7 @@ public final class HunterPassageZones {
     private final Map<String, List<HunterPassageZone>> corridors = new LinkedHashMap<>();
     private List<HunterPassageZone> current = List.of();
 
-    public boolean refresh(HunterNavigation navigation, HunterDimension dimension, int radius, List<HunterCrossing> crossings, HunterGrid grid,
+    public boolean refresh(HunterDimension dimension, int radius, List<HunterCrossing> crossings, HunterGrid grid,
                     Consumer<String> log) {
         List<HunterPassageZone> next = withCorridors(around(dimension, radius, crossings, grid));
         if (grid != null) grid.publishPassageZones(next);
@@ -41,7 +41,7 @@ public final class HunterPassageZones {
         return true;
     }
 
-    public boolean open(HunterNode portal, HunterNavigation navigation, HunterGrid grid, int reach) {
+    public boolean open(HunterNode portal, HunterGrid grid, int reach) {
         String key = portal.dimension() + ":" + portal.id();
         if (corridors.containsKey(key)) return false;
         Long trail = nearestTrail(navigation, grid, portal, reach);
@@ -101,22 +101,22 @@ public final class HunterPassageZones {
 
     public void openPortalCorridor(HunterNode node) {
         if (node.square() != HunterNode.Square.SEEN_PORTAL) return;
-        if (this.open(node, this.navigation, this.runtime.regions().grid(), this.navigation.vd() + HunterTrailChunks.ALLOWED_REACH)) {
-            this.runtime.log("OFF_TRAIL_EXCEPTION_ENTERED reason=SEEN_PORTAL portal=" + node.id() + " dim=" + node.dimension() + " chunk=" + node.chunkX()
+        if (open(node, runtime.regions().grid(), navigation.vd() + HunterTrailChunks.ALLOWED_REACH)) {
+            runtime.log("OFF_TRAIL_EXCEPTION_ENTERED reason=SEEN_PORTAL portal=" + node.id() + " dim=" + node.dimension() + " chunk=" + node.chunkX()
                 + "," + node.chunkZ());
         }
     }
 
     public void closePortalCorridor(HunterNode node, String result) {
-        if (node != null && this.opened(node)) {
-            this.runtime.log("OFF_TRAIL_EXCEPTION_EXITED reason=SEEN_PORTAL portal=" + node.id() + " result=" + result + " kept=true");
+        if (node != null && opened(node)) {
+            runtime.log("OFF_TRAIL_EXCEPTION_EXITED reason=SEEN_PORTAL portal=" + node.id() + " result=" + result + " kept=true");
         }
     }
 
     public HunterCrossing openCrossing() {
         if (crossings.isEmpty()) return null;
         HunterCrossing crossing = crossings.getLast();
-        return crossing.to() == this.session.dimension() ? crossing : null;
+        return crossing.to() == session.dimension() ? crossing : null;
     }
 
     public List<HunterCrossing> crossings() { return List.copyOf(crossings); }

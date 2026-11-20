@@ -1,12 +1,35 @@
 package com.hunterbuddy.behavior.hunter.route.pilot;
 
+import com.hunterbuddy.behavior.hunter.trail.exits.HunterLineTrails;
+import com.hunterbuddy.behavior.hunter.route.pilot.HunterPilotPosition;
+import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchControl;
+import com.hunterbuddy.behavior.hunter.route.orders.HunterBranchRequests;
+import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossingRun;
+import com.hunterbuddy.behavior.hunter.route.line.HunterLineRun;
+import com.hunterbuddy.behavior.hunter.crossing.passage.HunterPassageZones;
+import com.hunterbuddy.behavior.hunter.crossing.choice.HunterSkipMemory;
+import com.hunterbuddy.behavior.hunter.trail.following.HunterTrailObservation;
+import com.hunterbuddy.behavior.hunter.flight.travel.HunterMovement;
+import com.hunterbuddy.behavior.hunter.flight.recovery.HunterFlightRecovery;
+import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionRun;
+import com.hunterbuddy.behavior.hunter.search.HunterSearchSlots;
+import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchChoice;
+import com.hunterbuddy.behavior.hunter.route.acquisition.HunterAcquisition;
+import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchRun;
+import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNavigation;
+import com.hunterbuddy.behavior.hunter.route.composition.HunterRunState;
+import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteSession;
+import com.hunterbuddy.behavior.mc.navigation.BaritoneBridge;
+import com.hunterbuddy.behavior.resource.Outputs;
+import com.hunterbuddy.behavior.hunter.flight.travel.HunterPlayerView;
+import com.hunterbuddy.behavior.hunter.route.composition.HunterSettings;
+import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
 import com.hunterbuddy.behavior.hunter.trail.exits.HunterForkExits;
 import com.hunterbuddy.behavior.hunter.trail.exits.HunterExitRegistry;
 import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hunter.flight.following.HunterFollowGoal;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterCourse;
 import com.hunterbuddy.behavior.hunter.journal.activity.HunterActivity;
-import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.route.line.HunterLineTrack;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterPilotCrossingOrders;
@@ -20,7 +43,8 @@ import net.minecraft.util.math.BlockPos;
 
 public final class HunterPilot {
 
-    private final HunterRoute route;
+    private final HunterSelectionRun selection;
+    private final HunterNavigation navigation;
     private final HunterPilotPosition position;
     private final HunterPilotCourse courseRun;
     private final HunterPilotGoals goalsRun;
@@ -31,17 +55,6 @@ public final class HunterPilot {
     private final HunterPilotExits exitsRun;
     private final HunterPilotCandidates candidates;
 
-    public HunterPilot(HunterRoute route, HunterCourse course, HunterPilotPosition position, HunterExitRegistry exits, HunterForkExits forks) {
-        this.route = route;
-        this.position = position;
-        courseRun = new HunterPilotCourse(route, position, course);
-        goalsRun = new HunterPilotGoals(route, position, courseRun);
-        progress = new HunterPilotProgress(route, position, courseRun, goalsRun);
-        exitsRun = new HunterPilotExits(route, position, goalsRun, exits, forks);
-        orders = exitsRun.orders();
-        crossingOrders = orders.crossings();
-        candidates = new HunterPilotCandidates(route, position, courseRun, goalsRun, exitsRun, orders);
-    }
 
     public HunterActivity.Target activityTarget() { return goalsRun.activityTarget(); }
     public boolean activityReturning() { return exitsRun.activityReturning(); }
@@ -56,7 +69,7 @@ public final class HunterPilot {
         courseRun.beginEvaluation();
         goalsRun.rememberRejection();
         goalsRun.beginEvaluation();
-        if (route.selection().active()) courseRun.prepareFlightFacts(sensors);
+        if (selection.active()) courseRun.prepareFlightFacts(sensors);
         else if (courseRun.prepareBranch(goalsRun, exitsRun)) courseRun.evaluateCourse(sensors, candidates, progress, goalsRun);
         progress.diagnose();
     }
@@ -115,8 +128,32 @@ public final class HunterPilot {
     public HunterCourse course() { return courseRun.course(); }
 
     public String courseEndOffset() {
-        HunterCourse course = route.pilot().course();
-        return course.empty() ? "none" : (HunterCell.x(course.end()) - route.navigation().x()) + "," + (HunterCell.z(course.end()) - route.navigation().z());
+        HunterCourse course = course();
+        return course.empty() ? "none" : (HunterCell.x(course.end()) - navigation.x()) + "," + (HunterCell.z(course.end()) - navigation.z());
     }
+
+
+    public HunterPilot(HunterRouteRuntime runtime, HunterSettings settings, HunterPlayerView player, Outputs outputs,
+                       BaritoneBridge baritone, HunterRouteSession session, HunterRunState runState, HunterNavigation navigation,
+                       HunterBranchRun branch, HunterAcquisition acquisition, HunterBranchChoice choice, HunterSearchSlots search,
+                       HunterSelectionRun selection, HunterFlightRecovery flightRecovery, HunterMovement movement,
+                       HunterTrailObservation trailObservation, HunterSkipMemory skipMemory, HunterPassageZones passageZones,
+                       HunterLineRun lineRun, HunterCrossingRun crossingRun, HunterBranchRequests requests,
+                       HunterBranchControl branchControl, HunterCourse course, HunterPilotPosition position, HunterExitRegistry exits,
+                       HunterForkExits forks, HunterLineTrails lineTrails) {
+        this.selection = selection;
+        this.navigation = navigation;
+        this.position = position;
+        courseRun = new HunterPilotCourse(position, course, runState, session, branch, navigation, runtime, trailObservation);
+        goalsRun = new HunterPilotGoals(position, courseRun, outputs, runState, runtime, selection, flightRecovery, movement, baritone,
+            trailObservation, session, requests, player, navigation, crossingRun, branch, acquisition);
+        progress = new HunterPilotProgress(position, courseRun, goalsRun, runState, settings, session, runtime, branch, acquisition,
+            choice, search, navigation, flightRecovery, player, branchControl, crossingRun, trailObservation);
+        exitsRun = new HunterPilotExits(position, goalsRun, exits, forks, runtime, session, navigation, lineRun, player, branch, selection,
+            settings, runState, crossingRun, this, acquisition, requests, choice, search, skipMemory, passageZones);
+        orders = exitsRun.orders();
+        crossingOrders = orders.crossings();
+        candidates = new HunterPilotCandidates(position, courseRun, goalsRun, exitsRun, orders, runState, navigation, runtime, selection, player, branch, this, session);
+        }
 
 }

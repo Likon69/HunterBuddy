@@ -49,26 +49,26 @@ public final class HunterBranchRun {
     public boolean publicLegRefused() { return legRefused; }
 
     public boolean traceLost() {
-        return following() && modernTrail == null && this.trailProgressTracker.trailGainAt() >= 0
-            && this.runState.routeTick() - this.trailProgressTracker.trailGainAt() >= this.trailProgressTracker.trailProgressTicks();
+        return following() && modernTrail == null && trailProgressTracker.trailGainAt() >= 0
+            && runState.routeTick() - trailProgressTracker.trailGainAt() >= trailProgressTracker.trailProgressTicks();
     }
 
     public boolean frontierChosen() { return frontier != null; }
 
-    public boolean branchOnHighway() { return following() && segment != null && this.navigation.highways().follows(this.session.dimension(), segment,
-        this.navigation.tuning()); }
+    public boolean branchOnHighway() { return following() && segment != null && navigation.highways().follows(session.dimension(), segment,
+        navigation.tuning()); }
 
-    public boolean following() { return lastKnown != null && this.acquisition.anchorReturn() == null && !frontierChosen(); }
+    public boolean following() { return lastKnown != null && acquisition.anchorReturn() == null && !frontierChosen(); }
 
     public boolean frontiersExhausted() { return noCurrentBranch() && frontierExhausted; }
 
-    public double acquisitionHeading() { return this.acquisition.startingHeading() == null ? this.heading() : this.acquisition.startingHeading(); }
+    public double acquisitionHeading() { return acquisition.startingHeading() == null ? heading() : acquisition.startingHeading(); }
 
-    public boolean keepsRestoredSegment() { return this.segment().era() == ChunkEra.OLD_112 && this.navigation.trailChunks().follows(this.segment().era()); }
+    public boolean keepsRestoredSegment() { return segment().era() == ChunkEra.OLD_112 && navigation.trailChunks().follows(segment().era()); }
 
     public void noteTrailProgress(TickContext ctx) {
-        if (this.lastKnown() == null || this.frontierChosen()) return;
-        this.trailProgressTracker.noteTrailProgress(ctx, modernTrail);
+        if (lastKnown() == null || frontierChosen()) return;
+        trailProgressTracker.noteTrailProgress(ctx, modernTrail);
     }
 
     public boolean noBranch() { return true; }
@@ -76,41 +76,41 @@ public final class HunterBranchRun {
     public boolean noCurrentBranch() { return lastKnown == null && !frontierChosen(); }
 
     public HunterBranchState branchState(boolean crossingSelected) {
-        return new HunterBranchState(this.acquisition.acquired(), segment, heading, lastKnown, frontier, modernTrail == null ? 0 : modernTrail.followed(),
-            modernTrail == null ? null : modernTrail.snapshot(this.runState.clockTick()), savedAt(crossingSelected), this.trailProgressTracker.trailProgress());
+        return new HunterBranchState(acquisition.acquired(), segment, heading, lastKnown, frontier, modernTrail == null ? 0 : modernTrail.followed(),
+            modernTrail == null ? null : modernTrail.snapshot(runState.clockTick()), savedAt(crossingSelected), trailProgressTracker.trailProgress());
     }
 
     private Long savedAt(boolean crossingSelected) {
-        boolean cannotSaveBranch = (!following() || crossingSelected || !this.player.present()
-            || HunterDimension.from(this.player.dimensionKey()) != this.session.dimension());
+        boolean cannotSaveBranch = (!following() || crossingSelected || !player.present()
+            || HunterDimension.from(player.dimensionKey()) != session.dimension());
         if (cannotSaveBranch) return null;
-        return HunterCell.key(this.navigation.x(), this.navigation.z());
+        return HunterCell.key(navigation.x(), navigation.z());
     }
 
     void beginLineReach(HunterFrontier branch) {
         lineReach = branch.id();
-        this.runtime.log("OFF_TRAIL_EXCEPTION_ENTERED reason=BRANCH_REACH branch=" + branch.id() + " dim=" + this.session.dimension());
+        runtime.log("OFF_TRAIL_EXCEPTION_ENTERED reason=BRANCH_REACH branch=" + branch.id() + " dim=" + session.dimension());
     }
 
     boolean lineReachActive() { return lineReach != null; }
 
     void endLineReach() {
         if (lineReach == null) return;
-        this.runtime.log("OFF_TRAIL_EXCEPTION_EXITED reason=BRANCH_REACH branch=" + lineReach);
+        runtime.log("OFF_TRAIL_EXCEPTION_EXITED reason=BRANCH_REACH branch=" + lineReach);
         lineReach = null;
     }
 
     public ChunkEra era() {
-        HunterGrid grid = this.runtime.regions().grid();
+        HunterGrid grid = runtime.regions().grid();
         int old = 0;
         int modern = 0;
-        for (long anchor : this.acquisition.eraAnchors()) {
-            ChunkEra era = this.navigation.era(grid, this.session.dimension(), HunterCell.x(anchor), HunterCell.z(anchor));
+        for (long anchor : acquisition.eraAnchors()) {
+            ChunkEra era = navigation.era(grid, session.dimension(), HunterCell.x(anchor), HunterCell.z(anchor));
             if (era == ChunkEra.OLD_112) old++;
             if (era == ChunkEra.MODERN_STORED) modern++;
         }
         if (old != modern) return old > modern ? ChunkEra.OLD_112 : ChunkEra.MODERN_STORED;
-        return lastKnown != null && this.navigation.era(grid, this.session.dimension(), HunterCell.x(lastKnown), HunterCell.z(lastKnown)) == ChunkEra.MODERN_STORED
+        return lastKnown != null && navigation.era(grid, session.dimension(), HunterCell.x(lastKnown), HunterCell.z(lastKnown)) == ChunkEra.MODERN_STORED
             ? ChunkEra.MODERN_STORED : ChunkEra.OLD_112;
     }
 
@@ -125,13 +125,13 @@ public final class HunterBranchRun {
     public String branchLabel() { return segment != null ? segment.id() : lastKnown != null ? "last-known" : "none"; }
 
     public String stage() {
-        if (this.acquisition.returningToAnchor()) return "RETURN";
-        if (this.frontierChosen()) return "TRANSIT";
-        return this.following() ? "FOLLOW" : "SELECT";
+        if (acquisition.returningToAnchor()) return "RETURN";
+        if (frontierChosen()) return "TRANSIT";
+        return following() ? "FOLLOW" : "SELECT";
     }
 
     public String operationPosition() {
-        HunterGrid grid = this.runtime.regions().grid();
+        HunterGrid grid = runtime.regions().grid();
         return " branch=" + (grid == null ? "none" : grid.trailMap().engaged()) + " cursor=" + (grid == null ? 0 : grid.trailMap().cursor());
     }
 

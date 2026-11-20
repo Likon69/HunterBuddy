@@ -33,8 +33,8 @@ final class HunterRegearApproach {
 
     void chooseNextTarget(BlockPos here) {
         airTargets.add(here);
-        airTarget = new HunterCrossingTargets(this.runtime.regions().grid(), this.session.dimension(), this.navigation.trailChunks(), this.world)
-            .shiftTarget(here, airTargets, this.branch.heading(), here.getY());
+        airTarget = new HunterCrossingTargets(runtime.regions().grid(), session.dimension(), navigation.trailChunks(), world)
+            .shiftTarget(here, airTargets, branch.heading(), here.getY());
     }
 
     HunterRegearApproach(HunterRouteRuntime runtime, HunterRouteSession session, HunterNavigation navigation, WorldReader world,

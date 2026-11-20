@@ -29,7 +29,7 @@ public final class HunterOwnPortals {
 
 
 
-    boolean otherDimensionBranchesOpen() { return this.choice.ledger().parkedOutside(this.session.dimension()) > 0; }
+    boolean otherDimensionBranchesOpen() { return choice.ledger().parkedOutside(session.dimension()) > 0; }
 
     public HunterPortal nearestUnused() {
         HunterPortal nearest = null;
@@ -41,49 +41,49 @@ public final class HunterOwnPortals {
     }
 
     public void noteOwnPortalFieldPending() {
-        if (unusedReaches().stream().anyMatch(reach -> Double.isNaN(reach.length()))) this.choice.markFieldPending();
+        if (unusedReaches().stream().anyMatch(reach -> Double.isNaN(reach.length()))) choice.markFieldPending();
     }
 
     private List<Reach> unusedReaches() {
-        HunterGrid grid = this.runtime.regions().grid();
+        HunterGrid grid = runtime.regions().grid();
         if (grid == null || !otherDimensionBranchesOpen()) return List.of();
         Long2ByteOpenHashMap cells = new Long2ByteOpenHashMap();
         List<Reach> reaches = new ArrayList<>();
-        for (HunterPortal portal : this.userPortals.returnable(this.session.dimension(), grid.portals().values()).stream()
+        for (HunterPortal portal : userPortals.returnable(session.dimension(), grid.portals().values()).stream()
             .sorted(Comparator.comparing(HunterPortal::id)).toList()) {
             if (queued(portal) || deepNether(portal)) continue;
-            reaches.add(new Reach(portal, this.navigation.travelDistance(grid, this.player.feet().getX() / 16.0, this.player.feet().getZ() / 16.0, key(portal), cells)));
+            reaches.add(new Reach(portal, navigation.travelDistance(grid, player.feet().getX() / 16.0, player.feet().getZ() / 16.0, key(portal), cells)));
         }
         return reaches;
     }
 
     public HunterNode queue(HunterPortal portal) {
-        HunterGrid grid = this.runtime.regions().grid();
+        HunterGrid grid = runtime.regions().grid();
         HunterNode node = node(portal);
         node.noteInspected(true);
         HunterNode stored = grid.nodes().getOrDefault(node.id(), node);
-        stored.noteQueuedAt(this.runState.clockTick());
+        stored.noteQueuedAt(runState.clockTick());
         if (stored == node) grid.putNode(stored);
         grid.touch(node.chunkX(), node.chunkZ());
-        this.skipMemory.retainSkip(stored.snapshot());
-        this.runtime.log("OWN_PORTAL_QUEUED portal=" + portal.id() + " node=" + node.id() + " dim=" + this.session.dimension()
-            + " otherDimensionBranches=" + this.choice.ledger().parkedOutside(this.session.dimension()));
+        skipMemory.retainSkip(stored.snapshot());
+        runtime.log("OWN_PORTAL_QUEUED portal=" + portal.id() + " node=" + node.id() + " dim=" + session.dimension()
+            + " otherDimensionBranches=" + choice.ledger().parkedOutside(session.dimension()));
         return stored;
     }
 
     private boolean deepNether(HunterPortal portal) {
-        return HunterCrossingZone.mode(this.session.dimension(), (int) Math.floor(portal.x()), (int) Math.floor(portal.z())) == HunterCrossingZone.Mode.DEEP_NETHER;
+        return HunterCrossingZone.mode(session.dimension(), (int) Math.floor(portal.x()), (int) Math.floor(portal.z())) == HunterCrossingZone.Mode.DEEP_NETHER;
     }
 
     private boolean queued(HunterPortal portal) {
         HunterNode latest = latest(portal);
-        return latest != null && !(latest.skip() == HunterNode.Skip.EXPLORED && this.choice.ledger().parkedAfter(this.session.dimension(), latest.queuedAt()));
+        return latest != null && !(latest.skip() == HunterNode.Skip.EXPLORED && choice.ledger().parkedAfter(session.dimension(), latest.queuedAt()));
     }
 
     private HunterNode latest(HunterPortal portal) {
         int x = (int) Math.floor(portal.x() / 16);
         int z = (int) Math.floor(portal.z() / 16);
-        return this.skipMemory.skipsStream().filter(known -> known.dimension() == this.session.dimension() && known.square() == HunterNode.Square.OWN_PORTAL
+        return skipMemory.skipsStream().filter(known -> known.dimension() == session.dimension() && known.square() == HunterNode.Square.OWN_PORTAL
             && known.chunkX() == x && known.chunkZ() == z).max(Comparator.comparingInt(known -> known.side())).orElse(null);
     }
 
@@ -91,9 +91,9 @@ public final class HunterOwnPortals {
         int x = (int) Math.floor(portal.x() / 16);
         int z = (int) Math.floor(portal.z() / 16);
         HunterNode latest = latest(portal);
-        HunterGrid grid = this.runtime.regions().grid();
-        return new HunterNode(this.session.dimension(), x, z, HunterNode.Kind.STOP, HunterNode.Square.OWN_PORTAL, latest == null ? 0 : latest.side() + 1,
-            this.navigation.era(grid, this.session.dimension(), x, z), List.of(), this.player.epochMs());
+        HunterGrid grid = runtime.regions().grid();
+        return new HunterNode(session.dimension(), x, z, HunterNode.Kind.STOP, HunterNode.Square.OWN_PORTAL, latest == null ? 0 : latest.side() + 1,
+            navigation.era(grid, session.dimension(), x, z), List.of(), player.epochMs());
     }
 
     private static long key(HunterPortal portal) { return HunterCell.key((int) Math.floor(portal.x() / 16), (int) Math.floor(portal.z() / 16)); }

@@ -1,83 +1,143 @@
 package com.hunterbuddy.behavior.hunter.memory.session;
 
+import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionRun;
+import com.hunterbuddy.behavior.hunter.route.pilot.HunterPilot;
+import com.hunterbuddy.behavior.hunter.crossing.portals.HunterUserPortals;
+import com.hunterbuddy.behavior.hunter.search.HunterSearchSlots;
+import com.hunterbuddy.behavior.hunter.route.line.HunterLineRun;
+import com.hunterbuddy.behavior.hunter.crossing.choice.HunterCrossingLearning;
+import com.hunterbuddy.behavior.hunter.crossing.passage.HunterPassageZones;
+import com.hunterbuddy.behavior.hunter.crossing.choice.HunterSkipMemory;
+import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
+import com.hunterbuddy.behavior.hunter.route.composition.HunterRunState;
+import com.hunterbuddy.behavior.hunter.memory.regions.HunterPendingCells;
+import com.hunterbuddy.behavior.hunter.flight.recovery.HunterFlightRecovery;
+import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchChoice;
+import com.hunterbuddy.behavior.hunter.route.acquisition.HunterAcquisition;
+import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossingRun;
+import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchControl;
+import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchRun;
 import com.hunterbuddy.behavior.hunter.crossing.choice.HunterSkip;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossing;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchState;
-import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNode;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 public final class HunterSessionKeeper {
-    private final HunterRoute route;
+    private final HunterRouteSession session;
+    private final HunterBranchRun branch;
+    private final HunterBranchControl branchControl;
+    private final HunterCrossingRun crossingRun;
+    private final HunterAcquisition acquisition;
+    private final HunterBranchChoice choice;
+    private final HunterFlightRecovery flightRecovery;
+    private final HunterPendingCells pendingCells;
+    private final HunterRunState runState;
+    private final HunterRouteRuntime runtime;
+    private final HunterSkipMemory skipMemory;
+    private final HunterPassageZones passageZones;
+    private final HunterCrossingLearning crossingLearning;
+    private final HunterLineRun lineRun;
+    private final HunterSearchSlots search;
+    private final HunterUserPortals userPortals;
+    private final HunterPilot pilot;
+    private final HunterSelectionRun selection;
 
-    public HunterSessionKeeper(HunterRoute route) { this.route = route; }
+
 
     public void switchDimension(HunterDimension nextDimension) {
-        HunterDimension previous = route.session().dimension();
-        route.crossingRun().noteSurfaceExitPending(false);
-        if (previous != null) route.session().rememberBranch(previous, route.branch().branchState(route.crossingRun().skipSelected()));
-        route.branchControl().clearBranch();
-        route.flightRecovery().resetFlightAnchor();
-        route.pendingCells().clear();
-        route.acquisition().deferAcquisition();
-        route.branch().reopenFrontiers();
-        route.choice().forgetUnknownFrontiers();
-        route.choice().ledger().wakeAll();
-        route.session().enter(nextDimension);
-        if (previous != null && previous != route.session().dimension()) route.runtime().log("ROUTE_DIMENSION_SWITCH from=" + previous + " to=" + route.session().dimension());
-        if (route.session().stateRestored()) route.branchControl().logRestored(route.branchControl().applyBranch());
+        HunterDimension previous = session.dimension();
+        crossingRun.noteSurfaceExitPending(false);
+        if (previous != null) session.rememberBranch(branch.branchState(crossingRun.skipSelected()));
+        branchControl.clearBranch();
+        flightRecovery.resetFlightAnchor();
+        pendingCells.clear();
+        acquisition.deferAcquisition();
+        branch.reopenFrontiers();
+        choice.forgetUnknownFrontiers();
+        choice.ledger().wakeAll();
+        session.enter(nextDimension);
+        if (previous != null && previous != session.dimension()) runtime.log("ROUTE_DIMENSION_SWITCH from=" + previous + " to=" + session.dimension());
+        if (session.stateRestored()) branchControl.logRestored(branchControl.applyBranch());
     }
 
     public HunterPilotState pilotState() {
-        Map<HunterDimension, HunterBranchState> snapshot = route.session().branchesSnapshot();
-        if (route.session().dimension() != null && !route.session().dataSuspended()) snapshot.put(route.session().dimension(), route.branch().branchState(route.crossingRun().skipSelected()));
-        return new HunterPilotState(1, route.choice().attempts(), route.choice().ledger().deferrals(route.runState().clockTick()), snapshot,
-            route.runtime().found().reported(), route.skipMemory().skipsStream().filter(node -> !node.user()).map(node -> HunterSkip.at(node,
-            route.runState().clockTick())).toList(), route.passageZones().crossings(), false, route.runState().endCandidate(), route.choice().ledger().ends(),
-            route.crossingLearning().learningState(), route.lineRun().lineSnapshot() != null ? route.lineRun().lineSnapshot() : route.search().state(),
-            route.ownPortals().userPortals().snapshot(), route.pilot().exitState(), route.selection().plan(), route.lineRun().lineState(route.pilot().selectionCrossing(), route.pilot().crossCell()));
+        Map<HunterDimension, HunterBranchState> snapshot = session.branchesSnapshot();
+        if (session.dimension() != null && !session.dataSuspended()) snapshot.put(session.dimension(), branch.branchState(crossingRun.skipSelected()));
+        return new HunterPilotState(1, choice.attempts(), choice.ledger().deferrals(runState.clockTick()), snapshot,
+            runtime.found().reported(), skipMemory.skipsStream().filter(node -> !node.user()).map(node -> HunterSkip.at(node,
+            runState.clockTick())).toList(), passageZones.crossings(), false, runState.endCandidate(), choice.ledger().ends(),
+            crossingLearning.learningState(), lineRun.lineSnapshot() != null ? lineRun.lineSnapshot() : search.state(),
+            userPortals.snapshot(), pilot.exitState(), selection.plan(), lineRun.lineState(pilot.selectionCrossing(), pilot.crossCell()));
     }
 
     void restore(HunterPilotState state) {
-        route.crossingLearning().knowledge().learning().restore(state.learning().betas());
-        route.crossingLearning().knowledge().cost().restore(state.learning().durations());
-        route.crossingLearning().pending().restore(state.learning().pendingNode(), state.learning().pendingClasses());
-        route.runtime().found().restore(state.reportedSites());
-        route.choice().restoreAttempts(state.attempts());
-        route.choice().ledger().restore(state.deferrals(), state.ends(), route.runState().clockTick());
-        route.session().restoreBranches(state.branches());
-        route.skipMemory().clearSkips();
-        state.skips().stream().map(skip -> skip.node(route.runState().clockTick())).forEach(route.skipMemory()::retainSkip);
-        route.passageZones().clearCrossings();
-        route.passageZones().crossingsAddAll(state.crossings());
-        route.runState().noteEndCandidate(state.endCandidate());
-        route.search().restore(state.search());
-        route.ownPortals().userPortals().restore(state.userPortals());
-        route.pilot().restoreExits(state.exits());
-        route.acquisition().noteArrival(false);
-        route.branchControl().clearBranch();
-        route.acquisition().deferAcquisition();
-        route.branch().reopenFrontiers();
-        String restored = route.branchControl().applyBranch();
-        route.session().markRestored();
-        route.branchControl().logRestored(restored);
-        route.selection().restore(state.selection());
-        route.lineRun().restoreLine(state.line(), route.pilot()::crossSelectionOrder);
+        crossingLearning.knowledge().learning().restore(state.learning().betas());
+        crossingLearning.knowledge().cost().restore(state.learning().durations());
+        crossingLearning.pending().restore(state.learning().pendingNode(), state.learning().pendingClasses());
+        runtime.found().restore(state.reportedSites());
+        choice.restoreAttempts(state.attempts());
+        choice.ledger().restore(state.deferrals(), state.ends(), runState.clockTick());
+        session.restoreBranches(state.branches());
+        skipMemory.clearSkips();
+        state.skips().stream().map(skip -> skip.node(runState.clockTick())).forEach(skipMemory::retainSkip);
+        passageZones.clearCrossings();
+        passageZones.crossingsAddAll(state.crossings());
+        runState.noteEndCandidate(state.endCandidate());
+        search.restore(state.search());
+        userPortals.restore(state.userPortals());
+        pilot.restoreExits(state.exits());
+        acquisition.noteArrival(false);
+        branchControl.clearBranch();
+        acquisition.deferAcquisition();
+        branch.reopenFrontiers();
+        String restored = branchControl.applyBranch();
+        session.markRestored();
+        branchControl.logRestored(restored);
+        selection.restore(state.selection());
+        lineRun.restoreLine(state.line(), pilot::crossSelectionOrder);
     }
 
     public void completeReturn(HunterCrossing crossing) {
-        if (route.session().dimension() != crossing.from()) route.sessionKeeper().switchDimension(crossing.from());
-        route.acquisition().noteArrival(false);
-        route.acquisition().markAcquired();
-        route.choice().ledger().wakeAll();
-        if (route.passageZones().crossingsRemoveIf(known -> known.id().equals(crossing.id()))) route.runtime().log("CROSSING_RETURNED crossing=" + crossing.id());
+        if (session.dimension() != crossing.from()) switchDimension(crossing.from());
+        acquisition.noteArrival(false);
+        acquisition.markAcquired();
+        choice.ledger().wakeAll();
+        if (passageZones.crossingsRemoveIf(known -> known.id().equals(crossing.id()))) runtime.log("CROSSING_RETURNED crossing=" + crossing.id());
     }
 
     public CompletableFuture<Void> markSkip(HunterNode node, HunterNode.Skip status) {
-        CompletableFuture<Void> saving = route.skipMemory().mark(node, status);
+        CompletableFuture<Void> saving = skipMemory.mark(node, status);
         if (saving == null) return null;
-        return CompletableFuture.allOf(saving, route.runtime().regions().savePilotState(pilotState()));
+        return CompletableFuture.allOf(saving, runtime.regions().savePilotState(pilotState()));
     }
+
+    public HunterSessionKeeper(HunterRouteSession session, HunterBranchRun branch, HunterBranchControl branchControl,
+                               HunterCrossingRun crossingRun, HunterAcquisition acquisition, HunterBranchChoice choice,
+                               HunterFlightRecovery flightRecovery, HunterPendingCells pendingCells, HunterRunState runState,
+                               HunterRouteRuntime runtime, HunterSkipMemory skipMemory, HunterPassageZones passageZones,
+                               HunterCrossingLearning crossingLearning, HunterLineRun lineRun, HunterSearchSlots search,
+                               HunterUserPortals userPortals, HunterPilot pilot, HunterSelectionRun selection) {
+        this.session = session;
+        this.branch = branch;
+        this.branchControl = branchControl;
+        this.crossingRun = crossingRun;
+        this.acquisition = acquisition;
+        this.choice = choice;
+        this.flightRecovery = flightRecovery;
+        this.pendingCells = pendingCells;
+        this.runState = runState;
+        this.runtime = runtime;
+        this.skipMemory = skipMemory;
+        this.passageZones = passageZones;
+        this.crossingLearning = crossingLearning;
+        this.lineRun = lineRun;
+        this.search = search;
+        this.userPortals = userPortals;
+        this.pilot = pilot;
+        this.selection = selection;
+    }
+
 }

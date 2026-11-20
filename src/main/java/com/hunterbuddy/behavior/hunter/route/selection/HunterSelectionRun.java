@@ -92,23 +92,23 @@ public final class HunterSelectionRun {
 
     public void restore(HunterSelectionPlan value) {
         if (value == null) return;
-        if (!value.valid() || value.dimension() != this.session.dimension()) {
+        if (!value.valid() || value.dimension() != session.dimension()) {
             show("selection lost: " + (!value.valid() ? "invalid saved plan" : "other dimension"), false);
-            this.runtime.log("SELECTION_LOST reason=" + (!value.valid() ? "invalid-saved-plan" : "other-dimension"));
+            runtime.log("SELECTION_LOST reason=" + (!value.valid() ? "invalid-saved-plan" : "other-dimension"));
             return;
         }
         Map<String, HunterTrailMap.Branch> bits = new HashMap<>();
         value.steps().stream().filter(step -> step.path() != null && step.path().size() >= 2).forEach(step -> bits.put(step.id(), step.branch()));
         install(new HunterSelectionPlan(value.dimension(), List.copyOf(value.steps()), value.index(), value.vertex()), bits);
         List<String> unread = value.steps().stream().filter(step -> step.path() == null && step.start() != null).map(HunterSelectionPlan.Step::id).distinct().toList();
-        if (!unread.isEmpty()) reading = this.runtime.regions().selectionBranches(unread);
+        if (!unread.isEmpty()) reading = runtime.regions().selectionBranches(unread);
         show("selection resumed " + Math.min(value.index() + 1, value.steps().size()) + "/" + value.steps().size(), true);
     }
 
     void access(List<Long> cells) {
         line = List.copyOf(cells);
-        budget = this.choice.budgetTicks(HunterPolyline.length(line) * 16
-            + Math.hypot(this.player.x() - (HunterCell.x(line.getFirst()) + .5) * 16, this.player.z() - (HunterCell.z(line.getFirst()) + .5) * 16));
+        budget = choice.budgetTicks(HunterPolyline.length(line) * 16
+            + Math.hypot(player.x() - (HunterCell.x(line.getFirst()) + .5) * 16, player.z() - (HunterCell.z(line.getFirst()) + .5) * 16));
         phase = Phase.ACCESS;
         goal = null;
     }
@@ -124,7 +124,7 @@ public final class HunterSelectionRun {
     }
 
     private void logExits() {
-        this.runtime.log("SELECTION_EXITS added=" + (exits.created() - createdAtStart) + " open=" + exits.open());
+        runtime.log("SELECTION_EXITS added=" + (exits.created() - createdAtStart) + " open=" + exits.open());
     }
 
     void follow() { phase = Phase.FOLLOW; waiting = false; }
@@ -134,9 +134,9 @@ public final class HunterSelectionRun {
         int number = plan.index() + 1;
         String finished = plan.current().id();
         if (plan.steps().stream().skip(plan.index() + 1).noneMatch(step -> step.id().equals(finished))) prepared.remove(finished);
-        if (reason == null) this.runtime.log("SELECTION_BRANCH " + number + "/" + plan.steps().size() + " id=" + plan.current().id() + " done");
+        if (reason == null) runtime.log("SELECTION_BRANCH " + number + "/" + plan.steps().size() + " id=" + plan.current().id() + " done");
         else {
-            this.runtime.log("SELECTION_SKIP " + number + " id=" + plan.current().id() + " reason=" + reason);
+            runtime.log("SELECTION_SKIP " + number + " id=" + plan.current().id() + " reason=" + reason);
             skipped.put(plan.current().id(), "skipped " + number + ": " + reason);
         }
         plan = plan.next();
@@ -150,7 +150,7 @@ public final class HunterSelectionRun {
 
     void cancel(String reason) {
         if (!active()) return;
-        this.runtime.log("SELECTION_CANCEL reason=" + reason);
+        runtime.log("SELECTION_CANCEL reason=" + reason);
         logExits();
         corridor.clear();
         reading = null;
@@ -163,7 +163,7 @@ public final class HunterSelectionRun {
     }
 
     void complete() {
-        this.runtime.log("SELECTION_DONE");
+        runtime.log("SELECTION_DONE");
         logExits();
         corridor.clear();
         reading = null;
@@ -176,7 +176,7 @@ public final class HunterSelectionRun {
     }
 
     void show(String text, boolean active) {
-        String server = this.runtime.world().server();
+        String server = runtime.world().server();
         HunterSelectionView.show(server, plan, text, skipped);
         HunterMapOrders.go(server, text, active);
     }

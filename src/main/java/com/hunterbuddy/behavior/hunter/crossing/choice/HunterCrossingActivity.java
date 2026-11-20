@@ -44,20 +44,20 @@ final class HunterCrossingActivity {
     }
 
     void noteNotNow(HunterNode node, String reason, String knownPath) {
-        if (node.dimension() != this.session.dimension() || node.skip() != null || node.late() || node.kind() == HunterNode.Kind.END || !this.world.available()) return;
+        if (node.dimension() != session.dimension() || node.skip() != null || node.late() || node.kind() == HunterNode.Kind.END || !world.available()) return;
         if (HunterCrossingValue.CROSS.equals(node.decision()) || node.square() == HunterNode.Square.SEEN_PORTAL) { observedWait = reason; waitNode = node; }
         if (reason.equals(notNow.put(identity(node), reason))) return;
-        this.runtime.log("CROSS_NOT_NOW node=" + node.id() + " reason=" + reason
-            + " distanceChunks=" + this.navigation.distance(HunterCell.key(node.chunkX(), node.chunkZ())) + " knownPath=" + knownPath);
+        runtime.log("CROSS_NOT_NOW node=" + node.id() + " reason=" + reason
+            + " distanceChunks=" + navigation.distance(HunterCell.key(node.chunkX(), node.chunkZ())) + " knownPath=" + knownPath);
     }
 
     public HunterNode activityNext() {
-        return observedNext != null && observedNext.dimension() == this.session.dimension() && observedNext.skip() == null && !observedNext.late()
+        return observedNext != null && observedNext.dimension() == session.dimension() && observedNext.skip() == null && !observedNext.late()
             && (observedNext.square() == HunterNode.Square.SEEN_PORTAL || HunterCrossingValue.CROSS.equals(observedNext.decision())) ? observedNext : null;
     }
 
     public String activityWait() {
-        if (observedWait == null || waitNode == null || waitNode.dimension() != this.session.dimension() || waitNode.skip() != null || waitNode.late()
+        if (observedWait == null || waitNode == null || waitNode.dimension() != session.dimension() || waitNode.skip() != null || waitNode.late()
             || !(HunterCrossingValue.CROSS.equals(waitNode.decision()) || waitNode.square() == HunterNode.Square.SEEN_PORTAL)) return null;
         return reasonText(observedWait);
     }

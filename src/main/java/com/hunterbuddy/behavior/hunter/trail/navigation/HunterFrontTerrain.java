@@ -30,15 +30,15 @@ public final class HunterFrontTerrain implements HunterFrontPath.Terrain, Hunter
         this.session = session;
         this.pilot = pilot;
         this.grid = grid;
-        exclusions = this.navigation.trailExclusions();
-        radius = Math.max(1, Math.min(HunterCourseSearch.VIEW_CHUNKS, this.player.viewDistance()));
+        exclusions = navigation.trailExclusions();
+        radius = Math.max(1, Math.min(HunterCourseSearch.VIEW_CHUNKS, player.viewDistance()));
     }
 
-    @Override public boolean trail(long cell) { return this.navigation.fronts().trail(grid, this.session.dimension(), cell); }
+    @Override public boolean trail(long cell) { return navigation.fronts().trail(grid, session.dimension(), cell); }
 
-    @Override public boolean front(long cell) { return this.navigation.fronts().front(grid, this.session.dimension(), cell); }
+    @Override public boolean front(long cell) { return navigation.fronts().front(grid, session.dimension(), cell); }
 
-    @Override public boolean inside(long cell) { return this.navigation.fronts().inside(HunterCell.key(this.navigation.x(), this.navigation.z()), cell); }
+    @Override public boolean inside(long cell) { return navigation.fronts().inside(HunterCell.key(navigation.x(), navigation.z()), cell); }
 
     @Override public boolean fresh(long cell) { return !grid.wasReceived(cell); }
 
@@ -56,25 +56,25 @@ public final class HunterFrontTerrain implements HunterFrontPath.Terrain, Hunter
     @Override public boolean towardHighway(List<Long> line) { return exclusions.towardHighway(line); }
 
     @Override public double travelHeading() {
-        double click = this.pilot.clickHeading();
+        double click = pilot.clickHeading();
         return Double.isFinite(click) ? click : grid.trailMap().settledHeading();
     }
 
-    @Override public double forwardHeading() { return this.pilot.forwardHeading(); }
-    @Override public void behindFronts(int count, boolean closed) { this.pilot.noteBehindFronts(count, closed); }
+    @Override public double forwardHeading() { return pilot.forwardHeading(); }
+    @Override public void behindFronts(int count, boolean closed) { pilot.noteBehindFronts(count, closed); }
 
     @Override public double blocks(long cell) {
-        return Math.hypot(this.player.x() - (HunterCell.x(cell) + .5) * CELL_BLOCKS, this.player.z() - (HunterCell.z(cell) + .5) * CELL_BLOCKS);
+        return Math.hypot(player.x() - (HunterCell.x(cell) + .5) * CELL_BLOCKS, player.z() - (HunterCell.z(cell) + .5) * CELL_BLOCKS);
     }
 
     @Override public boolean view(long cell) { return inWindow(cell); }
 
     public boolean waiting() {
-        int reach = Math.min(radius, HunterTrailFronts.radius(grid, this.player.viewDistance()));
+        int reach = Math.min(radius, HunterTrailFronts.radius(grid, player.viewDistance()));
         for (int dx = -reach; dx <= reach; dx++) for (int dz = -reach; dz <= reach; dz++) {
-            int x = this.navigation.x() + dx;
-            int z = this.navigation.z() + dz;
-            if (ChunkFilter.isWithinDistance(this.navigation.x(), this.navigation.z(), reach, x, z, false) && !grid.wasReceived(HunterCell.key(x, z))) return true;
+            int x = navigation.x() + dx;
+            int z = navigation.z() + dz;
+            if (ChunkFilter.isWithinDistance(navigation.x(), navigation.z(), reach, x, z, false) && !grid.wasReceived(HunterCell.key(x, z))) return true;
         }
         return false;
     }
@@ -82,6 +82,6 @@ public final class HunterFrontTerrain implements HunterFrontPath.Terrain, Hunter
     @Override public boolean flown(long cell) { return grid.trailMap().followed(cell, grid.trailMap().width()); }
 
     @Override public boolean inWindow(long cell) {
-        return Math.abs(HunterCell.x(cell) - this.navigation.x()) <= radius && Math.abs(HunterCell.z(cell) - this.navigation.z()) <= radius;
+        return Math.abs(HunterCell.x(cell) - navigation.x()) <= radius && Math.abs(HunterCell.z(cell) - navigation.z()) <= radius;
     }
 }

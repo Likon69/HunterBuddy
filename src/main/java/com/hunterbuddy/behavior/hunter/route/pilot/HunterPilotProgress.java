@@ -1,9 +1,21 @@
 package com.hunterbuddy.behavior.hunter.route.pilot;
 
+import com.hunterbuddy.behavior.hunter.trail.following.HunterTrailObservation;
+import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossingRun;
+import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchControl;
+import com.hunterbuddy.behavior.hunter.flight.travel.HunterPlayerView;
+import com.hunterbuddy.behavior.hunter.flight.recovery.HunterFlightRecovery;
+import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNavigation;
+import com.hunterbuddy.behavior.hunter.search.HunterSearchSlots;
+import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchChoice;
+import com.hunterbuddy.behavior.hunter.route.acquisition.HunterAcquisition;
+import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchRun;
+import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
+import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteSession;
+import com.hunterbuddy.behavior.hunter.route.composition.HunterRunState;
 import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterCourse;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
-import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterSettings;
 import com.hunterbuddy.behavior.hunter.search.HunterGroupCandidates;
 import com.hunterbuddy.behavior.hunter.search.HunterGroupLookup;
@@ -14,10 +26,24 @@ import java.util.Objects;
 import net.minecraft.util.math.BlockPos;
 
 final class HunterPilotProgress {
-    private final HunterRoute route;
     private final HunterPilotPosition position;
     private final HunterPilotCourse courseRun;
     private final HunterPilotGoals goalsRun;
+    private final HunterRunState runState;
+    private final HunterSettings settings;
+    private final HunterRouteSession session;
+    private final HunterRouteRuntime runtime;
+    private final HunterBranchRun branch;
+    private final HunterAcquisition acquisition;
+    private final HunterBranchChoice choice;
+    private final HunterSearchSlots search;
+    private final HunterNavigation navigation;
+    private final HunterFlightRecovery flightRecovery;
+    private final HunterPlayerView player;
+    private final HunterBranchControl branchControl;
+    private final HunterCrossingRun crossingRun;
+    private final HunterTrailObservation trailObservation;
+
     private long evaluatedAt = Long.MIN_VALUE;
     private long stableSince = -1;
     private long stableRevision = -1;
@@ -29,16 +55,9 @@ final class HunterPilotProgress {
     private Long waitEnd;
     private HunterGroundPoint waitPlayer;
 
-    HunterPilotProgress(HunterRoute route, HunterPilotPosition position, HunterPilotCourse courseRun, HunterPilotGoals goalsRun) {
-        this.route = route;
-        this.position = position;
-        this.courseRun = courseRun;
-        this.goalsRun = goalsRun;
-        diagnostics = new HunterPilotDiagnostics(route);
-    }
 
     boolean beginEvaluation() {
-        long tick = route.runState().clockTick();
+        long tick = runState.clockTick();
         if (evaluatedAt == tick) return false;
         if (evaluatedAt < tick - 1) restartStall();
         evaluatedAt = tick;
@@ -47,8 +66,8 @@ final class HunterPilotProgress {
 
     void noteMovement(Sensors sensors) {
         HunterGroundPoint here = new HunterGroundPoint(sensors.x() / HunterPilotCourse.CELL_BLOCKS, sensors.z() / HunterPilotCourse.CELL_BLOCKS);
-        if (stablePlayer == null || here.distanceTo(stablePlayer) * HunterPilotCourse.CELL_BLOCKS <= route.settings().integer("stalled-move-blocks")) return;
-        stableSince = route.runState().clockTick();
+        if (stablePlayer == null || here.distanceTo(stablePlayer) * HunterPilotCourse.CELL_BLOCKS <= settings.integer("stalled-move-blocks")) return;
+        stableSince = runState.clockTick();
         stablePlayer = here;
     }
 
@@ -57,10 +76,10 @@ final class HunterPilotProgress {
         HunterGrid grid = position.grid();
         HunterCourse course = courseRun.course();
         boolean arrived = position.grounded() && goalsRun.hasReachedGoals() && player.distanceTo(HunterPolyline.point(course.end())) <= grid.trailMap().width() / 2 + 1;
-        boolean unmoved = stablePlayer != null && player.distanceTo(stablePlayer) * HunterPilotCourse.CELL_BLOCKS <= route.settings().integer("stalled-move-blocks");
+        boolean unmoved = stablePlayer != null && player.distanceTo(stablePlayer) * HunterPilotCourse.CELL_BLOCKS <= settings.integer("stalled-move-blocks");
         boolean unchanged = unmoved && Objects.equals(stableEnd, course.end()) && stableRevision == grid.perceptionRevision();
         if (!arrived || !unchanged || stableSince < 0) {
-            stableSince = route.runState().clockTick();
+            stableSince = runState.clockTick();
             stablePlayer = player;
         }
         stableEnd = course.end();
@@ -69,11 +88,11 @@ final class HunterPilotProgress {
 
     void trackWait() {
         HunterGroundPoint player = position.point();
-        boolean continuing = goalsRun.waitingForPerception() && waitPlayer != null && route.runState().clockTick() - waitSeenAt <= 1
-            && player.distanceTo(waitPlayer) * HunterPilotCourse.CELL_BLOCKS <= route.settings().integer("stalled-move-blocks")
+        boolean continuing = goalsRun.waitingForPerception() && waitPlayer != null && runState.clockTick() - waitSeenAt <= 1
+            && player.distanceTo(waitPlayer) * HunterPilotCourse.CELL_BLOCKS <= this.settings.integer("stalled-move-blocks")
             && Objects.equals(waitEnd, courseRun.course().end()) && waitRevision == position.grid().perceptionRevision();
-        long tick = route.runState().clockTick();
-        HunterSettings settings = route.settings();
+        long tick = runState.clockTick();
+        HunterSettings settings = this.settings;
         waitSeenAt = tick;
         if (!continuing) {
             waitSince = tick;
@@ -85,33 +104,33 @@ final class HunterPilotProgress {
         if (tick - waitSince < settings.integer("stalled-wait-ticks")) return;
         waitSince = tick;
         if (knownGroupAvailable()) {
-            route.branchControl().suspendForMissingData(waitRevision, route.crossingRun().skipSelected());
+            branchControl.suspendForMissingData(waitRevision, crossingRun.skipSelected());
             return;
         }
-        route.runtime().log("PERCEPTION_WAIT tick=" + tick + " player=" + HunterPilotCourse.describe(HunterPilotCourse.cellOf(player)) + " revision=" + waitRevision
+        runtime.log("PERCEPTION_WAIT tick=" + tick + " player=" + HunterPilotCourse.describe(HunterPilotCourse.cellOf(player)) + " revision=" + waitRevision
             + " reason=data-unavailable alternative=none action=wait backoff=" + settings.integer("stalled-wait-ticks"));
     }
 
     private boolean knownGroupAvailable() {
-        HunterGrid grid = route.runtime().regions().grid();
-        return grid != null && HunterGroupLookup.find(route, HunterGroupCandidates.fromGrid(grid), HunterGroupRules.of(route.settings()),
-            route.branch().branchIdentity(grid)).stream()
-            .anyMatch(group -> route.flightRecovery().flightTargetAllowed(group.point(route.player().feet().getY()))
-                && route.navigation().dataSearchLineOnTrail(group.chunkX(), group.chunkZ()));
+        HunterGrid grid = runtime.regions().grid();
+        return grid != null && HunterGroupLookup.find(session, choice, search, navigation, HunterGroupCandidates.fromGrid(grid), HunterGroupRules.of(settings),
+            branch.branchIdentity(grid)).stream()
+            .anyMatch(group -> flightRecovery.flightTargetAllowed(group.point(player.feet().getY()))
+                && navigation.dataSearchLineOnTrail(group.chunkX(), group.chunkZ()));
     }
 
-    void restartStall() { stableSince = route.runState().clockTick(); }
+    void restartStall() { stableSince = runState.clockTick(); }
 
     int stalledTicks() {
-        if (evaluatedAt < route.runState().clockTick() - 1) return 0;
-        return stableSince < 0 ? 0 : (int) (route.runState().clockTick() - stableSince);
+        if (evaluatedAt < runState.clockTick() - 1) return 0;
+        return stableSince < 0 ? 0 : (int) (runState.clockTick() - stableSince);
     }
     private final HunterPilotDiagnostics diagnostics;
 
     void diagnose() {
         String candidates = " follow=" + HunterPilotCourse.describe(goalsRun.followCandidate()) + " observe=none near=none";
-        String state = "branch=" + courseRun.branchId() + " following=" + route.branch().following() + " pending=" + goalsRun.waitingForPerception()
-            + " end=" + route.trailObservation().nativeEndConfirmed() + " endMode=" + goalsRun.endMode() + candidates;
+        String state = "branch=" + courseRun.branchId() + " following=" + branch.following() + " pending=" + goalsRun.waitingForPerception()
+            + " end=" + trailObservation.nativeEndConfirmed() + " endMode=" + goalsRun.endMode() + candidates;
         diagnostics.note("PILOT_DECISION", state, state + " index=" + courseRun.course().index() + " cursor=" + courseRun.cursor()
             + " tip=" + (courseRun.course().empty() ? "none" : HunterPilotCourse.describe(courseRun.course().end())) + " size=" + courseRun.course().line().size()
             + " width=" + (position.grid() == null ? "none" : position.grid().trailMap().width()) + " margin=" + position.landingMargin()
@@ -127,4 +146,30 @@ final class HunterPilotProgress {
     void noteBehindFronts(int count, boolean closed) {
         diagnostics.note("FRONT_BEHIND", count + ":" + closed, "reason=" + (closed ? "no-forward-front" : "rear-fronts-deferred") + " count=" + count);
     }
+
+    HunterPilotProgress(HunterPilotPosition position, HunterPilotCourse courseRun, HunterPilotGoals goalsRun, HunterRunState runState,
+                        HunterSettings settings, HunterRouteSession session, HunterRouteRuntime runtime, HunterBranchRun branch,
+                        HunterAcquisition acquisition, HunterBranchChoice choice, HunterSearchSlots search, HunterNavigation navigation,
+                        HunterFlightRecovery flightRecovery, HunterPlayerView player, HunterBranchControl branchControl,
+                        HunterCrossingRun crossingRun, HunterTrailObservation trailObservation) {
+        this.position = position;
+        this.courseRun = courseRun;
+        this.goalsRun = goalsRun;
+        this.runState = runState;
+        this.settings = settings;
+        this.session = session;
+        this.runtime = runtime;
+        this.branch = branch;
+        this.acquisition = acquisition;
+        this.choice = choice;
+        this.search = search;
+        this.navigation = navigation;
+        this.flightRecovery = flightRecovery;
+        this.player = player;
+        this.branchControl = branchControl;
+        this.crossingRun = crossingRun;
+        this.trailObservation = trailObservation;
+        diagnostics = new HunterPilotDiagnostics(runState, runtime);
+    }
+
 }

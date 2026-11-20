@@ -41,7 +41,7 @@ public final class HunterAcquisition {
 
     public boolean noTrailYet() { return true; }
 
-    public void markAcquired() { acquired = true; startingHeading = null; this.noteArrival(false); returnAnchor = null; this.session.noteDataSuspended(false); }
+    public void markAcquired() { acquired = true; startingHeading = null; noteArrival(false); returnAnchor = null; session.noteDataSuspended(false); }
 
     public boolean returnAnchorPending() { return returnAnchor != null; }
 
@@ -49,8 +49,8 @@ public final class HunterAcquisition {
         anchorReturn = returnAnchor;
         returnAnchor = null;
         acquired = true;
-        this.runtime.log("ACQUIRE_FAILED_RETURN_TO_ANCHOR anchor=" + HunterCell.x(anchorReturn) + "," + HunterCell.z(anchorReturn) + " distance="
-            + Math.round(this.navigation.distance(anchorReturn)));
+        runtime.log("ACQUIRE_FAILED_RETURN_TO_ANCHOR anchor=" + HunterCell.x(anchorReturn) + "," + HunterCell.z(anchorReturn) + " distance="
+            + Math.round(navigation.distance(anchorReturn)));
     }
 
     public boolean acquisitionExpired() { return acquireFailure != null && acquireFailure.startsWith("TIMEOUT"); }

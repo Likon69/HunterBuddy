@@ -35,7 +35,7 @@ public final class HunterWatchSurvey extends Action {
         if (grid == null) return;
         HunterGroupRules rules = HunterGroupRules.of(route.settings());
         HunterSearchTarget group = HunterGroupChoice.nearest(
-            HunterGroupLookup.find(route, HunterGroupCandidates.fromGrid(grid), rules, null), route.player().x(), route.player().z());
+            HunterGroupLookup.find(route.session(), route.choice(), route.search(), route.navigation(), HunterGroupCandidates.fromGrid(grid), rules, null), route.player().x(), route.player().z());
         if (group != null) {
             route.search().noteFinding(HunterSurveyFinding.ofGroup(group));
             route.runtime().log("SURVEY_SEEN kind=GROUP center=" + group.chunkX() + "," + group.chunkZ() + " trails=" + group.members().size());

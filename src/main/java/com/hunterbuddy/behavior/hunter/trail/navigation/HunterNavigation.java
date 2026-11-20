@@ -174,16 +174,16 @@ public final class HunterNavigation {
 
     public boolean dataFlightLineValid(double blockX, double blockZ, BlockPos point) {
         HunterGrid grid = runtime.regions().grid();
-        return grid != null && this.knownLine(grid, session.dimension(), blockX / 16, blockZ / 16, HunterCell.key(point.getX() >> 4, point.getZ() >> 4));
+        return grid != null && knownLine(grid, session.dimension(), blockX / 16, blockZ / 16, HunterCell.key(point.getX() >> 4, point.getZ() >> 4));
     }
 
     public boolean dataSearchLineOnTrail(int chunkX, int chunkZ) {
         HunterGrid grid = runtime.regions().grid();
-        return grid != null && this.knownLine(grid, session.dimension(), player.x() / 16, player.z() / 16, HunterCell.key(chunkX, chunkZ));
+        return grid != null && knownLine(grid, session.dimension(), player.x() / 16, player.z() / 16, HunterCell.key(chunkX, chunkZ));
     }
 
     public ChunkEra eraOf(long cell) {
-        return this.era(runtime.regions().grid(), session.dimension(), HunterCell.x(cell), HunterCell.z(cell));
+        return era(runtime.regions().grid(), session.dimension(), HunterCell.x(cell), HunterCell.z(cell));
     }
 
     private boolean inCorridor(long cell) {
@@ -229,7 +229,7 @@ public final class HunterNavigation {
     public boolean frontierTowardHighway(HunterFrontier frontier) {
         HunterGrid grid = runtime.regions().grid();
         HunterTrailMap.Branch branch = grid == null ? null : grid.trailMap().branch(frontier.segment());
-        List<Long> line = branch == null ? List.of(frontier.target(), this.ahead(frontier.target(), frontier.heading(), HunterPredictionAdvance.MAX_BLOCKS / 16))
+        List<Long> line = branch == null ? List.of(frontier.target(), ahead(frontier.target(), frontier.heading(), HunterPredictionAdvance.MAX_BLOCKS / 16))
             : grid.trailMap().oriented(branch, frontier.target());
         HunterTrailExclusions exclusions = trailExclusions();
         return exclusions.towardHighway(line) || userPortalCell(frontier.target())

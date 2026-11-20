@@ -61,8 +61,8 @@ final class HunterFrontierReveal {
         }
         entries.keySet().retainAll(grid.frontier().keySet());
         skipped.retainAll(grid.frontier().keySet());
-        forbidden = this.navigation.trailExclusions();
-        Exclusions current = new Exclusions(grid.portalEpoch(), this.userPortals.state(), this.settings.integer("modern-highway-corridor"));
+        forbidden = navigation.trailExclusions();
+        Exclusions current = new Exclusions(grid.portalEpoch(), userPortals.state(), settings.integer("modern-highway-corridor"));
         if (!current.equals(exclusions)) {
             entries.values().forEach(Entry::forget);
             exclusions = current;
@@ -77,15 +77,15 @@ final class HunterFrontierReveal {
             skipped.remove(frontier.id());
             return true;
         }
-        if (skipped.add(frontier.id())) this.runtime.log("FRONTIER_SKIPPED_NO_FRONT id=" + frontier.id() + " target=" + HunterCell.x(frontier.target())
+        if (skipped.add(frontier.id())) runtime.log("FRONTIER_SKIPPED_NO_FRONT id=" + frontier.id() + " target=" + HunterCell.x(frontier.target())
             + "," + HunterCell.z(frontier.target()));
         return false;
     }
 
     private void recheckOldestRefusal(HunterGrid grid) {
-        long flush = this.navigation.fronts().flushes();
-        long player = HunterCell.key(this.navigation.x(), this.navigation.z());
-        int regions = this.navigation.trailChunks().reliableRegions();
+        long flush = navigation.fronts().flushes();
+        long player = HunterCell.key(navigation.x(), navigation.z());
+        int regions = navigation.trailChunks().reliableRegions();
         Entry active = null;
         for (Entry entry : entries.values()) if (entry.scan != null) active = entry;
         if (active != null && (!active.refused() || active.outside(HunterCell.x(player), HunterCell.z(player), regions))) {
@@ -115,32 +115,32 @@ final class HunterFrontierReveal {
     private boolean judge(HunterGrid grid, HunterFrontier frontier) {
         logWindow();
         Entry entry = entry(grid, frontier);
-        long player = HunterCell.key(this.navigation.x(), this.navigation.z());
-        int regions = this.navigation.trailChunks().reliableRegions();
+        long player = HunterCell.key(navigation.x(), navigation.z());
+        int regions = navigation.trailChunks().reliableRegions();
         if (entry.outside(HunterCell.x(player), HunterCell.z(player), regions)) {
-            entry.settle(true, null, ++stamp, this.navigation.fronts().flushes());
+            entry.settle(true, null, ++stamp, navigation.fronts().flushes());
             return true;
         }
         if (entry.known && entry.candidate && entry.witness != null && stillFront(grid, player, entry.witness)) return true;
         if (entry.refused()) return false;
-        entry.begin(this.navigation.fronts().flushes());
+        entry.begin(navigation.fronts().flushes());
         advance(grid, entry, Integer.MAX_VALUE);
         return entry.candidate;
     }
 
     private Entry entry(HunterGrid grid, HunterFrontier frontier) {
         HunterTrailMap.Branch branch = frontier.segment().isEmpty() ? null : grid.trailMap().branch(frontier.segment());
-        int view = Math.max(1, Math.min(HunterCourseSearch.VIEW_CHUNKS, this.player.viewDistance()));
-        int reach = Math.min(view, HunterTrailFronts.radius(grid, this.player.viewDistance()));
+        int view = Math.max(1, Math.min(HunterCourseSearch.VIEW_CHUNKS, player.viewDistance()));
+        int reach = Math.min(view, HunterTrailFronts.radius(grid, player.viewDistance()));
         Entry entry = entries.get(frontier.id());
         if (entry != null && entry.target == frontier.target() && entry.reach == reach && entry.sameBranch(branch)) return entry;
-        entry = new Entry(frontier.target(), branch, reach, extent(reach), HunterWorldEdge.blocks(this.session.dimension()) / CELL_BLOCKS);
+        entry = new Entry(frontier.target(), branch, reach, extent(reach), HunterWorldEdge.blocks(session.dimension()) / CELL_BLOCKS);
         entries.put(frontier.id(), entry);
         return entry;
     }
 
     private boolean stillFront(HunterGrid grid, long player, long cell) {
-        return this.navigation.fronts().inside(player, cell) && !forbidden.forbidden(cell) && this.navigation.fronts().front(grid, this.session.dimension(), cell);
+        return navigation.fronts().inside(player, cell) && !forbidden.forbidden(cell) && navigation.fronts().front(grid, session.dimension(), cell);
     }
 
     private void advance(HunterGrid grid, Entry entry, int budget) {
@@ -158,7 +158,7 @@ final class HunterFrontierReveal {
                     if (!ChunkFilter.isWithinDistance(centerX, centerZ, entry.reach, x, z, false) || Math.abs(x) > entry.limit || Math.abs(z) > entry.limit) continue;
                     long cell = HunterCell.key(x, z);
                     if (!scan.testCell(cell)) continue;
-                    if (!forbidden.forbidden(cell) && this.navigation.fronts().front(grid, this.session.dimension(), cell)) {
+                    if (!forbidden.forbidden(cell) && navigation.fronts().front(grid, session.dimension(), cell)) {
                         entry.settle(true, cell, ++stamp, scan.flush());
                         return;
                     }
@@ -184,8 +184,8 @@ final class HunterFrontierReveal {
     private void logWindow() {
         if (windowLogged) return;
         windowLogged = true;
-        int regions = this.navigation.trailChunks().reliableRegions();
-        this.runtime.log("FRONT_WINDOW regions=" + regions + " chunks=" + (2L * regions + 1) * HunterRegion.CHUNKS);
+        int regions = navigation.trailChunks().reliableRegions();
+        runtime.log("FRONT_WINDOW regions=" + regions + " chunks=" + (2L * regions + 1) * HunterRegion.CHUNKS);
     }
 
     private record Exclusions(long portals, HunterUserPortals.State user, int corridor) {}

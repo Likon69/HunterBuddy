@@ -24,19 +24,19 @@ public final class HunterBranchRequests {
 
 
 
-    public HunterBranchRequest.Request request() { return HunterBranchRequest.current(this.runtime.world().server()); }
+    public HunterBranchRequest.Request request() { return HunterBranchRequest.current(runtime.world().server()); }
     public boolean requestDue() {
         HunterBranchRequest.Request request = request();
         if (request == null || request.state() != HunterBranchRequest.State.PLACED) return false;
         HunterBranchRequest.Reason busy = busyReason(request.intent());
         boolean occupied = busy != null && busy != HunterBranchRequest.Reason.OTHER_DIMENSION;
-        HunterBranchRequest.Reason waiting = occupied ? busy : this.branch.following() ? null : HunterBranchRequest.Reason.NOT_FOLLOWING;
+        HunterBranchRequest.Reason waiting = occupied ? busy : branch.following() ? null : HunterBranchRequest.Reason.NOT_FOLLOWING;
         request.waiting(waiting);
         return waiting == null;
     }
     public boolean requestReached() {
         HunterBranchRequest.Request request = request();
-        return request != null && request.state() == HunterBranchRequest.State.ENGAGED && this.branch.following();
+        return request != null && request.state() == HunterBranchRequest.State.ENGAGED && branch.following();
     }
     private HunterBranchRequest.Request engagedRequest() {
         HunterBranchRequest.Request request = request();
@@ -47,8 +47,8 @@ public final class HunterBranchRequests {
         return request != null && servingRefusal(request) != null;
     }
     private HunterBranchRequest.Reason servingRefusal(HunterBranchRequest.Request request) {
-        HunterGrid grid = this.runtime.regions().grid();
-        return grid == null ? HunterBranchRequest.Reason.STALE : this.choice.requestRefusal(grid, request.intent().branchId());
+        HunterGrid grid = runtime.regions().grid();
+        return grid == null ? HunterBranchRequest.Reason.STALE : choice.requestRefusal(grid, request.intent().branchId());
     }
     public void refuseUnservableRequest() {
         HunterBranchRequest.Request request = engagedRequest();
@@ -65,45 +65,45 @@ public final class HunterBranchRequests {
         return busy != null ? busy : branchRefusal(intent);
     }
     public String orderBusy() {
-        HunterBranchRequest.Reason busy = busyReason(this.session.dimension());
+        HunterBranchRequest.Reason busy = busyReason(session.dimension());
         return busy == null ? null : busy.name();
     }
     private HunterBranchRequest.Reason busyReason(HunterBranchRequest.Intent intent) { return busyReason(intent.dimension()); }
     private HunterBranchRequest.Reason busyReason(HunterDimension target) {
-        if (target != this.session.dimension()) return HunterBranchRequest.Reason.OTHER_DIMENSION;
-        if (this.crossingRun.portalBusy()) return HunterBranchRequest.Reason.PORTAL_BUSY;
-        if (this.search.active()) return HunterBranchRequest.Reason.SEARCH_ACTIVE;
-        return this.regear.needed() ? HunterBranchRequest.Reason.REGEAR_DUE : null;
+        if (target != session.dimension()) return HunterBranchRequest.Reason.OTHER_DIMENSION;
+        if (crossingRun.portalBusy()) return HunterBranchRequest.Reason.PORTAL_BUSY;
+        if (search.active()) return HunterBranchRequest.Reason.SEARCH_ACTIVE;
+        return regear.needed() ? HunterBranchRequest.Reason.REGEAR_DUE : null;
     }
     private HunterBranchRequest.Reason branchRefusal(HunterBranchRequest.Intent intent) {
-        HunterGrid grid = this.runtime.regions().grid();
+        HunterGrid grid = runtime.regions().grid();
         if (grid == null || !intent.branchId().equals(grid.trailMap().owner(intent.accessCell()))) return HunterBranchRequest.Reason.STALE;
         if (intent.branchId().equals(grid.trailMap().engaged())) return HunterBranchRequest.Reason.ALREADY_FOLLOWED;
-        return this.choice.requestRefusal(grid, intent.branchId());
+        return choice.requestRefusal(grid, intent.branchId());
     }
-    public boolean requestParked() { return !this.choice.ledger().parkedFor(this.session.dimension(), HunterBranchLedger.REQUESTED).isEmpty(); }
+    public boolean requestParked() { return !choice.ledger().parkedFor(session.dimension(), HunterBranchLedger.REQUESTED).isEmpty(); }
     public boolean resumeFollowing() {
-        this.choice.ledger().release(this.session.dimension(), HunterBranchLedger.REQUESTED);
-        this.runtime.log("REQUEST_RESUMED case=" + this.branchControl.applyBranch() + " following=" + this.branch.following());
-        return this.branch.following();
+        choice.ledger().release(session.dimension(), HunterBranchLedger.REQUESTED);
+        runtime.log("REQUEST_RESUMED case=" + branchControl.applyBranch() + " following=" + branch.following());
+        return branch.following();
     }
     public void refuseRequest(HunterBranchRequest.Request request, HunterBranchRequest.Reason reason) {
         boolean engaged = request.state() == HunterBranchRequest.State.ENGAGED;
         request.refuse(reason);
         if (engaged) resumeFollowing();
-        this.runtime.log("REQUEST_REFUSED branch=" + request.intent().branchId() + " reason=" + reason);
+        runtime.log("REQUEST_REFUSED branch=" + request.intent().branchId() + " reason=" + reason);
     }
     private void parkForRequest(HunterBranchRequest.Request request) {
         request.engage();
-        this.runtime.log("REQUEST_ENGAGED branch=" + request.intent().branchId());
-        this.session.rememberBranch(this.session.dimension(), this.branch.branchState(this.crossingRun.skipSelected()));
-        this.branchControl.postpone(HunterBranchLedger.REQUESTED, " request=" + request.intent().branchId());
-        this.branchControl.clearBranch();
+        runtime.log("REQUEST_ENGAGED branch=" + request.intent().branchId());
+        session.rememberBranch(branch.branchState(crossingRun.skipSelected()));
+        branchControl.postpone(HunterBranchLedger.REQUESTED, " request=" + request.intent().branchId());
+        branchControl.clearBranch();
     }
     public void finishRequest() {
         HunterBranchRequest.Request request = request();
         request.finish();
-        this.runtime.log("REQUEST_DONE branch=" + request.intent().branchId() + " engaged=" + this.runtime.regions().grid().trailMap().engaged());
+        runtime.log("REQUEST_DONE branch=" + request.intent().branchId() + " engaged=" + runtime.regions().grid().trailMap().engaged());
     }
 
     public HunterBranchRequests(HunterCrossingRun crossingRun, HunterRegear regear, HunterBranchControl branchControl,

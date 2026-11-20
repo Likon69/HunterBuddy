@@ -47,7 +47,7 @@ public final class HunterRouteSession {
 
     public long suspendedCell() { return suspendedCell; }
 
-    public void rememberBranch(HunterDimension dimension, HunterBranchState state) { branches.put(dimension, state); }
+    public void rememberBranch(HunterBranchState state) { branches.put(dimension, state); }
     public void enter(HunterDimension dimension) { this.dimension = dimension; }
 
     public void restoreBranches(Map<HunterDimension, HunterBranchState> saved) {
