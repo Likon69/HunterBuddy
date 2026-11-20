@@ -78,7 +78,6 @@ final class HunterAirDropTree {
             if (HunterTravelTree.nativeMode(route)) return new Succeed();
             FlightPlan plan = HunterTreeKit.flightPlan(route, route.world::feet);
             plan.equipmentJournal = route.journal;
-            plan.oneWay = true;
             plan.cruiseThrough = true;
             return FlightScope.unmeasured(plan, new Timeout(TAKEOFF_TICKS, new Sequence("launch-after-missed-drop",
                 FlightEquipmentTree.wear(plan, true), FlightEquipmentTree.rockets(plan), FlightTakeoffTree.build(plan))));

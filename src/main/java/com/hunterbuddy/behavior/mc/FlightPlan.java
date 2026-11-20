@@ -27,7 +27,6 @@ public final class FlightPlan {
     private final Supplier<BlockPos> destinationSource;
     private final Supplier<BlockPos> homeSource;
     public boolean returning;
-    public boolean oneWay;
     public FlightPerformance performance;
     public FlightBudget budget;
     public FailureCode takeoffFailure;
@@ -43,7 +42,6 @@ public final class FlightPlan {
     public boolean pilotClaimHeld;
     public int cruiseRounds = 72;
     public Consumer<TickContext> observer = ctx -> {};
-    public Consumer<WearShortfall> wearShortfall = value -> {};
     public final Set<BlockPos> failedLandings = new HashSet<>();
     public final Set<BlockPos> failedTakeoffs = new HashSet<>();
 
@@ -78,22 +76,9 @@ public final class FlightPlan {
         if (!world.client().world.getWorldBorder().contains(destination)) {
             throw new OperationFailure(FailureCode.REFUSED, "flight destination outside world border");
         }
-        wearShortfall.accept(null);
         if (atDestination()) return;
-        double homeDistance = oneWay ? 0 : Math.hypot(destination.getX() - home.getX(), destination.getZ() - home.getZ());
-        int required = budget.tripRockets(distance(destination), homeDistance, returning);
-        if (world.countMatching(Rockets::isPlain) < required) {
-            throw new OperationFailure(FailureCode.BUDGET, "flight budget missing: need " + required + " plain rockets including return reserve");
-        }
-        if (world.countMatching(GliderSwap::isGlider) == 0) {
+        if (world.countMatching(GliderSwap::isGlider) == 0 || bestGlider().isEmpty()) {
             throw new OperationFailure(FailureCode.MISSING_ITEM, "elytra missing for flight");
-        }
-        int wear = wearRequired();
-        int carried = totalDurability();
-        if (carried < wear || bestGlider().isEmpty()) {
-            wearShortfall.accept(new WearShortfall(wear, carried));
-            throw new OperationFailure(FailureCode.BUDGET, "carried elytra durability cannot cover flight and return reserve: usable "
-                + carried + " of " + wear + " needed over " + Math.round(distance(destination)) + " blocks");
         }
         if (!GliderSwap.isChestPiece(world.client().player.getEquippedStack(EquipmentSlot.CHEST))
             && world.countMatching(GliderSwap::isChestPiece) == 0) {
@@ -117,12 +102,7 @@ public final class FlightPlan {
     }
 
     public int rocketReserve() {
-        return returning ? 0 : budget.reserve(oneWay ? 0 : distance(home));
-    }
-
-    public int wearRequired() {
-        double backDistance = oneWay ? 0 : Math.hypot(destination.getX() - home.getX(), destination.getZ() - home.getZ());
-        return budget.tripWear(distance(destination), backDistance, returning);
+        return returning ? 0 : budget.reserve(0);
     }
 
     public ItemStack bestGlider() {
@@ -156,7 +136,7 @@ public final class FlightPlan {
     }
 
     public int returnWear() {
-        return budget.returnWear(oneWay ? 0 : distance(home));
+        return budget.returnWear(0);
     }
 
     public boolean nearDestination() {

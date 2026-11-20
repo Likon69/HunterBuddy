@@ -13,7 +13,6 @@ import com.hunterbuddy.behavior.mc.EquipmentJournal;
 import com.hunterbuddy.behavior.mc.FlightPlan;
 import com.hunterbuddy.behavior.mc.InventoryLayout;
 import com.hunterbuddy.behavior.mc.WorldReader;
-import com.hunterbuddy.behavior.mc.WearShortfall;
 import com.hunterbuddy.behavior.resource.Outputs;
 import com.hunterbuddy.util.GliderSwap;
 import com.hunterbuddy.util.Rockets;
@@ -347,7 +346,6 @@ public final class HunterRoute {
     double heading;
     String result = "no private old trail available";
     String flightFailure;
-    WearShortfall wearShortfall;
     FailureCode flightFailureCode;
     String acquireFailure;
     private String waiting;
@@ -422,10 +420,7 @@ public final class HunterRoute {
     boolean lateEndDue() { return !stayAfterUserCrossing && !crossingHeld() && !lineActive() && !crossingRefused && noCurrentBranch() && !skipMemory.crossingPostponed() && skipMemory.best() == null && frontierExhausted && skipMemory.lateBest() != null; }
     final HunterCrossingHold crossingHold = new HunterCrossingHold();
     void deferCrossing(TickContext ctx, HunterCheckContext check) {
-        if (check.budgetAbort) {
-            crossingHold.waitForRegear(runtime::log);
-            if (!regearRequested) regear.request(ctx, check.detail);
-        }
+        if (check.budgetAbort && regear.wanted()) crossingHold.waitForRegear(runtime::log);
         if (check.unloadedPoint != null) crossingHold.waitForChunk(check.unloadedPoint, runtime::log);
     }
     boolean crossingHeld() { return crossingHold.held(world::loaded, runtime::log); }
@@ -653,7 +648,6 @@ public final class HunterRoute {
         return !GliderSwap.isChestPiece(world.client().player.getEquippedStack(EquipmentSlot.CHEST))
             && world.countMatching(GliderSwap::isChestPiece) == 0;
     }
-    void noteWearShortfall(WearShortfall shortfall) { wearShortfall = shortfall; }
     boolean flightBudgetShort() { return flightFailureCode == FailureCode.BUDGET; }
     boolean noFreeInventorySlot() { return new InventoryLayout(world).freeSlot() < 0; }
 

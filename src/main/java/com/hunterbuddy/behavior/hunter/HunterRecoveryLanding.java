@@ -11,7 +11,6 @@ final class HunterRecoveryLanding {
     static Node build(HunterRoute route) {
         FlightPlan plan = HunterTreeKit.flightPlan(route, route.player::feet);
         plan.equipmentJournal = route.journal;
-        plan.oneWay = true;
         return FlightScope.unmeasured(plan, FlyToTree.land(plan));
     }
 }

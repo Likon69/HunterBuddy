@@ -93,7 +93,7 @@ public final class HunterSearchTree {
 
     private static Node surveyFailure(HunterRoute route) {
         return new Selector("survey-failure", new Sequence("survey-needs-rockets",
-            new Condition("flight-budget-short", sensors -> route.flightBudgetShort()), new HunterRequestRegear(route)),
+            new Condition("flight-budget-short", sensors -> route.flightBudgetShort() && route.regear.needs.triggered()), new HunterRequestRegear(route)),
             new HunterNoteSurveyEnded(route, HunterNoteSurveyEnded.End.FAILED));
     }
 

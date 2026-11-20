@@ -1,8 +1,6 @@
 package com.hunterbuddy.behavior.hunter;
 
-import com.hunterbuddy.behavior.mc.FlightPlan;
 import com.hunterbuddy.behavior.mc.InventoryLayout;
-import com.hunterbuddy.behavior.mc.WearShortfall;
 import com.hunterbuddy.behavior.resource.ConsumablePolicy;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -10,7 +8,6 @@ import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
 
 public final class HunterRegearNeeds {
     private final HunterRoute route;
@@ -25,7 +22,7 @@ public final class HunterRegearNeeds {
         int rockets = route.settings.integer("regear-rockets-min");
         needs.add(need(HunterSupplyKind.ROCKETS, rockets, Integer.MAX_VALUE));
         int elytras = route.settings.integer("regear-elytras-goal");
-        needs.add(elytras(Math.min(route.settings.integer("regear-elytras-min"), elytras), elytras));
+        needs.add(need(HunterSupplyKind.ELYTRAS, Math.min(route.settings.integer("regear-elytras-min"), elytras), elytras));
         int gaps = route.settings.integer("regear-gaps-goal");
         needs.add(need(HunterSupplyKind.FOOD, Math.min(route.settings.integer("regear-gaps-min"), gaps), gaps));
         int totems = route.settings.integer("regear-totems-goal");
@@ -104,12 +101,6 @@ public final class HunterRegearNeeds {
             }
         }
         return takes;
-    }
-
-    private HunterSupplyNeed elytras(int minimum, int target) {
-        WearShortfall shortfall = route.regearRequested ? route.regear.wearShortfall : null;
-        if (shortfall == null) return need(HunterSupplyKind.ELYTRAS, minimum, target);
-        return HunterElytraWearNeed.of(shortfall, FlightPlan.usableDurability(new ItemStack(Items.ELYTRA)), FlightPlan.totalDurability(route.world), minimum, target);
     }
 
     private HunterSupplyNeed need(HunterSupplyKind kind, int minimum, int target) {

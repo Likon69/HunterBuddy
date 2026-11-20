@@ -1,11 +1,8 @@
 package com.hunterbuddy.behavior.mc;
 
-import com.hunterbuddy.behavior.core.FailureCode;
-import com.hunterbuddy.behavior.core.OperationFailure;
 import com.hunterbuddy.behavior.core.TickContext;
 import com.hunterbuddy.behavior.farmer.CoverageState;
 import com.hunterbuddy.behavior.farmer.MaterialSite;
-import com.hunterbuddy.util.Rockets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -155,30 +152,6 @@ public final class SurveyRoute {
     private void steer(FlightPlan plan, BlockPos target, TickContext ctx) {
         if (target == null) throw new IllegalStateException("survey route has no destination");
         if (target.equals(plan.destination)) return;
-        double distance = Math.hypot(target.getX() - survey.world.feet().getX(), target.getZ() - survey.world.feet().getZ());
-        double back = Math.hypot(target.getX() - survey.home.getX(), target.getZ() - survey.home.getZ());
-        int required = plan.budget.tripRockets(distance, back, false);
-        if (survey.world.countMatching(Rockets::isPlain) < required) {
-            survey.result = "incomplete survey: return reserve reached; " + survey.coverageReport();
-            if (survey.missionMode) {
-                survey.interrupted = true;
-                survey.selected = null;
-                finish(plan, survey.home, ctx);
-                return;
-            }
-            throw new OperationFailure(FailureCode.BUDGET, survey.result);
-        }
-        int wear = plan.budget.tripWear(distance, back, false);
-        if (plan.totalDurability() < wear) {
-            survey.result = "incomplete survey: durability reserved for return; " + survey.coverageReport();
-            if (survey.missionMode) {
-                survey.interrupted = true;
-                survey.selected = null;
-                finish(plan, survey.home, ctx);
-                return;
-            }
-            throw new OperationFailure(FailureCode.BUDGET, survey.result);
-        }
         plan.destination = target;
         plan.bestDistance = plan.distance(target);
         plan.improvedAt = ctx.tick();

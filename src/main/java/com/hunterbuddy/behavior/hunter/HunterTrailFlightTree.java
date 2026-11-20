@@ -101,7 +101,6 @@ public final class HunterTrailFlightTree {
     private static FlightPlan trailPlan(HunterRoute route) {
         FlightPlan plan = HunterTreeKit.flightPlan(route, route.player::feet);
         plan.equipmentJournal = route.journal;
-        plan.oneWay = true;
         if (route.dimension() == HunterDimension.OVERWORLD) plan.minimumCruiseY = route.settings.integer("overworld-cruise-y");
         route.flightPlan = plan;
         plan.cruiseThrough = true;

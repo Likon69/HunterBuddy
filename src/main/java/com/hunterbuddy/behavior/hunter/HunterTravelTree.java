@@ -82,7 +82,6 @@ public final class HunterTravelTree {
     private static FlightPlan plan(HunterRoute route, Supplier<BlockPos> target) {
         FlightPlan plan = HunterTreeKit.flightPlan(route, target);
         plan.equipmentJournal = route.journal;
-        plan.oneWay = true;
         return plan;
     }
 }

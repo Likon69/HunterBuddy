@@ -55,7 +55,6 @@ final class HunterTreeKit {
     static FlightPlan flightPlan(HunterRoute route, Supplier<BlockPos> destination) {
         FlightPlan plan = new FlightPlan(destination, route.player::feet, false, route.world, route.baritone, route.outputs);
         plan.pilotClaimHeld = true;
-        plan.wearShortfall = route::noteWearShortfall;
         return plan;
     }
 
