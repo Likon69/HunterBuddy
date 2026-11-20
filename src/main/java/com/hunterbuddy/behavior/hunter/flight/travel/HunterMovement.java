@@ -6,6 +6,8 @@ import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirArrival;
 import com.hunterbuddy.behavior.hunter.flight.recovery.HunterBlockedMove;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
+import com.hunterbuddy.behavior.hunter.trail.map.HunterMapView;
+import com.hunterbuddy.behavior.hunter.trail.navigation.HunterKnownPaths;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
@@ -160,6 +162,47 @@ public final class HunterMovement {
             || route.search().active() && !route.search().dataUnavailable() || route.branch().modernTrail() != null && route.branch().following()
                 && route.branch().modernTrail().unseenAllowed(route, x, z)
             || route.navigation().allowed(grid, route.session().dimension(), x, z) || grid != null && grid.trailMap().owner(HunterCell.key(x, z)) != null;
+    }
+
+    public HunterPathResult<Long> travelWaypoint(long key, String label) {
+        HunterPathResult<Long> waypoint = plannedWaypoint(key, label);
+        if (waypoint instanceof HunterPathResult.Ready<Long> ready && ready.value() != null) {
+            checkFlightPath(route.navigation().point(ready.value(), route.player().feet().getY()));
+        }
+        return waypoint;
+    }
+
+    private HunterPathResult<Long> plannedWaypoint(long key, String label) {
+        HunterGrid grid = route.runtime().regions().grid();
+        double x = route.player().x() / 16;
+        double z = route.player().z() / 16;
+        long current = HunterCell.key((int) Math.floor(x), (int) Math.floor(z));
+        if (grid != null && grid.trailMap().contains(current) && grid.trailMap().contains(key)) {
+            HunterPathResult<List<Long>> graph = route.navigation().graphPath(grid, current, key);
+            return graph.map(line -> line.get(Math.min(line.size() - 1, Math.max(1, (int) Math.ceil(route.settings().decimal("native-advance-distance") / 16)))));
+        }
+        HunterKnownPaths.Travel previous = route.navigation().paths().current();
+        HunterPathResult<HunterKnownPaths.Travel> result = route.navigation().paths().travel(
+            new HunterPathQuery(grid, route.session().dimension(), new HunterGroundPoint(x, z), key));
+        if (result instanceof HunterPathResult.None<HunterKnownPaths.Travel> && route.branch().modernTrail() != null && grid != null
+            && (!route.navigation().knowledge(grid, route.session().dimension(), current).trail()
+                || route.branch().modernTrail().view() != null && route.branch().modernTrail().view().state() == HunterMapView.EndState.OFF_BRANCH)) {
+            route.branch().modernTrail().route(route);
+            Long returnPoint = route.branch().modernTrail().recoveryTarget(grid, route.session().dimension(), route.navigation(), route.player().x(), route.player().z());
+            if (returnPoint != null) {
+                route.branch().planReturnToTrail(route.navigation().point(returnPoint, route.player().feet().getY()));
+                return new HunterPathResult.Ready<>(returnPoint);
+            }
+        }
+        if (result instanceof HunterPathResult.None<HunterKnownPaths.Travel> none)
+            route.runtime().log("TRAVEL_UNREACHABLE key=" + HunterCell.x(key) + "," + HunterCell.z(key) + " reason=" + none.reason().label());
+        if (!(result instanceof HunterPathResult.Ready<HunterKnownPaths.Travel> ready)) return result.map(travel -> key);
+        HunterKnownPaths.Travel travel = ready.value();
+        if (travel != previous) route.runtime().log(label + " length=" + Math.round(travel.length() * 10) / 10.0 + " straight=" + travel.straight()
+            + " waypoints=" + travel.segments() + " highway=" + Math.round(route.navigation().paths().highwayClearance(travel)));
+        Long waypoint = route.navigation().paths().waypoint(grid, x, z, route.player().feet(), route.navigation().tuning());
+        if (waypoint != null) route.navigation().noteZoneUse(grid, route.session().dimension(), HunterCell.x(waypoint), HunterCell.z(waypoint));
+        return new HunterPathResult.Ready<>(waypoint);
     }
 
     public FlightPlan flightPlan() { return flightPlan; }

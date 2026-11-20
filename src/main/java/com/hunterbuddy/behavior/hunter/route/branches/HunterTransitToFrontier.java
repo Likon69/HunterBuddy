@@ -38,7 +38,7 @@ public final class HunterTransitToFrontier extends Action {
         try {
             reached |= arrival.reached(route.navigation().point(route.branch().frontier().target(), ctx.sensors().feetY()), HunterMoveKind.TRANSIT);
             if (!reached) {
-                HunterPathResult<Long> waypoint = route.navigation().travelWaypoint(route.branch().frontier().target(), "FRONTIER_PATH id=" + route.branch().frontier().id());
+                HunterPathResult<Long> waypoint = route.movement().travelWaypoint(route.branch().frontier().target(), "FRONTIER_PATH id=" + route.branch().frontier().id());
                 if (waypoint instanceof HunterPathResult.Pending<Long>) return new Running("waiting for the known-terrain frontier path");
                 route.movement().aim(waypoint.require(), ctx);
             }

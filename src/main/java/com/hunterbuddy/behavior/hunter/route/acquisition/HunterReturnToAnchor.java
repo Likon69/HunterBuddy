@@ -41,7 +41,7 @@ public final class HunterReturnToAnchor extends Action {
                 route.runtime().log("ANCHOR_REACHED x=" + HunterCell.x(anchor) + " z=" + HunterCell.z(anchor) + " closest=" + arrival.closest());
                 return Success.INSTANCE;
             }
-            HunterPathResult<Long> waypoint = route.navigation().travelWaypoint(anchor, "ANCHOR_PATH x=" + HunterCell.x(anchor) + " z=" + HunterCell.z(anchor));
+            HunterPathResult<Long> waypoint = route.movement().travelWaypoint(anchor, "ANCHOR_PATH x=" + HunterCell.x(anchor) + " z=" + HunterCell.z(anchor));
             if (waypoint instanceof HunterPathResult.Pending<Long>) return new Running("waiting for the known-terrain field toward the trail anchor");
             route.movement().aim(waypoint.require(), ctx);
             return new Running("returning to the last trail anchor over known terrain");

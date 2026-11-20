@@ -77,7 +77,7 @@ public final class HunterKnownPaths {
         return !finished() && spent >= TICK_CELLS ? Double.NaN : Double.POSITIVE_INFINITY;
     }
 
-    HunterPathResult<Travel> travel(HunterPathQuery query) {
+    public HunterPathResult<Travel> travel(HunterPathQuery query) {
         HunterGrid grid = query.grid();
         HunterDimension dimension = query.dimension();
         double x = query.origin().x();
@@ -180,7 +180,7 @@ public final class HunterKnownPaths {
     String blocked() { return settled.size() >= FIELD_CELLS ? "budget" : "unknown"; }
 
 
-    long waypoint(HunterGrid grid, double x, double z, BlockPos feet, HunterTuning tuning) {
+    public long waypoint(HunterGrid grid, double x, double z, BlockPos feet, HunterTuning tuning) {
         Travel current = travel;
         boolean clear = applies(grid, current, x, z) && clear(grid, current, x, z);
         Long2ByteOpenHashMap cells = new Long2ByteOpenHashMap();
@@ -228,7 +228,7 @@ public final class HunterKnownPaths {
         return true;
     }
 
-    double highwayClearance(Travel current) {
+    public double highwayClearance(Travel current) {
         return current.cells().stream().mapToDouble(cell -> highways.distance(current.dimension(), cell)).min().orElse(Double.POSITIVE_INFINITY);
     }
 
@@ -354,11 +354,11 @@ public final class HunterKnownPaths {
     public HunterDimension dimension() { return dimension; }
     HunterGrid grid() { return grid; }
     int index() { return index; }
-    double length() { return length; }
+    public double length() { return length; }
     double originX() { return originX; }
     double originZ() { return originZ; }
-    int segments() { return segments; }
-    boolean straight() { return straight; }
+    public int segments() { return segments; }
+    public boolean straight() { return straight; }
     public long target() { return target; }
 
         void advanceWaypoint() { index++; }

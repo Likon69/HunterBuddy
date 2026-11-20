@@ -230,46 +230,6 @@ public final class HunterNavigation {
 
     public String unreachableReason(long key) { return paths.blocked(); }
 
-    public HunterPathResult<Long> travelWaypoint(long key, String label) {
-        HunterPathResult<Long> waypoint = plannedWaypoint(key, label);
-        if (waypoint instanceof HunterPathResult.Ready<Long> ready && ready.value() != null) {
-            route.movement().checkFlightPath(this.point(ready.value(), route.player().feet().getY()));
-        }
-        return waypoint;
-    }
-
-    private HunterPathResult<Long> plannedWaypoint(long key, String label) {
-        HunterGrid grid = route.runtime().regions().grid();
-        double x = route.player().x() / 16;
-        double z = route.player().z() / 16;
-        long current = HunterCell.key((int) Math.floor(x), (int) Math.floor(z));
-        if (grid != null && grid.trailMap().contains(current) && grid.trailMap().contains(key)) {
-            HunterPathResult<List<Long>> graph = grid.trailMap().path(current, key, cell -> inCorridor(cell) || userPortalCell(cell));
-            return graph.map(line -> line.get(Math.min(line.size() - 1, Math.max(1, (int) Math.ceil(route.settings().decimal("native-advance-distance") / 16)))));
-        }
-        HunterKnownPaths.Travel previous = paths.current();
-        HunterPathResult<HunterKnownPaths.Travel> result = paths.travel(new HunterPathQuery(grid, route.session().dimension(), new HunterGroundPoint(x, z), key));
-        if (result instanceof HunterPathResult.None<HunterKnownPaths.Travel> && route.branch().modernTrail() != null && grid != null
-            && (!this.knowledge(grid, route.session().dimension(), current).trail()
-                || route.branch().modernTrail().view() != null && route.branch().modernTrail().view().state() == HunterMapView.EndState.OFF_BRANCH)) {
-            route.branch().modernTrail().route(route);
-            Long returnPoint = route.branch().modernTrail().recoveryTarget(grid, route.session().dimension(), this, route.player().x(), route.player().z());
-            if (returnPoint != null) {
-                route.branch().planReturnToTrail(this.point(returnPoint, route.player().feet().getY()));
-                return new HunterPathResult.Ready<>(returnPoint);
-            }
-        }
-        if (result instanceof HunterPathResult.None<HunterKnownPaths.Travel> none)
-            route.runtime().log("TRAVEL_UNREACHABLE key=" + HunterCell.x(key) + "," + HunterCell.z(key) + " reason=" + none.reason().label());
-        if (!(result instanceof HunterPathResult.Ready<HunterKnownPaths.Travel> ready)) return result.map(travel -> key);
-        HunterKnownPaths.Travel travel = ready.value();
-        if (travel != previous) route.runtime().log(label + " length=" + Math.round(travel.length() * 10) / 10.0 + " straight=" + travel.straight()
-            + " waypoints=" + travel.segments() + " highway=" + Math.round(paths.highwayClearance(travel)));
-        Long waypoint = paths.waypoint(grid, x, z, route.player().feet(), tuning());
-        if (waypoint != null) this.noteZoneUse(grid, route.session().dimension(), HunterCell.x(waypoint), HunterCell.z(waypoint));
-        return new HunterPathResult.Ready<>(waypoint);
-    }
-
     public boolean trailCell(long cell) { return eraOf(cell).trail(); }
 
     public HunterTrailExclusions trailExclusions() {
