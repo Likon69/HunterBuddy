@@ -12,7 +12,8 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
+import java.util.Optional;
+
 import com.hunterbuddy.behavior.core.result.ExitReason;
 import com.hunterbuddy.behavior.core.result.Failure;
 import com.hunterbuddy.behavior.core.result.FailureCode;
@@ -210,7 +211,7 @@ public final class TreeRoot {
         if (state == RootState.RUNNING) { hooks.build().post(ctx); recovery.post(ctx); }
     }
 
-    void fault(RuntimeException ex) {
+    public void fault(RuntimeException ex) {
         pending.clear();
         hooks.discardPendingChanges();
         ctx.event(hooks.build(), Kind.FAULT, FailureCode.FAULT, ex.getClass().getSimpleName(), Objects.toString(ex.getMessage(), ""));

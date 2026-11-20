@@ -44,7 +44,8 @@ import com.hunterbuddy.behavior.resource.SlotIntent;
 import com.hunterbuddy.util.Rockets;
 import java.util.Set;
 import net.minecraft.item.Items;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.BlockPos;
+
 import com.hunterbuddy.behavior.trees.world.BreakColumnTree;
 import com.hunterbuddy.behavior.trees.flight.TakeoffTree;
 

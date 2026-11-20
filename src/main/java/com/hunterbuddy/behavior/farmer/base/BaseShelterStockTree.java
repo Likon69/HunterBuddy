@@ -1,5 +1,7 @@
 package com.hunterbuddy.behavior.farmer.base;
 
+import com.hunterbuddy.behavior.mc.world.WorldReader;
+import com.hunterbuddy.behavior.resource.Outputs;
 import com.hunterbuddy.behavior.core.result.FailureCode;
 import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.core.result.OperationFailure;
@@ -25,20 +27,22 @@ public final class BaseShelterStockTree {
                     BaseOperations.open(visit, () -> visit.position(visit.facts().supply())),
                     new RepeatUntil("shelter-stock-confirmed", () -> complete(visit), 64,
                         BaseOperations.transfer(visit, () -> visit.position(visit.facts().supply()), TransferPurposes.SHELTER_STOCK, () -> {
-                            List<ItemStack> contents = visit.logistics().outputs().inventory().containerContents();
+                            Outputs outputs = visit.logistics().outputs();
+                            List<ItemStack> contents = outputs.inventory().containerContents();
                             int needed = 128 - stock(visit);
-                            int obsidian = visit.logistics().world().count(Items.OBSIDIAN)
+                            WorldReader world = visit.logistics().world();
+                            int obsidian = world.count(Items.OBSIDIAN)
                                 + contents.stream().filter(stack -> stack.isOf(Items.OBSIDIAN)).mapToInt(ItemStack::getCount).sum();
-                            long free = LogisticsInventory.player(visit.logistics().world()).stream().filter(ItemStack::isEmpty).count();
+                            long free = LogisticsInventory.player(world).stream().filter(ItemStack::isEmpty).count();
                             for (int pass = 0; pass < 2; pass++) {
                                 for (int slot = 0; slot < contents.size(); slot++) {
                                     ItemStack stack = contents.get(slot);
                                     if (!LogisticsInventory.shelterBlock(stack) && !(stack.isOf(Items.OBSIDIAN) && obsidian > 25)) continue;
                                     int amount = needed + (stack.isOf(Items.OBSIDIAN)
-                                        ? Math.max(0, 25 - visit.logistics().world().count(Items.OBSIDIAN)) : 0);
-                                    boolean merge = visit.logistics().outputs().inventory().mergesWithoutNewSlot(stack, amount);
+                                        ? Math.max(0, 25 - world.count(Items.OBSIDIAN)) : 0);
+                                    boolean merge = outputs.inventory().mergesWithoutNewSlot(stack, amount);
                                     if (pass == 0 && merge || pass == 1 && free >= 3) {
-                                        return visit.logistics().outputs().inventory().takeStackUpTo(slot, stack, amount);
+                                        return outputs.inventory().takeStackUpTo(slot, stack, amount);
                                     }
                                 }
                             }

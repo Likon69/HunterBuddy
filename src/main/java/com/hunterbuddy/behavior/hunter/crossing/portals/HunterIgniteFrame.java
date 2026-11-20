@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.crossing.portals;
 
+import com.hunterbuddy.behavior.mc.world.WorldReader;
 import com.hunterbuddy.behavior.core.runtime.Action;
 import com.hunterbuddy.behavior.core.result.FailureCode;
 import com.hunterbuddy.behavior.core.result.NodeResult;
@@ -52,14 +53,15 @@ public final class HunterIgniteFrame extends Action {
     }
 
     private NodeResult light(TickContext ctx) {
-        int slot = check.route().world().findSlot(stack -> stack.isOf(Items.FLINT_AND_STEEL) && !stack.willBreakNextUse());
+        WorldReader world = check.route().world();
+        int slot = world.findSlot(stack -> stack.isOf(Items.FLINT_AND_STEEL) && !stack.willBreakNextUse());
         if (slot < 0) return fail(FailureCode.MISSING_ITEM, "usable flint and steel missing from hotbar");
-        ClientPlayerEntity player = check.route().world().client().player;
+        ClientPlayerEntity player = world.client().player;
         check.route().outputs().slot(ctx.owner(), new SlotIntent(slot, true));
         if (player.getInventory().getSelectedSlot() != slot) InvUtils.swap(slot, false);
         if (ServerSlot.get().slot() != slot) ServerSlot.get().select(slot);
         BlockPos interior = check.portalState().site().origin().up();
-        check.route().world().client().interactionManager.interactBlock(player, Hand.MAIN_HAND, new BlockHitResult(Vec3d.ofCenter(interior), Direction.UP, interior, false));
+        world.client().interactionManager.interactBlock(player, Hand.MAIN_HAND, new BlockHitResult(Vec3d.ofCenter(interior), Direction.UP, interior, false));
         player.swingHand(Hand.MAIN_HAND);
         lit = ctx.tick();
         return new Running("fire placed in the frame");

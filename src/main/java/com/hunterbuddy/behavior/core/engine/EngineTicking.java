@@ -1,4 +1,4 @@
-package com.hunterbuddy.behavior.core.runtime;
+package com.hunterbuddy.behavior.core.engine;
 
 final class EngineTicking {
     private boolean ticking;

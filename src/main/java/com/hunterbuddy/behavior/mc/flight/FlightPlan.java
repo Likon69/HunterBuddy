@@ -52,7 +52,6 @@ public final class FlightPlan {
     public FlightBudget budget() { return budget; }
 
     public void beginAttempt(TickContext ctx) {
-        attempts.clearTakeoffFailure();
         course.restartProgress(ctx);
     }
 

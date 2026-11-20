@@ -30,7 +30,8 @@ public final class HunterNoteBudgetSpent extends Action {
     private void endIfExhausted() {
         long now = System.currentTimeMillis();
         int maxKilometres = route.settings().integer(HunterSettings.BUDGET_KM);
-        if (!route.runState().budget().exhausted(maxKilometres, route.settings().integer(HunterSettings.BUDGET_HOURS), now)) return;
-        route.runState().finishRun(new HunterRouteEnd(HunterRouteEnd.Kind.BUDGET, "budget km=" + route.runState().budget().kilometres() + " hours=" + route.runState().budget().hours(now)));
+        HunterBudget budget = route.runState().budget();
+        if (!budget.exhausted(maxKilometres, route.settings().integer(HunterSettings.BUDGET_HOURS), now)) return;
+        route.runState().finishRun(new HunterRouteEnd(HunterRouteEnd.Kind.BUDGET, "budget km=" + budget.kilometres() + " hours=" + budget.hours(now)));
     }
 }

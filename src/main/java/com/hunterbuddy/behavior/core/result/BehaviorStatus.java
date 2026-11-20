@@ -3,8 +3,9 @@ package com.hunterbuddy.behavior.core.result;
 import com.hunterbuddy.behavior.bot.BotStats;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
-import com.hunterbuddy.behavior.core.runtime.EngineSnapshot;
+import java.util.Locale;
+
+import com.hunterbuddy.behavior.core.engine.EngineSnapshot;
 
 public final class BehaviorStatus {
     private BehaviorStatus() {

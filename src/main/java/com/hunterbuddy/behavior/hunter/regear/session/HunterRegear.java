@@ -5,7 +5,6 @@ import com.google.gson.JsonParser;
 import com.hunterbuddy.behavior.core.result.FailureCode;
 import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
-import com.hunterbuddy.behavior.hunter.crossing.approach.HunterCrossingTargets;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalMaterials;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterDropFlight;
 import com.hunterbuddy.behavior.hunter.regear.inventory.HunterRegearChest;
@@ -46,6 +45,7 @@ public final class HunterRegear {
     private static final String SHULKER = "regear-shulker";
     private final HunterRoute route;
     private final HunterRegearNeeds needs;
+    private final HunterRegearApproach approach;
     private final HunterRegearChest service = new HunterRegearChest("service");
     private final HunterRegearChest spare = new HunterRegearChest("spare");
     private final HunterRegearBox box = new HunterRegearBox();
@@ -60,9 +60,6 @@ public final class HunterRegear {
     private long retryAt;
     private int failures;
 
-    private final HunterDropFlight drop = new HunterDropFlight();
-    private final List<BlockPos> airTargets = new ArrayList<>();
-    private BlockPos airTarget;
 
     private int shulkerReturns;
     private final HunterRegearRounds roundsState = new HunterRegearRounds();
@@ -83,6 +80,7 @@ public final class HunterRegear {
     public HunterRegear(HunterRoute route) {
         this.route = route;
         needs = new HunterRegearNeeds(route);
+        approach = new HunterRegearApproach(route);
     }
 
     public static boolean obsidianPickaxe(ItemStack stack) {
@@ -219,9 +217,7 @@ public final class HunterRegear {
         failure = null;
         impossible = null;
         recovery.resetApproach();
-        drop.clear();
-        airTargets.clear();
-        airTarget = null;
+        approach.clear();
         recovery.noteBoxEstablished();
         shulkerReturns = 0;
         rejectedBoxes.clear();
@@ -443,9 +439,7 @@ public final class HunterRegear {
     private void forgetSite() {
         if (!box.built() && box.known()) box.requestForget("regear failed: " + failure);
         recovery.resetApproach();
-        drop.clear();
-        airTargets.clear();
-        airTarget = null;
+        approach.clear();
         if (!service.placed()) service.clearPosition();
         if (shulker == null) shulkerPos = null;
     }
@@ -461,9 +455,7 @@ public final class HunterRegear {
         shulkerPos = null;
         box.clear();
         recovery.resetApproach();
-        drop.clear();
-        airTargets.clear();
-        airTarget = null;
+        approach.clear();
         recovery.noteBoxEstablished();
         shulkerReturns = 0;
         roundsState.clear();
@@ -533,8 +525,8 @@ public final class HunterRegear {
     public HunterRegearChest service() { return service; }
     public HunterRegearNeeds needs() { return needs; }
     public Set<BlockPos> rejectedBoxes() { return java.util.Collections.unmodifiableSet(rejectedBoxes); }
-    public BlockPos airTarget() { return airTarget; }
-    public HunterDropFlight drop() { return drop; }
+    public BlockPos airTarget() { return approach.target(); }
+    public HunterDropFlight drop() { return approach.drop(); }
     public BlockPos shulkerPos() { return shulkerPos; }
     public boolean obsidianExhausted() { return obsidianExhausted; }
     public TemporaryEquipment shulker() { return shulker; }
@@ -577,9 +569,5 @@ public final class HunterRegear {
     public void confirmShulkerTaken() { shulkerReturns = 0; }
     public void noteShulkerNotTaken() { shulkerReturns++; }
 
-    public void chooseNextAirTarget(BlockPos here) {
-        airTargets.add(here);
-        airTarget = new HunterCrossingTargets(route.runtime().regions().grid(), route.session().dimension(), route.navigation().trailChunks(), route.world())
-            .shiftTarget(here, airTargets, route.branch().heading(), here.getY());
-    }
+    public void chooseNextAirTarget(BlockPos here) { approach.chooseNextTarget(here); }
 }

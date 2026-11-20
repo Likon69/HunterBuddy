@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.farmer.base;
 
+import net.minecraft.client.MinecraftClient;
 import com.hunterbuddy.behavior.core.result.FailureCode;
 import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.core.result.OperationFailure;
@@ -56,9 +57,10 @@ public final class BaseVisitTree {
             }, new Deferred("reach-base", () -> {
                 BlockPos delivery = visit.position(visit.facts().delivery());
                 BlockPos destination = visit.logistics().facts().site() == null ? delivery : visit.logistics().facts().origin();
-                if (visit.logistics().world().client().player.isOnGround() && Math.hypot(
-                    visit.logistics().world().client().player.getX() - delivery.getX(),
-                    visit.logistics().world().client().player.getZ() - delivery.getZ()) <= 32) {
+                MinecraftClient client = visit.logistics().world().client();
+                if (client.player.isOnGround() && Math.hypot(
+                    client.player.getX() - delivery.getX(),
+                    client.player.getZ() - delivery.getZ()) <= 32) {
                     return GroundTravel.build(destination, visit.logistics().facts().site() == null ? 2 : 0,
                         visit.logistics().baritone(), visit.logistics().outputs());
                 }

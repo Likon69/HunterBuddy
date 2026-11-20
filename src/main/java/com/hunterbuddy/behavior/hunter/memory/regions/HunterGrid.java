@@ -30,67 +30,22 @@ import java.util.UUID;
 
 public final class HunterGrid {
     private final HunterTrailMap trailMap = new HunterTrailMap();
-    private final Set<Long> loadedChunks = new HashSet<>();
-    private final HunterChunkBits received = new HunterChunkBits();
-    private final HunterChunkBits flown = new HunterChunkBits();
-    private boolean restored;
-    private volatile HunterGridBits.Rect[] zones = new HunterGridBits.Rect[0];
-    private boolean zonesChanged;
-    private long perceptionRevision;
+    private final HunterChunkCoverage coverage = new HunterChunkCoverage();
     private long portalEpoch;
-    private final Set<Long> changedRegions = new HashSet<>();
-    public void loaded(long key) {
-        received.add(key);
-        if (loadedChunks.add(key)) {
-            perceptionRevision++;
-            changedRegions.add(HunterRegion.key(HunterCell.x(key), HunterCell.z(key)));
-        }
-    }
-    public boolean isLoaded(long key) { return loadedChunks.contains(key); }
-    public boolean wasReceived(long key) { return received.has(key); }
-    public boolean wasFlown(long key) { return flown.has(key); }
-    public void noteFlown(long key) { flown.add(key); }
-    public Optional<HunterGridBits> bits() {
-        if (!restored || !received.changed() && !flown.changed() && !zonesChanged) return Optional.empty();
-        zonesChanged = false;
-        return Optional.of(HunterGridBits.of(received.snapshot(), flown.snapshot(), List.of(zones)));
-    }
-    public void restoreBits(HunterGridBits bits) {
-        bits.regions().forEach(entry -> {
-            changedRegions.add(entry.key());
-            received.merge(entry.key(), entry.received());
-            flown.merge(entry.key(), entry.flown());
-        });
-        zones = bits.forgotten().stream().filter(zone -> !received(zone)).toArray(HunterGridBits.Rect[]::new);
-        zonesChanged = zones.length != bits.forgotten().size();
-        restored = true;
-    }
 
-    public boolean forgotten(int x, int z) {
-        for (HunterGridBits.Rect zone : zones) if (zone.contains(x, z)) return true;
-        return false;
-    }
-
-    private boolean received(HunterGridBits.Rect zone) {
-        for (int x = zone.minX(); x <= zone.maxX(); x++) for (int z = zone.minZ(); z <= zone.maxZ(); z++) if (!wasReceived(HunterCell.key(x, z))) return false;
-        return true;
-    }
-    public long perceptionRevision() { return perceptionRevision; }
+    public void loaded(long key) { coverage.loaded(key); }
+    public boolean isLoaded(long key) { return coverage.isLoaded(key); }
+    public boolean wasReceived(long key) { return coverage.wasReceived(key); }
+    public boolean wasFlown(long key) { return coverage.wasFlown(key); }
+    public void noteFlown(long key) { coverage.noteFlown(key); }
+    public Optional<HunterGridBits> bits() { return coverage.bits(); }
+    public void restoreBits(HunterGridBits bits) { coverage.restoreBits(bits); }
+    public boolean forgotten(int x, int z) { return coverage.forgotten(x, z); }
+    public long perceptionRevision() { return coverage.perceptionRevision(); }
     public long portalEpoch() { return portalEpoch; }
-    public Set<Long> drainChangedRegions() {
-        Set<Long> drained = Set.copyOf(changedRegions);
-        changedRegions.clear();
-        return drained;
-    }
-    public void publishLoaded(Set<Long> keys) {
-        if (loadedChunks.equals(keys)) return;
-        for (long key : loadedChunks) if (!keys.contains(key)) changedRegions.add(HunterRegion.key(HunterCell.x(key), HunterCell.z(key)));
-        for (long key : keys) if (!loadedChunks.contains(key)) changedRegions.add(HunterRegion.key(HunterCell.x(key), HunterCell.z(key)));
-        loadedChunks.clear();
-        loadedChunks.addAll(keys);
-        keys.forEach(received::add);
-        perceptionRevision++;
-    }
+    public Set<Long> drainChangedRegions() { return coverage.drainChangedRegions(); }
+    public void publishLoaded(Set<Long> keys) { coverage.publishLoaded(keys); }
+
     private final Map<Long, HunterRegion> regions = new LinkedHashMap<>();
     private final Map<String, HunterNode> nodes = new HashMap<>();
     private final Map<String, HunterSegment> segments = new HashMap<>();
@@ -127,8 +82,7 @@ public final class HunterGrid {
         HunterRegion region = region(cell.x(), cell.z());
         HunterCell previous = region.cell(cell.x(), cell.z());
         if (previous == null || previous.era() != cell.era()) {
-            perceptionRevision++;
-            changedRegions.add(HunterRegion.key(cell.x(), cell.z()));
+            coverage.noteCellChanged(cell);
         }
         region.put(cell);
         for (HunterSignal signal : List.copyOf(region.signals().values())) {
@@ -364,7 +318,7 @@ public final class HunterGrid {
         if (regions.containsKey(key)) return;
         HunterRegion region = snapshot.region();
         regions.put(key, region);
-        changedRegions.add(key);
+        coverage.noteRegionChanged(key);
         trailMap.install(snapshot.trailMap(), key);
         snapshot.nodes().forEach(this::putNode);
         snapshot.segments().forEach(this::putSegment);
@@ -383,7 +337,7 @@ public final class HunterGrid {
     public void evict(long key) {
         HunterRegion region = regions.get(key);
         if (region == null) return;
-        changedRegions.add(key);
+        coverage.noteRegionChanged(key);
         trailMap.evict(key);
         for (String id : new ArrayList<>(region.nodes())) removeNode(id, false);
         for (String id : new ArrayList<>(region.segments())) {

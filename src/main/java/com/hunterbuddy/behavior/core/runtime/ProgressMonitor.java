@@ -1,7 +1,8 @@
 package com.hunterbuddy.behavior.core.runtime;
 
 import java.util.Objects;
-import java.util.function.BooleanSupplier;
+import java.util.function.BooleanSupplier;
+
 import com.hunterbuddy.behavior.core.progress.ProgressEvidence;
 import com.hunterbuddy.behavior.core.progress.ProgressPolicy;
 
@@ -40,7 +41,7 @@ public final class ProgressMonitor {
         setbacks = count;
     }
 
-    void sampleValidity(BooleanSupplier sampleValidity) {
+    public void sampleValidity(BooleanSupplier sampleValidity) {
         this.sampleValidity = sampleValidity;
     }
 

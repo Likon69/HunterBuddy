@@ -19,7 +19,6 @@ import com.hunterbuddy.behavior.nodes.flight.FireRocket;
 import com.hunterbuddy.behavior.nodes.flow.Guard;
 import com.hunterbuddy.behavior.nodes.flow.If;
 import com.hunterbuddy.behavior.nodes.lifecycle.InventoryMilestone;
-import com.hunterbuddy.behavior.nodes.flight.NoteTakeoffFailure;
 import com.hunterbuddy.behavior.nodes.flight.RecordFailedTakeoff;
 import com.hunterbuddy.behavior.nodes.flight.RedeployGlide;
 import com.hunterbuddy.behavior.nodes.inventory.SelectSlot;
@@ -54,7 +53,7 @@ public final class FlightTakeoffTree {
     private FlightTakeoffTree() {}
 
     public static Node build(FlightPlan plan) {
-        return new NoteTakeoffFailure(plan, new Sequence("recover-glide-or-launch",
+        return new Sequence("recover-glide-or-launch",
             new InventoryMilestone("check-new-dry-launch-fuel", ctx -> {
                 if (ctx.sensors().onGround() && !ctx.sensors().gliding() && !ctx.sensors().inWater()
                     && !ctx.sensors().submerged() && !plan.outputs().flight().rocketAvailable()) {
@@ -88,7 +87,7 @@ public final class FlightTakeoffTree {
                     new Sequence("travel-to-loaded-launch", new TravelToFlightLaunch(plan, CHOSEN),
                         new WaitUntil(new Condition("Baritone finished before takeoff", sensors -> !plan.nativeMovement()), 100),
                         new RecordFailedTakeoff(plan, TakeoffTree.build(plan.world(), plan.outputs(), YAW, launchCondition(plan)))),
-                    FlightLaunchPreparationTree.build(plan))))))));
+                    FlightLaunchPreparationTree.build(plan)))))));
     }
 
     private static Node chooseLaunch(FlightPlan plan) {

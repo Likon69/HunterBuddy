@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.farmer.base;
 
+import com.hunterbuddy.behavior.resource.Outputs;
 import com.hunterbuddy.behavior.core.result.FailureCode;
 import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.core.result.OperationFailure;
@@ -46,15 +47,16 @@ public final class BaseFuelTree {
     private static Node take(BaseVisitContext visit, Supplier<BlockPos> source, String purpose) {
         return new Sequence("take-one-rocket-stack",
             BaseOperations.transfer(visit, source, purpose, () -> {
-                List<ItemStack> contents = visit.logistics().outputs().inventory().containerContents();
+                Outputs outputs = visit.logistics().outputs();
+                List<ItemStack> contents = outputs.inventory().containerContents();
                 int needed = visit.facts().rocketBudget() - visit.logistics().world().countMatching(Rockets::isPlain);
                 long free = LogisticsInventory.player(visit.logistics().world()).stream().filter(ItemStack::isEmpty).count();
                 for (int pass = 0; pass < 2; pass++) {
                     for (int i = 0; i < contents.size(); i++) {
                         if (!Rockets.isPlain(contents.get(i))) continue;
-                        boolean merge = visit.logistics().outputs().inventory().mergesWithoutNewSlot(contents.get(i), needed);
+                        boolean merge = outputs.inventory().mergesWithoutNewSlot(contents.get(i), needed);
                         if (pass == 0 && merge || pass == 1 && free >= 3) {
-                            return visit.logistics().outputs().inventory().takeStackUpTo(i, contents.get(i), needed);
+                            return outputs.inventory().takeStackUpTo(i, contents.get(i), needed);
                         }
                     }
                 }

@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.route.branches;
 
+import com.hunterbuddy.behavior.hunter.flight.travel.HunterCourse;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
@@ -418,7 +419,10 @@ public final class HunterBranchRun {
 
     public String branchLabel() { return segment != null ? segment.id() : lastKnown != null ? "last-known" : "none"; }
 
-    public String courseEndOffset() { return route.pilot().course().empty() ? "none" : (HunterCell.x(route.pilot().course().end()) - route.navigation().x()) + "," + (HunterCell.z(route.pilot().course().end()) - route.navigation().z()); }
+    public String courseEndOffset() {
+        HunterCourse course = route.pilot().course();
+        return course.empty() ? "none" : (HunterCell.x(course.end()) - route.navigation().x()) + "," + (HunterCell.z(course.end()) - route.navigation().z());
+    }
 
     public HunterFrontier frontier() { return frontier; }
 

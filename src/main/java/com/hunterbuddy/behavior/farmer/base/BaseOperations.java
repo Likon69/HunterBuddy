@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.farmer.base;
 
+import com.hunterbuddy.behavior.resource.Outputs;
 import com.hunterbuddy.behavior.core.result.FailureCode;
 import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.core.result.OperationFailure;
@@ -37,11 +38,12 @@ public final class BaseOperations {
                 throw new OperationFailure(pos.equals(visit.position(visit.facts().delivery()))
                     ? FailureCode.MISSION_STOP : FailureCode.MISSING_ITEM, "expected chest missing at " + pos.toShortString());
             }
-            if (visit.logistics().outputs().inventory().at(pos)) {
+            Outputs outputs = visit.logistics().outputs();
+            if (outputs.inventory().at(pos)) {
                 return new Succeed();
             }
-            return new Sequence("base-chest-confirmed", ContainerTree.close(visit.logistics().outputs()),
-                GroundTravel.build(pos, 2, visit.logistics().baritone(), visit.logistics().outputs()),
+            return new Sequence("base-chest-confirmed", ContainerTree.close(outputs),
+                GroundTravel.build(pos, 2, visit.logistics().baritone(), outputs),
                 new InventoryMilestone("expected-chest-present", ctx -> {
                     if (!visit.logistics().world().loaded(pos)) {
                         throw new OperationFailure(FailureCode.UNREACHABLE, "chest not loaded at " + pos);
@@ -50,7 +52,7 @@ public final class BaseOperations {
                         throw new OperationFailure(pos.equals(visit.position(visit.facts().delivery()))
                             ? FailureCode.MISSION_STOP : FailureCode.MISSING_ITEM, "expected chest missing at " + pos.toShortString());
                     }
-                }), ContainerTree.open(pos, visit.logistics().world(), visit.logistics().outputs(), visit.logistics().mission()));
+                }), ContainerTree.open(pos, visit.logistics().world(), outputs, visit.logistics().mission()));
         });
     }
 

@@ -29,8 +29,6 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -64,10 +62,7 @@ public final class HunterMapScreen extends Screen {
     private HunterGroundPoint drag;
     private HunterGroundPoint press;
     private boolean moved;
-    private final Set<String> selected = new LinkedHashSet<>();
-    private final Map<String, Double> selectedLengths = new HashMap<>();
-    private final Map<HunterDimension, Set<String>> keptSelected = new java.util.EnumMap<>(HunterDimension.class);
-    private final Map<HunterDimension, Map<String, Double>> keptLengths = new java.util.EnumMap<>(HunterDimension.class);
+    private final HunterMapBranchSelection selection = new HunterMapBranchSelection();
     private final HunterMapMenu menu = new HunterMapMenu();
 
     private final HunterMapLayers layers = new HunterMapLayers();
@@ -94,8 +89,7 @@ public final class HunterMapScreen extends Screen {
         this.server = server;
         this.dimension = dimension;
         home = dimension;
-        selected.addAll(HunterMapSelection.get(server, dimension));
-        selectedLengths.putAll(HunterMapSelection.lengths(server, dimension));
+        selection.restore(server, dimension);
         centerOnPlayer();
     }
 
@@ -122,7 +116,7 @@ public final class HunterMapScreen extends Screen {
     private void buildPanels() {
         panels = new HunterMapPanels(List.of(
             new HunterMapBotPanel(() -> HunterActivity.current(server)),
-            new HunterMapSelectionPanel(selected, selectedLengths, () -> HunterSelectionView.get(server), () -> dimension, menuActions::followSelection, this::clearSelection, menuActions::crossFollowSelection, menuActions::crossFollowLabel, () -> HunterLineCoverage.panel(server)),
+            new HunterMapSelectionPanel(selection.ids(), selection.lengths(), () -> HunterSelectionView.get(server), () -> dimension, menuActions::followSelection, this::clearSelection, menuActions::crossFollowSelection, menuActions::crossFollowLabel, () -> HunterLineCoverage.panel(server)),
             new HunterMapFoundPanel(() -> HunterAtlasMaps.atlas(server, dimension), () -> dimension, layers, this::goTo)));
     }
 
@@ -132,8 +126,7 @@ public final class HunterMapScreen extends Screen {
     }
 
     private void clearSelection() {
-        selected.clear();
-        selectedLengths.clear();
+        selection.clear();
         HunterMapSelection.set(server, dimension, List.of(), Map.of());
     }
 
@@ -172,13 +165,13 @@ public final class HunterMapScreen extends Screen {
     }
 
     private HunterAtlasCanvas canvas(DrawContext context, int mouseX, int mouseY) {
-        return new HunterAtlasCanvas(context, view(), new HunterGroundPoint(mouseX, mouseY), selected);
+        return new HunterAtlasCanvas(context, view(), new HunterGroundPoint(mouseX, mouseY), selection.ids());
     }
 
     public static Set<String> selected(HunterDimension dimension) {
         MinecraftClient client = MinecraftClient.getInstance();
         if (!(client.currentScreen instanceof HunterMapScreen screen) || !screen.server.equals(HunterWorldSession.serverOf(client))) return Set.of();
-        return new LinkedHashSet<>(screen.dimension == dimension ? screen.selected : screen.keptSelected.getOrDefault(dimension, new LinkedHashSet<>(HunterMapSelection.get(screen.server, dimension))));
+        return screen.selection.selected(screen.dimension, dimension, screen.server);
     }
 
     private void drawMap(DrawContext context, HunterAtlasCanvas canvas) {
@@ -222,7 +215,7 @@ public final class HunterMapScreen extends Screen {
         context.drawTextWithShadow(textRenderer, text, x + TOOLTIP_SWATCH, y, TEXT_COLOR);
     }
 
-    private int bottom() { return HunterMapLayout.bottom(textRenderer.fontHeight) + (terrainRows + (selected.isEmpty() ? 0 : 1)
+    private int bottom() { return HunterMapLayout.bottom(textRenderer.fontHeight) + (terrainRows + (selection.ids().isEmpty() ? 0 : 1)
         + (HunterSelectionView.get(server) == null ? 0 : 1)) * textRenderer.fontHeight; }
 
     private void panel(DrawContext context, HunterAtlas atlas) {
@@ -237,8 +230,8 @@ public final class HunterMapScreen extends Screen {
             MARGIN, height - bottom() + MARGIN + row++ * textRenderer.fontHeight, TEXT_COLOR);
         if (atlas.unavailable()) context.drawTextWithShadow(textRenderer, "Map data unavailable",
             MARGIN, height - bottom() + MARGIN + row++ * textRenderer.fontHeight, TEXT_COLOR);
-        if (!selected.isEmpty()) context.drawTextWithShadow(textRenderer,
-            String.format(Locale.ROOT, "%d branches, %.1f chunks", selected.size(), selectedLengths.values().stream().mapToDouble(Double::doubleValue).sum()),
+        if (!selection.ids().isEmpty()) context.drawTextWithShadow(textRenderer,
+            String.format(Locale.ROOT, "%d branches, %.1f chunks", selection.ids().size(), selection.lengths().values().stream().mapToDouble(Double::doubleValue).sum()),
             MARGIN, height - bottom() + MARGIN + row++ * textRenderer.fontHeight, TEXT_COLOR);
         HunterSelectionView.View selection = HunterSelectionView.get(server);
         if (selection != null) context.drawTextWithShadow(textRenderer,
@@ -288,42 +281,21 @@ public final class HunterMapScreen extends Screen {
     private void select(Click click) {
         HunterAtlasCanvas probe = new HunterAtlasCanvas(null, view(), new HunterGroundPoint(click.x(), click.y()), Set.of());
         HunterAtlasCanvas.Hover hit = probe.hit(HunterAtlasMaps.atlas(server, dimension));
-        selectLine(hit == null ? null : hit.line(), (click.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0);
+        selection.chooseLine(hit == null ? null : hit.line(), (click.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0, server, dimension);
         noteSelection(click, "reason=" + (hit == null ? "empty" : "branch") + " " + probe.hitReport());
     }
 
-    private void selectLine(HunterAtlasData.Line line, boolean toggle) {
-        if (!toggle || line == null) {
-            selected.clear();
-            selectedLengths.clear();
-        }
-        if (line == null) { HunterMapSelection.set(server, dimension, List.of(), Map.of()); return; }
-        if (toggle && selected.remove(line.id())) selectedLengths.remove(line.id());
-        else {
-            selected.add(line.id());
-            selectedLengths.put(line.id(), line.summary().blocks() / HunterMapViewport.BLOCKS_PER_CHUNK);
-        }
-        HunterMapSelection.set(server, dimension, List.copyOf(selected), selectedLengths);
-    }
 
     public static void mcpSelection(String server, HunterDimension dimension, List<String> ids, Map<String, Double> lengths) {
         HunterMapSelection.set(server, dimension, ids, lengths);
         if (MinecraftClient.getInstance().currentScreen instanceof HunterMapScreen screen && screen.server.equals(server)) {
-            if (screen.dimension == dimension) {
-                screen.selected.clear();
-                screen.selected.addAll(ids);
-                screen.selectedLengths.clear();
-                screen.selectedLengths.putAll(lengths);
-            } else {
-                screen.keptSelected.put(dimension, new LinkedHashSet<>(ids));
-                screen.keptLengths.put(dimension, new HashMap<>(lengths));
-            }
+            screen.selection.acceptSelection(screen.dimension, dimension, ids, lengths);
         }
     }
 
     private void noteSelection(Click click, String reason) {
         HunterBuddyAddon.LOG.info("HunterBot MAP_SELECT click=" + Math.round(click.x()) + "," + Math.round(click.y()) + " dimension=" + dimension
-            + " scale=" + viewport.scale() + " " + reason + " selected=" + (selected.isEmpty() ? "none" : String.join(",", selected)));
+            + " scale=" + viewport.scale() + " " + reason + " selected=" + (selection.ids().isEmpty() ? "none" : String.join(",", selection.ids())));
     }
 
     private void openMenu(Click click) {
@@ -333,10 +305,10 @@ public final class HunterMapScreen extends Screen {
     }
 
     private final class MenuActions implements HunterMapMenuEntries.Actions {
-        @Override public int selectionCount() { return selected.size(); }
+        @Override public int selectionCount() { return selection.ids().size(); }
 
         @Override public String crossFollowLabel() {
-            return (SELECTION_CROSS.equals(confirmations.crossPending()) ? "Confirm: cross and follow (" : "Cross and follow selection (") + selected.size() + ")";
+            return (SELECTION_CROSS.equals(confirmations.crossPending()) ? "Confirm: cross and follow (" : "Cross and follow selection (") + selection.ids().size() + ")";
         }
 
         @Override public void crossFollowSelection() {
@@ -346,16 +318,16 @@ public final class HunterMapScreen extends Screen {
                 return;
             }
             confirmations.clearCross();
-            HunterMapOrders.place(server, new HunterMapOrders.Order(HunterMapOrders.Kind.CROSS_SELECTION, List.copyOf(selected), dimension, 0));
+            HunterMapOrders.place(server, new HunterMapOrders.Order(HunterMapOrders.Kind.CROSS_SELECTION, List.copyOf(selection.ids()), dimension, 0));
         }
 
         @Override public void followSelection() {
-            HunterMapOrders.place(server, new HunterMapOrders.Order(HunterMapOrders.Kind.FOLLOW_SELECTION, List.copyOf(selected), dimension, 0));
+            HunterMapOrders.place(server, new HunterMapOrders.Order(HunterMapOrders.Kind.FOLLOW_SELECTION, List.copyOf(selection.ids()), dimension, 0));
         }
 
         @Override
         public void explore(HunterAtlasData.Line line) {
-            selectLine(line, false);
+            selection.chooseLine(line, false, server, dimension);
             order(line);
         }
 
@@ -489,13 +461,9 @@ public final class HunterMapScreen extends Screen {
 
     private void flipDimension() {
         viewport.projectCenter(dimension);
-        keptSelected.put(dimension, new LinkedHashSet<>(selected));
-        keptLengths.put(dimension, new HashMap<>(selectedLengths));
+        selection.rememberDimension(dimension);
         dimension = dimension.opposite();
-        selected.clear();
-        selectedLengths.clear();
-        selected.addAll(keptSelected.getOrDefault(dimension, new LinkedHashSet<>(HunterMapSelection.get(server, dimension))));
-        selectedLengths.putAll(keptLengths.getOrDefault(dimension, HunterMapSelection.lengths(server, dimension)));
+        selection.restoreDimension(server, dimension);
     }
 
     private String dimensionName() { return dimension == HunterDimension.NETHER ? "Nether" : "Overworld"; }
@@ -517,7 +485,7 @@ public final class HunterMapScreen extends Screen {
     public boolean keyPressed(KeyInput input) {
         if (menu.keyPressed(input)) return true;
         if (input.key() == GLFW.GLFW_KEY_ESCAPE && (layersMenu.isOpen() || legend.isOpen())) { layersMenu.close(); legend.close(); return true; }
-        if (input.key() == GLFW.GLFW_KEY_ESCAPE && !selected.isEmpty()) { selected.clear(); selectedLengths.clear(); return true; }
+        if (input.key() == GLFW.GLFW_KEY_ESCAPE && !selection.ids().isEmpty()) { selection.clear(); return true; }
         return super.keyPressed(input);
     }
 
@@ -529,7 +497,7 @@ public final class HunterMapScreen extends Screen {
         if (pauseButton.click(click, textRenderer, width) || toolbar.click(click)) return true;
         if (panels.click(click, width, textRenderer)) return true;
         if (inMapArea(click) && (click.button() == 0 || click.button() == RIGHT_BUTTON)) {
-            HunterAtlasCanvas probe = new HunterAtlasCanvas(null, view(), new HunterGroundPoint(click.x(), click.y()), selected);
+            HunterAtlasCanvas probe = new HunterAtlasCanvas(null, view(), new HunterGroundPoint(click.x(), click.y()), selection.ids());
             HunterAtlasScene.Group group = probe.group(HunterAtlasMaps.atlas(server, dimension));
             if (group != null && group.marks().size() > 1) {
                 if (click.button() == 0) noteSelection(click, "reason=marker-group markers=" + group.marks().size());

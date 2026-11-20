@@ -32,6 +32,7 @@ public final class HunterSkipMemory {
 
     private static final long VALUE_REFRESH_TICKS = 20;
     private final HunterRoute route;
+    private final HunterCrossingActivity activity;
     private final HunterSquareProjection projection = new HunterSquareProjection();
     private final HunterHubProximity hubs = new HunterHubProximity();
     private final HunterPortalExclusion exclusion = new HunterPortalExclusion();
@@ -39,12 +40,6 @@ public final class HunterSkipMemory {
     private final HunterMotifRetention motifs;
     private final Set<String> unknownPaths = new HashSet<>();
     private final Map<String, String> decided = new HashMap<>();
-    private final Map<String, String> notNow = new HashMap<>();
-    private HunterNode observedNext;
-    private HunterNode observedBlocked;
-    private boolean multipleBlocked;
-    private String observedWait;
-    private HunterNode waitNode;
     private final Map<String, HunterCrossingEligibility.Verdict> zoned = new HashMap<>();
     private final HunterCrossingEligibility eligibility;
     private final Map<String, List<String>> classified = new HashMap<>();
@@ -55,6 +50,7 @@ public final class HunterSkipMemory {
 
     public HunterSkipMemory(HunterRoute route) {
         this.route = route;
+        activity = new HunterCrossingActivity(route);
         HunterMotifRules rules = new HunterMotifRules(route.settings());
         eligibility = new HunterCrossingEligibility(route.branch()::overworldTrailExhausted);
         candidates = new HunterCandidates(route.settings(), route.navigation().highways(), rules, dimension -> route.runtime().regions().grid(dimension));
@@ -158,7 +154,7 @@ public final class HunterSkipMemory {
         return known != null ? known : candidates.of(node, 0, route.player().epochMs()).classes();
     }
 
-    private static String identity(HunterNode node) { return node.dimension() + ":" + node.id(); }
+    static String identity(HunterNode node) { return node.dimension() + ":" + node.id(); }
 
     private double detourChunks(HunterNode node, Long2ByteMap cells) {
         return ahead(node) ? 0 : travelDistance(node, cells);
@@ -301,18 +297,16 @@ public final class HunterSkipMemory {
         if (route.crossingRun().crossingRefused()) { noteNotNow("crossing-refused"); return null; }
         refreshValuesWhenStale();
         Long2ByteOpenHashMap cells = new Long2ByteOpenHashMap();
-        observedBlocked = null;
-        multipleBlocked = false;
+        activity.beginSelection();
         HunterNode next = this.skips.stream().filter(this::dueNow).filter(node -> knownNowPath(node, cells))
             .min(Comparator.comparing((HunterNode node) -> !forced(node)).thenComparing(preference(cells))).orElse(null);
-        observedNext = next != null ? next : multipleBlocked ? null : observedBlocked;
-        if (next != null) observedWait = null;
+        activity.finishSelection(next);
         return next;
     }
 
     private boolean dueNow(HunterNode node) {
         String reason = dueNowReason(node);
-        if (reason != null) noteNotNow(node, reason, "unknown");
+        if (reason != null) activity.noteNotNow(node, reason, "unknown");
         return reason == null;
     }
 
@@ -332,54 +326,18 @@ public final class HunterSkipMemory {
     private boolean knownNowPath(HunterNode node, Long2ByteMap cells) {
         boolean known = knownPath(node, cells);
         if (!known) {
-            if (observedBlocked == null) observedBlocked = node;
-            else multipleBlocked = true;
-            noteNotNow(node, "known-path", "false");
+            activity.noteBlocked(node);
+            activity.noteNotNow(node, "known-path", "false");
         }
-        else notNow.remove(identity(node));
+        else activity.noteKnownPath(node);
         return known;
     }
 
-    public void noteNotNow(String reason) {
-        observedNext = null;
-        for (HunterNode node : this.skips) noteNotNow(node, reason, "unknown");
-    }
 
-    private void noteNotNow(HunterNode node, String reason, String knownPath) {
-        if (node.dimension() != route.session().dimension() || node.skip() != null || node.late() || node.kind() == HunterNode.Kind.END || !route.world().available()) return;
-        if (HunterCrossingValue.CROSS.equals(node.decision()) || node.square() == HunterNode.Square.SEEN_PORTAL) { observedWait = reason; waitNode = node; }
-        if (reason.equals(notNow.put(identity(node), reason))) return;
-        route.runtime().log("CROSS_NOT_NOW node=" + node.id() + " reason=" + reason
-            + " distanceChunks=" + route.navigation().distance(HunterCell.key(node.chunkX(), node.chunkZ())) + " knownPath=" + knownPath);
-    }
 
-    public HunterNode activityNext() {
-        return observedNext != null && observedNext.dimension() == route.session().dimension() && observedNext.skip() == null && !observedNext.late()
-            && (observedNext.square() == HunterNode.Square.SEEN_PORTAL || HunterCrossingValue.CROSS.equals(observedNext.decision())) ? observedNext : null;
-    }
 
-    public String activityWait() {
-        if (observedWait == null || waitNode == null || waitNode.dimension() != route.session().dimension() || waitNode.skip() != null || waitNode.late()
-            || !(HunterCrossingValue.CROSS.equals(waitNode.decision()) || waitNode.square() == HunterNode.Square.SEEN_PORTAL)) return null;
-        return reasonText(observedWait);
-    }
 
-    public String activityReason(HunterNode node) {
-        String reason = notNow.get(identity(node));
-        return reason == null ? null : reasonText(reason);
-    }
 
-    private static String reasonText(String reason) {
-        return switch (reason) {
-            case "known-path" -> "path unknown";
-            case "distance" -> "portal is too far away";
-            case "postponed" -> "a player is nearby";
-            case "ineligible" -> "this crossing is not eligible";
-            case "open-crossing", "skip-selected", "approach-active" -> "another crossing is active";
-            case "crossing-refused" -> "crossing is currently refused";
-            default -> "waiting for a crossing decision";
-        };
-    }
 
     private Comparator<HunterNode> preference(Long2ByteMap cells) {
         return Comparator.comparingInt(HunterSkipMemory::crossingClass)
@@ -500,4 +458,8 @@ public final class HunterSkipMemory {
     public boolean removeSkips(java.util.function.Predicate<? super HunterNode> predicate) { return skips.removeIf(predicate); }
 
     public java.util.stream.Stream<HunterNode> skipsStream() { return skips.stream(); }
+    public void noteNotNow(String reason) { activity.noteNotNow(reason, skips); }
+    public HunterNode activityNext() { return activity.activityNext(); }
+    public String activityWait() { return activity.activityWait(); }
+    public String activityReason(HunterNode node) { return activity.activityReason(node); }
 }

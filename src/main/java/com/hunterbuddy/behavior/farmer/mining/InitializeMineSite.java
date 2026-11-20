@@ -22,8 +22,9 @@ public final class InitializeMineSite extends Node {
     @Override
     protected NodeResult onTick(TickContext ctx) {
         mine.beginInitialization();
-        if (!mine.profile().strategy().equals("surface") && !mine.profile().strategy().equals("layer")) {
-            return fail(FailureCode.UNSUPPORTED, "unknown mining strategy: " + mine.profile().strategy());
+        String strategy = mine.profile().strategy();
+        if (!strategy.equals("surface") && !strategy.equals("layer")) {
+            return fail(FailureCode.UNSUPPORTED, "unknown mining strategy: " + strategy);
         }
         MineSiteFacts saved = mine.memory().load(ctx);
         boolean resume = saved != null && !saved.exited();

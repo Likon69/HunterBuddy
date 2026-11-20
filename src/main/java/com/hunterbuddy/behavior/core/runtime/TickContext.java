@@ -12,7 +12,8 @@ import com.hunterbuddy.behavior.trace.TraceReasons;
 import java.util.Objects;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
+import java.util.function.Supplier;
+
 import com.hunterbuddy.behavior.core.progress.EvidenceKind;
 import com.hunterbuddy.behavior.core.result.ExitReason;
 import com.hunterbuddy.behavior.core.result.FailureCode;
@@ -45,7 +46,7 @@ public final class TickContext {
     private int landingDepth;
     private Consumer<String> checkpointHandler = owner -> {};
 
-    void checkpointHandler(Consumer<String> handler) { checkpointHandler = Objects.requireNonNull(handler); }
+    public void checkpointHandler(Consumer<String> handler) { checkpointHandler = Objects.requireNonNull(handler); }
 
     public void checkpoint(String owner) {
         if (owner == null || !owner.startsWith("bot:")) throw new IllegalArgumentException("checkpoint needs a bot owner");
@@ -101,7 +102,7 @@ public final class TickContext {
         return executedHook;
     }
 
-    void botStats(BotStats stats) {
+    public void botStats(BotStats stats) {
         botStats = stats;
     }
 
@@ -228,7 +229,7 @@ public final class TickContext {
         series.distance(target, distance);
     }
 
-    void resetSeries() {
+    public void resetSeries() {
         series.reset();
         series.sample(tick(), sensors(), monitor.samplesValid(tick()));
     }

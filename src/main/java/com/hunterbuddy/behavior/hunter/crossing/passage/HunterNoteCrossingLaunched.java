@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.crossing.passage;
 
+import com.hunterbuddy.behavior.hunter.route.composition.HunterPendingResult;
 import com.hunterbuddy.behavior.core.runtime.Action;
 import com.hunterbuddy.behavior.core.result.FailureCode;
 import com.hunterbuddy.behavior.core.result.NodeResult;
@@ -17,9 +18,10 @@ public final class HunterNoteCrossingLaunched extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             if (check.returning() || check.skipNode() == null) return Success.INSTANCE;
-            if (check.route().crossingLearning().pending().awaiting()) check.route().runtime().log("CROSSING_RESULT_UNRESOLVED node=" + check.route().crossingLearning().pending().node());
-            check.route().crossingLearning().pending().launched(check.skipNode().id(), check.route().skipMemory().classesOf(check.skipNode()));
-            check.route().runtime().log("CROSSING_LAUNCHED node=" + check.skipNode().id() + " classes=" + check.route().crossingLearning().pending().classes());
+            HunterPendingResult pending = check.route().crossingLearning().pending();
+            if (pending.awaiting()) check.route().runtime().log("CROSSING_RESULT_UNRESOLVED node=" + pending.node());
+            pending.launched(check.skipNode().id(), check.route().skipMemory().classesOf(check.skipNode()));
+            check.route().runtime().log("CROSSING_LAUNCHED node=" + check.skipNode().id() + " classes=" + pending.classes());
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }

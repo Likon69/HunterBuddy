@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.journal.activity;
 
+import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckContext;
 import com.hunterbuddy.behavior.core.runtime.Action;
 import com.hunterbuddy.behavior.core.result.ExitReason;
 import com.hunterbuddy.behavior.core.result.NodeResult;
@@ -52,14 +53,15 @@ public final class HunterObserveActivity extends Action {
             goal = HunterActivity.Target.block(route.regear().box().center(), "supplies");
             if (step.contains("PLATFORM")) goal = HunterActivity.Target.block(route.regear().airTarget(), "landing point");
         } else if (crossing) {
-            action = "Crossing: " + stageName(route.crossingRun().skip().stages().current());
-            reason = route.crossingRun().skip().inPlace() ? "Building a portal here to return to the Nether" : route.crossingRun().skip().skipNode() == null ? "Returning through a known portal"
-                : route.crossingRun().skip().skipNode().square() == HunterNode.Square.SEEN_PORTAL ? "Reusing a seen portal" : "Crossing approved from trail evidence";
-            goal = new HunterActivity.Target(route.crossingRun().skip().journey().source().x() / 16, route.crossingRun().skip().journey().source().z() / 16, "portal");
-            if (route.crossingRun().skip().originDimension() != route.session().dimension()) goal = route.crossingRun().skip().journey().destination() == null ? null
-                : new HunterActivity.Target(route.crossingRun().skip().journey().destination().x() / 16, route.crossingRun().skip().journey().destination().z() / 16, "portal");
-            else if (route.crossingRun().skip().reused().stand() != null) goal = HunterActivity.Target.block(route.crossingRun().skip().reused().stand(), "portal");
-            else if (route.crossingRun().skip().aim().chosen()) goal = HunterActivity.Target.block(route.crossingRun().skip().aim().target(), "portal");
+            HunterCheckContext check = route.crossingRun().skip();
+            action = "Crossing: " + stageName(check.stages().current());
+            reason = check.inPlace() ? "Building a portal here to return to the Nether" : check.skipNode() == null ? "Returning through a known portal"
+                : check.skipNode().square() == HunterNode.Square.SEEN_PORTAL ? "Reusing a seen portal" : "Crossing approved from trail evidence";
+            goal = new HunterActivity.Target(check.journey().source().x() / 16, check.journey().source().z() / 16, "portal");
+            if (check.originDimension() != route.session().dimension()) goal = check.journey().destination() == null ? null
+                : new HunterActivity.Target(check.journey().destination().x() / 16, check.journey().destination().z() / 16, "portal");
+            else if (check.reused().stand() != null) goal = HunterActivity.Target.block(check.reused().stand(), "portal");
+            else if (check.aim().chosen()) goal = HunterActivity.Target.block(check.aim().target(), "portal");
         } else if (searching) {
             action = "Searching for a trail";
             reason = route.search().request() == null ? "Search active" : switch (route.search().request().reason()) {

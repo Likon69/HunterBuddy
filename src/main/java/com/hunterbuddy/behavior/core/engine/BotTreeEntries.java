@@ -1,4 +1,7 @@
-package com.hunterbuddy.behavior.core.runtime;
+package com.hunterbuddy.behavior.core.engine;
+
+import com.hunterbuddy.behavior.core.runtime.Node;
+import com.hunterbuddy.behavior.core.runtime.TreeValidator;
 
 import com.hunterbuddy.behavior.bot.Bot;
 import com.hunterbuddy.behavior.bot.BotContext;
