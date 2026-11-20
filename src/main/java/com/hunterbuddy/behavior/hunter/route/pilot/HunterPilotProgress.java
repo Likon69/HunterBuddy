@@ -85,7 +85,7 @@ final class HunterPilotProgress {
         if (tick - waitSince < settings.integer("stalled-wait-ticks")) return;
         waitSince = tick;
         if (knownGroupAvailable()) {
-            route.branchControl().suspendForMissingData(waitRevision);
+            route.branchControl().suspendForMissingData(waitRevision, route.crossingRun().skipSelected());
             return;
         }
         route.runtime().log("PERCEPTION_WAIT tick=" + tick + " player=" + HunterPilotCourse.describe(HunterPilotCourse.cellOf(player)) + " revision=" + waitRevision

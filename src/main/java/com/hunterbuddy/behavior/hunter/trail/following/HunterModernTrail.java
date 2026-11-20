@@ -77,13 +77,7 @@ public final class HunterModernTrail {
     private long followedGainTick = -1;
     private double gained;
 
-    public HunterModernTrail(HunterSettings settings, double direction) {
-        this(settings, direction, false);
-    }
 
-    public HunterModernTrail(HunterSettings settings, double direction, boolean arrival) {
-        this(settings, direction, arrival, null, null, null, null, null);
-    }
 
     public HunterModernTrail(HunterSettings settings, double direction, boolean arrival,
                              HunterRouteRuntime runtime, HunterNavigation navigation, HunterPlayerView player,
@@ -382,9 +376,6 @@ public final class HunterModernTrail {
             turn == null ? null : HunterCheckPoint.at(turn), view == null ? null : view.branchId());
     }
 
-    public static HunterModernTrail restore(HunterSettings settings, HunterFollowerState state, double followed, long shift) {
-        return restore(settings, state, followed, shift, null, null, null, null, null);
-    }
 
     public static HunterModernTrail restore(HunterSettings settings, HunterFollowerState state, double followed, long shift,
                                             HunterRouteRuntime runtime, HunterNavigation navigation, HunterPlayerView player,

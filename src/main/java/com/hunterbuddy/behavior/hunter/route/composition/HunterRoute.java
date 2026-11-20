@@ -133,12 +133,16 @@ public final class HunterRoute {
             search, player, world, baritone, settings, runtime);
         trailObservation = new HunterTrailObservation(movement, branch, choice, course, navigation, session, runState,
             player, world, settings, runtime, crossingState);
-        regear = new HunterRegear(this);
-        branchControl = new HunterBranchControl(this);
-        lineRun = new HunterLineRun(this, lineTrails, position);
-        crossingApproach = new HunterCrossingApproach(this);
-        crossingRun = new HunterCrossingRun(this, hold);
-        requests = new HunterBranchRequests(this);
+        regear = new HunterRegear(movement, flightRecovery, branch, hold, session, navigation, runState, player, world, outputs, journal,
+            settings, runtime);
+        branchControl = new HunterBranchControl(trailObservation, movement, skipMemory, choice, branch, acquisition, trailProgressTracker,
+            flightRecovery, navigation, session, runState, search, crossingState, player, world, settings, runtime);
+        lineRun = new HunterLineRun(branchControl, lineTrails, position, navigation, session, runState, search, player, settings, runtime);
+        crossingApproach = new HunterCrossingApproach(lineRun, skipMemory, passageZones, choice, branch, hold, navigation, session,
+            runState, player, settings, runtime);
+        crossingRun = new HunterCrossingRun(crossingApproach, ownPortals, regear, lineRun, skipMemory, passageZones, choice, branch, hold,
+            passage, navigation, player, world, runtime);
+        requests = new HunterBranchRequests(crossingRun, regear, branchControl, choice, branch, session, search, runtime);
         pilot = new HunterPilot(this, course, position, exits, forks);
         sessionKeeper = new HunterSessionKeeper(this);
         runtime.world().ignoreArrivalsWhile(crossingRun::botCrossing);

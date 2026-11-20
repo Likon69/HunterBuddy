@@ -1,12 +1,19 @@
 package com.hunterbuddy.behavior.hunter.route.line;
 
+import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
+import com.hunterbuddy.behavior.hunter.route.composition.HunterSettings;
+import com.hunterbuddy.behavior.hunter.flight.travel.HunterPlayerView;
+import com.hunterbuddy.behavior.hunter.search.HunterSearchSlots;
+import com.hunterbuddy.behavior.hunter.route.composition.HunterRunState;
+import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteSession;
+import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNavigation;
+import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchControl;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterTrailFronts;
 import com.hunterbuddy.behavior.hunter.journal.trace.HunterMeasurements;
 import com.hunterbuddy.behavior.hunter.route.pilot.HunterPilotPosition;
 import com.hunterbuddy.behavior.hunter.trail.exits.HunterLineTrails;
 import com.hunterbuddy.behavior.hunter.route.pilot.HunterPilotCourse;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
-import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
 import com.hunterbuddy.behavior.hunter.search.HunterSearchRequest;
 import com.hunterbuddy.behavior.hunter.search.HunterSearchState;
@@ -20,14 +27,22 @@ import java.util.Objects;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterLineRun {
+    private final HunterBranchControl branchControl;
+    private final HunterLineTrails lineTrails;
+    private final HunterPilotPosition position;
+    private final HunterNavigation navigation;
+    private final HunterRouteSession session;
+    private final HunterRunState runState;
+    private final HunterSearchSlots search;
+    private final HunterPlayerView player;
+    private final HunterSettings settings;
+    private final HunterRouteRuntime runtime;
+
     @FunctionalInterface
     public interface CrossOrder {
         String apply(HunterMapOrders.Order order, List<HunterLineTrack> tracks, String text);
     }
 
-    private final HunterRoute route;
-    private final HunterLineTrails lineTrails;
-    private final HunterPilotPosition position;
     private List<HunterLineTrack> lineTracks = List.of();
     private int lineTrack;
     private final HunterLineCoverage coverage = new HunterLineCoverage();
@@ -41,7 +56,6 @@ public final class HunterLineRun {
     private HunterSearchState lineSnapshot;
     private boolean lineFromStart;
 
-    public HunterLineRun(HunterRoute route, HunterLineTrails lineTrails, HunterPilotPosition position) { this.route = route; this.lineTrails = lineTrails; this.position = position; }
 
     public boolean lineActive() { return lineSnapshot != null; }
 
@@ -53,7 +67,7 @@ public final class HunterLineRun {
         long before = oriented.get(Math.max(0, near - 1)), after = oriented.get(Math.min(oriented.size() - 1, near + 1));
         if (Math.cos(Math.atan2(HunterCell.z(after) - HunterCell.z(before), HunterCell.x(after) - HunterCell.x(before)) - heading) < 0) java.util.Collections.reverse(oriented);
         oriented = new ArrayList<>(oriented.subList(nearestIndex(oriented, click), oriented.size()));
-        HunterLineTrack track = HunterLineTracks.of(id, oriented, from, route.settings().decimal("air-arrival-blocks") / 16);
+        HunterLineTrack track = HunterLineTracks.of(id, oriented, from, this.settings.decimal("air-arrival-blocks") / 16);
         planTracks(List.of(track), heading, "line: " + Math.round(HunterPolyline.length(track.vertices())) + " chunks, other half not flown", false);
     }
 
@@ -64,7 +78,7 @@ public final class HunterLineRun {
         lineCells = lineTracks.getFirst().vertices();
         lineHeading = heading;
         lineText = text;
-        coverage.begin(route.runtime().world().server(), lineTracks);
+        coverage.begin(this.runtime.world().server(), lineTracks);
     }
 
     private static int nearestIndex(List<Long> cells, long target) {
@@ -85,19 +99,19 @@ public final class HunterLineRun {
     }
 
     public void beginLine() {
-        double x = route.player().x() / 16;
-        double z = route.player().z() / 16;
+        double x = this.player.x() / 16;
+        double z = this.player.z() / 16;
         int start = 0;
         for (int at = 1; !lineFromStart && at < lineCells.size(); at++) {
             if (Math.hypot(HunterCell.x(lineCells.get(at)) - x, HunterCell.z(lineCells.get(at)) - z) < Math.hypot(HunterCell.x(lineCells.get(start)) - x,
                 HunterCell.z(lineCells.get(start)) - z)) start = at;
         }
         while (lineStartBehind(start, x, z)) start++;
-        lineSnapshot = route.search().state();
-        route.lineRun().beginLineTrails();
-        route.search().begin(new HunterSearchRequest(route.session().dimension(), route.runState().clockTick(), HunterSearchRequest.Reason.USER_LINE));
+        lineSnapshot = this.search.state();
+        this.beginLineTrails();
+        this.search.begin(new HunterSearchRequest(this.session.dimension(), this.runState.clockTick(), HunterSearchRequest.Reason.USER_LINE));
         lineIndex = start - 1;
-        route.runtime().log("LINE_BEGIN vertices=" + lineCells.size() + " start=" + start);
+        this.runtime.log("LINE_BEGIN vertices=" + lineCells.size() + " start=" + start);
         advanceLine();
     }
 
@@ -107,7 +121,7 @@ public final class HunterLineRun {
         failedTrack = -1;
         skipForbiddenVertices();
         while (lineIndex >= lineCells.size()) {
-            coverage.endTrack(lineTrack, this::cellAnalysed, route.runtime()::log);
+            coverage.endTrack(lineTrack, this::cellAnalysed, this.runtime::log);
             if (lineTrack + 1 >= lineTracks.size()) {
                 finishLine("done: line flown");
                 return;
@@ -116,14 +130,14 @@ public final class HunterLineRun {
             skipForbiddenVertices();
         }
         long vertex = lineCells.get(lineIndex);
-        route.search().noteTarget(new HunterSearchTarget(HunterSearchTarget.Kind.USER_LINE, route.session().dimension(), HunterCell.x(vertex),
+        this.search.noteTarget(new HunterSearchTarget(HunterSearchTarget.Kind.USER_LINE, this.session.dimension(), HunterCell.x(vertex),
             HunterCell.z(vertex), "line:" + lineTrack + ":" + lineIndex, List.of("line")));
-        route.runtime().log("LINE_VERTEX track=" + (lineTrack + 1) + "/" + lineTracks.size() + " index=" + lineIndex + " of=" + lineCells.size());
+        this.runtime.log("LINE_VERTEX track=" + (lineTrack + 1) + "/" + lineTracks.size() + " index=" + lineIndex + " of=" + lineCells.size());
     }
 
     private void skipForbiddenVertices() {
-        while (lineIndex < lineCells.size() && route.navigation().trailExclusions().forbidden(lineCells.get(lineIndex))) {
-            route.runtime().log("LINE_SKIP reason=forbidden vertex=" + lineIndex);
+        while (lineIndex < lineCells.size() && this.navigation.trailExclusions().forbidden(lineCells.get(lineIndex))) {
+            this.runtime.log("LINE_SKIP reason=forbidden vertex=" + lineIndex);
             lineIndex++;
         }
     }
@@ -132,29 +146,29 @@ public final class HunterLineRun {
         lineTrack = track;
         lineCells = lineTracks.get(track).vertices();
         lineIndex = 0;
-        route.runtime().log("LINE_TRACK " + (track + 1) + "/" + lineTracks.size() + " id=" + lineTracks.get(track).id());
+        this.runtime.log("LINE_TRACK " + (track + 1) + "/" + lineTracks.size() + " id=" + lineTracks.get(track).id());
     }
 
     private boolean cellAnalysed(long cell) {
-        HunterGrid grid = route.runtime().regions().grid();
+        HunterGrid grid = this.runtime.regions().grid();
         return grid != null && grid.cell(HunterCell.x(cell), HunterCell.z(cell)) != null;
     }
 
     private boolean chunkLoaded(long cell) {
-        return route.player().loaded(new BlockPos(HunterCell.x(cell) * 16 + 8, 0, HunterCell.z(cell) * 16 + 8));
+        return this.player.loaded(new BlockPos(HunterCell.x(cell) * 16 + 8, 0, HunterCell.z(cell) * 16 + 8));
     }
 
     public HunterLineState lineState(boolean selectionCrossing, long crossCell) {
-        if (lineActive()) return new HunterLineState(route.session().dimension(), lineTracks, coverage.snapshot(), lineTrack, Math.max(0, lineIndex),
+        if (lineActive()) return new HunterLineState(this.session.dimension(), lineTracks, coverage.snapshot(), lineTrack, Math.max(0, lineIndex),
             lineHeading, lineText, false, 0);
-        return selectionCrossing && linePlanned() ? new HunterLineState(route.session().dimension(), lineTracks, List.of(), 0, 0, lineHeading,
+        return selectionCrossing && linePlanned() ? new HunterLineState(this.session.dimension(), lineTracks, List.of(), 0, 0, lineHeading,
             lineText, true, crossCell) : null;
     }
 
     private String resumePendingCrossing(HunterLineState saved, CrossOrder crossOrder) {
         try {
             return crossOrder.apply(new HunterMapOrders.Order(HunterMapOrders.Kind.CROSS_SELECTION, List.of(saved.tracks().getFirst().id()),
-                route.session().dimension(), saved.cell()), saved.tracks(), saved.text());
+                this.session.dimension(), saved.cell()), saved.tracks(), saved.text());
         } catch (RuntimeException ex) { return "map not ready: " + java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName()); }
     }
 
@@ -164,7 +178,7 @@ public final class HunterLineRun {
         if (saved.invalid() != null) {
             reason = saved.invalid();
         } else {
-            if (saved.dimension() != route.session().dimension()) {
+            if (saved.dimension() != this.session.dimension()) {
                 reason = "other dimension";
             } else {
                 if (lineActive()) {
@@ -176,13 +190,13 @@ public final class HunterLineRun {
         }
         if (reason == null && saved.pending()) reason = resumePendingCrossing(saved, crossOrder);
         if (reason == null && saved.pending()) {
-            route.runtime().log("LINE_PENDING_RESUMED tracks=" + saved.tracks().size());
-            HunterMapOrders.go(route.runtime().world().server(), "selection resumed: waiting to cross", true);
+            this.runtime.log("LINE_PENDING_RESUMED tracks=" + saved.tracks().size());
+            HunterMapOrders.go(this.runtime.world().server(), "selection resumed: waiting to cross", true);
             return;
         }
         if (reason != null) {
-            route.runtime().log("LINE_LOST reason=" + reason);
-            HunterMapOrders.go(route.runtime().world().server(), "selection lost: " + reason, false);
+            this.runtime.log("LINE_LOST reason=" + reason);
+            HunterMapOrders.go(this.runtime.world().server(), "selection lost: " + reason, false);
             return;
         }
         lineTracks = saved.tracks();
@@ -191,17 +205,17 @@ public final class HunterLineRun {
         lineHeading = saved.heading();
         lineText = saved.text();
         coverage.restore(lineTracks, saved.covered());
-        lineSnapshot = route.search().state();
-        route.lineRun().beginLineTrails();
-        route.search().begin(new HunterSearchRequest(route.session().dimension(), route.runState().clockTick(), HunterSearchRequest.Reason.USER_LINE));
+        lineSnapshot = this.search.state();
+        this.beginLineTrails();
+        this.search.begin(new HunterSearchRequest(this.session.dimension(), this.runState.clockTick(), HunterSearchRequest.Reason.USER_LINE));
         lineIndex = saved.vertex() - 1;
-        route.runtime().log("LINE_RESUMED track=" + (lineTrack + 1) + "/" + lineTracks.size() + " vertex=" + saved.vertex());
-        HunterMapOrders.go(route.runtime().world().server(), "selection resumed " + (lineTrack + 1) + "/" + lineTracks.size(), true);
+        this.runtime.log("LINE_RESUMED track=" + (lineTrack + 1) + "/" + lineTracks.size() + " vertex=" + saved.vertex());
+        HunterMapOrders.go(this.runtime.world().server(), "selection resumed " + (lineTrack + 1) + "/" + lineTracks.size(), true);
         advanceLine();
     }
 
     public void skipLineVertex(String reason, int attempt) {
-        route.runtime().log("LINE_SKIP reason=" + reason + " attempt=" + attempt + " vertex=" + lineIndex);
+        this.runtime.log("LINE_SKIP reason=" + reason + " attempt=" + attempt + " vertex=" + lineIndex);
         failedTrack = -1;
         advanceLine();
     }
@@ -213,16 +227,16 @@ public final class HunterLineRun {
         }
         failedTrack = lineTrack;
         failedIndex = lineIndex;
-        route.runtime().log("LINE_RETRY reason=" + reason + " attempt=1 vertex=" + lineIndex);
+        this.runtime.log("LINE_RETRY reason=" + reason + " attempt=1 vertex=" + lineIndex);
         long vertex = lineCells.get(lineIndex);
-        route.search().noteTarget(new HunterSearchTarget(HunterSearchTarget.Kind.USER_LINE, route.session().dimension(), HunterCell.x(vertex),
+        this.search.noteTarget(new HunterSearchTarget(HunterSearchTarget.Kind.USER_LINE, this.session.dimension(), HunterCell.x(vertex),
             HunterCell.z(vertex), "line:" + lineTrack + ":" + lineIndex, List.of("line")));
     }
 
     public void markLineCoverage() {
-        if (!lineActive() || route.runState().clockTick() - coverageMarkedAt < HunterPilotCourse.PASS_TICKS) return;
-        coverageMarkedAt = route.runState().clockTick();
-        coverage.markNear(lineTrack, route.player().x() / 16, route.player().z() / 16, route.player().viewDistance(), this::chunkLoaded);
+        if (!lineActive() || this.runState.clockTick() - coverageMarkedAt < HunterPilotCourse.PASS_TICKS) return;
+        coverageMarkedAt = this.runState.clockTick();
+        coverage.markNear(lineTrack, this.player.x() / 16, this.player.z() / 16, this.player.viewDistance(), this::chunkLoaded);
     }
 
     public void cancelLine() {
@@ -231,18 +245,18 @@ public final class HunterLineRun {
 
     public void abandonLine(String why) {
         dropLine(why);
-        HunterMapOrders.go(route.runtime().world().server(), "cross here: line ended: " + why, false);
+        HunterMapOrders.go(this.runtime.world().server(), "cross here: line ended: " + why, false);
     }
 
     void dropLine(String why) {
-        route.lineRun().observeLineTrails();
-        route.runtime().log("LINE_END trailsSeen=" + route.lineRun().lineTrailsSeen() + " reason=" + why);
-        coverage.report(route.runtime().world().server(), route.runtime()::log);
+        this.observeLineTrails();
+        this.runtime.log("LINE_END trailsSeen=" + this.lineTrailsSeen() + " reason=" + why);
+        coverage.report(this.runtime.world().server(), this.runtime::log);
         HunterSearchState saved = lineSnapshot;
         lineSnapshot = null;
-        route.search().end(why);
-        boolean otherDimension = saved.request() != null && saved.request().dimension() != route.session().dimension();
-        route.search().restore(otherDimension ? new HunterSearchState(null, null, null, saved.islands()) : saved);
+        this.search.end(why);
+        boolean otherDimension = saved.request() != null && saved.request().dimension() != this.session.dimension();
+        this.search.restore(otherDimension ? new HunterSearchState(null, null, null, saved.islands()) : saved);
         clearPlannedLine();
     }
 
@@ -252,8 +266,8 @@ public final class HunterLineRun {
         double cap = to > from ? Math.atan2(HunterCell.z(lineCells.get(to)) - HunterCell.z(lineCells.get(from)),
             HunterCell.x(lineCells.get(to)) - HunterCell.x(lineCells.get(from))) : lineHeading;
         dropLine(text.startsWith("done") ? "LINE_FLOWN" : "LINE_CANCELLED");
-        route.branchControl().beginArrivalAcquisition(cap);
-        HunterMapOrders.go(route.runtime().world().server(), "cross here: " + text, false);
+        this.branchControl.beginArrivalAcquisition(cap);
+        HunterMapOrders.go(this.runtime.world().server(), "cross here: " + text, false);
     }
 
     public List<Long> lineCells() { return lineCells; }
@@ -272,21 +286,37 @@ public final class HunterLineRun {
     }
 
 
-    public void beginLineTrails() { lineTrails.begin(HunterCell.key(route.navigation().x(), route.navigation().z())); }
+    public void beginLineTrails() { lineTrails.begin(HunterCell.key(this.navigation.x(), this.navigation.z())); }
     public int lineTrailsSeen() { return lineTrails.count(); }
     public void observeLineTrails() {
-        if (!route.lineRun().lineActive() || route.runtime().world().dimension() != route.session().dimension()) return;
+        if (!this.lineActive() || this.runtime.world().dimension() != this.session.dimension()) return;
         position.refreshGrid();
-        if (position.grid() == null || route.lineRun().lineCells().size() < 2) return;
+        if (position.grid() == null || this.lineCells().size() < 2) return;
         long started = System.nanoTime();
         try {
-            lineTrails.observe(position.grid(), route.session().dimension(), route.lineRun().lineCells(),
-                route.lineRun().lineCells().get(Math.clamp(route.lineRun().lineIndex(), 0, route.lineRun().lineCells().size() - 1)),
-                HunterCell.key(route.navigation().x(), route.navigation().z()), HunterTrailFronts.radius(position.grid(), route.player().viewDistance()),
-                    route.settings().decimal("crossing-angle"));
+            lineTrails.observe(position.grid(), this.session.dimension(), this.lineCells(),
+                this.lineCells().get(Math.clamp(this.lineIndex(), 0, this.lineCells().size() - 1)),
+                HunterCell.key(this.navigation.x(), this.navigation.z()), HunterTrailFronts.radius(position.grid(), this.player.viewDistance()),
+                    this.settings.decimal("crossing-angle"));
         } finally {
-            route.runState().noteTiming(HunterMeasurements::lineTrails, System.nanoTime() - started);
+            this.runState.noteTiming(HunterMeasurements::lineTrails, System.nanoTime() - started);
         }
+    }
+
+
+    public HunterLineRun(HunterBranchControl branchControl, HunterLineTrails lineTrails, HunterPilotPosition position,
+                         HunterNavigation navigation, HunterRouteSession session, HunterRunState runState, HunterSearchSlots search,
+                         HunterPlayerView player, HunterSettings settings, HunterRouteRuntime runtime) {
+        this.branchControl = branchControl;
+        this.lineTrails = lineTrails;
+        this.position = position;
+        this.navigation = navigation;
+        this.session = session;
+        this.runState = runState;
+        this.search = search;
+        this.player = player;
+        this.settings = settings;
+        this.runtime = runtime;
     }
 
 }

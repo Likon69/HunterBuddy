@@ -77,8 +77,9 @@ public final class HunterPilotExits {
         if (position.grid() == null) return;
         route.navigation().fronts().refresh(position.grid(), HunterCell.key(route.navigation().x(), route.navigation().z()),
             HunterTrailFronts.radius(position.grid(), route.player().viewDistance()));
-        HunterFrontPath.Found observed = HunterFrontPath.search(new HunterFrontTerrain(route, position.grid()), HunterCell.key(route.navigation().x(),
-            route.navigation().z()), null, route.branch().heading());
+        HunterFrontPath.Found observed = HunterFrontPath.search(
+            new HunterFrontTerrain(route.navigation(), route.player(), route.session(), route.pilot(), position.grid()),
+            HunterCell.key(route.navigation().x(), route.navigation().z()), null, route.branch().heading());
         List<HunterFrontPath.Other> others = new ArrayList<>(observed.others().stream().filter(other -> !route.selection().contains(other.cell())).toList());
         if (!observed.path().isEmpty() && !route.selection().contains(observed.path().getLast())) {
             long attach = observed.path().getFirst();

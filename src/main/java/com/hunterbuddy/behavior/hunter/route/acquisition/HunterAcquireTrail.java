@@ -61,8 +61,8 @@ public final class HunterAcquireTrail extends Action {
 
 
     private void followBand(long center, double direction, TickContext ctx) {
-        route.branchControl().selectBand(center, direction);
-        route.trailObservation().observeVisibleTrail(ctx, route.branchControl()::retrySeed, route.branchControl()::reengageBranch);
+        route.branchControl().selectBand(center, direction, route.pilot());
+        route.branchControl().observeVisibleTrail(ctx, route.pilot());
         if (route.branch().modernTrail() != null) route.branch().followHeading(route.branch().modernTrail().steadyHeading());
         HunterMapView view = route.branch().modernTrail() == null ? null : route.branch().modernTrail().view();
         Long target = view == null ? null : view.target();

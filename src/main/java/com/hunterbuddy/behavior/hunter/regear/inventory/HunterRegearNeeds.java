@@ -1,6 +1,8 @@
 package com.hunterbuddy.behavior.hunter.regear.inventory;
 
-import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
+import com.hunterbuddy.behavior.mc.world.WorldReader;
+import com.hunterbuddy.behavior.hunter.route.composition.HunterSettings;
+import com.hunterbuddy.behavior.hunter.regear.session.HunterRegear;
 import com.hunterbuddy.behavior.mc.inventory.InventoryLayout;
 import com.hunterbuddy.behavior.resource.ConsumablePolicy;
 import java.util.ArrayList;
@@ -11,32 +13,32 @@ import java.util.stream.IntStream;
 import net.minecraft.item.ItemStack;
 
 public final class HunterRegearNeeds {
-    private final HunterRoute route;
+    private final HunterRegear regear;
+    private final HunterSettings settings;
+    private final WorldReader world;
 
-    public HunterRegearNeeds(HunterRoute route) {
-        this.route = route;
-    }
+
 
     public List<HunterSupplyNeed> all(boolean withEnderChests) {
-        boolean check = route.settings().autopilot();
+        boolean check = this.settings.autopilot();
         List<HunterSupplyNeed> needs = new ArrayList<>();
-        int rockets = route.settings().integer("regear-rockets-min");
+        int rockets = this.settings.integer("regear-rockets-min");
         needs.add(need(HunterSupplyKind.ROCKETS, rockets, Integer.MAX_VALUE));
-        int elytras = route.settings().integer("regear-elytras-goal");
-        needs.add(need(HunterSupplyKind.ELYTRAS, Math.min(route.settings().integer("regear-elytras-min"), elytras), elytras));
-        int gaps = route.settings().integer("regear-gaps-goal");
-        needs.add(need(HunterSupplyKind.FOOD, Math.min(route.settings().integer("regear-gaps-min"), gaps), gaps));
-        int totems = route.settings().integer("regear-totems-goal");
-        needs.add(need(HunterSupplyKind.TOTEMS, Math.min(route.settings().integer("regear-totems-min"), totems), totems));
+        int elytras = this.settings.integer("regear-elytras-goal");
+        needs.add(need(HunterSupplyKind.ELYTRAS, Math.min(this.settings.integer("regear-elytras-min"), elytras), elytras));
+        int gaps = this.settings.integer("regear-gaps-goal");
+        needs.add(need(HunterSupplyKind.FOOD, Math.min(this.settings.integer("regear-gaps-min"), gaps), gaps));
+        int totems = this.settings.integer("regear-totems-goal");
+        needs.add(need(HunterSupplyKind.TOTEMS, Math.min(this.settings.integer("regear-totems-min"), totems), totems));
         needs.add(need(HunterSupplyKind.CHESTPLATE, 1, 1));
         if (check) needs.add(need(HunterSupplyKind.LIGHTER, 1, 1));
-        if (check) needs.add(need(HunterSupplyKind.OBSIDIAN, Math.min(route.settings().integer("regear-obsidian-min"), obsidianTarget()), obsidianTarget()));
+        if (check) needs.add(need(HunterSupplyKind.OBSIDIAN, Math.min(this.settings.integer("regear-obsidian-min"), obsidianTarget()), obsidianTarget()));
         if (withEnderChests) needs.add(need(HunterSupplyKind.ENDER_CHESTS, enderChestFloor() + 1, enderChestFloor() + 1));
         return needs;
     }
 
     public List<HunterSupplyNeed> triggers() {
-        return all(false).stream().filter(need -> need.kind() != HunterSupplyKind.OBSIDIAN || !route.regear().obsidianExhausted())
+        return all(false).stream().filter(need -> need.kind() != HunterSupplyKind.OBSIDIAN || !this.regear.obsidianExhausted())
             .filter(HunterSupplyNeed::unmet).toList();
     }
 
@@ -54,19 +56,19 @@ public final class HunterRegearNeeds {
     }
 
     public int enderChests() {
-        return route.world().countMatching(HunterSupplyKind.ENDER_CHESTS.filter);
+        return this.world.countMatching(HunterSupplyKind.ENDER_CHESTS.filter);
     }
 
     public int enderChestFloor() {
-        return Math.max(ConsumablePolicy.ENDER_CHESTS_MIN, route.settings().integer("regear-ender-chests"));
+        return Math.max(ConsumablePolicy.ENDER_CHESTS_MIN, this.settings.integer("regear-ender-chests"));
     }
 
     public int obsidianTarget() {
-        return Math.max(route.settings().integer("regear-obsidian-goal"), 14 + route.settings().integer("portal-obsidian-reserve"));
+        return Math.max(this.settings.integer("regear-obsidian-goal"), 14 + this.settings.integer("portal-obsidian-reserve"));
     }
 
     public int freeSlots() {
-        InventoryLayout layout = new InventoryLayout(route.world());
+        InventoryLayout layout = new InventoryLayout(this.world);
         return (int) IntStream.range(0, 36).filter(slot -> layout.stack(slot).isEmpty()).count();
     }
 
@@ -105,7 +107,7 @@ public final class HunterRegearNeeds {
     }
 
     private HunterSupplyNeed need(HunterSupplyKind kind, int minimum, int target) {
-        return new HunterSupplyNeed(kind, route.world().countMatching(kind.filter), minimum, target);
+        return new HunterSupplyNeed(kind, this.world.countMatching(kind.filter), minimum, target);
     }
 
     private static List<Integer> slots(HunterSupplyKind kind, List<ItemStack> contents) {
@@ -114,4 +116,11 @@ public final class HunterRegearNeeds {
             : Comparator.naturalOrder();
         return IntStream.range(0, contents.size()).filter(slot -> kind.filter.test(contents.get(slot))).boxed().sorted(order).toList();
     }
+
+    public HunterRegearNeeds(HunterRegear regear, HunterSettings settings, WorldReader world) {
+        this.regear = regear;
+        this.settings = settings;
+        this.world = world;
+    }
+
 }

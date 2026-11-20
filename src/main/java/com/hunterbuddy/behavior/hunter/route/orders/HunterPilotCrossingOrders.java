@@ -61,7 +61,7 @@ public final class HunterPilotCrossingOrders {
         HunterNode node = order.dimension() != dimension ? null : route.skipMemory().skipsStream().filter(known -> {
             return id.equals(known.portalFrame()) && known.dimension() == dimension && known.skip() == null;
         }).findFirst().orElse(null);
-        String refusal = order.dimension() != dimension ? "other-dimension" : node == null ? "node-not-found" : HunterPortalMaterials.refusal(route);
+        String refusal = order.dimension() != dimension ? "other-dimension" : node == null ? "node-not-found" : HunterPortalMaterials.refusal(route.player(), route.settings());
         if (refusal == null) refusal = route.skipMemory().refusal(node);
         if (refusal != null) {
             noteCrossing(id, "refused", refusal);
@@ -98,7 +98,7 @@ public final class HunterPilotCrossingOrders {
         long cell = order.cell();
         String id = order.dimension() + ":cross-cell:" + HunterExitRegistry.text(cell);
         String refusal = order.dimension() != dimension ? "other-dimension" : !navigation.trailCell(cell) ? "not-trail"
-            : navigation.trailExclusions().forbidden(cell) ? "toward-highway" : HunterPortalMaterials.refusal(route);
+            : navigation.trailExclusions().forbidden(cell) ? "toward-highway" : HunterPortalMaterials.refusal(route.player(), route.settings());
         HunterNode node = null;
         if (refusal == null) {
             node = new HunterNode(dimension, HunterCell.x(cell), HunterCell.z(cell), HunterNode.Kind.STOP, HunterNode.Square.NONE, 0,

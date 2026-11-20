@@ -37,8 +37,8 @@ public final class HunterChooseReturn extends Action {
             HunterCrossing crossing = route.passageZones().openCrossing();
             if (crossing == null) return fail(FailureCode.NO_OPTION, "no open crossing arrives in the current dimension");
             if (deepNether(crossing)) return refuse(crossing);
-            String tools = HunterPortalMaterials.toolsRefusal(route);
-            String refusal = tools == null ? HunterPortalMaterials.refusal(route) : tools;
+            String tools = HunterPortalMaterials.toolsRefusal(route.player());
+            String refusal = tools == null ? HunterPortalMaterials.refusal(route.player(), route.settings()) : tools;
             if (refusal != null) {
                 route.crossingRun().crossingHold().noteCrossingRefused(true);
                 route.crossingRun().crossingHold().noteCrossingRefusal(refusal);

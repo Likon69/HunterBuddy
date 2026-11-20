@@ -32,8 +32,8 @@ public class HunterChooseSkip extends Action {
         try {
             HunterNode node = chosen();
             if (node == null) return fail(FailureCode.NO_OPTION, "no unexplored portal skip in the current dimension");
-            String tools = HunterPortalMaterials.toolsRefusal(route);
-            String refusal = tools == null ? HunterPortalMaterials.refusal(route) : tools;
+            String tools = HunterPortalMaterials.toolsRefusal(route.player());
+            String refusal = tools == null ? HunterPortalMaterials.refusal(route.player(), route.settings()) : tools;
             if (refusal != null) {
                 route.crossingRun().crossingHold().noteCrossingRefused(true);
                 route.crossingRun().crossingHold().noteCrossingRefusal(refusal);

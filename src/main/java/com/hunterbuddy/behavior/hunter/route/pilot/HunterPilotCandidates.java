@@ -35,7 +35,7 @@ final class HunterPilotCandidates {
     private int searchRuns;
 
     void updateCandidates() {
-        goalsRun.observePerception(new HunterFrontTerrain(route, position.grid()).waiting());
+        goalsRun.observePerception(new HunterFrontTerrain(route.navigation(), route.player(), route.session(), route.pilot(), position.grid()).waiting());
         selectCandidates();
         goalsRun.confirmEnd(exitsRun.registry());
         courseRun.course().judge();
@@ -60,7 +60,7 @@ final class HunterPilotCandidates {
     private void produce() {
         long started = System.nanoTime();
         long here = HunterPilotCourse.cellOf(position.point());
-        HunterFrontTerrain terrain = new HunterFrontTerrain(route, position.grid());
+        HunterFrontTerrain terrain = new HunterFrontTerrain(route.navigation(), route.player(), route.session(), route.pilot(), position.grid());
         boolean searchRefreshDue = ((position.grid().perceptionRevision() != foundRevision || here != foundCell)
             && route.runState().clockTick() - searchedAt >= HunterPilotCourse.PASS_TICKS);
         if (searchRefreshDue) search(terrain, here);

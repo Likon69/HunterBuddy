@@ -40,7 +40,7 @@ final class HunterFollowSelectionBranch extends Action {
             route.branch().followHeading(flight.heading());
             HunterGrid grid = route.runtime().regions().grid();
             if (grid == null) return fail(FailureCode.UNREACHABLE, "selected branch terrain unavailable");
-            HunterFrontTerrain terrain = new HunterFrontTerrain(route, grid);
+            HunterFrontTerrain terrain = new HunterFrontTerrain(route.navigation(), route.player(), route.session(), route.pilot(), grid);
             List<HunterGroundPoint> points = flight.path().stream().map(point -> new HunterGroundPoint(point.x() * 16, point.z() * 16)).toList();
             for (int i = 1; i < points.size(); i++) {
                 HunterGroundPoint from = points.get(i - 1), to = points.get(i);

@@ -60,16 +60,16 @@ public final class HunterTransitToFrontier extends Action {
                 route.branchControl().resumeBand(route.branch().frontier().target(), grid.trailMap().tangent());
             } else if (route.branch().frontier().segment().isEmpty()) {
                 grid.removeFrontier(route.branch().frontier().id());
-                route.branchControl().selectBand(route.branch().frontier().target(), route.branch().frontier().heading());
+                route.branchControl().selectBand(route.branch().frontier().target(), route.branch().frontier().heading(), route.pilot());
             } else if (route.navigation().era(grid, route.session().dimension(), x, z) == ChunkEra.MODERN_STORED) {
-                route.branchControl().selectBand(route.branch().frontier().target(), route.branch().frontier().heading());
+                route.branchControl().selectBand(route.branch().frontier().target(), route.branch().frontier().heading(), route.pilot());
             } else {
                 HunterSegment segment = grid.segments().get(route.branch().frontier().segment());
                 if (segment != null && segment.era() != ChunkEra.OLD_112) segment = null;
                 if (segment == null) segment = route.navigation().nearest(grid, route.session().dimension(), x, z, route.branch().frontier().heading(),
                     route.navigation().tuning(), ChunkEra.OLD_112);
                 if (segment != null) route.branchControl().select(segment, route.branch().frontier().heading());
-                else route.branchControl().selectBand(route.branch().frontier().target(), route.branch().frontier().heading());
+                else route.branchControl().selectBand(route.branch().frontier().target(), route.branch().frontier().heading(), route.pilot());
             }
             if (entered != null && !route.choice().ledger().unseen(route.branch().frontier().id())) grid.trailMap().enter(entered,
                 route.branch().frontier().target(), route.branch().frontier().heading());
