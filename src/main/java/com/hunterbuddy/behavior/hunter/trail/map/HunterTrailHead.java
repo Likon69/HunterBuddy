@@ -60,7 +60,7 @@ final class HunterTrailHead {
         HunterTipSearch.Result search = reader.search();
         Tip revised = search.path().isEmpty() && !search.open() ? reviseHead(view, branch) : null;
         if (revised != null) return revised;
-        view.grid().measurements.tipSearch(System.nanoTime() - searchStarted);
+        view.grid().measurements().tipSearch(System.nanoTime() - searchStarted);
         searches.put(cursorState.engaged(), search);
         if (!search.exits().isEmpty() && search.split() == oriented.getLast()) context.publishSearchExits(branch, search);
         if (search.open() && tip.closed()) tip = new Tip(tip.cell(), tip.tangent(), tip.rays(), false);

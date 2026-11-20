@@ -37,7 +37,7 @@ public final class HunterMemory {
         servers.forEach((server, dimensions) -> {
             Map<HunterDimension, Summary> values = copy.summaries.computeIfAbsent(server, ignored -> new EnumMap<>(HunterDimension.class));
             dimensions.forEach((dimension, grid) -> values.put(dimension, new Summary(grid.measuredVd(),
-                Map.copyOf(grid.squareCounts()), grid.measurements.snapshot(), grid.signalCounts.snapshot(), grid.census.snapshot())));
+                Map.copyOf(grid.squareCounts()), grid.measurements().snapshot(), grid.signalCounts().snapshot(), grid.census().snapshot())));
         });
         return copy;
     }
@@ -47,7 +47,7 @@ public final class HunterMemory {
         if (grids == null) return;
         Map<HunterDimension, Summary> values = new EnumMap<>(HunterDimension.class);
         grids.forEach((dimension, grid) -> values.put(dimension, new Summary(grid.measuredVd(),
-            Map.copyOf(grid.squareCounts()), grid.measurements.snapshot(), grid.signalCounts.snapshot(), grid.census.snapshot())));
+            Map.copyOf(grid.squareCounts()), grid.measurements().snapshot(), grid.signalCounts().snapshot(), grid.census().snapshot())));
         summaries.put(server, values);
     }
 

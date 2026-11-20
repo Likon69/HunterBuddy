@@ -104,7 +104,7 @@ public final class HunterChunkIntake implements AutoCloseable {
             : new HunterArrivalTracker.Estimate(-1, HunterCell.Arrival.UNKNOWN, HunterArrivalTracker.Origin.UNKNOWN);
         long start = System.nanoTime();
         HunterChunkSnapshot snapshot = HunterChunkSnapshot.capture(world.server(), world.dimension(), world.session(), chunk, timing, received);
-        if (grid != null && received) grid.measurements.capture(System.nanoTime() - start);
+        if (grid != null && received) grid.measurements().capture(System.nanoTime() - start);
         perception.submit(snapshot, settings.integer("palette-sections"));
     }
 
@@ -144,9 +144,9 @@ public final class HunterChunkIntake implements AutoCloseable {
         HunterCell stored = grid.cell(cell.x(), cell.z());
         if (observation.received()) {
             observed++;
-            grid.census.noteTrailCell(stored.era());
+            grid.census().noteTrailCell(stored.era());
         }
-        grid.measurements.sample(cell.era(), observation.measurement());
+        grid.measurements().sample(cell.era(), observation.measurement());
         if (cell.era() == ChunkEra.OLD_112 && stored.has(HunterCell.OLD_FIRST_LOAD_OTHER)
             && (previous == null || !previous.has(HunterCell.FIRST_RECEIPT))) {
             log.accept("HunterBot OLD_112_FIRST_LOAD_BY_OTHER dim=" + world.dimension() + " chunk=" + cell.x() + "," + cell.z() + " weight=0");

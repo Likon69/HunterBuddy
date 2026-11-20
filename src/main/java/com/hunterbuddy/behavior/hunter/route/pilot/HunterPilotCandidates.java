@@ -74,7 +74,7 @@ final class HunterPilotCandidates {
         route.noteTiming(HunterMeasurements::refusals, System.nanoTime() - refusing);
         route.noteTiming(HunterMeasurements::searches, searchRuns);
         searchRuns = 0;
-        position.grid().measurements.fronts(System.nanoTime() - started);
+        position.grid().measurements().fronts(System.nanoTime() - started);
     }
 
     private void decide(HunterFrontTerrain terrain) {

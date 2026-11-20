@@ -46,7 +46,7 @@ public final class HunterMotifDetector {
     }
 
     private boolean strongOrCumulated(HunterMotif motif, HunterMotifScene scene) {
-        return rules.strongAlone(motif.counts()) || rules.cumulated(motif.window(), scene.grid().census);
+        return rules.strongAlone(motif.counts()) || rules.cumulated(motif.window(), scene.grid().census());
     }
 
     private boolean ownPortalNear(HunterNode node, HunterMotifScene scene) { return exclusion.ownNear(node, scene.grids()); }

@@ -106,9 +106,9 @@ public final class HunterGrid {
     private final Set<String> waypointChanges = new HashSet<>();
     private final Set<String> waypointRemoved = new HashSet<>();
     private final Map<Integer, Long> squareCounts = new HashMap<>();
-    public final HunterMeasurements measurements = new HunterMeasurements();
-    public final HunterSignalCounts signalCounts = new HunterSignalCounts();
-    public final HunterTrailCensus census = new HunterTrailCensus();
+    private final HunterMeasurements measurements = new HunterMeasurements();
+    private final HunterSignalCounts signalCounts = new HunterSignalCounts();
+    private final HunterTrailCensus census = new HunterTrailCensus();
     private final Map<EntityKind, HunterSignal.Key> entitySignals = new HashMap<>();
     private volatile List<HunterPassageZone> passageZones = List.of();
     private int measuredVd;
@@ -463,6 +463,18 @@ public final class HunterGrid {
 
     public Map<Integer, Long> squareCounts() {
         return Collections.unmodifiableMap(squareCounts);
+    }
+
+    public HunterMeasurements measurements() {
+        return measurements;
+    }
+
+    public HunterSignalCounts signalCounts() {
+        return signalCounts;
+    }
+
+    public HunterTrailCensus census() {
+        return census;
     }
 
     public List<HunterPassageZone> passageZones() {

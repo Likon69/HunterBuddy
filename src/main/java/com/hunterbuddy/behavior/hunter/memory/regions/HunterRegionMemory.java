@@ -58,7 +58,7 @@ public final class HunterRegionMemory implements AutoCloseable, HunterRouteRegio
                 (int) Math.floor(world.dimension().project(client.player.getZ()) / 16));
         } finally {
             HunterGrid grid = grid();
-            if (grid != null) grid.measurements.regions(System.nanoTime() - started);
+            if (grid != null) grid.measurements().regions(System.nanoTime() - started);
         }
     }
 

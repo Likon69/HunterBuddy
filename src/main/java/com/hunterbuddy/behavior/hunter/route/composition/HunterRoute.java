@@ -248,14 +248,14 @@ public final class HunterRoute {
     public void noteCarrotTime(long nanos) {
         HunterGrid grid = runtime.regions().grid();
         if (grid == null) return;
-        grid.measurements.carrot(nanos);
-        String slow = grid.measurements.slowTick(nanos, System.currentTimeMillis());
+        grid.measurements().carrot(nanos);
+        String slow = grid.measurements().slowTick(nanos, System.currentTimeMillis());
         if (slow != null) runtime.log(slow);
     }
 
     public void noteTiming(java.util.function.ObjLongConsumer<HunterMeasurements> note, long value) {
         HunterGrid grid = runtime.regions().grid();
-        if (grid != null) note.accept(grid.measurements, value);
+        if (grid != null) note.accept(grid.measurements(), value);
     }
 
     public String operationPosition() {

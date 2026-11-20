@@ -87,7 +87,7 @@ public final class HunterInfo {
             rows.add(HunterInfoRow.plain("Segments", String.valueOf(grid.segments().size())));
             rows.add(HunterInfoRow.plain("Frontiers", String.valueOf(grid.frontier().size())));
             rows.add(HunterInfoRow.plain("Regions", String.valueOf(grid.regions().size())));
-            Map<ChunkEra, HunterMeasurements.Totals> eras = grid.measurements.snapshot();
+            Map<ChunkEra, HunterMeasurements.Totals> eras = grid.measurements().snapshot();
             for (ChunkEra era : ChunkEra.values()) {
                 if (era == ChunkEra.UNSEEN) continue;
                 HunterMeasurements.Totals totals = eras.get(era);
