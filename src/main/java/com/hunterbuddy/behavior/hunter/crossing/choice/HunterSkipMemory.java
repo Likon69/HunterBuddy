@@ -293,8 +293,7 @@ public final class HunterSkipMemory {
         if (end != null) return end;
         Long2ByteOpenHashMap cells = new Long2ByteOpenHashMap();
         return this.skips.stream().filter(node -> {
-            boolean availableCrossing = node.dimension() == route.session().dimension() && node.skip() == null && !node.late() && crossable(node) && knownPath(node, cells);
-            return availableCrossing;
+            return node.dimension() == route.session().dimension() && node.skip() == null && !node.late() && crossable(node) && knownPath(node, cells);
         })
             .min(preference(cells)).orElse(null);
     }

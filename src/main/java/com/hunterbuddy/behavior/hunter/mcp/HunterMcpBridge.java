@@ -108,14 +108,14 @@ public final class HunterMcpBridge {
             case "forget_point" -> HunterMapOrders.Kind.FORGET_POINT;
             default -> throw new IllegalArgumentException("unknown map order");
         };
-        boolean selectionMissing = ((action == HunterMapOrders.Kind.FOLLOW_SELECTION || action == HunterMapOrders.Kind.CROSS_SELECTION) && selected.isEmpty());
+        boolean selectionMissing = (action == HunterMapOrders.Kind.FOLLOW_SELECTION || action == HunterMapOrders.Kind.CROSS_SELECTION) && selected.isEmpty();
         if (selectionMissing) throw new IllegalArgumentException("selection is empty");
         long cell = 0;
         java.util.List<String> targets = java.util.List.of();
         if (action == HunterMapOrders.Kind.GO_CELL || action == HunterMapOrders.Kind.CROSS_CELL) {
             long absoluteX = coords.absoluteChunk(dimension.key(), x, true);
             long absoluteZ = coords.absoluteChunk(dimension.key(), z, false);
-            boolean cellOutOfRange = (absoluteX < Integer.MIN_VALUE || absoluteX > Integer.MAX_VALUE || absoluteZ < Integer.MIN_VALUE || absoluteZ > Integer.MAX_VALUE);
+            boolean cellOutOfRange = absoluteX < Integer.MIN_VALUE || absoluteX > Integer.MAX_VALUE || absoluteZ < Integer.MIN_VALUE || absoluteZ > Integer.MAX_VALUE;
             if (cellOutOfRange) throw new IllegalArgumentException("map cell out of range");
             cell = HunterCell.key((int) absoluteX, (int) absoluteZ);
             HunterGrid grid = runtime == null ? null : runtime.regions().grid(dimension);

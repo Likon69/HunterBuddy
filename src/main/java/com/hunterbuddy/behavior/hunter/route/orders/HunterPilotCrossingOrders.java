@@ -59,8 +59,7 @@ public final class HunterPilotCrossingOrders {
         HunterDimension dimension = route.session().dimension();
         String id = order.exits().getFirst();
         HunterNode node = order.dimension() != dimension ? null : route.skipMemory().skipsStream().filter(known -> {
-            boolean matchingPortal = id.equals(known.portalFrame()) && known.dimension() == dimension && known.skip() == null;
-            return matchingPortal;
+            return id.equals(known.portalFrame()) && known.dimension() == dimension && known.skip() == null;
         }).findFirst().orElse(null);
         String refusal = order.dimension() != dimension ? "other-dimension" : node == null ? "node-not-found" : HunterPortalMaterials.refusal(route);
         if (refusal == null) refusal = route.skipMemory().refusal(node);

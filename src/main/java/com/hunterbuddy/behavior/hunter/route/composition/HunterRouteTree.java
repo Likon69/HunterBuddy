@@ -103,8 +103,7 @@ public final class HunterRouteTree {
 
     private static Guard blockedFlightGuard(HunterRoute route, Node attempt) {
         return new Guard(new Condition("flight-path-blocked", sensors -> {
-            boolean flightBlocked = route.flightRecovery().flightTargetRefused() || sensors.gliding() && route.flightRecovery().flightPathBlocked();
-            return flightBlocked;
+            return route.flightRecovery().flightTargetRefused() || sensors.gliding() && route.flightRecovery().flightPathBlocked();
         }),
             attempt)
             .stayWhile(new Condition("until-flight-path-anchored", sensors -> true));

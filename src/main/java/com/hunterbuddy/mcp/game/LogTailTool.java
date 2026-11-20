@@ -19,7 +19,7 @@ public final class LogTailTool implements McpTool {
         McpInputs.only(args, "lines", "contains", "since");
         int lines = (int) McpInputs.integer(args, "lines", 100, 1, 1000);
         long since = McpInputs.integer(args, "since", 0, Long.MAX_VALUE);
-        boolean invalidContainsFilter = (args.has("contains") && (!args.get("contains").isJsonPrimitive() || !args.getAsJsonPrimitive("contains").isString()));
+        boolean invalidContainsFilter = args.has("contains") && (!args.get("contains").isJsonPrimitive() || !args.getAsJsonPrimitive("contains").isString());
         if (invalidContainsFilter) throw new IllegalArgumentException("contains must be a string");
         String filter = args.has("contains") ? args.get("contains").getAsString() : "";
         HunterLogBuffer buffer = HunterLogBuffer.get();

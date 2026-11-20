@@ -118,8 +118,7 @@ public final class HunterMeasurements {
     public String slowTick(long carrotNanos, long nowMs) {
         long total = carrotNanos + tickRegions + tickScan;
         String line = total < SLOW_TICK_NANOS || nowMs - lastSlowTickMs < SLOW_TICK_SPACING_MS ? null : String.format(Locale.ROOT,
-            "SLOW_TICK total=%.1fms pilot=%.1fms extend=%.1fms candidates=%.1fms chosen=%.1fms regions=%.1fms scan=%.1fms search=%.1fms decide=%.1fms refresh=%.1fms refusals=%.1fms searches=%d"
-                ,
+            "SLOW_TICK total=%.1fms pilot=%.1fms extend=%.1fms candidates=%.1fms chosen=%.1fms regions=%.1fms scan=%.1fms search=%.1fms decide=%.1fms refresh=%.1fms refusals=%.1fms searches=%d",
             total / 1e6, tickPilot / 1e6, tickExtend / 1e6, tickCandidates / 1e6, tickChosen / 1e6, tickRegions / 1e6, tickScan / 1e6,
             tickSearch / 1e6, tickDecide / 1e6, tickRefresh / 1e6, tickRefusals / 1e6, tickSearches);
         if (line != null) lastSlowTickMs = nowMs;
@@ -178,8 +177,7 @@ public final class HunterMeasurements {
 
     public String timing() {
         return String.format(Locale.ROOT,
-            "CHUNK_TIMING capture_avg=%.3fms capture_worst=%.3fms scan_avg=%.3fms scan_worst=%.3fms carrot_avg=%.3fms carrot_worst=%.3fms tip_search_avg=%.3fms tip_search_worst=%.3fms fronts_avg=%.3fms fronts_worst=%.3fms atlas_avg=%.3fms atlas_worst=%.3fms pilot_avg=%.3fms pilot_worst=%.3fms extend_avg=%.3fms extend_worst=%.3fms candidates_avg=%.3fms candidates_worst=%.3fms chosen_avg=%.3fms chosen_worst=%.3fms walks_avg=%.2f walks_worst=%d panel_avg=%.3fms panel_worst=%.3fms regions_avg=%.3fms regions_worst=%.3fms search_avg=%.3fms search_worst=%.3fms decide_avg=%.3fms decide_worst=%.3fms refresh_avg=%.3fms refresh_worst=%.3fms refusals_avg=%.3fms refusals_worst=%.3fms searches_avg=%.2f searches_worst=%d pick_avg=%.3fms pick_worst=%.3fms"
-            ,
+            "CHUNK_TIMING capture_avg=%.3fms capture_worst=%.3fms scan_avg=%.3fms scan_worst=%.3fms carrot_avg=%.3fms carrot_worst=%.3fms tip_search_avg=%.3fms tip_search_worst=%.3fms fronts_avg=%.3fms fronts_worst=%.3fms atlas_avg=%.3fms atlas_worst=%.3fms pilot_avg=%.3fms pilot_worst=%.3fms extend_avg=%.3fms extend_worst=%.3fms candidates_avg=%.3fms candidates_worst=%.3fms chosen_avg=%.3fms chosen_worst=%.3fms walks_avg=%.2f walks_worst=%d panel_avg=%.3fms panel_worst=%.3fms regions_avg=%.3fms regions_worst=%.3fms search_avg=%.3fms search_worst=%.3fms decide_avg=%.3fms decide_worst=%.3fms refresh_avg=%.3fms refresh_worst=%.3fms refusals_avg=%.3fms refusals_worst=%.3fms searches_avg=%.2f searches_worst=%d pick_avg=%.3fms pick_worst=%.3fms",
             captureNanos / Math.max(1.0, captureCount) / 1e6, captureWorst / 1e6,
             scanNanos / Math.max(1.0, scanCount) / 1e6, scanWorst / 1e6,
             carrotNanos / Math.max(1.0, carrotCount) / 1e6, carrotWorst / 1e6,

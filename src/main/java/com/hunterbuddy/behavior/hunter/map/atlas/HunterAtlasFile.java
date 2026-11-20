@@ -103,7 +103,7 @@ final class HunterAtlasFile {
             for (int i = 0; i < count; i++) {
                 long key = input.readLong();
                 Entry entry = new Entry(input.readLong(), input.readInt());
-                boolean invalidTileRange = (entry.offset() < first || entry.bytes() < 0 || entry.bytes() > MAX_TILE_BYTES || entry.offset() + entry.bytes() > size);
+                boolean invalidTileRange = entry.offset() < first || entry.bytes() < 0 || entry.bytes() > MAX_TILE_BYTES || entry.offset() + entry.bytes() > size;
                 if (invalidTileRange) throw new IOException("Invalid atlas tile range");
                 entries.put(key, entry);
             }

@@ -26,7 +26,7 @@ public final class McpMovement {
         if (!args.has("keys") || !args.get("keys").isJsonArray()) throw new IllegalArgumentException("keys list required");
         List<String> pressed = new java.util.ArrayList<>();
         for (var key : args.getAsJsonArray("keys")) {
-            boolean invalidMovementKey = (!key.isJsonPrimitive() || !key.getAsJsonPrimitive().isString() || !keys.containsKey(key.getAsString()));
+            boolean invalidMovementKey = !key.isJsonPrimitive() || !key.getAsJsonPrimitive().isString() || !keys.containsKey(key.getAsString());
             if (invalidMovementKey) throw new IllegalArgumentException("movement key not allowed");
             pressed.add(key.getAsString());
         }

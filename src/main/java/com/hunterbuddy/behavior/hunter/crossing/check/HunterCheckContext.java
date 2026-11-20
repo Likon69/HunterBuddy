@@ -99,7 +99,7 @@ public final class HunterCheckContext {
     }
 
     public void abort(String reason, HunterCheckRecord.Result failure) {
-        boolean failedReusedPortal = (!aim.transientAbort() && reused.present() && aim.lastAttemptUsed());
+        boolean failedReusedPortal = !aim.transientAbort() && reused.present() && aim.lastAttemptUsed();
         if (failedReusedPortal) route.skipMemory().noteFailedPortal(HunterPortalGeometry.portalKey(originDimension, reused.portal()));
         outcome.abort(this, reason, failure);
         route.runtime().log("PORTAL_ABORT check=" + id + " result=" + outcome.result() + " reason=" + reason);

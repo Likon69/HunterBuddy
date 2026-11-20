@@ -38,7 +38,7 @@ final class InventoryClicks {
         InventoryLeases.require(lease, Resource.INVENTORY);
         InventoryLeases.require(lease, Resource.SCREEN);
         if (!quiet.readyForClick(lease)) throw new IllegalStateException("inventory clicks need settling");
-        boolean clickAuthorityUnavailable = (!session.ready() || quarantine.cause() != null || !session.handler().getCursorStack().isEmpty());
+        boolean clickAuthorityUnavailable = !session.ready() || quarantine.cause() != null || !session.handler().getCursorStack().isEmpty();
         if (clickAuthorityUnavailable) throw new IllegalStateException("inventory authority or empty cursor required");
         if (tickets.current() != null && !tickets.current().finished()) throw new IllegalStateException("inventory transaction already pending");
         boolean transactionOutOfRange = (session.handler().syncId != transaction.syncId() || transaction.fromSlot() >= session.handler().slots.size()

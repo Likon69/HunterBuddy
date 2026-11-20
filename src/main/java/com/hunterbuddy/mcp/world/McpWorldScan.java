@@ -56,37 +56,7 @@ public final class McpWorldScan {
     private void advance() {
         if (MinecraftClient.getInstance().world != world) { cancel(); return; }
         var next = chunks.pollFirst();
-        if (next != null) {
-            var chunk = world.getChunkManager().getWorldChunk(next.x, next.z);
-            if (chunk != null) {
-                int bottom = Math.max(world.getBottomY(), center.getY() - radius), top = Math.min(world.getTopYInclusive(), center.getY() + radius);
-                for (int x = Math.max(next.x * 16, center.getX() - radius); x <= Math.min(next.x * 16 + 15, center.getX() + radius);
-                    x++) for (int z = Math.max(next.z * 16, center.getZ() - radius); z <= Math.min(next.z * 16 + 15, center.getZ() + radius);
-                    z++) for (int y = bottom; y <= top; y++) {
-                    BlockPos pos = new BlockPos(x, y, z); double distance = pos.getSquaredDistance(center);
-                    if (distance > (double) radius * radius) continue;
-                    BlockState state = chunk.getBlockState(pos);
-                    String name;
-                    if (state.getBlock() instanceof ShulkerBoxBlock) {
-                        name = "shulker_box";
-                    } else {
-                        if (state.getBlock() instanceof BedBlock) {
-                            name = "bed";
-                        } else {
-                            if (state.getBlock() instanceof AbstractSignBlock) {
-                                name = "sign";
-                            } else {
-                                name = Registries.BLOCK.getId(state.getBlock()).getPath();
-                            }
-                        }
-                    }
-                    if (!wanted.contains(name)) continue;
-                    found++;
-                    if (hits.size() < 500) hits.add(new Hit(pos, state, distance));
-                    else if (distance < hits.peek().distance()) { hits.remove(); hits.add(new Hit(pos, state, distance)); }
-                }
-            }
-        }
+        if (next != null) scanChunk(next);
         if (!chunks.isEmpty()) return;
         JsonArray blocks = new JsonArray();
         hits.stream().sorted(Comparator.comparingDouble(Hit::distance)).forEach(hit -> {
@@ -96,6 +66,28 @@ public final class McpWorldScan {
         });
         JsonObject done = new JsonObject(); done.add("blocks", blocks); done.addProperty("truncated", found > 500); done.addProperty("provenance", "loaded");
         var response = result; result = null; hits.clear(); chunks.clear(); world = null; response.complete(done);
+    }
+    private void scanChunk(net.minecraft.util.math.ChunkPos next) {
+        var chunk = world.getChunkManager().getWorldChunk(next.x, next.z);
+        if (chunk == null) return;
+        int bottom = Math.max(world.getBottomY(), center.getY() - radius), top = Math.min(world.getTopYInclusive(), center.getY() + radius);
+        for (int x = Math.max(next.x * 16, center.getX() - radius); x <= Math.min(next.x * 16 + 15, center.getX() + radius);
+            x++) for (int z = Math.max(next.z * 16, center.getZ() - radius); z <= Math.min(next.z * 16 + 15, center.getZ() + radius);
+            z++) for (int y = bottom; y <= top; y++) {
+            BlockPos pos = new BlockPos(x, y, z); double distance = pos.getSquaredDistance(center);
+            if (distance > (double) radius * radius) continue;
+            BlockState state = chunk.getBlockState(pos);
+            if (!wanted.contains(blockName(state))) continue;
+            found++;
+            if (hits.size() < 500) hits.add(new Hit(pos, state, distance));
+            else if (distance < hits.peek().distance()) { hits.remove(); hits.add(new Hit(pos, state, distance)); }
+        }
+    }
+    private static String blockName(BlockState state) {
+        if (state.getBlock() instanceof ShulkerBoxBlock) return "shulker_box";
+        if (state.getBlock() instanceof BedBlock) return "bed";
+        if (state.getBlock() instanceof AbstractSignBlock) return "sign";
+        return Registries.BLOCK.getId(state.getBlock()).getPath();
     }
     public void cancel() { if (result != null) { var response = result; result = null; hits.clear(); chunks.clear(); world = null;
         response.completeExceptionally(new IllegalArgumentException("world scan cancelled")); } }

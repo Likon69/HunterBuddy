@@ -69,7 +69,7 @@ final class InventoryManual {
         if (action == SlotActionType.SWAP) {
             Slot destination = session.playerSlot(button);
             if (destination.id == source.id) throw new IllegalArgumentException("same swap slot");
-            boolean swapRefused = (!destination.canInsert(source.getStack()) || !destination.getStack().isEmpty() && !source.canInsert(destination.getStack()));
+            boolean swapRefused = !destination.canInsert(source.getStack()) || !destination.getStack().isEmpty() && !source.canInsert(destination.getStack());
             if (swapRefused) throw new IllegalArgumentException("swap destination refused");
             boolean swapExceedsCapacity = (source.getStack().getCount() > destination.getMaxItemCount(source.getStack()) || !destination.getStack().isEmpty()
                 && destination.getStack().getCount() > source.getMaxItemCount(destination.getStack()));
