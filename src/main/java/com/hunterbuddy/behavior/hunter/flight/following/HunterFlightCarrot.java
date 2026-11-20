@@ -73,13 +73,13 @@ final class HunterFlightCarrot {
             activePlan = plan;
             long evaluating = System.nanoTime();
             route.pilot().evaluate(sensors);
-            route.noteTiming(HunterMeasurements::pilot, System.nanoTime() - evaluating);
+            route.runState().noteTiming(HunterMeasurements::pilot, System.nanoTime() - evaluating);
             boolean following = !route.pilot().endMode();
             if (following) route.movement().clearTarget();
             if (!plan.course().cruiseThrough()) route.baritone().clearPathCorridor();
             long choosing = System.nanoTime();
             HunterPathResult<BlockPos> carrot = chosenCarrot(sensors, plan);
-            route.noteTiming(HunterMeasurements::chosen, System.nanoTime() - choosing);
+            route.runState().noteTiming(HunterMeasurements::chosen, System.nanoTime() - choosing);
             if (carrot instanceof HunterPathResult.Ready<BlockPos> ready) {
                 BlockPos cleared = lavaCleared(outOfBlocks(ready.value()), sensors);
                 desired = cleared;
@@ -111,7 +111,7 @@ final class HunterFlightCarrot {
             }
             if (exceptionTicks >= EXCEPTION_LIMIT_TICKS && routePoint(plan) != null) route.flightRecovery().noteBlockedFlight(routePoint(plan), HunterPathReason.UNREACHABLE);
         } finally {
-            route.noteCarrotTime(System.nanoTime() - started);
+            route.runState().noteCarrotTime(System.nanoTime() - started);
         }
     }
 
@@ -178,7 +178,7 @@ final class HunterFlightCarrot {
         BlockPos carrot = carrotAt(path, sensors);
         lavaPath = path;
         HunterGrid grid = route.runtime().regions().grid();
-        if (activePlan.course().cruiseThrough() && route.movement().flyingAlongTrail() && grid != null) {
+        if (activePlan.course().cruiseThrough() && route.trailObservation().flyingAlongTrail() && grid != null) {
             HunterMapView view = route.branch().modernTrail().view();
             List<Long> line = route.selection().following() || view == null ? List.of() : view.flightLine(256);
             if (!route.selection().following() && view != null) line = route.branch().modernTrail().flightLine(line);
@@ -215,7 +215,7 @@ final class HunterFlightCarrot {
     }
 
     private boolean openFollow() {
-        if (!route.movement().flyingAlongTrail()) return false;
+        if (!route.trailObservation().flyingAlongTrail()) return false;
         HunterModernTrail follower = route.branch().modernTrail();
         return follower != null && (follower.view() == null || !follower.view().closed());
     }

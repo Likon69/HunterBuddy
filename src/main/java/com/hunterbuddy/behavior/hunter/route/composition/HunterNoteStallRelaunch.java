@@ -20,7 +20,7 @@ public final class HunterNoteStallRelaunch extends Action {
         int stalled = route.pilot().stalledTicks();
         route.pilot().restartStall();
         ctx.transitions().progress();
-        route.runtime().log("STALL_RELAUNCH branch=" + route.branch().branchLabel() + " stalledTicks=" + stalled + " courseEndOffsetChunks=" + route.branch().courseEndOffset()
+        route.runtime().log("STALL_RELAUNCH branch=" + route.branch().branchLabel() + " stalledTicks=" + stalled + " courseEndOffsetChunks=" + route.pilot().courseEndOffset()
             + " perceptionRevision=" + (grid == null ? "none" : grid.perceptionRevision()));
         return Success.INSTANCE;
     }

@@ -75,7 +75,7 @@ public final class HunterPilotTree {
                 "refuse-xaero-and-stop", "finish-xaero-refusal-report", "REFUSE_XAERO_REPORT", XAERO_MESSAGE)),
             refuseWhen("nether-roof-unsupported", route.movement()::netherRoofUnsupported, route, new Refusal("REFUSE_PILOT",
                 "refuse-pilot-and-stop", "finish-refusal-report", "REFUSE", ROOF_MESSAGE)),
-            refuseWhen("gliding-without-chestplate", route.movement()::glidingWithoutChestplate, route, new Refusal("REFUSE_NO_CHESTPLATE",
+            refuseWhen("gliding-without-chestplate", route.regear()::glidingWithoutChestplate, route, new Refusal("REFUSE_NO_CHESTPLATE",
                 "refuse-no-chestplate-and-stop", "finish-no-chestplate-report", "REFUSE_CHESTPLATE", CHESTPLATE_MESSAGE)),
             restoreState(route),
             HunterSelectionTree.orders(route),

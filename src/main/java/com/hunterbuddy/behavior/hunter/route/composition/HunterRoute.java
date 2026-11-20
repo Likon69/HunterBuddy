@@ -20,7 +20,6 @@ import com.hunterbuddy.behavior.hunter.flight.recovery.HunterFlightRecovery;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterFlightDistance;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterMovement;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterPlayerView;
-import com.hunterbuddy.behavior.hunter.journal.trace.HunterMeasurements;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterPendingCells;
 import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteSession;
@@ -51,16 +50,16 @@ import net.minecraft.util.math.BlockPos;
 
 public final class HunterRoute {
 
-    private final HunterBranchRun branch = new HunterBranchRun(this);
-    private final HunterAcquisition acquisition = new HunterAcquisition(this);
-    private final HunterLineRun lineRun = new HunterLineRun(this);
-    private final HunterTrailProgressTracker trailProgressTracker = new HunterTrailProgressTracker(this);
-    private final HunterTrailObservation trailObservation = new HunterTrailObservation(this);
-    private final HunterRunState runState = new HunterRunState(this);
-    private final HunterRouteSession session = new HunterRouteSession(this);
-    private final HunterFlightRecovery flightRecovery = new HunterFlightRecovery(this);
-    private final HunterCrossingRun crossingRun = new HunterCrossingRun(this);
-    private final HunterCrossingApproach crossingApproach = new HunterCrossingApproach(this);
+    private final HunterBranchRun branch;
+    private final HunterAcquisition acquisition;
+    private final HunterLineRun lineRun;
+    private final HunterTrailProgressTracker trailProgressTracker;
+    private final HunterTrailObservation trailObservation;
+    private final HunterRunState runState;
+    private final HunterRouteSession session;
+    private final HunterFlightRecovery flightRecovery;
+    private final HunterCrossingRun crossingRun;
+    private final HunterCrossingApproach crossingApproach;
     private final HunterCrossingLearning crossingLearning = new HunterCrossingLearning();
     private final HunterRouteRuntime runtime;
     private final HunterSettings settings;
@@ -70,27 +69,44 @@ public final class HunterRoute {
     private final Outputs outputs;
     private final EquipmentJournal journal = new BlackboardEquipmentJournal("hunter", null);
     private final HunterNavigation navigation;
-    private final HunterPilot pilot = new HunterPilot(this);
+    private final HunterPilot pilot;
 
     private final HunterPassage passage;
     private final HunterFlightDistance flightDistance = new HunterFlightDistance();
     private final HunterRegear regear;
-    private final HunterBranchChoice choice = new HunterBranchChoice(this);
-    private final HunterMovement movement = new HunterMovement(this);
-    private final HunterOwnPortals ownPortals = new HunterOwnPortals(this);
-    private final HunterLavaHazard lava = new HunterLavaHazard(this);
+    private final HunterBranchChoice choice;
+    private final HunterMovement movement;
+    private final HunterOwnPortals ownPortals;
+    private final HunterLavaHazard lava;
     private final HunterSearchSlots search;
     private final HunterPendingCells pendingCells;
-    private final HunterPassageZones passageZones = new HunterPassageZones(this);
+    private final HunterPassageZones passageZones;
 
     private final HunterCrossingState crossingState;
 
     private final HunterSkipMemory skipMemory;
 
-    private final HunterSelectionRun selection = new HunterSelectionRun(this);
+    private final HunterSelectionRun selection;
 
     public HunterRoute(HunterRouteRuntime runtime, HunterSettings settings, WorldReader world, BaritoneBridge baritone, Outputs outputs, HunterPassage passage,
         HunterPlayerView player, HunterNavigation navigation) {
+        branch = new HunterBranchRun(this);
+        acquisition = new HunterAcquisition(this);
+        lineRun = new HunterLineRun(this);
+        trailProgressTracker = new HunterTrailProgressTracker(this);
+        trailObservation = new HunterTrailObservation(this);
+        runState = new HunterRunState(this);
+        session = new HunterRouteSession(this);
+        flightRecovery = new HunterFlightRecovery(this);
+        crossingRun = new HunterCrossingRun(this);
+        crossingApproach = new HunterCrossingApproach(this);
+        pilot = new HunterPilot(this);
+        choice = new HunterBranchChoice(this);
+        movement = new HunterMovement(this);
+        ownPortals = new HunterOwnPortals(this);
+        lava = new HunterLavaHazard(this);
+        passageZones = new HunterPassageZones(this);
+        selection = new HunterSelectionRun(this);
         this.runtime = runtime;
         search = new HunterSearchSlots(runtime::log);
         this.settings = settings;
@@ -133,14 +149,6 @@ public final class HunterRoute {
         if (player.present()) ownPortals().userPortals().observe(HunterDimension.from(player.dimensionKey()), player.x(), player.z());
         if (passageZones().refresh(navigation(), session().dimension(), navigation().vd(), passageZones().crossings(), runtime.regions().grid(),
             runtime::log)) navigation().paths().invalidate();
-    }
-
-    public void refuseOffTrail(HunterGrid grid, BlockPos destination) {
-        runState().noteResult("off-trail target refused");
-        branch().refuseLeg();
-        movement().clearTarget();
-        runtime.log("OFF_TRAIL_REFUSED target=" + destination.toShortString() + " nearestTrail="
-            + navigation().trailDistance(grid, session().dimension(), destination.getX() >> 4, destination.getZ() >> 4, navigation().nearestTrailReach()));
     }
 
     public HunterBranchRequest.Request request() { return HunterBranchRequest.current(runtime.world().server()); }
@@ -245,24 +253,6 @@ public final class HunterRoute {
     public void parkForCrossing(HunterNode node) {
         branch().postpone(HunterBranchLedger.CROSSING_NOW, " node=" + node.id());
         branch().clearBranch();
-    }
-
-    public void noteCarrotTime(long nanos) {
-        HunterGrid grid = runtime.regions().grid();
-        if (grid == null) return;
-        grid.measurements().carrot(nanos);
-        String slow = grid.measurements().slowTick(nanos, System.currentTimeMillis());
-        if (slow != null) runtime.log(slow);
-    }
-
-    public void noteTiming(java.util.function.ObjLongConsumer<HunterMeasurements> note, long value) {
-        HunterGrid grid = runtime.regions().grid();
-        if (grid != null) note.accept(grid.measurements(), value);
-    }
-
-    public String operationPosition() {
-        HunterGrid grid = runtime.regions().grid();
-        return " branch=" + (grid == null ? "none" : grid.trailMap().engaged()) + " cursor=" + (grid == null ? 0 : grid.trailMap().cursor());
     }
 
     int escapeBudgetTicks() {

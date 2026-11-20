@@ -71,7 +71,7 @@ public final class HunterCheckContext {
 
     void begin(String next) {
         stages.enter(next, System.currentTimeMillis());
-        route.runtime().log("PORTAL_STAGE check=" + id + " stage=" + next + route.operationPosition());
+        route.runtime().log("PORTAL_STAGE check=" + id + " stage=" + next + route.branch().operationPosition());
         route.runtime().display().checkLines(List.of("Portal check=" + next + " target=" + journey.expected().x() + "," + journey.expected().z()));
     }
 

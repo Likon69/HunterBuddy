@@ -27,7 +27,7 @@ final class HunterObserveSelectionExits extends Action {
                 long started = System.nanoTime();
                 route.pilot().observeSelectionExits();
                 route.selection().noteExitLimit();
-                route.noteTiming(HunterMeasurements::search, System.nanoTime() - started);
+                route.runState().noteTiming(HunterMeasurements::search, System.nanoTime() - started);
                 revision = grid.perceptionRevision();
                 here = cell;
                 searchedAt = ctx.tick();

@@ -3,15 +3,15 @@ package com.hunterbuddy.behavior.hunter.route.composition;
 import com.hunterbuddy.behavior.core.runtime.Key;
 import com.hunterbuddy.behavior.core.runtime.Scope;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
+import com.hunterbuddy.behavior.hunter.journal.trace.HunterMeasurements;
+import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import com.hunterbuddy.behavior.hunter.perception.found.HunterFoundSite;
 
 public final class HunterRunState {
     private final HunterRoute route;
     private static final Key<String> FAILURE = new Key<>("hunter-route-failure", String.class, Scope.OWNER, false);
     private static final long WAITING_TICKS = 40;
-    private static final long INVENTORY_FULL_LOG_TICKS = 60 * 20L;
     private long clockTick;
-    private long inventoryFullLoggedAt = Long.MIN_VALUE / 2;
     private String endCandidate = "";
     private HunterRouteEnd end;
     private final HunterBudget budget = new HunterBudget();
@@ -31,20 +31,21 @@ public final class HunterRunState {
 
     boolean endActionDisconnect() { return route.settings().endAction() == HunterEndAction.DISCONNECT; }
 
-    public void noteInventoryFull() {
-        if (clockTick - inventoryFullLoggedAt < INVENTORY_FULL_LOG_TICKS || !route.regear().noFreeInventorySlot()) return;
-        inventoryFullLoggedAt = clockTick;
-        route.runtime().log("INVENTORY_FULL");
-    }
-
     public void waiting(String reason, long tick) { waiting = reason; waitingTick = tick; }
 
     public String waiting(long tick) { return waiting != null && tick - waitingTick <= WAITING_TICKS ? waiting : null; }
 
-    public String stage() {
-        if (route.acquisition().returningToAnchor()) return "RETURN";
-        if (route.branch().frontierChosen()) return "TRANSIT";
-        return route.branch().following() ? "FOLLOW" : "SELECT";
+    public void noteCarrotTime(long nanos) {
+        HunterGrid grid = route.runtime().regions().grid();
+        if (grid == null) return;
+        grid.measurements().carrot(nanos);
+        String slow = grid.measurements().slowTick(nanos, System.currentTimeMillis());
+        if (slow != null) route.runtime().log(slow);
+    }
+
+    public void noteTiming(java.util.function.ObjLongConsumer<HunterMeasurements> note, long value) {
+        HunterGrid grid = route.runtime().regions().grid();
+        if (grid != null) note.accept(grid.measurements(), value);
     }
 
     public String failure(TickContext ctx) { return ctx.bb().get(ctx.owner(), FAILURE).orElse("UNKNOWN: no recorded failure"); }

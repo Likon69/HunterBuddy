@@ -428,9 +428,15 @@ public final class HunterBranchRun {
 
     public String branchLabel() { return segment != null ? segment.id() : lastKnown != null ? "last-known" : "none"; }
 
-    public String courseEndOffset() {
-        HunterCourse course = route.pilot().course();
-        return course.empty() ? "none" : (HunterCell.x(course.end()) - route.navigation().x()) + "," + (HunterCell.z(course.end()) - route.navigation().z());
+    public String stage() {
+        if (route.acquisition().returningToAnchor()) return "RETURN";
+        if (route.branch().frontierChosen()) return "TRANSIT";
+        return route.branch().following() ? "FOLLOW" : "SELECT";
+    }
+
+    public String operationPosition() {
+        HunterGrid grid = route.runtime().regions().grid();
+        return " branch=" + (grid == null ? "none" : grid.trailMap().engaged()) + " cursor=" + (grid == null ? 0 : grid.trailMap().cursor());
     }
 
     public HunterFrontier frontier() { return frontier; }

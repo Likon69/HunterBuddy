@@ -22,7 +22,7 @@ public final class HunterWatchSetbacks extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             long total = ctx.sensors().setbacks();
-            if (seen >= 0 && total > seen) route.runtime().log(HunterSetbackLine.of(total - seen, total, route.runState().stage(), HunterActivity.current().action(),
+            if (seen >= 0 && total > seen) route.runtime().log(HunterSetbackLine.of(total - seen, total, route.branch().stage(), HunterActivity.current().action(),
                 ctx.sensors().movementHolder(), route.world().client().player != null && route.world().client().player.isSneaking(),
                 ctx.sensors().onGround(), ctx.sensors().gliding(), ctx.sensors().regearRunning()));
             seen = total;

@@ -29,7 +29,7 @@ public final class HunterObserveRoute extends Action {
                 route.movement().flightPlan().pilot().observe(ctx);
                 noteFollow(ctx);
             }
-            return new Running("hunter route " + route.runState().stage());
+            return new Running("hunter route " + route.branch().stage());
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
     }

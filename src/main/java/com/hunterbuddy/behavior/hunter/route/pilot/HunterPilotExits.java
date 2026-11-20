@@ -106,7 +106,7 @@ public final class HunterPilotExits {
                 HunterCell.key(route.navigation().x(), route.navigation().z()), HunterTrailFronts.radius(position.grid(), route.player().viewDistance()),
                     route.settings().decimal("crossing-angle"));
         } finally {
-            route.noteTiming(HunterMeasurements::lineTrails, System.nanoTime() - started);
+            route.runState().noteTiming(HunterMeasurements::lineTrails, System.nanoTime() - started);
         }
     }
 
@@ -256,7 +256,7 @@ public final class HunterPilotExits {
     private Optional<HunterReturnPick.Pick> timedPick(List<HunterExit> targets, long here) {
         long started = System.nanoTime();
         Optional<HunterReturnPick.Pick> pick = picker.pick(targets, returning, here, returnTerrain());
-        if (orders.forcedActive()) route.noteTiming(HunterMeasurements::pick, System.nanoTime() - started);
+        if (orders.forcedActive()) route.runState().noteTiming(HunterMeasurements::pick, System.nanoTime() - started);
         return pick;
     }
 

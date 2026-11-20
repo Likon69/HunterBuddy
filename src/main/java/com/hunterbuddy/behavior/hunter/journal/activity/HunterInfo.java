@@ -52,7 +52,7 @@ public final class HunterInfo {
         rows.add(HunterInfoRow.heading("Status"));
         rows.add(new HunterInfoRow("Mode", settings.autopilot() ? "PILOT" : "SHADOW", Level.GOOD));
         rows.add(HunterInfoRow.plain("Dimension", world.dimension() == null ? "waiting" : world.dimension().name()));
-        rows.add(HunterInfoRow.plain("Stage", route == null ? "OBSERVE" : route.runState().stage()));
+        rows.add(HunterInfoRow.plain("Stage", route == null ? "OBSERVE" : route.branch().stage()));
         rows.add(HunterInfoRow.plain("Doing", route == null ? "observing trails and explaining decisions" : doing(route, checkLines)));
         String waiting = route == null ? null : route.runState().waiting(tick);
         rows.add(new HunterInfoRow("Waiting", waiting == null ? "none" : waiting, waiting == null ? Level.PLAIN : Level.WARN));
@@ -65,7 +65,7 @@ public final class HunterInfo {
         if (route.crossingRun().skipSelected()) return checkLines.isEmpty() ? "portal crossing" : checkLines.get(0);
         if (route.regear().regearRequested() || route.regear().started() && !route.regear().finished()) return "regear: " + route.regear().step();
         if (!route.acquisition().acquired()) return "acquiring a trail";
-        return switch (route.runState().stage()) {
+        return switch (route.branch().stage()) {
             case "RETURN" -> "returning to the last trail anchor";
             case "TRANSIT" -> "transit to the next frontier";
             case "FOLLOW" -> "following the trail";

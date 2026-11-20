@@ -159,5 +159,10 @@ public final class HunterTrailObservation {
 
     public HunterNode stopPoint() { return stopPoint; }
 
+    public boolean flyingAlongTrail() {
+        return !(route.branch().modernTrail() != null && route.branch().modernTrail().returning()) && route.trailObservation().stopPoint() == null
+            && route.branch().returnToTrail() == null && route.branch().following();
+    }
+
     public void clearStopPoint() { stopPoint = null; }
 }

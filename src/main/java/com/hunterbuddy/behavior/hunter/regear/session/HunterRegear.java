@@ -43,6 +43,8 @@ public final class HunterRegear {
     private static final String BOX_SHORTAGE = "not enough obsidian for the box";
     private static final String JOURNAL = "regear";
     private static final String SHULKER = "regear-shulker";
+    private static final long INVENTORY_FULL_LOG_TICKS = 60 * 20L;
+    private long inventoryFullLoggedAt = Long.MIN_VALUE / 2;
     private final HunterRoute route;
     private final HunterRegearNeeds needs;
     private final HunterRegearApproach approach;
@@ -223,7 +225,7 @@ public final class HunterRegear {
         rejectedBoxes.clear();
         started = true;
         route.runtime().log("REGEAR_START needs=" + needs.triggerSummary() + " requested=" + (this.regearRequested ? Objects.toString(requestReason,
-            "unknown") : "none") + route.operationPosition());
+            "unknown") : "none") + route.branch().operationPosition());
     }
 
     public void tick(long tick, Sensors sensors) {
@@ -516,6 +518,14 @@ public final class HunterRegear {
     public boolean flightBudgetShort() { return route.flightRecovery().flightFailureCode() == FailureCode.BUDGET; }
 
     public boolean noFreeInventorySlot() { return new InventoryLayout(route.world()).freeSlot() < 0; }
+
+    public void noteInventoryFull() {
+        if (route.runState().clockTick() - inventoryFullLoggedAt < INVENTORY_FULL_LOG_TICKS || !route.regear().noFreeInventorySlot()) return;
+        inventoryFullLoggedAt = route.runState().clockTick();
+        route.runtime().log("INVENTORY_FULL");
+    }
+
+    public boolean glidingWithoutChestplate() { return !route.session().stateRestored() && route.world().client().player.isGliding() && route.regear().noChestplate(); }
 
     public boolean regearRequested() { return regearRequested; }
 

@@ -130,7 +130,7 @@ public final class HunterRouteSession {
     private void logRestored(String restored) {
         HunterBranchState branch = branches.get(dimension);
         Long at = branch == null ? null : branch.at();
-        route.runtime().log("PILOT_STATE_RESTORED dimension=" + dimension + " case=" + restored + " stage=" + route.runState().stage() + " lastKnown=" + route.branch().lastKnown()
+        route.runtime().log("PILOT_STATE_RESTORED dimension=" + dimension + " case=" + restored + " stage=" + route.branch().stage() + " lastKnown=" + route.branch().lastKnown()
             + " at=" + (at == null ? "null" : Math.round(route.navigation().distance(at))));
     }
 

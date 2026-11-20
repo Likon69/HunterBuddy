@@ -133,7 +133,7 @@ public final class HunterRouteTree {
     private static Node blockedFlightStageFallback(HunterRoute route) {
         if (route.branch().following()) return new HunterClearRefusedFlightTarget(route);
         if (route.crossingApproach().approachKey() != null) return new HunterNoteApproachFailure(route);
-        return route.branch().frontierChosen() ? new HunterDeferFrontier(route) : endBranchAfterStage(route, route.runState().stage());
+        return route.branch().frontierChosen() ? new HunterDeferFrontier(route) : endBranchAfterStage(route, route.branch().stage());
     }
 
     private static List<Node> relocating(HunterRoute route) {

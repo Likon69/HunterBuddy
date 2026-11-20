@@ -73,11 +73,17 @@ public final class HunterMovement {
 
     public boolean netherRoofUnsupported() { return !route.session().stateRestored() && nativeMode() && !route.baritone().elytraAvailable(); }
 
-    public boolean glidingWithoutChestplate() { return !route.session().stateRestored() && route.world().client().player.isGliding() && route.regear().noChestplate(); }
-
     public boolean nativeMode() { return nativeProbe != null ? nativeProbe.getAsBoolean() : HunterTravelTree.nativeMode(route); }
 
     public boolean classicMode() { return !nativeMode(); }
+
+    public void refuseOffTrail(HunterGrid grid, BlockPos destination) {
+        route.runState().noteResult("off-trail target refused");
+        route.branch().refuseLeg();
+        route.movement().clearTarget();
+        route.runtime().log("OFF_TRAIL_REFUSED target=" + destination.toShortString() + " nearestTrail="
+            + route.navigation().trailDistance(grid, route.session().dimension(), destination.getX() >> 4, destination.getZ() >> 4, route.navigation().nearestTrailReach()));
+    }
 
     public void aim(long key, TickContext ctx) {
         aim(route.navigation().point(key, route.player().feet().getY()), ctx);
@@ -94,7 +100,7 @@ public final class HunterMovement {
         if (route.flightRecovery().blockedMove() != null && !route.flightRecovery().blockedMove().matches(destination)) route.flightRecovery().noteBlockedMove(null);
         HunterGrid grid = route.runtime().regions().grid();
         if (!route.navigation().trailAllowed(grid, destination.getX() >> 4, destination.getZ() >> 4)) {
-            route.refuseOffTrail(grid, destination);
+            refuseOffTrail(grid, destination);
             return;
         }
         route.navigation().noteZoneUse(grid, route.session().dimension(), destination.getX() >> 4, destination.getZ() >> 4);
@@ -111,7 +117,7 @@ public final class HunterMovement {
         if (route.search().active()) noteGoal(HunterGoalSource.SEARCH, target);
         else if (route.branch().frontierChosen() || route.acquisition().returningToAnchor() || route.branch().returnToTrailDue()) noteGoal(HunterGoalSource.BACKTRACK, target);
         else if (!route.branch().following()) noteGoal(HunterGoalSource.BRANCH, target);
-        ctx.bb().set(ctx.owner(), TickContext.CURRENT_TARGET, "hunter " + route.runState().stage() + " " + target.toShortString());
+        ctx.bb().set(ctx.owner(), TickContext.CURRENT_TARGET, "hunter " + route.branch().stage() + " " + target.toShortString());
     }
 
     public void checkFlightPath(BlockPos stepTarget) {
@@ -138,11 +144,6 @@ public final class HunterMovement {
     public double onwardHeading() {
         if (target == null) return route.branch().frontierChosen() ? route.branch().frontier().heading() : route.branch().heading();
         return route.navigation().paths().onwardHeading(cellOf(target), new HunterGroundPoint(route.player().x() / 16, route.player().z() / 16));
-    }
-
-    public boolean flyingAlongTrail() {
-        return !(route.branch().modernTrail() != null && route.branch().modernTrail().returning()) && route.trailObservation().stopPoint() == null
-            && route.branch().returnToTrail() == null && route.branch().following();
     }
 
     public double trailFlightDistance() {

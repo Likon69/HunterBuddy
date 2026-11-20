@@ -114,7 +114,7 @@ public final class HunterAtlasStatus {
 
     private HunterAtlasData.Activity activity() {
         String waiting = Objects.toString(route.runState().waiting(tick), NO_WAITING);
-        return new HunterAtlasData.Activity(world.dimension().name(), route.runState().stage(), waiting, target(), route.search().active(), portal(),
+        return new HunterAtlasData.Activity(world.dimension().name(), route.branch().stage(), waiting, target(), route.search().active(), portal(),
             route.settings().integer("branch-request-ticks"));
     }
 

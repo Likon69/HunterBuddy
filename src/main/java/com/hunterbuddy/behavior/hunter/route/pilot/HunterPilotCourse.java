@@ -114,7 +114,7 @@ public final class HunterPilotCourse {
             }
             noteAppend(found);
         }
-        route.noteTiming(HunterMeasurements::walks, walked);
+        route.runState().noteTiming(HunterMeasurements::walks, walked);
     }
 
     private void noteAppend(HunterCourseSearch.Found found) {
@@ -262,11 +262,11 @@ public final class HunterPilotCourse {
         prepareFlightFacts(sensors);
         long extending = System.nanoTime();
         extendCourse();
-        route.noteTiming(HunterMeasurements::extend, System.nanoTime() - extending);
+        route.runState().noteTiming(HunterMeasurements::extend, System.nanoTime() - extending);
         if (!projectCourse(goalsRun)) return;
         long selecting = System.nanoTime();
         candidates.updateCandidates();
-        route.noteTiming(HunterMeasurements::candidates, System.nanoTime() - selecting);
+        route.runState().noteTiming(HunterMeasurements::candidates, System.nanoTime() - selecting);
         progress.trackStall();
         progress.trackWait();
     }

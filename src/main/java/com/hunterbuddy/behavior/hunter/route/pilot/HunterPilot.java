@@ -9,6 +9,7 @@ import com.hunterbuddy.behavior.hunter.route.line.HunterLineTrack;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterPilotCrossingOrders;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterPilotOrders;
+import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.trail.exits.HunterExit;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNode;
@@ -114,5 +115,10 @@ public final class HunterPilot {
     public void noteFlightFailure() { goalsRun.noteFlightFailure(); }
 
     public HunterCourse course() { return courseRun.course(); }
+
+    public String courseEndOffset() {
+        HunterCourse course = route.pilot().course();
+        return course.empty() ? "none" : (HunterCell.x(course.end()) - route.navigation().x()) + "," + (HunterCell.z(course.end()) - route.navigation().z());
+    }
 
 }
