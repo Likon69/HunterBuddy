@@ -2,17 +2,21 @@ package com.hunterbuddy.behavior.hunter.route.composition;
 
 import com.hunterbuddy.behavior.core.result.ExitReason;
 import com.hunterbuddy.behavior.core.runtime.Node;
+import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckContext;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossingFailures;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterSkipCrossingTree;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterSurfaceExit;
 import com.hunterbuddy.behavior.hunter.crossing.returns.HunterReturnCrossingTree;
+import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAimAirApproach;
+import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirApproach;
 import com.hunterbuddy.behavior.hunter.flight.following.HunterTrailFlightTree;
 import com.hunterbuddy.behavior.hunter.flight.lava.HunterLavaEscapeTree;
 import com.hunterbuddy.behavior.hunter.flight.lava.HunterLavaFallTree;
 import com.hunterbuddy.behavior.hunter.flight.lava.HunterNoteLavaEscapeFailed;
 import com.hunterbuddy.behavior.hunter.flight.lava.HunterWatchLava;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterRetreatTree;
+import com.hunterbuddy.behavior.hunter.flight.travel.HunterTravelTree;
 import com.hunterbuddy.behavior.hunter.journal.activity.HunterObserveActivity;
 import com.hunterbuddy.behavior.hunter.journal.activity.HunterWatchSetbacks;
 import com.hunterbuddy.behavior.hunter.journal.activity.HunterWriteUnexplored;
@@ -31,25 +35,35 @@ import com.hunterbuddy.behavior.hunter.route.acquisition.HunterNoteAcquisitionFa
 import com.hunterbuddy.behavior.hunter.route.branches.HunterEndBranch;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterEndPlace;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterResumeBranch;
+import com.hunterbuddy.behavior.hunter.route.orders.HunterChooseLandDestination;
+import com.hunterbuddy.behavior.hunter.route.orders.HunterLandingSite;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
+import com.hunterbuddy.behavior.hunter.route.orders.HunterNoteLandFlightFailure;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterReachOrderPoint;
+import com.hunterbuddy.behavior.hunter.route.orders.HunterRefuseOrderFlight;
+import com.hunterbuddy.behavior.hunter.route.orders.HunterRequireLandedDry;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterTakeLandOrder;
 import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionTree;
 import com.hunterbuddy.behavior.hunter.search.HunterBeginGroupSearch;
 import com.hunterbuddy.behavior.hunter.search.HunterSearchRequest;
 import com.hunterbuddy.behavior.hunter.search.HunterSearchTree;
+import com.hunterbuddy.behavior.nodes.flight.BaritoneElytraTo;
 import com.hunterbuddy.behavior.nodes.flow.Condition;
 import com.hunterbuddy.behavior.nodes.flow.Deferred;
 import com.hunterbuddy.behavior.nodes.flow.Guard;
 import com.hunterbuddy.behavior.nodes.flow.Parallel;
 import com.hunterbuddy.behavior.nodes.flow.ParallelPolicy;
 import com.hunterbuddy.behavior.nodes.flow.ReactiveSelector;
+import com.hunterbuddy.behavior.nodes.lifecycle.WithLease;
 import com.hunterbuddy.behavior.nodes.recovery.RestartPolicy;
 import com.hunterbuddy.behavior.nodes.flow.Selector;
 import com.hunterbuddy.behavior.nodes.flow.Sequence;
 import com.hunterbuddy.behavior.nodes.recovery.StopBot;
 import com.hunterbuddy.behavior.nodes.recovery.Succeed;
 import com.hunterbuddy.behavior.nodes.timing.Timeout;
+import com.hunterbuddy.behavior.resource.LeasePolicy;
+import com.hunterbuddy.behavior.resource.Resource;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 import static com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit.guard;
 
@@ -109,9 +123,21 @@ public final class HunterPilotTree {
     }
 
     private static Node landOnOrder(HunterRoute route) {
-        return guard("land-ordered", () -> HunterMapOrders.landPending(route.runtime().world().server()), HunterTreeKit.fallback("LAND",
-            new Sequence("land-and-stop", HunterTreeKit.anchorIfGliding(route), new HunterTakeLandOrder(route), StopBot.withReason(ExitReason.STOPPED, ctx -> "land order")),
+        HunterLandingSite site = new HunterLandingSite(route);
+        return new Guard(new Condition("land-ordered", site::ready), HunterTreeKit.fallback("LAND",
+            new Sequence("land-and-stop", flyDownIfGliding(route, site), new HunterRequireLandedDry(route), new HunterTakeLandOrder(route),
+                StopBot.withReason(ExitReason.STOPPED, ctx -> "land order")),
             new HunterNoteRouteFailure(route, "LAND")));
+    }
+
+    private static Node flyDownIfGliding(HunterRoute route, HunterLandingSite site) {
+        return new Selector("fly-down-if-gliding", new Sequence("baritone-lands-itself", new Condition("gliding", Sensors::gliding),
+            HunterTreeKit.fallback("LAND_FLIGHT", new Sequence("choose-floor-and-fly",
+                new HunterChooseLandDestination(route, site),
+                new WithLease(Set.of(Resource.BARITONE, Resource.ROCKETS), LeasePolicy.WAIT,
+                    new BaritoneElytraTo(HunterChooseLandDestination.destinationKey(), route.baritone(), route.outputs()).limit(Integer.MAX_VALUE))),
+                new HunterNoteLandFlightFailure(route))),
+            new Succeed());
     }
 
     private static Node forgetMissedBox(HunterRoute route) {
@@ -181,10 +207,12 @@ public final class HunterPilotTree {
     }
 
     private static Node flyToOrderPoint(HunterRoute route) {
+        HunterAirApproach approach = new HunterAirApproach(route, () -> route.navigation().point(route.pilot().directOrderCell(), route.player().feet().getY()));
         return guard("direct-order-active", route.pilot()::directOrderActive,
-            new Parallel("direct-order-with-existing-flight", ParallelPolicy.MAIN, RestartPolicy.restart(Integer.MAX_VALUE),
-                HunterTreeKit.fallback("DIRECT_ORDER", new HunterReachOrderPoint(route), new HunterNoteRouteFailure(route, "DIRECT_ORDER")),
-                HunterTrailFlightTree.build(route)));
+            new Parallel("direct-order-straight-flight", ParallelPolicy.MAIN, RestartPolicy.restart(Integer.MAX_VALUE),
+                HunterTreeKit.fallback("DIRECT_ORDER", new HunterReachOrderPoint(route, approach), new HunterNoteRouteFailure(route, "DIRECT_ORDER")),
+                HunterTreeKit.fallback("DIRECT_ORDER_FLIGHT", new Sequence("aim-then-fly-to-order-point", new HunterAimAirApproach(approach),
+                    HunterTravelTree.airborne(route, approach)), new HunterRefuseOrderFlight(route))));
     }
 
     private static Node resumeSuspended(HunterRoute route) {

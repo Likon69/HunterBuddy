@@ -11,7 +11,6 @@ import com.hunterbuddy.behavior.hunter.crossing.portals.HunterReusedPortalTree;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterRetargetAirApproach;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit;
 import com.hunterbuddy.behavior.mc.flight.FlightPlan;
-import com.hunterbuddy.behavior.mc.inventory.InventoryLayout;
 import com.hunterbuddy.behavior.nodes.flight.BaritoneElytraTo;
 import com.hunterbuddy.behavior.nodes.flow.Condition;
 import com.hunterbuddy.behavior.nodes.flight.ConfirmFlightArrival;
@@ -22,7 +21,6 @@ import com.hunterbuddy.behavior.nodes.flow.Guard;
 import com.hunterbuddy.behavior.nodes.flight.Landing;
 import com.hunterbuddy.behavior.nodes.flow.Parallel;
 import com.hunterbuddy.behavior.nodes.flow.ParallelPolicy;
-import com.hunterbuddy.behavior.nodes.world.PillarUp;
 import com.hunterbuddy.behavior.nodes.flow.ReactiveSelector;
 import com.hunterbuddy.behavior.nodes.recovery.RecordFailure;
 import com.hunterbuddy.behavior.nodes.recovery.RepeatUntil;
@@ -34,23 +32,18 @@ import com.hunterbuddy.behavior.nodes.recovery.StopBot;
 import com.hunterbuddy.behavior.nodes.recovery.Succeed;
 import com.hunterbuddy.behavior.nodes.timing.Timeout;
 import com.hunterbuddy.behavior.nodes.flight.Touchdown;
-import com.hunterbuddy.behavior.nodes.flow.While;
 import com.hunterbuddy.behavior.nodes.lifecycle.WithLease;
 import com.hunterbuddy.behavior.resource.LeasePolicy;
 import com.hunterbuddy.behavior.resource.Resource;
-import com.hunterbuddy.behavior.trees.inventory.EquipmentTree;
 import com.hunterbuddy.behavior.trees.flight.FlightEquipmentTree;
 import com.hunterbuddy.behavior.trees.navigation.GroundTravel;
 import java.util.Set;
 import java.util.function.Function;
-import net.minecraft.item.Items;
 
 public final class HunterNativeTravelTree {
     private static final int TOUCHDOWN_TICKS = 400;
     private static final int CONFIRM_TICKS = 100;
     private static final int ON_FOOT_TICKS = 2400;
-    private static final int TAKEOFF_PILLAR_TICKS = 400;
-    private static final int TAKEOFF_BLOCK_SLOT = 4;
 
     private HunterNativeTravelTree() {}
 
@@ -105,40 +98,9 @@ public final class HunterNativeTravelTree {
             exitStuckTakeoff(course));
     }
 
-    private static Node pillarOutOfStuckTakeoff(HunterNativeCourse course) {
-        return new Sequence("pillar-out-of-stuck-takeoff",
-            new Condition("stuck-pillar-possible", sensors -> course.stuckExit() == HunterTakeoffExit.PILLAR),
-            preparePillarBlock(course),
-            new Timeout(TAKEOFF_PILLAR_TICKS, new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK, Resource.SLOT, Resource.INTERACT),
-                LeasePolicy.WAIT, new PillarUp(ctx -> course.takeoffState().takeoffPillarY(), course.plan().world(), course.plan().outputs()))),
-            new HunterEndTakeoffStuck(course, false));
-    }
-
     private static Node stopStuckTakeoff(HunterNativeCourse course) {
         return new Sequence("stop-stuck-takeoff", new HunterEndTakeoffStuck(course, true),
             StopBot.withReason(ExitReason.STOPPED, ctx -> "takeoff stuck: " + course.stuckReason()));
-    }
-
-    private static Node pillarForTakeoff(HunterNativeCourse course) {
-        return held(new Condition("takeoff-pillar-space", sensors -> course.pillarAvailable()),
-            new Sequence("prepare-takeoff-pillar", preparePillarBlock(course),
-                guardedPillar(course)));
-    }
-
-    private static Node preparePillarBlock(HunterNativeCourse course) {
-        return EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(course.plan().world()),
-            stack -> stack.isOf(Items.OBSIDIAN), TAKEOFF_BLOCK_SLOT, course.plan().outputs(), course.plan().pilot().equipmentJournal());
-    }
-
-    private static Node guardedPillar(HunterNativeCourse course) {
-        return new While(new Condition("takeoff-pillar-dry", sensors -> course.pillarDry(sensors)),
-            climbTakeoffPillar(course));
-    }
-
-    private static Node climbTakeoffPillar(HunterNativeCourse course) {
-        return new Timeout(TAKEOFF_PILLAR_TICKS, new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK, Resource.SLOT, Resource.INTERACT),
-            LeasePolicy.WAIT, new PillarUp(ctx -> course.takeoffState().takeoffPillarY(), course.plan().world(), course.plan().outputs(),
-                stack -> stack.isOf(Items.OBSIDIAN))));
     }
 
     private static Node refuseInvalidSettings(HunterNativeCourse course) {
@@ -223,13 +185,11 @@ public final class HunterNativeTravelTree {
     }
 
     private static Node retryTakeoff(HunterNativeCourse course) {
-        return new Sequence("recover-failed-takeoff", new HunterBeginTakeoffRetry(course),
-                new Selector("pillar-when-clear", pillarForTakeoff(course), new Succeed()), new HunterResumeTakeoff(course));
+        return new Sequence("recover-failed-takeoff", new HunterBeginTakeoffRetry(course), new HunterResumeTakeoff(course));
     }
 
     private static Node exitStuckTakeoff(HunterNativeCourse course) {
-        return new Sequence("exit-stuck-takeoff", new HunterNoteTakeoffStuck(course),
-                new Selector("pillar-or-stop", pillarOutOfStuckTakeoff(course), stopStuckTakeoff(course)));
+        return new Sequence("exit-stuck-takeoff", new HunterNoteTakeoffStuck(course), stopStuckTakeoff(course));
     }
 
     private static Node handOffAndLand(HunterNativeCourse course, FlightPlan plan, int step) {

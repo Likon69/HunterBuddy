@@ -18,8 +18,12 @@ public final class HunterMapOrders {
         Kind(String label) { this.label = label; }
     }
 
-    public record Order(Kind kind, List<String> exits, HunterDimension dimension, long cell) {
-        public Order(Kind kind, List<String> exits) { this(kind, exits, null, 0); }
+    public record Order(Kind kind, List<String> exits, HunterDimension dimension, long cell, Double entryHeading) {
+        public Order(Kind kind, List<String> exits) { this(kind, exits, null, 0, null); }
+
+        public Order(Kind kind, List<String> exits, HunterDimension dimension, long cell) { this(kind, exits, dimension, cell, null); }
+
+        public boolean entry() { return entryHeading != null; }
 
         public boolean selection() { return kind == Kind.FOLLOW_SELECTION || kind == Kind.CROSS_SELECTION; }
     }
@@ -54,6 +58,7 @@ public final class HunterMapOrders {
         if (order.kind() == Kind.CANCEL && queue.removeIf(HunterMapOrders::goes)) GO.remove(String.valueOf(server));
         if (off && isGo(order)) queue.removeIf(HunterMapOrders::isGo);
         queue.add(order);
+        if (order.kind() == Kind.LAND) go(server, "land: queued", false);
         if (goes(order)) go(server, label(order) + (off ? ": queued: starts when the bot is turned on" : ": queued"), true);
     }
 

@@ -63,10 +63,7 @@ public class HunterNativeCourse {
         && !takeoffState.takeoffStopped(); }
     HunterTakeoffExit stuckExit() { return HunterTakeoffExit.choose(takeoffState.stuckPillared(), pillarAvailable(), spareObsidian(), TAKEOFF_PILLAR_BLOCKS); }
     int spareObsidian() { return Math.max(0, plan.world().count(Items.OBSIDIAN) - ConsumablePolicy.OBSIDIAN_RESERVE); }
-    String stuckReason() {
-        if (takeoffState.stuckPillared()) return "takeoff failed again after the pillar";
-        return pillarAvailable() ? "not enough obsidian above the reserve to pillar" : "no free column to pillar at this spot";
-    }
+    String stuckReason() { return "takeoff failed after " + MAX_TAKEOFF_RETRIES + " retries"; }
     public void noteAirborne() { takeoffState.noteAirborne(); }
     boolean pillarDry(Sensors sensors) {
         return !sensors.inLava() && pillarColumnDry();

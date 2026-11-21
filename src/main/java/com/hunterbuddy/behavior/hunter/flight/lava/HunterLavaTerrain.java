@@ -9,6 +9,8 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 
 final class HunterLavaTerrain {
+    private static final int LAVA_RISE_LIMIT = 3;
+
     private HunterLavaTerrain() {}
 
     static BlockPos feet(Sensors sensors) { return new BlockPos(sensors.feetX(), sensors.feetY(), sensors.feetZ()); }
@@ -43,12 +45,18 @@ final class HunterLavaTerrain {
         return HunterPortalSite.air(world, feet) && HunterPortalSite.air(world, feet.up());
     }
 
+    private static BlockPos lavaTop(WorldReader world, BlockPos cell) {
+        BlockPos top = cell;
+        for (int i = 0; i < LAVA_RISE_LIMIT && lava(world, top.up()); i++) top = top.up();
+        return top;
+    }
+
     static BlockPos surfaceCell(WorldReader world, Sensors sensors) {
         BlockPos feet = feet(sensors);
         BlockPos level = sensors.onGround() ? feet.down() : feet;
         BlockPos fallback = null;
         for (Direction direction : Direction.Type.HORIZONTAL) {
-            BlockPos cell = level.offset(direction);
+            BlockPos cell = lavaTop(world, level.offset(direction));
             if (!replaceable(world, cell)) continue;
             if (airAbove(world, cell)) return cell;
             if (fallback == null) fallback = cell;

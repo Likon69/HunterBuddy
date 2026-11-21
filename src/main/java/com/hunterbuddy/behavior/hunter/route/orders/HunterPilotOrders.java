@@ -5,7 +5,6 @@ import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossingRun;
 import com.hunterbuddy.behavior.hunter.crossing.choice.HunterSkipMemory;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterSettings;
 import com.hunterbuddy.behavior.hunter.search.HunterSearchSlots;
-import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchChoice;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterPlayerView;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchRun;
 import com.hunterbuddy.behavior.hunter.route.line.HunterLineRun;
@@ -17,20 +16,16 @@ import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
 import com.hunterbuddy.behavior.hunter.route.pilot.HunterPilotCourse;
 import com.hunterbuddy.behavior.hunter.route.pilot.HunterPilotExits;
 import com.hunterbuddy.behavior.hunter.route.pilot.HunterPilotPosition;
-import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.trail.exits.HunterExit;
 import com.hunterbuddy.behavior.hunter.trail.exits.HunterExitRegistry;
-import com.hunterbuddy.behavior.hunter.trail.map.HunterTrailMap;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterFrontPath;
-import com.hunterbuddy.behavior.hunter.trail.navigation.HunterFrontier;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterKnownFollow;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterTrailFronts;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 
 public final class HunterPilotOrders {
@@ -45,7 +40,6 @@ public final class HunterPilotOrders {
     private final HunterLineRun lineRun;
     private final HunterBranchRun branch;
     private final HunterPlayerView player;
-    private final HunterBranchChoice choice;
     private final HunterSearchSlots search;
     private final HunterSettings settings;
     private final HunterSkipMemory skipMemory;
@@ -53,8 +47,6 @@ public final class HunterPilotOrders {
     private final HunterPassageZones passageZones;
 
     private String forced;
-
-    private String forcedBranch;
 
     private String orderLeftFront;
 
@@ -208,10 +200,7 @@ public final class HunterPilotOrders {
             String user = exits.registerUser(dimension, cell);
             replaceOrder(user);
             crossingOrders.cancelCrossing();
-            if (this.branch.following()) {
-                forced = user;
-                forcedBranch = branch;
-            } else beginDirect(user, cell, branch);
+            beginDirect(user, cell, branch);
         }
     }
 
@@ -230,11 +219,9 @@ public final class HunterPilotOrders {
     public void flyDirectToUserPoint() {
         String id = forced;
         long cell = exits.byId(id).orElseThrow().attach();
-        String branchId = forcedBranch;
         forced = null;
-        forcedBranch = null;
         orderLeftFront = null;
-        beginDirect(id, cell, branchId);
+        beginDirect(id, cell, null);
     }
 
     public boolean directTargets(long cell) { return direct.active() && direct.cell() == cell; }
@@ -274,10 +261,8 @@ public final class HunterPilotOrders {
         else {
             replaceOrder(id);
             crossingOrders.cancelCrossing();
-            if (branch.following()) {
-                forced = id;
-                forcedBranch = null;
-            } else beginDirect(id, exit.attach(), null);
+            if (branch.following()) forced = id;
+            else beginDirect(id, exit.attach(), null);
         }
     }
 
@@ -294,7 +279,6 @@ public final class HunterPilotOrders {
         if (forced == null) return;
         String id = forced;
         forced = null;
-        forcedBranch = null;
         orderLeftFront = null;
         if (id.equals(exitsRun.returning())) exitsRun.endReturn("order-cancelled");
         releaseUser(id);
@@ -330,24 +314,7 @@ public final class HunterPilotOrders {
 
     public boolean forcedActive() { return forced != null && requests.orderBusy() == null; }
 
-    private void orientOnArrival(String branchId) {
-        HunterTrailMap.Branch branch = position.grid().trailMap().branch(branchId);
-        if (branch == null) return;
-        Optional<HunterExit> left = orderLeftFront == null ? Optional.empty() : exits.byId(orderLeftFront);
-        long end = NO_FRONT;
-        for (String suffix : List.of(":A", ":B")) {
-            HunterFrontier open = position.grid().frontier().get(branchId + suffix);
-            if (open == null || choice.ledger().ended(session.dimension(), open.id())) continue;
-            if (left.isPresent() && left.get().overlaps(List.of(open.target()))) continue;
-            if (end == NO_FRONT || HunterFrontPath.cellsApart(open.target(), HunterPilotCourse.cellOf(position.point())) > HunterFrontPath.cellsApart(end,
-                HunterPilotCourse.cellOf(position.point()))) end = open.target();
-        }
-        if (end != NO_FRONT) position.grid().trailMap().orient(branchId, end);
-    }
-
     public void finishOrder(String id, String state, String reason) {
-        if ("done".equals(state) && forcedBranch != null) orientOnArrival(forcedBranch);
-        forcedBranch = null;
         if (!"done".equals(state)) orderLeftFront = null;
         forced = null;
         releaseUser(id);
@@ -368,7 +335,6 @@ public final class HunterPilotOrders {
             state.equals("accepted") || state.equals("waiting"));
     }
 
-    private static final long NO_FRONT = Long.MIN_VALUE;
     private final HunterExitRegistry exits;
     private final HunterKnownFollow known;
     private final HunterPilotCrossingOrders crossingOrders;
@@ -415,7 +381,7 @@ public final class HunterPilotOrders {
     public HunterPilotOrders(HunterPilotPosition position, HunterPilotExits exitsRun,
                              HunterRouteRuntime runtime, HunterRouteSession session, HunterNavigation navigation,
                              HunterAcquisition acquisition, HunterSelectionRun selection, HunterBranchRequests requests,
-                             HunterLineRun lineRun, HunterBranchRun branch, HunterPlayerView player, HunterBranchChoice choice,
+                             HunterLineRun lineRun, HunterBranchRun branch, HunterPlayerView player,
                              HunterSearchSlots search, HunterSettings settings, HunterSkipMemory skipMemory, HunterCrossingRun crossingRun,
                              HunterPassageZones passageZones) {
         this.position = position;
@@ -429,7 +395,6 @@ public final class HunterPilotOrders {
         this.lineRun = lineRun;
         this.branch = branch;
         this.player = player;
-        this.choice = choice;
         this.search = search;
         this.settings = settings;
         this.skipMemory = skipMemory;

@@ -30,6 +30,10 @@ final class HunterSelectionRequest {
     }
 
     void planFrom(HunterRoute route) {
+        if (order.entry()) {
+            plan = HunterSelectionPlan.fromEntry(route.session().dimension(), order.exits().getFirst(), branches, order.cell(), order.entryHeading());
+            return;
+        }
         plan = HunterSelectionPlan.create(route.session().dimension(), order.exits(), branches,
             new HunterGroundPoint(route.player().x() / 16, route.player().z() / 16));
     }

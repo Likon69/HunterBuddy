@@ -167,7 +167,7 @@ public final class HunterPilot {
         progress = new HunterPilotProgress(position, courseRun, goalsRun, runState, settings, session, runtime, branch, acquisition,
             choice, search, navigation, flightRecovery, player, branchControl, crossingRun, trailObservation);
         exitsRun = new HunterPilotExits(position, goalsRun, exits, forks, runtime, session, navigation, lineRun, player, branch, selection,
-            settings, runState, crossingRun, this, acquisition, requests, choice, search, skipMemory, passageZones);
+            settings, runState, crossingRun, this, acquisition, requests, search, skipMemory, passageZones);
         orders = exitsRun.orders();
         crossingOrders = orders.crossings();
         candidates = new HunterPilotCandidates(position, courseRun, goalsRun, exitsRun, orders, runState, navigation, runtime, selection, player, branch, this, session);

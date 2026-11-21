@@ -4,8 +4,11 @@ import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 
 final class HunterSelectionProgress {
+    private static final int FOLLOW_STALL_TICKS = 300;
+
     private final HunterRoute route;
     private String branch;
+    private int vertex;
     private long since;
     private double x;
     private double z;
@@ -24,6 +27,10 @@ final class HunterSelectionProgress {
         if (route.selection().waiting()) { restart(sensors); return false; }
         double moved = Math.hypot(sensors.x() - x, sensors.z() - z);
         if (!id.equals(branch)) { branch = id; relaunched = false; restart(sensors); }
+        else if (route.selection().following()) {
+            if (route.selection().plan().vertex() > vertex) restart(sensors);
+            return route.runState().clockTick() - since >= FOLLOW_STALL_TICKS;
+        }
         else if (moved > route.settings().integer("stalled-move-blocks")) restart(sensors);
         return route.runState().clockTick() - since >= route.settings().integer("stalled-wait-ticks");
     }
@@ -32,5 +39,5 @@ final class HunterSelectionProgress {
 
     void relaunch(Sensors sensors) { relaunched = true; restart(sensors); }
 
-    private void restart(Sensors sensors) { since = route.runState().clockTick(); x = sensors.x(); z = sensors.z(); }
+    private void restart(Sensors sensors) { since = route.runState().clockTick(); x = sensors.x(); z = sensors.z(); vertex = route.selection().plan().vertex(); }
 }

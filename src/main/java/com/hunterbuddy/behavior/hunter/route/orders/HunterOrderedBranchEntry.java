@@ -1,6 +1,7 @@
 package com.hunterbuddy.behavior.hunter.route.orders;
 
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
+import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionPlan;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.trail.map.HunterTrailMap;
 import java.util.List;
@@ -8,45 +9,45 @@ import java.util.List;
 final class HunterOrderedBranchEntry {
     private HunterOrderedBranchEntry() {}
 
-    static void enter(HunterRoute route, String branchId, long cell) {
+    private static final int MAX_CHUNKS = 3;
+
+    static void enter(HunterRoute route, String given, long cell, double heading) {
         HunterTrailMap map = route.runtime().regions().grid().trailMap();
-        HunterTrailMap.Branch branch = map.branch(branchId);
-        if (branch == null || branch.line().isEmpty()) return;
+        HunterTrailMap.Branch branch = resolve(map, given, cell);
+        if (branch == null || branch.line().isEmpty()) {
+            route.runtime().log("ORDER_BRANCH_NONE given=" + given + " reason=no loaded branch within " + MAX_CHUNKS + " chunks of the click");
+            route.branchControl().beginArrivalAcquisition(heading);
+            route.runtime().log("ORDER_ARRIVAL_ACQUISITION heading=" + Math.round(Math.toDegrees(heading)));
+            return;
+        }
+        String branchId = branch.id();
         List<Long> line = branch.line();
-        int at = nearest(line, cell);
-        long from = HunterCell.key((int) Math.floor(route.player().x()) >> 4, (int) Math.floor(route.player().z()) >> 4);
-        double travel = Math.atan2(HunterCell.z(cell) - HunterCell.z(from), HunterCell.x(cell) - HunterCell.x(from));
+        int at = HunterSelectionPlan.nearest(line, cell);
         int prev = Math.max(at - 1, 0);
         int next = Math.min(at + 1, line.size() - 1);
         double along = Math.atan2(HunterCell.z(line.get(next)) - HunterCell.z(line.get(prev)), HunterCell.x(line.get(next)) - HunterCell.x(line.get(prev)));
-        boolean forward = prev == next || from == cell || Math.cos(along - travel) >= 0;
-        double heading;
-        long end;
-        if (prev == next) {
-            heading = travel;
-            end = line.getLast();
-        } else {
-            heading = forward ? along : along + Math.PI;
-            end = forward ? line.getLast() : line.getFirst();
-        }
-        route.branchControl().resumeBand(line.get(at), heading);
-        map.resume(branchId, line.get(at), heading);
-        map.orient(branchId, end);
-        route.pilot().enterSelectedBranch(branchId);
-        route.movement().reset();
-        route.runtime().log("ORDER_BRANCH_ENTERED branch=" + branchId + " forward=" + forward + " heading=" + Math.round(Math.toDegrees(heading)));
+        boolean forward = prev == next || Math.cos(along - heading) >= 0;
+        HunterMapOrders.place(route.runtime().world().server(), new HunterMapOrders.Order(HunterMapOrders.Kind.FOLLOW_SELECTION, List.of(branchId),
+            route.session().dimension(), line.get(at), forward ? along : along + Math.PI));
+        route.runtime().log("ORDER_BRANCH_ENTERED branch=" + branchId + " given=" + given + " forward=" + forward + " heading=" + Math.round(Math.toDegrees(heading)));
     }
 
-    private static int nearest(List<Long> line, long cell) {
-        int best = 0;
-        long bestDistance = Long.MAX_VALUE;
-        for (int i = 0; i < line.size(); i++) {
-            long dx = HunterCell.x(line.get(i)) - HunterCell.x(cell);
-            long dz = HunterCell.z(line.get(i)) - HunterCell.z(cell);
-            long distance = dx * dx + dz * dz;
-            if (distance < bestDistance) {
-                bestDistance = distance;
-                best = i;
+    private static HunterTrailMap.Branch resolve(HunterTrailMap map, String given, long cell) {
+        HunterTrailMap.Branch known = map.branch(given);
+        if (known != null) return known;
+        known = map.branch(map.owner(cell));
+        if (known != null) return known;
+        HunterTrailMap.Branch best = null;
+        long bestDistance = MAX_CHUNKS * MAX_CHUNKS + 1;
+        for (HunterTrailMap.Branch candidate : map.around(HunterCell.x(cell), HunterCell.z(cell), MAX_CHUNKS)) {
+            for (long lineCell : candidate.line()) {
+                long dx = HunterCell.x(lineCell) - HunterCell.x(cell);
+                long dz = HunterCell.z(lineCell) - HunterCell.z(cell);
+                long distance = dx * dx + dz * dz;
+                if (distance < bestDistance) {
+                    bestDistance = distance;
+                    best = candidate;
+                }
             }
         }
         return best;

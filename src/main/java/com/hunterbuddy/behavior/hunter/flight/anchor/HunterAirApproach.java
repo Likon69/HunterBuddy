@@ -50,6 +50,8 @@ public final class HunterAirApproach {
         if (destination == null || movedEnough(carrot)) destination = carrot;
     }
 
+    public double heading() { return aimed ? Math.atan2(directionZ, directionX) : Double.NaN; }
+
     public BlockPos destination() { return Objects.requireNonNull(destination, "air approach is not aimed"); }
 
     public BlockPos point() { return target.get(); }

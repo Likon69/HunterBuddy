@@ -3,7 +3,6 @@ package com.hunterbuddy.behavior.hunter.route.pilot;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterPassageZones;
 import com.hunterbuddy.behavior.hunter.crossing.choice.HunterSkipMemory;
 import com.hunterbuddy.behavior.hunter.search.HunterSearchSlots;
-import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchChoice;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterBranchRequests;
 import com.hunterbuddy.behavior.hunter.route.acquisition.HunterAcquisition;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossingRun;
@@ -58,7 +57,6 @@ public final class HunterPilotExits {
     private final HunterPilot pilot;
     private final HunterAcquisition acquisition;
     private final HunterBranchRequests requests;
-    private final HunterBranchChoice choice;
     private final HunterSearchSlots search;
     private final HunterSkipMemory skipMemory;
     private final HunterPassageZones passageZones;
@@ -524,7 +522,7 @@ public final class HunterPilotExits {
                      HunterForkExits forks, HunterRouteRuntime runtime, HunterRouteSession session, HunterNavigation navigation,
                      HunterLineRun lineRun, HunterPlayerView player, HunterBranchRun branch, HunterSelectionRun selection,
                      HunterSettings settings, HunterRunState runState, HunterCrossingRun crossingRun, HunterPilot pilot,
-                     HunterAcquisition acquisition, HunterBranchRequests requests, HunterBranchChoice choice, HunterSearchSlots search,
+                     HunterAcquisition acquisition, HunterBranchRequests requests, HunterSearchSlots search,
                      HunterSkipMemory skipMemory, HunterPassageZones passageZones) {
         this.position = position;
         this.goalsRun = goalsRun;
@@ -542,7 +540,6 @@ public final class HunterPilotExits {
         this.pilot = pilot;
         this.acquisition = acquisition;
         this.requests = requests;
-        this.choice = choice;
         this.search = search;
         this.skipMemory = skipMemory;
         this.passageZones = passageZones;
@@ -553,7 +550,7 @@ public final class HunterPilotExits {
         beyond = new HunterContinueBeyond(message -> runtime.log(message));
         known = new HunterKnownFollow(message -> runtime.log(message));
         orders = new HunterPilotOrders(position, this, runtime, session, navigation, acquisition, selection, requests, lineRun,
-            branch, player, choice, search, settings, skipMemory, crossingRun, passageZones);
+            branch, player, search, settings, skipMemory, crossingRun, passageZones);
         crossingOrders = orders.crossings();
     }
 

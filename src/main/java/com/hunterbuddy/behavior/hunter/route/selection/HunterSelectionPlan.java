@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.route.selection;
 
+import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
 import com.hunterbuddy.behavior.hunter.trail.map.HunterTrailMap;
@@ -57,6 +58,37 @@ public record HunterSelectionPlan(HunterDimension dimension, List<Step> steps, i
             here = HunterPolyline.point(best.end());
         }
         return new HunterSelectionPlan(dimension, List.copyOf(ordered), 0, 0);
+    }
+
+    static HunterSelectionPlan fromEntry(HunterDimension dimension, String id, Map<String, HunterTrailMap.Branch> branches, long entry, double heading) {
+        HunterTrailMap.Branch branch = branches.get(id);
+        if (branch == null || branch.line().size() < 2) return new HunterSelectionPlan(dimension, List.of(new Step(id, false, null, null)), 0, 0);
+        List<Long> line = branch.line();
+        int at = line.indexOf(entry);
+        if (at < 0) at = nearest(line, entry);
+        long here = line.get(at);
+        boolean reverse = alignment(here, line.getFirst(), heading) > alignment(here, line.getLast(), heading);
+        if (at == (reverse ? 0 : line.size() - 1)) reverse = !reverse;
+        return new HunterSelectionPlan(dimension, List.of(new Step(id, reverse, here, reverse ? line.getFirst() : line.getLast())), 0, 0);
+    }
+
+    private static double alignment(long from, long to, double heading) {
+        return Math.cos(Math.atan2(HunterCell.z(to) - HunterCell.z(from), HunterCell.x(to) - HunterCell.x(from)) - heading);
+    }
+
+    public static int nearest(List<Long> line, long cell) {
+        int best = 0;
+        long bestDistance = Long.MAX_VALUE;
+        for (int i = 0; i < line.size(); i++) {
+            long dx = HunterCell.x(line.get(i)) - HunterCell.x(cell);
+            long dz = HunterCell.z(line.get(i)) - HunterCell.z(cell);
+            long distance = dx * dx + dz * dz;
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                best = i;
+            }
+        }
+        return best;
     }
 
     boolean valid() {
