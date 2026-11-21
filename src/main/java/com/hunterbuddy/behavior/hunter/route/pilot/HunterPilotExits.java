@@ -313,7 +313,12 @@ public final class HunterPilotExits {
     double forwardHeading() {
         return position.grid() != null && branch.following() && !selection.active() && !lineRun.lineActive() && !crossingOrders.active()
             && returning == null && peeks.current() == null && !orders.forcedActive() && !orders.directActive()
-            ? position.grid().trailMap().travelHeading() : Double.NaN;
+            ? branchHeading() : Double.NaN;
+    }
+
+    private double branchHeading() {
+        double tangent = position.grid().trailMap().tangent();
+        return Double.isFinite(tangent) ? tangent : position.grid().trailMap().travelHeading();
     }
 
     private double carriedHeading() {
