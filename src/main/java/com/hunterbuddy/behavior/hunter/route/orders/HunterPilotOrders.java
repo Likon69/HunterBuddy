@@ -64,6 +64,8 @@ public final class HunterPilotOrders {
 
     private boolean orderHeld;
 
+    private final Set<HunterMapOrders.Order> heldNoted = Collections.newSetFromMap(new IdentityHashMap<>());
+
     private final Set<HunterMapOrders.Order> waitingNoted = Collections.newSetFromMap(new IdentityHashMap<>());
 
     private boolean deferOrders() {
@@ -74,7 +76,12 @@ public final class HunterPilotOrders {
     }
 
     public void applyMapOrders() {
-        if (!session.stateRestored() || position.grid() == null || position.point() == null) return;
+        String notReady = !session.stateRestored() ? "state restoration pending" : position.grid() == null ? "terrain memory not loaded"
+            : position.point() == null ? "position unknown" : null;
+        if (notReady != null) {
+            holdAll(notReady);
+            return;
+        }
         String server = runtime.world().server();
         boolean waiting = deferOrders();
         if (!waiting) waitingNoted.clear();
@@ -82,7 +89,11 @@ public final class HunterPilotOrders {
         for (HunterMapOrders.Order order : HunterMapOrders.drain(server)) {
             if (order.selection()) { held.add(order); continue; }
             if (order.kind() == HunterMapOrders.Kind.FORGET_POINT || order.kind() == HunterMapOrders.Kind.FORGET_VISIBLE) { forget(server, order); continue; }
-            if (selection.active()) { held.add(order); continue; }
+            if (selection.active()) {
+                held.add(order);
+                noteHeld(order, "selection active");
+                continue;
+            }
             if (waiting && order.kind() != HunterMapOrders.Kind.CANCEL && !(goesDirect(order) && directAllowed())) {
                 held.add(order);
                 noteWaiting(server, order);
@@ -110,6 +121,7 @@ public final class HunterPilotOrders {
         }
         HunterMapOrders.requeue(server, held);
         orderHeld = !held.isEmpty();
+        if (held.isEmpty()) heldNoted.clear();
         driveOrder();
     }
 
@@ -118,6 +130,18 @@ public final class HunterPilotOrders {
     }
 
     private boolean directAllowed() { return !lineRun.lineActive() && !branch.following() && !requests.requestParked(); }
+
+    private void holdAll(String reason) {
+        String server = runtime.world().server();
+        List<HunterMapOrders.Order> pending = HunterMapOrders.drain(server);
+        pending.forEach(order -> noteHeld(order, reason));
+        HunterMapOrders.requeue(server, pending);
+    }
+
+    private void noteHeld(HunterMapOrders.Order order, String reason) {
+        if (!heldNoted.add(order)) return;
+        runtime.log("MAP_ORDER kind=" + order.kind().label + " state=held reason=" + reason);
+    }
 
     private void noteWaiting(String server, HunterMapOrders.Order order) {
         if (!waitingNoted.add(order)) return;

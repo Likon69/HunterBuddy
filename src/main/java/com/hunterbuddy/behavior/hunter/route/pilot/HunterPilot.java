@@ -75,7 +75,11 @@ public final class HunterPilot {
 
     public boolean directOrderTargets(long cell) { return orders.directTargets(cell); }
 
-    public void applyMapOrders() { orders.applyMapOrders(); }
+    public void applyMapOrders(Sensors sensors) {
+        position.refreshGrid();
+        position.observe(sensors);
+        orders.applyMapOrders();
+    }
 
     public boolean directOrderActive() { return orders.directActive(); }
 

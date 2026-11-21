@@ -30,7 +30,7 @@ public final class HunterPerceive extends Action {
             route.regear().tick(ctx.tick(), ctx.sensors());
             route.regear().refreshSupplies(ctx);
             route.flightDistance().observe(route.runtime().world().dimension(), ctx.sensors().x(), ctx.sensors().z());
-            route.pilot().applyMapOrders();
+            route.pilot().applyMapOrders(ctx.sensors());
             ctx.bb().set(ctx.owner(), ROUTE, route);
             return new Running(route.runtime().status());
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
