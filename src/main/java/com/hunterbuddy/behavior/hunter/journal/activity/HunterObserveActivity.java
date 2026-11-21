@@ -133,6 +133,10 @@ public final class HunterObserveActivity extends Action {
                 : new HunterActivity.Target(check.journey().destination().x() / 16, check.journey().destination().z() / 16, "portal");
             else if (check.reused().stand() != null) goal = HunterActivity.Target.block(check.reused().stand(), "portal");
             else if (check.aim().chosen()) goal = HunterActivity.Target.block(check.aim().target(), "portal");
+        } else if (route.pilot().directOrderActive()) {
+            action = "Flying to the ordered point";
+            reason = "Direct flight to the clicked point";
+            goal = HunterActivity.Target.cell(route.pilot().directOrderCell(), "ordered point");
         } else if (searching) {
             action = "Searching for a trail";
             reason = route.search().request() == null ? "Search active" : switch (route.search().request().reason()) {

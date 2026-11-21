@@ -68,7 +68,7 @@ public final class HunterPilot {
         courseRun.beginEvaluation();
         goalsRun.rememberRejection();
         goalsRun.beginEvaluation();
-        if (selection.active()) courseRun.prepareFlightFacts(sensors);
+        if (guidedFlight()) courseRun.prepareFlightFacts(sensors);
         else if (courseRun.prepareBranch(goalsRun, exitsRun)) courseRun.evaluateCourse(sensors, candidates, progress, goalsRun);
         progress.diagnose();
     }
@@ -80,6 +80,8 @@ public final class HunterPilot {
         position.observe(sensors);
         orders.applyMapOrders();
     }
+
+    public boolean guidedFlight() { return selection.active() || orders.directActive(); }
 
     public boolean directOrderActive() { return orders.directActive(); }
 
@@ -157,7 +159,7 @@ public final class HunterPilot {
         this.position = position;
         courseRun = new HunterPilotCourse(position, course, runState, session, branch, navigation, runtime, trailObservation);
         goalsRun = new HunterPilotGoals(position, courseRun, outputs, runState, runtime, selection, flightRecovery, movement, baritone,
-            trailObservation, session, requests, player, navigation, crossingRun, branch, acquisition);
+            trailObservation, session, requests, player, navigation, crossingRun, branch, acquisition, this::directOrderActive);
         progress = new HunterPilotProgress(position, courseRun, goalsRun, runState, settings, session, runtime, branch, acquisition,
             choice, search, navigation, flightRecovery, player, branchControl, crossingRun, trailObservation);
         exitsRun = new HunterPilotExits(position, goalsRun, exits, forks, runtime, session, navigation, lineRun, player, branch, selection,

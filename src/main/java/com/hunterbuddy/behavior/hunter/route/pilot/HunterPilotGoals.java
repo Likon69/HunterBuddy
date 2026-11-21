@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.route.pilot;
 
+import java.util.function.BooleanSupplier;
 import com.hunterbuddy.behavior.hunter.route.acquisition.HunterAcquisition;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossingRun;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNavigation;
@@ -36,6 +37,7 @@ public final class HunterPilotGoals {
     private final HunterRunState runState;
     private final HunterRouteRuntime runtime;
     private final HunterSelectionRun selection;
+    private final BooleanSupplier directOrder;
     private final HunterFlightRecovery flightRecovery;
     private final HunterMovement movement;
     private final BaritoneBridge baritone;
@@ -233,6 +235,7 @@ public final class HunterPilotGoals {
             var plan = selection.plan();
             return "Following selection " + Math.min(plan.index() + 1, plan.steps().size()) + "/" + plan.steps().size();
         }
+        if (directOrder.getAsBoolean()) return "Flying to the ordered point";
         if (returning != null) return "The current trail has no open front";
         if (goal == null) return "Waiting for a usable trail goal";
         return switch (found.outcome()) {
@@ -247,6 +250,7 @@ public final class HunterPilotGoals {
 
     boolean endMode() {
         if (selection.active()) return !selection.following();
+        if (directOrder.getAsBoolean()) return true;
         HunterBranchRun branch = this.branch;
         return !branch.following() || trailObservation.nativeEndConfirmed() || acquisition.returningToAnchor() || branch.frontierChosen()
             || branch.returnToTrailDue()
@@ -337,7 +341,8 @@ public final class HunterPilotGoals {
                      HunterRouteRuntime runtime, HunterSelectionRun selection, HunterFlightRecovery flightRecovery,
                      HunterMovement movement, BaritoneBridge baritone, HunterTrailObservation trailObservation, HunterRouteSession session,
                      HunterBranchRequests requests, HunterPlayerView player, HunterNavigation navigation, HunterCrossingRun crossingRun,
-                     HunterBranchRun branch, HunterAcquisition acquisition) {
+                     HunterBranchRun branch, HunterAcquisition acquisition, BooleanSupplier directOrder) {
+        this.directOrder = directOrder;
         this.position = position;
         this.courseRun = courseRun;
         this.outputs = outputs;

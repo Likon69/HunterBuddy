@@ -173,7 +173,9 @@ public final class HunterPilotTree {
 
     private static Node flyToOrderPoint(HunterRoute route) {
         return guard("direct-order-active", route.pilot()::directOrderActive,
-            HunterTreeKit.fallback("DIRECT_ORDER", HunterTreeKit.steadyFlight(route, new HunterReachOrderPoint(route)), new HunterNoteRouteFailure(route, "DIRECT_ORDER")));
+            new Parallel("direct-order-with-existing-flight", ParallelPolicy.MAIN, RestartPolicy.restart(Integer.MAX_VALUE),
+                HunterTreeKit.fallback("DIRECT_ORDER", new HunterReachOrderPoint(route), new HunterNoteRouteFailure(route, "DIRECT_ORDER")),
+                HunterTrailFlightTree.build(route)));
     }
 
     private static Node resumeSuspended(HunterRoute route) {

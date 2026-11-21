@@ -546,7 +546,7 @@ public final class HunterPilotExits {
         this.search = search;
         this.skipMemory = skipMemory;
         this.passageZones = passageZones;
-        exits.planning(() -> selection.active() || lineRun.lineActive(), () -> HunterMapOrders.go(runtime.world().server(),
+        exits.planning(() -> pilot.guidedFlight() || lineRun.lineActive(), () -> HunterMapOrders.go(runtime.world().server(),
             "exit limit reached: new exits not kept", false));
         this.forks = forks;
         picker = new HunterReturnPick(message -> runtime.log(message));

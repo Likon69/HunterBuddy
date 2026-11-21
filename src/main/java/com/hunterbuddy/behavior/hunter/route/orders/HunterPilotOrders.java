@@ -221,6 +221,7 @@ public final class HunterPilotOrders {
     }
 
     private void beginDirect(String id, long cell, String branchId) {
+        search.end("DIRECT_ORDER");
         direct.begin(id, cell, branchId);
         noteOrder(id, "accepted", "direct flight to the click");
     }
