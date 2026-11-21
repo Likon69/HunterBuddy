@@ -61,12 +61,17 @@ public final class HunterMapFoundPanel implements HunterMapSidePanel {
         if (player != null) marks.sort(Comparator.comparingDouble(mark -> distance(mark, player)));
         List<HunterMapPanelRow> built = new ArrayList<>();
         for (HunterAtlasData.Mark mark : marks.subList(0, Math.min(MAX_LISTED, marks.size()))) {
-            String text = mark.marker().label + (censored ? "  hidden" : "") + "  " + (player == null ? "unknown" : Math.round(distance(mark, player)) + " blocks");
+            String text = mark.marker().label + "  " + (censored ? "hidden" : coordinates(mark)) + "  " + (player == null ? "unknown" : Math.round(distance(mark, player)) + " blocks");
             built.add(HunterMapPanelRow.link(text, mark.marker().color, () -> goTo.accept(mark)));
         }
         if (marks.size() > MAX_LISTED) built.add(HunterMapPanelRow.text("+" + (marks.size() - MAX_LISTED) + " more", HunterMapPanelRow.DIM));
         if (marks.isEmpty()) built.add(HunterMapPanelRow.text("Nothing found yet", HunterMapPanelRow.DIM));
         return List.copyOf(built);
+    }
+
+    private static String coordinates(HunterAtlasData.Mark mark) {
+        long half = (long) (BLOCKS_PER_CHUNK / 2);
+        return (HunterCell.x(mark.cell()) * (long) BLOCKS_PER_CHUNK + half) + ", " + (HunterCell.z(mark.cell()) * (long) BLOCKS_PER_CHUNK + half);
     }
 
     private static double distance(HunterAtlasData.Mark mark, double[] player) {
