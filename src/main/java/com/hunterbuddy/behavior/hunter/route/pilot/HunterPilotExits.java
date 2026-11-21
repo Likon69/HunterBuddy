@@ -136,7 +136,7 @@ public final class HunterPilotExits {
         if (lineRun.lineActive()) lineRun.abandonLine("RESTORE");
         else lineRun.clearPlannedLine();
         crossingRun.noteCrossHeadingNode(null);
-        orders.clearClick("restore");
+        orders.cancelDirect("restore");
         newExits.clear();
         peeks.reset();
         exits.restore(saved.stream().filter(exit -> !HunterExitRegistry.user(exit)).toList());
@@ -314,7 +314,7 @@ public final class HunterPilotExits {
 
     double forwardHeading() {
         return position.grid() != null && branch.following() && !selection.active() && !lineRun.lineActive() && !crossingOrders.active()
-            && returning == null && peeks.current() == null && !orders.forcedActive() && !orders.exploringClick()
+            && returning == null && peeks.current() == null && !orders.forcedActive() && !orders.directActive()
             ? position.grid().trailMap().travelHeading() : Double.NaN;
     }
 
@@ -336,11 +336,8 @@ public final class HunterPilotExits {
         }
         if (returning == null) {
             if (orders.forcedActive() && exits.byId(orders.requestedExit()).filter(HunterExitRegistry::user).isPresent()) {
-                String order = orders.requestedExit();
-                long click = exits.byId(order).orElseThrow().attach();
-                orders.dropOrder(order);
-                orders.exploreToward(order, click, "no flown path to this point yet");
-                return orders.requestedExit() != null ? pickReturn(closed, here, terrain) : exhausted(closed);
+                orders.flyDirectToUserPoint();
+                return closed;
             }
             if (orders.forcedActive()) orders.finishOrder(orders.requestedExit(), "refused", "no flown path to this point yet");
             return exhausted(closed);
@@ -555,7 +552,7 @@ public final class HunterPilotExits {
         picker = new HunterReturnPick(message -> runtime.log(message));
         beyond = new HunterContinueBeyond(message -> runtime.log(message));
         known = new HunterKnownFollow(message -> runtime.log(message));
-        orders = new HunterPilotOrders(position, goalsRun, this, runtime, session, navigation, acquisition, selection, requests, lineRun,
+        orders = new HunterPilotOrders(position, this, runtime, session, navigation, acquisition, selection, requests, lineRun,
             branch, player, choice, search, settings, skipMemory, crossingRun, passageZones);
         crossingOrders = orders.crossings();
     }

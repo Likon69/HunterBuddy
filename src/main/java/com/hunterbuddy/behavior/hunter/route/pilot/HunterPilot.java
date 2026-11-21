@@ -74,7 +74,11 @@ public final class HunterPilot {
         progress.diagnose();
     }
 
-    public double clickHeading() { return orders.clickHeading(); }
+    public boolean directOrderActive() { return orders.directActive(); }
+
+    public long directOrderCell() { return orders.directCell(); }
+
+    public void finishDirectOrder(String state, String reason) { orders.finishDirect(state, reason); }
 
     public String crossSelectionOrder(HunterMapOrders.Order cellOrder, List<HunterLineTrack> tracks, String text) {
         return crossingOrders.crossSelectionOrder(cellOrder, tracks, text); }

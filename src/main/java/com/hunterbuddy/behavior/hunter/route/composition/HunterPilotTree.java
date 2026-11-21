@@ -31,6 +31,7 @@ import com.hunterbuddy.behavior.hunter.route.acquisition.HunterNoteAcquisitionFa
 import com.hunterbuddy.behavior.hunter.route.branches.HunterEndBranch;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterEndPlace;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterResumeBranch;
+import com.hunterbuddy.behavior.hunter.route.orders.HunterReachOrderPoint;
 import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionTree;
 import com.hunterbuddy.behavior.hunter.search.HunterBeginGroupSearch;
 import com.hunterbuddy.behavior.hunter.search.HunterSearchRequest;
@@ -85,6 +86,7 @@ public final class HunterPilotTree {
             HunterSurfaceExit.build(route),
             regear(route),
             HunterSelectionTree.build(route),
+            flyToOrderPoint(route),
             resumeSuspended(route),
             searchForGroups(route),
             relaunchWhenStalled(route),
@@ -167,6 +169,11 @@ public final class HunterPilotTree {
             new Deferred("regear", () -> HunterRegearTree.build(route)),
             recoverBeforeRegearFailure(route)))
             .stayWhile(new Condition("until-finished", sensors -> true));
+    }
+
+    private static Node flyToOrderPoint(HunterRoute route) {
+        return guard("direct-order-active", route.pilot()::directOrderActive,
+            HunterTreeKit.fallback("DIRECT_ORDER", HunterTreeKit.steadyFlight(route, new HunterReachOrderPoint(route)), new HunterNoteRouteFailure(route, "DIRECT_ORDER")));
     }
 
     private static Node resumeSuspended(HunterRoute route) {

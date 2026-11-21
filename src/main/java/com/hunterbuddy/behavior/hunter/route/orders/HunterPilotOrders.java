@@ -16,7 +16,6 @@ import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteSession;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
 import com.hunterbuddy.behavior.hunter.route.pilot.HunterPilotCourse;
 import com.hunterbuddy.behavior.hunter.route.pilot.HunterPilotExits;
-import com.hunterbuddy.behavior.hunter.route.pilot.HunterPilotGoals;
 import com.hunterbuddy.behavior.hunter.route.pilot.HunterPilotPosition;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
@@ -24,7 +23,6 @@ import com.hunterbuddy.behavior.hunter.trail.exits.HunterExit;
 import com.hunterbuddy.behavior.hunter.trail.exits.HunterExitRegistry;
 import com.hunterbuddy.behavior.hunter.trail.map.HunterTrailMap;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterFrontPath;
-import com.hunterbuddy.behavior.hunter.trail.navigation.HunterFrontTerrain;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterFrontier;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterKnownFollow;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterTrailFronts;
@@ -37,7 +35,6 @@ import java.util.Set;
 
 public final class HunterPilotOrders {
     private final HunterPilotPosition position;
-    private final HunterPilotGoals goalsRun;
     private final HunterPilotExits exitsRun;
     private final HunterRouteRuntime runtime;
     private final HunterRouteSession session;
@@ -61,9 +58,7 @@ public final class HunterPilotOrders {
 
     private String orderLeftFront;
 
-    private long clickTarget = NO_FRONT;
-
-    private String clickOrder;
+    private final HunterDirectOrder direct = new HunterDirectOrder();
 
     private String orderNote = "";
 
@@ -106,7 +101,6 @@ public final class HunterPilotOrders {
                 }
                 case CANCEL -> {
                     lineRun.cancelLine();
-                    clearClick("cancel");
                     cancelOrder();
                     crossingOrders.cancelCrossingByUser();
                 }
@@ -176,10 +170,9 @@ public final class HunterPilotOrders {
         String id = dimension + ":cell:" + HunterExitRegistry.text(cell);
         String refusal = dimension != session.dimension() ? "other-dimension" : navigation.trailExclusions().forbidden(cell) ? "toward-highway" : null;
         if (refusal != null) refuseClick(id, refusal);
-        else if (!navigation.trailCell(cell)) exploreToward(id, cell);
+        else if (!navigation.trailCell(cell)) flyDirect(id, cell, null);
         else {
             String user = exits.registerUser(dimension, cell);
-            clearClick("replaced");
             replaceOrder(user);
             crossingOrders.cancelCrossing();
             forced = user;
@@ -187,62 +180,46 @@ public final class HunterPilotOrders {
         }
     }
 
-    public void exploreToward(String id, long click) {
-        exploreToward(id, click, null);
-    }
-
-    public void exploreToward(String id, long click, String earlierRefusal) {
-        long here = HunterPilotCourse.cellOf(position.point());
-        HunterExit best = null;
-        for (HunterExit exit : exits.open(session.dimension())) {
-            if (exit.status() != HunterExit.Status.EXPLORE || HunterExitRegistry.user(exit)) continue;
-            int gap = HunterFrontPath.cellsApart(exit.attach(), click);
-            boolean closerExit = (best == null || gap < HunterFrontPath.cellsApart(best.attach(), click)
-                || gap == HunterFrontPath.cellsApart(best.attach(), click) && HunterFrontPath.cellsApart(exit.attach(), here) < HunterFrontPath.cellsApart(best.attach(), here));
-            if (closerExit) best = exit;
-        }
-        boolean player = best == null || HunterFrontPath.cellsApart(here, click) <= HunterFrontPath.cellsApart(best.attach(), click);
-        boolean fronts = goalsRun.frontPlan().outcome() == HunterFrontPath.Outcome.FRONT || goalsRun.frontPlan().outcome() == HunterFrontPath.Outcome.REACH;
-        if (player && !fronts && best == null) {
-            refuseClick(id, (earlierRefusal == null ? "" : earlierRefusal + ", ") + "no open trail end to explore from");
-            return;
-        }
+    private void flyDirect(String id, long cell, String branch) {
         cancelOrder();
         crossingOrders.cancelCrossing();
-        clearClick("replaced");
-        clickTarget = click;
-        clickOrder = id;
-        runtime.log("CLICK_HEADING set target=" + (player ? "player" : best.id()));
-        if (player) noteOrder(id, "accepted", "exploring toward click");
-        else {
-            forced = best.id();
-            forcedBranch = null;
-            noteOrder(forced, "accepted", "");
-        }
+        direct.begin(id, cell, branch);
+        noteOrder(id, "accepted", "direct flight to the click");
     }
 
-    public void clearClick(String reason) {
-        if (clickTarget == NO_FRONT) return;
-        clickTarget = NO_FRONT;
-        clickOrder = null;
-        runtime.log("CLICK_HEADING cleared reason=" + reason);
+    public void flyDirectToUserPoint() {
+        String id = forced;
+        long cell = exits.byId(id).orElseThrow().attach();
+        String branchId = forcedBranch;
+        forced = null;
+        forcedBranch = null;
+        orderLeftFront = null;
+        direct.begin(id, cell, branchId);
+        noteOrder(id, "accepted", "direct flight to the click");
     }
 
-    private void endClick(String message) {
-        noteOrder(clickOrder, "done", message);
-        clearClick(message.equals("click in view") ? "in-view" : "no-trail");
+    public boolean directActive() { return direct.active(); }
+
+    public long directCell() { return direct.cell(); }
+
+    public void finishDirect(String state, String reason) {
+        String id = direct.id();
+        String branchId = direct.branch();
+        direct.clear();
+        if ("done".equals(state) && branchId != null) orientOnArrival(branchId);
+        releaseUser(id);
+        noteOrder(id, state, reason);
     }
 
-    public double clickHeading() {
-        if (clickTarget == NO_FRONT || forced != null) return Double.NaN;
-        return Math.atan2(HunterCell.z(clickTarget) - navigation.z(), HunterCell.x(clickTarget) - navigation.x());
+    public void cancelDirect(String reason) {
+        if (direct.active()) finishDirect("cancelled", reason);
     }
 
-    public void controlClick(HunterFrontPath.Found raw, long here, HunterFrontTerrain terrain) {
-        if (clickTarget == NO_FRONT || forced != null) return;
-        if (!clickOrder.startsWith(session.dimension() + ":")) clearClick("dimension");
-        else if (HunterFrontPath.cellsApart(here, clickTarget) <= HunterTrailFronts.radius(position.grid(), player.viewDistance())) endClick("click in view");
-        else if (raw.outcome() == HunterFrontPath.Outcome.CLOSED && exitsRun.followKnown(here, terrain, "closed", false).isEmpty()) endClick("no more trail toward the click");
+    private void driveDirect() {
+        if (!direct.active()) return;
+        if (!direct.id().startsWith(session.dimension() + ":")) finishDirect("cancelled", "dimension");
+        else if (HunterFrontPath.cellsApart(HunterPilotCourse.cellOf(position.point()), direct.cell())
+            <= HunterTrailFronts.radius(position.grid(), player.viewDistance())) finishDirect("done", "click in view");
     }
 
     private void goOrder(String id) {
@@ -250,7 +227,6 @@ public final class HunterPilotOrders {
         String refusal = exit == null ? "unknown-point" : exit.dimension() != session.dimension() ? "other-dimension" : !exit.open() ? "closed" : null;
         if (refusal != null) refuseClick(id, refusal);
         else {
-            clearClick("replaced");
             replaceOrder(id);
             crossingOrders.cancelCrossing();
             forced = id;
@@ -259,13 +235,15 @@ public final class HunterPilotOrders {
     }
 
     private void replaceOrder(String next) {
-        clearClick("replaced");
+        if (direct.active() && direct.id().equals(next)) direct.clear();
+        else if (direct.active()) finishDirect("cancelled", "replaced");
         if (forced == null || forced.equals(next)) return;
         releaseUser(forced);
         noteOrder(forced, "cancelled", "replaced");
     }
 
     private void cancelOrder() {
+        if (direct.active()) finishDirect("cancelled", "");
         if (forced == null) return;
         String id = forced;
         forced = null;
@@ -278,7 +256,6 @@ public final class HunterPilotOrders {
 
     public void cancelMapOrder() {
         cancelOrder();
-        clearClick("replaced by selection");
         crossingOrders.cancelCrossing();
         known.clear();
         if (exitsRun.returning() != null) exitsRun.endReturn("selection");
@@ -286,8 +263,9 @@ public final class HunterPilotOrders {
 
     private void driveOrder() {
         crossingOrders.driveCrossing();
+        driveDirect();
         if (forced == null) {
-            if (!crossingOrders.active() && !orderHeld && !selection.active()) HunterMapOrders.release(runtime.world().server());
+            if (!crossingOrders.active() && !orderHeld && !selection.active() && !direct.active()) HunterMapOrders.release(runtime.world().server());
             return;
         }
         if (exits.byId(forced).filter(HunterExit::open).isEmpty()) {
@@ -327,16 +305,6 @@ public final class HunterPilotOrders {
         forced = null;
         releaseUser(id);
         noteOrder(id, state, reason);
-        if (clickOrder == null) return;
-        if ("done".equals(state)) noteOrder(clickOrder, "accepted", "exploring toward click");
-        else clearClick(state);
-    }
-
-    public void dropOrder(String id) {
-        forced = null;
-        forcedBranch = null;
-        orderLeftFront = null;
-        releaseUser(id);
     }
 
     private void refuseClick(String id, String reason) {
@@ -371,10 +339,6 @@ public final class HunterPilotOrders {
         return orderLeftFront;
     }
 
-    public boolean exploringClick() {
-        return clickTarget != NO_FRONT;
-    }
-
     public void departFront(String id) {
         orderLeftFront = id;
     }
@@ -401,14 +365,13 @@ public final class HunterPilotOrders {
     }
 
 
-    public HunterPilotOrders(HunterPilotPosition position, HunterPilotGoals goalsRun, HunterPilotExits exitsRun,
+    public HunterPilotOrders(HunterPilotPosition position, HunterPilotExits exitsRun,
                              HunterRouteRuntime runtime, HunterRouteSession session, HunterNavigation navigation,
                              HunterAcquisition acquisition, HunterSelectionRun selection, HunterBranchRequests requests,
                              HunterLineRun lineRun, HunterBranchRun branch, HunterPlayerView player, HunterBranchChoice choice,
                              HunterSearchSlots search, HunterSettings settings, HunterSkipMemory skipMemory, HunterCrossingRun crossingRun,
                              HunterPassageZones passageZones) {
         this.position = position;
-        this.goalsRun = goalsRun;
         this.exitsRun = exitsRun;
         this.runtime = runtime;
         this.session = session;
@@ -427,7 +390,7 @@ public final class HunterPilotOrders {
         this.passageZones = passageZones;
         exits = exitsRun.registry();
         known = exitsRun.known();
-        crossingOrders = new HunterPilotCrossingOrders(position::grid, this::cancelOrder, this::clearClick, skipMemory, crossingRun,
+        crossingOrders = new HunterPilotCrossingOrders(position::grid, this::cancelOrder, skipMemory, crossingRun,
             session, lineRun, navigation, runtime, player, passageZones, requests, settings);
     }
 

@@ -56,8 +56,7 @@ public final class HunterFrontTerrain implements HunterFrontPath.Terrain, Hunter
     @Override public boolean towardHighway(List<Long> line) { return exclusions.towardHighway(line); }
 
     @Override public double travelHeading() {
-        double click = pilot.clickHeading();
-        return Double.isFinite(click) ? click : grid.trailMap().settledHeading();
+        return grid.trailMap().settledHeading();
     }
 
     @Override public double forwardHeading() { return pilot.forwardHeading(); }

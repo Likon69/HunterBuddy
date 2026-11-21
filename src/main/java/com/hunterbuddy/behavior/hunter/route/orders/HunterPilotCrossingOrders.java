@@ -23,7 +23,6 @@ import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNavigation;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNode;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterTrailFronts;
 import java.util.List;
-import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 public final class HunterPilotCrossingOrders {
@@ -53,7 +52,6 @@ public final class HunterPilotCrossingOrders {
 
     private final Supplier<HunterGrid> grid;
     private final Runnable cancelOrder;
-    private final Consumer<String> clearClick;
 
 
     public boolean active() { return crossing != null; }
@@ -77,7 +75,6 @@ public final class HunterPilotCrossingOrders {
         }
         cancelOrder.run();
         cancelCrossing();
-        clearClick.accept("replaced");
         crossing = id;
         crossNode = node.id();
         crossActive = false;
@@ -122,7 +119,6 @@ public final class HunterPilotCrossingOrders {
         }
         cancelOrder.run();
         cancelCrossing();
-        clearClick.accept("replaced");
         crossUserNode = node;
         crossSelection = selectionTracks != null;
         crossCell = cell;
@@ -238,7 +234,7 @@ public final class HunterPilotCrossingOrders {
             state.equals("accepted") || state.equals("waiting"));
     }
 
-    public HunterPilotCrossingOrders(Supplier<HunterGrid> grid, Runnable cancelOrder, Consumer<String> clearClick, HunterSkipMemory skipMemory, HunterCrossingRun crossingRun, HunterRouteSession session,
+    public HunterPilotCrossingOrders(Supplier<HunterGrid> grid, Runnable cancelOrder, HunterSkipMemory skipMemory, HunterCrossingRun crossingRun, HunterRouteSession session,
                                      HunterLineRun lineRun, HunterNavigation navigation, HunterRouteRuntime runtime,
                                      HunterPlayerView player, HunterPassageZones passageZones, HunterBranchRequests requests,
                                      HunterSettings settings) {
@@ -254,7 +250,6 @@ public final class HunterPilotCrossingOrders {
         this.settings = settings;
         this.grid = grid;
         this.cancelOrder = cancelOrder;
-        this.clearClick = clearClick;
     }
 
 }
