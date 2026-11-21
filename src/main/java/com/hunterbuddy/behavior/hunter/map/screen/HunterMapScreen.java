@@ -263,6 +263,11 @@ public final class HunterMapScreen extends Screen {
             .map(mark -> mark.id().substring(HunterAtlas.EXIT_PREFIX.length())).toList();
     }
 
+    private void placeForget(HunterMapOrders.Order order) {
+        HunterMapOrders.place(server, order);
+        if (!HunterBotPause.available()) HunterAtlasMaps.forgetExits(server, dimension, order.exits());
+    }
+
     private void order(HunterAtlasData.Line line) {
         HunterAtlas atlas = HunterAtlasMaps.atlas(server, dimension);
         HunterBranchRequest.Reason refusal = HunterBranchRequest.entryRefusal(atlas.activity(), dimension.name(), line.id(), atlas.followed());
@@ -348,7 +353,7 @@ public final class HunterMapScreen extends Screen {
 
         @Override
         public void forget(HunterAtlasData.Mark mark) {
-            HunterMapOrders.place(server, new HunterMapOrders.Order(HunterMapOrders.Kind.FORGET_POINT, List.of(mark.id().substring(HunterAtlas.EXIT_PREFIX.length()))));
+            placeForget(new HunterMapOrders.Order(HunterMapOrders.Kind.FORGET_POINT, List.of(mark.id().substring(HunterAtlas.EXIT_PREFIX.length()))));
         }
 
         @Override
@@ -365,7 +370,7 @@ public final class HunterMapScreen extends Screen {
                 return;
             }
             confirmations.clearForgetVisible();
-            HunterMapOrders.place(server, new HunterMapOrders.Order(HunterMapOrders.Kind.FORGET_VISIBLE, exits));
+            placeForget(new HunterMapOrders.Order(HunterMapOrders.Kind.FORGET_VISIBLE, exits));
         }
 
         @Override

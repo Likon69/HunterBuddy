@@ -103,6 +103,14 @@ public final class HunterAtlasMaps {
             cell(crossing.from().project(crossing.source().x()), crossing.from().project(crossing.source().z()))), HunterAtlasData.State.KNOWN);
     }
 
+    public static void forgetExits(String server, HunterDimension dimension, List<String> ids) {
+        HunterAtlas atlas = atlas(server, dimension);
+        for (HunterAtlasData.Mark mark : atlas.marks(HunterAtlasData.Marker.FRONTIER)) {
+            if (mark.id().startsWith(HunterAtlas.EXIT_PREFIX) && ids.contains(mark.id().substring(HunterAtlas.EXIT_PREFIX.length()))) atlas.unmark(mark);
+        }
+        atlas.flush();
+    }
+
     public static void end(String server) {
         HunterBranchRequest.clear(server);
         HunterMapOrders.clear(server);
