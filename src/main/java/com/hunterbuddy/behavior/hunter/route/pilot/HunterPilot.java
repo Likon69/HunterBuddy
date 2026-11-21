@@ -87,6 +87,10 @@ public final class HunterPilot {
 
     public long directOrderCell() { return orders.directCell(); }
 
+    public boolean directOrderInView() { return orders.directInView(); }
+
+    public String directOrderBranch() { return orders.directBranch(); }
+
     public void finishDirectOrder(String state, String reason) { orders.finishDirect(state, reason); }
 
     public String crossSelectionOrder(HunterMapOrders.Order cellOrder, List<HunterLineTrack> tracks, String text) {

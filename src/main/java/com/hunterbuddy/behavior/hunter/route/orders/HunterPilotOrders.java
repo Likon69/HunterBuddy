@@ -242,11 +242,11 @@ public final class HunterPilotOrders {
 
     public long directCell() { return direct.cell(); }
 
+    public String directBranch() { return direct.branch(); }
+
     public void finishDirect(String state, String reason) {
         String id = direct.id();
-        String branchId = direct.branch();
         direct.clear();
-        if ("done".equals(state) && branchId != null) orientOnArrival(branchId);
         releaseUser(id);
         noteOrder(id, state, reason);
     }
@@ -258,8 +258,12 @@ public final class HunterPilotOrders {
     private void driveDirect() {
         if (!direct.active()) return;
         if (!direct.id().startsWith(session.dimension() + ":")) finishDirect("cancelled", "dimension");
-        else if (HunterFrontPath.cellsApart(HunterPilotCourse.cellOf(position.point()), direct.cell())
-            <= HunterTrailFronts.radius(position.grid(), player.viewDistance())) finishDirect("done", "click in view");
+    }
+
+    public boolean directInView() {
+        return direct.active() && position.point() != null && position.grid() != null
+            && HunterFrontPath.cellsApart(HunterPilotCourse.cellOf(position.point()), direct.cell())
+            <= HunterTrailFronts.radius(position.grid(), player.viewDistance());
     }
 
     private void goOrder(String id) {

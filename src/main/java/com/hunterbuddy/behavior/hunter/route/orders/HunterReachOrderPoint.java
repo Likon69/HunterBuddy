@@ -24,7 +24,10 @@ public final class HunterReachOrderPoint extends Action {
     @Override protected NodeResult onActionTick(TickContext ctx) {
         try {
             long cell = route.pilot().directOrderCell();
-            if (route.movement().reached(route.navigation().point(cell, ctx.sensors().feetY()), HunterMoveKind.TRANSIT)) {
+            if (route.pilot().directOrderInView()
+                || route.movement().reached(route.navigation().point(cell, ctx.sensors().feetY()), HunterMoveKind.TRANSIT)) {
+                String branchId = route.pilot().directOrderBranch();
+                if (branchId != null) HunterOrderedBranchEntry.enter(route, branchId, cell);
                 route.pilot().finishDirectOrder("done", "click in view");
                 return Success.INSTANCE;
             }
