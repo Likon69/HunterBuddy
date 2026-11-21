@@ -16,7 +16,6 @@ import com.hunterbuddy.behavior.hunter.perception.chunks.HunterAnalysis;
 import com.hunterbuddy.behavior.hunter.perception.chunks.HunterChunkIntake;
 import com.hunterbuddy.behavior.hunter.perception.found.HunterFoundWatch;
 import com.hunterbuddy.behavior.hunter.perception.signals.HunterSignalIntake;
-import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import java.util.function.Consumer;
@@ -70,7 +69,6 @@ public final class HunterRuntime implements AutoCloseable, HunterRouteRuntime {
     public void start() {
         HunterMcpBridge.observe(this);
         HunterJournal.get().begin();
-        HunterMapOrders.clearMovement();
         bind();
         MeteorClient.EVENT_BUS.subscribe(chunks.source());
         MeteorClient.EVENT_BUS.subscribe(display);

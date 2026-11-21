@@ -80,19 +80,23 @@ public final class HunterPilotOrders {
         List<HunterMapOrders.Order> held = new ArrayList<>();
         for (HunterMapOrders.Order order : HunterMapOrders.drain(server)) {
             if (order.selection()) { held.add(order); continue; }
-            if (order.kind() == HunterMapOrders.Kind.FORGET_POINT || order.kind() == HunterMapOrders.Kind.FORGET_VISIBLE) { forget(server, order); continue; }
+            if (order.kind() == HunterMapOrders.Kind.FORGET_POINT || order.kind() == HunterMapOrders.Kind.FORGET_VISIBLE) {
+                if (session.stateRestored()) forget(server, order);
+                else held.add(order);
+                continue;
+            }
             if (selection.active()) { held.add(order); continue; }
-            if (waiting && order.kind() != HunterMapOrders.Kind.CANCEL) {
+            if (waiting && order.kind() != HunterMapOrders.Kind.CANCEL && !(goesDirect(order) && directAllowed())) {
                 held.add(order);
                 noteWaiting(server, order);
                 continue;
             }
             switch (order.kind()) {
                 case GO_POINT -> {
-                    if (resumedForOrder(order.exits().getFirst())) goOrder(order.exits().getFirst());
+                    if (directAllowed() || resumedForOrder(order.exits().getFirst())) goOrder(order.exits().getFirst());
                 }
                 case GO_CELL -> {
-                    if (resumedForOrder(order.dimension() + ":cell:" + HunterExitRegistry.text(order.cell()))) goCell(order.dimension(), order.cell(),
+                    if (directAllowed() || resumedForOrder(order.dimension() + ":cell:" + HunterExitRegistry.text(order.cell()))) goCell(order.dimension(), order.cell(),
                         order.exits().isEmpty() ? null : order.exits().getFirst());
                 }
                 case CROSS_PORTAL -> crossingOrders.crossOrder(order);
@@ -111,6 +115,12 @@ public final class HunterPilotOrders {
         orderHeld = !held.isEmpty();
         driveOrder();
     }
+
+    private static boolean goesDirect(HunterMapOrders.Order order) {
+        return order.kind() == HunterMapOrders.Kind.GO_POINT || order.kind() == HunterMapOrders.Kind.GO_CELL;
+    }
+
+    private boolean directAllowed() { return !lineRun.lineActive() && !branch.following() && !requests.requestParked(); }
 
     private void noteWaiting(String server, HunterMapOrders.Order order) {
         if (!waitingNoted.add(order)) return;
@@ -175,15 +185,21 @@ public final class HunterPilotOrders {
             String user = exits.registerUser(dimension, cell);
             replaceOrder(user);
             crossingOrders.cancelCrossing();
-            forced = user;
-            forcedBranch = branch;
+            if (this.branch.following()) {
+                forced = user;
+                forcedBranch = branch;
+            } else beginDirect(user, cell, branch);
         }
     }
 
     private void flyDirect(String id, long cell, String branch) {
         cancelOrder();
         crossingOrders.cancelCrossing();
-        direct.begin(id, cell, branch);
+        beginDirect(id, cell, branch);
+    }
+
+    private void beginDirect(String id, long cell, String branchId) {
+        direct.begin(id, cell, branchId);
         noteOrder(id, "accepted", "direct flight to the click");
     }
 
@@ -194,8 +210,7 @@ public final class HunterPilotOrders {
         forced = null;
         forcedBranch = null;
         orderLeftFront = null;
-        direct.begin(id, cell, branchId);
-        noteOrder(id, "accepted", "direct flight to the click");
+        beginDirect(id, cell, branchId);
     }
 
     public boolean directActive() { return direct.active(); }
@@ -229,8 +244,10 @@ public final class HunterPilotOrders {
         else {
             replaceOrder(id);
             crossingOrders.cancelCrossing();
-            forced = id;
-            forcedBranch = null;
+            if (branch.following()) {
+                forced = id;
+                forcedBranch = null;
+            } else beginDirect(id, exit.attach(), null);
         }
     }
 
