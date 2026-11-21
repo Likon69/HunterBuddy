@@ -43,7 +43,7 @@ public final class HunterSelectionRun {
     public boolean active() { return plan != null; }
     boolean finished() { return active() && plan.finished(); }
     boolean pending() { return active() && !finished() && phase == Phase.PENDING; }
-    boolean accessing() { return active() && !finished() && phase == Phase.ACCESS; }
+    public boolean accessing() { return active() && !finished() && phase == Phase.ACCESS; }
     public boolean following() { return active() && !finished() && phase == Phase.FOLLOW; }
     public HunterSelectionPlan plan() { return plan; }
     List<Long> line() { return line; }

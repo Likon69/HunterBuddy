@@ -184,7 +184,8 @@ public final class HunterMovement {
 
 
     public boolean trailAllowed(HunterGrid grid, int x, int z) {
-        return selection.following() && selection.contains(HunterCell.key(x, z)) && !navigation.trailExclusions().forbidden(HunterCell.key(x, z))
+        return selection.accessing() && !navigation.trailExclusions().forbidden(HunterCell.key(x, z))
+            || selection.following() && selection.contains(HunterCell.key(x, z)) && !navigation.trailExclusions().forbidden(HunterCell.key(x, z))
             || directTarget.test(HunterCell.key(x, z)) && !navigation.trailExclusions().forbidden(HunterCell.key(x, z))
             || search.active() && !search.dataUnavailable() || branch.modernTrail() != null && branch.following()
                 && branch.modernTrail().unseenAllowed(branch.lastKnown(), x, z)
