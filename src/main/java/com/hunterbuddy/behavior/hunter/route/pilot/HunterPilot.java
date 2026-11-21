@@ -65,7 +65,6 @@ public final class HunterPilot {
 
     public void evaluate(Sensors sensors) {
         if (!progress.beginEvaluation()) return;
-        orders.applyMapOrders();
         courseRun.beginEvaluation();
         goalsRun.rememberRejection();
         goalsRun.beginEvaluation();
@@ -73,6 +72,10 @@ public final class HunterPilot {
         else if (courseRun.prepareBranch(goalsRun, exitsRun)) courseRun.evaluateCourse(sensors, candidates, progress, goalsRun);
         progress.diagnose();
     }
+
+    public boolean directOrderTargets(long cell) { return orders.directTargets(cell); }
+
+    public void applyMapOrders() { orders.applyMapOrders(); }
 
     public boolean directOrderActive() { return orders.directActive(); }
 

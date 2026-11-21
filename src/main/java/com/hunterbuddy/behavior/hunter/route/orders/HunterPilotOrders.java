@@ -74,17 +74,14 @@ public final class HunterPilotOrders {
     }
 
     public void applyMapOrders() {
+        if (!session.stateRestored() || position.grid() == null || position.point() == null) return;
         String server = runtime.world().server();
         boolean waiting = deferOrders();
         if (!waiting) waitingNoted.clear();
         List<HunterMapOrders.Order> held = new ArrayList<>();
         for (HunterMapOrders.Order order : HunterMapOrders.drain(server)) {
             if (order.selection()) { held.add(order); continue; }
-            if (order.kind() == HunterMapOrders.Kind.FORGET_POINT || order.kind() == HunterMapOrders.Kind.FORGET_VISIBLE) {
-                if (session.stateRestored()) forget(server, order);
-                else held.add(order);
-                continue;
-            }
+            if (order.kind() == HunterMapOrders.Kind.FORGET_POINT || order.kind() == HunterMapOrders.Kind.FORGET_VISIBLE) { forget(server, order); continue; }
             if (selection.active()) { held.add(order); continue; }
             if (waiting && order.kind() != HunterMapOrders.Kind.CANCEL && !(goesDirect(order) && directAllowed())) {
                 held.add(order);
@@ -146,6 +143,7 @@ public final class HunterPilotOrders {
     private void forget(String server, HunterMapOrders.Order order) {
         int forgotten = 0;
         for (String id : order.exits()) {
+            if (direct.active() && direct.id().equals(id)) finishDirect("cancelled", "point forgotten");
             if (exits.byId(id).filter(HunterExit::open).isEmpty()) continue;
             exits.forget(id);
             forgotten++;
@@ -212,6 +210,8 @@ public final class HunterPilotOrders {
         orderLeftFront = null;
         beginDirect(id, cell, branchId);
     }
+
+    public boolean directTargets(long cell) { return direct.active() && direct.cell() == cell; }
 
     public boolean directActive() { return direct.active(); }
 
