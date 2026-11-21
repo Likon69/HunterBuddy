@@ -39,6 +39,7 @@ public final class HunterReachOrderPoint extends Action {
     }
 
     private NodeResult refuse(String reason) {
+        route.branch().clearLegRefusal();
         route.pilot().finishDirectOrder("refused", reason);
         return Success.INSTANCE;
     }

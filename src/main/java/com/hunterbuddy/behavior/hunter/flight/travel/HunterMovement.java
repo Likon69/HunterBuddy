@@ -27,6 +27,7 @@ import com.hunterbuddy.behavior.mc.flight.FlightPlan;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
+import java.util.function.LongPredicate;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterMovement {
@@ -43,6 +44,7 @@ public final class HunterMovement {
     private final BaritoneBridge baritone;
     private final HunterSettings settings;
     private final HunterRouteRuntime runtime;
+    private final LongPredicate directTarget;
 
     private BlockPos target;
     private HunterGoalSource goalSource;
@@ -183,6 +185,7 @@ public final class HunterMovement {
 
     public boolean trailAllowed(HunterGrid grid, int x, int z) {
         return selection.following() && selection.contains(HunterCell.key(x, z)) && !navigation.trailExclusions().forbidden(HunterCell.key(x, z))
+            || directTarget.test(HunterCell.key(x, z)) && !navigation.trailExclusions().forbidden(HunterCell.key(x, z))
             || search.active() && !search.dataUnavailable() || branch.modernTrail() != null && branch.following()
                 && branch.modernTrail().unseenAllowed(branch.lastKnown(), x, z)
             || navigation.allowed(grid, session.dimension(), x, z) || grid != null && grid.trailMap().owner(HunterCell.key(x, z)) != null;
@@ -244,7 +247,7 @@ public final class HunterMovement {
     public HunterMovement(HunterSelectionRun selection, HunterBranchRun branch, HunterAcquisition acquisition,
                           HunterFlightRecovery flightRecovery, HunterNavigation navigation, HunterRouteSession session,
                           HunterRunState runState, HunterSearchSlots search, HunterPlayerView player, WorldReader world,
-                          BaritoneBridge baritone, HunterSettings settings, HunterRouteRuntime runtime) {
+                          BaritoneBridge baritone, HunterSettings settings, HunterRouteRuntime runtime, LongPredicate directTarget) {
         this.selection = selection;
         this.branch = branch;
         this.acquisition = acquisition;
@@ -258,6 +261,7 @@ public final class HunterMovement {
         this.baritone = baritone;
         this.settings = settings;
         this.runtime = runtime;
+        this.directTarget = directTarget;
         arrival = new HunterAirArrival(this, branch, player, settings, runtime);
     }
 

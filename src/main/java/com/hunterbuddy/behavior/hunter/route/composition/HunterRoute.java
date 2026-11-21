@@ -133,7 +133,7 @@ public final class HunterRoute {
         selection = new HunterSelectionRun(choice, exits, session, runtime, player);
         ownPortals = new HunterOwnPortals(choice, skipMemory, session, navigation, player, runState, runtime, userPortals);
         movement = new HunterMovement(selection, branch, acquisition, flightRecovery, navigation, session, runState,
-            search, player, world, baritone, settings, runtime);
+            search, player, world, baritone, settings, runtime, cell -> pilot().directOrderTargets(cell));
         trailObservation = new HunterTrailObservation(movement, branch, choice, course, navigation, session, runState,
             player, world, settings, runtime, crossingState);
         regear = new HunterRegear(movement, flightRecovery, branch, hold, session, navigation, runState, player, world, outputs, journal,

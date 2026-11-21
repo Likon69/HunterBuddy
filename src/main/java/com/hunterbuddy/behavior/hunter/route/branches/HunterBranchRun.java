@@ -163,7 +163,7 @@ public final class HunterBranchRun {
 
     public void refuseLeg() { legRefused = true; }
 
-    void clearLegRefusal() { legRefused = false; }
+    public void clearLegRefusal() { legRefused = false; }
 
     public void planReturnToTrail(BlockPos value) { returnToTrail = value; }
 
