@@ -266,6 +266,13 @@ public final class HunterPilotExits {
         }
         List<HunterExit> ahead = continuation(closed, here);
         Optional<HunterReturnPick.Pick> onward = ahead.isEmpty() ? Optional.empty() : timedPick(ahead, here);
+        if (onward.isEmpty() && cause.equals("closed") && known.stopped().equals("gap")) {
+            long unknown = unknownAhead(here);
+            if (unknown > 0) {
+                runtime.log("KNOWN_STOP reason=gap continued=true unknown=" + unknown);
+                return HunterFrontPath.NOWHERE;
+            }
+        }
         return onward.isPresent() ? follow(onward.get(), closed, here, terrain) : pickReturn(closed, here, terrain);
     }
 
@@ -307,7 +314,29 @@ public final class HunterPilotExits {
     private List<HunterExit> continuation(HunterFrontPath.Found closed, long here) {
         if (returning != null || peeks.current() != null || orders.forcedActive()) return List.of();
         return beyond.narrow(forks.groups(closed), openExits().stream().filter(exit -> !exit.id().equals(orders.departedFront())).toList(), here,
-            position.grid().trailMap().establishedTangent(), position.grid().trailMap().followedHeading(), branch.acquisitionHeading(), midView());
+            branchTangent(), position.grid().trailMap().followedHeading(), branch.acquisitionHeading(), midView());
+    }
+
+    private Double branchTangent() {
+        Double established = position.grid().trailMap().establishedTangent();
+        if (established != null) return established;
+        double tangent = position.grid().trailMap().tangent();
+        return Double.isFinite(tangent) ? tangent : null;
+    }
+
+    private long unknownAhead(long here) {
+        Double tangent = branchTangent();
+        double base = tangent != null ? tangent : branch.acquisitionHeading();
+        int radius = midView();
+        long unknown = 0;
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dz = -radius; dz <= radius; dz++) {
+                if (dx * Math.cos(base) + dz * Math.sin(base) <= 0) continue;
+                long cell = HunterCell.key(HunterCell.x(here) + dx, HunterCell.z(here) + dz);
+                if (navigation.knowledge(position.grid(), session.dimension(), cell).open()) unknown++;
+            }
+        }
+        return unknown;
     }
 
     double forwardHeading() {
