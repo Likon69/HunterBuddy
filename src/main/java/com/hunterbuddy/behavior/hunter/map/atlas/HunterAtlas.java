@@ -162,12 +162,22 @@ public final class HunterAtlas {
 
     int mcpRequest(double x, double z, int radius, long now) {
         mcpPump(now);
-        mcpUntil = now + java.util.concurrent.TimeUnit.SECONDS.toNanos(60);
         Set<Long> next = new HashSet<>();
         int size = HunterAtlasData.REGION_CHUNKS;
         for (int tx = (int) Math.floor((x - radius) / size); tx <= (int) Math.floor((x + radius) / size); tx++) {
             for (int tz = (int) Math.floor((z - radius) / size); tz <= (int) Math.floor((z + radius) / size); tz++) next.add(HunterCell.key(tx, tz));
         }
+        return mcpHold(next, now);
+    }
+
+    public int mcpRequestAll() {
+        long now = System.nanoTime();
+        mcpPump(now);
+        return mcpHold(file.keys(), now);
+    }
+
+    private int mcpHold(Set<Long> next, long now) {
+        mcpUntil = now + java.util.concurrent.TimeUnit.SECONDS.toNanos(60);
         mcpTiles = Set.copyOf(next);
         mcpPrune();
         for (long key : mcpTiles) {
@@ -208,6 +218,15 @@ public final class HunterAtlas {
         for (HunterAtlasData.Tile tile : tiles.values()) result.putAll(tile.lines());
         queuedLines.values().forEach(result::putAll);
         return List.copyOf(result.values());
+    }
+
+    public List<HunterAtlasData.Line> mcpPieces() {
+        Map<Long, Map<String, HunterAtlasData.Line>> merged = new HashMap<>();
+        tiles.forEach((key, tile) -> merged.computeIfAbsent(key, ignored -> new LinkedHashMap<>()).putAll(tile.lines()));
+        queuedLines.forEach((key, lines) -> merged.computeIfAbsent(key, ignored -> new LinkedHashMap<>()).putAll(lines));
+        List<HunterAtlasData.Line> pieces = new ArrayList<>();
+        merged.values().forEach(lines -> pieces.addAll(lines.values()));
+        return List.copyOf(pieces);
     }
 
     public long marksRevision() { return marksRevision; }

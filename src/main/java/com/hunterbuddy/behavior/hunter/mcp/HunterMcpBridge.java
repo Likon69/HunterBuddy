@@ -57,6 +57,10 @@ public final class HunterMcpBridge {
         return new HunterMcpMap(coords, ids, dimension(dimension), radius).read();
     }
 
+    public static com.hunterbuddy.mcp.hunter.McpOverviewScene overview(String dimension, java.util.OptionalInt radius) {
+        return new HunterMcpOverview(dimension(dimension), radius).read();
+    }
+
     private static HunterDimension dimension(String key) {
         if (key == null || key.isEmpty()) key = net.minecraft.client.MinecraftClient.getInstance().world.getRegistryKey().getValue().toString();
         String normalized = McpDimension.key(key);

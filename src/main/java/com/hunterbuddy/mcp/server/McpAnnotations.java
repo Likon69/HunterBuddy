@@ -4,7 +4,7 @@ import com.google.gson.JsonObject;
 import java.util.Set;
 
 public final class McpAnnotations {
-    private static final Set<String> READ = Set.of("boot_status", "hunter_status", "player_state", "log_tail", "map_data", "wait_result", "test_list",
+    private static final Set<String> READ = Set.of("boot_status", "hunter_status", "player_state", "log_tail", "map_data", "map_overview", "wait_result", "test_list",
         "inventory", "screen_state", "world_block", "world_scan", "nearby_entities", "chat_read", "hunter_settings_get");
     private McpAnnotations() {}
     public static JsonObject of(String name) {
