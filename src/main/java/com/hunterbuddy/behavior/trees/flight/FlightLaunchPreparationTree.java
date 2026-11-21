@@ -37,6 +37,9 @@ public final class FlightLaunchPreparationTree {
     private FlightLaunchPreparationTree() {}
 
     public static Node build(FlightPlan plan) {
+        if (!plan.pilot().launchPillarAllowed()) {
+            return prepare(plan, FindLaunchPreparation.Mode.CLEAR);
+        }
         return new Selector("pillar-or-authorized-air-clearance", prepare(plan, FindLaunchPreparation.Mode.PILLAR),
             prepare(plan, FindLaunchPreparation.Mode.THROUGH), prepare(plan, FindLaunchPreparation.Mode.CLEAR));
     }

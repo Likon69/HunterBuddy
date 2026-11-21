@@ -62,6 +62,7 @@ public final class HunterTreeKit {
     public static FlightPlan flightPlan(HunterRoute route, Supplier<BlockPos> destination) {
         FlightPlan plan = new FlightPlan(destination, route.player()::feet, false, route.world(), route.baritone(), route.outputs());
         plan.pilot().retainPilotClaim();
+        plan.pilot().forbidLaunchPillar();
         return plan;
     }
 
