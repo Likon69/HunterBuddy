@@ -110,6 +110,7 @@ public final class HunterMcpBridge {
             case "cross_here" -> HunterMapOrders.Kind.CROSS_CELL;
             case "cancel" -> HunterMapOrders.Kind.CANCEL;
             case "forget_point" -> HunterMapOrders.Kind.FORGET_POINT;
+            case "land" -> HunterMapOrders.Kind.LAND;
             default -> throw new IllegalArgumentException("unknown map order");
         };
         boolean selectionMissing = (action == HunterMapOrders.Kind.FOLLOW_SELECTION || action == HunterMapOrders.Kind.CROSS_SELECTION) && selected.isEmpty();

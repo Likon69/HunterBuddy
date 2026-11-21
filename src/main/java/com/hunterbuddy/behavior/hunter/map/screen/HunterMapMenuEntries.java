@@ -13,6 +13,7 @@ final class HunterMapMenuEntries {
         void forget(HunterAtlasData.Mark mark);
         void go(HunterAtlasData.Mark mark);
         void goCell(HunterAtlasTarget target);
+        void land();
         String crossLabel(HunterAtlasData.Mark mark);
         String crossCellLabel(HunterAtlasTarget target);
         void crossCell(HunterAtlasTarget target);
@@ -43,6 +44,7 @@ final class HunterMapMenuEntries {
         List<Entry> entries = new ArrayList<>(specific(target, actions));
         if (actions.selectionCount() > 0) entries.add(new Entry("Follow selection (" + actions.selectionCount() + ")", actions::followSelection));
         if (actions.selectionCount() > 0) entries.add(new Entry(actions.crossFollowLabel(), actions::crossFollowSelection));
+        entries.add(new Entry("Land and stop", actions::land));
         entries.add(new Entry(actions.copyLabel(), () -> actions.copy(target)));
         return entries.stream().map(entry -> logged(target, entry)).toList();
     }

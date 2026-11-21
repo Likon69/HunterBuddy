@@ -87,6 +87,7 @@ public final class HunterPilotOrders {
         if (!waiting) waitingNoted.clear();
         List<HunterMapOrders.Order> held = new ArrayList<>();
         for (HunterMapOrders.Order order : HunterMapOrders.drain(server)) {
+            if (order.kind() == HunterMapOrders.Kind.LAND) { held.add(order); continue; }
             if (order.selection()) { held.add(order); continue; }
             if (order.kind() == HunterMapOrders.Kind.FORGET_POINT || order.kind() == HunterMapOrders.Kind.FORGET_VISIBLE) { forget(server, order); continue; }
             if (selection.active()) {
@@ -134,7 +135,7 @@ public final class HunterPilotOrders {
     private void holdAll(String reason) {
         String server = runtime.world().server();
         List<HunterMapOrders.Order> pending = HunterMapOrders.drain(server);
-        pending.forEach(order -> noteHeld(order, reason));
+        pending.stream().filter(order -> order.kind() != HunterMapOrders.Kind.LAND).forEach(order -> noteHeld(order, reason));
         HunterMapOrders.requeue(server, pending);
     }
 

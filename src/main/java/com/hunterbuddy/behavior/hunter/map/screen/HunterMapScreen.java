@@ -385,6 +385,11 @@ public final class HunterMapScreen extends Screen {
         }
 
         @Override
+        public void land() {
+            HunterMapOrders.place(server, new HunterMapOrders.Order(HunterMapOrders.Kind.LAND, List.of()));
+        }
+
+        @Override
         public String forgetExploredLabel() {
             int regions = visibleRegions();
             if (HunterJournal.get().running()) return "Forget explored here (stop the bot first)";

@@ -11,7 +11,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 public final class HunterMapOrders {
     public enum Kind {
         FORGET_POINT("forget-point"), FORGET_VISIBLE("forget-visible"), GO_POINT("go-point"), GO_CELL("go-cell"), FOLLOW_SELECTION("follow-selection"),
-            CROSS_SELECTION("cross-selection"), CROSS_PORTAL("cross-portal"), CROSS_CELL("cross-cell"), CANCEL("cancel");
+            CROSS_SELECTION("cross-selection"), CROSS_PORTAL("cross-portal"), CROSS_CELL("cross-cell"), CANCEL("cancel"), LAND("land");
 
         public final String label;
 
@@ -41,6 +41,10 @@ public final class HunterMapOrders {
 
     public static void place(String server, Order order) {
         boolean off = !HunterBotPause.available();
+        if (off && order.kind() == Kind.LAND) {
+            go(server, "land: refused: bot is off", false);
+            return;
+        }
         if (off && goes(order) && !queuedWhenOff(order)) {
             go(server, label(order) + ": refused: bot is off", false);
             return;
@@ -91,6 +95,14 @@ public final class HunterMapOrders {
     public static boolean otherPending(String server) {
         Queue<Order> queue = PENDING.get(String.valueOf(server));
         return queue != null && queue.stream().anyMatch(order -> order.kind() == Kind.CANCEL || goes(order) && order.kind() != Kind.FOLLOW_SELECTION);
+    }
+    public static boolean landPending(String server) {
+        Queue<Order> queue = PENDING.get(String.valueOf(server));
+        return queue != null && queue.stream().anyMatch(order -> order.kind() == Kind.LAND);
+    }
+    public static void takeLand(String server) {
+        Queue<Order> queue = PENDING.get(String.valueOf(server));
+        if (queue != null) queue.removeIf(order -> order.kind() == Kind.LAND);
     }
     public static boolean cancelPending(String server) { Order order = next(server); return order != null && order.kind() == Kind.CANCEL; }
 

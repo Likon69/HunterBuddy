@@ -31,7 +31,9 @@ import com.hunterbuddy.behavior.hunter.route.acquisition.HunterNoteAcquisitionFa
 import com.hunterbuddy.behavior.hunter.route.branches.HunterEndBranch;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterEndPlace;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterResumeBranch;
+import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterReachOrderPoint;
+import com.hunterbuddy.behavior.hunter.route.orders.HunterTakeLandOrder;
 import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionTree;
 import com.hunterbuddy.behavior.hunter.search.HunterBeginGroupSearch;
 import com.hunterbuddy.behavior.hunter.search.HunterSearchRequest;
@@ -71,6 +73,7 @@ public final class HunterPilotTree {
         return new ReactiveSelector("hunter-pilot-decision",
             fallingTowardLava(route),
             escapeLava(route),
+            landOnOrder(route),
             forgetMissedBox(route),
             refuseWhen("palette-new-chunks-disabled", route.acquisition()::paletteChunksDisabled, route, new Refusal("REFUSE_XAERO",
                 "refuse-xaero-and-stop", "finish-xaero-refusal-report", "REFUSE_XAERO_REPORT", XAERO_MESSAGE)),
@@ -103,6 +106,12 @@ public final class HunterPilotTree {
     private static Node escapeLava(HunterRoute route) {
         return new Guard(new Condition("in-lava", route.lava()::escapeWanted), HunterTreeKit.fallback("LAVA_ESCAPE",
             HunterLavaEscapeTree.build(route), noteLavaEscapeFailure(route)));
+    }
+
+    private static Node landOnOrder(HunterRoute route) {
+        return guard("land-ordered", () -> HunterMapOrders.landPending(route.runtime().world().server()), HunterTreeKit.fallback("LAND",
+            new Sequence("land-and-stop", HunterTreeKit.anchorIfGliding(route), new HunterTakeLandOrder(route), StopBot.withReason(ExitReason.STOPPED, ctx -> "land order")),
+            new HunterNoteRouteFailure(route, "LAND")));
     }
 
     private static Node forgetMissedBox(HunterRoute route) {
