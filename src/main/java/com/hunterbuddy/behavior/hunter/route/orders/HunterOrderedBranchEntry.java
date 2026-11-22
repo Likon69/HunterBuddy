@@ -22,22 +22,31 @@ public final class HunterOrderedBranchEntry {
         HunterTrailMap map = route.runtime().regions().grid().trailMap();
         HunterTrailMap.Branch branch = resolve(map, given, cell);
         if (branch == null || branch.line().isEmpty()) {
-            route.runtime().log("ORDER_BRANCH_NONE given=" + given + " reason=no loaded branch within " + MAX_CHUNKS + " chunks of the click");
-            route.branchControl().beginArrivalAcquisition(heading);
-            route.runtime().log("ORDER_ARRIVAL_ACQUISITION heading=" + Math.round(Math.toDegrees(heading)));
-            return null;
+            return none(route, given, heading, "no loaded branch within " + MAX_CHUNKS + " chunks of the click");
         }
         String branchId = branch.id();
         List<Long> line = branch.line();
         int at = HunterSelectionPlan.nearest(line, cell);
         int prev = Math.max(at - 1, 0);
         int next = Math.min(at + 1, line.size() - 1);
-        double along = Math.atan2(HunterCell.z(line.get(next)) - HunterCell.z(line.get(prev)), HunterCell.x(line.get(next)) - HunterCell.x(line.get(prev)));
+        double along = HunterSelectionPlan.tangent(line, at);
         boolean forward = prev == next || Math.cos(along - heading) >= 0;
-        HunterMapOrders.place(route.runtime().world().server(), new HunterMapOrders.Order(HunterMapOrders.Kind.FOLLOW_SELECTION, List.of(branchId),
-            route.session().dimension(), line.get(at), forward ? along : along + Math.PI));
+        double sense = forward ? along : along + Math.PI;
+        long end = forward ? line.getLast() : line.getFirst();
+        route.branchControl().resumeBand(line.get(at), sense);
+        route.runtime().regions().grid().trailMap().resume(branchId, line.get(at), sense);
+        route.runtime().regions().grid().trailMap().orient(branchId, end);
+        route.pilot().enterSelectedBranch(branchId);
+        route.movement().reset();
         route.runtime().log("ORDER_BRANCH_ENTERED branch=" + branchId + " given=" + given + " forward=" + forward + " heading=" + Math.round(Math.toDegrees(heading)));
         return branchId;
+    }
+
+    private static String none(HunterRoute route, String given, double heading, String reason) {
+        route.runtime().log("ORDER_BRANCH_NONE given=" + given + " reason=" + reason);
+        route.branchControl().beginArrivalAcquisition(heading);
+        route.runtime().log("ORDER_ARRIVAL_ACQUISITION heading=" + Math.round(Math.toDegrees(heading)));
+        return null;
     }
 
     private static HunterTrailMap.Branch resolve(HunterTrailMap map, String given, long cell) {

@@ -17,8 +17,7 @@ public final class HunterEnterViewBranch extends Action {
         double heading = route.acquisition().viewHeading();
         route.acquisition().clearViewStart();
         long cell = HunterCell.key(route.navigation().x(), route.navigation().z());
-        String id = HunterOrderedBranchEntry.enter(route, null, cell, heading);
-        if (id != null) route.selection().markViewBranch(id);
+        HunterOrderedBranchEntry.enter(route, null, cell, heading);
         return Success.INSTANCE;
     }
 }

@@ -67,13 +67,14 @@ public record HunterSelectionPlan(HunterDimension dimension, List<Step> steps, i
         int at = line.indexOf(entry);
         if (at < 0) at = nearest(line, entry);
         long here = line.get(at);
-        boolean reverse = alignment(here, line.getFirst(), heading) > alignment(here, line.getLast(), heading);
-        if (at == (reverse ? 0 : line.size() - 1)) reverse = !reverse;
+        boolean reverse = Math.cos(tangent(line, at) - heading) < 0;
         return new HunterSelectionPlan(dimension, List.of(new Step(id, reverse, here, reverse ? line.getFirst() : line.getLast())), 0, 0);
     }
 
-    private static double alignment(long from, long to, double heading) {
-        return Math.cos(Math.atan2(HunterCell.z(to) - HunterCell.z(from), HunterCell.x(to) - HunterCell.x(from)) - heading);
+    public static double tangent(List<Long> line, int at) {
+        long before = line.get(Math.max(at - 1, 0));
+        long after = line.get(Math.min(at + 1, line.size() - 1));
+        return Math.atan2(HunterCell.z(after) - HunterCell.z(before), HunterCell.x(after) - HunterCell.x(before));
     }
 
     public static int nearest(List<Long> line, long cell) {
