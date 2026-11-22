@@ -27,6 +27,7 @@ public final class HunterTrailCourse extends HunterNativeCourse {
     private static final double TARGET_MARGIN_BLOCKS = 16;
     private static final double MIN_TARGET_CHANGE_BLOCKS = 8;
     private static final double TRAIL_SAMPLE_BLOCKS = 16;
+    private static final int HEADING_TURN_TICKS = 20;
     private BlockPos staleCommand;
     private final HunterRoute route;
 
@@ -83,6 +84,7 @@ public final class HunterTrailCourse extends HunterNativeCourse {
         double distance = distanceToCommanded(sensors);
         if (distance <= landingRisk && deviationFromCommanded(desired) >= MIN_TARGET_CHANGE_BLOCKS)
             return "TRAIL_ADVANCED";
+        if (turnTo(heading) > settings().decimal("native-turn-angle") && retargets().elapsed(ctx.tick(), HEADING_TURN_TICKS)) return "HEADING_TURN";
         return leavesTrail(sensors) ? "TRAIL_TURNED" : null;
     }
 
