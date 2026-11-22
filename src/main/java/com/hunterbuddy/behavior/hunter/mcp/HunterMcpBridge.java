@@ -221,6 +221,23 @@ public final class HunterMcpBridge {
         return status(coords);
     }
 
+    private static Runnable resetRoute = () -> {};
+    private static Runnable resetMap = () -> {};
+    public static void resets(Runnable route, Runnable map) { resetRoute = route; resetMap = map; }
+
+    public static String reset(String target) {
+        net.minecraft.client.network.ClientPlayerEntity player = net.minecraft.client.MinecraftClient.getInstance().player;
+        String refusal = player == null ? "no player" : module().isActive() ? "HunterBot is on: turn it off first"
+            : player.isGliding() ? "player is gliding: land first" : !player.isOnGround() ? "player is not on the ground" : null;
+        if (refusal != null) {
+            testMark("MCP_RESET target=" + target + " result=refused reason=" + refusal);
+            throw new IllegalArgumentException("reset refused: " + refusal);
+        }
+        (target.equals("route") ? resetRoute : resetMap).run();
+        testMark("MCP_RESET target=" + target + " result=done reason=ok");
+        return "{\"target\":\"" + target + "\",\"result\":\"done\"}";
+    }
+
     private static TreeJava module() {
         TreeJava module = Modules.get().get(TreeJava.class);
         if (module == null) throw new IllegalArgumentException("TreeJava unavailable");

@@ -21,6 +21,7 @@ import com.hunterbuddy.mcp.game.BootStatusTool;
 import com.hunterbuddy.mcp.hunter.HunterPauseTool;
 import com.hunterbuddy.mcp.hunter.HunterResumeTool;
 import com.hunterbuddy.mcp.hunter.HunterStatusTool;
+import com.hunterbuddy.mcp.hunter.HunterResetTool;
 import com.hunterbuddy.mcp.hunter.HunterToggleTool;
 import com.hunterbuddy.mcp.game.LogTailTool;
 import com.hunterbuddy.mcp.hunter.MapDataTool;
@@ -91,7 +92,7 @@ public final class HunterMcp extends Module {
         McpTests tests = new McpTests(mc.runDirectory.toPath(), build, coords);
         game = new McpGame(coords, tests, text -> text.replace(secret, "[token hidden]"), connectPolicy, allowedServers::get);
         List<McpTool> tools = new java.util.ArrayList<>(List.of(new HunterStatusTool(client, coords), new PlayerStateTool(client, coords), new LogTailTool(coords),
-            new HunterToggleTool(client, coords), new HunterPauseTool(client, coords), new HunterResumeTool(client, coords),
+            new HunterToggleTool(client, coords), new HunterPauseTool(client, coords), new HunterResumeTool(client, coords), new HunterResetTool(client),
             new BootStatusTool(client, build, coords), new MapDataTool(client, coords, ids), new MapOverviewTool(client), new MapSelectTool(client, ids), new MapOrderTool(client, coords, ids),
             new WaitStartTool(client, waits), new WaitResultTool(waits), new WaitCancelTool(waits),
             new TestBeginTool(client, tests), new TestEndTool(client, tests), new TestListTool(tests)));

@@ -128,6 +128,7 @@ public final class TreeJava extends Module {
             ? new com.hunterbuddy.behavior.hunter.route.composition.HunterPilotBot(hunterSettings, world, baritone, engine.outputs())
             : new com.hunterbuddy.behavior.hunter.route.composition.HunterBot(hunterSettings));
         hunterSettings.actionRunner(this::runBotAction);
+        com.hunterbuddy.behavior.hunter.mcp.HunterMcpBridge.resets(hunterSettings::resetRoute, hunterSettings::resetMap);
         hunterSettings.modeChanged(() -> mc.execute(() -> {
             if (isActive() && selectedBot.get().equals("hunterbot")) switchBot("hunterbot");
         }));

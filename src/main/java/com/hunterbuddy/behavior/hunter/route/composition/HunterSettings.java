@@ -71,7 +71,7 @@ public final class HunterSettings {
             .defaultValue(false).build());
         group.add(new ButtonSetting("hunter-reset-route",
             "Forget the current and recent trail routes, saved frontiers, the branch map, the bot routes, saved regear and visited trace in every saved region of this server while HunterBot is stopped.",
-            "Reset route", () -> actionRunner.accept(HunterRouteReset::request)));
+            "Reset route", this::resetRoute));
         endAction = group.add(new EnumSetting.Builder<HunterEndAction>().name("hunter-end-action")
             .description("Disconnect or stay connected after an explained HunterBot end.").defaultValue(HunterEndAction.DISCONNECT).build());
         trailKind = group.add(new EnumSetting.Builder<HunterTrailKind>().name("hunter-trail-kind")
@@ -79,8 +79,7 @@ public final class HunterSettings {
         mapKey = group.add(new KeybindSetting.Builder().name("hunter-open-map").description(
             "Open the global trail atlas, even while the module is off. Drag to pan and scroll to zoom.").defaultValue(Keybind.none()).build());
         group.add(new ButtonSetting("hunter-map-screen", "Open the global trail atlas.", "Open map", HunterMapScreen::open));
-        group.add(new ButtonSetting("hunter-reset-map", "Clear only this server's global map atlas. Route reset keeps the atlas.", "Reset map",
-            () -> actionRunner.accept(HunterAtlasMaps::resetCurrent)));
+        group.add(new ButtonSetting("hunter-reset-map", "Clear only this server's global map atlas. Route reset keeps the atlas.", "Reset map", this::resetMap));
         legacyMapRadius = group.add(new IntSetting.Builder().name("hunter-map-zoom").description("Previous minimap radius, used when creating its HUD element.")
             .defaultValue(32).min(4).max(256).visible(() -> false).build());
         legacyMapSize = group.add(new IntSetting.Builder().name("hunter-map-size").description("Previous minimap size, used when creating its HUD element.")
@@ -362,6 +361,8 @@ public final class HunterSettings {
     public HunterTrailKind trailKind() { return trailKind.get(); }
 
     public void actionRunner(Consumer<Runnable> runner) { actionRunner = runner; }
+    public void resetRoute() { actionRunner.accept(HunterRouteReset::request); }
+    public void resetMap() { actionRunner.accept(HunterAtlasMaps::resetCurrent); }
 
     public void modeChanged(Runnable changed) {
         modeChanged = changed;
