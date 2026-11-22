@@ -8,6 +8,8 @@ import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckContext;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterRequirePortalFlightBudget;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterReusedPortalTree;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterRetargetAirApproach;
+import com.hunterbuddy.behavior.hunter.flight.takeoff.HunterTakeoffOwner;
+import com.hunterbuddy.behavior.hunter.flight.takeoff.HunterTakeoffTree;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterRequireLandedDry;
@@ -77,6 +79,7 @@ public final class HunterNativeTravelTree {
     }
 
     private static Node decide(HunterNativeCourse course, Function<HunterNativeCourse, Node> flyPath) {
+        HunterTakeoffOwner takeoff = new HunterTakeoffOwner(course.plan(), course.log());
         return new ReactiveSelector("native-elytra-travel",
             recoverTakeoff(course),
             recoverStuckTakeoff(course),
@@ -88,6 +91,7 @@ public final class HunterNativeTravelTree {
             walkWhenLandedAway(course),
             stopAtFlightReserve(course),
             prepareFlight(course),
+            takeOffFirst(course, takeoff),
             flyPreparedPath(course, flyPath));
     }
 
@@ -141,6 +145,10 @@ public final class HunterNativeTravelTree {
         FlightPlan plan = course.plan();
         return held(new Condition("needs-preparation", sensors -> course.needsPreparation()), fallback(course,
             prepareNativeFlight(course, plan)));
+    }
+
+    private static Node takeOffFirst(HunterNativeCourse course, HunterTakeoffOwner owner) {
+        return held(new Condition("own-takeoff-due", owner::due), HunterTakeoffTree.attempt(course.plan(), owner));
     }
 
     private static Node flyPreparedPath(HunterNativeCourse course, Function<HunterNativeCourse, Node> flyPath) {

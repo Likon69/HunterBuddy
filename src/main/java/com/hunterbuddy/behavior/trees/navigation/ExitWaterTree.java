@@ -61,14 +61,9 @@ public final class ExitWaterTree {
     private ExitWaterTree() { }
 
     public static Node build(WorldReader world, BaritoneBridge bridge, Outputs outputs) {
-        Node swim = new ProgressGuard(sensors -> sensors.y(), 0.5, 1_200, new Timeout(1_200,
-            new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK), LeasePolicy.WAIT, new SwimUp(HERE, world, outputs))))
-            .keyedBy(ctx -> ctx.bb().get(ctx.owner(), HERE).orElseThrow().toString());
+        Node swim = swimUp(world, outputs);
         Node sky = new Timeout(100, new FindOpenSkyPoint(HERE, SKY, world));
-        Node water = new Budget("water-jump", 3, new Timeout(200, new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK, Resource.ROCKETS), LeasePolicy.WAIT,
-            new WaterBoost(outputs, new Sequence("water-jump", new WaitUntil(new Condition("elytra equipped", sensors -> world.elytraEquipped()), 100),
-                new SetValue<>(ROCKET, ctx -> world.findSlot(Rockets::isPlain)), new SelectSlot(Rockets::isPlain, true, world, outputs),
-                new Timeout(40, new WaterJumpTap(-60, world, outputs)), new FireRocket(ROCKET, outputs)))))).keyedBy(ctx -> world.feet().toString());
+        Node water = waterJump(world, outputs);
         Node takeoff = new Retry(2, 0, TakeoffTree.build(world, outputs));
         Node find = new Timeout(2_400, new FindTakeoffPoints(HERE, POINTS, world));
         Node travel = GoToTree.build(TARGET, 1, world, bridge, outputs);
@@ -80,6 +75,23 @@ public final class ExitWaterTree {
         Node headScan = new Timeout(100, new ScanColumn(ABOVE, 2, HEAD, world));
         Node mineHead = new Timeout(300, new WithLease(Set.of(Resource.MINING), LeasePolicy.WAIT, new BreakBlock(BLOCK, true, world, outputs)));
         return new TaskScope(new Timeout(9_600, new Escape(world, swim, sky, water, takeoff, find, travel, ascend, platform, headScan, mineHead)));
+    }
+
+    public static Node surfaceAndJump(WorldReader world, Outputs outputs) {
+        return new Sequence("surface-and-water-jump", new SetValue<>(HERE, ctx -> world.feet()), swimUp(world, outputs), waterJump(world, outputs));
+    }
+
+    private static Node swimUp(WorldReader world, Outputs outputs) {
+        return new ProgressGuard(sensors -> sensors.y(), 0.5, 1_200, new Timeout(1_200,
+            new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK), LeasePolicy.WAIT, new SwimUp(HERE, world, outputs))))
+            .keyedBy(ctx -> ctx.bb().get(ctx.owner(), HERE).orElseThrow().toString());
+    }
+
+    private static Node waterJump(WorldReader world, Outputs outputs) {
+        return new Budget("water-jump", 3, new Timeout(200, new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK, Resource.ROCKETS), LeasePolicy.WAIT,
+            new WaterBoost(outputs, new Sequence("water-jump", new WaitUntil(new Condition("elytra equipped", sensors -> world.elytraEquipped()), 100),
+                new SetValue<>(ROCKET, ctx -> world.findSlot(Rockets::isPlain)), new SelectSlot(Rockets::isPlain, true, world, outputs),
+                new Timeout(40, new WaterJumpTap(-60, world, outputs)), new FireRocket(ROCKET, outputs)))))).keyedBy(ctx -> world.feet().toString());
     }
 
     private static final class Escape extends Composite {

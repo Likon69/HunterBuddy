@@ -76,7 +76,7 @@ public final class FlightTakeoffTree {
             new If(new Condition("clear dry launch", sensors -> sensors.onGround()
                 && !plan.attempts().takeoffFailed(plan.world().feet())
                 && FlightTerrain.launch(new Vec3d(sensors.x(), sensors.y(), sensors.z()), plan.world())),
-                new RecordFailedTakeoff(plan, TakeoffTree.build(plan.world(), plan.outputs(), YAW, launchCondition(plan)))),
+                inPlace(plan)),
             new If(new Condition("supported launch search", sensors -> sensors.onGround()),
             new Sequence("find-another-launch-point",
                 new SetValue<>(HERE, ctx -> plan.world().feet()),
@@ -86,8 +86,12 @@ public final class FlightTakeoffTree {
                 new Deferred("travel-or-prepare-a-supported-launch", () -> new Selector("loaded-or-prepared-launch",
                     new Sequence("travel-to-loaded-launch", new TravelToFlightLaunch(plan, CHOSEN),
                         new WaitUntil(new Condition("Baritone finished before takeoff", sensors -> !plan.nativeMovement()), 100),
-                        new RecordFailedTakeoff(plan, TakeoffTree.build(plan.world(), plan.outputs(), YAW, launchCondition(plan)))),
+                        inPlace(plan)),
                     FlightLaunchPreparationTree.build(plan)))))));
+    }
+
+    public static Node inPlace(FlightPlan plan) {
+        return new RecordFailedTakeoff(plan, TakeoffTree.build(plan.world(), plan.outputs(), YAW, launchCondition(plan)));
     }
 
     private static Node chooseLaunch(FlightPlan plan) {
