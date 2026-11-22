@@ -2,7 +2,6 @@ package com.hunterbuddy.behavior.hunter.trail.navigation;
 
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -116,15 +115,6 @@ public final class HunterFrontPath {
         Census census = new Census(near.size() + behind.size(), beyond.size() - behind.size(), edges.size(), parent.size());
         if (!near.isEmpty()) return found(Outcome.FRONT, near, beyond, census);
         if (!forwardEdges.isEmpty()) return found(Outcome.REACH, forwardEdges, beyond, census);
-        if (!behind.isEmpty()) {
-            long chosen = behind.stream().min(Comparator.comparingInt(fronts::get)).orElseThrow();
-            return found(Outcome.FRONT, List.of(chosen), beyond, census);
-        }
-        List<Long> unseen = fronts.keySet().stream().filter(cell -> !terrain.view(cell)).toList();
-        if (!unseen.isEmpty()) {
-            long chosen = unseen.stream().min(Comparator.<Long>comparingInt(fronts::get).thenComparingLong(Long::longValue)).orElseThrow();
-            return found(Outcome.FRONT, List.of(chosen), beyond, census);
-        }
         return closed(beyond, census);
     }
 
