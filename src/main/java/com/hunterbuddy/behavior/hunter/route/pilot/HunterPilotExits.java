@@ -74,6 +74,18 @@ public final class HunterPilotExits {
 
     private String returning;
 
+    private long trailAheadLogged = -1;
+
+    private long stallCell = NO_FRONT;
+
+    private long stallSince;
+
+    private boolean stallLogged;
+
+    private static final long TRAIL_AHEAD_STALL_TICKS = 200;
+
+    private static final double TRAIL_AHEAD_CONE_COS = Math.cos(Math.toRadians(60));
+
     private final Set<String> arrivedThisPass = new HashSet<>();
 
     private final Set<String> skipNoted = new HashSet<>();
@@ -295,6 +307,15 @@ public final class HunterPilotExits {
                 return HunterFrontPath.NOWHERE;
             }
         }
+        if (onward.isEmpty() && position.gliding() && returnsWhileTrailContinues(cause)) {
+            long trail = unflownTrailAhead(here);
+            if (trail > 0 && !trailAheadStalled(here)) {
+                if (trail != trailAheadLogged) runtime.log("TRAIL_AHEAD_CONTINUE trail=" + trail + " cause=" + cause);
+                trailAheadLogged = trail;
+                return HunterFrontPath.NOWHERE;
+            }
+        }
+        trailAheadLogged = -1;
         if (onward.isPresent()) return follow(onward.get(), closed, here, terrain);
         Optional<HunterFrontPath.Found> behind = behindFront(closed, here, terrain, cause);
         return behind.isPresent() ? behind.get() : pickReturn(closed, here, terrain);
@@ -380,6 +401,39 @@ public final class HunterPilotExits {
         if (established != null) return established;
         double tangent = position.grid().trailMap().tangent();
         return Double.isFinite(tangent) ? tangent : null;
+    }
+
+    private boolean returnsWhileTrailContinues(String cause) {
+        return returning == null && peeks.current() == null && !orders.forcedActive() && ("closed".equals(cause) || "dead-end".equals(cause));
+    }
+
+    private boolean trailAheadStalled(long here) {
+        long now = runState.clockTick();
+        if (here != stallCell) {
+            stallCell = here;
+            stallSince = now;
+            stallLogged = false;
+        }
+        if (now - stallSince < TRAIL_AHEAD_STALL_TICKS) return false;
+        if (!stallLogged) runtime.log("TRAIL_AHEAD_STALLED ticks=" + (now - stallSince));
+        stallLogged = true;
+        return true;
+    }
+
+    private long unflownTrailAhead(long here) {
+        Double tangent = branchTangent();
+        double base = tangent != null ? tangent : branch.acquisitionHeading();
+        int radius = midView();
+        long trail = 0;
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dz = -radius; dz <= radius; dz++) {
+                double along = dx * Math.cos(base) + dz * Math.sin(base);
+                if (along <= 0 || along < Math.hypot(dx, dz) * TRAIL_AHEAD_CONE_COS) continue;
+                long cell = HunterCell.key(HunterCell.x(here) + dx, HunterCell.z(here) + dz);
+                if (navigation.knowledge(position.grid(), session.dimension(), cell).trail() && !position.grid().wasFlown(cell)) trail++;
+            }
+        }
+        return trail;
     }
 
     private long unknownAhead(long here) {

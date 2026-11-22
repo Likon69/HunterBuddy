@@ -21,6 +21,7 @@ public final class HunterPilotPosition {
     private double margin;
     private int radius;
     private boolean grounded;
+    private boolean gliding;
 
 
     public void refreshGrid() {
@@ -32,6 +33,7 @@ public final class HunterPilotPosition {
         margin = HunterTrailCourse.landingRisk(sensors, settings);
         radius = Math.max(1, Math.min(HunterCourseSearch.VIEW_CHUNKS, playerView.viewDistance()));
         grounded = sensors.onGround() && !sensors.gliding();
+        gliding = sensors.gliding();
     }
 
     public HunterGrid grid() {
@@ -48,6 +50,10 @@ public final class HunterPilotPosition {
 
     public int radius() {
         return radius;
+    }
+
+    public boolean gliding() {
+        return gliding;
     }
 
     public boolean grounded() {
