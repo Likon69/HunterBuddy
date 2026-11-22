@@ -93,7 +93,7 @@ final class HunterPilotCandidates {
             && runState.clockTick() - searchedAt >= searchPause());
         if (searchRefreshDue) search(terrain, here);
         decide(terrain);
-        if (goalsRun.frontGoal() == null && retryable()) {
+        if (goalsRun.frontGoal() == null && retryable() && runState.clockTick() - searchedAt >= searchPause()) {
             long refreshing = System.nanoTime();
             refresh(terrain, here);
             runState.noteTiming(HunterMeasurements::refresh, System.nanoTime() - refreshing);
