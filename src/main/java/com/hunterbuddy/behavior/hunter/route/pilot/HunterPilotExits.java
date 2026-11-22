@@ -87,6 +87,8 @@ public final class HunterPilotExits {
 
     private long lastFront = NO_FRONT;
 
+    private long behindCell = NO_FRONT;
+
     private String foundFrontExit;
 
     private final Set<String> skipped = new HashSet<>();
@@ -246,6 +248,7 @@ public final class HunterPilotExits {
         boolean wasOrder = returning != null && returning.equals(orders.requestedExit());
         reachExit(here);
         boolean arrived = wasOrder && returning == null;
+        boolean keptArrival = "kept".equals(cause) && orderId != null && !wasOrder && returning == null;
         if (returning == null) closeReached(here);
         closeReceived();
         if (returning != null && exits.byId(returning).filter(HunterExit::open).isEmpty()) endReturn("exit-closed");
@@ -264,6 +267,10 @@ public final class HunterPilotExits {
             if (reaching && !closed.path().isEmpty()) runtime.log("ORDER_FRONTS view=" + closed.census().view() + " angles=" + frontAngles(closed, here));
             if (reaching) return closed;
         }
+        if (keptArrival && reaching(closed)) {
+            runtime.log("KEPT_ARRIVAL used=" + (closed.outcome() == HunterFrontPath.Outcome.FRONT ? "front" : "reach"));
+            return closed;
+        }
         List<HunterExit> ahead = continuation(closed, here);
         Optional<HunterReturnPick.Pick> onward = ahead.isEmpty() ? Optional.empty() : timedPick(ahead, here);
         if (onward.isEmpty() && cause.equals("closed") && known.stopped().equals("gap")) {
@@ -273,7 +280,43 @@ public final class HunterPilotExits {
                 return HunterFrontPath.NOWHERE;
             }
         }
-        return onward.isPresent() ? follow(onward.get(), closed, here, terrain) : pickReturn(closed, here, terrain);
+        if (onward.isPresent()) return follow(onward.get(), closed, here, terrain);
+        Optional<HunterFrontPath.Found> behind = behindFront(closed, here, terrain, cause);
+        return behind.isPresent() ? behind.get() : pickReturn(closed, here, terrain);
+    }
+
+    private static boolean reaching(HunterFrontPath.Found result) {
+        return (result.outcome() == HunterFrontPath.Outcome.FRONT || result.outcome() == HunterFrontPath.Outcome.REACH) && !result.path().isEmpty();
+    }
+
+    private Optional<HunterFrontPath.Found> behindFront(HunterFrontPath.Found closed, long here, HunterFrontTerrain terrain, String cause) {
+        boolean applies = returning == null && peeks.current() == null && !orders.forcedActive() && departingFront == null
+            && ("closed".equals(cause) || "dead-end".equals(cause))
+            && (closed.outcome() == HunterFrontPath.Outcome.CLOSED || closed.outcome() == HunterFrontPath.Outcome.DEAD_END);
+        Optional<HunterFrontPath.Found> found = applies ? behindPlan(closed, here, terrain) : Optional.empty();
+        if (found.isEmpty()) {
+            behindCell = NO_FRONT;
+            return found;
+        }
+        long chosen = found.get().path().getLast();
+        if (chosen != behindCell) {
+            behindCell = chosen;
+            runtime.log("BEHIND_FRONT_TAKEN depth=" + closed.others().stream().filter(other -> other.cell() == chosen).mapToInt(HunterFrontPath.Other::depth).findFirst().orElse(-1) + " path=" + found.get().path().size() + " cause=" + cause);
+        }
+        return found;
+    }
+
+    private Optional<HunterFrontPath.Found> behindPlan(HunterFrontPath.Found closed, long here, HunterFrontTerrain terrain) {
+        HunterFrontPath.Other nearest = null;
+        for (HunterFrontPath.Other other : closed.others()) {
+            if ("fork".equals(other.origin()) && other.attach() == here && (nearest == null || other.depth() < nearest.depth())) nearest = other;
+        }
+        if (nearest == null || nearest.fragment().size() < 2) return Optional.empty();
+        List<Long> path = List.copyOf(nearest.fragment().subList(1, nearest.fragment().size()));
+        HunterFrontPath.Other taken = nearest;
+        List<HunterFrontPath.Other> rest = closed.others().stream().filter(other -> other != taken).toList();
+        HunterFrontPath.Found plan = new HunterFrontPath.Found(HunterFrontPath.Outcome.FRONT, path, false, rest, closed.census());
+        return goalsRun.reachable(plan, terrain, goalsRun::unavailable) ? Optional.of(plan) : Optional.empty();
     }
 
     private Optional<HunterReturnPick.Pick> timedPick(List<HunterExit> targets, long here) {
