@@ -74,6 +74,12 @@ public final class HunterPilotExits {
 
     private String returning;
 
+    private final Set<String> arrivedThisPass = new HashSet<>();
+
+    private final Set<String> skipNoted = new HashSet<>();
+
+    private int settleDepth;
+
     private String departingFront;
 
     private final Set<String> leftFronts = new HashSet<>();
@@ -153,6 +159,15 @@ public final class HunterPilotExits {
     }
 
     HunterFrontPath.Found settle(HunterFrontPath.Found result, long here, HunterFrontTerrain terrain) {
+        if (settleDepth++ == 0) {
+            arrivedThisPass.clear();
+            skipNoted.clear();
+        }
+        try { return settleOnce(result, here, terrain); }
+        finally { settleDepth--; }
+    }
+
+    private HunterFrontPath.Found settleOnce(HunterFrontPath.Found result, long here, HunterFrontTerrain terrain) {
         if (result.outcome() == HunterFrontPath.Outcome.FRONT) known.frontFound();
         if (peeks.current() != null) {
             Optional<HunterExit> target = exits.byId(peeks.current().target()).filter(HunterExit::open);
@@ -433,6 +448,7 @@ public final class HunterPilotExits {
             beginReturn(pick);
             noteExitAtOnce(pick.exit());
             if (peeks.current() != null && within(pick.exit(), here)) {
+                arrivedThisPass.add(pick.exit().id());
                 arrive(pick.exit());
                 return settle(HunterFrontPath.search(terrain, here, goalsRun.producedGoal(), branch.acquisitionHeading()), here, terrain);
             }
@@ -440,6 +456,7 @@ public final class HunterPilotExits {
         }
         if (within(pick.exit(), here)) {
             noteExitAtOnce(pick.exit());
+            arrivedThisPass.add(pick.exit().id());
             arrive(pick.exit());
             return settle(HunterFrontPath.search(terrain, here, goalsRun.producedGoal(), branch.acquisitionHeading()), here, terrain);
         }
@@ -544,7 +561,14 @@ public final class HunterPilotExits {
         if (orders.forcedActive()) return exits.open(session.dimension()).stream().filter(exit -> exit.id().equals(orders.requestedExit())
             && !skipped.contains(exit.id())).toList();
         return exits.open(session.dimension()).stream().filter(exit -> !skipped.contains(exit.id()) && !HunterExitRegistry.user(exit))
+            .filter(exit -> !arrivedThisPass(exit))
             .filter(exit -> peeks.current() != null ? exit.id().equals(peeks.current().target()) : departingFront == null || earlyExit(exit)).toList();
+    }
+
+    private boolean arrivedThisPass(HunterExit exit) {
+        if (!arrivedThisPass.contains(exit.id())) return false;
+        if (skipNoted.add(exit.id())) runtime.log("EXIT_ARRIVED_SKIP exit=" + exit.id());
+        return true;
     }
 
     private void beginReturn(HunterReturnPick.Pick pick) {
