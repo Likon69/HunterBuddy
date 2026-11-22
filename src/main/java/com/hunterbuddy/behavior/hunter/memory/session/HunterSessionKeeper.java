@@ -22,6 +22,7 @@ import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossing;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchState;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNode;
+import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
@@ -50,6 +51,7 @@ public final class HunterSessionKeeper {
     public void switchDimension(HunterDimension nextDimension) {
         HunterDimension previous = session.dimension();
         crossingRun.noteSurfaceExitPending(false);
+        acquisition.clearViewStart();
         if (previous != null) session.rememberBranch(branch.branchState(crossingRun.skipSelected()));
         branchControl.clearBranch();
         flightRecovery.resetFlightAnchor();
@@ -70,7 +72,7 @@ public final class HunterSessionKeeper {
             runtime.found().reported(), skipMemory.skipsStream().filter(node -> !node.user()).map(node -> HunterSkip.at(node,
             runState.clockTick())).toList(), passageZones.crossings(), false, runState.endCandidate(), choice.ledger().ends(),
             crossingLearning.learningState(), lineRun.lineSnapshot() != null ? lineRun.lineSnapshot() : search.state(),
-            userPortals.snapshot(), pilot.exitState(), selection.plan(), lineRun.lineState(pilot.selectionCrossing(), pilot.crossCell()));
+            userPortals.snapshot(), pilot.exitState(), selection.savedPlan(), lineRun.lineState(pilot.selectionCrossing(), pilot.crossCell()));
     }
 
     void restore(HunterPilotState state) {
@@ -93,7 +95,7 @@ public final class HunterSessionKeeper {
         branchControl.clearBranch();
         acquisition.deferAcquisition();
         branch.reopenFrontiers();
-        String restored = branchControl.applyBranch();
+        String restored = branchControl.restoreAtStart(state.selection() != null || state.line() != null || HunterMapOrders.goPending(runtime.world().server()));
         session.markRestored();
         branchControl.logRestored(restored);
         selection.restore(state.selection());

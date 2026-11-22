@@ -22,6 +22,7 @@ public final class HunterAcquisition {
     private boolean arrival;
     private boolean acquired;
     private boolean nothingToAcquire;
+    private Double viewHeading;
     private String acquireFailure;
 
 
@@ -30,6 +31,14 @@ public final class HunterAcquisition {
     public void closeStartWindow() { startWindow = false; }
 
     public boolean settled() { return acquired || acquireFailure != null || nothingToAcquire || anchorReturn != null; }
+
+    public void noteViewStart(double heading) { viewHeading = heading; }
+
+    public boolean viewStart() { return viewHeading != null; }
+
+    public double viewHeading() { return viewHeading; }
+
+    public void clearViewStart() { viewHeading = null; }
 
     public boolean arrival() { return arrival; }
 

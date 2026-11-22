@@ -86,6 +86,11 @@ public final class HunterMapOrders {
     private static boolean goes(Order order) { return order.kind() == Kind.GO_POINT || order.kind() == Kind.GO_CELL || order.selection()
         || order.kind() == Kind.CROSS_PORTAL || order.kind() == Kind.CROSS_CELL; }
 
+    public static boolean goPending(String server) {
+        Queue<Order> queue = PENDING.get(String.valueOf(server));
+        return queue != null && queue.stream().anyMatch(HunterMapOrders::goes);
+    }
+
     private static Order next(String server) {
         Queue<Order> queue = PENDING.get(String.valueOf(server));
         return queue == null ? null : queue.peek();

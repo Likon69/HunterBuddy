@@ -6,19 +6,26 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.trail.map.HunterTrailMap;
 import java.util.List;
 
-final class HunterOrderedBranchEntry {
+public final class HunterOrderedBranchEntry {
     private HunterOrderedBranchEntry() {}
 
     private static final int MAX_CHUNKS = 3;
 
-    static void enter(HunterRoute route, String given, long cell, double heading) {
+    public static boolean available(HunterRoute route, long cell) {
+        HunterTrailMap map = route.runtime().regions().grid() == null ? null : route.runtime().regions().grid().trailMap();
+        if (map == null) return false;
+        HunterTrailMap.Branch branch = resolve(map, null, cell);
+        return branch != null && !branch.line().isEmpty();
+    }
+
+    public static String enter(HunterRoute route, String given, long cell, double heading) {
         HunterTrailMap map = route.runtime().regions().grid().trailMap();
         HunterTrailMap.Branch branch = resolve(map, given, cell);
         if (branch == null || branch.line().isEmpty()) {
             route.runtime().log("ORDER_BRANCH_NONE given=" + given + " reason=no loaded branch within " + MAX_CHUNKS + " chunks of the click");
             route.branchControl().beginArrivalAcquisition(heading);
             route.runtime().log("ORDER_ARRIVAL_ACQUISITION heading=" + Math.round(Math.toDegrees(heading)));
-            return;
+            return null;
         }
         String branchId = branch.id();
         List<Long> line = branch.line();
@@ -30,6 +37,7 @@ final class HunterOrderedBranchEntry {
         HunterMapOrders.place(route.runtime().world().server(), new HunterMapOrders.Order(HunterMapOrders.Kind.FOLLOW_SELECTION, List.of(branchId),
             route.session().dimension(), line.get(at), forward ? along : along + Math.PI));
         route.runtime().log("ORDER_BRANCH_ENTERED branch=" + branchId + " given=" + given + " forward=" + forward + " heading=" + Math.round(Math.toDegrees(heading)));
+        return branchId;
     }
 
     private static HunterTrailMap.Branch resolve(HunterTrailMap map, String given, long cell) {

@@ -3,6 +3,7 @@ package com.hunterbuddy.behavior.hunter.route.composition;
 import com.hunterbuddy.behavior.core.result.ExitReason;
 import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.core.runtime.Sensors;
+import com.hunterbuddy.behavior.hunter.route.acquisition.HunterEnterViewBranch;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckContext;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossingFailures;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterSkipCrossingTree;
@@ -39,6 +40,8 @@ import com.hunterbuddy.behavior.hunter.route.orders.HunterChooseLandDestination;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterLandingSite;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterNoteLandFlightFailure;
+import com.hunterbuddy.behavior.hunter.route.orders.HunterOrderedBranchEntry;
+import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterReachOrderPoint;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterRefuseOrderFlight;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterRequireLandedDry;
@@ -107,8 +110,15 @@ public final class HunterPilotTree {
             resumeSuspended(route),
             searchForGroups(route),
             relaunchWhenStalled(route),
+            enterViewBranch(route),
             flyTrail(route),
             acquireTrail(route));
+    }
+
+    private static Node enterViewBranch(HunterRoute route) {
+        return HunterTreeKit.guard("view-start-entry", () -> route.acquisition().viewStart()
+            && HunterOrderedBranchEntry.available(route, HunterCell.key(route.navigation().x(), route.navigation().z())),
+            HunterTreeKit.fallback("VIEW_BRANCH_ENTRY", new Timeout(Integer.MAX_VALUE, new HunterEnterViewBranch(route)), new HunterNoteRouteFailure(route, "VIEW_BRANCH_ENTRY")));
     }
 
     private static Node fallingTowardLava(HunterRoute route) {

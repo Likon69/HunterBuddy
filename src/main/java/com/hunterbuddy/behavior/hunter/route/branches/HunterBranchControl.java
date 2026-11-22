@@ -105,6 +105,17 @@ public final class HunterBranchControl {
         return "CONTINUE";
     }
 
+    public String restoreAtStart(boolean orderWaiting) {
+        if (orderWaiting || !player.present()) return applyBranch();
+        double view = Math.toRadians(player.yaw() + 90);
+        acquisition.beginHeading(view);
+        acquisition.noteViewStart(view);
+        search.end("VIEW_START");
+        HunterGrid grid = runtime.regions().grid();
+        if (grid != null) grid.trailMap().trace().end();
+        return "ACQUIRE reason=view";
+    }
+
     public void clearBranch() {
         HunterGrid mapGrid = runtime.regions().grid();
         if (mapGrid != null) mapGrid.trailMap().release();

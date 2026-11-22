@@ -80,7 +80,7 @@ public final class HunterPilotOrders {
         List<HunterMapOrders.Order> held = new ArrayList<>();
         for (HunterMapOrders.Order order : HunterMapOrders.drain(server)) {
             if (order.kind() == HunterMapOrders.Kind.LAND) { held.add(order); continue; }
-            if (order.selection()) { held.add(order); continue; }
+            if (order.selection()) { acquisition.clearViewStart(); held.add(order); continue; }
             if (order.kind() == HunterMapOrders.Kind.FORGET_POINT || order.kind() == HunterMapOrders.Kind.FORGET_VISIBLE) { forget(server, order); continue; }
             if (selection.active()) {
                 held.add(order);
@@ -92,6 +92,7 @@ public final class HunterPilotOrders {
                 noteWaiting(server, order);
                 continue;
             }
+            if (order.kind() != HunterMapOrders.Kind.CANCEL) acquisition.clearViewStart();
             switch (order.kind()) {
                 case GO_POINT -> {
                     if (directAllowed() || resumedForOrder(order.exits().getFirst())) goOrder(order.exits().getFirst());

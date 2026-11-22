@@ -38,6 +38,7 @@ public final class HunterSelectionRun {
     private boolean limitShown;
     private HunterFollowGoal goal;
     private int budget;
+    private String viewBranch;
 
 
     public boolean active() { return plan != null; }
@@ -46,6 +47,11 @@ public final class HunterSelectionRun {
     public boolean accessing() { return active() && !finished() && phase == Phase.ACCESS; }
     public boolean following() { return active() && !finished() && phase == Phase.FOLLOW; }
     public HunterSelectionPlan plan() { return plan; }
+    public HunterSelectionPlan savedPlan() { return viewPlan(plan) ? null : plan; }
+    public void markViewBranch(String id) { viewBranch = id; }
+    private boolean viewPlan(HunterSelectionPlan value) {
+        return viewBranch != null && value != null && value.steps().size() == 1 && viewBranch.equals(value.steps().getFirst().id());
+    }
     List<Long> line() { return line; }
     public boolean contains(long cell) { settle(); return corridor.contains(cell); }
     boolean waiting() { return waiting; }
@@ -72,6 +78,7 @@ public final class HunterSelectionRun {
     }
 
     void install(HunterSelectionPlan value, Map<String, HunterTrailMap.Branch> branches) {
+        if (!viewPlan(value)) viewBranch = null;
         plan = value;
         phase = Phase.PENDING;
         skipped.clear();
@@ -139,6 +146,7 @@ public final class HunterSelectionRun {
             runtime.log("SELECTION_SKIP " + number + " id=" + plan.current().id() + " reason=" + reason);
             skipped.put(plan.current().id(), "skipped " + number + ": " + reason);
         }
+        viewBranch = null;
         plan = plan.next();
         phase = Phase.PENDING;
         waiting = false;
@@ -155,6 +163,7 @@ public final class HunterSelectionRun {
         corridor.clear();
         reading = null;
         waiting = false;
+        viewBranch = null;
         plan = null;
         prepared.clear();
         line = List.of();
@@ -168,6 +177,7 @@ public final class HunterSelectionRun {
         corridor.clear();
         reading = null;
         waiting = false;
+        viewBranch = null;
         plan = null;
         prepared.clear();
         line = List.of();
