@@ -6,10 +6,11 @@ import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.hunter.crossing.approach.HunterFindNativeLandingFloor;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckContext;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterRequirePortalFlightBudget;
-import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalLandingFloor;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterReusedPortalTree;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterRetargetAirApproach;
+import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit;
+import com.hunterbuddy.behavior.hunter.route.orders.HunterRequireLandedDry;
 import com.hunterbuddy.behavior.mc.flight.FlightPlan;
 import com.hunterbuddy.behavior.nodes.flight.BaritoneElytraTo;
 import com.hunterbuddy.behavior.nodes.flow.Condition;
@@ -61,7 +62,7 @@ public final class HunterNativeTravelTree {
             new HunterRequirePortalFlightBudget(check), FlightEquipmentTree.wear(plan, true), FlightEquipmentTree.rockets(plan),
             new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK), LeasePolicy.WAIT,
                 new SteadyFlight(plan, new HunterFindNativeLandingFloor(course, check))),
-            new HunterAimNativePath(course), approachPortalFloor(course, plan))));
+            new HunterAimNativePath(course), approachPortalFloor(course, plan, check.route()))));
     }
 
     private static Node nativePortalAttempt(HunterNativeCourse course) {
@@ -164,24 +165,20 @@ public final class HunterNativeTravelTree {
         return new Selector("fallback(" + branch.name() + ")", new RecordFailure(HunterNativeCourse.failureKey(), branch), new HunterNoteNativeFailure(course));
     }
 
-    private static Node approachPortalFloor(HunterNativeCourse course, FlightPlan plan) {
+    private static Node approachPortalFloor(HunterNativeCourse course, FlightPlan plan, HunterRoute route) {
         return new ReactiveSelector("approach-selected-portal-floor",
-                held(new Condition("portal-landing-due", course::landingDue), handOffAndLandAtPortal(course, plan)),
+                held(new Condition("portal-landing-due", course::landingDue), handOffAndLandAtPortal(course, plan, route)),
                 new Guard(new Condition("approaching-portal-floor", sensors -> !course.flightState().launched() && !course.landingDue(sensors)),
                     new Sequence("fly-until-portal-handoff", nativePortalAttempt(course),
                         new Fail(FailureCode.UNREACHABLE, "native portal flight ended before the selected landing handoff"))));
     }
 
-    private static Node handOffAndLandAtPortal(HunterNativeCourse course, FlightPlan plan) {
-        return new Sequence("land-at-selected-portal-floor",
-                    new HunterHandOffToLanding(course), new Landing(new Timeout(HunterTreeKit.ticks(course.settings().integer("portal-stage-seconds")),
-                        new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK), LeasePolicy.WAIT, confirmPortalTouchdown(plan)))));
-    }
-
-    private static Node confirmPortalTouchdown(FlightPlan plan) {
-        return new Sequence("touch-down-at-portal",
-                            new Timeout(TOUCHDOWN_TICKS, new Touchdown(plan, point -> HunterPortalLandingFloor.allowed(plan.world(), point))),
-                            new Timeout(CONFIRM_TICKS, new ConfirmFlightArrival(plan, point -> HunterPortalLandingFloor.allowed(plan.world(), point))));
+    private static Node handOffAndLandAtPortal(HunterNativeCourse course, FlightPlan plan, HunterRoute route) {
+        return new Timeout(HunterTreeKit.ticks(course.settings().integer("portal-stage-seconds")),
+            new Sequence("land-with-baritone", new HunterAimLandingFloor(course),
+                new WithLease(Set.of(Resource.BARITONE, Resource.ROCKETS), LeasePolicy.WAIT,
+                    new BaritoneElytraTo(HunterNativeCourse.destinationKey(), plan.baritone(), plan.outputs())),
+                new Timeout(CONFIRM_TICKS, new HunterRequireLandedDry(route))));
     }
 
     private static Node retryTakeoff(HunterNativeCourse course) {

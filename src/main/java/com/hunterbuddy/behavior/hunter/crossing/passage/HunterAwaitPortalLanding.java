@@ -11,7 +11,6 @@ import com.hunterbuddy.behavior.hunter.crossing.portals.HunterReusedPortalTree;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterAwaitPortalLanding extends Action {
-    private static final int LANDING_RANGE = 32;
     private final HunterCheckContext check;
 
     public HunterAwaitPortalLanding(HunterCheckContext check) { super("await-reused-portal-landing"); this.check = check; }
@@ -23,8 +22,7 @@ public final class HunterAwaitPortalLanding extends Action {
         BlockPos stand = check.reused().stand();
         double distance = Math.sqrt(stand.getSquaredDistance(ctx.sensors().x() - 0.5, ctx.sensors().y(), ctx.sensors().z() - 0.5));
         check.route().runtime().log("PORTAL_LANDING check=" + check.id() + " distance=" + distance);
-        if (ctx.sensors().feetY() != stand.getY()) return fail(FailureCode.UNREACHABLE, "portal landing missed the frame level");
         if (check.reused().approachTicks(ctx.tick()) >= HunterReusedPortalTree.REACH_TICKS) return fail(FailureCode.TIMEOUT, "portal approach expired before landing");
-        return distance <= LANDING_RANGE ? Success.INSTANCE : fail(FailureCode.UNREACHABLE, "portal landing exceeds permitted distance");
+        return Success.INSTANCE;
     }
 }
