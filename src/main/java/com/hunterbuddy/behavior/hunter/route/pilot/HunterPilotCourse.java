@@ -52,6 +52,8 @@ public final class HunterPilotCourse {
 
     private final HunterCourseSearch search = new HunterCourseSearch();
 
+    private DeadEndFailure deadEndFailure;
+
     private final List<String> searchRefusals = new ArrayList<>();
 
     private final Map<Long, HunterCellKnowledge> knowledge = new HashMap<>();
@@ -87,6 +89,8 @@ public final class HunterPilotCourse {
     }
 
     private boolean reviseDeadEnd(Set<Long> selectedLine) {
+        DeadEndFailure attempt = new DeadEndFailure(course.end(), position.grid().perceptionRevision(), cellOf(position.point()));
+        if (attempt.equals(deadEndFailure)) return false;
         int index = course.index();
         int limit = (int) Math.ceil(extensionRules(selectedLine).reach());
         List<Long> removed = new ArrayList<>();
@@ -99,8 +103,11 @@ public final class HunterPilotCourse {
             return true;
         }
         course.restore(removed, index);
+        deadEndFailure = attempt;
         return false;
     }
+
+    private record DeadEndFailure(long end, long revision, long player) {}
 
     public void extendCourse() {
         HunterCourse course = this.course;
