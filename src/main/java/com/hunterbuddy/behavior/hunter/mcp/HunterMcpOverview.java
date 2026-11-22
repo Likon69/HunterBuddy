@@ -63,7 +63,10 @@ final class HunterMcpOverview {
         Optional<McpOverviewBot> bot = current == dimension ? Optional.of(new McpOverviewBot(
             HunterCell.key((int) Math.floor(player.getX() / BLOCKS_PER_CHUNK), (int) Math.floor(player.getZ() / BLOCKS_PER_CHUNK)),
             McpCompass.heading(player.getYaw()))) : Optional.empty();
-        return new McpOverviewScene(dimension.name(), frame, paths, branches.size(), openEnds(), portals(), order(), bot, pending > 0);
+        Set<Long> flown = atlas.terrain().flownChunks((int) Math.floor(frame.minX()), (int) Math.floor(frame.minZ()),
+            (int) Math.ceil(frame.maxX()) - 1, (int) Math.ceil(frame.maxZ()) - 1);
+        return new McpOverviewScene(dimension.name(), frame, paths, branches.size(), openEnds(), portals(), order(), bot, pending > 0, flown,
+            atlas.terrain().importing());
     }
 
     private void ensureAvailable() {
@@ -73,6 +76,7 @@ final class HunterMcpOverview {
     private McpOverviewFrame frame(double centerX, double centerZ) {
         if (radius.isPresent()) return McpOverviewFrame.around(centerX, centerZ, radius.getAsInt());
         HunterAtlasData.Bounds bounds = atlas.bounds();
+        if (bounds == null && atlas.terrain().importing()) throw new IllegalArgumentException("map loading: retry shortly");
         if (bounds == null) throw new IllegalArgumentException("no trail known in " + dimension.name());
         return new McpOverviewFrame(bounds.minX(), bounds.minZ(), bounds.maxX(), bounds.maxZ());
     }

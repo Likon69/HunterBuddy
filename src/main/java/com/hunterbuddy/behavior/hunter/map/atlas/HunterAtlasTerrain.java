@@ -80,6 +80,20 @@ public final class HunterAtlasTerrain {
     HunterAtlasData.Bounds bounds() { return bounds; }
     Map<Long, HunterAtlasTerrainTile> tiles() { return published; }
     public boolean loading() { return !ready || revision == 0 && busy.get(); }
+    public boolean importing() { return !ready || !imports.isEmpty(); }
+
+    public Set<Long> flownChunks(int minX, int minZ, int maxX, int maxZ) {
+        Set<Long> flown = new HashSet<>();
+        for (HunterAtlasTerrainTile tile : published.values()) {
+            int originX = HunterCell.x(tile.key()) * HunterRegion.CHUNKS, originZ = HunterCell.z(tile.key()) * HunterRegion.CHUNKS;
+            if (originX > maxX || originX + HunterRegion.CHUNKS - 1 < minX || originZ > maxZ || originZ + HunterRegion.CHUNKS - 1 < minZ) continue;
+            for (int index = 0; index < HunterRegion.CHUNKS * HunterRegion.CHUNKS; index++) {
+                int x = originX + index % HunterRegion.CHUNKS, z = originZ + index / HunterRegion.CHUNKS;
+                if (tile.cell(index) == HunterAtlasTerrainTile.FLOWN && x >= minX && x <= maxX && z >= minZ && z <= maxZ) flown.add(HunterCell.key(x, z));
+            }
+        }
+        return flown;
+    }
 
     void observe(HunterGrid grid, HunterRoute route, int x, int z, int radius, long tick) {
         if (resetting || grid == null) return;

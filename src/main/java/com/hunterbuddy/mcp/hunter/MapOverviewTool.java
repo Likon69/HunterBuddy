@@ -49,8 +49,14 @@ public final class MapOverviewTool implements McpTool {
         counts.addProperty("branches", scene.branches());
         counts.addProperty("openEnds", scene.openEnds().size());
         counts.addProperty("portals", scene.portals().size());
+        counts.addProperty("flownCells", image.flownCells());
+        counts.addProperty("branchCells", image.branchCells());
+        counts.addProperty("branchCellsFlown", image.branchCellsFlown());
+        counts.addProperty("followedCells", image.followedCells());
+        counts.addProperty("followedCellsFlown", image.followedCellsFlown());
         result.add("counts", counts);
         result.addProperty("loading", scene.loading());
+        result.addProperty("flownPartial", scene.flownPartial());
         return result;
     }
 }

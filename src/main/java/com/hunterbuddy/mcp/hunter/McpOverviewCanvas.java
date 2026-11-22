@@ -5,7 +5,7 @@ import java.util.Arrays;
 import java.util.List;
 
 final class McpOverviewCanvas {
-    private static final String PRIORITY = ".+#oP!@";
+    private static final String PRIORITY = ".,+=#%oP!@";
     private final char[][] cells;
 
     McpOverviewCanvas(int columns, int rows) {
