@@ -51,3 +51,11 @@ libs/*.jar
 !libs/XaeroPlus-2.33.1+fabric-1.21.11-WM1.41.2-MM26.1.4.jar
 !libs/xaerominimap-fabric-1.21.11-26.1.4.jar
 !libs/xaeroworldmap-fabric-1.21.11-1.41.2.jar
+
+# local tests, simulation and research
+logs/
+research/
+experiments/
+simulation-data/
+src/test/java/com/hunterbuddy/behavior/
+src/test/resources/
