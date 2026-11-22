@@ -21,6 +21,7 @@ public final class HunterNoteNativeFailure extends Action {
         try {
             var failure = RecordFailure.recorded(ctx, HunterNativeCourse.failureKey());
             course.flightState().noteFailure(failure);
+            course.judgeRelaunch(ctx.sensors());
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.FAULT, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }

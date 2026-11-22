@@ -12,7 +12,7 @@ public final class HunterNativeFlightState {
     public void noteLaunched() { launched = true; }
     void noteArrived() { arrived = true; }
     void launchPrepared() { prepared = true; launched = true; }
-    void resumeTakeoff() { failureCode = null; failureReason = null; }
+    void clearFailure() { failureCode = null; failureReason = null; }
     void noteFailure(com.hunterbuddy.behavior.core.result.Failure failure) {
         failureCode = failure == null ? FailureCode.FAULT : failure.code();
         failureReason = failure == null ? "no recorded native failure" : failure.reason();

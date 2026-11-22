@@ -15,7 +15,7 @@ public final class HunterResumeTakeoff extends Action {
 
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
-        course.flightState().resumeTakeoff();
+        course.flightState().clearFailure();
         return Success.INSTANCE;
     }
 }

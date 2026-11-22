@@ -18,7 +18,7 @@ public final class HunterMarkNativeArrived extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            course.flightState().noteArrived();
+            course.noteArrived();
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.FAULT, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }

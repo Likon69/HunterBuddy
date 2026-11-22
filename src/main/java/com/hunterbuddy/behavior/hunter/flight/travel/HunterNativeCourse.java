@@ -30,6 +30,7 @@ public class HunterNativeCourse {
     private final HunterNativeTakeoff takeoffState = new HunterNativeTakeoff();
     private final HunterNativeFlightState flightState = new HunterNativeFlightState();
     private final HunterNativeCommand commandState = new HunterNativeCommand();
+    private final HunterNativeRelaunch relaunchState = new HunterNativeRelaunch();
 
     private static final int MAX_TAKEOFF_RETRIES = 3;
     private static final int TAKEOFF_PILLAR_BLOCKS = 3;
@@ -57,14 +58,34 @@ public class HunterNativeCourse {
         return retargets.reason(distanceToCommanded(ctx.sensors()), turnTo(heading), deviationFromCommanded(desired), ctx.tick());
     }
 
-    boolean finished() { return flightState.arrived() || failed() && !takeoffRecoveryDue() && !takeoffStuck(); }
+    boolean finished() { return flightState.arrived() || failed() && !takeoffRecoveryDue() && !takeoffStuck() && !relaunchState.pending(); }
+    boolean relaunchDue() { return relaunchState.pending(); }
+    void enableRelaunch() { relaunchState.enable(); }
+    void judgeRelaunch(Sensors sensors) {
+        relaunchState.judge(flightState.failureCode() == FailureCode.UNREACHABLE && sensors.onGround() && !sensors.gliding()
+            && commandState.commanded() != null && distanceToCommanded(sensors) > BaritoneElytraTo.ARRIVAL_RANGE, plan.course().destination());
+    }
+    void relaunch() {
+        BlockPos goal = plan.course().destination();
+        int attempt = relaunchState.begin(goal);
+        log.accept("FLIGHT_RELAUNCH reason=landed en route attempt=" + attempt + "/" + HunterNativeRelaunch.MAX_RELAUNCHES
+            + " remaining=" + Math.round(plan.distance(goal)));
+        flightState.clearFailure();
+    }
+    void noteArrived() {
+        flightState.noteArrived();
+        relaunchState.reset();
+    }
     boolean takeoffRecoveryDue() { return flightState.failureCode() == FailureCode.TAKEOFF_FAILED && takeoffState.takeoffAttempts() < MAX_TAKEOFF_RETRIES; }
     boolean takeoffStuck() { return flightState.failureCode() == FailureCode.TAKEOFF_FAILED && takeoffState.takeoffAttempts() >= MAX_TAKEOFF_RETRIES
         && !takeoffState.takeoffStopped(); }
     HunterTakeoffExit stuckExit() { return HunterTakeoffExit.choose(takeoffState.stuckPillared(), pillarAvailable(), spareObsidian(), TAKEOFF_PILLAR_BLOCKS); }
     int spareObsidian() { return Math.max(0, plan.world().count(Items.OBSIDIAN) - ConsumablePolicy.OBSIDIAN_RESERVE); }
     String stuckReason() { return "takeoff failed after " + MAX_TAKEOFF_RETRIES + " retries"; }
-    public void noteAirborne() { takeoffState.noteAirborne(); }
+    public void noteAirborne() {
+        takeoffState.noteAirborne();
+        relaunchState.noteAirborne();
+    }
     boolean pillarDry(Sensors sensors) {
         return !sensors.inLava() && pillarColumnDry();
     }
@@ -142,6 +163,6 @@ public class HunterNativeCourse {
 
     void resumeAfterPillar() {
         takeoffState.resumeAfterPillar();
-        flightState.resumeTakeoff();
+        flightState.clearFailure();
     }
 }

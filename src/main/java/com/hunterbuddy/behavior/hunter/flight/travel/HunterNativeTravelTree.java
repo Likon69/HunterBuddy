@@ -53,6 +53,7 @@ public final class HunterNativeTravelTree {
     }
 
     static Node airborne(HunterNativeCourse course) {
+        course.enableRelaunch();
         return build(course, HunterNativeTravelTree::flyWithRetargetingAsPeer);
     }
 
@@ -79,6 +80,7 @@ public final class HunterNativeTravelTree {
         return new ReactiveSelector("native-elytra-travel",
             recoverTakeoff(course),
             recoverStuckTakeoff(course),
+            relaunchWhenLandedEnRoute(course),
             new Guard(new Condition("native-failed", sensors -> course.failed()), new Succeed()),
             refuseInvalidSettings(course),
             landWhenDue(course),
@@ -97,6 +99,10 @@ public final class HunterNativeTravelTree {
     private static Node recoverStuckTakeoff(HunterNativeCourse course) {
         return held(new Condition("takeoff-stuck", sensors -> course.takeoffStuck()),
             exitStuckTakeoff(course));
+    }
+
+    private static Node relaunchWhenLandedEnRoute(HunterNativeCourse course) {
+        return held(new Condition("landed-en-route", sensors -> course.relaunchDue()), new HunterRelaunchNativeFlight(course));
     }
 
     private static Node stopStuckTakeoff(HunterNativeCourse course) {
@@ -176,8 +182,10 @@ public final class HunterNativeTravelTree {
     private static Node handOffAndLandAtPortal(HunterNativeCourse course, FlightPlan plan, HunterRoute route) {
         return new Timeout(HunterTreeKit.ticks(course.settings().integer("portal-stage-seconds")),
             new Sequence("land-with-baritone", new HunterAimLandingFloor(course),
-                new WithLease(Set.of(Resource.BARITONE, Resource.ROCKETS), LeasePolicy.WAIT,
-                    new BaritoneElytraTo(HunterNativeCourse.destinationKey(), plan.baritone(), plan.outputs())),
+                new Selector("baritone-lands-or-already-landed",
+                    new WithLease(Set.of(Resource.BARITONE, Resource.ROCKETS), LeasePolicy.WAIT,
+                        new BaritoneElytraTo(HunterNativeCourse.destinationKey(), plan.baritone(), plan.outputs())),
+                    new Condition("landed-on-the-ground", sensors -> sensors.onGround() && !sensors.gliding())),
                 new Timeout(CONFIRM_TICKS, new HunterRequireLandedDry(route))));
     }
 
