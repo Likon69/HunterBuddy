@@ -426,6 +426,12 @@ public final class HunterRegear {
                 shulker.restore(ctx);
                 shulker.signature();
             }
+            if (started && !done && !standing()) {
+                runtime.log("REGEAR_STATE_DROPPED reason=" + (needs.triggered() ? "restarting here" : "no minimum below its threshold"));
+                reset();
+                save(ctx, "reset");
+                return;
+            }
             if (resetRequested) {
                 if (standing()) runtime.log("REGEAR_FORGOTTEN left=" + String.join(", ", standingItems()));
                 reset();
