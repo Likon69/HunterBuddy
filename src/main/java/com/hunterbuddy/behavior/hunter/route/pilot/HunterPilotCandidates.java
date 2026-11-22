@@ -154,6 +154,7 @@ final class HunterPilotCandidates {
             + HunterPilotCourse.describe(HunterPilotCourse.cellOf(position.point())) + " outcome=" + goalsRun.frontPlan().outcome()
             + " front=" + HunterPilotCourse.describe(goalsRun.frontPlan().outcome() == HunterFrontPath.Outcome.FRONT ? goalsRun.frontPlan().path().getLast()
                 : null) + " pathLen=" + goalsRun.frontPlan().path().size()
+            + " flown=" + position.grid().flownCount(goalsRun.frontPlan().path())
             + " view=" + goalsRun.frontPlan().census().view() + " far=" + goalsRun.frontPlan().census().far() + " edges=" + goalsRun.frontPlan().census().edges()
             + " goal=" + HunterPilotCourse.describe(goalsRun.frontGoal() == null ? null : goalsRun.frontGoal().target()) + " reason=" + reason
             + (goalsRun.frontGoal() == null ? " cut=0 cutDx=unknown cutDz=unknown" : goalsRun.frontGoal().sectionLog()) + goalMeasure());

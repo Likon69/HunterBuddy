@@ -105,11 +105,14 @@ final class HunterTrailFrontiers {
         long cap = line.getLast();
         double tangent = HunterPolyline.tangent(line);
         if (!Double.isFinite(tangent)) return;
-        int trail = 0, pending = 0, unknown = 0, other = 0, farthest = 0;
+        int trail = 0, pending = 0, unknown = 0, other = 0, farthest = 0, flown = 0, counted = 0;
         for (int dx = -FRONT_SCAN_CHUNKS; dx <= FRONT_SCAN_CHUNKS; dx++) for (int dz = -FRONT_SCAN_CHUNKS; dz <= FRONT_SCAN_CHUNKS; dz++) {
             double along = dx * Math.cos(tangent) + dz * Math.sin(tangent);
             if (along <= 0) continue;
-            switch (view.knowledge(HunterCell.key(HunterCell.x(cap) + dx, HunterCell.z(cap) + dz)).state()) {
+            long ahead = HunterCell.key(HunterCell.x(cap) + dx, HunterCell.z(cap) + dz);
+            counted++;
+            if (view.grid().wasFlown(ahead)) flown++;
+            switch (view.knowledge(ahead).state()) {
                 case TRAIL -> { trail++; farthest = Math.max(farthest, (int) Math.round(along)); }
                 case PENDING -> pending++;
                 case UNKNOWN -> unknown++;
@@ -119,7 +122,7 @@ final class HunterTrailFrontiers {
         if (geometry.logTick() - tipFrontLoggedAt >= TIP_FRONT_LOG_TICKS) {
             tipFrontLoggedAt = geometry.logTick();
             geometry.log().accept("TIP_FRONT grown=" + grown + " trailAhead=" + trail + " farthestTrail=" + farthest
-                + " pending=" + pending + " unknown=" + unknown + " other=" + other);
+                + " pending=" + pending + " unknown=" + unknown + " other=" + other + " flown=" + flown + " counted=" + counted);
         }
     }
 

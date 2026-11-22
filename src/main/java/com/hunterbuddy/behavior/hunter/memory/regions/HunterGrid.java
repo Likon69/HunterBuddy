@@ -37,6 +37,7 @@ public final class HunterGrid {
     public boolean isLoaded(long key) { return coverage.isLoaded(key); }
     public boolean wasReceived(long key) { return coverage.wasReceived(key); }
     public boolean wasFlown(long key) { return coverage.wasFlown(key); }
+    public int flownCount(Collection<Long> cells) { return (int) cells.stream().filter(coverage::wasFlown).count(); }
     public void noteFlown(long key) { coverage.noteFlown(key); }
     public Optional<HunterGridBits> bits() { return coverage.bits(); }
     public void restoreBits(HunterGridBits bits) { coverage.restoreBits(bits); }
