@@ -4,13 +4,13 @@ import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterRegion;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
-import java.util.HashMap;
-import java.util.Map;
+import it.unimi.dsi.fastutil.longs.Long2BooleanOpenHashMap;
+import java.util.function.LongPredicate;
 
 public final class HunterTrailFronts {
     private final HunterTrailChunks chunks;
-    private final Map<Long, Boolean> trails = new HashMap<>();
-    private final Map<Long, Boolean> known = new HashMap<>();
+    private final Long2BooleanOpenHashMap trails = new Long2BooleanOpenHashMap();
+    private final Long2BooleanOpenHashMap known = new Long2BooleanOpenHashMap();
     private long revision = -1;
     private long player;
     private int radius;
@@ -43,11 +43,11 @@ public final class HunterTrailFronts {
     }
 
     boolean trail(HunterGrid grid, HunterDimension dimension, long cell) {
-        return trails.computeIfAbsent(cell, key -> chunks.era(grid, dimension, HunterCell.x(key), HunterCell.z(key)).trail());
+        return trails.computeIfAbsent(cell, (LongPredicate) key -> chunks.era(grid, dimension, HunterCell.x(key), HunterCell.z(key)).trail());
     }
 
     public boolean front(HunterGrid grid, HunterDimension dimension, long cell) {
-        return known.computeIfAbsent(cell, key -> trail(grid, dimension, key) && touchesNeverLoaded(grid, dimension, key));
+        return known.computeIfAbsent(cell, (LongPredicate) key -> trail(grid, dimension, key) && touchesNeverLoaded(grid, dimension, key));
     }
 
     public boolean inside(long center, long cell) {

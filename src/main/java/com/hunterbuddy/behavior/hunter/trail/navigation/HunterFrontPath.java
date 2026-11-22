@@ -3,10 +3,12 @@ package com.hunterbuddy.behavior.hunter.trail.navigation;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
+import it.unimi.dsi.fastutil.longs.Long2IntLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2IntMap;
+import it.unimi.dsi.fastutil.longs.Long2LongLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2LongMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
@@ -49,10 +51,10 @@ public final class HunterFrontPath {
     private final HunterFrontGoal.Goal produced;
     private final Double preferred;
     private Double pickHeading;
-    private final Map<Long, Long> parent = new LinkedHashMap<>();
-    private final Map<Long, Integer> depths = new LinkedHashMap<>();
-    private final Map<Long, Integer> fronts = new LinkedHashMap<>();
-    private final Map<Long, Integer> edges = new LinkedHashMap<>();
+    private final Long2LongMap parent = new Long2LongLinkedOpenHashMap();
+    private final Long2IntMap depths = new Long2IntLinkedOpenHashMap();
+    private final Long2IntMap fronts = new Long2IntLinkedOpenHashMap();
+    private final Long2IntMap edges = new Long2IntLinkedOpenHashMap();
     private List<Long> level = new ArrayList<>();
     private int depth;
 
@@ -96,7 +98,7 @@ public final class HunterFrontPath {
         seed();
         if (level.isEmpty()) return NOWHERE;
         while (!level.isEmpty()) {
-            level.stream().filter(terrain::front).forEach(cell -> fronts.put(cell, depth));
+            level.stream().filter(terrain::front).forEach(cell -> fronts.put(cell.longValue(), depth));
             level = following();
             depth++;
         }
@@ -132,7 +134,7 @@ public final class HunterFrontPath {
     private Optional<Long> deadEnd() {
         if (produced == null || !produced.onBranch() || produced.cell() == player || !parent.containsKey(produced.cell())) return Optional.empty();
         Set<Long> kin = new LinkedHashSet<>(List.of(produced.cell()));
-        parent.forEach((cell, from) -> { if (kin.contains(from)) kin.add(cell); });
+        for (Long2LongMap.Entry entry : parent.long2LongEntrySet()) if (kin.contains(entry.getLongValue())) kin.add(entry.getLongKey());
         return kin.stream().filter(cell -> forward(cell) && terrain.view(cell) && !terrain.flown(cell)).reduce((best, cell) -> farther(cell, best) ? cell : best);
     }
 
@@ -196,12 +198,12 @@ public final class HunterFrontPath {
                 parent.put(next, at);
                 depths.put(next, depth + 1);
                 cells.add(next);
-            } else if (terrain.fresh(next)) edges.putIfAbsent(at, depth);
+            } else if (terrain.fresh(next) && !edges.containsKey(at)) edges.put(at, depth);
         }
     }
 
     private Found found(Outcome outcome, List<Long> candidates, List<Other> beyond, Census census) {
-        Map<Long, Integer> depths = outcome == Outcome.FRONT ? fronts : edges;
+        Long2IntMap depths = outcome == Outcome.FRONT ? fronts : edges;
         pickHeading = headingFor(candidates);
         long best = pick(outcome, candidates, depths);
         Set<Long> trunk = ancestors(best);
@@ -241,7 +243,7 @@ public final class HunterFrontPath {
         return at;
     }
 
-    private long pick(Outcome outcome, List<Long> candidates, Map<Long, Integer> depths) {
+    private long pick(Outcome outcome, List<Long> candidates, Long2IntMap depths) {
         long best = candidates.getFirst();
         for (long cell : candidates) if (better(cell, best, outcome, depths)) best = cell;
         return best;
@@ -251,7 +253,7 @@ public final class HunterFrontPath {
         return terrain.towardHighway(fragment(cell, attach(cell, ancestors(other))));
     }
 
-    private boolean better(long cell, long best, Outcome outcome, Map<Long, Integer> depths) {
+    private boolean better(long cell, long best, Outcome outcome, Long2IntMap depths) {
         boolean cellToward = branchTowardHighway(cell, best);
         boolean bestToward = branchTowardHighway(best, cell);
         if (cellToward != bestToward) return bestToward;
@@ -263,8 +265,8 @@ public final class HunterFrontPath {
         return outcome == Outcome.FRONT ? deeper < 0 : deeper > 0;
     }
 
-    private boolean tie(long best, List<Long> candidates, Map<Long, Integer> depths) {
-        return pickHeading == null && candidates.stream().filter(cell -> depths.get(cell).equals(depths.get(best))).count() > 1;
+    private boolean tie(long best, List<Long> candidates, Long2IntMap depths) {
+        return pickHeading == null && candidates.stream().filter(cell -> depths.get(cell.longValue()) == depths.get(best)).count() > 1;
     }
 
     private double alignment(long cell, double heading) {

@@ -2,11 +2,12 @@ package com.hunterbuddy.behavior.hunter.memory.regions;
 
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import java.util.HashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.Map;
 
 final class HunterChunkBits {
     static final int WORDS = HunterRegion.CHUNKS * HunterRegion.CHUNKS / Long.SIZE;
-    private final Map<Long, long[]> regions = new HashMap<>();
+    private final Long2ObjectOpenHashMap<long[]> regions = new Long2ObjectOpenHashMap<>();
     private boolean changed;
 
     void add(long chunk) {
