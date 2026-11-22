@@ -124,12 +124,14 @@ public final class HunterAtlasCanvas {
         HunterGroundPoint p = point(group.x() * factor, group.z() * factor);
         int x = (int) Math.round(p.x()), y = (int) Math.round(p.z());
         if (!inside(x, y)) return;
-        if (group.marks().size() > 1) {
+        HunterAtlasData.Mark portalMark = group.marks().stream().filter(candidate -> candidate.marker() == HunterAtlasData.Marker.USER_PORTAL || candidate.marker() == HunterAtlasData.Marker.BOT_PORTAL
+            || candidate.marker() == HunterAtlasData.Marker.PORTAL || candidate.marker() == HunterAtlasData.Marker.USED_PORTAL).findFirst().orElse(null);
+        if (group.marks().size() > 1 && portalMark == null) {
             surface.box(x - 6, y - 5, x + 8, y + 6, 0xee18222e);
             surface.text(x - 4, y - 4, group.marks().size() > 99 ? "99+" : Integer.toString(group.marks().size()), group.color());
             return;
         }
-        HunterAtlasData.Mark mark = group.marks().getFirst();
+        HunterAtlasData.Mark mark = portalMark != null ? portalMark : group.marks().getFirst();
         int color = mark.marker().color;
         if (mark.marker() == HunterAtlasData.Marker.JUNCTION) { surface.box(x, y, x + 1, y + 1, color); return; }
         boolean portalMarker = (mark.marker() == HunterAtlasData.Marker.USER_PORTAL || mark.marker() == HunterAtlasData.Marker.BOT_PORTAL
