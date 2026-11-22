@@ -13,7 +13,6 @@ import net.minecraft.util.math.BlockPos;
 
 public final class HunterUserPortals {
     static final String ARRIVAL = "ARRIVAL";
-    static final String START_ZONE = "START_ZONE";
     private static final String SEPARATOR = "|";
     private final HunterSettings settings;
     private final Consumer<String> log;
@@ -68,8 +67,8 @@ public final class HunterUserPortals {
 
     public void restore(List<String> saved) {
         marked.clear();
-        marked.addAll(saved);
         markedEpoch++;
+        if (saved != null && !saved.isEmpty()) log.accept("PORTAL_USER_MARKS_DROPPED count=" + saved.size());
     }
 
     void migrate(HunterDimension dimension, HunterPortalShape shape) {
@@ -91,8 +90,7 @@ public final class HunterUserPortals {
 
     private String reasonOf(HunterDimension dimension, HunterPortal portal) {
         if (portal.source() != HunterPortal.Source.OBSERVED) return null;
-        if (nearArrival(dimension, portal)) return ARRIVAL;
-        return nearStart(dimension, portal) ? START_ZONE : null;
+        return nearArrival(dimension, portal) ? ARRIVAL : null;
     }
 
     private boolean nearArrival(HunterDimension dimension, HunterPortal portal) {
@@ -101,8 +99,4 @@ public final class HunterUserPortals {
             && Math.hypot(portal.x() - arrival.x(), portal.z() - arrival.z()) <= settings.decimal("user-portal-arrival-radius");
     }
 
-    private boolean nearStart(HunterDimension dimension, HunterPortal portal) {
-        return start != null && !startLeft && start.dimension() == dimension
-            && Math.hypot(portal.x() - start.x(), portal.z() - start.z()) <= settings.integer("user-portal-start-radius");
-    }
 }
