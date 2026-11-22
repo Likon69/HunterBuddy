@@ -9,6 +9,8 @@ import com.hunterbuddy.behavior.hunter.crossing.choice.HunterChooseSkip;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterEndUserCrossingStay;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterQueueOwnPortal;
 import com.hunterbuddy.behavior.hunter.crossing.returns.HunterChooseReturn;
+import com.hunterbuddy.behavior.hunter.crossing.returns.HunterArrivalPortalKind;
+import com.hunterbuddy.behavior.hunter.crossing.returns.HunterSelectArrivalReturn;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirDropTree;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterBlockedFlightAnchor;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterDropFlight;
@@ -83,6 +85,8 @@ public final class HunterRouteTree {
     private static List<Node> refusedOrMissing(HunterRoute route) {
         return List.of(
             guard("crossing-result-known", route.crossingLearning()::crossingResultKnown, fallback("LEARN", new HunterNoteCrossingResult(route), noteRouteFailure(route, "LEARN"))),
+            guard("arrival-hunter-portal", () -> route.crossingRun().crossingNotSelected() && HunterArrivalPortalKind.hunterReason(route) != null, fallback("ARRIVAL_RETURN",
+                new HunterSelectArrivalReturn(route), noteRouteFailure(route, "ARRIVAL_RETURN"))),
             guard("public-leg-refused", route.branch()::publicLegRefused, fallback("ROUTE", new HunterDropRefusedLeg(route), noteRouteFailure(route, "ROUTE"))),
             guard("trail-memory-missing", route::trailMemoryMissing, fallback("ROUTE", endBranch(route, "current trail unavailable", HunterEndPlace.NONE),
                 noteRouteFailure(route, "ROUTE"))),

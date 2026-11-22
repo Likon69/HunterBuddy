@@ -32,6 +32,7 @@ public final class HunterReturnCrossingTree {
         Timeout crossing = new Timeout(HunterAirCrossing.CROSSING_STAGES * step, new RepeatUntil("return-crossing-finished", check::finished, HunterAirCrossing.STAGE_REPEATS,
             new ReactiveSelector("return-crossing",
                 abortFailedReturn(check, step),
+                footingUnderfoot(check, step),
                 persistReturned(check, step),
                 flyBackToSource(check, step),
                 completeReturn(check, step),
@@ -49,6 +50,13 @@ public final class HunterReturnCrossingTree {
             new Sequence("abort-return", HunterCrossingFailures.recover(check), new HunterBeginStage(check, "ABORT"), new HunterAbortCheck(check),
                 persist(check, step)),
             HunterCrossingFailures.persistFailed(check)));
+    }
+
+    private static Node footingUnderfoot(HunterCheckContext check, int step) {
+        HunterArrivalFooting footing = new HunterArrivalFooting(check);
+        return guard("hunter-arrival-needs-footing", footing::needed, checkFallback("FOOTING",
+            new Sequence("place-footing-for-return", new HunterBeginStage(check, "FOOTING"), new Timeout(step, footing.build())),
+            HunterCrossingFailures.fail(check, "FOOTING", FAILURE)));
     }
 
     private static Node persistReturned(HunterCheckContext check, int step) {
