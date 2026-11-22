@@ -10,6 +10,7 @@ import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckRecord;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterNoteCheckArea;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterReadSeenPortal;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterReusedPortalTree;
+import com.hunterbuddy.behavior.hunter.crossing.portals.HunterSeenPortalBudget;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAimAirApproach;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirAnchorTree;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirApproach;
@@ -49,7 +50,7 @@ public final class HunterAirCrossing {
 
     public static Node build(HunterCheckContext check, int step, HunterCheckRecord.Result failure) {
         HunterCrossingDropSite site = new HunterCrossingDropSite(check);
-        Timeout approach = new Timeout(CROSSING_STAGES * step, new RepeatUntil("air-approach-finished", check::airApproachFinished, STAGE_REPEATS,
+        Timeout approach = new Timeout(HunterSeenPortalBudget.ticks(check, CROSSING_STAGES * step), new RepeatUntil("air-approach-finished", check::airApproachFinished, STAGE_REPEATS,
             new ReactiveSelector("air-crossing",
                 HunterReusedPortalTree.build(check),
                 findFrameSite(check, step, failure),

@@ -421,6 +421,7 @@ public final class HunterSkipMemory {
     }
 
     public CompletableFuture<Void> mark(HunterNode node, HunterNode.Skip status) {
+        if (status == HunterNode.Skip.FAILED && node.square() == HunterNode.Square.SEEN_PORTAL) return CompletableFuture.completedFuture(null);
         node.noteSkip(status);
         if (key(node).equals(runState.endCandidate())) runState.noteEndCandidate("");
         synchronize(node);

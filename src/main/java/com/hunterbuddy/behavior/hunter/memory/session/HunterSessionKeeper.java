@@ -7,6 +7,7 @@ import com.hunterbuddy.behavior.hunter.search.HunterSearchSlots;
 import com.hunterbuddy.behavior.hunter.route.line.HunterLineRun;
 import com.hunterbuddy.behavior.hunter.crossing.choice.HunterCrossingLearning;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterPassageZones;
+import com.hunterbuddy.behavior.hunter.crossing.choice.HunterSeenPortalRevival;
 import com.hunterbuddy.behavior.hunter.crossing.choice.HunterSkipMemory;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRunState;
@@ -85,6 +86,8 @@ public final class HunterSessionKeeper {
         session.restoreBranches(state.branches());
         skipMemory.clearSkips();
         state.skips().stream().map(skip -> skip.node(runState.clockTick())).forEach(skipMemory::retainSkip);
+        runtime.log("SEEN_PORTAL_FAILED_CLEARED count=" + HunterSeenPortalRevival.clear(skipMemory.skipsStream().toList(),
+            java.util.Arrays.stream(HunterDimension.values()).map(runtime.regions()::grid).filter(java.util.Objects::nonNull)));
         passageZones.clearCrossings();
         passageZones.crossingsAddAll(state.crossings());
         runState.noteEndCandidate(state.endCandidate());

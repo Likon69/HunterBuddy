@@ -10,6 +10,7 @@ import com.hunterbuddy.behavior.hunter.crossing.check.HunterMarkSkip;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterPersistCheck;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterPortalCheckTree;
 import com.hunterbuddy.behavior.hunter.crossing.choice.HunterNoteCrossingCost;
+import com.hunterbuddy.behavior.hunter.crossing.portals.HunterSeenPortalBudget;
 import com.hunterbuddy.behavior.hunter.crossing.returns.HunterPushCrossing;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNode;
@@ -27,7 +28,7 @@ public final class HunterSkipCrossingTree {
 
     public static Node build(HunterCheckContext check) {
         int step = HunterTreeKit.stageTicks(check.route());
-        Timeout crossing = new Timeout(HunterAirCrossing.CROSSING_STAGES * step, new RepeatUntil("crossing-finished", check::finished, HunterAirCrossing.STAGE_REPEATS,
+        Timeout crossing = new Timeout(HunterSeenPortalBudget.ticks(check, HunterAirCrossing.CROSSING_STAGES * step), new RepeatUntil("crossing-finished", check::finished, HunterAirCrossing.STAGE_REPEATS,
             new ReactiveSelector("skip-crossing",
                 abortFailedCrossing(check, step),
                 finishCrossed(check, step),

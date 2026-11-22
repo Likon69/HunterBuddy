@@ -5,13 +5,13 @@ import com.hunterbuddy.behavior.mc.flight.FlightTerrain;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import net.minecraft.util.math.BlockPos;
 
-final class HunterLandingFloorSearch {
+public final class HunterLandingFloorSearch {
     private static final int WINDOW = 17;
     private static final int LAYERS = 120;
 
     private HunterLandingFloorSearch() {}
 
-    static BlockPos near(WorldReader world, BlockPos center) {
+    public static BlockPos near(WorldReader world, BlockPos center) {
         for (int next = 0; next < WINDOW * WINDOW * LAYERS; next++) {
             int layer = next / (WINDOW * WINDOW);
             int dy = layer == 0 ? 0 : (layer + 1) / 2 * (layer % 2 == 1 ? -1 : 1);

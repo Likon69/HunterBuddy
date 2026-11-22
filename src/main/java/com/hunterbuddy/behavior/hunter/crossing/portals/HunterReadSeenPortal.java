@@ -21,23 +21,11 @@ public final class HunterReadSeenPortal extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             HunterPortalShape shape = HunterPortalShape.nearby(check.route().world(), HunterPortalGeometry.portalPoint(check.reused().portal()));
-            if (shape == null) forgetGonePortal();
+            if (shape == null) HunterGonePortal.forget(check);
             else readPortal(shape, ctx.sensors());
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
-    }
-
-    private void forgetGonePortal() {
-        HunterPortal gone = check.reused().portal();
-        check.route().skipMemory().noteFailedPortal(HunterPortalGeometry.portalKey(check.originDimension(), gone));
-        check.route().runtime().log("PORTAL_GONE check=" + check.id() + " portal=" + gone.id());
-        check.outcome().addFlag("PORTAL_GONE");
-        check.outcome().addFlag("PORTAL_UNREACHABLE");
-        check.route().runtime().log("PORTAL_UNREACHABLE check=" + check.id() + " portal=" + gone.id() + " reason=portal disappeared");
-        check.outcome().removeFlag("REUSED_SOURCE");
-        check.reused().lose();
-        check.abort("PORTAL_UNREACHABLE: seen portal disappeared", HunterCheckRecord.Result.ABORTED);
     }
 
     private void readPortal(HunterPortalShape shape, Sensors sensors) {
