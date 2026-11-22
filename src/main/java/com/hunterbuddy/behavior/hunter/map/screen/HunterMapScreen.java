@@ -9,6 +9,7 @@ import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasCanvas;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasData;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasMaps;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasScene;
+import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasTerrainTexture;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasTarget;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasTerrain;
 import com.hunterbuddy.behavior.hunter.map.panels.HunterMapBotPanel;
@@ -52,6 +53,7 @@ public final class HunterMapScreen extends Screen {
     private static final int TEXT_COLOR = 0xffdee8f5;
     private static final int BACKGROUND = 0xff0c121d;
 
+    private final HunterAtlasTerrainTexture terrainTexture = new HunterAtlasTerrainTexture();
     private final HunterMapViewport viewport = new HunterMapViewport();
     private final String server;
     private HunterDimension dimension;
@@ -138,6 +140,9 @@ public final class HunterMapScreen extends Screen {
     public boolean shouldPause() { return false; }
 
     @Override
+    public void removed() { terrainTexture.close(); }
+
+    @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         if (followBot) followPlayer();
         context.fill(0, 0, width, height, BACKGROUND);
@@ -167,7 +172,7 @@ public final class HunterMapScreen extends Screen {
     }
 
     private HunterAtlasCanvas canvas(DrawContext context, int mouseX, int mouseY) {
-        return new HunterAtlasCanvas(context, view(), new HunterGroundPoint(mouseX, mouseY), selection.ids());
+        return new HunterAtlasCanvas(context, view(), new HunterGroundPoint(mouseX, mouseY), selection.ids(), terrainTexture);
     }
 
     public static Set<String> selected(HunterDimension dimension) {

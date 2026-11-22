@@ -8,10 +8,19 @@ import net.minecraft.client.gui.DrawContext;
 final class HunterAtlasPixels implements HunterAtlasCanvas.Surface {
     private final DrawContext context;
     private final HunterAtlasData.Bounds screen;
+    private final HunterAtlasTerrainTexture terrain;
 
-    HunterAtlasPixels(DrawContext context, HunterAtlasData.Bounds screen) {
+    HunterAtlasPixels(DrawContext context, HunterAtlasData.Bounds screen, HunterAtlasTerrainTexture terrain) {
         this.context = context;
         this.screen = screen;
+        this.terrain = terrain;
+    }
+
+    @Override
+    public boolean terrain(HunterAtlasCanvas.View view, List<HunterAtlasTerrainTile.Rect> rects) {
+        if (terrain == null || context == null) return false;
+        terrain.draw(context, view, rects);
+        return true;
     }
 
     @Override

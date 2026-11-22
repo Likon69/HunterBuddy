@@ -42,6 +42,7 @@ public final class HunterAtlasCanvas {
         void line(Segment segment, int color, int width, int grow, boolean dashed);
         void area(double x, double y, double width, double height, double rotation, int color);
         void text(int x, int y, String text, int color);
+        default boolean terrain(View view, List<HunterAtlasTerrainTile.Rect> rects) { return false; }
     }
     public record View(HunterGroundPoint center, double scale, HunterAtlasData.Bounds screen, double rotation, boolean history, int hiddenMarkers) {
         public View(HunterGroundPoint center, double scale, HunterAtlasData.Bounds screen, double rotation) { this(center, scale, screen, rotation, false, 0); }
@@ -50,7 +51,11 @@ public final class HunterAtlasCanvas {
     public record Hover(HunterAtlasData.Line line, String state, HunterAtlasData.Role role) {}
 
     public HunterAtlasCanvas(DrawContext context, View view, HunterGroundPoint mouse, Set<String> selected) {
-        this(new HunterAtlasPixels(context, view.screen()), view, mouse, selected);
+        this(context, view, mouse, selected, null);
+    }
+
+    public HunterAtlasCanvas(DrawContext context, View view, HunterGroundPoint mouse, Set<String> selected, HunterAtlasTerrainTexture terrain) {
+        this(new HunterAtlasPixels(context, view.screen(), terrain), view, mouse, selected);
     }
 
     private HunterAtlasCanvas(Surface surface, View view, HunterGroundPoint mouse, Set<String> selected) {
@@ -80,9 +85,9 @@ public final class HunterAtlasCanvas {
 
     private void area(HunterAtlasTerrainTile.Rect rect, double factor, int color) {
         HunterGroundPoint p = point(rect.x() * factor, rect.z() * factor);
-        double width = rect.width() * view.scale() * factor, height = rect.height() * view.scale() * factor;
-        if (p.x() + Math.hypot(width, height) < view.screen().minX() || p.x() - Math.hypot(width, height) > view.screen().maxX()
-            || p.z() + Math.hypot(width, height) < view.screen().minZ() || p.z() - Math.hypot(width, height) > view.screen().maxZ()) return;
+        double width = rect.width() * view.scale() * factor, height = rect.height() * view.scale() * factor, reach = Math.hypot(width, height);
+        if (p.x() + reach < view.screen().minX() || p.x() - reach > view.screen().maxX()
+            || p.z() + reach < view.screen().minZ() || p.z() - reach > view.screen().maxZ()) return;
         surface.area(p.x(), p.z(), width, height, view.rotation(), color);
     }
 
@@ -92,7 +97,9 @@ public final class HunterAtlasCanvas {
     }
 
     public void drawTerrain(HunterAtlas atlas, double factor) {
-        for (HunterAtlasTerrainTile.Rect rect : frame(atlas, factor, false).terrain()) area(rect, factor, rect.color());
+        List<HunterAtlasTerrainTile.Rect> rects = frame(atlas, factor, false).terrain();
+        if (factor == 1 && surface.terrain(view, rects)) return;
+        for (HunterAtlasTerrainTile.Rect rect : rects) area(rect, factor, rect.color());
     }
 
     public void drawLines(HunterAtlas atlas, double factor, Layer layer) {
