@@ -50,7 +50,7 @@ public final class HunterLavaHazard {
 
     public boolean outOfLava(Sensors sensors) { return !sensors.inLava(); }
 
-    boolean standingDry(Sensors sensors) { return sensors.onGround() && !sensors.inLava(); }
+    public boolean standingDry(Sensors sensors) { return sensors.onGround() && !sensors.inLava(); }
 
     boolean glideAvailable(Sensors sensors) { return world.elytraEquipped() || HunterAirEquipment.ELYTRA.owned(world); }
 

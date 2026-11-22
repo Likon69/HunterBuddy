@@ -129,7 +129,8 @@ public final class HunterPilotTree {
 
     private static Node escapeLava(HunterRoute route) {
         return new Guard(new Condition("in-lava", route.lava()::escapeWanted), HunterTreeKit.fallback("LAVA_ESCAPE",
-            HunterLavaEscapeTree.build(route), noteLavaEscapeFailure(route)));
+            HunterLavaEscapeTree.build(route), noteLavaEscapeFailure(route)))
+            .stayWhile(new Condition("until-standing-dry", sensors -> !route.lava().standingDry(sensors)));
     }
 
     private static Node landOnOrder(HunterRoute route) {
