@@ -22,6 +22,12 @@ import java.util.List;
 import java.util.Locale;
 
 final class HunterPilotCandidates {
+    private static final int PAUSE_FACTOR = 10;
+
+    private static final int PAUSE_CAP_TICKS = 40;
+
+    private static final long TICK_NANOS = 50_000_000L;
+
     private final HunterPilotPosition position;
     private final HunterPilotCourse courseRun;
     private final HunterPilotGoals goalsRun;
@@ -51,6 +57,8 @@ final class HunterPilotCandidates {
     private String searchKey = "";
 
     private long searchedAt = -HunterPilotCourse.PASS_TICKS;
+
+    private long searchNanos;
 
     private int searchRuns;
 
@@ -82,7 +90,7 @@ final class HunterPilotCandidates {
         long here = HunterPilotCourse.cellOf(position.point());
         HunterFrontTerrain terrain = new HunterFrontTerrain(navigation, player, session, pilot, position.grid());
         boolean searchRefreshDue = ((position.grid().perceptionRevision() != foundRevision || here != foundCell)
-            && runState.clockTick() - searchedAt >= HunterPilotCourse.PASS_TICKS);
+            && runState.clockTick() - searchedAt >= searchPause());
         if (searchRefreshDue) search(terrain, here);
         decide(terrain);
         if (goalsRun.frontGoal() == null && retryable()) {
@@ -97,6 +105,11 @@ final class HunterPilotCandidates {
         runState.noteTiming(HunterMeasurements::searches, searchRuns);
         searchRuns = 0;
         position.grid().measurements().fronts(System.nanoTime() - started);
+    }
+
+    private long searchPause() {
+        long costTicks = (searchNanos + TICK_NANOS - 1) / TICK_NANOS;
+        return Math.min(PAUSE_CAP_TICKS, Math.max(HunterPilotCourse.PASS_TICKS, costTicks * PAUSE_FACTOR));
     }
 
     private void decide(HunterFrontTerrain terrain) {
@@ -122,7 +135,8 @@ final class HunterPilotCandidates {
         HunterFrontPath.Found raw = HunterFrontPath.search(terrain, here, goalsRun.producedGoal(), branch.acquisitionHeading());
         noteSearch(raw, System.nanoTime() - searching);
         searched = exitsRun.settle(raw, here, terrain);
-        runState.noteTiming(HunterMeasurements::search, System.nanoTime() - searching);
+        searchNanos = System.nanoTime() - searching;
+        runState.noteTiming(HunterMeasurements::search, searchNanos);
         foundRevision = position.grid().perceptionRevision();
         foundCell = here;
     }
