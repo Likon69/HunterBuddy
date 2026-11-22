@@ -103,7 +103,7 @@ public final class HunterCrossingApproach {
         double x = player.x() / 16;
         double z = player.z() / 16;
         double remaining = travel.remaining(x, z);
-        HunterNode replacement = skipMemory.skipsStream().filter(node -> node.dimension() == session.dimension() && node.skip() == null && !node.late())
+        HunterNode replacement = skipMemory.skipsStream().filter(node -> node.dimension() == session.dimension() && node.skip() == null && !node.late() && skipMemory.crossable(node))
             .filter(node -> approachNode == null || !node.id().equals(approachNode.id()))
             .filter(node -> Math.hypot(node.x() / 16 - x, node.z() / 16 - z) < remaining)
             .filter(node -> navigation.knownLine(runtime.regions().grid(), session.dimension(), x, z, HunterCell.key(node.chunkX(), node.chunkZ())))

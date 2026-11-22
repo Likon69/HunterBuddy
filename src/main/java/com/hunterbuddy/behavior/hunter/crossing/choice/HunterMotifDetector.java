@@ -40,6 +40,7 @@ public final class HunterMotifDetector {
             case HIGHWAY -> highways.distance(node.dimension(), node.x(), node.z()) <= settings.decimal("highway-tolerance");
             case HUB -> hubs.near(scene.grid(), node, settings.integer("hub-radius"));
             case OWN -> ownPortalNear(node, scene) || explored(node, scene);
+            case KNOWN_PORTAL_NEAR -> exclusion.excluded(node, scene.grids());
             case TOO_CLOSE -> tooClose(node, scene.crossings());
             case NOT_STRONG_NOR_CUMULATED -> !strongOrCumulated(motif, scene);
         };

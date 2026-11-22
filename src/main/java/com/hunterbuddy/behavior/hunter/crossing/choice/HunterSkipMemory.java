@@ -365,7 +365,7 @@ public final class HunterSkipMemory {
             .thenComparing(node -> node.id());
     }
 
-    private boolean crossable(HunterNode node) {
+    public boolean crossable(HunterNode node) {
         if (node.kind() == HunterNode.Kind.END && !node.confirmedEnd() || !eligible(node)) return false;
         if (node.square() == HunterNode.Square.SEEN_PORTAL && !usableSeenNode(node)) return false;
         return always(node) || HunterCrossingValue.CROSS.equals(node.decision());
