@@ -80,6 +80,8 @@ public final class HunterFrontTerrain implements HunterFrontPath.Terrain, Hunter
 
     @Override public boolean flown(long cell) { return grid.trailMap().followed(cell, grid.trailMap().width()); }
 
+    @Override public boolean overflown(long cell) { return grid.wasFlown(cell); }
+
     @Override public boolean inWindow(long cell) {
         return Math.abs(HunterCell.x(cell) - navigation.x()) <= radius && Math.abs(HunterCell.z(cell) - navigation.z()) <= radius;
     }

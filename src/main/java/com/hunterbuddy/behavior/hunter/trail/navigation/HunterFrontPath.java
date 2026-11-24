@@ -40,6 +40,7 @@ public final class HunterFrontPath {
 
         default double travelHeading() { return Double.NaN; }
         default double forwardHeading() { return Double.NaN; }
+        default boolean overflown(long cell) { return false; }
         default void behindFronts(int count, boolean closed) {}
     }
 
@@ -109,13 +110,16 @@ public final class HunterFrontPath {
 
     private Found outcome() {
         List<Long> near = fronts.keySet().stream().filter(terrain::view).filter(this::forward).toList();
+        List<Long> rear = fronts.keySet().stream().filter(terrain::view).filter(cell -> !forward(cell)).toList();
+        List<Long> bend = near.isEmpty() ? rear.stream().filter(this::overUnflownTrail).toList() : List.of();
         List<Other> beyond = new ArrayList<>(fronts.keySet().stream().filter(cell -> !terrain.view(cell)).map(this::beyond).toList());
-        List<Long> behind = fronts.keySet().stream().filter(terrain::view).filter(cell -> !forward(cell)).toList();
+        List<Long> behind = rear.stream().filter(cell -> !bend.contains(cell)).toList();
         behind.forEach(cell -> beyond.add(other(cell, Set.of(player), fronts.get(cell))));
-        List<Long> forwardEdges = edges.keySet().stream().filter(this::forward).toList();
-        if (!behind.isEmpty()) terrain.behindFronts(behind.size(), near.isEmpty() && forwardEdges.isEmpty());
-        Census census = new Census(near.size() + behind.size(), beyond.size() - behind.size(), edges.size(), parent.size());
+        List<Long> forwardEdges = edges.keySet().stream().filter(this::forward).filter(this::overUnflownTrail).toList();
+        if (!behind.isEmpty()) terrain.behindFronts(behind.size(), near.isEmpty() && bend.isEmpty() && forwardEdges.isEmpty());
+        Census census = new Census(near.size() + bend.size() + behind.size(), beyond.size() - behind.size(), edges.size(), parent.size());
         if (!near.isEmpty()) return found(Outcome.FRONT, near, beyond, census);
+        if (!bend.isEmpty()) return found(Outcome.FRONT, bend, beyond, census);
         if (!forwardEdges.isEmpty()) return found(Outcome.REACH, forwardEdges, beyond, census);
         return closed(beyond, census);
     }
@@ -124,6 +128,10 @@ public final class HunterFrontPath {
         double heading = terrain.forwardHeading();
         return !Double.isFinite(heading) || (HunterCell.x(cell) - HunterCell.x(player)) * Math.cos(heading)
             + (HunterCell.z(cell) - HunterCell.z(player)) * Math.sin(heading) >= 0;
+    }
+
+    private boolean overUnflownTrail(long cell) {
+        return pathTo(cell).stream().filter(step -> step != player).noneMatch(terrain::overflown);
     }
 
     private Found closed(List<Other> beyond, Census census) {
