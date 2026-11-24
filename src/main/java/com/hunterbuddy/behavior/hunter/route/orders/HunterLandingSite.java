@@ -2,21 +2,26 @@ package com.hunterbuddy.behavior.hunter.route.orders;
 
 import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
+import java.util.function.BooleanSupplier;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterLandingSite {
     private static final int SEARCH_INTERVAL_TICKS = 20;
     private static final long NEVER = Long.MIN_VALUE;
     private final HunterRoute route;
+    private final BooleanSupplier wanted;
     private BlockPos floor;
     private long searchedAt = NEVER;
     private boolean waitingLogged;
     private boolean flightAnnounced;
 
-    public HunterLandingSite(HunterRoute route) { this.route = route; }
+    public HunterLandingSite(HunterRoute route, BooleanSupplier wanted) {
+        this.route = route;
+        this.wanted = wanted;
+    }
 
     public boolean ready(Sensors sensors) {
-        if (!HunterMapOrders.landPending(route.runtime().world().server())) {
+        if (!wanted.getAsBoolean()) {
             clear();
             return false;
         }
