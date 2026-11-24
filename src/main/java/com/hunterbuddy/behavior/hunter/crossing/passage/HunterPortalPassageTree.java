@@ -90,10 +90,17 @@ public final class HunterPortalPassageTree {
             new Selector("inside-or-enter-opening",
                 new Condition("already-inside-opening", sensors -> check.portal(passage.target()).contains(check.route().world().feet())
                     && HunterPortalShape.portal(check.route().world(), check.route().world().feet())),
-                passage.aerialEntry() ? manualAerialEntry(passage)
-                    : HunterPortalWalkTrace.build(check, "walk-to-opening", () -> check.portal(passage.target()).base(),
-                        GroundTravel.withoutBreaking(check.portal(passage.target()).base(), check.route().baritone(), check.route().outputs())))
+                new ReactiveSelector("inside-portal-or-walk",
+                    guard("inside-portal-block", check::portalContact, new Succeed()),
+                    guard("outside-portal-block", () -> true, walkToOpening(passage))))
                 .propagateFailures()));
+    }
+
+    private static Node walkToOpening(Passage passage) {
+        HunterCheckContext check = passage.check();
+        return passage.aerialEntry() ? manualAerialEntry(passage)
+            : HunterPortalWalkTrace.build(check, "walk-to-opening", () -> check.portal(passage.target()).base(),
+                GroundTravel.withoutBreaking(check.portal(passage.target()).base(), check.route().baritone(), check.route().outputs()));
     }
 
     private static Node manualAerialEntry(Passage passage) {

@@ -9,6 +9,7 @@ import java.util.function.Consumer;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterPortalFrames {
+    private static final int FRAME_CORNERS = 4;
     private final WorldReader world;
     private final Consumer<String> log;
     private final HunterUserPortals users;
@@ -75,7 +76,7 @@ public final class HunterPortalFrames {
         }
         HunterPortal.Source kept = grid.portals().values().stream().filter(portal -> portal.treatedAsOwn()
             && shape.contains(HunterPortalGeometry.portalPoint(portal))).map(HunterPortal::source).min(java.util.Comparator.naturalOrder()).orElse(HunterPortal.Source.OBSERVED);
-        HunterPortal.Marker marker = HunterPortalGeometry.floating(world, shape) ? HunterPortal.Marker.FLOATING
+        HunterPortal.Marker marker = shape.corners() < FRAME_CORNERS ? HunterPortal.Marker.FLOATING
             : known == null || known.marker() == HunterPortal.Marker.FLOATING ? HunterPortal.Marker.UNREAD : known.marker();
         BlockPos base = shape.base();
         HunterPortal portal = new HunterPortal(id, base.getX(), base.getY(), base.getZ(),
@@ -113,7 +114,7 @@ public final class HunterPortalFrames {
         if (portal.treatedAsOwn()) {
             if (readings.noteOwn(portal.id())) log.accept("PORTAL_OWN_IGNORED id=" + portal.id());
         } else if (portal.marker() == HunterPortal.Marker.FLOATING) {
-            if (readings.noteFloating(portal.id())) log.accept("PORTAL_FLOATING_IGNORED id=" + portal.id()
+            if (readings.noteFloating(portal.id())) log.accept("PORTAL_HUNTER_FRAME_IGNORED id=" + portal.id() + " corners=" + shape.corners()
                 + " pos=" + HunterPortalGeometry.portalPoint(portal).toShortString());
         } else if (readings.noteSeen(portal.id(), shape)) {
             log.accept("PORTAL_SEEN id=" + portal.id() + " dim=" + HunterDimension.from(world.identity().dimensionKey())

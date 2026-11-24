@@ -3,6 +3,8 @@ package com.hunterbuddy.behavior.hunter.crossing.portals;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNode;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 
@@ -28,14 +30,17 @@ public final class HunterPortalGeometry {
 
     static BlockPos supportedStand(HunterPortalShape portal, double x, double z, WorldReader world) {
         BlockPos near = stand(portal, x, z);
+        if (supported(world, near)) return near;
         BlockPos far = near.offset(normal(portal, x, z), -2);
-        return !supported(world, near) && supported(world, far) ? far : near;
+        return supported(world, far) ? far : near.offset(normal(portal, x, z), -1);
     }
 
     public static boolean supported(WorldReader world, BlockPos stand) {
         BlockPos below = stand.down();
-        return world.inBounds(below) && world.loaded(below)
-            && world.state(below).isSideSolidFullSquare(world.client().world, below, Direction.UP);
+        if (!world.inBounds(below) || !world.loaded(below)) return false;
+        BlockState state = world.state(below);
+        return state.getFluidState().isEmpty()
+            && Block.isFaceFullSquare(state.getCollisionShape(world.client().world, below), Direction.UP);
     }
 
     public static boolean floating(WorldReader world, HunterPortalShape shape) {
