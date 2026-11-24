@@ -111,9 +111,7 @@ public final class HunterPilotExits {
 
     private final Set<String> skipped = new HashSet<>();
 
-    private String returnCause = "closed";
-
-    private HunterFrontPath.Census returnCensus = HunterFrontPath.NONE;
+    private final HunterReturnWhy why = new HunterReturnWhy();
 
     boolean activityReturning() { return returning != null; }
 
@@ -269,8 +267,7 @@ public final class HunterPilotExits {
     }
 
     private HunterFrontPath.Found returnTo(HunterFrontPath.Found closed, long here, HunterFrontTerrain terrain, String cause) {
-        returnCause = cause;
-        returnCensus = closed.census();
+        why.begin(cause, closed.census(), settleDepth, returning != null, departingFront != null, peeks.current() != null, orders.forcedActive(), crossingOrders.active());
         String orderId = returning;
         boolean wasOrder = returning != null && returning.equals(orders.requestedExit());
         reachExit(here);
@@ -281,11 +278,13 @@ public final class HunterPilotExits {
         if (returning != null && exits.byId(returning).filter(HunterExit::open).isEmpty()) endReturn("exit-closed");
         skipped.clear();
         if (departingFront != null && (peeks.current() == null || !peeks.current().back())) skipped.add(departingFront);
+        why.arrival(arrived, keptArrival, returning != null);
         Optional<HunterFrontPath.Found> following = followKnown(here, terrain, cause, arrived);
         if (following.isPresent()) {
             if (arrived) runtime.log("ORDER_ARRIVAL used=known angle=" + branchAngle(following.get(), here));
             return following.get();
         }
+        why.known(known.stopped());
         if (arrived && known.stopped().equals("already-followed")) orders.noteOrder(orderId, "done", "branch already followed this session");
         if (arrived) {
             boolean reaching = closed.outcome() == HunterFrontPath.Outcome.FRONT || closed.outcome() == HunterFrontPath.Outcome.REACH;
@@ -300,15 +299,20 @@ public final class HunterPilotExits {
         }
         List<HunterExit> ahead = continuation(closed, here);
         Optional<HunterReturnPick.Pick> onward = ahead.isEmpty() ? Optional.empty() : timedPick(ahead, here);
+        why.ahead(ahead.size(), onward.isPresent());
         if (onward.isEmpty() && cause.equals("closed") && known.stopped().equals("gap")) {
             long unknown = unknownAhead(here);
+            why.gap(unknown);
             if (unknown > 0) {
                 runtime.log("KNOWN_STOP reason=gap continued=true unknown=" + unknown);
                 return HunterFrontPath.NOWHERE;
             }
         }
-        if (onward.isEmpty() && position.gliding() && returnsWhileTrailContinues(cause)) {
+        boolean gliding = position.gliding();
+        why.gliding(gliding);
+        if (onward.isEmpty() && gliding && returnsWhileTrailContinues(cause)) {
             long trail = unflownTrailAhead(here);
+            why.trail(trail);
             if (trail > 0 && !trailAheadStalled(here)) {
                 if (trail != trailAheadLogged) runtime.log("TRAIL_AHEAD_CONTINUE trail=" + trail + " cause=" + cause);
                 trailAheadLogged = trail;
@@ -330,6 +334,7 @@ public final class HunterPilotExits {
             && ("closed".equals(cause) || "dead-end".equals(cause))
             && (closed.outcome() == HunterFrontPath.Outcome.CLOSED || closed.outcome() == HunterFrontPath.Outcome.DEAD_END);
         Optional<HunterFrontPath.Found> found = applies ? behindPlan(closed, here, terrain) : Optional.empty();
+        why.behind(applies, found.isPresent());
         if (found.isEmpty()) {
             behindCell = NO_FRONT;
             return found;
@@ -472,7 +477,9 @@ public final class HunterPilotExits {
     }
 
     private HunterFrontPath.Found pickReturn(HunterFrontPath.Found closed, long here, HunterFrontTerrain terrain) {
-        Optional<HunterReturnPick.Pick> pick = timedPick(openExits(), here);
+        List<HunterExit> open = openExits();
+        why.candidates(open.size());
+        Optional<HunterReturnPick.Pick> pick = timedPick(open, here);
         if (pick.isPresent()) return follow(pick.get(), closed, here, terrain);
         if (peeks.current() != null) {
             abortPeek("no-path");
@@ -630,10 +637,11 @@ public final class HunterPilotExits {
         if (exit.id().equals(returning)) return;
         returning = exit.id();
         orders.leaveFront(exit.id());
+        runtime.log(why.text());
         runtime.log("RETURN_BEGIN exit=" + exit.id() + " attach=" + HunterExitRegistry.text(exit.attach()) + " path=" + pick.path().size()
-            + " reason=" + (exit.id().equals(orders.requestedExit()) ? "order" : returnCause) + " heading="
+            + " reason=" + (exit.id().equals(orders.requestedExit()) ? "order" : why.cause()) + " heading="
                 + HunterContinueBeyond.degrees(HunterPilotCourse.cellOf(position.point()), pick.path(), midView(), carriedHeading())
-            + " near=" + returnCensus.view() + " far=" + returnCensus.far());
+            + " near=" + why.census().view() + " far=" + why.census().far());
         noteKept(exit);
     }
 
