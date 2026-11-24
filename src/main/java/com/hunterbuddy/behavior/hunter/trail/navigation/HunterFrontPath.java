@@ -125,8 +125,13 @@ public final class HunterFrontPath {
     }
 
     private boolean forward(long cell) {
-        double heading = terrain.forwardHeading();
-        return !Double.isFinite(heading) || (HunterCell.x(cell) - HunterCell.x(player)) * Math.cos(heading)
+        double mapHeading = terrain.forwardHeading();
+        if (!Double.isFinite(mapHeading)) return true;
+        return ahead(cell, mapHeading) || Double.isFinite(terrain.travelHeading()) && ahead(cell, terrain.travelHeading());
+    }
+
+    private boolean ahead(long cell, double heading) {
+        return (HunterCell.x(cell) - HunterCell.x(player)) * Math.cos(heading)
             + (HunterCell.z(cell) - HunterCell.z(player)) * Math.sin(heading) >= 0;
     }
 

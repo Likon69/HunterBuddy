@@ -52,7 +52,7 @@ public final class HunterRouteTrace {
         previous = null;
     }
 
-    public double settledHeading() { return history.size() == HEADING_CELLS ? heading() : Double.NaN; }
+    public double settledHeading() { return history.size() == HEADING_CELLS && !history.getFirst().equals(history.getLast()) ? heading() : Double.NaN; }
 
     public double heading() {
         if (history.size() < 3) return Double.NaN;
