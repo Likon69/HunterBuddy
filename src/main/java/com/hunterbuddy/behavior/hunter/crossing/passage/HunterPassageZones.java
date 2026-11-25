@@ -25,6 +25,7 @@ public final class HunterPassageZones {
     private final HunterRouteRuntime runtime;
 
     private final List<HunterCrossing> crossings = new ArrayList<>();
+    private String endedCrossing;
 
 
     private static final int CORRIDOR_RADIUS = 1;
@@ -119,13 +120,26 @@ public final class HunterPassageZones {
         return crossing.to() == session.dimension() ? crossing : null;
     }
 
+    public void endSide() {
+        HunterCrossing crossing = openCrossing();
+        endedCrossing = crossing == null ? null : crossing.id();
+    }
+
+    public boolean sideEnded() {
+        HunterCrossing crossing = openCrossing();
+        return crossing != null && crossing.id().equals(endedCrossing);
+    }
+
     public List<HunterCrossing> crossings() { return List.copyOf(crossings); }
 
     public boolean pushCrossing(HunterCrossing value) { return crossings.add(value); }
 
     public boolean crossingsAddAll(java.util.Collection<? extends HunterCrossing> values) { return crossings.addAll(values); }
 
-    public void clearCrossings() { crossings.clear(); }
+    public void clearCrossings() {
+        crossings.clear();
+        endedCrossing = null;
+    }
 
     public HunterCrossing crossingsGet(int index) { return crossings.get(index); }
 

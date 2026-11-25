@@ -4,7 +4,6 @@ import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortal;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import com.hunterbuddy.behavior.hunter.perception.signals.HunterSignal;
 import com.hunterbuddy.behavior.hunter.perception.signals.HunterSignalPolicy;
-import com.hunterbuddy.behavior.hunter.spatial.ChunkEra;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.trail.following.HunterPlayerTrace;
@@ -37,16 +36,14 @@ public final class HunterScorer {
             score += tuning.geometryWeight();
             reasons.add("GEOMETRIC_JUNCTION +" + tuning.geometryWeight());
         }
-        boolean freshOther = false;
         boolean virginOther = false;
         for (int dx = -8; dx <= 8; dx++) for (int dz = -8; dz <= 8; dz++) {
             if (Math.hypot(dx, dz) > 8) continue;
             HunterCell cell = grid.cell(node.chunkX() + dx, node.chunkZ() + dz);
             if (cell == null) continue;
-            freshOther |= cell.era() == ChunkEra.MODERN_FRESH_OTHER && now - cell.seenAt() <= tuning.freshMaxAgeMs();
             virginOther |= cell.has(HunterCell.OLD_FIRST_LOAD_OTHER);
         }
-        if (freshOther) { score += tuning.freshWeight(); reasons.add("FRESH_OTHER_M_ESTIMATE +" + tuning.freshWeight()); }
+        if (HunterFreshOtherZone.near(grid, node, now, tuning.freshMaxAgeMs())) { score += tuning.freshWeight(); reasons.add("FRESH_OTHER_M_ESTIMATE +" + tuning.freshWeight()); }
         if (virginOther) reasons.add("OLD_112_FIRST_LOAD_BY_OTHER +0");
         if (grid.portalIndex().query(node.chunkX() - 8, node.chunkZ() - 8, node.chunkX() + 8, node.chunkZ() + 8).stream()
             .anyMatch(portal -> portal.source() == HunterPortal.Source.OBSERVED && portal.marker() != HunterPortal.Marker.FLOATING

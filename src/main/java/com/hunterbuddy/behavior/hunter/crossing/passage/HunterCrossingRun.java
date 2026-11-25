@@ -60,7 +60,7 @@ public final class HunterCrossingRun {
 
     public boolean returnCrossingDue() { return !hold.stayAfterUserCrossing() && !hold.held() && !lineRun.lineActive() && !hold.crossingRefused()
         && branch.noCurrentBranch() && !skipMemory.crossingPostponed() && skipMemory.best() == null
-        && branch.frontierExhausted() && passageZones.openCrossing() != null; }
+        && (branch.frontierExhausted() || passageZones.sideEnded()) && passageZones.openCrossing() != null; }
 
     public boolean crossingWaitsForPlayerToLeave() {
         return !hold.stayAfterUserCrossing() && !lineRun.lineActive() && !hold.crossingRefused() && branch.noCurrentBranch()
@@ -114,6 +114,7 @@ public final class HunterCrossingRun {
     public void noteSurfaceExitPending(boolean value) { surfaceExitPending = value; }
 
     public boolean knownFieldPending() {
+        if (passageZones.sideEnded()) return false;
         if (!branch.noCurrentBranch() || crossingApproach.approachKey() != null) return false;
         choice.clearFieldPending();
         HunterNode node = hold.stayAfterUserCrossing() ? null : skipMemory.best();

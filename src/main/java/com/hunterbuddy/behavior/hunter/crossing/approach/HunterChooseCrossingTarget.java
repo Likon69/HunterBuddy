@@ -13,6 +13,7 @@ import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortal;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalFrames;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalGeometry;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalShape;
+import com.hunterbuddy.behavior.hunter.crossing.returns.HunterReturnPortals;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterDropPhysics;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterGroundBelow;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
@@ -99,10 +100,17 @@ public final class HunterChooseCrossingTarget extends Action {
 
     private void reuseReturnPortal() {
         HunterPortalShape shape = HunterPortalShape.nearby(check.route().world(), check.journey().source().block());
-        HunterPortal returning = new HunterPortal(shape == null ? "return:" + check.returnCrossing().id() : HunterPortalGeometry.frameId(shape),
+        HunterPortal arrival = new HunterPortal(shape == null ? "return:" + check.returnCrossing().id() : HunterPortalGeometry.frameId(shape),
             check.journey().source().x(), check.journey().source().y(), check.journey().source().z(),
             HunterPortal.Source.OWN, check.startedAt());
-        if (!check.route().skipMemory().portalFailed(HunterPortalGeometry.portalKey(check.originDimension(), returning))) check.reused().reuse(returning);
+        HunterPortal chosen = check.route().skipMemory().portalFailed(HunterPortalGeometry.portalKey(check.originDimension(), arrival)) ? null : arrival;
+        if (check.originDimension() == HunterDimension.OVERWORLD) {
+            HunterPortal known = HunterReturnPortals.nearest(check.route(), check.originDimension(), HunterReturnPortals.chunks(check.route(), arrival));
+            if (known != null) chosen = known;
+            if (chosen != null) check.route().runtime().log("RETURN_PORTAL_CHOSEN id=" + chosen.id() + " kind=" + (chosen == arrival ? "arrival" : "known")
+                + " distanceChunks=" + Math.round(HunterReturnPortals.chunks(check.route(), chosen)) + " arrivalChunks=" + Math.round(HunterReturnPortals.chunks(check.route(), arrival)));
+        }
+        if (chosen != null) check.reused().reuse(chosen);
     }
 
     private BlockPos aboveReusedPortal(HunterGrid grid, HunterTrailChunks trail) {
@@ -118,7 +126,7 @@ public final class HunterChooseCrossingTarget extends Action {
     private BlockPos shiftedTarget(HunterGrid grid, HunterTrailChunks trail, Sensors sensors) {
         int y = check.originDimension() == HunterDimension.NETHER ? Math.max(NETHER_MIN_BUILD_Y, check.aim().flightY()) : check.aim().flightY();
         BlockPos source = check.journey().source().block();
-        boolean sourceOnTrail = check.aim().first() && trail.era(grid, check.originDimension(), source.getX() >> 4, source.getZ() >> 4).trail();
+        boolean sourceOnTrail = check.aim().first() && (check.inPlace() || trail.era(grid, check.originDimension(), source.getX() >> 4, source.getZ() >> 4).trail());
         BlockPos candidate = new BlockPos(source.getX(), y, source.getZ());
         lastCandidate = candidate;
         examined = 0;

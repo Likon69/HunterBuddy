@@ -4,12 +4,14 @@ import com.hunterbuddy.behavior.core.runtime.Action;
 import com.hunterbuddy.behavior.core.result.FailureCode;
 import com.hunterbuddy.behavior.core.result.NodeResult;
 import com.hunterbuddy.behavior.core.result.OperationFailure;
+import com.hunterbuddy.behavior.core.result.Running;
 import com.hunterbuddy.behavior.core.result.Success;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckContext;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCheckPoint;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossing;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossingZone;
+import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortal;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalMaterials;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
@@ -36,6 +38,7 @@ public final class HunterChooseReturn extends Action {
         try {
             HunterCrossing crossing = route.passageZones().openCrossing();
             if (crossing == null) return fail(FailureCode.NO_OPTION, "no open crossing arrives in the current dimension");
+            if (route.crossingRun().crossingHold().returnRetryWaiting()) return new Running("waiting before the next return attempt");
             if (deepNether(crossing)) return refuse(crossing);
             String tools = HunterPortalMaterials.toolsRefusal(route.player());
             String refusal = tools == null ? HunterPortalMaterials.refusal(route.player(), route.settings()) : tools;
@@ -50,9 +53,11 @@ public final class HunterChooseReturn extends Action {
             boolean deepHere = HunterCrossingZone.mode(HunterDimension.NETHER, (int) Math.floor(route.player().x() / 8), (int) Math.floor(route.player().z() / 8))
                 == HunterCrossingZone.Mode.DEEP_NETHER;
             int limit = route.settings().integer("return-arrival-chunks");
-            if (HunterReturnPlacement.choose(route.session().dimension(), crossing, chunks, limit, deepHere) == HunterReturnPlacement.Way.IN_PLACE) {
+            HunterPortal known = route.session().dimension() == HunterDimension.OVERWORLD ? HunterReturnPortals.nearest(route, route.session().dimension(), chunks) : null;
+            double nearest = known == null ? chunks : HunterReturnPortals.chunks(route, known);
+            if (HunterReturnPlacement.choose(route.session().dimension(), crossing, nearest, limit, deepHere) == HunterReturnPlacement.Way.IN_PLACE) {
                 route.crossingRun().selectSkip(HunterCheckContext.inPlace(route, crossing));
-                route.runtime().log("CROSSING_RETURN_IN_PLACE crossing=" + crossing.id() + " arrivalPortalChunks=" + Math.round(chunks) + " limit=" + limit);
+                route.runtime().log("CROSSING_RETURN_IN_PLACE crossing=" + crossing.id() + " arrivalPortalChunks=" + Math.round(chunks) + " nearestPortalChunks=" + Math.round(nearest) + " limit=" + limit);
                 return Success.INSTANCE;
             }
             route.crossingRun().selectSkip(new HunterCheckContext(route, crossing));

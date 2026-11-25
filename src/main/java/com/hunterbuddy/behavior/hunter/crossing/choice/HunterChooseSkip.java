@@ -29,6 +29,7 @@ public class HunterChooseSkip extends Action {
 
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
+        if (route.crossingRun().skipSelected()) return Success.INSTANCE;
         try {
             HunterNode node = chosen();
             if (node == null) return fail(FailureCode.NO_OPTION, "no unexplored portal skip in the current dimension");

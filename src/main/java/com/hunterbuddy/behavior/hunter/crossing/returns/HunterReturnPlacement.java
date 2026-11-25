@@ -9,9 +9,10 @@ final class HunterReturnPlacement {
     private HunterReturnPlacement() {}
 
     static Way choose(HunterDimension player, HunterCrossing crossing, double chunksToArrivalPortal, int returnArrivalChunks, boolean deepNetherHere) {
-        boolean overworldToNether = player == HunterDimension.OVERWORLD && crossing.from() == HunterDimension.NETHER && crossing.to() == HunterDimension.OVERWORLD;
+        boolean overworldToNether = player == HunterDimension.OVERWORLD && crossing.returnsToOverworldFromNether();
         boolean untried = crossing.returnAttempts() == 0;
         boolean longer = chunksToArrivalPortal > returnArrivalChunks;
-        return overworldToNether && untried && longer && !deepNetherHere ? Way.IN_PLACE : Way.ARRIVAL_PORTAL;
+        boolean original = untried && longer && !deepNetherHere;
+        return overworldToNether && (original || crossing.returnsExhausted()) ? Way.IN_PLACE : Way.ARRIVAL_PORTAL;
     }
 }

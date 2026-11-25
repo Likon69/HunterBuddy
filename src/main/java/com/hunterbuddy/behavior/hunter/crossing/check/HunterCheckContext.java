@@ -5,6 +5,7 @@ import com.hunterbuddy.behavior.core.runtime.Key;
 import com.hunterbuddy.behavior.core.runtime.Scope;
 import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hunter.crossing.approach.HunterCrossingAim;
+import com.hunterbuddy.behavior.hunter.crossing.approach.HunterCrossingSiteRule;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCheckPoint;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossing;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalGeometry;
@@ -133,7 +134,9 @@ public final class HunterCheckContext {
     public boolean targetUnchosen() { return !aim.chosen(); }
     public boolean airApproachFinished() { return failed() || sourcePortalLit() || frameSiteReached(); }
     public boolean groundedAtNewSite(Sensors sensors) {
-        return readyToAnchor() && !reused.present() && sensors.onGround() && HunterGroundBelow.dryFloorUnderfoot(route.world());
+        BlockPos feet = route.world().feet();
+        return readyToAnchor() && !reused.present() && sensors.onGround() && HunterGroundBelow.dryFloorUnderfoot(route.world())
+            && HunterCrossingSiteRule.nearTarget(this, sensors.x(), sensors.z()) && HunterCrossingSiteRule.onTrail(this, feet.getX(), feet.getZ());
     }
     public boolean returnPortalUnsearched() { return !journey.returnPortalSearched(); }
     public boolean interiorBlocked() { return portalState.site() != null && !portalState.site().blockedInterior(route.world()).isEmpty(); }

@@ -9,7 +9,6 @@ import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirAnchorTree;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterDropPhysics;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterDropSite;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterGroundBelow;
-import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import com.hunterbuddy.behavior.nodes.flow.Sequence;
 import com.hunterbuddy.behavior.nodes.recovery.Succeed;
 import java.util.function.Function;
@@ -23,8 +22,7 @@ final class HunterCrossingDropSite implements HunterDropSite {
     @Override
     public boolean dropColumnAllowed(Sensors sensors) {
         BlockPos drop = HunterDropPhysics.catchCell(sensors);
-        HunterGrid grid = check.route().runtime().regions().grid(check.originDimension());
-        return check.route().navigation().trailChunks().era(grid, check.originDimension(), drop.getX() >> 4, drop.getZ() >> 4).trail();
+        return HunterCrossingSiteRule.onTrail(check, drop.getX(), drop.getZ());
     }
 
     @Override
@@ -32,7 +30,7 @@ final class HunterCrossingDropSite implements HunterDropSite {
         boolean unsafeToCut = (check.reused().present() || !check.aim().chosen() || !sensors.gliding()
             || !HunterGroundBelow.cutForCrossing(check.route().world(), sensors, check.route().settings().integer("lava-anchor-margin")));
         if (unsafeToCut) return false;
-        return withinCutDistance(sensors) && dropColumnAllowed(sensors) && HunterAirAnchorTree.noLavaBelow(check.route());
+        return HunterCrossingSiteRule.nearTarget(check, sensors.x(), sensors.z()) && dropColumnAllowed(sensors) && HunterAirAnchorTree.noLavaBelow(check.route());
     }
 
     @Override
@@ -47,11 +45,5 @@ final class HunterCrossingDropSite implements HunterDropSite {
     @Override
     public Function<Key<BlockPos>, Node> noteAnchor() {
         return key -> new Sequence("note-crossing-anchor", new HunterNotePlacedBlock(check, key), new HunterNoteStanding(check, key));
-    }
-
-    private boolean withinCutDistance(Sensors sensors) {
-        BlockPos target = check.aim().target();
-        return Math.hypot(target.getX() + 0.5 - sensors.x(), target.getZ() + 0.5 - sensors.z())
-            <= check.route().settings().decimal("native-arrival-distance");
     }
 }

@@ -5,6 +5,8 @@ import java.util.function.Consumer;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterCrossingHold {
+    private static final long RETURN_RETRY_MILLIS = 5000;
+
     private final WorldReader world;
     private final Consumer<String> log;
 
@@ -14,6 +16,7 @@ public final class HunterCrossingHold {
     private String crossingRefusal;
     private boolean regear;
     private BlockPos chunk;
+    private long returnRetryAt;
 
     void waitForRegear(Consumer<String> log) {
         if (!regear) log.accept("CROSSING_HOLD start reason=regear");
@@ -37,6 +40,13 @@ public final class HunterCrossingHold {
         }
         return regear || chunk != null;
     }
+
+    public void noteReturnFailed(String crossingId) {
+        returnRetryAt = System.currentTimeMillis() + RETURN_RETRY_MILLIS;
+        log.accept("CROSSING_RETURN_WAIT crossing=" + crossingId + " seconds=" + RETURN_RETRY_MILLIS / 1000);
+    }
+
+    public boolean returnRetryWaiting() { return System.currentTimeMillis() < returnRetryAt; }
 
     public boolean crossingRefused() { return crossingRefused; }
     public String crossingRefusal() { return crossingRefusal; }

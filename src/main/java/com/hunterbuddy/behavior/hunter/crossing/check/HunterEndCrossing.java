@@ -129,10 +129,11 @@ public final class HunterEndCrossing extends Action {
             HunterCrossing crossing = route.passageZones().crossingsGet(index);
             if (!crossing.id().equals(target.id()) || crossing.returnAttempts() != target.returnAttempts()) continue;
             HunterCrossing failed = crossing.failedReturn();
-            if (failed.returnAttempts() >= 3) route.passageZones().removeCrossing(index);
+            if (failed.returnsExhausted() && (check.inPlace() || !failed.returnsToOverworldFromNether())) route.passageZones().removeCrossing(index);
             else route.passageZones().replaceCrossing(index, failed);
             check.outcome().noteFailedReturn();
             route.runtime().log("CROSSING_RETURN_FAILED crossing=" + crossing.id() + " reason=" + check.outcome().detail());
+            if (!check.inPlace()) route.crossingRun().crossingHold().noteReturnFailed(crossing.id());
             route.crossingLearning().nothingFoundAfterCrossing();
             return;
         }
