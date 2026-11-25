@@ -5,6 +5,9 @@ import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.hunterbuddy.behavior.hunter.journal.activity.HunterActivity;
 import com.hunterbuddy.behavior.hunter.journal.trace.HunterLogBuffer;
+import com.hunterbuddy.behavior.hunter.map.screen.HunterMapForgetting;
+import com.hunterbuddy.behavior.hunter.memory.regions.HunterGridBits;
+import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlas;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasData;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasMaps;
 import com.hunterbuddy.behavior.hunter.map.screen.HunterMapScreen;
@@ -99,9 +102,10 @@ public final class HunterMcpBridge {
         return result;
     }
 
-    public static JsonObject order(McpCoords coords, com.hunterbuddy.mcp.hunter.McpIds ids, String key, String kind, long x, long z, String token) {
+    public static JsonObject order(McpCoords coords, com.hunterbuddy.mcp.hunter.McpIds ids, String key, String kind, long x, long z, String token, long radius) {
         HunterDimension dimension = dimension(key);
         String server = HunterWorldSession.serverOf(net.minecraft.client.MinecraftClient.getInstance());
+        if (kind.equals("forget_selected") || kind.equals("forget_visible") || kind.equals("forget_explored")) return forget(coords, kind, dimension, server, x, z, radius);
         java.util.List<String> selected = HunterMapSelection.get(server, dimension);
         HunterMapOrders.Kind action = switch (kind) {
             case "follow_selection" -> HunterMapOrders.Kind.FOLLOW_SELECTION;
@@ -110,6 +114,8 @@ public final class HunterMcpBridge {
             case "cross_here" -> HunterMapOrders.Kind.CROSS_CELL;
             case "cancel" -> HunterMapOrders.Kind.CANCEL;
             case "forget_point" -> HunterMapOrders.Kind.FORGET_POINT;
+            case "go_point" -> HunterMapOrders.Kind.GO_POINT;
+            case "cross_portal" -> HunterMapOrders.Kind.CROSS_PORTAL;
             case "land" -> HunterMapOrders.Kind.LAND;
             default -> throw new IllegalArgumentException("unknown map order");
         };
@@ -126,13 +132,48 @@ public final class HunterMcpBridge {
             HunterGrid grid = runtime == null ? null : runtime.regions().grid(dimension);
             String branch = grid == null ? null : grid.trailMap().owner(cell);
             if (branch != null) targets = java.util.List.of(branch);
-        } else if (action == HunterMapOrders.Kind.FORGET_POINT) {
+        } else if (action == HunterMapOrders.Kind.FORGET_POINT || action == HunterMapOrders.Kind.CROSS_PORTAL) {
             targets = java.util.List.of(ids.decode(server + "|" + dimension, token));
+        } else if (action == HunterMapOrders.Kind.GO_POINT) {
+            String point = ids.decode(server + "|" + dimension, token);
+            targets = java.util.List.of(point.startsWith(HunterAtlas.EXIT_PREFIX) ? point.substring(HunterAtlas.EXIT_PREFIX.length()) : point);
         } else if (action == HunterMapOrders.Kind.FOLLOW_SELECTION || action == HunterMapOrders.Kind.CROSS_SELECTION) targets = selected;
-        place(server, new HunterMapOrders.Order(action, targets, dimension, cell));
+        place(server, action == HunterMapOrders.Kind.GO_POINT ? new HunterMapOrders.Order(action, targets) : new HunterMapOrders.Order(action, targets, dimension, cell));
         JsonObject result = new JsonObject();
         result.addProperty("order", coords.text(HunterMapOrders.describe(server, 60000), dimension.name()));
         result.addProperty("active", orderActive(server));
+        return result;
+    }
+
+    private static JsonObject forget(McpCoords coords, String kind, HunterDimension dimension, String server, long x, long z, long radius) {
+        JsonObject result = new JsonObject();
+        if (kind.equals("forget_selected")) {
+            java.util.List<String> selected = HunterMapSelection.get(server, dimension);
+            if (selected.isEmpty()) throw new IllegalArgumentException("selection is empty");
+            var points = HunterMapForgetting.selectedPoints(server, dimension, new java.util.LinkedHashSet<>(selected));
+            if (points.isEmpty()) throw new IllegalArgumentException("no map points near the selection");
+            HunterMapForgetting.forgetPoints(server, dimension, HunterMapOrders.Kind.FORGET_VISIBLE, points, step -> selected.contains(step.id()));
+            HunterMapForgetting.clearSelection(server, dimension);
+            result.addProperty("forgotten", points.size());
+            return result;
+        }
+        long chunkX = coords.absoluteChunk(dimension.key(), x, true), chunkZ = coords.absoluteChunk(dimension.key(), z, false);
+        int reach = (int) Math.max(1, Math.ceil(radius / 16.0));
+        boolean outOfRange = Math.abs(chunkX) + reach > Integer.MAX_VALUE || Math.abs(chunkZ) + reach > Integer.MAX_VALUE;
+        if (outOfRange) throw new IllegalArgumentException("map zone out of range");
+        var zone = new HunterGridBits.Rect((int) chunkX - reach, (int) chunkX + reach, (int) chunkZ - reach, (int) chunkZ + reach);
+        if (kind.equals("forget_visible")) {
+            var points = HunterMapForgetting.pointsIn(server, dimension, zone);
+            if (points.isEmpty()) throw new IllegalArgumentException("no map points in the zone");
+            HunterMapForgetting.forgetPoints(server, dimension, HunterMapOrders.Kind.FORGET_VISIBLE, points, step -> step.start() != null
+                && HunterCell.x(step.start()) >= zone.minX() && HunterCell.x(step.start()) <= zone.maxX() && HunterCell.z(step.start()) >= zone.minZ() && HunterCell.z(step.start()) <= zone.maxZ());
+            result.addProperty("forgotten", points.size());
+            return result;
+        }
+        String refusal = HunterMapForgetting.exploredRefusal(zone);
+        if (refusal != null) throw new IllegalArgumentException(refusal);
+        HunterMapForgetting.forgetExplored(server, dimension, zone);
+        result.addProperty("regions", HunterMapForgetting.regions(zone));
         return result;
     }
 

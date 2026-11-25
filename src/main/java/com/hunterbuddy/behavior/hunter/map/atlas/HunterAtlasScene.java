@@ -115,7 +115,7 @@ public final class HunterAtlasScene {
             for (HunterAtlasData.Line line : tile.lines().values()) {
                 HunterAtlasData.Role role = role(source, line);
                 if (line.kind() != HunterAtlasData.Kind.BRANCH && (key.overlay() || !key.history())) continue;
-                for (List<Long> piece : line.levels().getFirst()) for (int at = 1; at < piece.size(); at++) {
+                for (List<Long> piece : line.levels().get(Math.min(key.level() / 2, line.levels().size() - 1))) for (int at = 1; at < piece.size(); at++) {
                     long from = piece.get(at - 1), to = piece.get(at);
                     Hit hit = new Hit(line, role, HunterCell.x(from) + .5, HunterCell.z(from) + .5, HunterCell.x(to) + .5, HunterCell.z(to) + .5,
                         source.widths().getOrDefault(line.id(), 0.0) / 2);

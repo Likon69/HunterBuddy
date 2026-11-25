@@ -47,8 +47,8 @@ final class HunterMapMenu {
         int hovered = row(mouseX, mouseY);
         for (int index = 0; index < entries.size(); index++) {
             int top = y + PADDING + index * ENTRY_HEIGHT;
-            if (index == hovered) context.fill(x + 1, top, x + width - 1, top + ENTRY_HEIGHT, HunterMapTheme.HOVER);
-            context.drawTextWithShadow(text, entries.get(index).label(), x + PADDING + TEXT_PADDING / 2, top + (ENTRY_HEIGHT - text.fontHeight) / 2 + 1, HunterMapTheme.TEXT);
+            int color = HunterMapMenuRow.draw(context, x + 1, top, x + width - 1, ENTRY_HEIGHT, index == hovered, index == entries.size() - 1);
+            context.drawTextWithShadow(text, entries.get(index).label(), x + PADDING + TEXT_PADDING / 2, top + (ENTRY_HEIGHT - text.fontHeight) / 2 + 1, color);
         }
     }
 

@@ -172,8 +172,8 @@ public final class HunterMapPanel extends HudElement {
         renderer.quad(left, y + PADDING + OVERLAY_INSET, 2, ACTION_HEIGHT, ACCENT);
         drawLine(renderer, lines.getFirst(), left + 7, y + PADDING + 9, width - 14, ACCENT);
         int rows = Math.min(lines.size() - 1, Math.min(ACTIVITY_ROWS - 1,
-            Math.max(2, (int) ((size / 2 - PADDING - OVERLAY_INSET - OVERLAY_PADDING * 2 - PLAYER_CLEARANCE) / ACTIVITY_LINE_HEIGHT))));
-        if (rows == 0) return;
+            (int) ((size / 2 - PADDING - OVERLAY_INSET - OVERLAY_PADDING * 2 - PLAYER_CLEARANCE) / ACTIVITY_LINE_HEIGHT)));
+        if (rows <= 0) return;
         double top = y + size - PADDING - OVERLAY_INSET - rows * ACTIVITY_LINE_HEIGHT - OVERLAY_PADDING * 2;
         renderer.quad(left, top, width, rows * ACTIVITY_LINE_HEIGHT + OVERLAY_PADDING * 2, OVERLAY);
         renderer.quad(left, top, width, 1, BORDER);
@@ -186,8 +186,7 @@ public final class HunterMapPanel extends HudElement {
     }
 
     private void drawLine(HudRenderer renderer, String line, double left, double top, double width, Color color) {
-        double scale = Math.min(TEXT_SCALE, width / Math.max(1, renderer.textWidth(line, true, 1)));
-        renderer.text(line, left, top, color, true, scale);
+        renderer.text(HunterMinimapText.fit(renderer, line, width, TEXT_SCALE), left, top, color, true, TEXT_SCALE);
     }
 
     private static HunterAtlasData.Bounds screen(Plot plot) {

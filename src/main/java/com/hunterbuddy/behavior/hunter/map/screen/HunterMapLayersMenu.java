@@ -11,10 +11,8 @@ final class HunterMapLayersMenu {
     private static final int BOX = 9;
     private static final int PANEL = HunterMapTheme.PANEL;
     private static final int BORDER = HunterMapTheme.BORDER;
-    private static final int TEXT = HunterMapTheme.TEXT;
     private static final int CHECK = HunterMapTheme.ACCENT;
     private static final int TICK = HunterMapTheme.TICK;
-    private static final int HOVER = HunterMapTheme.HOVER;
     private final HunterMapLayers layers;
     private boolean open;
     private int x;
@@ -45,7 +43,8 @@ final class HunterMapLayersMenu {
         int row = 0;
         for (HunterMapLayers.Layer layer : HunterMapLayers.Layer.values()) {
             int top = y + PADDING + row++ * ROW;
-            if (mouseX >= x + 1 && mouseX < x + width - 1 && mouseY >= top && mouseY < top + ROW) context.fill(x + 1, top, x + width - 1, top + ROW, HOVER);
+            boolean hovered = mouseX >= x + 1 && mouseX < x + width - 1 && mouseY >= top && mouseY < top + ROW;
+            int color = HunterMapMenuRow.draw(context, x + 1, top, x + width - 1, ROW, hovered, row == HunterMapLayers.Layer.values().length);
             int boxLeft = x + PADDING, boxTop = top + (ROW - BOX) / 2;
             boolean shown = layers.shown(layer);
             context.fill(boxLeft, boxTop, boxLeft + BOX, boxTop + BOX, shown ? CHECK : BORDER);
@@ -55,7 +54,7 @@ final class HunterMapLayersMenu {
                 context.fill(boxLeft + 4, boxTop + 5, boxLeft + 5, boxTop + 7, TICK);
                 context.fill(boxLeft + 5, boxTop + 3, boxLeft + 7, boxTop + 5, TICK);
             }
-            context.drawTextWithShadow(text, layer.label, boxLeft + BOX + PADDING, top + (ROW - text.fontHeight) / 2 + 1, TEXT);
+            context.drawTextWithShadow(text, layer.label, boxLeft + BOX + PADDING, top + (ROW - text.fontHeight) / 2 + 1, color);
         }
     }
 

@@ -27,16 +27,9 @@ final class HunterMapMenuEntries {
         String forgetSelectedLabel();
         void forgetSelected();
         void cancel();
-        void center();
         void fit();
-        String dimensionsLabel();
-        void cycleDimensions();
         String copyLabel();
         void copy(HunterAtlasTarget target);
-        int selectionCount();
-        void followSelection();
-        void crossFollowSelection();
-        String crossFollowLabel();
     }
 
     record Entry(String label, Runnable action) {}
@@ -46,8 +39,6 @@ final class HunterMapMenuEntries {
     static List<Entry> of(HunterAtlasTarget target, Actions actions) {
         List<Entry> entries = new ArrayList<>(specific(target, actions));
         if (actions.selectedPointCount() > 0) entries.add(new Entry(actions.forgetSelectedLabel(), actions::forgetSelected));
-        if (actions.selectionCount() > 0) entries.add(new Entry("Follow selection (" + actions.selectionCount() + ")", actions::followSelection));
-        if (actions.selectionCount() > 0) entries.add(new Entry(actions.crossFollowLabel(), actions::crossFollowSelection));
         entries.add(new Entry("Land, then turn the bot off", actions::land));
         entries.add(new Entry(actions.copyLabel(), () -> actions.copy(target)));
         return entries.stream().map(entry -> logged(target, entry)).toList();
@@ -59,9 +50,8 @@ final class HunterMapMenuEntries {
             case BRANCH -> List.of(new Entry("Explore branch", () -> actions.explore(target.line())), new Entry("Go here and follow",
                 () -> actions.goCell(target)), new Entry(actions.crossCellLabel(target), () -> actions.crossCell(target)), new Entry("Cancel order", actions::cancel));
             case EMPTY -> withCancel(actions, new Entry("Go here and follow", () -> actions.goCell(target)), new Entry(actions.crossCellLabel(target),
-                () -> actions.crossCell(target)), new Entry("Center on me", actions::center), new Entry("Fit atlas", actions::fit),
-                new Entry(actions.forgetVisibleLabel(), actions::forgetVisible), new Entry(actions.forgetExploredLabel(), actions::forgetExplored),
-                new Entry("Dimensions: " + actions.dimensionsLabel(), actions::cycleDimensions));
+                () -> actions.crossCell(target)), new Entry("Fit atlas", actions::fit),
+                new Entry(actions.forgetVisibleLabel(), actions::forgetVisible), new Entry(actions.forgetExploredLabel(), actions::forgetExplored));
         };
     }
 

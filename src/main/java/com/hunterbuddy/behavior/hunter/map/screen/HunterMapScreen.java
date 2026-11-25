@@ -85,7 +85,7 @@ public final class HunterMapScreen extends Screen {
     private boolean followBot;
 
     private static final String HINT = "Click: select branch · Ctrl+click: add/remove · Drag: move map · Right-drag: select area · Right-click: menu";
-    private static final int MAX_FORGET_REGIONS = 256;
+    private static final int MAX_FORGET_REGIONS = HunterMapForgetting.MAX_REGIONS;
 
     private static final String SELECTION_CROSS = "selection:cross";
 
@@ -282,18 +282,11 @@ public final class HunterMapScreen extends Screen {
     }
 
     private List<HunterAtlasData.Mark> selectedPoints() {
-        return HunterMapSelectedExits.marks(HunterAtlasMaps.atlas(server, dimension), selection.ids());
+        return HunterMapForgetting.selectedPoints(server, dimension, selection.ids());
     }
 
     private void forgetPoints(HunterMapOrders.Kind kind, List<HunterAtlasData.Mark> marks, Predicate<HunterSelectionPlan.Step> planned) {
-        List<String> exits = HunterMapForgottenPoints.exitIds(marks);
-        if (!exits.isEmpty()) HunterMapOrders.place(server, new HunterMapOrders.Order(kind, exits));
-        HunterAtlasMaps.forget(server, dimension, HunterMapForgottenPoints.cells(marks));
-        HunterSelectionView.View view = HunterSelectionView.get(server);
-        if (view != null && view.plan() != null && view.plan().dimension() == dimension && view.plan().steps().stream().anyMatch(planned)) {
-            HunterBranchRequest.cancel(server);
-            HunterMapOrders.place(server, new HunterMapOrders.Order(HunterMapOrders.Kind.CANCEL, List.of()));
-        }
+        HunterMapForgetting.forgetPoints(server, dimension, kind, marks, planned);
     }
 
     private boolean visible(HunterSelectionPlan.Step step) {
@@ -327,8 +320,7 @@ public final class HunterMapScreen extends Screen {
 
     private int visibleRegions() {
         HunterGridBits.Rect zone = visibleZone();
-        return (Math.floorDiv(zone.maxX(), HunterRegion.CHUNKS) - Math.floorDiv(zone.minX(), HunterRegion.CHUNKS) + 1)
-            * (Math.floorDiv(zone.maxZ(), HunterRegion.CHUNKS) - Math.floorDiv(zone.minZ(), HunterRegion.CHUNKS) + 1);
+        return HunterMapForgetting.regions(zone);
     }
 
     private HunterAtlasCanvas.View view() { return viewport.view(width, height, this::bottom, layers); }
@@ -367,13 +359,11 @@ public final class HunterMapScreen extends Screen {
     }
 
     private final class MenuActions implements HunterMapMenuEntries.Actions {
-        @Override public int selectionCount() { return selection.ids().size(); }
-
-        @Override public String crossFollowLabel() {
+        String crossFollowLabel() {
             return (SELECTION_CROSS.equals(confirmations.crossPending()) ? "Confirm: cross and follow (" : "Cross and follow selection (") + selection.ids().size() + ")";
         }
 
-        @Override public void crossFollowSelection() {
+        void crossFollowSelection() {
             if (!SELECTION_CROSS.equals(confirmations.crossPending())) {
                 confirmations.askCross(SELECTION_CROSS);
                 if (menu.isOpen()) openMenu(menuClick);
@@ -383,7 +373,7 @@ public final class HunterMapScreen extends Screen {
             HunterMapOrders.place(server, new HunterMapOrders.Order(HunterMapOrders.Kind.CROSS_SELECTION, List.copyOf(selection.ids()), dimension, 0));
         }
 
-        @Override public void followSelection() {
+        void followSelection() {
             HunterMapOrders.place(server, new HunterMapOrders.Order(HunterMapOrders.Kind.FOLLOW_SELECTION, List.copyOf(selection.ids()), dimension, 0));
         }
 
@@ -406,7 +396,7 @@ public final class HunterMapScreen extends Screen {
         @Override
         public void forgetVisible() {
             List<HunterAtlasData.Mark> points = visiblePoints();
-            if (confirmations.forgetVisiblePending() != points.size()) {
+            if (confirmations.forgetVisiblePending() < 0) {
                 confirmations.askForgetVisible(points.size());
                 openMenu(menuClick);
                 return;
@@ -473,16 +463,7 @@ public final class HunterMapScreen extends Screen {
             }
             confirmations.clearForgetRegions();
             HunterGridBits.Rect zone = visibleZone();
-            HunterAtlasTerrain terrain = HunterAtlasMaps.atlas(server, dimension).terrain();
-            HunterMemoryStore.open(HunterBuddyAddon.LOG::info).forgetExplored(server, dimension, zone).whenComplete((counts, error) -> {
-                if (error != null) {
-                    Throwable cause = error.getCause() == null ? error : error.getCause();
-                    HunterBuddyAddon.LOG.info("HunterBot MAP_ORDER kind=forget-explored state=failed reason=" + cause.getMessage());
-                    return;
-                }
-                terrain.forgetExplored(zone);
-                HunterBuddyAddon.LOG.info("HunterBot MAP_ORDER kind=forget-explored regions=" + counts[0] + " cells=" + counts[1]);
-            });
+            HunterMapForgetting.forgetExplored(server, dimension, zone);
         }
 
         @Override
@@ -525,16 +506,7 @@ public final class HunterMapScreen extends Screen {
         }
 
         @Override
-        public void center() { centerOnPlayer(); }
-
-        @Override
         public void fit() { HunterMapScreen.this.fit(); }
-
-        @Override
-        public String dimensionsLabel() { return dimensionName(); }
-
-        @Override
-        public void cycleDimensions() { flipDimension(); }
 
         @Override
         public String copyLabel() { return CoordinateCensor.active() && confirmations.copyPending() ? "Confirm: copy coordinates" : "Copy coordinates"; }
