@@ -39,6 +39,7 @@ public final class HunterRegearNeeds {
 
     public List<HunterSupplyNeed> triggers() {
         return all(false).stream().filter(need -> need.kind() != HunterSupplyKind.OBSIDIAN || !regear.obsidianExhausted())
+            .filter(need -> need.kind() != HunterSupplyKind.ELYTRAS || !regear.elytrasExhausted())
             .filter(HunterSupplyNeed::unmet).toList();
     }
 
@@ -61,6 +62,14 @@ public final class HunterRegearNeeds {
 
     public int enderChestFloor() {
         return Math.max(ConsumablePolicy.ENDER_CHESTS_MIN, settings.integer("regear-ender-chests"));
+    }
+
+    public int elytraCount() {
+        return world.countMatching(HunterSupplyKind.ELYTRAS.filter);
+    }
+
+    public int elytraTarget() {
+        return settings.integer("regear-elytras-goal");
     }
 
     public int obsidianTarget() {

@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.regear.session;
 
+import com.hunterbuddy.behavior.hunter.journal.activity.HunterJournal;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterSettings;
 import com.hunterbuddy.behavior.mc.inventory.EquipmentJournal;
@@ -103,6 +104,7 @@ public final class HunterRegear {
     private boolean stored;
     private boolean toolHeld;
     private boolean obsidianExhausted;
+    private boolean elytrasExhausted;
 
 
     public static boolean obsidianPickaxe(ItemStack stack) {
@@ -272,11 +274,13 @@ public final class HunterRegear {
     }
 
     public void complete(TickContext ctx) {
+        HunterJournal.get().tally().regear();
         done = true;
         failures = 0;
         regearRequested = false;
         hold.regearDone();
         obsidianExhausted = world.count(Items.OBSIDIAN) < needs.obsidianTarget();
+        elytrasExhausted = needs.elytraCount() < needs.elytraTarget();
         if (hold.crossingRefused()) {
             String refusal = HunterPortalMaterials.refusal(player, settings);
             hold.noteCrossingRefused(refusal != null);
@@ -344,6 +348,10 @@ public final class HunterRegear {
         if (obsidianExhausted && world.count(Items.OBSIDIAN) >= needs.obsidianTarget()) {
             obsidianExhausted = false;
             save(ctx, "obsidian-restored");
+        }
+        if (elytrasExhausted && needs.elytraCount() >= needs.elytraTarget()) {
+            elytrasExhausted = false;
+            save(ctx, "elytras-restored");
         }
         if (hold.crossingRefused() && HunterPortalMaterials.refusal(player, settings) == null) {
             hold.noteCrossingRefused(false);
@@ -416,6 +424,7 @@ public final class HunterRegear {
             roundsState.restore(state);
             requestReason = state.has("requestReason") ? state.get("requestReason").getAsString() : null;
             obsidianExhausted = state.has("obsidianExhausted") && state.get("obsidianExhausted").getAsBoolean();
+            elytrasExhausted = state.has("elytrasExhausted") && state.get("elytrasExhausted").getAsBoolean();
             shortage = state.has("shortage") ? state.get("shortage").getAsString() : null;
             shulkerPos = state.has("shulkerPos") ? HunterRegearChest.position(state.getAsJsonObject("shulkerPos")) : null;
             service.read(state.getAsJsonObject("service"));
@@ -505,6 +514,7 @@ public final class HunterRegear {
         hold.regearDone();
         regearRequested = false;
         obsidianExhausted = false;
+        elytrasExhausted = false;
     }
 
     private JsonObject json() {
@@ -521,6 +531,7 @@ public final class HunterRegear {
         state.addProperty("rocketRounds", roundsState.rocketRounds());
         state.addProperty("roundsDone", roundsState.roundsDone());
         state.addProperty("obsidianExhausted", obsidianExhausted);
+        state.addProperty("elytrasExhausted", elytrasExhausted);
         if (shortage != null) state.addProperty("shortage", shortage);
         state.addProperty("shulkerChosen", shulker != null);
         if (shulkerPos != null) state.add("shulkerPos", HunterRegearChest.position(shulkerPos));
@@ -566,6 +577,7 @@ public final class HunterRegear {
     public HunterDropFlight drop() { return approach.drop(); }
     public BlockPos shulkerPos() { return shulkerPos; }
     public boolean obsidianExhausted() { return obsidianExhausted; }
+    public boolean elytrasExhausted() { return elytrasExhausted; }
     public TemporaryEquipment shulker() { return shulker; }
     public boolean started() { return started; }
     public String failure() { return failure; }

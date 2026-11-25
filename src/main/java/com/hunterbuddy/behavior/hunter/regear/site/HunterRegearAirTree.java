@@ -9,11 +9,13 @@ import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirApproach;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirDropTree;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirLeg;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterWatchAirFlight;
-import com.hunterbuddy.behavior.hunter.flight.recovery.HunterRecoveryLanding;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterTravelTree;
 import com.hunterbuddy.behavior.hunter.regear.session.HunterRegear;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit;
+import com.hunterbuddy.behavior.hunter.route.orders.HunterLandingSite;
+import com.hunterbuddy.behavior.hunter.route.orders.HunterLandingTree;
+import com.hunterbuddy.behavior.hunter.route.orders.HunterRequireLandedDry;
 import com.hunterbuddy.behavior.nodes.flow.Condition;
 import com.hunterbuddy.behavior.nodes.flow.Deferred;
 import com.hunterbuddy.behavior.nodes.recovery.Fail;
@@ -44,7 +46,14 @@ public final class HunterRegearAirTree {
     public static Node platformOrLand(HunterRoute route) {
         return new Selector("air-platform-or-land-for-ground-regear", platformInFlight(route),
             new Sequence("land-then-regear-on-the-ground", new HunterNoteAirRegearLanding(route),
-                new Deferred("land-for-ground-regear", () -> HunterRecoveryLanding.build(route))));
+                new Deferred("land-for-ground-regear", () -> landOnDryFloor(route))));
+    }
+
+    private static Node landOnDryFloor(HunterRoute route) {
+        HunterLandingSite site = new HunterLandingSite(route, () -> true);
+        return new Timeout(HunterTreeKit.regearTicks(route), new Sequence("land-on-a-dry-floor",
+            new Condition("landing-floor-search", sensors -> site.ready(sensors) || sensors.gliding()),
+            HunterLandingTree.flyDownIfGliding(route, site), new HunterRequireLandedDry(route)));
     }
 
     public static Node recoverDrop(HunterRoute route) {
