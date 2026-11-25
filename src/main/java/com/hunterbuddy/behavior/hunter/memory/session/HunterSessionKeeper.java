@@ -63,6 +63,7 @@ public final class HunterSessionKeeper {
         choice.forgetUnknownFrontiers();
         choice.ledger().wakeAll();
         session.enter(nextDimension);
+        closeStaleCrossings(nextDimension);
         if (previous != null && previous != session.dimension()) {
             runtime.log("ROUTE_DIMENSION_SWITCH from=" + previous + " to=" + session.dimension());
             HunterJournal.get().tally().crossing();
@@ -94,6 +95,7 @@ public final class HunterSessionKeeper {
             java.util.Arrays.stream(HunterDimension.values()).map(runtime.regions()::grid).filter(java.util.Objects::nonNull)));
         passageZones.clearCrossings();
         passageZones.crossingsAddAll(state.crossings());
+        closeStaleCrossings(session.dimension());
         runState.noteEndCandidate(state.endCandidate());
         search.restore(state.search());
         userPortals.restore(state.userPortals());
@@ -107,6 +109,10 @@ public final class HunterSessionKeeper {
         branchControl.logRestored(restored);
         selection.restore(state.selection());
         lineRun.restoreLine(state.line(), pilot::crossSelectionOrder);
+    }
+
+    private void closeStaleCrossings(HunterDimension dimension) {
+        passageZones.dropStale(dimension).forEach(crossing -> runtime.log("CROSSING_RETURNED crossing=" + crossing.id() + " reason=dimension"));
     }
 
     public void completeReturn(HunterCrossing crossing) {

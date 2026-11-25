@@ -141,6 +141,12 @@ public final class HunterPassageZones {
         endedCrossing = null;
     }
 
+    public List<HunterCrossing> dropStale(HunterDimension current) {
+        List<HunterCrossing> dropped = new ArrayList<>();
+        while (!crossings.isEmpty() && crossings.getLast().to() != current) dropped.add(crossings.removeLast());
+        return dropped;
+    }
+
     public HunterCrossing crossingsGet(int index) { return crossings.get(index); }
 
     public HunterCrossing removeCrossing(int index) { return crossings.remove(index); }
