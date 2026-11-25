@@ -157,6 +157,8 @@ public final class Outputs {
         if (flight != null) flight.cancel();
     }
 
+    public void releaseForUser() { if (elytra != null) elytra.releaseForUser(); }
+
     public boolean resume() {
         if (baritoneOutput != null && !baritoneOutput.resume()) return false;
         if (elytra != null && !elytra.resume()) return false;

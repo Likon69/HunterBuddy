@@ -16,6 +16,7 @@ public final class BaritoneBridge {
     private final BaritoneCorridor corridor = new BaritoneCorridor();
     private final BaritoneEvents events = new BaritoneEvents();
     private final BaritoneGatePause gatePause = new BaritoneGatePause();
+    private static volatile double lastSentDistance = Double.NaN;
     private IBaritone baritone;
     private boolean resolved;
     private BooleanSupplier inNether = this::playerInNether;
@@ -121,7 +122,17 @@ public final class BaritoneBridge {
 
     public void clearPathCorridor() { pathCorridor(new long[0]); }
 
-    public void flyTo(BlockPos destination) { requireInstance().getElytraProcess().pathTo(destination); }
+    public void flyTo(BlockPos destination) {
+        var player = net.minecraft.client.MinecraftClient.getInstance().player;
+        lastSentDistance = player == null ? Double.NaN : Math.sqrt(player.getBlockPos().getSquaredDistance(destination));
+        com.hunterbuddy.HunterBuddyAddon.LOG.info("HunterBot ELYTRA_GOAL_SENT pos=" + destination.getX() + "," + destination.getY() + "," + destination.getZ()
+            + " dist=" + Math.round(lastSentDistance) + " by=" + StackWalker.getInstance().walk(frames -> frames.skip(1).limit(2)
+                .map(frame -> frame.getClassName().substring(frame.getClassName().lastIndexOf('.') + 1) + "." + frame.getMethodName()).collect(java.util.stream.Collectors.joining("<"))));
+        requireInstance().getElytraProcess().pathTo(destination);
+    }
+
+    public static double lastSentDistance() { return lastSentDistance; }
+
     public boolean elytraActive() {
         IBaritone current = instance();
         return current != null && current.getElytraProcess().isActive();
@@ -143,6 +154,12 @@ public final class BaritoneBridge {
 
     public boolean cancel() {
         return requireInstance().getPathingBehavior().cancelEverything();
+    }
+
+    public boolean releaseElytra() {
+        boolean active = elytraActive();
+        if (active) forceCancel();
+        return active;
     }
 
     public void forceCancel() {

@@ -116,6 +116,14 @@ public final class ElytraOutput {
         bridge.pause(mode != Mode.YIELDING || flight != Flight.NONE);
     }
 
+    public void releaseForUser() {
+        boolean elytra = bridge.releaseElytra();
+        if (elytra) bridge.clearInputs();
+        bridge.clearPathCorridor();
+        flight = Flight.NONE;
+        com.hunterbuddy.HunterBuddyAddon.LOG.info("HunterBot PAUSE_RELEASE elytra=" + elytra + " corridor=true lease=parked");
+    }
+
     public void advance() {
         boolean active = bridge.elytraActive();
         if (flight == Flight.STARTING) {

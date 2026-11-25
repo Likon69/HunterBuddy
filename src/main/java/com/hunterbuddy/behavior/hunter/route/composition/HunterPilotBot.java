@@ -105,6 +105,8 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
         } finally {
             passage.clear();
             baritone.clearPathCorridor();
+            boolean elytra = baritone.releaseElytra();
+            if (runtime != null) runtime.log("STOP_BARITONE elytra=" + elytra);
             outputs.flight().releasePilot("bot:" + name());
             super.onStop(report);
         }

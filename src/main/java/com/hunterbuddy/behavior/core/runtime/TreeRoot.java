@@ -44,6 +44,7 @@ public final class TreeRoot {
     private long pauseFrozen;
     private boolean pauseLimited;
     private boolean borrowed;
+    private boolean userReleased;
     private ExitReason landingStopReason;
     private String landingStopDetail;
     private boolean landingStopDisconnect;
@@ -192,6 +193,7 @@ public final class TreeRoot {
         recovery.resetMemory();
         recovering = false;
         pauseEntry = null;
+        userReleased = false;
         heldGates = List.of();
         pauseCause = "waiting for reconnection";
         state = RootState.SUSPENDED;
@@ -398,6 +400,10 @@ public final class TreeRoot {
             pauseStarted = ctx.nowMs();
             pauseFrozen = ctx.clock().frozenMs();
             pauseLimited = false;
+        }
+        if (!userReleased && activeGates.stream().anyMatch(gate -> GateOwner.USER_PAUSE.equals(gate.name()))) {
+            userReleased = true;
+            ctx.outputs().releaseForUser();
         }
         if (pauseEntry != entry && pauseEntry != null) pauseEntry.guard().halt(ctx, ExitReason.PREEMPTED);
         if (!heldGates.equals(activeGates) || borrowed != ctx.gates().borrowedBaritone()) {
