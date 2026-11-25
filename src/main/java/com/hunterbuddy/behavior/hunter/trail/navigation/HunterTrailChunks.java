@@ -81,6 +81,13 @@ public final class HunterTrailChunks {
         return classified(admitted(cell.era()), HunterCellKnowledge.Source.PALETTE);
     }
 
+    public HunterCellKnowledge remembered(HunterGrid grid, HunterDimension dimension, long key) {
+        if (grid == null || grid.isLoaded(key)) return knowledge(grid, dimension, key);
+        HunterCell cell = grid.cell(HunterCell.x(key), HunterCell.z(key));
+        if (cell == null || cell.era() == ChunkEra.UNSEEN) return knowledge(grid, dimension, key);
+        return classified(admitted(cell.era()), HunterCellKnowledge.Source.PALETTE);
+    }
+
     private static HunterCellKnowledge classified(ChunkEra era, HunterCellKnowledge.Source source) {
         return new HunterCellKnowledge(era.trail() ? HunterCellKnowledge.State.TRAIL
             : era == ChunkEra.MODERN_FRESH_MINE || era == ChunkEra.MODERN_FRESH_OTHER ? HunterCellKnowledge.State.FRESH : HunterCellKnowledge.State.OUTSIDE, source, era);

@@ -16,8 +16,19 @@ public final class HunterExitReturn {
     private static final int SEARCH_CELLS_PER_DISTANCE = 8;
     static final String NO_PATH = "no-historical-path";
     private boolean budgetExhausted;
+    private Set<Long> visited = Set.of();
+    private Set<Long> goalCells = Set.of();
 
     boolean budgetExhausted() { return budgetExhausted; }
+
+    String diagnosis(HunterExit exit, long from, Terrain terrain) {
+        int reached = visited.stream().mapToInt(cell -> nearestTarget(cell)).min().orElse(-1);
+        return " reached=" + reached + " " + HunterExitChain.check(exit, from, terrain);
+    }
+
+    private int nearestTarget(long cell) {
+        return goalCells.stream().mapToInt(target -> apart(cell, target)).min().orElse(-1);
+    }
 
     public interface Terrain {
         boolean known(long cell);
@@ -36,6 +47,8 @@ public final class HunterExitReturn {
             memory.addAll(exit.cells());
             memory.addAll(exit.backbone());
         }
+        visited = Set.of();
+        goalCells = goal.keySet();
         return goal.isEmpty() ? Optional.empty() : walk(from, goal, memory, terrain);
     }
 
@@ -44,6 +57,7 @@ public final class HunterExitReturn {
         ArrayDeque<Long> queue = new ArrayDeque<>(List.of(from));
         int budget = Math.max(SEARCH_CELLS, SEARCH_CELLS_PER_DISTANCE * farthest(from, goal.keySet()));
         budgetExhausted = false;
+        visited = parent.keySet();
         while (!queue.isEmpty()) {
             long at = queue.remove();
             if (goal.containsKey(at)) return Optional.of(new Hit(goal.get(at), back(parent, from, at)));

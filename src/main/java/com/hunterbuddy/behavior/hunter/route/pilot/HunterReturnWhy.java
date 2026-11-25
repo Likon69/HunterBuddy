@@ -82,5 +82,20 @@ final class HunterReturnWhy {
             + " candidates=" + number(candidates);
     }
 
+    String screen() {
+        StringBuilder line = new StringBuilder("Turning back: ").append(switch (cause) {
+            case "closed" -> "trail closed here";
+            case "dead-end" -> "dead end";
+            case "order" -> "order";
+            case "peek" -> "peek at an exit";
+            case "kept" -> "kept return";
+            default -> cause;
+        });
+        if (trail != NOT_EVALUATED) line.append(", trail ahead ").append(trail);
+        if (gap != NOT_EVALUATED) line.append(", not received ").append(gap);
+        if (candidates != NOT_EVALUATED) line.append(", exits ").append(candidates);
+        return line.toString();
+    }
+
     private static String number(long value) { return value == NOT_EVALUATED ? "na" : Long.toString(value); }
 }

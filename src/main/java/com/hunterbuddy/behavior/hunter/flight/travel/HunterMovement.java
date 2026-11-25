@@ -141,11 +141,21 @@ public final class HunterMovement {
         }
         if (flightRecovery.attemptedFlightAnchor() != null
             && !flightRecovery.attemptedFlightAnchor().matches(destination)) flightRecovery.resetFlightAnchor();
+        BlockPos replaced = target;
+        HunterGoalSource replacedSource = goalSource;
         target = destination;
         if (search.active()) noteGoal(HunterGoalSource.SEARCH, target);
         else if (branch.frontierChosen() || acquisition.returningToAnchor() || branch.returnToTrailDue()) noteGoal(HunterGoalSource.BACKTRACK, target);
         else if (!branch.following()) noteGoal(HunterGoalSource.BRANCH, target);
+        noteReplaced(replaced, replacedSource);
         ctx.bb().set(ctx.owner(), TickContext.CURRENT_TARGET, "hunter " + branch.stage() + " " + target.toShortString());
+    }
+
+    private void noteReplaced(BlockPos from, HunterGoalSource fromSource) {
+        if (from == null || from.equals(target)) return;
+        long distance = Math.round(Math.sqrt(from.getSquaredDistance(target)));
+        if (distance < 16 && fromSource == goalSource) return;
+        runtime.log("GOAL_REPLACED from=" + from.toShortString() + " to=" + target.toShortString() + " distance=" + distance + " was=" + fromSource + " source=" + goalSource);
     }
 
     public void checkFlightPath(BlockPos stepTarget) {

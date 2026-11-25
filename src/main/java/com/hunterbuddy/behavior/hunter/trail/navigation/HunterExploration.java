@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.trail.navigation;
 
+import com.hunterbuddy.behavior.hunter.journal.activity.HunterJournal;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortal;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterRegion;
@@ -196,6 +197,7 @@ public final class HunterExploration {
         grid.trailMap().residentRegions(grid.regions().keySet());
         if (jump) grid.trailMap().trace().end();
         grid.trailMap().trace().add(current);
+        HunterJournal.get().tally().newTrail((int) path.stream().filter(key -> !grid.wasFlown(key)).count());
         path.forEach(grid::noteFlown);
         grid.saveMapChanges();
         for (long key : path) if (grid.regions().containsKey(HunterRegion.key(HunterCell.x(key), HunterCell.z(key)))) grid.visit(key);

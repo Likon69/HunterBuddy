@@ -229,14 +229,14 @@ public final class HunterPilotGoals {
             : goal == null ? null : HunterActivity.Target.cell(goal.target(), "trail");
     }
 
-    String activityReason(String returning) {
+    String activityReason(String returning, String reason) {
         HunterSelectionRun selection = this.selection;
         if (selection.active()) {
             var plan = selection.plan();
             return "Following selection " + Math.min(plan.index() + 1, plan.steps().size()) + "/" + plan.steps().size();
         }
         if (directOrder.getAsBoolean()) return "Flying to the ordered point";
-        if (returning != null) return "The current trail has no open front";
+        if (returning != null) return reason != null ? reason : "The current trail has no open front";
         if (goal == null) return "Waiting for a usable trail goal";
         return switch (found.outcome()) {
             case FRONT -> "Unvisited trail ahead";

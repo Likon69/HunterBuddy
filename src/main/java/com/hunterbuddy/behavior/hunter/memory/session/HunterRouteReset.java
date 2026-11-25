@@ -75,7 +75,7 @@ public final class HunterRouteReset {
             new HunterPilotState(1, Map.of(), Map.of(), Map.of(), state.reportedSites(), state.skips().stream()
                 .filter(skip -> skip.status() == HunterNode.Skip.EXPLORED || skip.status() == HunterNode.Skip.FAILED).toList(),
                 List.of(), true, "", Map.of(), state.learning(), HunterSearchState.NONE, state.userPortals(), List.of())))
-            .thenCompose(done -> store.clearRoutes(server)).thenCompose(ignored -> HunterAtlasMaps.reset(server));
+            .thenCompose(done -> store.clearRoutes(server)).thenCompose(ignored -> HunterAtlasMaps.dropRoute(server));
     }
 
     private static void report(String message) {

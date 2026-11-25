@@ -22,6 +22,7 @@ import net.minecraft.util.math.BlockPos;
 
 public final class HunterAcquireTrail extends Action {
     private static final int ARRIVAL_VIEW_WAIT_TICKS = 20 * 20;
+    private static final int ARRIVAL_MIN_STAY_TICKS = 15 * 20;
     private static final double ARRIVAL_VIEW_LOADED_RATIO = 0.9;
     private long arrivalWaitStarted;
     private boolean arrivalViewLogged;
@@ -188,6 +189,9 @@ public final class HunterAcquireTrail extends Action {
     private NodeResult acquireSavedFrontier(TickContext ctx) {
         HunterCrossing crossing = route.passageZones().openCrossing();
         if (crossing != null) {
+            if (route.acquisition().arrival() && ctx.tick() - arrivalWaitStarted < ARRIVAL_MIN_STAY_TICKS) {
+                return waiting(ctx, "staying at the arrival to look for a trail");
+            }
             route.crossingLearning().nothingFoundAfterCrossing();
             route.acquisition().markAcquired();
             route.runState().waiting(null, ctx.tick());

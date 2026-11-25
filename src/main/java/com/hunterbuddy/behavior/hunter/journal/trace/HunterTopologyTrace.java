@@ -98,13 +98,15 @@ public final class HunterTopologyTrace {
         private long interior;
         private long ring;
         private long isolated;
+        private long crossed;
 
-        String describe() { return "c=" + core + ",i=" + interior + ",r=" + ring + ",s=" + isolated; }
+        String describe() { return "c=" + core + ",i=" + interior + ",r=" + ring + ",s=" + isolated + ",x=" + crossed; }
 
         public void noteCore() { core++; }
         public void noteInterior() { interior++; }
         public void noteRing() { ring++; }
         public void noteIsolated() { isolated++; }
+        public void noteCrossed() { crossed++; }
     }
 
     private final HunterTuning tuning;

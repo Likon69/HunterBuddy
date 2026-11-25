@@ -109,6 +109,8 @@ public final class HunterNavigation {
 
     public HunterCellKnowledge knowledge(HunterGrid grid, HunterDimension dimension, long cell) { return chunks.knowledge(grid, dimension, cell); }
 
+    public HunterCellKnowledge remembered(HunterGrid grid, HunterDimension dimension, long cell) { return chunks.remembered(grid, dimension, cell); }
+
     public ChunkEra era(HunterGrid grid, HunterDimension dimension, int x, int z) { return chunks.era(grid, dimension, x, z); }
 
     public boolean allowed(HunterGrid grid, HunterDimension dimension, int x, int z) { return chunks.allowed(grid, dimension, x, z); }

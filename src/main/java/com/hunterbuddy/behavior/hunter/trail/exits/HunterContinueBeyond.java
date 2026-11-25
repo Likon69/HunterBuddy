@@ -23,8 +23,9 @@ public final class HunterContinueBeyond {
         String basis = branch != null ? "tangent" : Double.isFinite(look) ? "acquisition" : flown != null ? "flown" : "look";
         double base = branch != null ? branch : Double.isFinite(look) ? look : flown != null ? flown : look;
         List<Candidate> candidates = candidates(usable, here, midView, base);
-        List<Candidate> ahead = ahead(candidates, midView);
-        String rejected = " rejected=" + (candidates.size() - ahead.size()) + " reason=" + reasons(candidates, midView);
+        List<Candidate> ahead = ahead(candidates);
+        int behind = candidates.size() - ahead.size();
+        String rejected = " rejected=" + behind + " reason=" + (behind > 0 ? "behind" : "none");
         if (ahead.isEmpty()) {
             note("none:" + usable.size() + rejected, () -> "CONTINUE_NONE ahead=0 others=" + usable.size()
                 + " best=" + degrees(candidates.stream().mapToDouble(Candidate::relative).min().orElse(Double.NaN)) + rejected);
@@ -53,27 +54,14 @@ public final class HunterContinueBeyond {
         return candidates;
     }
 
-    private static List<Candidate> ahead(List<Candidate> candidates, int midView) {
-        return candidates.stream().filter(candidate -> rejection(candidate, midView) == null)
+    private static List<Candidate> ahead(List<Candidate> candidates) {
+        return candidates.stream().filter(candidate -> candidate.relative() < Math.PI / 2)
             .sorted(Comparator.comparingDouble(Candidate::relative).thenComparingDouble(Candidate::lateral).thenComparingInt(Candidate::depth)).toList();
-    }
-
-    private static String rejection(Candidate candidate, int midView) {
-        if (!(candidate.relative() < Math.PI / 2)) return "behind";
-        return candidate.depth() > 2 * midView ? "out of view" : null;
-    }
-
-    private static String reasons(List<Candidate> candidates, int midView) {
-        List<String> present = new ArrayList<>();
-        for (String reason : List.of("behind", "out of view")) {
-            if (candidates.stream().anyMatch(candidate -> reason.equals(rejection(candidate, midView)))) present.add(reason);
-        }
-        return present.isEmpty() ? "none" : String.join(",", present);
     }
 
     private static String under(List<List<HunterFrontPath.Other>> usable, long here, int midView, Double base) {
         if (base == null) return "na";
-        List<Candidate> ahead = ahead(candidates(usable, here, midView, base), midView);
+        List<Candidate> ahead = ahead(candidates(usable, here, midView, base));
         return ahead.isEmpty() ? "na" : describe(ahead.getFirst());
     }
 

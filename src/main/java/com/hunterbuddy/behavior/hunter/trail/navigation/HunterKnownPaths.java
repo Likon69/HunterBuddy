@@ -186,7 +186,6 @@ public final class HunterKnownPaths {
         Long2ByteOpenHashMap cells = new Long2ByteOpenHashMap();
         while (current.index() + 1 < current.cells().size() && (clear || navigation.knownLine(grid, current.dimension(), x, z, current.cells().get(current.index() + 1), cells))
             && !navigation.publicLeg(current.dimension(), feet, navigation.point(current.cells().get(current.index() + 1), feet.getY()), tuning)) current.advanceWaypoint();
-        while (!clear && current.index() > 0 && !navigation.knownLine(grid, current.dimension(), x, z, current.cells().get(current.index()), cells)) current.retreatWaypoint();
         return current.cells().get(current.index());
     }
 
@@ -362,6 +361,5 @@ public final class HunterKnownPaths {
     public long target() { return target; }
 
         void advanceWaypoint() { index++; }
-        void retreatWaypoint() { index--; }
 }
 }

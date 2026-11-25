@@ -112,16 +112,22 @@ public final class HunterFrontPath {
         List<Long> near = fronts.keySet().stream().filter(terrain::view).filter(this::forward).toList();
         List<Long> rear = fronts.keySet().stream().filter(terrain::view).filter(cell -> !forward(cell)).toList();
         List<Long> bend = near.isEmpty() ? rear.stream().filter(this::overUnflownTrail).toList() : List.of();
-        List<Other> beyond = new ArrayList<>(fronts.keySet().stream().filter(cell -> !terrain.view(cell)).map(this::beyond).toList());
+        List<Long> stepped = near.isEmpty() && bend.isEmpty() ? steppedOut() : List.of();
+        List<Other> beyond = new ArrayList<>(fronts.keySet().stream().filter(cell -> !terrain.view(cell) && !stepped.contains(cell)).map(this::beyond).toList());
         List<Long> behind = rear.stream().filter(cell -> !bend.contains(cell)).toList();
         behind.forEach(cell -> beyond.add(other(cell, Set.of(player), fronts.get(cell))));
         List<Long> forwardEdges = edges.keySet().stream().filter(this::forward).filter(this::overUnflownTrail).toList();
-        if (!behind.isEmpty()) terrain.behindFronts(behind.size(), near.isEmpty() && bend.isEmpty() && forwardEdges.isEmpty());
-        Census census = new Census(near.size() + bend.size() + behind.size(), beyond.size() - behind.size(), edges.size(), parent.size());
+        if (!behind.isEmpty()) terrain.behindFronts(behind.size(), near.isEmpty() && bend.isEmpty() && stepped.isEmpty() && forwardEdges.isEmpty());
+        Census census = new Census(near.size() + bend.size() + stepped.size() + behind.size(), beyond.size() - behind.size(), edges.size(), parent.size());
         if (!near.isEmpty()) return found(Outcome.FRONT, near, beyond, census);
         if (!bend.isEmpty()) return found(Outcome.FRONT, bend, beyond, census);
+        if (!stepped.isEmpty()) return found(Outcome.FRONT, stepped, beyond, census);
         if (!forwardEdges.isEmpty()) return found(Outcome.REACH, forwardEdges, beyond, census);
         return closed(beyond, census);
+    }
+
+    private List<Long> steppedOut() {
+        return fronts.keySet().stream().filter(cell -> !terrain.view(cell) && terrain.view(parent.get(cell.longValue()))).filter(this::overUnflownTrail).toList();
     }
 
     private boolean forward(long cell) {

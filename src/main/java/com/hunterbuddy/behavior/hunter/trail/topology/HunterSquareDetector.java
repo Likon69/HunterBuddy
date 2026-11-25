@@ -65,10 +65,33 @@ public final class HunterSquareDetector {
             int matchingRing = sum(matching, x - 1, z - 1, side + 2) - sum(matching, x, z, side);
             double isolated = 1 - (double) matchingRing / knownRing;
             if (isolated >= tuning.isolation()) {
+                if (trailCrosses(cells, cx - radius + x - 1, cz - radius + z - 1, side + 2, old ? ChunkEra.OLD_112 : ChunkEra.MODERN_STORED)) {
+                    if (trace != null) trace.noteCrossed();
+                    continue;
+                }
                 if (trace != null) trace.noteIsolated();
                 candidates.add(new Candidate(cx - radius + x, cz - radius + z, side, isolated, knownRing, old));
             }
         }
+    }
+
+    private boolean trailCrosses(Map<Long, HunterCell> cells, int left, int top, int ringSide, ChunkEra trail) {
+        List<Boolean> knownRing = new ArrayList<>();
+        for (int i = 0; i < ringSide - 1; i++) noteRingCell(knownRing, cells, left + i, top, trail);
+        for (int i = 0; i < ringSide - 1; i++) noteRingCell(knownRing, cells, left + ringSide - 1, top + i, trail);
+        for (int i = 0; i < ringSide - 1; i++) noteRingCell(knownRing, cells, left + ringSide - 1 - i, top + ringSide - 1, trail);
+        for (int i = 0; i < ringSide - 1; i++) noteRingCell(knownRing, cells, left, top + ringSide - 1 - i, trail);
+        int runs = 0;
+        for (int i = 0; i < knownRing.size(); i++) {
+            boolean previous = knownRing.get((i + knownRing.size() - 1) % knownRing.size());
+            if (knownRing.get(i) && !previous) runs++;
+        }
+        return runs >= 2;
+    }
+
+    private void noteRingCell(List<Boolean> knownRing, Map<Long, HunterCell> cells, int x, int z, ChunkEra trail) {
+        HunterCell cell = cells.get(HunterCell.key(x, z));
+        if (cell != null && cell.era() != ChunkEra.UNSEEN) knownRing.add(cell.era() == trail);
     }
 
     private int sum(int[][] prefix, int x, int z, int side) {

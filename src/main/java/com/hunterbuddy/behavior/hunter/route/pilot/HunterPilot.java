@@ -58,7 +58,7 @@ public final class HunterPilot {
 
     public HunterActivity.Target activityTarget() { return goalsRun.activityTarget(); }
     public boolean activityReturning() { return exitsRun.activityReturning(); }
-    public String activityReason() { return goalsRun.activityReason(exitsRun.returning()); }
+    public String activityReason() { return goalsRun.activityReason(exitsRun.returning(), exitsRun.returnReason()); }
 
     public List<Long> returnPath() { return exitsRun.returnPath(); }
     public boolean endMode() { return goalsRun.endMode(); }
@@ -114,6 +114,7 @@ public final class HunterPilot {
 
     public void noteMovement(Sensors sensors) { progress.noteMovement(sensors); }
 
+    public HunterTurnBacks turnBacks() { return exitsRun.turnBacks(); }
     public List<HunterExit> exitState() { return exitsRun.exitState(); }
 
 
