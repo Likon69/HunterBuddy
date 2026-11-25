@@ -8,9 +8,10 @@ public final class HunterMapLayers {
     enum Layer {
         PORTALS("Portals", HunterAtlasData.Marker.BOT_PORTAL, HunterAtlasData.Marker.USER_PORTAL, HunterAtlasData.Marker.PORTAL, HunterAtlasData.Marker.USED_PORTAL),
         ATTEMPTS("Portal attempts", HunterAtlasData.Marker.CHECK),
-        CANDIDATES("Base candidates", HunterAtlasData.Marker.CANDIDATE),
+        CANDIDATES("Interest points", HunterAtlasData.Marker.CANDIDATE),
         JUNCTIONS("Junctions", HunterAtlasData.Marker.JUNCTION),
         FRONTIERS("Frontiers", HunterAtlasData.Marker.FRONTIER),
+        TURN_BACKS("Turn-backs", HunterAtlasData.Marker.TURN_BACK),
         HISTORY("Show route history");
 
         final String label;
@@ -22,7 +23,7 @@ public final class HunterMapLayers {
         }
     }
 
-    private static final Set<Layer> shown = EnumSet.of(Layer.PORTALS, Layer.ATTEMPTS, Layer.CANDIDATES, Layer.JUNCTIONS, Layer.FRONTIERS);
+    private static final Set<Layer> shown = EnumSet.of(Layer.PORTALS, Layer.ATTEMPTS, Layer.FRONTIERS, Layer.TURN_BACKS);
     private int hiddenMarkers;
 
     HunterMapLayers() { refresh(); }

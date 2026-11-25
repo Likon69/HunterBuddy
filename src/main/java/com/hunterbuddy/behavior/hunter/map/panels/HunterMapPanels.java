@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.map.panels;
 
+import com.hunterbuddy.behavior.hunter.map.theme.HunterMapTheme;
 import com.hunterbuddy.behavior.bot.CoordinateCensor;
 import com.hunterbuddy.behavior.hunter.map.screen.HunterMapLayout;
 import java.util.ArrayList;
@@ -17,11 +18,11 @@ public final class HunterMapPanels {
     private static final int ICON = 18;
     private static final int GAP = 4;
     private static final double MIN_MAP_SHARE = 0.6;
-    private static final int FRAME = 0xf00e1830;
-    private static final int BORDER = 0xff3b5086;
-    private static final int HOVER = 0xff1f3060;
-    private static final int BUTTON = 0xff15213f;
-    private static final int TITLE = 0xff2fd3a5;
+    private static final int FRAME = HunterMapTheme.PANEL;
+    private static final int BORDER = HunterMapTheme.BORDER;
+    private static final int HOVER = HunterMapTheme.HOVER;
+    private static final int BUTTON = HunterMapTheme.BUTTON;
+    private static final int TITLE = HunterMapTheme.ACCENT;
     private final List<HunterMapSidePanel> panels;
     private final boolean[] open;
     private final boolean[] iconOpen;

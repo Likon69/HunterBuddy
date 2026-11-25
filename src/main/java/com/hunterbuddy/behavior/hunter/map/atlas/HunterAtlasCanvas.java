@@ -7,6 +7,7 @@ import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionView;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
+import com.hunterbuddy.behavior.hunter.map.theme.HunterMapTheme;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -22,7 +23,7 @@ public final class HunterAtlasCanvas {
     private static final int ARROW_STEPS = 6;
     private static final int HIGHWAY_COLOR = 0x66a0a0a0;
     private static final int PALE_ALPHA = 0x66000000;
-    private static final int SELECTED_COLOR = 0xffff3fb4;
+    private static final int SELECTED_COLOR = HunterMapTheme.SELECTED;
     private static final int SELECTED_WIDTH = 4;
     private static final int STEP_RADIUS = 8;
     private static final int STEP_FILL = 0xff172437;
@@ -114,17 +115,27 @@ public final class HunterAtlasCanvas {
             surface.line(new Segment(a.x(), a.z(), b.x(), b.z()), path.role().color, path.role() == HunterAtlasData.Role.RETURN ? 2 : 1, 0,
                 path.role() == HunterAtlasData.Role.CROSSING);
         }
-        if (!selected.isEmpty()) {
-            Set<Segment> highlighted = new HashSet<>();
-            for (List<HunterAtlasScene.Hit> bucket : frame.hits().values()) for (HunterAtlasScene.Hit hit : bucket) {
-                if (!selected.contains(hit.line().id())) continue;
-                HunterGroundPoint a = point(hit.x1() * factor, hit.z1() * factor), b = point(hit.x2() * factor, hit.z2() * factor);
-                Segment segment = new Segment(a.x(), a.z(), b.x(), b.z());
-                if (highlighted.add(segment)) surface.line(segment, SELECTED_COLOR, SELECTED_WIDTH, 0, false);
-            }
-        }
+        if (!selected.isEmpty()) drawSelected(frame, factor);
         for (HunterAtlasScene.Group group : frame.groups()) drawGroup(group, factor);
         if (mouse != NOWHERE && layer == Layer.PRIMARY) hit(atlas);
+    }
+
+    private void drawSelected(HunterAtlasScene.Frame frame, double factor) {
+        Set<Segment> highlighted = new HashSet<>();
+        for (List<HunterAtlasScene.Hit> bucket : frame.hits().values()) for (HunterAtlasScene.Hit hit : bucket) {
+            if (!selected.contains(hit.line().id())) continue;
+            HunterGroundPoint a = point(hit.x1() * factor, hit.z1() * factor), b = point(hit.x2() * factor, hit.z2() * factor);
+            highlighted.add(new Segment(a.x(), a.z(), b.x(), b.z()));
+        }
+        for (Segment segment : highlighted) drawSelectedSegment(segment, HunterMapTheme.SELECTED_OUTLINE, 1);
+        for (Segment segment : highlighted) drawSelectedSegment(segment, SELECTED_COLOR, 0);
+    }
+
+    private void drawSelectedSegment(Segment segment, int color, int grow) {
+        if (Math.max(Math.abs(segment.x2() - segment.x1()), Math.abs(segment.y2() - segment.y1())) < 1) {
+            int x = (int) Math.round(segment.x1()), y = (int) Math.round(segment.y1());
+            if (inside(x, y)) surface.box(x - grow, y - grow, x + SELECTED_WIDTH + grow, y + SELECTED_WIDTH + grow, color);
+        } else surface.line(segment, color, SELECTED_WIDTH, grow, false);
     }
 
     private void drawGroup(HunterAtlasScene.Group group, double factor) {
@@ -281,6 +292,8 @@ public final class HunterAtlasCanvas {
         return new HunterAtlasData.Bounds((view.center().x() - halfX) / factor, (view.center().z() - halfZ) / factor,
             (view.center().x() + halfX) / factor, (view.center().z() + halfZ) / factor);
     }
+
+    public HunterGroundPoint world(HunterGroundPoint screenPoint) { return worldAt(screenPoint); }
 
     private HunterGroundPoint worldAt(HunterGroundPoint p) {
         double x = p.x() - middleX(), z = p.z() - middleZ(), cos = Math.cos(view.rotation()), sin = Math.sin(view.rotation());

@@ -5,6 +5,7 @@ import com.hunterbuddy.behavior.hunter.memory.regions.HunterRegionMemory;
 import com.hunterbuddy.behavior.hunter.perception.found.HunterFoundSite;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterWorldSession;
+import com.hunterbuddy.behavior.hunter.route.pilot.HunterTurnBacks;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.trail.exits.HunterExit;
@@ -51,6 +52,7 @@ public final class HunterAtlasStatus {
         map.returnPath(botHere ? route.pilot().returnPath() : List.of());
         publishExits(map, grid, dimension);
         publishFound(map, dimension);
+        publishTurnBacks(map, dimension);
         publishNodes(map, grid, dimension);
         if (botHere) publishEnd(map);
     }
@@ -63,6 +65,14 @@ public final class HunterAtlasStatus {
             map.mark(new HunterAtlasData.Mark(id, HunterAtlasData.Marker.BASE, HunterCell.key(Math.floorDiv((int) Math.round(site.x()), 16),
                 Math.floorDiv((int) Math.round(site.z()), 16))));
             map.note(id, site.kind() + " | " + site.evidenceText() + (seed.isEmpty() ? "" : " | seed=" + seed));
+        }
+    }
+
+    private void publishTurnBacks(HunterAtlas map, HunterDimension dimension) {
+        for (HunterTurnBacks.Turn turn : route.pilot().turnBacks().all()) {
+            if (turn.dimension() != dimension) continue;
+            map.mark(new HunterAtlasData.Mark(turn.id(), HunterAtlasData.Marker.TURN_BACK, turn.cell()));
+            map.note(turn.id(), turn.time() + " | " + turn.reason());
         }
     }
 

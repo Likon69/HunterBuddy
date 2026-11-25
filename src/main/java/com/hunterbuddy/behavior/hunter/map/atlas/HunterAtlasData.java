@@ -14,8 +14,9 @@ public final class HunterAtlasData {
     public enum State { KNOWN, CLOSED, FRONTIER }
     public enum Marker {
         BOT_PORTAL(0xffba7bff, "Bot portal"), USER_PORTAL(0xffff9838, "User portal"), PORTAL(0xffddbaff, "Seen portal"), USED_PORTAL(0xffc9a7e8, "Seen portal (used)"),
-        CANDIDATE(0xff42ded1, "Base candidate"), CHECK(0xffff8ac6, "Check"), CLOSED(0xffff4545, "Closed end"),
-        FRONTIER(0xffffdf45, "Frontier"), JUNCTION(0xffc0c9d2, "Junction"), BASE(0xffff2a2a, "Found base");
+        CANDIDATE(0xff42ded1, "Interest point"), CHECK(0xffff8ac6, "Check"), CLOSED(0xffff4545, "Closed end"),
+        FRONTIER(0xffffdf45, "Frontier"), JUNCTION(0xffc0c9d2, "Junction"), BASE(0xffff2a2a, "Found base"),
+        TURN_BACK(0xffff9f43, "Turned back");
 
         public final int color;
         public final String label;

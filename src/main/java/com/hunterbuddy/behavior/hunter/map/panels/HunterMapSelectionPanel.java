@@ -53,7 +53,7 @@ public final class HunterMapSelectionPanel implements HunterMapSidePanel {
     @Override
     public List<HunterMapPanelRow> rows() {
         HunterSelectionView.View view = plan.get();
-        HunterSelectionPlan accepted = view != null && view.plan().dimension() == dimension.get() ? view.plan() : null;
+        HunterSelectionPlan accepted = view != null && view.plan() != null && view.plan().dimension() == dimension.get() ? view.plan() : null;
         Key next = new Key(List.copyOf(selected), accepted == null ? List.of() : accepted.steps(), accepted == null ? 0 : accepted.index(),
             view == null ? Map.of() : view.skipped(), CoordinateCensor.active(), coverage.get(), crossLabel.get());
         if (!next.equals(key)) {

@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.map.screen;
 
+import com.hunterbuddy.behavior.hunter.map.theme.HunterMapTheme;
 import java.util.List;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.Click;
@@ -8,12 +9,12 @@ import net.minecraft.client.gui.DrawContext;
 final class HunterMapToolbar {
     private static final int GAP = 4;
     private static final int TOP = 10;
-    private static final int OFF = 0xff15213f;
-    private static final int HOVER = 0xff1f3060;
-    private static final int ON = 0xff0f3a39;
-    private static final int BORDER_OFF = 0xff33466f;
-    private static final int BORDER_ON = 0xff2fd3a5;
-    private static final int TEXT = 0xffdbe6ff;
+    private static final int OFF = HunterMapTheme.BUTTON;
+    private static final int HOVER = HunterMapTheme.HOVER;
+    private static final int ON = HunterMapTheme.BUTTON_ACTIVE;
+    private static final int BORDER_OFF = HunterMapTheme.BUTTON_BORDER;
+    private static final int BORDER_ON = HunterMapTheme.ACCENT;
+    private static final int TEXT = HunterMapTheme.TEXT;
     private final List<HunterMapButton> buttons;
     private final TextRenderer text;
     private final int[] lefts;

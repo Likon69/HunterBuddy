@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.map.screen;
 
+import com.hunterbuddy.behavior.hunter.map.theme.HunterMapTheme;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterBotPause;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.Click;
@@ -9,13 +10,13 @@ final class HunterMapPauseButton {
     private static final int TOP = 7;
     private static final int HEIGHT = 24;
     private static final int PADDING = 18;
-    private static final int PAUSE = 0xffe0a030;
-    private static final int PAUSE_HOVER = 0xfff0bc50;
-    private static final int RESUME = 0xff2fd3a5;
-    private static final int RESUME_HOVER = 0xff55e6bf;
-    private static final int DISABLED = 0xff33466f;
-    private static final int DARK_TEXT = 0xff1a1000;
-    private static final int DISABLED_TEXT = 0xff8a96b8;
+    private static final int PAUSE = HunterMapTheme.PAUSE;
+    private static final int PAUSE_HOVER = HunterMapTheme.PAUSE_HOVER;
+    private static final int RESUME = HunterMapTheme.ACCENT;
+    private static final int RESUME_HOVER = HunterMapTheme.RESUME_HOVER;
+    private static final int DISABLED = HunterMapTheme.BUTTON_BORDER;
+    private static final int DARK_TEXT = HunterMapTheme.BUTTON_LABEL_DARK;
+    private static final int DISABLED_TEXT = HunterMapTheme.DISABLED_TEXT;
 
     int left(TextRenderer text, int screenWidth) { return screenWidth - HunterMapLayout.MARGIN - width(text); }
 

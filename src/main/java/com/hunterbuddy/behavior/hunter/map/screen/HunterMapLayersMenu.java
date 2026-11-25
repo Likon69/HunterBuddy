@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.map.screen;
 
+import com.hunterbuddy.behavior.hunter.map.theme.HunterMapTheme;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
@@ -8,12 +9,12 @@ final class HunterMapLayersMenu {
     private static final int ROW = 16;
     private static final int PADDING = 6;
     private static final int BOX = 9;
-    private static final int PANEL = 0xf00e1830;
-    private static final int BORDER = 0xff3b5086;
-    private static final int TEXT = 0xffdbe6ff;
-    private static final int CHECK = 0xff2fd3a5;
-    private static final int TICK = 0xff06201a;
-    private static final int HOVER = 0xff1f3060;
+    private static final int PANEL = HunterMapTheme.PANEL;
+    private static final int BORDER = HunterMapTheme.BORDER;
+    private static final int TEXT = HunterMapTheme.TEXT;
+    private static final int CHECK = HunterMapTheme.ACCENT;
+    private static final int TICK = HunterMapTheme.TICK;
+    private static final int HOVER = HunterMapTheme.HOVER;
     private final HunterMapLayers layers;
     private boolean open;
     private int x;

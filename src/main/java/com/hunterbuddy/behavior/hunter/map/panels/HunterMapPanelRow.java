@@ -1,9 +1,11 @@
 package com.hunterbuddy.behavior.hunter.map.panels;
 
+import com.hunterbuddy.behavior.hunter.map.theme.HunterMapTheme;
+
 record HunterMapPanelRow(String text, int color, boolean button, Runnable action) {
-    static final int TEXT = 0xffdbe6ff;
-    static final int DIM = 0xff7f8fb0;
-    static final int WARM = 0xffffd24a;
+    static final int TEXT = HunterMapTheme.TEXT;
+    static final int DIM = HunterMapTheme.TEXT_DIM;
+    static final int WARM = HunterMapTheme.HIGHLIGHT;
 
     static HunterMapPanelRow text(String text) { return new HunterMapPanelRow(text, TEXT, false, null); }
     static HunterMapPanelRow text(String text, int color) { return new HunterMapPanelRow(text, color, false, null); }

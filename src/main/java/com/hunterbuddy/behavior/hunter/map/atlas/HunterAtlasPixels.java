@@ -58,12 +58,39 @@ final class HunterAtlasPixels implements HunterAtlasCanvas.Surface {
         double length = Math.max(Math.abs(dx), Math.abs(dy));
         if (length < 1) return;
         int samples = (int) Math.ceil(length);
+        boolean alongX = Math.abs(dx) >= Math.abs(dy);
+        boolean open = false;
+        int runX = 0, runY = 0, runEnd = 0;
         for (int sample = 0; sample <= samples; sample++) {
-            if (dashed && (sample + skipped) / HunterAtlasCanvas.DASH_PIXELS % 2 != 0) continue;
+            boolean skippedDash = dashed && (sample + skipped) / HunterAtlasCanvas.DASH_PIXELS % 2 != 0;
             int x = (int) Math.round(part[0] + dx * sample / samples);
             int y = (int) Math.round(part[1] + dy * sample / samples);
-            if (inside(x, y)) box(x - grow, y - grow, x + width + grow, y + width + grow, color);
+            boolean drawn = !skippedDash && inside(x, y);
+            if (open && drawn && !dashed && (alongX ? y == runY : x == runX)) {
+                runEnd = alongX ? x : y;
+                continue;
+            }
+            if (open) run(runX, runY, runEnd, alongX, color, width, grow);
+            open = drawn;
+            if (drawn) {
+                runX = x;
+                runY = y;
+                runEnd = alongX ? x : y;
+            }
+            if (drawn && dashed) {
+                run(runX, runY, runEnd, alongX, color, width, grow);
+                open = false;
+            }
         }
+        if (open) run(runX, runY, runEnd, alongX, color, width, grow);
+    }
+
+    private void run(int startX, int startY, int end, boolean alongX, int color, int width, int grow) {
+        int lowX = alongX ? Math.min(startX, end) : startX;
+        int highX = alongX ? Math.max(startX, end) : startX;
+        int lowY = alongX ? startY : Math.min(startY, end);
+        int highY = alongX ? startY : Math.max(startY, end);
+        box(lowX - grow, lowY - grow, highX + width + grow, highY + width + grow, color);
     }
 
     private boolean inside(int x, int y) {

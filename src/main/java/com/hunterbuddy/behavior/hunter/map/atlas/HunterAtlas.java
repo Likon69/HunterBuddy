@@ -10,6 +10,7 @@ import com.hunterbuddy.behavior.hunter.trail.navigation.HunterPolyline;
 import java.lang.ref.WeakReference;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -25,6 +26,7 @@ public final class HunterAtlas {
     static final String END_PREFIX = "end:";
     private final HunterAtlasFile file;
     private final HunterAtlasTerrain terrain;
+    private final HunterAtlasForgotten forgotten;
     private HunterAtlasScene scenes = new HunterAtlasScene();
     private final Map<String, Double> branchWidths = new HashMap<>();
     private final Map<String, String> notes = new java.util.concurrent.ConcurrentHashMap<>();
@@ -57,6 +59,7 @@ public final class HunterAtlas {
     private volatile HunterAtlasData.Activity activity = HunterAtlasData.Activity.IDLE;
     private volatile HunterAtlasData.Fates fates = HunterAtlasData.Fates.NONE;
     private volatile List<Long> returnPath = List.of();
+    private boolean routeDrop;
 
     private record Signature(List<Long> line, HunterAtlasData.Kind kind, HunterAtlasData.Summary summary) {}
     private record Save(CompletableFuture<Void> future, Map<Long, HunterAtlasData.Tile> batch, Map<Long, Set<String>> removals) {}
@@ -64,6 +67,7 @@ public final class HunterAtlas {
     HunterAtlas(HunterAtlasFile file, Path path, HunterDimension dimension) {
         this.file = file;
         terrain = new HunterAtlasTerrain(path, dimension);
+        forgotten = new HunterAtlasForgotten(path);
     }
 
     public HunterAtlasTerrain terrain() { return terrain; }
@@ -116,6 +120,9 @@ public final class HunterAtlas {
                 : frontiers.contains(branch.id()) ? HunterAtlasData.State.FRONTIER : HunterAtlasData.State.KNOWN;
             line(branch.id(), HunterAtlasData.Kind.BRANCH, branch.line(), state);
         }
+        Set<String> junctions = new HashSet<>();
+        for (HunterTrailMap.Junction junction : grid.trailMap().junctions()) junctions.add(junction.id());
+        marks(HunterAtlasData.Marker.JUNCTION).stream().filter(mark -> !junctions.contains(mark.id())).forEach(this::unmark);
         for (HunterTrailMap.Junction junction : grid.trailMap().junctions()) mark(new HunterAtlasData.Mark(junction.id(), HunterAtlasData.Marker.JUNCTION, junction.cell()));
         for (HunterNode node : grid.nodes().values()) {
             if (node.score() > 0) mark(new HunterAtlasData.Mark(node.id(), HunterAtlasData.Marker.CANDIDATE, HunterCell.key(node.chunkX(), node.chunkZ())));
@@ -232,6 +239,7 @@ public final class HunterAtlas {
     public long marksRevision() { return marksRevision; }
 
     void mark(HunterAtlasData.Mark mark) {
+        if (forgotten.hides(mark)) return;
         marksRevision++;
         long tile = HunterAtlasData.tile(mark.cell());
         String key = key(mark);
@@ -239,6 +247,27 @@ public final class HunterAtlas {
         if (gone != null) gone.remove(key);
         queuedMarks.computeIfAbsent(tile, ignored -> new HashMap<>()).put(key, mark);
         request(tile);
+    }
+
+    void forget(Collection<Long> cells) {
+        forgotten.add(cells);
+        marks().stream().filter(forgotten::hides).forEach(this::unmark);
+        flush();
+    }
+
+    void dropRouteMarks() {
+        forgotten.clear();
+        returnPath(List.of());
+        routeDrop = true;
+        for (long key : keys()) {
+            request(key);
+            HunterAtlasData.Tile tile = tiles.get(key);
+            if (tile != null) dropRouteMarks(key, tile);
+        }
+        queuedMarks.values().forEach(queued -> queued.values().removeIf(HunterAtlas::route));
+        marksRevision++;
+        if (loading.isEmpty()) routeDrop = false;
+        poll();
     }
 
     void unmark(HunterAtlasData.Mark mark) {
@@ -251,12 +280,14 @@ public final class HunterAtlas {
         request(tile);
     }
 
-    public List<HunterAtlasData.Mark> marks(HunterAtlasData.Marker marker) {
+    public List<HunterAtlasData.Mark> marks() {
         List<HunterAtlasData.Mark> found = new ArrayList<>();
-        for (HunterAtlasData.Tile tile : tiles.values()) for (HunterAtlasData.Mark mark : tile.marks().values()) if (mark.marker() == marker) found.add(mark);
-        for (Map<String, HunterAtlasData.Mark> queued : queuedMarks.values()) for (HunterAtlasData.Mark mark : queued.values()) if (mark.marker() == marker) found.add(mark);
+        for (HunterAtlasData.Tile tile : tiles.values()) found.addAll(tile.marks().values());
+        for (Map<String, HunterAtlasData.Mark> queued : queuedMarks.values()) found.addAll(queued.values());
         return found;
     }
+
+    public List<HunterAtlasData.Mark> marks(HunterAtlasData.Marker marker) { return marks().stream().filter(mark -> mark.marker() == marker).toList(); }
 
     public HunterAtlasData.Bounds bounds() {
         Set<Long> keys = keys();
@@ -302,6 +333,7 @@ public final class HunterAtlas {
 
     CompletableFuture<Void> reset() {
         mcpRelease();
+        forgotten.clear();
         tiles.clear(); loading.clear(); dirty.clear(); queuedLines.clear(); queuedMarks.clear(); recorded.clear(); saving.clear(); sceneRevision++; marksRevision++;
         queuedRemovals.clear(); removals.clear(); flownLines.clear();
         observedGrid = new WeakReference<>(null);
@@ -341,10 +373,13 @@ public final class HunterAtlas {
                 tiles.put(item.getKey(), tile);
                 sceneRevision++; marksRevision++;
                 dropLegacyMarks(item.getKey(), tile);
+                dropForgottenMarks(item.getKey(), tile);
+                if (routeDrop) dropRouteMarks(item.getKey(), tile);
             }
             catch (RuntimeException ex) { failure = ex; }
             loading.remove(item.getKey());
         }
+        if (loading.isEmpty()) routeDrop = false;
         Set<Long> changed = new HashSet<>(queuedLines.keySet());
         changed.addAll(queuedMarks.keySet());
         changed.addAll(queuedRemovals.keySet());
@@ -377,6 +412,23 @@ public final class HunterAtlas {
         for (var entry : tile.marks().entrySet()) {
             if (legacy(entry.getValue())) queuedRemovals.computeIfAbsent(key, ignored -> new HashSet<>()).add(entry.getKey());
         }
+    }
+
+    private void dropForgottenMarks(long key, HunterAtlasData.Tile tile) {
+        for (var entry : tile.marks().entrySet()) {
+            if (forgotten.hides(entry.getValue())) queuedRemovals.computeIfAbsent(key, ignored -> new HashSet<>()).add(entry.getKey());
+        }
+    }
+
+    private void dropRouteMarks(long key, HunterAtlasData.Tile tile) {
+        for (var entry : tile.marks().entrySet()) {
+            if (route(entry.getValue())) queuedRemovals.computeIfAbsent(key, ignored -> new HashSet<>()).add(entry.getKey());
+        }
+    }
+
+    private static boolean route(HunterAtlasData.Mark mark) {
+        return mark.marker() == HunterAtlasData.Marker.CHECK || mark.marker() == HunterAtlasData.Marker.CANDIDATE
+            || mark.marker() == HunterAtlasData.Marker.FRONTIER && mark.id().startsWith(EXIT_PREFIX);
     }
 
     private static boolean legacy(HunterAtlasData.Mark mark) {

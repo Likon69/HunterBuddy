@@ -23,6 +23,9 @@ final class HunterMapMenuEntries {
         boolean orderActive();
         String forgetVisibleLabel();
         void forgetVisible();
+        int selectedPointCount();
+        String forgetSelectedLabel();
+        void forgetSelected();
         void cancel();
         void center();
         void fit();
@@ -42,9 +45,10 @@ final class HunterMapMenuEntries {
 
     static List<Entry> of(HunterAtlasTarget target, Actions actions) {
         List<Entry> entries = new ArrayList<>(specific(target, actions));
+        if (actions.selectedPointCount() > 0) entries.add(new Entry(actions.forgetSelectedLabel(), actions::forgetSelected));
         if (actions.selectionCount() > 0) entries.add(new Entry("Follow selection (" + actions.selectionCount() + ")", actions::followSelection));
         if (actions.selectionCount() > 0) entries.add(new Entry(actions.crossFollowLabel(), actions::crossFollowSelection));
-        entries.add(new Entry("Land and stop", actions::land));
+        entries.add(new Entry("Land, then turn the bot off", actions::land));
         entries.add(new Entry(actions.copyLabel(), () -> actions.copy(target)));
         return entries.stream().map(entry -> logged(target, entry)).toList();
     }
@@ -78,10 +82,13 @@ final class HunterMapMenuEntries {
         if (target.mark().id().startsWith(HunterAtlas.EXIT_PREFIX)) {
             return withCancel(actions, new Entry("Go here and follow", () -> actions.go(target.mark())), new Entry("Forget this point", () -> actions.forget(target.mark())));
         }
-        if (target.mark().marker() == HunterAtlasData.Marker.PORTAL) {
+        if (crossable(target.mark().marker())) {
             return withCancel(actions, new Entry(actions.crossLabel(target.mark()), () -> actions.crossPortal(target.mark())));
         }
         return List.of();
     }
 
+    private static boolean crossable(HunterAtlasData.Marker marker) {
+        return marker == HunterAtlasData.Marker.PORTAL || marker == HunterAtlasData.Marker.USER_PORTAL || marker == HunterAtlasData.Marker.USED_PORTAL;
+    }
 }

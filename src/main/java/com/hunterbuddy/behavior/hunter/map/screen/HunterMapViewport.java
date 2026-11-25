@@ -6,6 +6,7 @@ import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasMaps;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
+import java.util.List;
 import java.util.function.IntSupplier;
 import net.minecraft.client.MinecraftClient;
 
@@ -57,6 +58,20 @@ final class HunterMapViewport {
     void focusMark(HunterAtlasData.Mark mark) {
         center = new HunterGroundPoint(HunterCell.x(mark.cell()) + .5, HunterCell.z(mark.cell()) + .5);
         scale = Math.max(4, scale);
+    }
+
+    void focusMarks(List<HunterAtlasData.Mark> marks, int width, int height, IntSupplier bottom) {
+        double minX = Double.MAX_VALUE, minZ = Double.MAX_VALUE, maxX = -Double.MAX_VALUE, maxZ = -Double.MAX_VALUE;
+        for (HunterAtlasData.Mark mark : marks) {
+            double x = HunterCell.x(mark.cell()) + .5, z = HunterCell.z(mark.cell()) + .5;
+            minX = Math.min(minX, x);
+            maxX = Math.max(maxX, x);
+            minZ = Math.min(minZ, z);
+            maxZ = Math.max(maxZ, z);
+        }
+        center = new HunterGroundPoint((minX + maxX) / 2, (minZ + maxZ) / 2);
+        double fitted = Math.min((width - MARGIN * 2.0) / Math.max(1, maxX - minX), (height - TOP - bottom.getAsInt() - MARGIN * 2.0) / Math.max(1, maxZ - minZ));
+        scale = Math.clamp(Math.max(scale, fitted), MIN_SCALE, MAX_SCALE);
     }
 
     void projectCenter(HunterDimension dimension) {

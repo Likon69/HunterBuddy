@@ -81,11 +81,6 @@ final class HunterAtlasFile {
         } catch (IOException ex) { throw new IllegalStateException("Cannot read atlas tile", ex); }
     }
 
-    private static HunterAtlasData.Tile persistable(HunterAtlasData.Tile tile) {
-        return new HunterAtlasData.Tile(tile.lines(), tile.marks().entrySet().stream().filter(mark -> mark.getValue().marker() != HunterAtlasData.Marker.BASE)
-            .collect(java.util.stream.Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue)));
-    }
-
     private static HunterAtlasData.Tile known(HunterAtlasData.Tile tile) {
         return new HunterAtlasData.Tile(tile.lines(), tile.marks().entrySet().stream().filter(mark -> mark.getValue().marker() != null)
             .collect(java.util.stream.Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue)));
@@ -113,7 +108,7 @@ final class HunterAtlasFile {
 
     private void write(Map<Long, HunterAtlasData.Tile> changed, Set<Long> retained) {
         Map<Long, byte[]> encoded = new HashMap<>();
-        changed.forEach((key, tile) -> encoded.put(key, gson.toJson(persistable(tile)).getBytes(StandardCharsets.UTF_8)));
+        changed.forEach((key, tile) -> encoded.put(key, gson.toJson(tile).getBytes(StandardCharsets.UTF_8)));
         Map<Long, Entry> next = new TreeMap<>();
         for (long key : retained) next.put(key, index.get(key));
         encoded.forEach((key, value) -> next.put(key, new Entry(0, value.length)));

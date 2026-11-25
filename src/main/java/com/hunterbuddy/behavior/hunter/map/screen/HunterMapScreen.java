@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.map.screen;
 
+import com.hunterbuddy.behavior.hunter.map.theme.HunterMapTheme;
 import com.hunterbuddy.HunterBuddyAddon;
 import com.hunterbuddy.behavior.bot.CoordinateCensor;
 import com.hunterbuddy.behavior.hunter.journal.activity.HunterActivity;
@@ -25,12 +26,14 @@ import com.hunterbuddy.behavior.hunter.route.line.HunterLineCoverage;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterBotPause;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterBranchRequest;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
+import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionPlan;
 import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionView;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -50,8 +53,9 @@ public final class HunterMapScreen extends Screen {
     private static final int TOOLTIP_PADDING = 3;
     private static final int TOOLTIP_SWATCH = 8;
     private static final int RIGHT_BUTTON = 1;
-    private static final int TEXT_COLOR = 0xffdee8f5;
-    private static final int BACKGROUND = 0xff0c121d;
+    private static final int MIDDLE_BUTTON = 2;
+    private static final int TEXT_COLOR = HunterMapTheme.SCREEN_TEXT;
+    private static final int BACKGROUND = HunterMapTheme.SCREEN_BACKGROUND;
 
     private final HunterAtlasTerrainTexture terrainTexture = new HunterAtlasTerrainTexture();
     private final HunterMapViewport viewport = new HunterMapViewport();
@@ -64,7 +68,9 @@ public final class HunterMapScreen extends Screen {
     private HunterGroundPoint drag;
     private HunterGroundPoint press;
     private boolean moved;
+    private int dragButton;
     private final HunterMapBranchSelection selection = new HunterMapBranchSelection();
+    private final HunterMapAreaSelection area = new HunterMapAreaSelection();
     private final HunterMapMenu menu = new HunterMapMenu();
 
     private final HunterMapLayers layers = new HunterMapLayers();
@@ -78,7 +84,7 @@ public final class HunterMapScreen extends Screen {
     private final MenuActions menuActions = new MenuActions();
     private boolean followBot;
 
-    private static final String HINT = "Click: select branch · Ctrl+click: add/remove · Right-click: menu";
+    private static final String HINT = "Click: select branch · Ctrl+click: add/remove · Drag: move map · Right-drag: select area · Right-click: menu";
     private static final int MAX_FORGET_REGIONS = 256;
 
     private static final String SELECTION_CROSS = "selection:cross";
@@ -118,9 +124,15 @@ public final class HunterMapScreen extends Screen {
     private void buildPanels() {
         panels = new HunterMapPanels(List.of(
             new HunterMapBotPanel(() -> HunterActivity.current(server)),
-            new HunterMapSelectionPanel(selection.ids(), selection.lengths(), () -> HunterSelectionView.get(server), () -> dimension,
+            new HunterMapSelectionPanel(selection.ids(), selection.lengths(), () -> HunterSelectionView.shown(server), () -> dimension,
                 menuActions::followSelection, this::clearSelection, menuActions::crossFollowSelection, menuActions::crossFollowLabel, () -> HunterLineCoverage.panel(server)),
-            new HunterMapFoundPanel(() -> HunterAtlasMaps.atlas(server, dimension), () -> dimension, layers, this::goTo)));
+            new HunterMapFoundPanel(() -> HunterAtlasMaps.atlas(server, dimension), () -> dimension, layers, this::zoneBranches, this::goTo)));
+    }
+
+    private Set<String> zoneBranches() {
+        if (!selection.ids().isEmpty()) return selection.ids();
+        String followed = HunterAtlasMaps.atlas(server, dimension).followed();
+        return followed == null ? Set.of() : Set.of(followed);
     }
 
     private void goTo(HunterAtlasData.Mark mark) {
@@ -150,6 +162,7 @@ public final class HunterMapScreen extends Screen {
         terrainRows = 1 + (atlas.terrain().loading() ? 1 : 0) + (atlas.unavailable() ? 1 : 0);
         HunterAtlasCanvas canvas = canvas(context, mouseX, mouseY);
         drawMap(context, canvas);
+        if (area.active()) area.draw(context);
         panel(context, atlas);
         panels.draw(context, mouseX, mouseY, width, height - bottom(), textRenderer);
         super.render(context, mouseX, mouseY, delta);
@@ -165,7 +178,6 @@ public final class HunterMapScreen extends Screen {
             else {
                 if (canvas.hover() != null) tooltip(context, canvas.hover(), new HunterGroundPoint(mouseX, mouseY));
                 else shortTooltip(context, canvas.terrainLabel(atlas), mouseX, mouseY, TEXT_COLOR);
-                shortTooltip(context, HINT, mouseX, mouseY + textRenderer.fontHeight + TOOLTIP_PADDING * 2 + 2, TEXT_COLOR);
             }
         }
         menu.draw(context, mouseX, mouseY, delta);
@@ -188,7 +200,7 @@ public final class HunterMapScreen extends Screen {
         canvas.drawTerrain(atlas, 1);
         if (overlay) canvas.overlay(HunterAtlasMaps.atlas(server, dimension.opposite()), dimension.opposite().project(1));
         canvas.drawLines(atlas, 1, HunterAtlasCanvas.Layer.PRIMARY);
-        canvas.selectionPlan(HunterSelectionView.get(server), dimension);
+        canvas.selectionPlan(HunterSelectionView.shown(server), dimension);
         canvas.activity(HunterActivity.current(server), dimension);
         drawPlayer(canvas);
         context.disableScissor();
@@ -220,13 +232,13 @@ public final class HunterMapScreen extends Screen {
         int x = Math.clamp(mouseX + 12, MARGIN, Math.max(MARGIN, width - textRenderer.getWidth(text) - MARGIN - TOOLTIP_SWATCH));
         int y = Math.clamp(mouseY + 12, TOP, Math.max(TOP, height - bottom() - textRenderer.fontHeight - MARGIN));
         context.fill(x - TOOLTIP_PADDING, y - TOOLTIP_PADDING, x + TOOLTIP_SWATCH + textRenderer.getWidth(text) + TOOLTIP_PADDING,
-            y + textRenderer.fontHeight + TOOLTIP_PADDING, 0xee172437);
+            y + textRenderer.fontHeight + TOOLTIP_PADDING, HunterMapTheme.TOOLTIP_BACKGROUND);
         context.fill(x, y + 1, x + TOOLTIP_SWATCH - TOOLTIP_PADDING, y + textRenderer.fontHeight - 1, color);
         context.drawTextWithShadow(textRenderer, text, x + TOOLTIP_SWATCH, y, TEXT_COLOR);
     }
 
     private int bottom() { return HunterMapLayout.bottom(textRenderer.fontHeight) + (terrainRows + (selection.ids().isEmpty() ? 0 : 1)
-        + (HunterSelectionView.get(server) == null ? 0 : 1)) * textRenderer.fontHeight; }
+        + (HunterSelectionView.shown(server) == null ? 0 : 1)) * textRenderer.fontHeight; }
 
     private void panel(DrawContext context, HunterAtlas atlas) {
         int row = 0;
@@ -241,9 +253,14 @@ public final class HunterMapScreen extends Screen {
                 lines = activity.lines();
             }
         }
+        int hintWidth = textRenderer.getWidth(HINT);
+        int hintLeft = width - MARGIN - hintWidth;
         for (String line : lines) {
             context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(CoordinateCensor.apply(line), Math.max(0, width - MARGIN * 2)),
                 MARGIN, height - bottom() + MARGIN + row++ * textRenderer.fontHeight, TEXT_COLOR);
+        }
+        if (!lines.isEmpty() && hintLeft > MARGIN + textRenderer.getWidth(CoordinateCensor.apply(lines.getFirst())) + MARGIN) {
+            context.drawTextWithShadow(textRenderer, HINT, hintLeft, height - bottom() + MARGIN, TEXT_COLOR);
         }
         if (atlas.terrain().loading()) context.drawTextWithShadow(textRenderer, "Loading terrain",
             MARGIN, height - bottom() + MARGIN + row++ * textRenderer.fontHeight, TEXT_COLOR);
@@ -252,25 +269,38 @@ public final class HunterMapScreen extends Screen {
         if (!selection.ids().isEmpty()) context.drawTextWithShadow(textRenderer,
             String.format(Locale.ROOT, "%d branches, %.1f chunks", selection.ids().size(), selection.lengths().values().stream().mapToDouble(Double::doubleValue).sum()),
             MARGIN, height - bottom() + MARGIN + row++ * textRenderer.fontHeight, TEXT_COLOR);
-        HunterSelectionView.View selection = HunterSelectionView.get(server);
+        HunterSelectionView.View selection = HunterSelectionView.shown(server);
         if (selection != null) context.drawTextWithShadow(textRenderer,
             textRenderer.trimToWidth(CoordinateCensor.apply(selection.text()), Math.max(0, width - MARGIN * 2)),
             MARGIN, height - bottom() + MARGIN + row++ * textRenderer.fontHeight, TEXT_COLOR);
     }
 
-    private List<String> visibleExits() {
-        if (!layers.shows(HunterAtlasData.Marker.FRONTIER)) return List.of();
+    private List<HunterAtlasData.Mark> visiblePoints() {
         HunterAtlasData.Bounds screen = view().screen();
         double halfX = (screen.maxX() - screen.minX()) / 2 / viewport.scale(), halfZ = (screen.maxZ() - screen.minZ()) / 2 / viewport.scale();
-        return HunterAtlasMaps.atlas(server, dimension).marks(HunterAtlasData.Marker.FRONTIER).stream()
-            .filter(mark -> mark.id().startsWith(HunterAtlas.EXIT_PREFIX)
-                && Math.abs(HunterCell.x(mark.cell()) + .5 - viewport.center().x()) <= halfX && Math.abs(HunterCell.z(mark.cell()) + .5 - viewport.center().z()) <= halfZ)
-            .map(mark -> mark.id().substring(HunterAtlas.EXIT_PREFIX.length())).toList();
+        return HunterMapForgottenPoints.visible(HunterAtlasMaps.atlas(server, dimension), layers, viewport.center().x(), viewport.center().z(), halfX, halfZ);
     }
 
-    private void placeForget(HunterMapOrders.Order order) {
-        HunterMapOrders.place(server, order);
-        if (!HunterBotPause.available()) HunterAtlasMaps.forgetExits(server, dimension, order.exits());
+    private List<HunterAtlasData.Mark> selectedPoints() {
+        return HunterMapSelectedExits.marks(HunterAtlasMaps.atlas(server, dimension), selection.ids());
+    }
+
+    private void forgetPoints(HunterMapOrders.Kind kind, List<HunterAtlasData.Mark> marks, Predicate<HunterSelectionPlan.Step> planned) {
+        List<String> exits = HunterMapForgottenPoints.exitIds(marks);
+        if (!exits.isEmpty()) HunterMapOrders.place(server, new HunterMapOrders.Order(kind, exits));
+        HunterAtlasMaps.forget(server, dimension, HunterMapForgottenPoints.cells(marks));
+        HunterSelectionView.View view = HunterSelectionView.get(server);
+        if (view != null && view.plan() != null && view.plan().dimension() == dimension && view.plan().steps().stream().anyMatch(planned)) {
+            HunterBranchRequest.cancel(server);
+            HunterMapOrders.place(server, new HunterMapOrders.Order(HunterMapOrders.Kind.CANCEL, List.of()));
+        }
+    }
+
+    private boolean visible(HunterSelectionPlan.Step step) {
+        if (step.start() == null) return false;
+        HunterAtlasData.Bounds screen = view().screen();
+        double halfX = (screen.maxX() - screen.minX()) / 2 / viewport.scale(), halfZ = (screen.maxZ() - screen.minZ()) / 2 / viewport.scale();
+        return Math.abs(HunterCell.x(step.start()) + .5 - viewport.center().x()) <= halfX && Math.abs(HunterCell.z(step.start()) + .5 - viewport.center().z()) <= halfZ;
     }
 
     private void order(HunterAtlasData.Line line) {
@@ -318,6 +348,13 @@ public final class HunterMapScreen extends Screen {
         }
     }
 
+    private void selectArea(Click click) {
+        HunterAtlasCanvas probe = new HunterAtlasCanvas(null, view(), new HunterGroundPoint(click.x(), click.y()), Set.of());
+        List<HunterAtlasData.Line> branches = area.branches(HunterAtlasMaps.atlas(server, dimension), probe);
+        selection.chooseLines(branches, (click.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0, server, dimension);
+        noteSelection(click, "reason=area branches=" + branches.size());
+    }
+
     private void noteSelection(Click click, String reason) {
         HunterBuddyAddon.LOG.info("HunterBot MAP_SELECT click=" + Math.round(click.x()) + "," + Math.round(click.y()) + " dimension=" + dimension
             + " scale=" + viewport.scale() + " " + reason + " selected=" + (selection.ids().isEmpty() ? "none" : String.join(",", selection.ids())));
@@ -358,7 +395,7 @@ public final class HunterMapScreen extends Screen {
 
         @Override
         public void forget(HunterAtlasData.Mark mark) {
-            placeForget(new HunterMapOrders.Order(HunterMapOrders.Kind.FORGET_POINT, List.of(mark.id().substring(HunterAtlas.EXIT_PREFIX.length()))));
+            forgetPoints(HunterMapOrders.Kind.FORGET_POINT, List.of(mark), step -> false);
         }
 
         @Override
@@ -368,14 +405,37 @@ public final class HunterMapScreen extends Screen {
 
         @Override
         public void forgetVisible() {
-            List<String> exits = visibleExits();
-            if (confirmations.forgetVisiblePending() != exits.size()) {
-                confirmations.askForgetVisible(exits.size());
+            List<HunterAtlasData.Mark> points = visiblePoints();
+            if (confirmations.forgetVisiblePending() != points.size()) {
+                confirmations.askForgetVisible(points.size());
                 openMenu(menuClick);
                 return;
             }
             confirmations.clearForgetVisible();
-            placeForget(new HunterMapOrders.Order(HunterMapOrders.Kind.FORGET_VISIBLE, exits));
+            forgetPoints(HunterMapOrders.Kind.FORGET_VISIBLE, points, HunterMapScreen.this::visible);
+        }
+
+        @Override
+        public int selectedPointCount() { return selectedPoints().size(); }
+
+        @Override
+        public String forgetSelectedLabel() {
+            int count = selectedPoints().size();
+            return confirmations.forgetSelectedPending() == count ? "Confirm: forget selected points (" + count + ")" : "Forget selected points (" + count + ")";
+        }
+
+        @Override
+        public void forgetSelected() {
+            List<HunterAtlasData.Mark> points = selectedPoints();
+            if (points.isEmpty()) return;
+            if (confirmations.forgetSelectedPending() != points.size()) {
+                confirmations.askForgetSelected(points.size());
+                openMenu(menuClick);
+                return;
+            }
+            confirmations.clearForgetSelected();
+            forgetPoints(HunterMapOrders.Kind.FORGET_VISIBLE, points, step -> selection.ids().contains(step.id()));
+            clearSelection();
         }
 
         @Override
@@ -500,6 +560,13 @@ public final class HunterMapScreen extends Screen {
 
     private String dimensionName() { return dimension == HunterDimension.NETHER ? "Nether" : "Overworld"; }
 
+    private static boolean actionable(HunterAtlasScene.Group group) {
+        return group.marks().stream().anyMatch(mark -> switch (mark.marker()) {
+            case USER_PORTAL, BOT_PORTAL, PORTAL, USED_PORTAL, BASE, FRONTIER -> true;
+            default -> false;
+        });
+    }
+
     private void openGroup(HunterAtlasScene.Group group, int page, int x, int y) {
         List<HunterMapMenuEntries.Entry> entries = new ArrayList<>();
         int first = page * 8, end = Math.min(group.marks().size(), first + 8);
@@ -534,21 +601,23 @@ public final class HunterMapScreen extends Screen {
             HunterAtlasScene.Group group = probe.group(HunterAtlasMaps.atlas(server, dimension));
             if (group != null && group.marks().size() > 1) {
                 if (click.button() == 0) noteSelection(click, "reason=marker-group markers=" + group.marks().size());
-                openGroup(group, 0, (int) click.x(), (int) click.y());
+                if (actionable(group)) openGroup(group, 0, (int) click.x(), (int) click.y());
+                else viewport.focusMarks(group.marks(), width, height, this::bottom);
                 return true;
             }
         }
-        if (click.button() == RIGHT_BUTTON && inMapArea(click)) { confirmations.reset(); menuClick = click; openMenu(click); return true; }
-        if (super.mouseClicked(click, doubled)) return true;
+        if (click.button() != RIGHT_BUTTON && super.mouseClicked(click, doubled)) return true;
         if (!pressesMap(click)) return false;
         drag = new HunterGroundPoint(click.x(), click.y());
         press = drag;
+        dragButton = click.button();
         moved = false;
+        if (click.button() == RIGHT_BUTTON) area.begin(click.x(), click.y());
         return true;
     }
 
     private boolean pressesMap(Click click) {
-        return click.button() == 0 && inMapArea(click);
+        return (click.button() == 0 || click.button() == RIGHT_BUTTON || click.button() == MIDDLE_BUTTON) && inMapArea(click);
     }
 
     private boolean inMapArea(Click click) {
@@ -557,8 +626,12 @@ public final class HunterMapScreen extends Screen {
 
     @Override
     public boolean mouseDragged(Click click, double dx, double dy) {
-        if (drag == null || click.button() != 0) return super.mouseDragged(click, dx, dy);
+        if (drag == null || click.button() != dragButton) return super.mouseDragged(click, dx, dy);
         moved |= pressDistance(click) >= SELECT_PIXELS;
+        if (area.active()) {
+            area.update(click.x(), click.y());
+            return true;
+        }
         if (moved) followBot = false;
         viewport.pan(dx, dy);
         return true;
@@ -570,7 +643,10 @@ public final class HunterMapScreen extends Screen {
 
     @Override
     public boolean mouseReleased(Click click) {
-        if (clicked(click)) select(click);
+        if (area.active() && moved) { selectArea(click); confirmations.reset(); menuClick = click; openMenu(click); }
+        else if (clicked(click)) select(click);
+        else if (menuReleased(click)) { confirmations.reset(); menuClick = click; openMenu(click); }
+        area.end();
         press = null;
         moved = false;
         drag = null;
@@ -578,6 +654,8 @@ public final class HunterMapScreen extends Screen {
     }
 
     private boolean clicked(Click click) { return press != null && !moved && click.button() == 0; }
+
+    private boolean menuReleased(Click click) { return press != null && !moved && click.button() == RIGHT_BUTTON && dragButton == RIGHT_BUTTON; }
 
     @Override
     public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {

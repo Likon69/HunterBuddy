@@ -2,6 +2,7 @@ package com.hunterbuddy.behavior.hunter.map.screen;
 
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasData;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -61,10 +62,19 @@ final class HunterMapBranchSelection {
         }
         if (line == null) { HunterMapSelection.set(server, dimension, List.of(), Map.of()); return; }
         if (toggle && selected.remove(line.id())) selectedLengths.remove(line.id());
-        else {
-            selected.add(line.id());
-            selectedLengths.put(line.id(), line.summary().blocks() / HunterMapViewport.BLOCKS_PER_CHUNK);
-        }
+        else add(line);
         HunterMapSelection.set(server, dimension, List.copyOf(selected), selectedLengths);
+    }
+
+    void chooseLines(Collection<HunterAtlasData.Line> lines, boolean add, String server, HunterDimension dimension) {
+        if (lines.isEmpty()) return;
+        if (!add) clear();
+        lines.forEach(this::add);
+        HunterMapSelection.set(server, dimension, List.copyOf(selected), selectedLengths);
+    }
+
+    private void add(HunterAtlasData.Line line) {
+        selected.add(line.id());
+        selectedLengths.put(line.id(), line.summary().blocks() / HunterMapViewport.BLOCKS_PER_CHUNK);
     }
 }

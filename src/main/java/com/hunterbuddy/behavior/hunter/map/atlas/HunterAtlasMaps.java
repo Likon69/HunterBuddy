@@ -15,6 +15,7 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
@@ -95,21 +96,15 @@ public final class HunterAtlasMaps {
         HunterAtlas to = atlas(server, crossing.to());
         long source = cell(crossing.source().x(), crossing.source().z());
         long destination = cell(crossing.destination().x(), crossing.destination().z());
-        from.mark(new HunterAtlasData.Mark(crossing.id(), HunterAtlasData.Marker.BOT_PORTAL, source));
-        to.mark(new HunterAtlasData.Mark(crossing.id(), HunterAtlasData.Marker.BOT_PORTAL, destination));
+        dropBotPortal(from, crossing.id(), source);
+        dropBotPortal(to, crossing.id(), destination);
         from.line("crossing:" + crossing.id(), HunterAtlasData.Kind.CROSSING, List.of(source,
             cell(crossing.to().project(crossing.destination().x()), crossing.to().project(crossing.destination().z()))), HunterAtlasData.State.KNOWN);
         to.line("crossing:" + crossing.id(), HunterAtlasData.Kind.CROSSING, List.of(destination,
             cell(crossing.from().project(crossing.source().x()), crossing.from().project(crossing.source().z()))), HunterAtlasData.State.KNOWN);
     }
 
-    public static void forgetExits(String server, HunterDimension dimension, List<String> ids) {
-        HunterAtlas atlas = atlas(server, dimension);
-        for (HunterAtlasData.Mark mark : atlas.marks(HunterAtlasData.Marker.FRONTIER)) {
-            if (mark.id().startsWith(HunterAtlas.EXIT_PREFIX) && ids.contains(mark.id().substring(HunterAtlas.EXIT_PREFIX.length()))) atlas.unmark(mark);
-        }
-        atlas.flush();
-    }
+    public static void forget(String server, HunterDimension dimension, Collection<Long> cells) { atlas(server, dimension).forget(cells); }
 
     public static void end(String server) {
         HunterBranchRequest.clear(server);
@@ -133,11 +128,26 @@ public final class HunterAtlasMaps {
         return result;
     }
 
+    public static CompletableFuture<Void> dropRoute(String server) {
+        CompletableFuture<Void> result = new CompletableFuture<>();
+        MinecraftClient.getInstance().execute(() -> {
+            try {
+                for (HunterDimension dimension : HunterDimension.values()) atlas(server, dimension).dropRouteMarks();
+                result.complete(null);
+            } catch (RuntimeException ex) { result.completeExceptionally(ex); }
+        });
+        return result;
+    }
+
     public static void resetCurrent() {
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.world == null || client.getNetworkHandler() == null) return;
         String server = HunterWorldSession.serverOf(client);
         for (HunterDimension dimension : HunterDimension.values()) atlas(server, dimension).reset();
+    }
+
+    private static void dropBotPortal(HunterAtlas atlas, String id, long cell) {
+        atlas.marks(HunterAtlasData.Marker.BOT_PORTAL).stream().filter(mark -> mark.id().equals(id) && mark.cell() == cell).forEach(atlas::unmark);
     }
 
     private static long cell(double x, double z) { return HunterCell.key((int) Math.floor(x / BLOCKS_PER_CHUNK), (int) Math.floor(z / BLOCKS_PER_CHUNK)); }

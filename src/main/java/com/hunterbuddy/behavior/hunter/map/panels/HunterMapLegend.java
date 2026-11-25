@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.map.panels;
 
+import com.hunterbuddy.behavior.hunter.map.theme.HunterMapTheme;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasTerrainTile;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.Click;
@@ -9,13 +10,13 @@ public final class HunterMapLegend {
     private static final String[] TERRAIN = {"Old trail", "Modern trail", "Flown", "Received", "Fresh (other)"};
     private static final int[] TERRAIN_STATES = {5, 2, 4, 3, 8};
     private static final String[] SHAPES = {"Square: marker group (with its count)", "Circle: step of the plan", "Arrow: the bot",
-        "Yellow dot: frontier", "Thick magenta line: selected branch"};
+        "Yellow dot: frontier", "Thick rose line: selected branch"};
     private static final int PADDING = 8;
-    private static final int PANEL = 0xf00e1830;
-    private static final int BORDER = 0xff3b5086;
-    private static final int TEXT = 0xffdbe6ff;
-    private static final int TITLE = 0xff2fd3a5;
-    private static final int MAGENTA = 0xffff3fb4;
+    private static final int PANEL = HunterMapTheme.PANEL;
+    private static final int BORDER = HunterMapTheme.BORDER;
+    private static final int TEXT = HunterMapTheme.TEXT;
+    private static final int TITLE = HunterMapTheme.ACCENT;
+    private static final int MAGENTA = HunterMapTheme.SELECTED;
     private boolean open;
     private int x;
     private int y;
