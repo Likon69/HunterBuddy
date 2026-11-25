@@ -69,11 +69,19 @@ public final class HunterExitRegistry {
     }
 
     void register(HunterDimension dimension, Candidate candidate, Set<String> preserved) {
+        closeReceived(dimension, preserved);
         if (exits.values().stream().anyMatch(exit -> exit.dimension() == dimension && exit.status() == HunterExit.Status.FORGOTTEN && exit.overlaps(candidate.cells()))) return;
         Optional<HunterExit> known = exits.values().stream().filter(exit -> !preserved.contains(exit.id())
             && exit.dimension() == dimension && exit.open() && exit.overlaps(candidate.cells())).findFirst();
         if (known.isPresent()) merge(known.get(), candidate);
         else absorbOrCreate(dimension, candidate, preserved);
+    }
+
+    private void closeReceived(HunterDimension dimension, Set<String> preserved) {
+        for (HunterExit exit : List.copyOf(exits.values())) {
+            if (exit.dimension() == dimension && exit.status() == HunterExit.Status.EXPLORE && !preserved.contains(exit.id())
+                && !exit.cells().isEmpty() && exit.cells().stream().allMatch(explored::test)) close(exit.id(), "received");
+        }
     }
 
     private void absorbOrCreate(HunterDimension dimension, Candidate candidate, Set<String> preserved) {
