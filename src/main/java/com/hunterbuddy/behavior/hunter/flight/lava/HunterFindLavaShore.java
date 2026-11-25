@@ -28,8 +28,9 @@ public final class HunterFindLavaShore extends Action {
             int reach = route.settings().integer("lava-shore-reach");
             BlockPos shore = HunterLavaShore.nearestStand(route.world(), feet, reach, route.settings().integer("lava-shore-scan"));
             if (shore == null) return fail(FailureCode.NO_OPTION, "no dry standing cell within reach");
-            int surfaceCost = HunterLavaTerrain.lavaAboveHead(route.world(), reach + SURFACE_CLIMB_COST) + SURFACE_CLIMB_COST;
-            if ((int) Math.ceil(Math.sqrt(shore.getSquaredDistance(feet))) >= surfaceCost) return fail(FailureCode.NO_OPTION, "the shore is not shorter than the surface exit");
+            int lavaAbove = HunterLavaTerrain.lavaAboveHead(route.world(), reach + SURFACE_CLIMB_COST);
+            int surfaceCost = lavaAbove + SURFACE_CLIMB_COST;
+            if (lavaAbove > 0 && (int) Math.ceil(Math.sqrt(shore.getSquaredDistance(feet))) >= surfaceCost) return fail(FailureCode.NO_OPTION, "the shore is not shorter than the surface exit");
             ctx.bb().set(ctx.owner(), stand, shore);
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }

@@ -51,10 +51,23 @@ final class HunterLavaTerrain {
         return top;
     }
 
+    static boolean surfaceBlockStands(WorldReader world, Sensors sensors) {
+        BlockPos cell = surfaceCell(world, sensors);
+        return cell != null && full(world, cell);
+    }
+
+    private static boolean full(WorldReader world, BlockPos pos) {
+        return world.inBounds(pos) && world.loaded(pos) && !world.state(pos).isReplaceable();
+    }
+
     static BlockPos surfaceCell(WorldReader world, Sensors sensors) {
         BlockPos feet = feet(sensors);
         BlockPos level = sensors.onGround() ? feet.down() : feet;
         BlockPos fallback = null;
+        for (Direction direction : Direction.Type.HORIZONTAL) {
+            BlockPos placed = lavaTop(world, level.offset(direction));
+            if (full(world, placed) && airAbove(world, placed)) return placed;
+        }
         for (Direction direction : Direction.Type.HORIZONTAL) {
             BlockPos cell = lavaTop(world, level.offset(direction));
             if (!replaceable(world, cell)) continue;

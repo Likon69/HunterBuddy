@@ -16,6 +16,7 @@ import net.minecraft.util.math.BlockPos;
 
 public final class HunterClimbOntoBlock extends Action {
     private static final int CLIMB_TICKS = 100;
+    private static final int CLIMB_LOG_TICKS = 20;
     private final HunterRoute route;
     private final Key<BlockPos> block;
     private int ticks;
@@ -38,6 +39,8 @@ public final class HunterClimbOntoBlock extends Action {
             if (!route.world().loaded(cell) || route.world().state(cell).isReplaceable()) return fail(FailureCode.NOT_CONFIRMED, "no block to climb at " + cell.toShortString());
             Sensors sensors = ctx.sensors();
             if (sensors.onGround() && !sensors.inLava() && HunterLavaTerrain.feet(sensors).equals(cell.up())) return Success.INSTANCE;
+            if (ticks % CLIMB_LOG_TICKS == 0) route.runtime().log("LAVA_CLIMB feet=" + sensors.feetX() + "," + sensors.feetY() + "," + sensors.feetZ()
+                + " block=" + cell.toShortString() + " onGround=" + sensors.onGround() + " inLava=" + sensors.inLava() + " ticks=" + ticks);
             HunterManualWalk.toward(route.outputs(), ctx.owner(), sensors, cell.getX() + 0.5 - sensors.x(), cell.getZ() + 0.5 - sensors.z(), ++ticks);
             route.outputs().movement(ctx.owner(), new MovementIntent(true, false, false, false, true, false, false));
             return new Running("swimming and jumping onto the placed block " + cell.toShortString());
