@@ -2,7 +2,6 @@ package com.hunterbuddy.behavior.hunter.route.pilot;
 
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterPlayerView;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchRun;
-import com.hunterbuddy.behavior.hunter.trail.navigation.HunterTrailFronts;
 
 final class HunterTrailHeadings {
     private final HunterPilotPosition position;
@@ -27,7 +26,7 @@ final class HunterTrailHeadings {
     }
 
     int midView() {
-        return Math.max(1, HunterTrailFronts.radius(position.grid(), player.viewDistance()) / 2);
+        return Math.max(1, player.viewDistance() / 2);
     }
 
     HunterTrailHeadings(HunterPilotPosition position, HunterBranchRun branch, HunterPlayerView player) {

@@ -14,6 +14,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -159,7 +160,12 @@ final class HunterTrailCursor {
         enter(geometry.branchTable().get(id), entrance, heading);
     }
 
-    void release() { setEngaged(null); previousPlayer = null; traveledSinceProjection = 0; offBranch = false; }
+    void release() {
+        if (engaged != null) geometry.log().accept("MAP_ENGAGED_RELEASED branch=" + engaged + " by=" + StackWalker.getInstance().walk(frames ->
+            frames.skip(1).limit(3).map(frame -> frame.getClassName().substring(frame.getClassName().lastIndexOf('.') + 1) + "." + frame.getMethodName() + ":" + frame.getLineNumber())
+                .collect(java.util.stream.Collectors.joining("<"))));
+        setEngaged(null); previousPlayer = null; traveledSinceProjection = 0; offBranch = false;
+    }
 
     String engaged() { return engaged; }
 
@@ -322,11 +328,19 @@ final class HunterTrailCursor {
 
     void orient(String id, long end) {
         Branch branch = geometry.branchTable().get(id);
-        if (branch == null || player == null) return;
-        if (!id.equals(engaged) || !directions.containsKey(id)) enter(branch, branch.line().get(closest(branch.line(), player)), 0);
+        if (branch == null) return;
+        Integer before = directions.get(id);
+        if (player != null && (!id.equals(engaged) || !directions.containsKey(id))) enter(branch, branch.line().get(closest(branch.line(), player)), 0);
         boolean forward = HunterFrontPath.cellsApart(end, branch.line().getLast()) <= HunterFrontPath.cellsApart(end, branch.line().getFirst());
         directions.put(id, forward ? 1 : -1);
         head.invalidatePrediction(id);
+        noteDirection(id, "orient", before);
+    }
+
+    private void noteDirection(String id, String by, Integer before) {
+        Integer after = directions.get(id);
+        if (!Objects.equals(before, after))
+            geometry.log().accept("DIRECTION_SET branch=" + id.substring(0, Math.min(8, id.length())) + " by=" + by + " before=" + (before == null ? "none" : before) + " after=" + after);
     }
 
     List<Long> onward(int chunks) {
@@ -376,6 +390,7 @@ final class HunterTrailCursor {
         enter(branch, entrance, heading);
         if (direction != null) directions.put(id, direction);
         if (cursor != null) cursors.put(id, Math.clamp(cursor, 0, branch.line().size() - 1));
+        noteDirection(id, "resume", direction);
     }
 
     void resumeEnd(String id, double heading) {

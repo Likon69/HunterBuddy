@@ -90,6 +90,7 @@ final class HunterReturnDecision {
         }
         boolean reaching = result.outcome() == HunterFrontPath.Outcome.FRONT || result.outcome() == HunterFrontPath.Outcome.REACH;
         boolean returnKept = keepsReturn(result);
+        lastFront.noteSearch(result.outcome() == HunterFrontPath.Outcome.CLOSED || result.outcome() == HunterFrontPath.Outcome.DEAD_END, runState.clockTick());
         if (result.outcome() == HunterFrontPath.Outcome.FRONT && !returnKept) lastFront.note(result.path().getLast());
         if (reaching && !returnKept) endFoundReturn(result);
         if (reaching || !result.others().isEmpty()) {
@@ -109,7 +110,13 @@ final class HunterReturnDecision {
         }
         if (returnKept) return returnTo(result, here, terrain, "kept");
         if (result.outcome() == HunterFrontPath.Outcome.DEAD_END) return deadEnd(result, here, terrain);
-        return result.outcome() == HunterFrontPath.Outcome.CLOSED ? returnTo(result, here, terrain, "closed") : result;
+        if (result.outcome() != HunterFrontPath.Outcome.CLOSED) return result;
+        return awaitingEndConfirmation() ? HunterFrontPath.NOWHERE : returnTo(result, here, terrain, "closed");
+    }
+
+    private boolean awaitingEndConfirmation() {
+        return !current.active() && peeks.current() == null && !orders.forcedActive()
+            && !lastFront.closedFor(runState.clockTick(), settings.integer("trail-end-confirm-ticks"));
     }
 
     private HunterFrontPath.Found forcedDeparture(HunterFrontPath.Found result, long here, HunterFrontTerrain terrain) {
@@ -148,6 +155,7 @@ final class HunterReturnDecision {
     private HunterFrontPath.Found deadEnd(HunterFrontPath.Found found, long here, HunterFrontTerrain terrain) {
         long end = found.path().getLast();
         if (!goalsRun.isReached(end) && HunterFrontPath.cellsApart(end, here) > arrival.marginCells() && goalsRun.reachable(found, terrain, goalsRun::unavailable)) return found;
+        if (awaitingEndConfirmation()) return HunterFrontPath.NOWHERE;
         goalsRun.noteReached(end);
         return returnTo(new HunterFrontPath.Found(HunterFrontPath.Outcome.CLOSED, List.of(), false, found.others(), found.census()), here, terrain, "dead-end");
     }
@@ -169,6 +177,7 @@ final class HunterReturnDecision {
 
     private ReturnStart prepare(HunterFrontPath.Found closed, long here, String cause) {
         why.begin(cause, closed.census(), pass.depth(), current.active(), frontDeparture.active(), peeks.current() != null, orders.forcedActive(), crossingOrders.active());
+        why.midView(headings.midView());
         String orderId = current.id();
         boolean wasOrder = current.active() && current.id().equals(orders.requestedExit());
         arrival.reachExit(here);

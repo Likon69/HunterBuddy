@@ -42,6 +42,9 @@ public final class HunterModernTrail {
     private static final int BLOCKS_PER_CHUNK = 16;
     private static final int CHUNK_CENTER = BLOCKS_PER_CHUNK / 2;
     private static final long NOT_OFF_BRANCH = Long.MIN_VALUE;
+    private static final long HELD_LOG_TICKS = 20;
+    private double reference;
+    private long heldLoggedTick = Long.MIN_VALUE / 2;
     private HunterViewEnd unseenEnd;
     private BlockPos unseenTarget;
     private int probeIndex;
@@ -89,7 +92,7 @@ public final class HunterModernTrail {
         this.session = session;
         this.settings = settings;
         this.arrival = arrival;
-        trailHeading.reset(Math.toDegrees(direction) - 90);
+        resetHeading(Math.toDegrees(direction) - 90);
     }
 
     public void goLive() { live = true; }
@@ -115,7 +118,8 @@ public final class HunterModernTrail {
         if (offBranch) reengageWhenStuck(ctx, grid, navigation.era(grid, dimension, HunterCell.x(cell), HunterCell.z(cell)).trail(), reengage);
         else offBranchSince = NOT_OFF_BRANCH;
         if (Double.isFinite(view.averageHeading())) {
-            if (arrival) trailHeading.reset(Math.toDegrees(view.averageHeading()) - 90);
+            if (arrival) resetHeading(Math.toDegrees(view.averageHeading()) - 90);
+            else if (Math.cos(view.averageHeading() - referenceHeading()) < 0) holdHeading(ctx, view.averageHeading());
             else setWanted(view.averageHeading());
         }
         if (!view.lost()) { arrival = false; escaping = false; }
@@ -355,6 +359,19 @@ public final class HunterModernTrail {
             || !arrival && view.lost() && view.highwayDistance() <= settings.integer("modern-highway-corridor"));
     }
 
+    private void resetHeading(double degrees) {
+        trailHeading.reset(degrees);
+        reference = degrees;
+    }
+
+    private double referenceHeading() { return Math.toRadians(reference + 90); }
+
+    private void holdHeading(TickContext ctx, double average) {
+        if (!live || ctx.tick() - heldLoggedTick < HELD_LOG_TICKS) return;
+        heldLoggedTick = ctx.tick();
+        runtime.log("HEADING_HELD view=" + Math.round(Math.toDegrees(average)) + " kept=" + Math.round(Math.toDegrees(steadyHeading())) + " ref=" + Math.round(Math.toDegrees(referenceHeading())));
+    }
+
     public void setWanted(double direction) { trailHeading.setWanted(Math.toDegrees(direction) - 90); }
 
     public double turn() {
@@ -382,6 +399,7 @@ public final class HunterModernTrail {
                                             WorldReader world, HunterRouteSession session) {
         HunterModernTrail trail = new HunterModernTrail(settings, 0, state.arrival(), runtime, navigation, player, world, session);
         trail.trailHeading.restore(state.steady(), state.wanted());
+        trail.reference = state.steady();
         trail.headingHistory.addAll(state.headingHistory());
         trail.returning = state.returning();
         trail.escaping = state.escaping();
@@ -416,7 +434,7 @@ public final class HunterModernTrail {
 
     public void finishReturn(BlockPos position) {
         if (approachStart == null) throw new IllegalStateException("Missing approach return point");
-        trailHeading.reset(Math.toDegrees(approachStart.heading()) - 90);
+        resetHeading(Math.toDegrees(approachStart.heading()) - 90);
         approach = 0;
         approachStart = null;
         returning = false;

@@ -24,6 +24,7 @@ final class HunterReturnWhy {
     private long trail = NOT_EVALUATED;
     private String behind = "na";
     private int candidates = NOT_EVALUATED;
+    private int midView;
 
     String cause() { return cause; }
 
@@ -74,12 +75,14 @@ final class HunterReturnWhy {
 
     void candidates(int count) { candidates = count; }
 
+    void midView(int blocks) { midView = blocks; }
+
     String text() {
         return "RETURN_WHY cause=" + cause + " depth=" + depth + " entered=" + entered + " returning=" + returning + " departing=" + departing
             + " peek=" + peek + " forced=" + forced + " crossing=" + crossing + " arrived=" + arrived + " kept=" + kept
             + " known=" + (known.isEmpty() ? "none" : known) + " ahead=" + (ahead == NOT_EVALUATED ? "na" : ahead + ":" + (picked ? "picked" : "none"))
             + " gap=" + number(gap) + " gliding=" + (gliding == null ? "na" : gliding) + " trail=" + number(trail) + " behind=" + behind
-            + " candidates=" + number(candidates);
+            + " candidates=" + number(candidates) + " midView=" + midView;
     }
 
     String screen() {
