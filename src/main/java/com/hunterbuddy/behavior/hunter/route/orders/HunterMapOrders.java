@@ -35,6 +35,7 @@ public final class HunterMapOrders {
     private static final Map<String, Queue<Order>> PENDING = new ConcurrentHashMap<>();
     private static final Map<String, Applied> APPLIED = new ConcurrentHashMap<>();
     private static final Map<String, Go> GO = new ConcurrentHashMap<>();
+    private static final Map<String, String> LAST = new ConcurrentHashMap<>();
 
     private HunterMapOrders() {}
 
@@ -56,6 +57,7 @@ public final class HunterMapOrders {
         Queue<Order> queue = PENDING.computeIfAbsent(String.valueOf(server), key -> new ConcurrentLinkedQueue<>());
         if (order.selection()) queue.removeIf(Order::selection);
         if (order.kind() == Kind.CANCEL && queue.removeIf(HunterMapOrders::goes)) GO.remove(String.valueOf(server));
+        if (order.kind() == Kind.CANCEL && landPending(server)) go(server, "land: cancelled", false);
         if (off && isGo(order)) queue.removeIf(HunterMapOrders::isGo);
         queue.add(order);
         if (order.kind() == Kind.LAND) go(server, "land: queued", false);
@@ -85,6 +87,11 @@ public final class HunterMapOrders {
 
     private static boolean goes(Order order) { return order.kind() == Kind.GO_POINT || order.kind() == Kind.GO_CELL || order.selection()
         || order.kind() == Kind.CROSS_PORTAL || order.kind() == Kind.CROSS_CELL; }
+
+    public static boolean cancelQueued(String server) {
+        Queue<Order> queue = PENDING.get(String.valueOf(server));
+        return queue != null && queue.stream().anyMatch(order -> order.kind() == Kind.CANCEL);
+    }
 
     public static boolean goPending(String server) {
         Queue<Order> queue = PENDING.get(String.valueOf(server));
@@ -134,6 +141,7 @@ public final class HunterMapOrders {
 
     public static void go(String server, String text, boolean active) {
         GO.put(String.valueOf(server), new Go(text, active, System.currentTimeMillis()));
+        LAST.put(String.valueOf(server), text);
     }
 
     public static void clear(String server) {
@@ -156,6 +164,8 @@ public final class HunterMapOrders {
         if (go != null && (go.active() || System.currentTimeMillis() - go.at() < millis)) return go.text();
         Applied applied = APPLIED.get(String.valueOf(server));
         if (applied != null && System.currentTimeMillis() - applied.at() < millis) return "forgot " + applied.points() + " point(s)";
-        return HunterBranchRequest.current(server) == null ? null : HunterBranchRequest.describe(server);
+        return HunterBranchRequest.current(server) == null ? LAST.get(String.valueOf(server)) : HunterBranchRequest.describe(server);
     }
+
+    public static String last(String server) { return LAST.get(String.valueOf(server)); }
 }

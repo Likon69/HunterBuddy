@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.memory.session;
 
+import com.hunterbuddy.behavior.hunter.journal.activity.HunterJournal;
 import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionRun;
 import com.hunterbuddy.behavior.hunter.route.pilot.HunterPilot;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterUserPortals;
@@ -62,7 +63,10 @@ public final class HunterSessionKeeper {
         choice.forgetUnknownFrontiers();
         choice.ledger().wakeAll();
         session.enter(nextDimension);
-        if (previous != null && previous != session.dimension()) runtime.log("ROUTE_DIMENSION_SWITCH from=" + previous + " to=" + session.dimension());
+        if (previous != null && previous != session.dimension()) {
+            runtime.log("ROUTE_DIMENSION_SWITCH from=" + previous + " to=" + session.dimension());
+            HunterJournal.get().tally().crossing();
+        }
         if (session.stateRestored()) branchControl.logRestored(branchControl.applyBranch());
     }
 

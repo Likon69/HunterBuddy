@@ -181,6 +181,7 @@ public final class HunterObserveActivity extends Action {
         String crossingWait = route.skipMemory().activityWait();
         lines.add("Why: " + intent.reason());
         if (intent.action().equals("Following the trail") && crossingWait != null) lines.add("Crossing waits: " + crossingWait);
+        lines.add(HunterJournal.get().tally().line());
         return lines;
     }
 

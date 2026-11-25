@@ -106,6 +106,10 @@ public final class HunterPilotOrders {
                     if (resumedForOrder(order.dimension() + ":cross-cell:" + HunterExitRegistry.text(order.cell()), true)) crossingOrders.crossCellOrder(order);
                 }
                 case CANCEL -> {
+                    if (held.removeIf(landOrder -> landOrder.kind() == HunterMapOrders.Kind.LAND)) {
+                        runtime.log("LAND_ORDER state=cancelled");
+                        HunterMapOrders.go(server, "land: cancelled", false);
+                    }
                     lineRun.cancelLine();
                     cancelOrder();
                     crossingOrders.cancelCrossingByUser();

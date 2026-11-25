@@ -184,10 +184,10 @@ public final class HunterSettings {
         integer(group, "lava-shore-reach", 2, 1, 4, "M: blocks around the bot searched for a dry standing cell when it is in lava.");
         integer(group, "lava-shore-scan", 256, 32, 4096, "M: cells inspected per tick by the dry standing cell search of a lava escape.");
         integer(group, "found-radius", 128, 16, 512, "M: radius in blocks of the evidence considered for a base or stash.");
-        integer(group, "found-stash-storage", 3, 1, 256, "M: storage evidence required for a stash.");
-        integer(group, "found-stash-shulkers", 1, 1, 256, "M: placed shulkers required among stash storage evidence.");
+        integer(group, "found-stash-storage", 20, 1, 256, "M: storage evidence required for a stash.");
+        integer(group, "found-stash-shulkers", 0, 0, 256, "M: placed shulkers required among stash storage evidence.");
         integer(group, "found-base-life", 1, 1, 256, "M: life or decoration evidence required for a base.");
-        integer(group, "found-base-support", 1, 1, 256, "M: storage or construction evidence required alongside life or decoration.");
+        integer(group, "found-base-support", 10, 1, 256, "M: storage or construction evidence required alongside life or decoration.");
         integer(group, "found-construction-chunks", 4, 1, 64, "M: chunks with player blocks outside the followed trail band required as construction evidence.");
         integer(group, "found-retreat", 256, 128, 2048, "M: distance in blocks from a found site for retreating toward the arrival side before stopping.");
         decimal(group, "stop-width-factor", 1.9, 1, 8, "M: width relative to the per-era median segment width required for a stop point.");

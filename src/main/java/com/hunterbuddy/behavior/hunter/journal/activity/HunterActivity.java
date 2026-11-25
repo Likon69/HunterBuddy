@@ -1,7 +1,11 @@
 package com.hunterbuddy.behavior.hunter.journal.activity;
 
+import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.util.math.BlockPos;
@@ -10,6 +14,12 @@ public record HunterActivity(String server, HunterDimension dimension, int world
                       String action, String reason, Target goal, Target next, List<String> lines) {
     public static final HunterActivity WAITING = new HunterActivity("", null, 0, 0, "", "Waiting", "unknown", null, null,
         List.of("Waiting", "Goal: unknown", "Next: unknown"));
+
+    public static HunterActivity stopped(String server, String reason, String detail) {
+        String why = (reason + " " + detail).trim();
+        String action = "Stopped " + LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"));
+        return new HunterActivity(server, null, 0, 0, "", action, why, null, null, List.of(action, "Why: " + why));
+    }
 
     public record Target(double x, double z, String label) {
         public static Target block(BlockPos pos, String label) { return pos == null ? null : new Target((pos.getX() + 0.5) / 16, (pos.getZ() + 0.5) / 16, label); }
@@ -21,8 +31,17 @@ public record HunterActivity(String server, HunterDimension dimension, int world
     public static HunterActivity current() {
         MinecraftClient client = MinecraftClient.getInstance();
         HunterActivity state = HunterJournal.get().activity();
+        if (!HunterJournal.get().running() && HunterJournal.get().stopped() != null) return withReport(HunterJournal.get().stopped());
         return !HunterJournal.get().running() || client.world == null || client.player == null
             || System.identityHashCode(client.world) != state.world() ? WAITING : state;
+    }
+
+    private static HunterActivity withReport(HunterActivity stopped) {
+        String order = HunterMapOrders.last(stopped.server());
+        List<String> lines = new ArrayList<>(stopped.lines());
+        if (order != null) lines.add(1, "Order: " + order);
+        lines.add(HunterJournal.get().tally().line());
+        return new HunterActivity(stopped.server(), stopped.dimension(), stopped.world(), stopped.tick(), stopped.id(), stopped.action(), stopped.reason(), null, null, lines);
     }
 
     public static HunterActivity current(String server) {

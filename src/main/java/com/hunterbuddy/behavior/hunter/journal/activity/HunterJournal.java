@@ -10,6 +10,8 @@ public final class HunterJournal {
     private final Ring[] rings = new Ring[HunterJournalTab.values().length];
     private volatile boolean running;
     private volatile HunterActivity activity = HunterActivity.WAITING;
+    private final HunterTally tally = new HunterTally();
+    private volatile HunterActivity stopped;
     private volatile List<HunterInfoRow> info = List.of();
 
     private HunterJournal() {
@@ -19,7 +21,10 @@ public final class HunterJournal {
     public static HunterJournal get() { return INSTANCE; }
 
     public boolean running() { return running; }
+    public HunterTally tally() { return tally; }
     HunterActivity activity() { return activity; }
+    HunterActivity stopped() { return stopped; }
+    public void stopped(HunterActivity next) { stopped = next; }
     public void activity(HunterActivity next) { activity = next; }
     public List<HunterInfoRow> info() { return info; }
     public void info(List<HunterInfoRow> rows) { info = List.copyOf(rows); }
@@ -28,10 +33,12 @@ public final class HunterJournal {
         for (Ring ring : rings) ring.clear();
         info = List.of();
         activity = HunterActivity.WAITING;
+        stopped = null;
+        tally.start();
         running = true;
     }
 
-    public void end() { running = false; activity = HunterActivity.WAITING; }
+    public void end() { tally.stop(); running = false; activity = HunterActivity.WAITING; }
 
     public synchronized void add(String line) {
         HunterJournalEntry entry = HunterJournalEntry.of(line);

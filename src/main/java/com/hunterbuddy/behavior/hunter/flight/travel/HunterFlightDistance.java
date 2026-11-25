@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.flight.travel;
 
+import com.hunterbuddy.behavior.hunter.journal.activity.HunterJournal;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 
 public final class HunterFlightDistance {
@@ -11,7 +12,9 @@ public final class HunterFlightDistance {
 
     public void observe(HunterDimension current, double nextX, double nextZ) {
         double delta = Math.hypot(nextX - x, nextZ - z);
-        if (current == HunterDimension.NETHER && dimension == current && delta < 64) total += delta;
+        boolean flown = dimension == current && delta < 64;
+        if (flown) HunterJournal.get().tally().distance(delta);
+        if (flown && current == HunterDimension.NETHER) total += delta;
         dimension = current; x = nextX; z = nextZ;
     }
 

@@ -11,6 +11,8 @@ import com.hunterbuddy.behavior.core.progress.EvidenceKind;
 import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.core.progress.ProgressPolicy;
 import com.hunterbuddy.behavior.core.result.StopReport;
+import com.hunterbuddy.behavior.hunter.journal.activity.HunterActivity;
+import com.hunterbuddy.behavior.hunter.journal.activity.HunterJournal;
 import com.hunterbuddy.behavior.hooks.Contributor;
 import com.hunterbuddy.behavior.hooks.Hook;
 import com.hunterbuddy.behavior.hooks.HookEntry;
@@ -85,6 +87,7 @@ public class HunterBot implements Bot {
     @Override
     public void onStop(StopReport report) {
         Objects.requireNonNull(report);
+        if (runtime != null) HunterJournal.get().stopped(HunterActivity.stopped(runtime.world().server(), String.valueOf(report.reason()), String.valueOf(report.detail())));
         if (runtime != null) runtime.log("STOP reason=" + report.reason() + " detail=" + report.detail());
         if (runtime != null) runtime.close();
     }

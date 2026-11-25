@@ -30,6 +30,7 @@ public final class HunterRequireLandedDry extends Action {
             return fail(FailureCode.NO_OPTION, "land order not finished: " + reason);
         }
         route.runtime().log("LAND_ORDER state=landed");
+        HunterMapOrders.go(route.runtime().world().server(), "land: done", false);
         return Success.INSTANCE;
     }
 
