@@ -28,6 +28,7 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterPolyline;
+import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossingHold;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterPassageZones;
 import java.util.ArrayList;
 import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionPlanner;
@@ -447,7 +448,7 @@ public final class HunterLineRun {
 
     public HunterLineRun(HunterBranchControl branchControl, HunterLineTrails lineTrails, HunterPassageZones passageZones, HunterPilotPosition position,
                          HunterNavigation navigation, HunterRouteSession session, HunterRunState runState, HunterSearchSlots search,
-                         HunterPlayerView player, HunterSettings settings, HunterRouteRuntime runtime) {
+                         HunterPlayerView player, HunterSettings settings, HunterRouteRuntime runtime, HunterCrossingHold hold) {
         this.branchControl = branchControl;
         this.lineTrails = lineTrails;
         this.passageZones = passageZones;
@@ -459,7 +460,7 @@ public final class HunterLineRun {
         this.player = player;
         this.settings = settings;
         this.runtime = runtime;
-        this.end = new HunterLineEnd(measure, coverage, passageZones, session, player, runtime);
+        this.end = new HunterLineEnd(measure, coverage, passageZones, session, player, runtime, hold);
     }
 
 }

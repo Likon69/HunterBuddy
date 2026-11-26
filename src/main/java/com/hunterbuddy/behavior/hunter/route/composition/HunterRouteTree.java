@@ -47,6 +47,7 @@ import com.hunterbuddy.behavior.nodes.recovery.Fail;
 import com.hunterbuddy.behavior.nodes.flow.Guard;
 import com.hunterbuddy.behavior.nodes.flow.ReactiveSelector;
 import com.hunterbuddy.behavior.nodes.flow.Sequence;
+import com.hunterbuddy.behavior.nodes.lifecycle.InventoryMilestone;
 import com.hunterbuddy.behavior.nodes.timing.Timeout;
 import com.hunterbuddy.behavior.nodes.timing.WaitUntil;
 import java.util.ArrayList;
@@ -182,7 +183,9 @@ public final class HunterRouteTree {
 
     private static Node returnAfterLine(HunterRoute route) {
         return guard("return-after-line", () -> route.passageZones().sideEnded() && route.crossingRun().returnCrossingDue(),
-            fallback("RETURN_CROSSING", new HunterChooseReturn(route), noteRouteFailure(route, "RETURN_CROSSING")));
+            fallback("RETURN_CROSSING", new Sequence("return-after-line-start",
+                new InventoryMilestone("note-return-after-line", ctx -> route.runtime().log("RETURN_AFTER_LINE crossing=" + route.passageZones().openCrossing().id())),
+                new HunterChooseReturn(route)), noteRouteFailure(route, "RETURN_CROSSING")));
     }
 
     private static List<Node> choosingTheNextBranch(HunterRoute route) {

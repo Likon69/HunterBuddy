@@ -2,6 +2,7 @@ package com.hunterbuddy.behavior.hunter.route.line;
 
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCheckPoint;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossing;
+import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossingHold;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterPassageZones;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterPlayerView;
 import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteSession;
@@ -21,15 +22,17 @@ final class HunterLineEnd {
     private final HunterRouteSession session;
     private final HunterPlayerView player;
     private final HunterRouteRuntime runtime;
+    private final HunterCrossingHold hold;
 
     HunterLineEnd(HunterLineMeasure measure, HunterLineCoverage coverage, HunterPassageZones passageZones, HunterRouteSession session,
-                  HunterPlayerView player, HunterRouteRuntime runtime) {
+                  HunterPlayerView player, HunterRouteRuntime runtime, HunterCrossingHold hold) {
         this.measure = measure;
         this.coverage = coverage;
         this.passageZones = passageZones;
         this.session = session;
         this.player = player;
         this.runtime = runtime;
+        this.hold = hold;
     }
 
     void report(Closing closing) {
@@ -39,7 +42,9 @@ final class HunterLineEnd {
             HunterCrossing made = HunterLineReturn.ensureOpen(passageZones, session.dimension(), arrival(closing.tracks()), closing.tracks().getFirst().id());
             if (made != null) runtime.log("LINE_RETURN_MADE crossing=" + made.id() + " arrival=" + Math.round(made.destination().x()) + "," + Math.round(made.destination().z()));
         }
-        String side = closing.sideEnd() != HunterSideEnd.KEEP && passageZones.endSide() ? "ended" : "none";
+        boolean ended = closing.sideEnd() != HunterSideEnd.KEEP && passageZones.endSide();
+        String side = ended ? "ended" : "none";
+        if (ended && closing.sideEnd() == HunterSideEnd.END_AND_RETURN) endUserCrossingStay(closing.why());
         runtime.log("LINE_END trailsSeen=" + closing.trailsSeen() + " reason=" + closing.why() + " side=" + side + " " + before);
         coverage.report(runtime.world().server(), runtime::log);
     }
@@ -48,5 +53,10 @@ final class HunterLineEnd {
         Long entry = measure.start();
         long cell = entry != null ? entry : tracks.getFirst().vertices().getFirst();
         return new HunterCheckPoint(HunterCell.x(cell) * 16 + CHUNK_CENTRE_BLOCKS, player.feet().getY(), HunterCell.z(cell) * 16 + CHUNK_CENTRE_BLOCKS);
+    }
+
+    private void endUserCrossingStay(String why) {
+        hold.noteStayAfterUserCrossing(false);
+        runtime.log("USER_CROSSING_STAY_ENDED reason=line-end why=" + why);
     }
 }
