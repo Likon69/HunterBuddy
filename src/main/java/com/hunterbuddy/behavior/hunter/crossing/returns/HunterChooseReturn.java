@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.crossing.returns;
 
+import com.hunterbuddy.behavior.hunter.flight.anchor.HunterGroundBelow;
 import com.hunterbuddy.behavior.core.runtime.Action;
 import com.hunterbuddy.behavior.core.result.FailureCode;
 import com.hunterbuddy.behavior.core.result.NodeResult;
@@ -49,16 +50,17 @@ public final class HunterChooseReturn extends Action {
                 route.runtime().log("CROSSING_RETURN_REFUSED crossing=" + crossing.id() + " reason=" + refusal);
                 return Success.INSTANCE;
             }
-            double chunks = Math.hypot(route.player().x() - crossing.destination().x(), route.player().z() - crossing.destination().z()) / 16;
-            boolean deepHere = HunterCrossingZone.mode(HunterDimension.NETHER, (int) Math.floor(route.player().x() / 8), (int) Math.floor(route.player().z() / 8))
-                == HunterCrossingZone.Mode.DEEP_NETHER;
-            int limit = route.settings().integer("return-arrival-chunks");
-            HunterPortal known = route.session().dimension() == HunterDimension.OVERWORLD ? HunterReturnPortals.nearest(route, route.session().dimension(), chunks) : null;
-            double nearest = known == null ? chunks : HunterReturnPortals.chunks(route, known);
-            if (HunterReturnPlacement.choose(route.session().dimension(), crossing, nearest, limit, deepHere) == HunterReturnPlacement.Way.IN_PLACE) {
+            HunterReturnPlan.Decision decision = HunterReturnPlan.decide(route, new HunterReturnPlan.Spot(route.session().dimension(), route.player().x(), route.player().z(),
+                HunterReturnPlan.dryHere(route)), HunterReturnPlan.target(crossing));
+            if (decision.way() == HunterReturnPlacement.Way.IN_PLACE) {
                 route.crossingRun().selectSkip(HunterCheckContext.inPlace(route, crossing));
-                route.runtime().log("CROSSING_RETURN_IN_PLACE crossing=" + crossing.id() + " arrivalPortalChunks=" + Math.round(chunks) + " nearestPortalChunks=" + Math.round(nearest) + " limit=" + limit);
+                route.runtime().log("CROSSING_RETURN_IN_PLACE crossing=" + crossing.id() + " arrivalPortalChunks=" + Math.round(decision.chunksToArrival())
+                    + " nearestPortalChunks=" + Math.round(decision.chunksToPortal()) + " limit=" + route.settings().integer("return-arrival-chunks"));
                 return Success.INSTANCE;
+            }
+            if (crossing.returnsExhausted() && crossing.returnsToOverworldFromNether()) {
+                route.runtime().log("CROSSING_RETURN_EXHAUSTED heading=" + (HunterReturnPlacement.headingToPortal(decision.known() != null) == HunterReturnPlacement.Heading.KNOWN_PORTAL
+                    ? "known-portal" : "arrival-portal") + " distance=" + Math.round(decision.chunksToPortal()));
             }
             route.crossingRun().selectSkip(new HunterCheckContext(route, crossing));
             route.runtime().log("CROSSING_RETURN_START crossing=" + crossing.id());

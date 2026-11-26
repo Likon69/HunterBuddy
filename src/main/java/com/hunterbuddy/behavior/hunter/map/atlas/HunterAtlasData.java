@@ -25,7 +25,7 @@ public final class HunterAtlasData {
 
     public enum Role {
         ACTIVE(0xff36ff70, "Active"), TO_EXPLORE(0xffffd24a, "To explore"), EXPLORED(0xff6f8296, "Explored"), PARKED(0xffff9b52, "Parked"),
-        RETURN(0xff4de1ff, "Return"), ROUTE(0xff85daff, "Bot route"), CROSSING(0xffc69bff, "Crossing");
+        RETURN(0xff4de1ff, "Return"), ROUTE(0xff85daff, "Bot route"), TRANSIT(0xff85daff, "Transit link"), RETRACED(0xffff7a7a, "Flown again"), CROSSING(0xffc69bff, "Crossing");
 
         final int color;
         public final String label;

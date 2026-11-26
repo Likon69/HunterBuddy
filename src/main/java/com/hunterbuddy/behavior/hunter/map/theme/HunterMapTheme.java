@@ -24,7 +24,8 @@ public final class HunterMapTheme {
     public static final int SCREEN_BACKGROUND = 0xff0c121d;
     public static final int TOOLTIP_BACKGROUND = 0xee172437;
     public static final int SELECTED = 0xffd98bbd;
-    public static final int SELECTED_OUTLINE = 0xff2a1530;
+    public static final int PLAN_REACHED = 0xff4fd1a5;
+    public static final int PLAN_UNREACHED = 0xffe0a040;
 
     private HunterMapTheme() {}
 }

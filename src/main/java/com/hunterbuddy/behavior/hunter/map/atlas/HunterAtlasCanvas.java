@@ -9,7 +9,6 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapTheme;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -24,8 +23,13 @@ public final class HunterAtlasCanvas {
     private static final int HIGHWAY_COLOR = 0x66a0a0a0;
     private static final int PALE_ALPHA = 0x66000000;
     private static final int SELECTED_COLOR = HunterMapTheme.SELECTED;
-    private static final int SELECTED_WIDTH = 4;
+    private static final int PLAN_REACHED_COLOR = HunterMapTheme.PLAN_REACHED & 0xffffff | 0x4d000000;
+    private static final int PLAN_UNREACHED_COLOR = HunterMapTheme.PLAN_UNREACHED & 0xffffff | 0x4d000000;
+    private static final int RETURN_POINT_COLOR = HunterAtlasData.Role.RETURN.color;
+    private static final int VEIL_COLOR = HunterMapTheme.SELECTED & 0xffffff | 0x59000000;
     private static final int STEP_RADIUS = 8;
+    private static final long OVERLAY_LOG_MILLIS = 1_000;
+    private static long overlayLoggedAt;
     private static final int STEP_FILL = 0xff172437;
     private static final HunterGroundPoint NOWHERE = new HunterGroundPoint(-1e9, -1e9);
     private final Surface surface;
@@ -75,13 +79,23 @@ public final class HunterAtlasCanvas {
     public void highways(HunterHighwayLines lines, HunterDimension dimension) { highwayLines = lines.within(dimension, bounds(1)); }
 
     public void overlay(HunterAtlas other, double factor) {
+        long started = System.nanoTime();
         HunterAtlasScene.Frame frame = frame(other, factor, true);
         for (HunterAtlasTerrainTile.Rect rect : frame.trails()) area(rect, factor, rect.color() & 0xffffff | PALE_ALPHA);
+        int drawn = 0;
         for (HunterAtlasScene.Path path : frame.paths()) {
             HunterAtlasScene.Hit hit = path.hit();
             HunterGroundPoint a = point(hit.x1() * factor, hit.z1() * factor), b = point(hit.x2() * factor, hit.z2() * factor);
+            if (Math.max(a.x(), b.x()) < view.screen().minX() || Math.min(a.x(), b.x()) > view.screen().maxX()
+                || Math.max(a.z(), b.z()) < view.screen().minZ() || Math.min(a.z(), b.z()) > view.screen().maxZ()) continue;
+            drawn++;
             surface.line(new Segment(a.x(), a.z(), b.x(), b.z()), path.role().color & 0xffffff | PALE_ALPHA, 1, 0, true);
         }
+        long now = System.currentTimeMillis();
+        if (now - overlayLoggedAt < OVERLAY_LOG_MILLIS) return;
+        overlayLoggedAt = now;
+        com.hunterbuddy.HunterBuddyAddon.LOG.debug(String.format(java.util.Locale.ROOT, "HunterBot MAP_OVERLAY trails=%d paths=%d drawn=%d ms=%.2f",
+            frame.trails().size(), frame.paths().size(), drawn, (System.nanoTime() - started) / 1e6));
     }
 
     private void area(HunterAtlasTerrainTile.Rect rect, double factor, int color) {
@@ -109,33 +123,18 @@ public final class HunterAtlasCanvas {
             HunterGroundPoint a = point(line.x1(), line.y1()), b = point(line.x2(), line.y2());
             surface.line(new Segment(a.x(), a.z(), b.x(), b.z()), HIGHWAY_COLOR, 1, 0, false);
         }
+        for (HunterAtlasTerrainTile.Rect rect : frame.planUnreached()) area(rect, factor, PLAN_UNREACHED_COLOR);
+        for (HunterAtlasTerrainTile.Rect rect : frame.planReached()) area(rect, factor, PLAN_REACHED_COLOR);
+        for (HunterAtlasTerrainTile.Rect rect : frame.veil()) area(rect, factor, VEIL_COLOR);
+        for (HunterAtlasTerrainTile.Rect rect : frame.planReturn()) area(rect, factor, RETURN_POINT_COLOR);
         for (HunterAtlasScene.Path path : frame.paths()) {
             HunterAtlasScene.Hit hit = path.hit();
             HunterGroundPoint a = point(hit.x1() * factor, hit.z1() * factor), b = point(hit.x2() * factor, hit.z2() * factor);
-            surface.line(new Segment(a.x(), a.z(), b.x(), b.z()), path.role().color, path.role() == HunterAtlasData.Role.RETURN ? 2 : 1, 0,
-                path.role() == HunterAtlasData.Role.CROSSING);
+            surface.line(new Segment(a.x(), a.z(), b.x(), b.z()), path.role().color, path.role() == HunterAtlasData.Role.RETURN || path.role() == HunterAtlasData.Role.ROUTE ? 2 : 1, 0,
+                path.role() == HunterAtlasData.Role.CROSSING || path.role() == HunterAtlasData.Role.TRANSIT || path.role() == HunterAtlasData.Role.RETRACED);
         }
-        if (!selected.isEmpty()) drawSelected(frame, factor);
         for (HunterAtlasScene.Group group : frame.groups()) drawGroup(group, factor);
         if (mouse != NOWHERE && layer == Layer.PRIMARY) hit(atlas);
-    }
-
-    private void drawSelected(HunterAtlasScene.Frame frame, double factor) {
-        Set<Segment> highlighted = new HashSet<>();
-        for (List<HunterAtlasScene.Hit> bucket : frame.hits().values()) for (HunterAtlasScene.Hit hit : bucket) {
-            if (!selected.contains(hit.line().id())) continue;
-            HunterGroundPoint a = point(hit.x1() * factor, hit.z1() * factor), b = point(hit.x2() * factor, hit.z2() * factor);
-            highlighted.add(new Segment(a.x(), a.z(), b.x(), b.z()));
-        }
-        for (Segment segment : highlighted) drawSelectedSegment(segment, HunterMapTheme.SELECTED_OUTLINE, 1);
-        for (Segment segment : highlighted) drawSelectedSegment(segment, SELECTED_COLOR, 0);
-    }
-
-    private void drawSelectedSegment(Segment segment, int color, int grow) {
-        if (Math.max(Math.abs(segment.x2() - segment.x1()), Math.abs(segment.y2() - segment.y1())) < 1) {
-            int x = (int) Math.round(segment.x1()), y = (int) Math.round(segment.y1());
-            if (inside(x, y)) surface.box(x - grow, y - grow, x + SELECTED_WIDTH + grow, y + SELECTED_WIDTH + grow, color);
-        } else surface.line(segment, color, SELECTED_WIDTH, grow, false);
     }
 
     private void drawGroup(HunterAtlasScene.Group group, double factor) {

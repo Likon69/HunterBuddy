@@ -25,6 +25,8 @@ import java.util.function.Consumer;
 import net.minecraft.client.MinecraftClient;
 
 public final class HunterDisplay {
+    private static final int PUBLISH_TICKS = 20;
+    private final HunterMapPlan plan = new HunterMapPlan();
     private static final long INFO_TICKS = 10;
     private final HunterSettings settings;
     private final Consumer<String> log;
@@ -83,6 +85,10 @@ public final class HunterDisplay {
         try {
             HunterAtlasMaps.observe(world, regions, route, tick);
             HunterAtlasStatus.publishAll(world, regions, route, tick);
+            if (tick % PUBLISH_TICKS == 0) {
+                HunterMapVeil.instance().live(world.server(), regions, settings);
+                plan.refresh(world.server(), route);
+            }
             HunterAtlasMaps.refresh(world.server());
         } finally {
             regions.grid().measurements().atlas(System.nanoTime() - started);

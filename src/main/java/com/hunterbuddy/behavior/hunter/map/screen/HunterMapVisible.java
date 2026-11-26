@@ -1,0 +1,62 @@
+package com.hunterbuddy.behavior.hunter.map.screen;
+
+import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasCanvas;
+import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasData;
+import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasMaps;
+import com.hunterbuddy.behavior.hunter.memory.regions.HunterGridBits;
+import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
+import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionPlan;
+import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
+import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
+import java.util.List;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
+
+final class HunterMapVisible {
+    private final String server;
+    private final Supplier<HunterDimension> dimension;
+    private final HunterMapViewport viewport;
+    private final HunterMapLayers layers;
+    private final HunterMapBranchSelection selection;
+    private final Supplier<HunterAtlasCanvas.View> view;
+
+    HunterMapVisible(String server, Supplier<HunterDimension> dimension, HunterMapViewport viewport, HunterMapLayers layers,
+                     HunterMapBranchSelection selection, Supplier<HunterAtlasCanvas.View> view) {
+        this.server = server;
+        this.dimension = dimension;
+        this.viewport = viewport;
+        this.layers = layers;
+        this.selection = selection;
+        this.view = view;
+    }
+
+    List<HunterAtlasData.Mark> points() {
+        HunterAtlasData.Bounds screen = view.get().screen();
+        double halfX = (screen.maxX() - screen.minX()) / 2 / viewport.scale(), halfZ = (screen.maxZ() - screen.minZ()) / 2 / viewport.scale();
+        return HunterMapForgottenPoints.visible(HunterAtlasMaps.atlas(server, dimension.get()), layers, viewport.center().x(), viewport.center().z(), halfX, halfZ);
+    }
+
+    List<HunterAtlasData.Mark> selectedPoints() {
+        return HunterMapForgetting.selectedPoints(server, dimension.get(), selection.ids());
+    }
+
+    void forgetPoints(HunterMapOrders.Kind kind, List<HunterAtlasData.Mark> marks, Predicate<HunterSelectionPlan.Step> planned) {
+        HunterMapForgetting.forgetPoints(server, dimension.get(), kind, marks, planned);
+    }
+
+    boolean contains(HunterSelectionPlan.Step step) {
+        if (step.start() == null) return false;
+        HunterAtlasData.Bounds screen = view.get().screen();
+        double halfX = (screen.maxX() - screen.minX()) / 2 / viewport.scale(), halfZ = (screen.maxZ() - screen.minZ()) / 2 / viewport.scale();
+        return Math.abs(HunterCell.x(step.start()) + .5 - viewport.center().x()) <= halfX && Math.abs(HunterCell.z(step.start()) + .5 - viewport.center().z()) <= halfZ;
+    }
+
+    HunterGridBits.Rect zone() {
+        HunterAtlasData.Bounds screen = view.get().screen();
+        double halfX = (screen.maxX() - screen.minX()) / 2 / viewport.scale(), halfZ = (screen.maxZ() - screen.minZ()) / 2 / viewport.scale();
+        return new HunterGridBits.Rect((int) Math.floor(viewport.center().x() - halfX), (int) Math.floor(viewport.center().x() + halfX),
+            (int) Math.floor(viewport.center().z() - halfZ), (int) Math.floor(viewport.center().z() + halfZ));
+    }
+
+    int regions() { return HunterMapForgetting.regions(zone()); }
+}

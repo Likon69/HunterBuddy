@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.crossing.returns;
 
+import com.hunterbuddy.behavior.hunter.crossing.passage.HunterSkipCrossingTree;
 import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.hunter.crossing.approach.HunterAirCrossing;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterAbortCheck;
@@ -31,6 +32,7 @@ public final class HunterReturnCrossingTree {
         int step = HunterTreeKit.stageTicks(check.route());
         Timeout crossing = new Timeout(HunterAirCrossing.CROSSING_STAGES * step, new RepeatUntil("return-crossing-finished", check::finished, HunterAirCrossing.STAGE_REPEATS,
             new ReactiveSelector("return-crossing",
+                groundAppeared(check, step),
                 abortFailedReturn(check, step),
                 footingUnderfoot(check, step),
                 persistReturned(check, step),
@@ -43,6 +45,10 @@ public final class HunterReturnCrossingTree {
                 approachByAir(check, step))));
         check.aim().trackCrossingTicks(crossing::remainingTicks);
         return crossing;
+    }
+
+    private static Node groundAppeared(HunterCheckContext check, int step) {
+        return guard("return-ground-in-view", () -> HunterRetryInPlace.due(check), new Timeout(step, new HunterRetryInPlace(check)));
     }
 
     private static Node abortFailedReturn(HunterCheckContext check, int step) {
@@ -127,7 +133,7 @@ public final class HunterReturnCrossingTree {
     }
 
     private static Sequence completeReturnSteps(HunterCheckContext check, int step) {
-        return new Sequence("complete-return", new HunterBeginStage(check, "CROSSED"),
+        return new Sequence("complete-return", new HunterBeginStage(check, "CROSSED"), HunterSkipCrossingTree.restoreElytra(check),
                 new Timeout(step, HunterTreeKit.steadyFlight(check.route(), new HunterCompleteReturn(check))));
     }
 

@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.map.panels;
 
+import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
 import com.hunterbuddy.HunterBuddyAddon;
 import com.hunterbuddy.behavior.bot.CoordinateCensor;
 import com.hunterbuddy.behavior.hunter.journal.activity.HunterActivity;
@@ -30,14 +31,21 @@ import meteordevelopment.meteorclient.systems.hud.HudElement;
 import meteordevelopment.meteorclient.systems.hud.HudElementInfo;
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.utils.render.color.Color;
+import net.minecraft.client.MinecraftClient;
+import java.util.Comparator;
 
 public final class HunterMapPanel extends HudElement {
     public static final HudElementInfo<HunterMapPanel> INFO = new HudElementInfo<>(HunterBuddyAddon.HUD_GROUP,
         "HunterMinimap", "Movable and resizable local Hunter trail minimap.", HunterMapPanel::new);
-    private static final int ACTIVITY_ROWS = 5;
     private static final int ACTIVITY_LINE_HEIGHT = 12;
     private static final double PADDING = 5;
     private static final double ACTION_HEIGHT = 22;
+    private static final double ICON_MARGIN = 3;
+    private static final double BAR_GAP = 6;
+    private static final double BAR_HEIGHT = 6;
+    private static final double PERCENT_RESERVE = 34;
+    private static final double PERCENT_GAP = 4;
+    private static final double TEXT_RAISE = 4;
     private static final double OVERLAY_INSET = 3;
     private static final double OVERLAY_PADDING = 4;
     private static final double PLAYER_CLEARANCE = 8;
@@ -48,6 +56,8 @@ public final class HunterMapPanel extends HudElement {
     private static final Color TITLE = new Color(241, 249, 255, 255);
     private static final Color ACCENT = new Color(63, 235, 188, 255);
     private static final Color SUBTITLE = new Color(180, 204, 224, 255);
+    private static final Color WARNING = new Color(255, 160, 80, 255);
+    private static final long REFUSED_SHOWN_MS = 10_000;
     private static final Color OVERLAY = new Color(7, 15, 27, 235);
     private static final double BLOCKS_PER_CHUNK = 16;
     private final HunterHighwayLines highwayLines = new HunterHighwayLines();
@@ -119,7 +129,7 @@ public final class HunterMapPanel extends HudElement {
         Plot plot = plot(size);
         drawFrame(renderer, size, plot);
         if (atlas != null) drawMap(renderer, atlas, plot);
-        drawActivity(renderer, size);
+        drawActivity(renderer, size, atlas);
     }
 
     private record Plot(double left, double top, double size) {}
@@ -150,43 +160,41 @@ public final class HunterMapPanel extends HudElement {
         HunterAtlasCanvas canvas = HunterAtlasCanvas.drawingOn(new HunterAtlasMeteor(renderer, screen), view(screen), HunterMapScreen.selected(current));
         if (current != null) canvas.highways(highwayLines, current);
         canvas.draw(atlas, 1, HunterAtlasCanvas.Layer.PRIMARY);
-        canvas.selectionPlan(HunterSelectionView.shown(HunterWorldSession.serverOf(net.minecraft.client.MinecraftClient.getInstance())), current);
+        canvas.selectionPlan(HunterSelectionView.shown(HunterWorldSession.serverOf(MinecraftClient.getInstance())), current);
         HunterActivity activity = HunterActivity.current();
         canvas.activity(activity, activity.dimension());
         canvas.player(center(), heading());
     }
 
     private static HunterDimension currentDimension() {
-        net.minecraft.client.MinecraftClient client = net.minecraft.client.MinecraftClient.getInstance();
+        MinecraftClient client = MinecraftClient.getInstance();
         return client.world == null ? null : HunterDimension.from(client.world.getRegistryKey().getValue().toString());
     }
 
-    private void drawActivity(HudRenderer renderer, double size) {
-        List<String> lines = new ArrayList<>(HunterBotPause.paused() ? List.of("paused by user (you have control)") : HunterActivity.current().lines());
-        lines.replaceAll(CoordinateCensor::apply);
-        if (lines.size() > ACTIVITY_ROWS) lines.removeIf(line -> line.startsWith("Why: "));
-        if (lines.isEmpty()) return;
+    private void drawActivity(HudRenderer renderer, double size, HunterAtlas atlas) {
+        HunterActivity activity = HunterActivity.current();
+        HunterActivity.Mode mode = HunterBotPause.paused() ? HunterActivity.Mode.WAITING : activity.mode();
         double left = x + PADDING + OVERLAY_INSET;
         double width = size - PADDING * 2 - OVERLAY_INSET * 2;
-        renderer.quad(left, y + PADDING + OVERLAY_INSET, width, ACTION_HEIGHT, OVERLAY);
-        renderer.quad(left, y + PADDING + OVERLAY_INSET, 2, ACTION_HEIGHT, ACCENT);
-        drawLine(renderer, lines.getFirst(), left + 7, y + PADDING + 9, width - 14, ACCENT);
-        int rows = Math.min(lines.size() - 1, Math.min(ACTIVITY_ROWS - 1,
-            (int) ((size / 2 - PADDING - OVERLAY_INSET - OVERLAY_PADDING * 2 - PLAYER_CLEARANCE) / ACTIVITY_LINE_HEIGHT)));
-        if (rows <= 0) return;
-        double top = y + size - PADDING - OVERLAY_INSET - rows * ACTIVITY_LINE_HEIGHT - OVERLAY_PADDING * 2;
-        renderer.quad(left, top, width, rows * ACTIVITY_LINE_HEIGHT + OVERLAY_PADDING * 2, OVERLAY);
-        renderer.quad(left, top, width, 1, BORDER);
-        for (int row = 0; row < rows; row++) {
-            int index = row == rows - 1 && lines.size() - 1 > rows ? lines.size() - 1 : row + 1;
-            String line = lines.get(index);
-            Color color = line.startsWith("Crossing waits:") ? ACCENT : row == 0 ? TITLE : SUBTITLE;
-            drawLine(renderer, line, left + 5, top + 5 + row * ACTIVITY_LINE_HEIGHT, width - 10, color);
+        double top = y + PADDING + OVERLAY_INSET;
+        renderer.quad(left, top, width, ACTION_HEIGHT, OVERLAY);
+        renderer.quad(left, top, 2, ACTION_HEIGHT, ACCENT);
+        double cell = (ACTION_HEIGHT - 2 * ICON_MARGIN) / HunterMinimapIcon.SIZE;
+        HunterMinimapIcon.draw(renderer, mode, left + BAR_GAP, top + ICON_MARGIN, cell, ACCENT);
+        int percent = activity.coverage() >= 0 ? activity.coverage() : atlas.plan().blocks().isEmpty() ? HunterActivity.NO_COVERAGE : atlas.plan().percent();
+        if (percent >= 0) {
+            double barLeft = left + BAR_GAP + HunterMinimapIcon.SIZE * cell + BAR_GAP;
+            double barWidth = width - (barLeft - left) - PERCENT_RESERVE;
+            renderer.quad(barLeft, top + ACTION_HEIGHT / 2 - BAR_HEIGHT / 2, barWidth, BAR_HEIGHT, BORDER);
+            renderer.quad(barLeft, top + ACTION_HEIGHT / 2 - BAR_HEIGHT / 2, barWidth * Math.min(100, percent) / 100.0, BAR_HEIGHT, ACCENT);
+            renderer.text(percent + "%", barLeft + barWidth + PERCENT_GAP, top + ACTION_HEIGHT / 2 - TEXT_RAISE, TITLE, true, TEXT_SCALE);
         }
-    }
-
-    private void drawLine(HudRenderer renderer, String line, double left, double top, double width, Color color) {
-        renderer.text(HunterMinimapText.fit(renderer, line, width, TEXT_SCALE), left, top, color, true, TEXT_SCALE);
+        String server = HunterWorldSession.serverOf(MinecraftClient.getInstance());
+        if (HunterMapOrders.refused(server, REFUSED_SHOWN_MS)) {
+            double bottom = y + size - PADDING - OVERLAY_INSET - ACTION_HEIGHT;
+            renderer.quad(left, bottom, width, ACTION_HEIGHT, OVERLAY);
+            renderer.text("Refused", left + BAR_GAP, bottom + ACTION_HEIGHT / 2 - TEXT_RAISE, WARNING, true, TEXT_SCALE);
+        }
     }
 
     private static HunterAtlasData.Bounds screen(Plot plot) {
@@ -194,7 +202,9 @@ public final class HunterMapPanel extends HudElement {
     }
 
     private HunterAtlasCanvas.View view(HunterAtlasData.Bounds screen) {
-        return new HunterAtlasCanvas.View(center(), (screen.maxX() - screen.minX()) / (2 * mapRadius.get()), screen, rotation());
+        HunterAtlas atlas = source == null ? null : source.get();
+        int radius = atlas == null ? mapRadius.get() : Math.max(mapRadius.get(), atlas.plan().frameChunks());
+        return new HunterAtlasCanvas.View(center(), (screen.maxX() - screen.minX()) / (2 * radius), screen, rotation());
     }
 
     private HunterGroundPoint center() {

@@ -1,5 +1,9 @@
 package com.hunterbuddy.behavior.hunter.map.atlas;
 
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.ConcurrentHashMap;
+import com.hunterbuddy.behavior.hunter.memory.regions.HunterRegion;
+import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionCorridor;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
@@ -29,7 +33,7 @@ public final class HunterAtlas {
     private final HunterAtlasForgotten forgotten;
     private HunterAtlasScene scenes = new HunterAtlasScene();
     private final Map<String, Double> branchWidths = new HashMap<>();
-    private final Map<String, String> notes = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<String, String> notes = new ConcurrentHashMap<>();
     private final List<HunterAtlasData.Bounds> watched = new ArrayList<>();
     private int fileKeysKnown = -1;
     private long sceneRevision;
@@ -59,6 +63,10 @@ public final class HunterAtlas {
     private volatile HunterAtlasData.Activity activity = HunterAtlasData.Activity.IDLE;
     private volatile HunterAtlasData.Fates fates = HunterAtlasData.Fates.NONE;
     private volatile List<Long> returnPath = List.of();
+    private volatile Set<Long> veil = Set.of();
+    private volatile HunterAtlasPlan plan = HunterAtlasPlan.NONE;
+    private volatile HunterAtlasPlan ownPreview = HunterAtlasPlan.NONE;
+    private volatile HunterAtlasPlan otherPreview = HunterAtlasPlan.NONE;
     private boolean routeDrop;
 
     private record Signature(List<Long> line, HunterAtlasData.Kind kind, HunterAtlasData.Summary summary) {}
@@ -92,7 +100,7 @@ public final class HunterAtlas {
             publishedRevision = sceneRevision;
             terrainRevision = terrain.revision();
             long revision = sceneSource == null ? 0 : sceneSource.revision() + 1;
-            sceneSource = new HunterAtlasScene.Source(revision, terrain.tiles(), List.copyOf(tiles.values()), followed, fates, returnPath, Map.copyOf(branchWidths));
+            sceneSource = new HunterAtlasScene.Source(revision, terrain.tiles(), List.copyOf(tiles.values()), followed, fates, returnPath, veil, plan(), Map.copyOf(branchWidths));
         }
         scenes.update(sceneSource);
     }
@@ -102,6 +110,30 @@ public final class HunterAtlas {
     public HunterAtlasData.Activity activity() { return activity; }
     void activity(HunterAtlasData.Activity next) { activity = next; }
     void fates(HunterAtlasData.Fates next) { if (!fates.equals(next)) sceneRevision++; fates = next; }
+    public void plan(HunterAtlasPlan next) {
+        if (!plan.equals(next)) sceneRevision++;
+        plan = next;
+    }
+
+    public void previewOfOwnSelection(HunterAtlasPlan next) {
+        if (!ownPreview.equals(next)) sceneRevision++;
+        ownPreview = next;
+    }
+
+    public void previewOfOtherSelection(HunterAtlasPlan next) {
+        if (!otherPreview.equals(next)) sceneRevision++;
+        otherPreview = next;
+    }
+
+    public HunterAtlasPlan plan() {
+        if (!plan.blocks().isEmpty()) return plan;
+        return ownPreview.blocks().isEmpty() ? otherPreview : ownPreview;
+    }
+
+    public void veil(Set<Long> next) {
+        if (!veil.equals(next)) sceneRevision++;
+        veil = Set.copyOf(next);
+    }
     void returnPath(List<Long> next) { if (!returnPath.equals(next)) sceneRevision++; returnPath = List.copyOf(next); }
 
     void observe(HunterGrid grid) {
@@ -149,7 +181,7 @@ public final class HunterAtlas {
         Signature signature = new Signature(compact, kind, summary);
         if (signature.equals(recorded.get(id))) return;
         recorded.put(id, signature);
-        Map<Long, List<List<Long>>> pieces = split(compact);
+        Map<Long, List<List<Long>>> pieces = HunterAtlasMarks.split(compact);
         for (var piece : pieces.entrySet()) {
             List<List<List<Long>>> levels = new ArrayList<>();
             for (double tolerance : HunterAtlasData.DETAIL_CHUNKS) levels.add(piece.getValue().stream().map(line -> HunterPolyline.simplify(line, tolerance)).toList());
@@ -161,6 +193,16 @@ public final class HunterAtlas {
     void note(String id, String text) { notes.put(id, text); }
 
     public String note(String id) { return notes.getOrDefault(id, ""); }
+
+    public Set<Long> lineRegions(Collection<String> ids) {
+        Set<Long> regions = new HashSet<>();
+        tiles.forEach((key, tile) -> {
+            for (String id : ids) if (tile.lines().containsKey(id)) regions.add(key);
+        });
+        return regions;
+    }
+
+    public int loaded() { return tiles.size(); }
 
     public double width(String id) { return branchWidths.getOrDefault(id, 0.0); }
     public Double mcpWidth(String id) { return branchWidths.get(id); }
@@ -184,7 +226,7 @@ public final class HunterAtlas {
     }
 
     private int mcpHold(Set<Long> next, long now) {
-        mcpUntil = now + java.util.concurrent.TimeUnit.SECONDS.toNanos(60);
+        mcpUntil = now + TimeUnit.SECONDS.toNanos(60);
         mcpTiles = Set.copyOf(next);
         mcpPrune();
         for (long key : mcpTiles) {
@@ -242,7 +284,7 @@ public final class HunterAtlas {
         if (forgotten.hides(mark)) return;
         marksRevision++;
         long tile = HunterAtlasData.tile(mark.cell());
-        String key = key(mark);
+        String key = HunterAtlasMarks.key(mark);
         Set<String> gone = queuedRemovals.get(tile);
         if (gone != null) gone.remove(key);
         queuedMarks.computeIfAbsent(tile, ignored -> new HashMap<>()).put(key, mark);
@@ -264,7 +306,7 @@ public final class HunterAtlas {
             HunterAtlasData.Tile tile = tiles.get(key);
             if (tile != null) dropRouteMarks(key, tile);
         }
-        queuedMarks.values().forEach(queued -> queued.values().removeIf(HunterAtlas::route));
+        queuedMarks.values().forEach(queued -> queued.values().removeIf(HunterAtlasMarks::route));
         marksRevision++;
         if (loading.isEmpty()) routeDrop = false;
         poll();
@@ -273,7 +315,7 @@ public final class HunterAtlas {
     void unmark(HunterAtlasData.Mark mark) {
         marksRevision++;
         long tile = HunterAtlasData.tile(mark.cell());
-        String key = key(mark);
+        String key = HunterAtlasMarks.key(mark);
         Map<String, HunterAtlasData.Mark> queued = queuedMarks.get(tile);
         if (queued != null) queued.remove(key);
         queuedRemovals.computeIfAbsent(tile, ignored -> new HashSet<>()).add(key);
@@ -347,6 +389,10 @@ public final class HunterAtlas {
         activity = HunterAtlasData.Activity.IDLE;
         fates = HunterAtlasData.Fates.NONE;
         returnPath = List.of();
+        veil = Set.of();
+        plan = HunterAtlasPlan.NONE;
+        ownPreview = HunterAtlasPlan.NONE;
+        otherPreview = HunterAtlasPlan.NONE;
         scenes = new HunterAtlasScene();
         sceneSource = null;
         publishedRevision = -1;
@@ -410,7 +456,7 @@ public final class HunterAtlas {
 
     private void dropLegacyMarks(long key, HunterAtlasData.Tile tile) {
         for (var entry : tile.marks().entrySet()) {
-            if (legacy(entry.getValue())) queuedRemovals.computeIfAbsent(key, ignored -> new HashSet<>()).add(entry.getKey());
+            if (HunterAtlasMarks.legacy(entry.getValue())) queuedRemovals.computeIfAbsent(key, ignored -> new HashSet<>()).add(entry.getKey());
         }
     }
 
@@ -422,18 +468,8 @@ public final class HunterAtlas {
 
     private void dropRouteMarks(long key, HunterAtlasData.Tile tile) {
         for (var entry : tile.marks().entrySet()) {
-            if (route(entry.getValue())) queuedRemovals.computeIfAbsent(key, ignored -> new HashSet<>()).add(entry.getKey());
+            if (HunterAtlasMarks.route(entry.getValue())) queuedRemovals.computeIfAbsent(key, ignored -> new HashSet<>()).add(entry.getKey());
         }
-    }
-
-    private static boolean route(HunterAtlasData.Mark mark) {
-        return mark.marker() == HunterAtlasData.Marker.CHECK || mark.marker() == HunterAtlasData.Marker.CANDIDATE
-            || mark.marker() == HunterAtlasData.Marker.FRONTIER && mark.id().startsWith(EXIT_PREFIX);
-    }
-
-    private static boolean legacy(HunterAtlasData.Mark mark) {
-        return mark.marker() == HunterAtlasData.Marker.FRONTIER && !mark.id().startsWith(EXIT_PREFIX)
-            || mark.marker() == HunterAtlasData.Marker.CLOSED && !mark.id().startsWith(END_PREFIX);
     }
 
     private boolean flown(HunterGrid grid, HunterTrailMap.Branch branch) {
@@ -441,41 +477,5 @@ public final class HunterAtlas {
         boolean flown = branch.line().stream().allMatch(cell -> grid.trailMap().followed(cell, branch.width()));
         if (flown) flownLines.put(branch.id(), branch.line());
         return flown;
-    }
-
-    private static String key(HunterAtlasData.Mark mark) {
-        return switch (mark.marker()) {
-            case BOT_PORTAL, USER_PORTAL, PORTAL -> "portal:" + mark.id();
-            default -> mark.marker() + ":" + mark.id();
-        };
-    }
-
-    private static Map<Long, List<List<Long>>> split(List<Long> points) {
-        Map<Long, List<List<Long>>> tiles = new LinkedHashMap<>();
-        List<Long> run = new ArrayList<>();
-        long owner = HunterAtlasData.tile(points.getFirst());
-        run.add(points.getFirst());
-        for (int i = 1; i < points.size(); i++) {
-            long from = points.get(i - 1);
-            long to = points.get(i);
-            int dx = HunterCell.x(to) - HunterCell.x(from);
-            int dz = HunterCell.z(to) - HunterCell.z(from);
-            int samples = Math.max(1, Math.max(Math.abs(dx), Math.abs(dz)));
-            for (int sample = 1; sample <= samples; sample++) {
-                double fraction = (double) sample / samples;
-                long cell = HunterCell.key(HunterCell.x(from) + (int) Math.round(dx * fraction), HunterCell.z(from) + (int) Math.round(dz * fraction));
-                long next = HunterAtlasData.tile(cell);
-                if (next != owner) {
-                    long previous = run.getLast();
-                    run.add(cell);
-                    tiles.computeIfAbsent(owner, key -> new ArrayList<>()).add(List.copyOf(run));
-                    run = new ArrayList<>(); run.add(previous);
-                    owner = next;
-                }
-                if (run.getLast() != cell) run.add(cell);
-            }
-        }
-        if (run.size() > 1) tiles.computeIfAbsent(owner, key -> new ArrayList<>()).add(List.copyOf(run));
-        return tiles;
     }
 }

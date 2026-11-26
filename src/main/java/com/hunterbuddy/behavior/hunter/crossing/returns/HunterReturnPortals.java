@@ -18,18 +18,23 @@ public final class HunterReturnPortals {
     public static double chunks(HunterRoute route, HunterPortal portal) { return chunks(route, portal.x(), portal.z()); }
 
     public static HunterPortal nearest(HunterRoute route, HunterDimension dimension, double limitChunks) {
+        return nearestTo(route, dimension, route.player().x() / 16, route.player().z() / 16, limitChunks);
+    }
+
+    public static HunterPortal nearestTo(HunterRoute route, HunterDimension dimension, double centreChunkX, double centreChunkZ, double limitChunks) {
         HunterGrid grid = route.runtime().regions().grid(dimension);
         if (grid == null) return null;
         HunterTrailChunks trail = route.navigation().trailChunks();
         int reach = (int) Math.ceil(limitChunks);
-        int cx = (int) Math.floor(route.player().x() / 16);
-        int cz = (int) Math.floor(route.player().z() / 16);
+        int cx = (int) Math.floor(centreChunkX);
+        int cz = (int) Math.floor(centreChunkZ);
         return grid.portalIndex().query(cx - reach, cz - reach, cx + reach, cz + reach).stream()
             .filter(portal -> portal.source() == HunterPortal.Source.OBSERVED || portal.treatedAsOwn())
             .filter(portal -> usable(route, dimension, portal))
-            .filter(portal -> chunks(route, portal) < limitChunks)
+            .filter(portal -> Math.hypot(portal.x() / 16 - centreChunkX, portal.z() / 16 - centreChunkZ) < limitChunks)
             .filter(portal -> trail.allowed(grid, dimension, (int) Math.floor(portal.x() / 16), (int) Math.floor(portal.z() / 16)))
-            .min(Comparator.comparingDouble((HunterPortal portal) -> chunks(route, portal)).thenComparing(HunterPortal::id)).orElse(null);
+            .min(Comparator.comparingDouble((HunterPortal portal) -> Math.hypot(portal.x() / 16 - centreChunkX, portal.z() / 16 - centreChunkZ))
+                .thenComparing(HunterPortal::id)).orElse(null);
     }
 
     private static boolean usable(HunterRoute route, HunterDimension dimension, HunterPortal portal) {

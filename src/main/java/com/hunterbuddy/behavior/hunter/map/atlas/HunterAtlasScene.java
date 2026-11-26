@@ -17,6 +17,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public final class HunterAtlasScene {
+    private static final int RETURN_MARKER_RADIUS = 1;
     private static final int WINDOW_CACHE = 8;
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(task -> {
         Thread thread = new Thread(task, "hunter-atlas-scene");
@@ -31,15 +32,17 @@ public final class HunterAtlasScene {
     private final AtomicBoolean busy = new AtomicBoolean();
     private volatile Source source;
     private volatile Frame recent = Frame.EMPTY;
+    private volatile Frame recentOverlay = Frame.EMPTY;
 
     record Source(long revision, Map<Long, HunterAtlasTerrainTile> terrain, List<HunterAtlasData.Tile> tiles,
-                  String followed, HunterAtlasData.Fates fates, List<Long> returnPath, Map<String, Double> widths) {}
+                  String followed, HunterAtlasData.Fates fates, List<Long> returnPath, Set<Long> veil, HunterAtlasPlan plan, Map<String, Double> widths) {}
     record Hit(HunterAtlasData.Line line, HunterAtlasData.Role role, double x1, double z1, double x2, double z2, double halfWidth) {}
     record Path(Hit hit, HunterAtlasData.Role role) {}
     public record Group(double x, double z, List<HunterAtlasData.Mark> marks, int color) {}
     record Frame(long revision, List<HunterAtlasTerrainTile.Rect> terrain, List<Path> paths, List<Group> groups,
-                 Map<Long, List<Hit>> hits, double hitStep, Map<Long, HunterAtlasTerrainTile> tiles, List<HunterAtlasTerrainTile.Rect> trails) {
-        static final Frame EMPTY = new Frame(-1, List.of(), List.of(), List.of(), Map.of(), 1, Map.of(), List.of());
+                 Map<Long, List<Hit>> hits, double hitStep, Map<Long, HunterAtlasTerrainTile> tiles, List<HunterAtlasTerrainTile.Rect> trails,
+                 List<HunterAtlasTerrainTile.Rect> veil, List<HunterAtlasTerrainTile.Rect> planReached, List<HunterAtlasTerrainTile.Rect> planUnreached, List<HunterAtlasTerrainTile.Rect> planReturn) {
+        static final Frame EMPTY = new Frame(-1, List.of(), List.of(), List.of(), Map.of(), 1, Map.of(), List.of(), List.of(), List.of(), List.of(), List.of());
         boolean trailAt(double x, double z) {
             int cx = (int) Math.floor(x), cz = (int) Math.floor(z);
             HunterAtlasTerrainTile tile = tiles.get(HunterRegion.key(cx, cz));
@@ -65,7 +68,7 @@ public final class HunterAtlasScene {
             pending.add(key);
             interests.add(key.bounds());
         }
-        return frames.getOrDefault(key, recent);
+        return frames.getOrDefault(key, overlay ? recentOverlay : recent);
     }
 
     List<HunterAtlasData.Bounds> interests() {
@@ -81,7 +84,8 @@ public final class HunterAtlasScene {
         WORKER.execute(() -> {
             try {
                 Key key;
-                while ((key = pending.poll()) != null) windows.put(key, true);
+                List<Key> fresh = new ArrayList<>();
+                while ((key = pending.poll()) != null) { windows.put(key, true); fresh.add(key); }
                 while (windows.size() > WINDOW_CACHE) {
                     Key oldest = windows.keySet().iterator().next();
                     windows.remove(oldest);
@@ -89,11 +93,18 @@ public final class HunterAtlasScene {
                     requested.remove(oldest);
                 }
                 Source snapshot = source;
-                for (Key window : windows.keySet()) {
+                List<Key> order = new ArrayList<>(fresh);
+                windows.keySet().stream().filter(window -> !fresh.contains(window)).forEach(order::add);
+                for (Key window : order) {
+                    if (!windows.containsKey(window)) continue;
                     Frame previous = frames.get(window);
                     if (previous == null || previous.revision() != snapshot.revision()) {
-                        try { Frame built = build(snapshot, window); frames.put(window, built); recent = built; }
-                        catch (RuntimeException ex) { frames.put(window, new Frame(snapshot.revision(), List.of(), List.of(), List.of(), Map.of(), 1, Map.of(), List.of())); }
+                        try {
+                            Frame built = build(snapshot, window);
+                            frames.put(window, built);
+                            if (window.overlay()) recentOverlay = built; else recent = built;
+                        }
+                        catch (RuntimeException ex) { frames.put(window, new Frame(snapshot.revision(), List.of(), List.of(), List.of(), Map.of(), 1, Map.of(), List.of(), List.of(), List.of(), List.of(), List.of())); }
                     }
                 }
             } finally { busy.set(false); }
@@ -130,10 +141,38 @@ public final class HunterAtlasScene {
             Hit hit = new Hit(null, HunterAtlasData.Role.RETURN, HunterCell.x(from) + .5, HunterCell.z(from) + .5, HunterCell.x(to) + .5, HunterCell.z(to) + .5, 0);
             if (intersects(bounds, hit)) paths.add(new Path(hit, HunterAtlasData.Role.RETURN));
         }
+        if (!key.overlay()) {
+            addLegs(paths, source.plan().route(), HunterAtlasData.Role.ROUTE, bounds);
+            addLegs(paths, source.plan().transit(), HunterAtlasData.Role.TRANSIT, bounds);
+            addLegs(paths, source.plan().retraced(), HunterAtlasData.Role.RETRACED, bounds);
+        }
         Map<Long, List<Hit>> immutable = new HashMap<>();
         hits.forEach((bucket, list) -> immutable.put(bucket, List.copyOf(list)));
         return new Frame(source.revision(), List.copyOf(terrain), List.copyOf(paths), groups(marks.values(), Math.scalb(1.0, key.markers())),
-            Map.copyOf(immutable), hitStep, source.terrain(), key.overlay() ? trails(source.terrain(), key) : List.of());
+            Map.copyOf(immutable), hitStep, source.terrain(), key.overlay() ? trails(source.terrain(), key) : List.of(),
+            key.overlay() ? List.of() : HunterVeilRects.of(source.veil(), bounds), key.overlay() ? List.of() : planBlocks(source.plan(), true, bounds),
+            key.overlay() ? List.of() : planBlocks(source.plan(), false, bounds), key.overlay() || source.plan().returnCell() == null ? List.of()
+                : List.of(new HunterAtlasTerrainTile.Rect(HunterCell.x(source.plan().returnCell()) - RETURN_MARKER_RADIUS, HunterCell.z(source.plan().returnCell()) - RETURN_MARKER_RADIUS,
+                    2 * RETURN_MARKER_RADIUS + 1, 2 * RETURN_MARKER_RADIUS + 1, 0)));
+    }
+
+    private static void addLegs(List<Path> paths, List<List<Long>> legs, HunterAtlasData.Role role, HunterAtlasData.Bounds bounds) {
+        for (List<Long> leg : legs) for (int at = 1; at < leg.size(); at++) {
+            long from = leg.get(at - 1), to = leg.get(at);
+            Hit hit = new Hit(null, role, HunterCell.x(from) + .5, HunterCell.z(from) + .5, HunterCell.x(to) + .5, HunterCell.z(to) + .5, 0);
+            if (intersects(bounds, hit)) paths.add(new Path(hit, role));
+        }
+    }
+
+    private static List<HunterAtlasTerrainTile.Rect> planBlocks(HunterAtlasPlan plan, boolean reached, HunterAtlasData.Bounds bounds) {
+        List<HunterAtlasTerrainTile.Rect> rects = new ArrayList<>();
+        for (HunterAtlasPlan.Block block : plan.blocks()) {
+            if (block.reached() != reached) continue;
+            if (block.x() + block.size() >= bounds.minX() && block.x() <= bounds.maxX() && block.z() + block.size() >= bounds.minZ() && block.z() <= bounds.maxZ()) {
+                rects.add(new HunterAtlasTerrainTile.Rect(block.x(), block.z(), block.size(), block.size(), 0));
+            }
+        }
+        return rects;
     }
 
     private static List<HunterAtlasTerrainTile.Rect> terrain(Map<Long, HunterAtlasTerrainTile> tiles, Key key) {

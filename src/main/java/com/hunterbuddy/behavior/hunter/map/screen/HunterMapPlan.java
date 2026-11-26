@@ -1,0 +1,53 @@
+package com.hunterbuddy.behavior.hunter.map.screen;
+
+import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossing;
+import com.hunterbuddy.behavior.hunter.crossing.returns.HunterReturnPlan;
+import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasMaps;
+import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasPlan;
+import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
+import com.hunterbuddy.behavior.hunter.route.line.HunterLineTrack;
+import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
+import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
+import java.util.List;
+
+public final class HunterMapPlan {
+    private record Key(List<HunterLineTrack> tracks, int skipped, long seen, HunterReturnPlan.Point point, int transit) {}
+
+    private HunterDimension shown;
+    private Key published;
+
+    public synchronized void refresh(String server, HunterRoute route) {
+        HunterDimension dimension = route == null || !route.lineRun().lineToFly() ? null : route.lineRun().lineDimension();
+        if (shown != null && shown != dimension) {
+            HunterAtlasMaps.atlas(server, shown).plan(HunterAtlasPlan.NONE);
+            HunterAtlasMaps.atlas(server, shown.opposite()).plan(HunterAtlasPlan.NONE);
+        }
+        shown = dimension;
+        if (dimension == null) {
+            published = null;
+            return;
+        }
+        HunterReturnPlan.Point point = returnPoint(route, dimension);
+        Key key = new Key(route.lineRun().plannedTracks(), route.lineRun().skippedCount(), route.lineRun().seenCount(), point, route.lineRun().transitLegs().size());
+        if (key.equals(published)) return;
+        if (point != null && (published == null || !point.equals(published.point()))) {
+            route.runtime().log("RETURN_PLAN kind=" + point.kind() + " at=" + HunterCell.x(point.cell()) + "," + HunterCell.z(point.cell())
+                + " distance=" + Math.round(point.distance()));
+        }
+        published = key;
+        HunterAtlasPlan plan = HunterAtlasPlan.of(route.lineRun().drawnTracks(), route.lineRun().transitLegs(), route.lineRun().seenCells(),
+            point == null ? null : point.cell());
+        HunterAtlasMaps.atlas(server, dimension).plan(plan);
+        HunterAtlasMaps.atlas(server, dimension.opposite()).plan(plan.scaled(dimension.project(1)));
+    }
+
+    private static HunterReturnPlan.Point returnPoint(HunterRoute route, HunterDimension dimension) {
+        List<HunterLineTrack> tracks = route.lineRun().drawnTracks();
+        if (tracks.isEmpty() || tracks.getLast().vertices().isEmpty()) return null;
+        long end = tracks.getLast().vertices().getLast();
+        HunterCrossing crossing = route.passageZones().openCrossing();
+        Long entry = route.lineRun().lineStart();
+        long arrival = crossing != null ? HunterReturnPlan.arrivalPortalCell(crossing) : entry != null ? entry : tracks.getFirst().vertices().getFirst();
+        return HunterReturnPlan.of(route, dimension, end, arrival);
+    }
+}

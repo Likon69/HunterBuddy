@@ -34,7 +34,7 @@ public final class HunterMapBotPanel implements HunterMapSidePanel {
             reason |= line.startsWith("Why:");
             rows.add(HunterMapPanelRow.text(CoordinateCensor.apply(line), why ? HunterMapPanelRow.WARM : HunterMapPanelRow.TEXT));
         }
-        if (!reason) rows.add(HunterMapPanelRow.text("Why: " + state.reason(), HunterMapPanelRow.WARM));
+        if (!reason && state.knownReason()) rows.add(HunterMapPanelRow.text("Why: " + state.reason(), HunterMapPanelRow.WARM));
         return rows;
     }
 }

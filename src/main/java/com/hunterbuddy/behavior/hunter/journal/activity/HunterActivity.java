@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.journal.activity;
 
+import com.hunterbuddy.behavior.hunter.route.composition.HunterWorldSession;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
@@ -11,14 +12,20 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.util.math.BlockPos;
 
 public record HunterActivity(String server, HunterDimension dimension, int world, long tick, String id,
-                      String action, String reason, Target goal, Target next, List<String> lines) {
-    public static final HunterActivity WAITING = new HunterActivity("", null, 0, 0, "", "Waiting", "unknown", null, null,
-        List.of("Waiting", "Goal: unknown", "Next: unknown"));
+                      String action, String reason, Target goal, Target next, List<String> lines, Mode mode, int coverage) {
+    public enum Mode { FOLLOWING, LINE, CROSSING, RETURNING, WAITING }
+    public static final int NO_COVERAGE = -1;
+
+    public static final String WHY = "Why: ";
+    public static final String ORDER = "Order: ";
+    public static final String SESSION = "Session: ";
+    public static final String CROSSING_WAITS = "Crossing waits:";
+    public static final HunterActivity WAITING = new HunterActivity("", null, 0, 0, "", "Waiting", null, null, null, List.of("Waiting"), Mode.WAITING, NO_COVERAGE);
 
     public static HunterActivity stopped(String server, String reason, String detail) {
         String why = (reason + " " + detail).trim();
         String action = "Stopped " + LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"));
-        return new HunterActivity(server, null, 0, 0, "", action, why, null, null, List.of(action, "Why: " + why));
+        return new HunterActivity(server, null, 0, 0, "", action, why, null, null, List.of(action, WHY + why), Mode.WAITING, NO_COVERAGE);
     }
 
     public record Target(double x, double z, String label) {
@@ -28,20 +35,29 @@ public record HunterActivity(String server, HunterDimension dimension, int world
 
     public HunterActivity { lines = List.copyOf(lines); }
 
+    public boolean knownReason() { return reason != null && !reason.isBlank(); }
+
     public static HunterActivity current() {
         MinecraftClient client = MinecraftClient.getInstance();
         HunterActivity state = HunterJournal.get().activity();
         if (!HunterJournal.get().running() && HunterJournal.get().stopped() != null) return withReport(HunterJournal.get().stopped());
-        return !HunterJournal.get().running() || client.world == null || client.player == null
-            || System.identityHashCode(client.world) != state.world() ? WAITING : state;
+        if (!HunterJournal.get().running()) return queuedOrder(client);
+        return client.world == null || client.player == null || System.identityHashCode(client.world) != state.world() ? WAITING : state;
+    }
+
+    private static HunterActivity queuedOrder(MinecraftClient client) {
+        if (client.world == null) return WAITING;
+        String server = HunterWorldSession.serverOf(client);
+        if (!HunterMapOrders.goPending(server) || HunterMapOrders.last(server) == null) return WAITING;
+        return new HunterActivity(server, null, 0, 0, "", "Waiting", null, null, null, List.of("Waiting", ORDER + HunterMapOrders.last(server)), Mode.WAITING, NO_COVERAGE);
     }
 
     private static HunterActivity withReport(HunterActivity stopped) {
         String order = HunterMapOrders.last(stopped.server());
         List<String> lines = new ArrayList<>(stopped.lines());
-        if (order != null) lines.add(1, "Order: " + order);
+        if (order != null) lines.add(1, ORDER + order);
         lines.add(HunterJournal.get().tally().line());
-        return new HunterActivity(stopped.server(), stopped.dimension(), stopped.world(), stopped.tick(), stopped.id(), stopped.action(), stopped.reason(), null, null, lines);
+        return new HunterActivity(stopped.server(), stopped.dimension(), stopped.world(), stopped.tick(), stopped.id(), stopped.action(), stopped.reason(), null, null, lines, Mode.WAITING, NO_COVERAGE);
     }
 
     public static HunterActivity current(String server) {

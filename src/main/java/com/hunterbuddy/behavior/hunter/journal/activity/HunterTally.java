@@ -37,7 +37,7 @@ public final class HunterTally {
     public synchronized String line() {
         long minutes = ((endedMs == 0 ? System.currentTimeMillis() : endedMs) - startedMs) / MS_PER_MINUTE;
         String duration = minutes >= MINUTES_PER_HOUR ? minutes / MINUTES_PER_HOUR + "h" + String.format("%02d", minutes % MINUTES_PER_HOUR) : minutes + "min";
-        return "Session: " + duration + ", " + Math.round(distanceBlocks) + " blocks, " + newTrailChunks + " new chunks, " + count(crossings, "crossing")
+        return HunterActivity.SESSION + duration + ", " + Math.round(distanceBlocks) + " blocks, " + newTrailChunks + " new chunks, " + count(crossings, "crossing")
             + ", " + count(regears, "regear") + ", " + count(turnBacks, "turn-back");
     }
 
