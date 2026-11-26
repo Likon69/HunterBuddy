@@ -59,8 +59,8 @@ public final class HunterCrossingRun {
     public boolean userCrossingStayOver() { return hold.stayAfterUserCrossing() && branch.frontiersExhausted() && passageZones.openCrossing() != null; }
 
     public boolean returnCrossingDue() { return !hold.stayAfterUserCrossing() && !hold.held() && !lineRun.lineActive() && !hold.crossingRefused()
-        && branch.noCurrentBranch() && !skipMemory.crossingPostponed() && skipMemory.best() == null
-        && (branch.frontierExhausted() || passageZones.sideEnded()) && passageZones.openCrossing() != null; }
+        && !skipMemory.crossingPostponed() && skipMemory.best() == null && passageZones.openCrossing() != null
+        && (passageZones.sideEnded() || branch.noCurrentBranch() && branch.frontierExhausted()); }
 
     public boolean crossingWaitsForPlayerToLeave() {
         return !hold.stayAfterUserCrossing() && !lineRun.lineActive() && !hold.crossingRefused() && branch.noCurrentBranch()

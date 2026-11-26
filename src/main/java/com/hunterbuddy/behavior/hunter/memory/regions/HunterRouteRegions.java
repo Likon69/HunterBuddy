@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.memory.regions;
 
+import java.util.function.LongPredicate;
 import com.hunterbuddy.behavior.hunter.memory.session.HunterPilotState;
 import com.hunterbuddy.behavior.hunter.search.HunterGroupCandidates;
 import com.hunterbuddy.behavior.hunter.search.HunterGroupQuery;
@@ -17,6 +18,10 @@ import java.util.concurrent.CompletableFuture;
 public interface HunterRouteRegions {
     HunterGrid grid();
     HunterGrid grid(HunterDimension dim);
+    default CompletableFuture<HunterSelectionRegions.Data> selectionTrail(Set<Long> regionKeys, Set<String> ids) {
+        return CompletableFuture.completedFuture(new HunterSelectionRegions.Data(Map.of(), List.of(), cell -> false));
+    }
+
     default CompletableFuture<Map<String, HunterTrailMap.Branch>> selectionBranches(List<String> ids) {
         Map<String, HunterTrailMap.Branch> found = new HashMap<>();
         HunterGrid grid = grid();

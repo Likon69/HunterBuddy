@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.crossing.check;
 
+import com.hunterbuddy.behavior.hunter.crossing.passage.HunterSurfaceExit;
 import com.hunterbuddy.behavior.core.runtime.Action;
 import com.hunterbuddy.behavior.core.result.ExitReason;
 import com.hunterbuddy.behavior.core.result.FailureCode;
@@ -93,14 +94,19 @@ public final class HunterEndCrossing extends Action {
             route.sessionKeeper().switchDimension(current);
             if (check.returning() || check.inPlace()) route.acquisition().markAcquired();
         }
-        if (current == HunterDimension.OVERWORLD && current != check.originDimension() && !botDecidedOutbound(check)) route.crossingRun().noteSurfaceExitPending(true);
         if (!check.returning() && !check.inPlace() && current != check.originDimension()) {
             if (check.skipNode().user() || route.pilot().crossingOrdered(check.skipNode())) route.crossingRun().crossingHold().noteStayAfterUserCrossing(true);
             route.branchControl().clearBranch();
             route.acquisition().deferAcquisition();
             if (check.skipNode().id().equals(route.crossingRun().crossHeadingNode())) {
-                if (route.lineRun().linePlanned()) route.lineRun().beginLine();
-                else route.branchControl().beginArrivalAcquisition(route.crossingRun().crossHeading());
+                if (route.lineRun().linePlanned()) {
+                    route.lineRun().beginLine();
+                    HunterSurfaceExit.decide(route, HunterSurfaceExit.Target.ORDER, "oldChunks=n/a path=order");
+                }
+                else {
+                    if (route.lineRun().planningPending()) route.runtime().log("LINE_PLAN_NOT_READY reason=the line is still being computed at the arrival");
+                    route.branchControl().beginArrivalAcquisition(route.crossingRun().crossHeading());
+                }
                 route.crossingRun().noteCrossHeadingNode(null);
             } else route.acquisition().noteArrival(true);
         }
@@ -129,7 +135,7 @@ public final class HunterEndCrossing extends Action {
             HunterCrossing crossing = route.passageZones().crossingsGet(index);
             if (!crossing.id().equals(target.id()) || crossing.returnAttempts() != target.returnAttempts()) continue;
             HunterCrossing failed = crossing.failedReturn();
-            if (failed.returnsExhausted() && (check.inPlace() || !failed.returnsToOverworldFromNether())) route.passageZones().removeCrossing(index);
+            if (failed.droppedAfterFailedReturn()) route.passageZones().removeCrossing(index);
             else route.passageZones().replaceCrossing(index, failed);
             check.outcome().noteFailedReturn();
             route.runtime().log("CROSSING_RETURN_FAILED crossing=" + crossing.id() + " reason=" + check.outcome().detail());

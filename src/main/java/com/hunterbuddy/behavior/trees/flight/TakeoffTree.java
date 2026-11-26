@@ -32,6 +32,10 @@ public final class TakeoffTree {
         return build(world, outputs, new TakeoffElytra(ROCKET, world, outputs));
     }
 
+    public static Node build(WorldReader world, Outputs outputs, float pitch) {
+        return build(world, outputs, new TakeoffElytra(ROCKET, null, TakeoffElytra.Pitch.fixed(pitch), world, outputs));
+    }
+
     public static Node build(WorldReader world, Outputs outputs, Key<Float> yaw, Node launchCondition) {
         return build(world, outputs, new Decorator("launch-direction-attempt",
             new Sequence("choose-direction-and-takeoff", launchCondition, new TakeoffElytra(ROCKET, yaw, world, outputs))) {

@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.crossing.passage;
 
+import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit;
@@ -26,12 +27,14 @@ public final class HunterSurfaceExit {
         Node exit = new Sequence("reach-overworld-surface",
             new WaitUntil(new Condition("arrival-surface-columns-loaded", sensors -> columnsLoaded(route)),
                 HunterTreeKit.ticks(route.settings().integer("acquire-seconds"))),
-            new Selector("already-outside-or-walk-to-surface",
+            new Selector("already-outside-or-rocket-or-walk-to-surface",
                 new Condition("already-at-surface", sensors -> atSurface(route)),
+                new Sequence("rocket-ascent-to-surface", HunterRocketAscent.of(route),
+                    new Condition("surface-reached", sensors -> atSurface(route)), done(route, "rocket")),
                 new Sequence("walk-to-surface-without-breaking",
                     new Deferred("walk-to-loaded-surface", () -> GroundTravel.withoutBreaking(surfaceGoals(route), route.baritone(), route.outputs())),
-                    new Condition("surface-reached", sensors -> atSurface(route))),
-                HunterTreeKit.fallback("SURFACE_DIG", digToSurface(route), noteFailure(route))),
+                    new Condition("surface-reached", sensors -> atSurface(route)), done(route, "walk")),
+                HunterTreeKit.fallback("SURFACE_DIG", new Sequence("dig-then-note", digToSurface(route), done(route, "dig")), noteFailure(route))),
             new InventoryMilestone("surface-exit-complete", ctx -> route.crossingRun().noteSurfaceExitPending(false)));
         return HunterTreeKit.guard("overworld-surface-exit-pending", () -> route.crossingRun().surfaceExitPending(),
             HunterTreeKit.fallback("SURFACE_EXIT", new Timeout(Integer.MAX_VALUE, exit), noteFailure(route)));
@@ -50,6 +53,10 @@ public final class HunterSurfaceExit {
             new Condition("surface-reached", sensors -> atSurface(route)));
     }
 
+    private static Node done(HunterRoute route, String stage) {
+        return new InventoryMilestone("note-surface-exit-" + stage, ctx -> route.runtime().log("SURFACE_EXIT stage=" + stage + " result=done"));
+    }
+
     private static Node noteFailure(HunterRoute route) {
         return new InventoryMilestone("note-surface-exit-failure", ctx -> {
             route.crossingRun().noteSurfaceExitPending(false);
@@ -57,9 +64,19 @@ public final class HunterSurfaceExit {
         });
     }
 
+    public enum Target { ORDER, BRANCHES, NONE }
+
+    public static void decide(HunterRoute route, Target target, String detail) {
+        if (route.session().dimension() != HunterDimension.OVERWORLD) return;
+        boolean underground = HunterAscentColumn.solidAbove(route.world(), route.outputs());
+        boolean run = underground && target != Target.NONE;
+        route.runtime().log("SURFACE_EXIT_DECISION underground=" + underground + " target=" + target.name().toLowerCase(java.util.Locale.ROOT) + " run=" + run + " " + detail);
+        if (run) route.crossingRun().noteSurfaceExitPending(true);
+    }
+
     private static boolean atSurface(HunterRoute route) {
         BlockPos feet = route.world().feet();
-        return route.world().loaded(feet) && feet.getY() >= route.world().terrainTopY(feet);
+        return route.world().loaded(feet) && feet.getY() >= route.world().terrainTopY(HunterAscentColumn.openColumn(route.world(), route.outputs()));
     }
 
     private static List<BlockPos> surfaceGoals(HunterRoute route) {

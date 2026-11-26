@@ -1,5 +1,7 @@
 package com.hunterbuddy.behavior.hunter.route.orders;
 
+import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
+import java.util.Map;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterPassageZones;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossingRun;
 import com.hunterbuddy.behavior.hunter.crossing.choice.HunterSkipMemory;
@@ -58,6 +60,7 @@ public final class HunterPilotOrders {
 
     private final Set<HunterMapOrders.Order> heldNoted = Collections.newSetFromMap(new IdentityHashMap<>());
 
+    private final Map<HunterMapOrders.Order, Integer> regionWaits = new IdentityHashMap<>();
     private final Set<HunterMapOrders.Order> waitingNoted = Collections.newSetFromMap(new IdentityHashMap<>());
 
     private boolean deferOrders() {
@@ -65,6 +68,11 @@ public final class HunterPilotOrders {
             || search.active() || branch.frontierChosen() || lineRun.lineActive());
         if (acquisitionNotWaiting) acquisition.closeStartWindow();
         return acquisition.startWindowOpen();
+    }
+
+    private boolean regionWaiting(HunterMapOrders.Order order) {
+        boolean resident = position.grid().resident(HunterCell.x(order.cell()), HunterCell.z(order.cell()));
+        return HunterLoadWait.waiting(resident, resident ? 0 : regionWaits.merge(order, 1, Integer::sum));
     }
 
     public void applyMapOrders() {
@@ -85,6 +93,11 @@ public final class HunterPilotOrders {
             if (selection.active()) {
                 held.add(order);
                 noteHeld(order, "selection active");
+                continue;
+            }
+            if (order.kind() == HunterMapOrders.Kind.CROSS_CELL && regionWaiting(order)) {
+                held.add(order);
+                noteHeld(order, "region of the cell not loaded");
                 continue;
             }
             if (waiting && order.kind() != HunterMapOrders.Kind.CANCEL && !(goesDirect(order) && directAllowed())) {
@@ -108,7 +121,7 @@ public final class HunterPilotOrders {
                 case CANCEL -> {
                     if (held.removeIf(landOrder -> landOrder.kind() == HunterMapOrders.Kind.LAND)) {
                         runtime.log("LAND_ORDER state=cancelled");
-                        HunterMapOrders.go(server, "land: cancelled", false);
+                        HunterMapOrders.ended(server, "land: cancelled");
                     }
                     lineRun.cancelLine();
                     cancelOrder();
@@ -159,13 +172,13 @@ public final class HunterPilotOrders {
         }
         if (label == null) return;
         runtime.log("MAP_ORDER kind=" + order.kind().label + " state=waiting reason=not following a trail yet");
-        HunterMapOrders.go(server, label + ": waiting: not following a trail yet", true);
+        HunterMapOrders.running(server, label + ": waiting: not following a trail yet");
     }
 
     private void forget(String server, HunterMapOrders.Order order) {
         int forgotten = 0;
         for (String id : order.exits()) {
-            if (direct.active() && direct.id().equals(id)) finishDirect("cancelled", "point forgotten");
+            if (direct.active() && direct.id().equals(id)) finishDirect(HunterOrderState.CANCELLED, "point forgotten");
             if (exits.byId(id).filter(HunterExit::open).isEmpty()) continue;
             exits.forget(id);
             forgotten++;
@@ -218,7 +231,7 @@ public final class HunterPilotOrders {
     private void beginDirect(String id, long cell, String branchId) {
         search.end("DIRECT_ORDER");
         direct.begin(id, cell, branchId);
-        noteOrder(id, "accepted", "direct flight to the click");
+        noteOrder(id, HunterOrderState.ACCEPTED, "direct flight to the click");
     }
 
     public void flyDirectToUserPoint() {
@@ -237,7 +250,7 @@ public final class HunterPilotOrders {
 
     public String directBranch() { return direct.branch(); }
 
-    public void finishDirect(String state, String reason) {
+    public void finishDirect(HunterOrderState state, String reason) {
         String id = direct.id();
         direct.clear();
         releaseUser(id);
@@ -245,12 +258,12 @@ public final class HunterPilotOrders {
     }
 
     public void cancelDirect(String reason) {
-        if (direct.active()) finishDirect("cancelled", reason);
+        if (direct.active()) finishDirect(HunterOrderState.CANCELLED, reason);
     }
 
     private void driveDirect() {
         if (!direct.active()) return;
-        if (!direct.id().startsWith(session.dimension() + ":")) finishDirect("cancelled", "dimension");
+        if (!direct.id().startsWith(session.dimension() + ":")) finishDirect(HunterOrderState.CANCELLED, "dimension");
     }
 
     public boolean directInView() {
@@ -273,21 +286,21 @@ public final class HunterPilotOrders {
 
     private void replaceOrder(String next) {
         if (direct.active() && direct.id().equals(next)) direct.clear();
-        else if (direct.active()) finishDirect("cancelled", "replaced");
+        else if (direct.active()) finishDirect(HunterOrderState.CANCELLED, "replaced");
         if (forced == null || forced.equals(next)) return;
         releaseUser(forced);
-        noteOrder(forced, "cancelled", "replaced");
+        noteOrder(forced, HunterOrderState.CANCELLED, "replaced");
     }
 
     private void cancelOrder() {
-        if (direct.active()) finishDirect("cancelled", "");
+        if (direct.active()) finishDirect(HunterOrderState.CANCELLED, "");
         if (forced == null) return;
         String id = forced;
         forced = null;
         orderLeftFront = null;
         if (id.equals(exitsRun.returning())) exitsRun.endReturn("order-cancelled");
         releaseUser(id);
-        noteOrder(id, "cancelled", "");
+        noteOrder(id, HunterOrderState.CANCELLED, "");
     }
 
     public void cancelMapOrder() {
@@ -305,11 +318,11 @@ public final class HunterPilotOrders {
             return;
         }
         if (exits.byId(forced).filter(HunterExit::open).isEmpty()) {
-            finishOrder(forced, "refused", "closed");
+            finishOrder(forced, HunterOrderState.REFUSED, "closed");
             return;
         }
         String busy = requests.orderBusy();
-        noteOrder(forced, busy == null ? "accepted" : "waiting", busy == null ? "" : busy);
+        noteOrder(forced, busy == null ? HunterOrderState.ACCEPTED : HunterOrderState.WAITING, busy == null ? "" : busy);
         if (busy == null && exitsRun.returning() != null && !exitsRun.returning().equals(forced)) exitsRun.endReturn("order-preempted");
     }
 
@@ -319,8 +332,8 @@ public final class HunterPilotOrders {
 
     public boolean forcedActive() { return forced != null && requests.orderBusy() == null; }
 
-    public void finishOrder(String id, String state, String reason) {
-        if (!"done".equals(state)) orderLeftFront = null;
+    public void finishOrder(String id, HunterOrderState state, String reason) {
+        if (state != HunterOrderState.DONE) orderLeftFront = null;
         forced = null;
         releaseUser(id);
         noteOrder(id, state, reason);
@@ -328,16 +341,20 @@ public final class HunterPilotOrders {
 
     private void refuseClick(String id, String reason) {
         runtime.log("MAP_ORDER kind=go-point exit=" + id + " state=refused reason=" + reason + (forced != null ? ";previous-order-kept" : ""));
-        HunterMapOrders.go(runtime.world().server(), "go to point: refused: " + reason + (forced != null ? "; previous order kept" : ""), forced != null);
+        String text = "go to point: refused: " + reason + (forced != null ? "; previous order kept" : "");
+        if (forced != null) HunterMapOrders.running(runtime.world().server(), text);
+        else HunterMapOrders.refuse(runtime.world().server(), text);
     }
 
-    public void noteOrder(String id, String state, String reason) {
-        String key = id + ":" + state + ":" + reason;
+    public void noteOrder(String id, HunterOrderState state, String reason) {
+        String key = id + ":" + state.label() + ":" + reason;
         if (key.equals(orderNote)) return;
         orderNote = key;
-        runtime.log("MAP_ORDER kind=go-point exit=" + id + " state=" + state + " reason=" + (reason.isEmpty() ? "none" : reason));
-        HunterMapOrders.go(runtime.world().server(), "go to point: " + (reason.isEmpty() ? state : state + ": " + reason),
-            state.equals("accepted") || state.equals("waiting"));
+        runtime.log("MAP_ORDER kind=go-point exit=" + id + " state=" + state.label() + " reason=" + (reason.isEmpty() ? "none" : reason));
+        String text = "go to point: " + (reason.isEmpty() ? state.label() : state.label() + ": " + reason);
+        if (state == HunterOrderState.REFUSED) HunterMapOrders.refuse(runtime.world().server(), text);
+        else if (state.pending()) HunterMapOrders.running(runtime.world().server(), text);
+        else HunterMapOrders.ended(runtime.world().server(), text);
     }
 
     private final HunterExitRegistry exits;

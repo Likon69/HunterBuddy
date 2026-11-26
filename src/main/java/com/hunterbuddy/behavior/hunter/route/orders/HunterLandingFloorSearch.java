@@ -12,13 +12,19 @@ public final class HunterLandingFloorSearch {
     private HunterLandingFloorSearch() {}
 
     public static BlockPos near(WorldReader world, BlockPos center) {
+        BlockPos best = null;
+        double bestDistance = Double.MAX_VALUE;
         for (int next = 0; next < WINDOW * WINDOW * LAYERS; next++) {
             int layer = next / (WINDOW * WINDOW);
             int dy = layer == 0 ? 0 : (layer + 1) / 2 * (layer % 2 == 1 ? -1 : 1);
             BlockPos pos = new BlockPos(center.getX() + next % WINDOW - WINDOW / 2, center.getY() + dy, center.getZ() + next / WINDOW % WINDOW - WINDOW / 2);
-            if (world.inBounds(pos) && world.loaded(pos) && world.state(pos).isAir() && FlightTerrain.landing(pos, world) && HunterPortalSite.dry(world, pos) && !HunterHarmfulBlock.harms(world.state(pos.down())))
-                return pos;
+            double distance = center.getSquaredDistance(pos);
+            if (distance >= bestDistance) continue;
+            if (world.inBounds(pos) && world.loaded(pos) && world.state(pos).isAir() && FlightTerrain.landing(pos, world) && HunterPortalSite.dry(world, pos) && !HunterHarmfulBlock.harms(world.state(pos.down()))) {
+                best = pos;
+                bestDistance = distance;
+            }
         }
-        return null;
+        return best;
     }
 }

@@ -46,6 +46,12 @@ public final class HunterCrossingHold {
         log.accept("CROSSING_RETURN_WAIT crossing=" + crossingId + " seconds=" + RETURN_RETRY_MILLIS / 1000);
     }
 
+    private String groundRetriedFor;
+
+    public boolean groundRetried(String crossingId) { return crossingId.equals(groundRetriedFor); }
+
+    public void noteGroundRetried(String crossingId) { groundRetriedFor = crossingId; }
+
     public boolean returnRetryWaiting() { return System.currentTimeMillis() < returnRetryAt; }
 
     public boolean crossingRefused() { return crossingRefused; }

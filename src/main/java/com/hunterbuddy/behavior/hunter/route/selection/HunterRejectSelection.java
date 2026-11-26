@@ -17,7 +17,7 @@ final class HunterRejectSelection extends Action {
         if (HunterMapOrders.peekSelection(route.runtime().world().server()) != request.order()) return Success.INSTANCE;
         HunterMapOrders.takeSelection(route.runtime().world().server());
         route.selection().cancel("replaced");
-        route.selection().show("selection lost: " + route.runState().failure(ctx), false);
+        route.selection().showRefused("selection lost: " + route.runState().failure(ctx));
         route.runtime().log("SELECTION_LOST reason=" + route.runState().failure(ctx));
         return Success.INSTANCE;
     }

@@ -140,7 +140,7 @@ public final class HunterRoute {
             settings, runtime);
         branchControl = new HunterBranchControl(trailObservation, movement, skipMemory, choice, branch, acquisition, trailProgressTracker,
             flightRecovery, navigation, session, runState, search, crossingState, player, world, settings, runtime);
-        lineRun = new HunterLineRun(branchControl, lineTrails, position, navigation, session, runState, search, player, settings, runtime);
+        lineRun = new HunterLineRun(branchControl, lineTrails, passageZones, position, navigation, session, runState, search, player, settings, runtime);
         crossingApproach = new HunterCrossingApproach(lineRun, skipMemory, passageZones, choice, branch, hold, navigation, session,
             runState, player, settings, runtime);
         crossingRun = new HunterCrossingRun(crossingApproach, ownPortals, regear, lineRun, skipMemory, passageZones, choice, branch, hold,

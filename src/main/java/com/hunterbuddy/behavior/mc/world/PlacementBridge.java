@@ -19,6 +19,7 @@ import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import meteordevelopment.meteorclient.events.packets.PacketEvent;
 import meteordevelopment.meteorclient.utils.player.FindItemResult;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
@@ -27,6 +28,9 @@ import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.ShapeContext;
+import net.minecraft.entity.Entity;
+import net.minecraft.registry.Registries;
+import net.minecraft.util.math.Box;
 import net.minecraft.item.BlockItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
@@ -121,12 +125,25 @@ public final class PlacementBridge {
         airWaits = sink == null ? text -> {} : sink;
     }
 
-    private NodeResult airWait(BlockPos pos, NodeResult result) {
+    private NodeResult airWait(BlockPos pos, NodeResult result) { return airWait(pos, result, () -> ""); }
+
+    private NodeResult airWait(BlockPos pos, NodeResult result, Supplier<String> detail) {
         String reason = result instanceof Running running ? "running: " + running.reason() : result instanceof Failure failure ? failure.code() + ": " + failure.reason() : "";
         String key = text(pos) + " " + reason;
-        if (!reason.isEmpty() && !key.equals(lastAirWait)) airWaits.accept("pos=" + text(pos) + " " + reason);
+        if (!reason.isEmpty() && !key.equals(lastAirWait)) airWaits.accept("pos=" + text(pos) + " " + reason + detail.get());
         lastAirWait = key;
         return result;
+    }
+
+    String blockedBy(BlockPos pos) {
+        BlockState state = world.state(pos);
+        StringBuilder text = new StringBuilder(" blockedBy[block=").append(Registries.BLOCK.getId(state.getBlock())).append(" replaceable=").append(state.isReplaceable());
+        for (Entity entity : world.client().world.getOtherEntities(null, new Box(pos), other -> true)) {
+            Box box = entity.getBoundingBox();
+            text.append(String.format(java.util.Locale.ROOT, " entity=%s%s box=%.2f,%.2f,%.2f>%.2f,%.2f,%.2f", Registries.ENTITY_TYPE.getId(entity.getType()),
+                entity == world.client().player ? "(self)" : "", box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ));
+        }
+        return text.append("]").toString();
     }
 
     public NodeResult placeAgainstAir(TickContext ctx, BlockPos pos, Predicate<ItemStack> filter) {
@@ -146,7 +163,7 @@ public final class PlacementBridge {
         if (!world.inBounds(pos) || !world.loaded(pos)) return airWait(pos, new Failure(FailureCode.UNREACHABLE, "placement outside loaded world"));
         int slot = world.findSlot(stack -> filter.test(stack) && (ignoreReserve || consumables.placement(stack)));
         if (slot < 0) return airWait(pos, new Failure(FailureCode.MISSING_ITEM, "No hotbar block outside reserves; reserve=25 enderChestsMin=2"));
-        if (!canPlace(pos, false)) return airWait(pos, new Running("waiting for free placement space"));
+        if (!canPlace(pos, false)) return airWait(pos, new Running("waiting for free placement space"), () -> blockedBy(pos));
         BlockHitResult hit = new BlockHitResult(Vec3d.ofCenter(pos), Direction.UP, pos, false);
         if (world.client().player.getEyePos().squaredDistanceTo(hit.getPos()) > PlacementUtils.DEFAULT_REACH * PlacementUtils.DEFAULT_REACH) {
             return airWait(pos, new Failure(FailureCode.UNREACHABLE, "placement is out of reach"));

@@ -18,6 +18,7 @@ public final class HunterFrontTerrain implements HunterFrontPath.Terrain, Hunter
     private final HunterGrid grid;
     private final HunterTrailExclusions exclusions;
     private final int radius;
+    private final java.util.Set<Long> held = new java.util.HashSet<>();
     private static final byte UNKNOWN = 0;
     private static final byte ALLOWED = 1;
     private static final byte FORBIDDEN = 2;
@@ -83,6 +84,20 @@ public final class HunterFrontTerrain implements HunterFrontPath.Terrain, Hunter
     @Override public boolean overflown(long cell) { return grid.wasFlown(cell); }
 
     @Override public boolean inWindow(long cell) {
-        return Math.abs(HunterCell.x(cell) - navigation.x()) <= radius && Math.abs(HunterCell.z(cell) - navigation.z()) <= radius;
+        return within(cell, radius) || held(cell);
+    }
+
+    public int heldFronts() { return held.size(); }
+
+    private boolean within(long cell, int reach) {
+        return Math.abs(HunterCell.x(cell) - navigation.x()) <= reach && Math.abs(HunterCell.z(cell) - navigation.z()) <= reach;
+    }
+
+    private boolean held(long cell) {
+        Long goal = pilot.producedFront();
+        boolean kept = goal != null && HunterFrontPath.cellsApart(cell, goal) <= HunterFrontPath.SAME_FRONT_CELLS
+            && within(cell, radius + HunterFrontPath.SAME_FRONT_CELLS);
+        if (kept) held.add(cell);
+        return kept;
     }
 }

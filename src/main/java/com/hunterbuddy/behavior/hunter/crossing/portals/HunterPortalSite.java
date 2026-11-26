@@ -14,6 +14,10 @@ import net.minecraft.util.math.Direction;
 public record HunterPortalSite(BlockPos origin, Direction along, Direction front, List<BlockPos> frame, BlockPos stand, boolean corners) {
     private static final int INTERIOR_WIDTH = 2;
     private static final int INTERIOR_HEIGHT = 3;
+    public static final double BODY_HALF_WIDTH = 0.3;
+    private static final double BODY_HEIGHT = 1.8;
+    public static final double CELL_CENTRE = 0.5;
+    public static final double CENTRING_REACH = CELL_CENTRE - BODY_HALF_WIDTH;
 
     public static HunterPortalSite aerial(WorldReader world, BlockPos feet, Direction direction, Predicate<BlockPos> pending) {
         BlockPos origin = feet.offset(direction, 2);
@@ -52,6 +56,17 @@ public record HunterPortalSite(BlockPos origin, Direction along, Direction front
 
     private static boolean frameCell(WorldReader world, BlockPos pos) {
         return world.inBounds(pos) && world.loaded(pos) && (world.state(pos).isReplaceable() || world.state(pos).isOf(Blocks.OBSIDIAN));
+    }
+
+    public boolean bodyOverlaps(double x, double y, double z) {
+        return frame.stream().anyMatch(pos -> x + BODY_HALF_WIDTH > pos.getX() && x - BODY_HALF_WIDTH < pos.getX() + 1
+            && z + BODY_HALF_WIDTH > pos.getZ() && z - BODY_HALF_WIDTH < pos.getZ() + 1 && y + BODY_HEIGHT > pos.getY() && y < pos.getY() + 1);
+    }
+
+    public BlockPos clearStandCell(BlockPos feet, Predicate<BlockPos> standable) {
+        List<BlockPos> candidates = new ArrayList<>(List.of(feet));
+        for (Direction side : Direction.Type.HORIZONTAL) candidates.add(feet.offset(side));
+        return candidates.stream().filter(cell -> !bodyOverlaps(cell.getX() + CELL_CENTRE, cell.getY(), cell.getZ() + CELL_CENTRE) && standable.test(cell)).findFirst().orElse(null);
     }
 
     public List<BlockPos> blockedInterior(WorldReader world) {

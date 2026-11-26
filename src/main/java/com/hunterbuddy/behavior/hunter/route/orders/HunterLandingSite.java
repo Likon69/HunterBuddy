@@ -53,6 +53,8 @@ public final class HunterLandingSite {
         if (searchedAt != NEVER && Math.abs(now - searchedAt) < SEARCH_INTERVAL_TICKS) return;
         searchedAt = now;
         floor = HunterLandingFloorSearch.near(route.world(), player.getBlockPos());
+        if (floor != null) route.runtime().log("LAND_FLOOR cell=" + floor.getX() + "," + floor.getY() + "," + floor.getZ() + " dy=" + (floor.getY() - player.getBlockPos().getY())
+            + " dist=" + Math.round(Math.sqrt(floor.getSquaredDistance(player.getBlockPos()))) + " reason=land");
         if (floor == null && !waitingLogged) {
             waitingLogged = true;
             route.runtime().log("LAND_ORDER state=waiting reason=no dry floor in reach");

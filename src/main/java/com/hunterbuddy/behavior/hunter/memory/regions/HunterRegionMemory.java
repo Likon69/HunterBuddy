@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.memory.regions;
 
+import java.util.function.LongPredicate;
 import com.hunterbuddy.behavior.hunter.memory.session.HunterPilotState;
 import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteReset;
 import com.hunterbuddy.behavior.hunter.perception.chunks.HunterXaeroTrailWindow;
@@ -120,6 +121,10 @@ public final class HunterRegionMemory implements AutoCloseable, HunterRouteRegio
     public void unpinRegions() { cache.unpin(); }
 
     public boolean loadAt(int x, int z) { return grid() != null && cache.ready(world.server(), world.dimension(), grid(), x, z); }
+
+    @Override public CompletableFuture<HunterSelectionRegions.Data> selectionTrail(Set<Long> regionKeys, Set<String> ids) {
+        return HunterSelectionRegions.read(store, world.server(), world.dimension(), regionKeys, ids);
+    }
 
     @Override public CompletableFuture<Map<String, HunterTrailMap.Branch>> selectionBranches(List<String> ids) {
         Map<String, HunterTrailMap.Branch> resident = HunterRouteRegions.super.selectionBranches(ids).join();

@@ -86,13 +86,12 @@ public final class HunterSelectionRun {
         createdAtStart = exits.created();
         forgottenAtStart = exits.forgottenOldest();
         limitShown = false;
-        show("selection planned " + plan.steps().size(), true);
+        showRunning("selection planned " + plan.steps().size());
     }
 
     public void restore(HunterSelectionPlan value) {
         if (value == null) return;
         if (!value.valid() || value.dimension() != session.dimension()) {
-            show("selection lost: " + (!value.valid() ? "invalid saved plan" : "other dimension"), false);
             runtime.log("SELECTION_LOST reason=" + (!value.valid() ? "invalid-saved-plan" : "other-dimension"));
             return;
         }
@@ -101,7 +100,7 @@ public final class HunterSelectionRun {
         install(new HunterSelectionPlan(value.dimension(), List.copyOf(value.steps()), value.index(), value.vertex()), bits);
         List<String> unread = value.steps().stream().filter(step -> step.path() == null && step.start() != null).map(HunterSelectionPlan.Step::id).distinct().toList();
         if (!unread.isEmpty()) reading = runtime.regions().selectionBranches(unread);
-        show("selection resumed " + Math.min(value.index() + 1, value.steps().size()) + "/" + value.steps().size(), true);
+        showRunning("selection resumed " + Math.min(value.index() + 1, value.steps().size()) + "/" + value.steps().size());
     }
 
     void access(List<Long> cells) {
@@ -119,7 +118,7 @@ public final class HunterSelectionRun {
     void noteExitLimit() {
         if (!active() || limitShown || exits.forgottenOldest() == forgottenAtStart) return;
         limitShown = true;
-        show("exit limit reached: oldest forgotten", true);
+        showRunning("exit limit reached: oldest forgotten");
     }
 
     private void logExits() {
@@ -143,8 +142,8 @@ public final class HunterSelectionRun {
         waiting = false;
         line = List.of();
         goal = null;
-        show(reason == null ? "selection " + Math.min(plan.index() + 1, plan.steps().size()) + "/" + plan.steps().size()
-            : "skipped " + number + ": " + reason, true);
+        showRunning(reason == null ? "selection " + Math.min(plan.index() + 1, plan.steps().size()) + "/" + plan.steps().size()
+            : "skipped " + number + ": " + reason);
     }
 
     void cancel(String reason) {
@@ -158,7 +157,7 @@ public final class HunterSelectionRun {
         prepared.clear();
         line = List.of();
         goal = null;
-        show("selection " + reason, false);
+        showEnded("selection " + reason);
     }
 
     void complete() {
@@ -171,13 +170,22 @@ public final class HunterSelectionRun {
         prepared.clear();
         line = List.of();
         goal = null;
-        show("done: selection followed", false);
+        showEnded("done: selection followed");
     }
 
-    void show(String text, boolean active) {
-        String server = runtime.world().server();
-        HunterSelectionView.show(server, plan, text, skipped);
-        HunterMapOrders.go(server, text, active);
+    void showRunning(String text) {
+        HunterSelectionView.show(runtime.world().server(), plan, text, skipped);
+        HunterMapOrders.running(runtime.world().server(), text);
+    }
+
+    void showEnded(String text) {
+        HunterSelectionView.show(runtime.world().server(), plan, text, skipped);
+        HunterMapOrders.ended(runtime.world().server(), text);
+    }
+
+    void showRefused(String text) {
+        HunterSelectionView.show(runtime.world().server(), plan, text, skipped);
+        HunterMapOrders.refuse(runtime.world().server(), text);
     }
 
     public HunterSelectionRun(HunterBranchChoice choice, HunterExitRegistry exits, HunterRouteSession session, HunterRouteRuntime runtime, HunterPlayerView player) {

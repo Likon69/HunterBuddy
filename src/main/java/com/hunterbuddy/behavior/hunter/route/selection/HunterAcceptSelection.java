@@ -27,7 +27,7 @@ final class HunterAcceptSelection extends Action {
             route.lineRun().cancelLine();
             route.search().end("FOLLOW_SELECTION");
             route.selection().install(request.plan(), request.branches());
-            if (replaced) route.selection().show("selection planned " + request.plan().steps().size() + ": replaced previous selection", true);
+            if (replaced) route.selection().showRunning("selection planned " + request.plan().steps().size() + ": replaced previous selection");
             return Success.INSTANCE;
         } catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
     }

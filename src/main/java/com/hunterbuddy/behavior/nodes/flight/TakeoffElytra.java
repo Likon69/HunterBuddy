@@ -19,8 +19,17 @@ import com.hunterbuddy.behavior.resource.SlotIntent;
 import com.hunterbuddy.util.Rockets;
 
 public final class TakeoffElytra extends RocketAction implements PostTickable {
+    public record Pitch(Float fixed) {
+        public static final Pitch AUTO = new Pitch(null);
+
+        public static Pitch fixed(float degrees) { return new Pitch(degrees); }
+
+        float resolve(boolean gliding) { return fixed != null ? fixed : gliding ? -20 : -60; }
+    }
+
     private final Key<Integer> slotKey;
     private final Key<Float> yawKey;
+    private final Pitch pitch;
     private final WorldReader world;
     private final Outputs outputs;
     private Stage stage;
@@ -30,8 +39,13 @@ public final class TakeoffElytra extends RocketAction implements PostTickable {
     }
 
     public TakeoffElytra(Key<Integer> slotKey, Key<Float> yawKey, WorldReader world, Outputs outputs) {
+        this(slotKey, yawKey, Pitch.AUTO, world, outputs);
+    }
+
+    public TakeoffElytra(Key<Integer> slotKey, Key<Float> yawKey, Pitch pitch, WorldReader world, Outputs outputs) {
         super("takeoff-elytra"); this.slotKey = slotKey; this.world = world; this.outputs = outputs;
         this.yawKey = yawKey;
+        this.pitch = pitch;
     }
 
     @Override
@@ -54,7 +68,7 @@ public final class TakeoffElytra extends RocketAction implements PostTickable {
         }
         if (outputs.flight().failure() != null) return fail(FailureCode.NOT_CONFIRMED, outputs.flight().failure());
         float yaw = yawKey == null ? ctx.sensors().yaw() : ctx.bb().get(ctx.owner(), yawKey).orElse(ctx.sensors().yaw());
-        outputs.look(ctx.owner(), new LookIntent(yaw, ctx.sensors().gliding() ? -20 : -60));
+        outputs.look(ctx.owner(), new LookIntent(yaw, pitch.resolve(ctx.sensors().gliding())));
         outputs.flight().pre(ctx);
         outputs.movement(ctx.owner(), new MovementIntent(false, false, false, false, outputs.flight().jumpPressed(), false, false));
         return new Running("native ElytraTakeoff Pre/Post");

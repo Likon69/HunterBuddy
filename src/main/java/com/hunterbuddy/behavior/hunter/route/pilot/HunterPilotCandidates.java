@@ -133,7 +133,7 @@ final class HunterPilotCandidates {
         searchRuns++;
         if (exitsRun.returning() == null && !exitsRun.peeking() && !goalsRun.endMode()) exitsRun.known().advance(position.grid().trailMap());
         HunterFrontPath.Found raw = HunterFrontPath.search(terrain, here, goalsRun.producedGoal(), branch.acquisitionHeading());
-        noteSearch(raw, System.nanoTime() - searching);
+        noteSearch(raw, System.nanoTime() - searching, terrain.heldFronts());
         searched = exitsRun.settle(raw, here, terrain);
         searchNanos = System.nanoTime() - searching;
         runState.noteTiming(HunterMeasurements::search, searchNanos);
@@ -141,12 +141,12 @@ final class HunterPilotCandidates {
         foundCell = here;
     }
 
-    private void noteSearch(HunterFrontPath.Found raw, long nanos) {
+    private void noteSearch(HunterFrontPath.Found raw, long nanos, int heldFronts) {
         String key = raw.outcome() + ":" + raw.census().view() + ":" + raw.census().far() + ":" + raw.census().edges();
         if (key.equals(searchKey)) return;
         searchKey = key;
         runtime.log("FRONT_SEARCH outcome=" + raw.outcome() + " near=" + raw.census().view() + " beyond=" + raw.census().far()
-            + " edges=" + raw.census().edges() + " visited=" + raw.census().visited() + String.format(java.util.Locale.ROOT, " ms=%.1f", nanos / 1e6));
+            + " edges=" + raw.census().edges() + " visited=" + raw.census().visited() + " heldFront=" + heldFronts + String.format(java.util.Locale.ROOT, " ms=%.1f", nanos / 1e6));
     }
 
     private void noteDecision() {

@@ -1,0 +1,139 @@
+package com.hunterbuddy.behavior.hunter.crossing.passage;
+
+import com.hunterbuddy.behavior.mc.world.WorldReader;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.FallingBlock;
+import com.hunterbuddy.behavior.resource.Outputs;
+import net.minecraft.fluid.FluidState;
+import net.minecraft.registry.Registries;
+import net.minecraft.registry.tag.FluidTags;
+import net.minecraft.util.math.BlockPos;
+
+public final class HunterAscentColumn {
+    static final int UNKNOWN_BLOCKS = -1;
+    private static final int HEAD_CELLS_ABOVE_FEET = 2;
+    private static final int SIDE_BLOCKS = 1;
+    private static final int BODY_CELLS_ABOVE_FEET = 2;
+    private static final double MINING_REACH_BLOCKS = 4.5;
+
+    public record Reading(int skyBlocks, BlockPos solid, boolean clear, boolean lava, boolean water, int falling, int solidBlocks, int airBlocks) {}
+
+    private HunterAscentColumn() {}
+
+    public static Reading read(WorldReader world) {
+        BlockPos feet = world.feet();
+        int surfaceY = world.terrainTopY(feet);
+        int sky = Math.max(0, surfaceY - feet.getY());
+        BlockPos solid = null;
+        int solidBlocks = 0;
+        int airBlocks = 0;
+        boolean lava = lavaAround(world);
+        boolean water = false;
+        int falling = 0;
+        double eyeY = world.eyes().y();
+        for (int y = feet.getY(); y <= Math.min(surfaceY, world.topY() - 1); y++) {
+            BlockPos pos = new BlockPos(feet.getX(), y, feet.getZ());
+            if (!world.inBounds(pos) || !world.loaded(pos)) return new Reading(UNKNOWN_BLOCKS, solid, solidBlocks == 0, lava, water, falling, solidBlocks, airBlocks);
+            BlockState state = world.state(pos);
+            FluidState fluid = state.getFluidState();
+            lava |= fluid.isIn(FluidTags.LAVA);
+            water |= fluid.isIn(FluidTags.WATER);
+            if (state.getBlock() instanceof FallingBlock) falling++;
+            if (y < feet.getY() + HEAD_CELLS_ABOVE_FEET) continue;
+            if (state.isAir() || !fluid.isEmpty()) {
+                airBlocks++;
+                continue;
+            }
+            solidBlocks++;
+            if (solid == null && pos.getY() + 0.5 - eyeY <= MINING_REACH_BLOCKS) solid = pos;
+        }
+        return new Reading(sky, solid, solidBlocks == 0, lava, water, falling, solidBlocks, airBlocks);
+    }
+
+    static boolean lavaAround(WorldReader world) {
+        BlockPos feet = world.feet();
+        for (int dx = -SIDE_BLOCKS; dx <= SIDE_BLOCKS; dx++) for (int dz = -SIDE_BLOCKS; dz <= SIDE_BLOCKS; dz++) {
+            for (int up = 0; up <= BODY_CELLS_ABOVE_FEET; up++) {
+                BlockPos pos = feet.add(dx, up, dz);
+                if (world.inBounds(pos) && world.loaded(pos) && world.state(pos).getFluidState().isIn(FluidTags.LAVA)) return true;
+            }
+        }
+        return false;
+    }
+
+    public static String protectedAbove(WorldReader world, Outputs outputs) { return protectedAbove(world, outputs, world.feet()); }
+
+    public static BlockPos openColumn(WorldReader world, Outputs outputs) {
+        BlockPos cell = stepOutCell(world, outputs);
+        return cell == null ? world.feet() : cell;
+    }
+
+    public static boolean solidAbove(WorldReader world, Outputs outputs) {
+        BlockPos feet = openColumn(world, outputs);
+        for (int y = feet.getY() + HEAD_CELLS_ABOVE_FEET; y <= Math.min(world.terrainTopY(feet), world.topY() - 1); y++) {
+            BlockPos pos = new BlockPos(feet.getX(), y, feet.getZ());
+            if (!world.inBounds(pos) || !world.loaded(pos)) return false;
+            var state = world.state(pos);
+            if (!state.isAir() && state.getFluidState().isEmpty() && !outputs.mining().protectedBlock(pos)) return true;
+        }
+        return false;
+    }
+
+    public static BlockPos digOutCell(WorldReader world, Outputs outputs) {
+        BlockPos feet = world.feet();
+        BlockPos best = null;
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+            BlockPos cell = feet.add(dx, 0, dz);
+            if ((dx == 0 && dz == 0) || !world.inBounds(cell.up()) || !world.loaded(cell) || !world.loaded(cell.up()) || !diggable(world, outputs, cell)
+                || !diggable(world, outputs, cell.up()) || !world.state(cell.down()).isSolidBlock(world.client().world, cell.down())
+                || protectedAbove(world, outputs, cell) != null) continue;
+            if (best == null || cell.getSquaredDistance(feet) < best.getSquaredDistance(feet)) best = cell;
+        }
+        return best;
+    }
+
+    private static boolean diggable(WorldReader world, Outputs outputs, BlockPos pos) {
+        var state = world.state(pos);
+        if (state.isAir()) return true;
+        return state.getFluidState().isEmpty() && world.hardness(pos) >= 0 && !outputs.mining().protectedBlock(pos);
+    }
+
+    public static BlockPos stepOutCell(WorldReader world, Outputs outputs) {
+        BlockPos feet = world.feet();
+        BlockPos best = null;
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+            BlockPos cell = feet.add(dx, 0, dz);
+            if ((dx == 0 && dz == 0) || !world.inBounds(cell.up()) || !world.loaded(cell) || !standable(world, cell) || protectedAbove(world, outputs, cell) != null) continue;
+            if (best == null || cell.getSquaredDistance(feet) < best.getSquaredDistance(feet)) best = cell;
+        }
+        return best;
+    }
+
+    private static boolean standable(WorldReader world, BlockPos cell) {
+        return world.state(cell).isAir() && world.state(cell.up()).isAir() && world.state(cell.down()).isSolidBlock(world.client().world, cell.down());
+    }
+
+    private static String protectedAbove(WorldReader world, Outputs outputs, BlockPos feet) {
+        for (int y = feet.getY() + HEAD_CELLS_ABOVE_FEET; y <= Math.min(world.terrainTopY(feet), world.topY() - 1); y++) {
+            BlockPos pos = new BlockPos(feet.getX(), y, feet.getZ());
+            if (!world.inBounds(pos) || !world.loaded(pos)) return null;
+            BlockState state = world.state(pos);
+            if (state.isAir() || !state.getFluidState().isEmpty()) continue;
+            if (outputs.mining().protectedBlock(pos)) return "protected-block-above type=" + Registries.BLOCK.getId(state.getBlock()) + " y=" + y;
+        }
+        return null;
+    }
+
+    static boolean touchesHead(int feetY, int solidY) { return solidY <= feetY + HEAD_CELLS_ABOVE_FEET; }
+
+    static BlockPos solidWithin(WorldReader world, int cells) {
+        BlockPos feet = world.feet();
+        for (int up = HEAD_CELLS_ABOVE_FEET; up < cells; up++) {
+            BlockPos pos = feet.up(up);
+            if (!world.loaded(pos)) return null;
+            BlockState state = world.state(pos);
+            if (!state.isAir() && state.getFluidState().isEmpty()) return pos;
+        }
+        return null;
+    }
+}

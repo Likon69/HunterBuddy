@@ -1,5 +1,10 @@
 package com.hunterbuddy.behavior.hunter.route.orders;
 
+import java.util.Map;
+import java.util.function.LongPredicate;
+import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionBand;
+import com.hunterbuddy.behavior.hunter.route.line.HunterCrossHalf;
+import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionChains;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterSettings;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterPassageZones;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterPlayerView;
@@ -58,7 +63,7 @@ public final class HunterPilotCrossingOrders {
 
     public void refuseOrder(String id, String reason) {
         crossText = "cross here";
-        noteCrossing(id, "refused", reason);
+        noteCrossing(id, HunterOrderState.REFUSED, reason);
     }
 
     public void crossOrder(HunterMapOrders.Order order) {
@@ -70,7 +75,7 @@ public final class HunterPilotCrossingOrders {
         String refusal = order.dimension() != dimension ? "other-dimension" : node == null ? "node-not-found" : HunterPortalMaterials.refusal(player, settings);
         if (refusal == null) refusal = skipMemory.refusal(node);
         if (refusal != null) {
-            noteCrossing(id, "refused", refusal);
+            noteCrossing(id, HunterOrderState.REFUSED, refusal);
             return;
         }
         cancelOrder.run();
@@ -94,6 +99,32 @@ public final class HunterPilotCrossingOrders {
         }
     }
 
+    public boolean crossPathPending(HunterMapOrders.Order order) {
+        HunterDimension dimension = session.dimension();
+        return cellRefusal(order, dimension) == null && skipMemory.awaitingPath(cellNode(dimension, order.cell(), grid.get()));
+    }
+
+    private String cellRefusal(HunterMapOrders.Order order, HunterDimension dimension) {
+        long cell = order.cell();
+        return order.dimension() != dimension ? "other-dimension" : !navigation.trailCell(cell) ? "not-trail"
+            : navigation.trailExclusions().forbidden(cell) ? "toward-highway" : HunterPortalMaterials.refusal(player, settings);
+    }
+
+    private HunterNode cellNode(HunterDimension dimension, long cell, HunterGrid currentGrid) {
+        HunterNode node = new HunterNode(dimension, HunterCell.x(cell), HunterCell.z(cell), HunterNode.Kind.STOP, HunterNode.Square.NONE, 0,
+            navigation.era(currentGrid, dimension, HunterCell.x(cell), HunterCell.z(cell)), List.of(), player.epochMs())
+            .withPortalFrame(HunterNode.USER_FRAME + HunterExitRegistry.text(cell));
+        node.recordDecision(HunterCrossingValue.CROSS);
+        return node;
+    }
+
+    private void planHalf(HunterTrailMap.Branch branch, long cell, HunterGrid currentGrid, HunterDimension dimension) {
+        HunterSelectionChains.Axis half = HunterCrossHalf.of(new HunterSelectionChains.Axis(branch.id(), branch.line(), branch.width()), cell, crossingRun.crossHeading());
+        double closing = HunterLineTracks.projection(dimension, settings, player.viewDistance()).viewCells();
+        LongPredicate trail = currentGrid.trailSnapshot(HunterSelectionBand.regionsAround(Map.of(half.id(), new HunterTrailMap.Branch(half.id(), null, half.cells(), half.width())), closing));
+        lineRun.planLine(half, dimension, crossingRun.crossHeading(), trail);
+    }
+
     public String crossCellOrder(HunterMapOrders.Order order) {
         HunterDimension dimension = session.dimension();
         HunterNavigation navigation = this.navigation;
@@ -102,19 +133,15 @@ public final class HunterPilotCrossingOrders {
         HunterGrid currentGrid = grid.get();
         long cell = order.cell();
         String id = order.dimension() + ":cross-cell:" + HunterExitRegistry.text(cell);
-        String refusal = order.dimension() != dimension ? "other-dimension" : !navigation.trailCell(cell) ? "not-trail"
-            : navigation.trailExclusions().forbidden(cell) ? "toward-highway" : HunterPortalMaterials.refusal(player, settings);
+        String refusal = cellRefusal(order, dimension);
         HunterNode node = null;
         if (refusal == null) {
-            node = new HunterNode(dimension, HunterCell.x(cell), HunterCell.z(cell), HunterNode.Kind.STOP, HunterNode.Square.NONE, 0,
-                navigation.era(currentGrid, dimension, HunterCell.x(cell), HunterCell.z(cell)), List.of(), player.epochMs())
-                .withPortalFrame(HunterNode.USER_FRAME + HunterExitRegistry.text(cell));
-            node.recordDecision(HunterCrossingValue.CROSS);
+            node = cellNode(dimension, cell, currentGrid);
             refusal = skipMemory.refusal(node);
         }
         if (refusal != null) {
             crossText = selectionTracks == null ? "cross here" : "cross and follow selection";
-            noteCrossing(id, "refused", refusal);
+            noteCrossing(id, HunterOrderState.REFUSED, refusal);
             return refusal;
         }
         cancelOrder.run();
@@ -134,8 +161,8 @@ public final class HunterPilotCrossingOrders {
         if (branch == null) branch = currentGrid.trailMap().nearest(new HunterGroundPoint(HunterCell.x(cell) + .5, HunterCell.z(cell) + .5),
             HunterTrailFronts.radius(currentGrid, player.viewDistance()));
         crossingRun.noteCrossHeading(crossHeading(branch, cell));
-        if (selectionTracks != null) lineRun.planTracks(selectionTracks, HunterLineTracks.heading(selectionTracks.getFirst()), selectionText, true);
-        else if (branch != null) lineRun.planLine(branch.id(), branch.line(), dimension, crossingRun.crossHeading(), cell);
+        if (selectionTracks != null) lineRun.planSelection(selectionTracks, HunterLineTracks.heading(selectionTracks.getFirst()), selectionText);
+        else if (branch != null) planHalf(branch, cell, currentGrid, dimension);
         else lineRun.clearPlannedLine();
         if (branch == null && selectionTracks == null) lineRun.noteLineText("no branch here: no line");
         return null;
@@ -150,7 +177,7 @@ public final class HunterPilotCrossingOrders {
 
     public void cancelCrossingByUser() {
         if (crossing == null) return;
-        if (crossingRun.skip() != null) noteCrossing(crossing, "refused", "crossing in progress");
+        if (crossingRun.skip() != null) noteCrossing(crossing, HunterOrderState.REFUSED, "crossing in progress");
         else cancelCrossing();
     }
 
@@ -162,7 +189,7 @@ public final class HunterPilotCrossingOrders {
         if (crossing == null) return;
         if (crossActive && dimension != crossFrom && passageZones.crossingsStream()
             .anyMatch(known -> known.from() == crossFrom && known.to() == dimension && known.candidate().equals(crossNode))) {
-            finishCrossing("done", "crossed");
+            finishCrossing(HunterOrderState.DONE, "crossed");
             return;
         }
         HunterCheckContext context = crossingRun.skip();
@@ -171,14 +198,14 @@ public final class HunterPilotCrossingOrders {
         if (selected) {
             if (!crossSelected) crossingRun.noteCrossingFailure(null);
             crossSelected = true;
-            noteCrossing(crossing, "accepted", lineText.isEmpty() ? "crossing in progress" : "crossing in progress (" + lineText + ")");
-        } else if (crossSelected) finishCrossing(dimension != crossFrom ? "done" : "refused", dimension != crossFrom ? "crossed" : crossFailureText("crossing failed"));
-        else if (crossActive && crossingRun.crossingHold().crossingRefused()) finishCrossing("refused", String.valueOf(crossingRun.crossingHold().crossingRefusal()));
-        else if (crossCurrent() == null || crossCurrent().skip() != null) finishCrossing("refused", crossFailureText("node-gone"));
+            noteCrossing(crossing, HunterOrderState.ACCEPTED, lineText.isEmpty() ? "crossing in progress" : "crossing in progress (" + lineText + ")");
+        } else if (crossSelected) finishCrossing(dimension != crossFrom ? HunterOrderState.DONE : HunterOrderState.REFUSED, dimension != crossFrom ? "crossed" : crossFailureText("crossing failed"));
+        else if (crossActive && crossingRun.crossingHold().crossingRefused()) finishCrossing(HunterOrderState.REFUSED, String.valueOf(crossingRun.crossingHold().crossingRefusal()));
+        else if (crossCurrent() == null || crossCurrent().skip() != null) finishCrossing(HunterOrderState.REFUSED, crossFailureText("node-gone"));
         else if (!crossActive) {
-            String busy = requests.orderBusy();
+            String busy = requests.orderBusyForUserCrossing();
             if (busy != null) {
-                noteCrossing(crossing, "waiting", busy);
+                noteCrossing(crossing, HunterOrderState.WAITING, busy);
                 return;
             }
             if (crossUserNode != null) {
@@ -188,13 +215,15 @@ public final class HunterPilotCrossingOrders {
             }
             skipMemory.force(crossCurrent());
             crossActive = true;
-            noteCrossing(crossing, "accepted", lineText);
+            noteCrossing(crossing, HunterOrderState.ACCEPTED, lineText);
         }
     }
 
     private String crossFailureText(String fallback) {
         return crossingRun.crossingFailure() != null ? "crossing failed: " + crossingRun.crossingFailure() : fallback;
     }
+
+    public boolean userCrossingAwaiting() { return crossing != null && crossingRun.skip() == null; }
 
     public boolean selectionCrossing() { return crossing != null && crossSelection; }
 
@@ -208,30 +237,34 @@ public final class HunterPilotCrossingOrders {
     }
 
     public void cancelCrossing() {
-        if (crossing != null) finishCrossing("cancelled", "");
+        if (crossing != null) finishCrossing(HunterOrderState.CANCELLED, "");
     }
 
-    private void finishCrossing(String state, String reason) {
+    private void finishCrossing(HunterOrderState state, String reason) {
         String id = crossing;
         crossing = null;
         crossSelection = false;
         crossSelected = false;
         crossUserNode = null;
-        crossingRun.noteCrossHeadingNode(null);
-        if (!lineRun.lineActive()) lineRun.clearPlannedLine();
+        boolean lineToFly = state == HunterOrderState.DONE && lineRun.lineToFly();
+        if (!lineToFly) crossingRun.noteCrossHeadingNode(null);
+        if (!lineToFly && !lineRun.lineActive()) lineRun.clearPlannedLine();
         skipMemory.removeSkips(known -> known.user());
         skipMemory.force(null);
-        noteCrossing(id, state, reason);
+        if (lineToFly) noteCrossing(id, HunterOrderState.CROSSED, "line to fly");
+        else noteCrossing(id, state, reason);
     }
 
-    private void noteCrossing(String id, String state, String reason) {
-        String key = id + ":" + state + ":" + reason;
+    private void noteCrossing(String id, HunterOrderState state, String reason) {
+        String key = id + ":" + state.label() + ":" + reason;
         if (key.equals(crossNote)) return;
         crossNote = key;
-        runtime.log("MAP_ORDER kind=" + (crossText.equals("cross portal") ? "cross-portal" : "cross-cell") + " portal=" + id + " state=" + state
+        runtime.log("MAP_ORDER kind=" + (crossText.equals("cross portal") ? "cross-portal" : "cross-cell") + " portal=" + id + " state=" + state.label()
             + " reason=" + (reason.isEmpty() ? "none" : reason));
-        HunterMapOrders.go(runtime.world().server(), crossText + ": " + (reason.isEmpty() ? state : state + ": " + reason),
-            state.equals("accepted") || state.equals("waiting"));
+        String text = crossText + ": " + (reason.isEmpty() ? state.label() : state.label() + ": " + reason);
+        if (state == HunterOrderState.REFUSED) HunterMapOrders.refuse(runtime.world().server(), text);
+        else if (state.pending()) HunterMapOrders.running(runtime.world().server(), text);
+        else HunterMapOrders.ended(runtime.world().server(), text);
     }
 
     public HunterPilotCrossingOrders(Supplier<HunterGrid> grid, Runnable cancelOrder, HunterSkipMemory skipMemory, HunterCrossingRun crossingRun, HunterRouteSession session,

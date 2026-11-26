@@ -19,6 +19,7 @@ public final class HunterCrossingAim {
     private double arrivalHeading;
     private int attempt;
     private long lastShiftAt;
+    private boolean unloadedChoice;
 
     public BlockPos target() { return target; }
     int flightY() { return flightY; }
@@ -47,6 +48,14 @@ public final class HunterCrossingAim {
     }
 
     void adjustAltitude(BlockPos point) { target = point; }
+
+    void noteChoiceUnloaded(boolean unloaded) { unloadedChoice = unloaded; }
+
+    boolean takeUnloadedChoice() {
+        boolean was = unloadedChoice;
+        unloadedChoice = false;
+        return was;
+    }
 
     public boolean shiftReady(long now) { return first() || now - lastShiftAt >= 1_000_000_000L; }
 

@@ -18,19 +18,21 @@ public final class HunterMapOrders {
         Kind(String label) { this.label = label; }
     }
 
-    public record Order(Kind kind, List<String> exits, HunterDimension dimension, long cell, Double entryHeading) {
-        public Order(Kind kind, List<String> exits) { this(kind, exits, null, 0, null); }
-
-        public Order(Kind kind, List<String> exits, HunterDimension dimension, long cell) { this(kind, exits, dimension, cell, null); }
-
-        public boolean entry() { return entryHeading != null; }
+    public record Order(Kind kind, List<String> exits, HunterDimension dimension, long cell) {
+        public Order(Kind kind, List<String> exits) { this(kind, exits, null, 0); }
 
         public boolean selection() { return kind == Kind.FOLLOW_SELECTION || kind == Kind.CROSS_SELECTION; }
     }
 
     private record Applied(int points, long at) {}
 
-    private record Go(String text, boolean active, long at) {}
+    private enum GoState { ACTIVE, ENDED, REFUSED }
+
+    private record Go(String text, GoState state, long at) {
+        boolean active() { return state == GoState.ACTIVE; }
+
+        boolean refused() { return state == GoState.REFUSED; }
+    }
 
     private static final Map<String, Queue<Order>> PENDING = new ConcurrentHashMap<>();
     private static final Map<String, Applied> APPLIED = new ConcurrentHashMap<>();
@@ -47,26 +49,25 @@ public final class HunterMapOrders {
     public static void place(String server, Order order) {
         boolean off = !HunterBotPause.available();
         if (off && order.kind() == Kind.LAND) {
-            go(server, "land: refused: bot is off", false);
+            refuse(server, "land: refused: bot is off");
             return;
         }
         if (off && goes(order) && !queuedWhenOff(order)) {
-            go(server, label(order) + ": refused: bot is off", false);
+            refuse(server, label(order) + ": refused: bot is off");
             return;
         }
         Queue<Order> queue = PENDING.computeIfAbsent(String.valueOf(server), key -> new ConcurrentLinkedQueue<>());
-        if (order.selection()) queue.removeIf(Order::selection);
+        if (goes(order)) queue.removeIf(HunterMapOrders::goes);
         if (order.kind() == Kind.CANCEL && queue.removeIf(HunterMapOrders::goes)) GO.remove(String.valueOf(server));
-        if (order.kind() == Kind.CANCEL && landPending(server)) go(server, "land: cancelled", false);
-        if (off && isGo(order)) queue.removeIf(HunterMapOrders::isGo);
+        if (order.kind() == Kind.CANCEL && landPending(server)) ended(server, "land: cancelled");
         queue.add(order);
-        if (order.kind() == Kind.LAND) go(server, "land: queued", false);
-        if (goes(order)) go(server, label(order) + (off ? ": queued: starts when the bot is turned on" : ": queued"), true);
+        if (order.kind() == Kind.LAND) ended(server, "land: queued");
+        if (goes(order)) running(server, label(order) + (off ? ": queued: starts when the bot is turned on" : ": queued"));
     }
 
     private static boolean isGo(Order order) { return order.kind() == Kind.GO_POINT || order.kind() == Kind.GO_CELL; }
 
-    private static boolean queuedWhenOff(Order order) { return isGo(order) || order.kind() == Kind.FOLLOW_SELECTION; }
+    private static boolean queuedWhenOff(Order order) { return isGo(order) || order.selection() || order.kind() == Kind.CROSS_CELL || order.kind() == Kind.CROSS_PORTAL; }
 
     private static String label(Order order) {
 
@@ -139,9 +140,20 @@ public final class HunterMapOrders {
         APPLIED.put(String.valueOf(server), new Applied(points, System.currentTimeMillis()));
     }
 
-    public static void go(String server, String text, boolean active) {
-        GO.put(String.valueOf(server), new Go(text, active, System.currentTimeMillis()));
+    public static void running(String server, String text) { note(server, text, GoState.ACTIVE); }
+
+    public static void ended(String server, String text) { note(server, text, GoState.ENDED); }
+
+    private static void note(String server, String text, GoState state) {
+        GO.put(String.valueOf(server), new Go(text, state, System.currentTimeMillis()));
         LAST.put(String.valueOf(server), text);
+    }
+
+    public static void refuse(String server, String text) { note(server, text, GoState.REFUSED); }
+
+    public static boolean refused(String server, long millis) {
+        Go go = GO.get(String.valueOf(server));
+        return go != null && go.refused() && System.currentTimeMillis() - go.at() < millis;
     }
 
     public static void clear(String server) {

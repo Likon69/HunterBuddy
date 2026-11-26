@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.route.pilot;
 
+import com.hunterbuddy.behavior.hunter.route.orders.HunterOrderState;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterPilotOrders;
 import com.hunterbuddy.behavior.hunter.trail.exits.HunterContinueBeyond;
@@ -48,7 +49,7 @@ final class HunterCurrentReturn {
     void end(String reason) {
         if (exit == null) return;
         runtime.log("RETURN_END exit=" + exit + " reason=" + reason);
-        if (exit.equals(orders.requestedExit())) orders.finishOrder(exit, "reached".equals(reason) || "exit-closed".equals(reason) ? "done" : "refused", reason);
+        if (exit.equals(orders.requestedExit())) orders.finishOrder(exit, "reached".equals(reason) || "exit-closed".equals(reason) ? HunterOrderState.DONE : HunterOrderState.REFUSED, reason);
         exit = null;
         screenReason = null;
     }

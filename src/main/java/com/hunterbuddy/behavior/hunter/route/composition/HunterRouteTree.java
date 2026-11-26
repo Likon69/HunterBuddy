@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.route.composition;
 
+import com.hunterbuddy.behavior.hunter.route.orders.HunterAwaitUserCrossing;
 import com.hunterbuddy.behavior.core.result.FailureCode;
 import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.hunter.crossing.approach.HunterApproachCrossing;
@@ -68,6 +69,7 @@ public final class HunterRouteTree {
         decision.addAll(refusedOrMissing(route));
         decision.addAll(relocating(route));
         decision.addAll(endingTheTrail(route));
+        decision.add(returnAfterLine(route));
         decision.addAll(followingTheTrail(route));
         decision.addAll(choosingTheNextBranch(route));
         return new Timeout(UNBOUNDED, new ReactiveSelector("route-decision", decision.toArray(Node[]::new)));
@@ -178,6 +180,11 @@ public final class HunterRouteTree {
             endBranchAfterStage(route, "FOLLOW"))));
     }
 
+    private static Node returnAfterLine(HunterRoute route) {
+        return guard("return-after-line", () -> route.passageZones().sideEnded() && route.crossingRun().returnCrossingDue(),
+            fallback("RETURN_CROSSING", new HunterChooseReturn(route), noteRouteFailure(route, "RETURN_CROSSING")));
+    }
+
     private static List<Node> choosingTheNextBranch(HunterRoute route) {
         return List.of(
             requestUnservable(route),
@@ -194,6 +201,7 @@ public final class HunterRouteTree {
                 noteRouteFailure(route, "ROUTE"))),
             guard("other-dimension-branches-open", route.crossingRun()::otherDimensionBranchesOpen, fallback("CROSSING", new HunterQueueOwnPortal(route),
                 noteRouteFailure(route, "CROSSING"))),
+            guard("user-crossing-awaiting", route.pilot()::userCrossingAwaiting, fallback("ROUTE", new HunterAwaitUserCrossing(), noteRouteFailure(route, "ROUTE"))),
             guard("frontiers-exhausted", () -> route.branch().frontiersExhausted() && !route.choice().inaccessibleBranchRemains(), fallback("ROUTE",
                 new HunterBeginGroupSearch(route, HunterSearchRequest.Reason.EXHAUSTED), noteRouteFailure(route, "ROUTE"))),
             guard("no-branch", route.branch()::noBranch, fallback("SELECT", new Timeout(route.settings().integer("acquire-seconds") * 20,

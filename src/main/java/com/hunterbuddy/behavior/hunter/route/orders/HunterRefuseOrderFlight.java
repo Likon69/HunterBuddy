@@ -15,7 +15,7 @@ public final class HunterRefuseOrderFlight extends Action {
     }
 
     @Override protected NodeResult onActionTick(TickContext ctx) {
-        route.pilot().finishDirectOrder("refused", route.runState().failure(ctx));
+        route.pilot().finishDirectOrder(HunterOrderState.REFUSED, route.runState().failure(ctx));
         return Success.INSTANCE;
     }
 }

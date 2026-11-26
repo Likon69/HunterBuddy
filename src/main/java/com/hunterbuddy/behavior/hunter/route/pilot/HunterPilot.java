@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.route.pilot;
 
+import com.hunterbuddy.behavior.hunter.route.orders.HunterOrderState;
 import com.hunterbuddy.behavior.hunter.trail.exits.HunterLineTrails;
 import com.hunterbuddy.behavior.hunter.route.pilot.HunterPilotPosition;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchControl;
@@ -16,6 +17,7 @@ import com.hunterbuddy.behavior.hunter.search.HunterSearchSlots;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchChoice;
 import com.hunterbuddy.behavior.hunter.route.acquisition.HunterAcquisition;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchRun;
+import com.hunterbuddy.behavior.hunter.trail.navigation.HunterFrontGoal;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNavigation;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRunState;
 import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteSession;
@@ -58,6 +60,11 @@ public final class HunterPilot {
 
     public HunterActivity.Target activityTarget() { return goalsRun.activityTarget(); }
     public boolean activityReturning() { return exitsRun.activityReturning(); }
+    public Long producedFront() {
+        HunterFrontGoal.Goal goal = goalsRun.producedGoal();
+        return goal == null ? null : goal.cell();
+    }
+    public String returningExit() { return exitsRun.returning(); }
     public String activityReason() { return goalsRun.activityReason(exitsRun.returning(), exitsRun.returnReason()); }
 
     public List<Long> returnPath() { return exitsRun.returnPath(); }
@@ -91,8 +98,10 @@ public final class HunterPilot {
 
     public String directOrderBranch() { return orders.directBranch(); }
 
-    public void finishDirectOrder(String state, String reason) { orders.finishDirect(state, reason); }
+    public void finishDirectOrder(HunterOrderState state, String reason) { orders.finishDirect(state, reason); }
 
+    public boolean userCrossingAwaiting() { return crossingOrders.userCrossingAwaiting(); }
+    public boolean crossPathPending(HunterMapOrders.Order cellOrder) { return crossingOrders.crossPathPending(cellOrder); }
     public String crossSelectionOrder(HunterMapOrders.Order cellOrder, List<HunterLineTrack> tracks, String text) {
         return crossingOrders.crossSelectionOrder(cellOrder, tracks, text); }
 

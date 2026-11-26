@@ -8,6 +8,7 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterTrailChunks;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import java.util.Comparator;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
 import net.minecraft.util.math.BlockPos;
@@ -62,12 +63,29 @@ public final class HunterCrossingTargets {
 
     int dry() { return dry; }
 
+    record Candidate(BlockPos point, int distance, boolean forward) {}
+
     BlockPos shiftTarget(BlockPos source, List<BlockPos> tried, double heading, int y, Predicate<BlockPos> allowed) {
-        examined = 0;
-        dry = 0;
-        BlockPos best = null;
-        boolean bestForward = false;
-        int bestDistance = Integer.MAX_VALUE;
+        return shiftTarget(source, tried, heading, y, List.of(allowed));
+    }
+
+    BlockPos shiftTarget(BlockPos source, List<BlockPos> tried, double heading, int y, List<Predicate<BlockPos>> passes) {
+        List<Candidate> eligible = eligible(source, tried, heading, y);
+        examined = eligible.size();
+        dry = (int) eligible.stream().filter(candidate -> passes.getFirst().test(candidate.point())).count();
+        return pickAcrossPasses(eligible, passes, point -> HunterGroundBelow.drySolidAt(world, point));
+    }
+
+    static BlockPos pickAcrossPasses(List<Candidate> eligible, List<Predicate<BlockPos>> passes, Predicate<BlockPos> solid) {
+        for (Predicate<BlockPos> pass : passes) {
+            BlockPos found = pick(eligible, pass, solid);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    private List<Candidate> eligible(BlockPos source, List<BlockPos> tried, double heading, int y) {
+        List<Candidate> eligible = new ArrayList<>();
         for (int dx = -SHIFT_RADIUS; dx <= SHIFT_RADIUS; dx++) for (int dz = -SHIFT_RADIUS; dz <= SHIFT_RADIUS; dz++) {
             int distance = dx * dx + dz * dz;
             if (distance > SHIFT_RADIUS * SHIFT_RADIUS) continue;
@@ -75,17 +93,23 @@ public final class HunterCrossingTargets {
             int z = (source.getZ() >> 4) + dz;
             if (!trail.era(grid, dimension, x, z).trail()
                 || tried.stream().anyMatch(pos -> Math.hypot(x - (pos.getX() >> 4), z - (pos.getZ() >> 4)) < SHIFT_SEPARATION)) continue;
-            BlockPos candidate = new BlockPos(x * 16 + 8, y, z * 16 + 8);
-            examined++;
-            if (!allowed.test(candidate)) continue;
-            dry++;
-            boolean forward = dx * Math.cos(heading) + dz * Math.sin(heading) > 0;
-            if (distance < bestDistance || distance == bestDistance && forward && !bestForward) {
-                best = candidate;
-                bestForward = forward;
-                bestDistance = distance;
-            }
+            eligible.add(new Candidate(new BlockPos(x * 16 + 8, y, z * 16 + 8), distance, dx * Math.cos(heading) + dz * Math.sin(heading) > 0));
         }
-        return best;
+        return eligible;
+    }
+
+    static BlockPos pick(List<Candidate> eligible, Predicate<BlockPos> allowed, Predicate<BlockPos> solid) {
+        Candidate best = null;
+        Candidate bestSolid = null;
+        for (Candidate candidate : eligible) {
+            if (!allowed.test(candidate.point())) continue;
+            if (best == null || nearer(candidate.distance(), candidate.forward(), best.distance(), best.forward())) best = candidate;
+            if (solid.test(candidate.point()) && (bestSolid == null || nearer(candidate.distance(), candidate.forward(), bestSolid.distance(), bestSolid.forward()))) bestSolid = candidate;
+        }
+        return bestSolid != null ? bestSolid.point() : best == null ? null : best.point();
+    }
+
+    static boolean nearer(int distance, boolean forward, int bestDistance, boolean bestForward) {
+        return distance < bestDistance || distance == bestDistance && forward && !bestForward;
     }
 }

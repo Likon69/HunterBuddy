@@ -60,17 +60,6 @@ public record HunterSelectionPlan(HunterDimension dimension, List<Step> steps, i
         return new HunterSelectionPlan(dimension, List.copyOf(ordered), 0, 0);
     }
 
-    static HunterSelectionPlan fromEntry(HunterDimension dimension, String id, Map<String, HunterTrailMap.Branch> branches, long entry, double heading) {
-        HunterTrailMap.Branch branch = branches.get(id);
-        if (branch == null || branch.line().size() < 2) return new HunterSelectionPlan(dimension, List.of(new Step(id, false, null, null)), 0, 0);
-        List<Long> line = branch.line();
-        int at = line.indexOf(entry);
-        if (at < 0) at = nearest(line, entry);
-        long here = line.get(at);
-        boolean reverse = Math.cos(tangent(line, at) - heading) < 0;
-        return new HunterSelectionPlan(dimension, List.of(new Step(id, reverse, here, reverse ? line.getFirst() : line.getLast())), 0, 0);
-    }
-
     public static double tangent(List<Long> line, int at) {
         long before = line.get(Math.max(at - 1, 0));
         long after = line.get(Math.min(at + 1, line.size() - 1));

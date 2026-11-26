@@ -21,6 +21,7 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNode;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterTrailChunks;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterTrailFronts;
+import java.util.List;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterChooseCrossingTarget extends Action {
@@ -54,6 +55,9 @@ public final class HunterChooseCrossingTarget extends Action {
                     lastCandidate == null ? "none" : HunterCrossingDiag.under(check.route().world(), lastCandidate), HunterCrossingDiag.bot(ctx.sensors())));
                 return fail(FailureCode.UNREACHABLE, refusal);
             }
+            check.aim().noteChoiceUnloaded(!check.route().world().loaded(target));
+            check.route().runtime().log("CROSSING_TARGET_FLOOR check=" + check.id() + " attempt=" + check.aim().attemptNumber()
+                + " floor=" + HunterGroundBelow.floorKind(check.route().world(), target) + " block=" + HunterGroundBelow.floorBlock(check.route().world(), target));
             check.aim().aimAt(target);
             return Success.INSTANCE;
         } catch (OperationFailure ex) {
@@ -133,12 +137,15 @@ public final class HunterChooseCrossingTarget extends Action {
         dry = 0;
         int margin = check.route().settings().integer("lava-anchor-margin");
         double fall = HunterDropPhysics.predict(sensors).fall();
-        if (sourceOnTrail && HunterGroundBelow.targetCuttable(check.route().world(), candidate, fall, margin)) return candidate;
-        HunterCrossingTargets targets = new HunterCrossingTargets(grid, check.originDimension(), trail, check.route().world());
+        var world = check.route().world();
+        boolean sourceUsable = sourceOnTrail && HunterGroundBelow.targetCuttable(world, candidate, fall, margin);
+        if (sourceUsable && !HunterGroundBelow.lavaUnder(world, candidate)) return candidate;
+        HunterCrossingTargets targets = new HunterCrossingTargets(grid, check.originDimension(), trail, world);
         BlockPos shifted = targets.shiftTarget(source, check.aim().tried(), check.aim().arrivalHeading(), y,
-            point -> HunterGroundBelow.targetCuttable(check.route().world(), point, fall, margin));
+            List.of(point -> HunterGroundBelow.targetAllowed(world, point) && HunterGroundBelow.targetCuttable(world, point, fall, margin),
+                point -> HunterGroundBelow.targetCuttable(world, point, fall, margin)));
         examined = targets.examined();
         dry = targets.dry();
-        return shifted;
+        return sourceUsable && (shifted == null || !HunterGroundBelow.drySolidAt(world, shifted)) ? candidate : shifted;
     }
 }

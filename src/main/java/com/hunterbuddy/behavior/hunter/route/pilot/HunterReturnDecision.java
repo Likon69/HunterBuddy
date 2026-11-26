@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.route.pilot;
 
+import com.hunterbuddy.behavior.hunter.route.orders.HunterOrderState;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterPassageZones;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterPlayerView;
 import com.hunterbuddy.behavior.hunter.journal.trace.HunterMeasurements;
@@ -48,7 +49,9 @@ final class HunterReturnDecision {
     private final HunterTrailHeadings headings;
     private final HunterPilotOrders orders;
     private final HunterPilotCrossingOrders crossingOrders;
-    private final HunterReturnPick picker;
+    private final HunterReturnPick onwardPicker;
+    private final HunterReturnPick returnPicker;
+    private final HunterRestoredExits restoredExits;
     private final HunterContinueBeyond beyond;
     private final HunterReturnPass pass = new HunterReturnPass();
     private final HunterLastFront lastFront = new HunterLastFront();
@@ -165,7 +168,7 @@ final class HunterReturnDecision {
         Optional<HunterFrontPath.Found> answer = arrivalAnswer(closed, here, terrain, cause, start);
         if (answer.isPresent()) return answer.get();
         List<HunterExit> ahead = continuation(closed, here);
-        Optional<HunterReturnPick.Pick> onward = ahead.isEmpty() ? Optional.empty() : timedPick(ahead, here);
+        Optional<HunterReturnPick.Pick> onward = ahead.isEmpty() ? Optional.empty() : timedPick(onwardPicker, ahead, here);
         why.ahead(ahead.size(), onward.isPresent());
         Optional<HunterFrontPath.Found> waiting = keepFlyingAhead(here, cause, onward);
         if (waiting.isPresent()) return waiting.get();
@@ -187,6 +190,8 @@ final class HunterReturnDecision {
         arrival.closeReceived();
         if (current.active() && exits.byId(current.id()).filter(HunterExit::open).isEmpty()) current.end("exit-closed");
         pass.restartSkips();
+        onwardPicker.forget();
+        returnPicker.forget();
         if (frontDeparture.active() && (peeks.current() == null || !peeks.current().back())) pass.skip(frontDeparture.front());
         why.arrival(arrived, keptArrival, current.active());
         return new ReturnStart(orderId, arrived, keptArrival);
@@ -202,7 +207,7 @@ final class HunterReturnDecision {
             return Optional.of(following.get());
         }
         why.known(known.stopped());
-        if (arrived && known.stopped().equals("already-followed")) orders.noteOrder(orderId, "done", "branch already followed this session");
+        if (arrived && known.stopped().equals("already-followed")) orders.noteOrder(orderId, HunterOrderState.DONE, "branch already followed this session");
         if (arrived) {
             boolean reaching = closed.outcome() == HunterFrontPath.Outcome.FRONT || closed.outcome() == HunterFrontPath.Outcome.REACH;
             String angle = arrivalLog.branchAngle(closed, here);
@@ -240,7 +245,7 @@ final class HunterReturnDecision {
         return (result.outcome() == HunterFrontPath.Outcome.FRONT || result.outcome() == HunterFrontPath.Outcome.REACH) && !result.path().isEmpty();
     }
 
-    private Optional<HunterReturnPick.Pick> timedPick(List<HunterExit> targets, long here) {
+    private Optional<HunterReturnPick.Pick> timedPick(HunterReturnPick picker, List<HunterExit> targets, long here) {
         long started = System.nanoTime();
         Optional<HunterReturnPick.Pick> pick = picker.pick(targets, current.id(), here, returnTerrain());
         if (orders.forcedActive()) runState.noteTiming(HunterMeasurements::pick, System.nanoTime() - started);
@@ -270,8 +275,9 @@ final class HunterReturnDecision {
         if (otherSideEnd.reached(closed)) return closed;
         List<HunterExit> open = openExits();
         why.candidates(open.size());
-        Optional<HunterReturnPick.Pick> pick = timedPick(open, here);
+        Optional<HunterReturnPick.Pick> pick = timedPick(returnPicker, open, here);
         if (pick.isPresent()) return follow(pick.get(), closed, here, terrain);
+        if (returnPicker.pending()) return closed;
         if (peeks.current() != null) {
             peeks.abort("no-path");
             return HunterFrontPath.NOWHERE;
@@ -281,7 +287,7 @@ final class HunterReturnDecision {
                 orders.flyDirectToUserPoint();
                 return closed;
             }
-            if (orders.forcedActive()) orders.finishOrder(orders.requestedExit(), "refused", "no flown path to this point yet");
+            if (orders.forcedActive()) orders.finishOrder(orders.requestedExit(), HunterOrderState.REFUSED, "no flown path to this point yet");
             return exhausted(closed);
         }
         pass.skip(current.id());
@@ -325,7 +331,7 @@ final class HunterReturnDecision {
     private List<HunterExit> openExits() {
         if (orders.forcedActive()) return exits.open(session.dimension()).stream().filter(exit -> exit.id().equals(orders.requestedExit())
             && !pass.skipped(exit.id())).toList();
-        return exits.open(session.dimension()).stream().filter(exit -> !pass.skipped(exit.id()) && !HunterExitRegistry.user(exit))
+        return restoredExits.withoutRestored(exits.open(session.dimension()), branch.followedInSession(), session.stateRestored()).stream().filter(exit -> !pass.skipped(exit.id()) && !HunterExitRegistry.user(exit))
             .filter(exit -> !arrivedThisPass(exit))
             .filter(exit -> peeks.current() != null ? exit.id().equals(peeks.current().target()) : !frontDeparture.active() || earlyExit(exit)).toList();
     }
@@ -362,7 +368,9 @@ final class HunterReturnDecision {
         this.orders = orders;
         this.crossingOrders = crossingOrders;
         arrival = new HunterExitArrival(exits, session, position, runtime, runState, current, peeks, newExits, frontDeparture);
-        picker = new HunterReturnPick(message -> runtime.log(message));
+        onwardPicker = new HunterReturnPick(message -> runtime.log(message));
+        returnPicker = new HunterReturnPick(message -> runtime.log(message));
+        restoredExits = new HunterRestoredExits(message -> runtime.log(message));
         beyond = new HunterContinueBeyond(message -> runtime.log(message));
         trailAhead = new HunterTrailAheadWatch(headings, branch, navigation, position, session, runState, runtime);
         arrivalLog = new HunterOrderArrivalLog(position, branch, player, exits, orders);

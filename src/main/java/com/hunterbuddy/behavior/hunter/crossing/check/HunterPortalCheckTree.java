@@ -1,9 +1,15 @@
 package com.hunterbuddy.behavior.hunter.crossing.check;
 
+import com.hunterbuddy.behavior.core.result.FailureCode;
 import com.hunterbuddy.behavior.core.runtime.Key;
 import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.core.runtime.Scope;
+import com.hunterbuddy.behavior.core.runtime.Sensors;
+import com.hunterbuddy.behavior.mc.world.WorldReader;
+import com.hunterbuddy.behavior.hunter.crossing.approach.HunterStepOnto;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterNotePlacedBlock;
+import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalGeometry;
+import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalSite;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterPortalPassageTree;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterIgniteFrame;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAnchorSupport;
@@ -14,7 +20,9 @@ import com.hunterbuddy.behavior.nodes.world.PlaceBlock;
 import com.hunterbuddy.behavior.nodes.recovery.Retry;
 import com.hunterbuddy.behavior.nodes.flow.Selector;
 import com.hunterbuddy.behavior.nodes.flow.Sequence;
+import com.hunterbuddy.behavior.nodes.lifecycle.InventoryMilestone;
 import com.hunterbuddy.behavior.nodes.lifecycle.SetValue;
+import com.hunterbuddy.behavior.nodes.recovery.Fail;
 import com.hunterbuddy.behavior.nodes.timing.Timeout;
 import com.hunterbuddy.behavior.nodes.lifecycle.WithLease;
 import com.hunterbuddy.behavior.resource.LeasePolicy;
@@ -48,11 +56,45 @@ public final class HunterPortalCheckTree {
         actions.add(EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(route.world()), stack -> stack.isOf(Items.OBSIDIAN), OBSIDIAN_SLOT,
             route.outputs(), route.journal()));
         actions.add(supportUnlessSolid(check, approachSupport(check)));
+        actions.add(bodyClearOfTheFrame(check));
         for (BlockPos pos : check.portalState().site().frame()) {
             actions.addAll(placeFrameBlock(check, key, pos));
         }
         actions.add(new Condition("frame-complete", sensors -> frameComplete(check)));
         return new Retry(FRAME_PASSES, 0, new Sequence("place-frame-in-air", actions.toArray(Node[]::new)));
+    }
+
+    private static Node bodyClearOfTheFrame(HunterCheckContext check) {
+        return new Selector("body-clear-of-the-frame",
+            new Condition("body-does-not-touch-the-frame", sensors -> bodyClear(check, sensors)),
+            new Sequence("recentre-then-check-the-body", walkOntoClearCell(check),
+                new Condition("body-does-not-touch-the-frame-after-the-walk", sensors -> bodyClear(check, sensors))),
+            new Fail(FailureCode.NO_OPTION, "recentring-failed: the body still touches the frame"));
+    }
+
+    private static Node walkOntoClearCell(HunterCheckContext check) {
+        return new Deferred("recentre-onto-a-clear-cell", () -> {
+            BlockPos target = clearStandCell(check);
+            if (target == null) return new Fail(FailureCode.NO_OPTION, "no-standing-cell-clear-of-the-frame");
+            return new Sequence("walk-onto-the-clear-cell",
+                new InventoryMilestone("note-recentring", ctx -> check.route().runtime().log("FRAME_BODY_RECENTRE check=" + check.id()
+                    + " from=" + check.route().world().feet().toShortString() + " to=" + target.toShortString())),
+                new Timeout(PLACE_TICKS, new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK), LeasePolicy.WAIT,
+                    new HunterStepOnto(check, () -> target, false, HunterPortalSite.CENTRING_REACH))));
+        });
+    }
+
+    private static boolean bodyClear(HunterCheckContext check, Sensors sensors) {
+        return !check.portalState().site().bodyOverlaps(sensors.x(), sensors.y(), sensors.z());
+    }
+
+    private static boolean standable(WorldReader world, BlockPos cell) {
+        return HunterPortalGeometry.supported(world, cell) && HunterPortalSite.air(world, cell) && HunterPortalSite.air(world, cell.up());
+    }
+
+    private static BlockPos clearStandCell(HunterCheckContext check) {
+        var world = check.route().world();
+        return check.portalState().site().clearStandCell(world.feet(), cell -> standable(world, cell));
     }
 
     private static BlockPos approachSupport(HunterCheckContext check) {

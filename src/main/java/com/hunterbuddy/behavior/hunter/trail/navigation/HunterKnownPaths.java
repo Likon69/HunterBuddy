@@ -24,6 +24,9 @@ import net.minecraft.util.math.BlockPos;
 public final class HunterKnownPaths {
     private static final int FIELD_CELLS = 65_536;
     private static final int TICK_CELLS = 2048;
+    private static final int RESTARTS_ALLOWED = 2;
+
+    public static int maxFieldTicks() { return (FIELD_CELLS / TICK_CELLS + 1) * (RESTARTS_ALLOWED + 1); }
     private static final double DIAGONAL = Math.sqrt(2);
     private static final double REACH = Math.sqrt(2) / 2;
     private static final double HIGHWAY_COST = 8;

@@ -42,6 +42,7 @@ public final class HunterSettings {
     private Setting<Boolean> announcements;
     private Setting<Boolean> autopilot;
     private Setting<Boolean> exitsAtOnce;
+    private Setting<Boolean> lavaFallLog;
     private Setting<HunterEndAction> endAction;
     private Setting<HunterTrailKind> trailKind;
     private Supplier<String> squareSides;
@@ -68,6 +69,9 @@ public final class HunterSettings {
             .defaultValue(false).onChanged(value -> modeChanged.run()).build());
         exitsAtOnce = group.add(new BoolSetting.Builder().name("exits-at-once")
             .description("M: test only: inspect a new open exit once, then return to the left branch front")
+            .defaultValue(false).build());
+        lavaFallLog = group.add(new BoolSetting.Builder().name("lava-fall-log")
+            .description("M: measurement only: log the lava columns falling from the Nether roof of every received chunk (reads 8192 blocks per chunk on the client thread).")
             .defaultValue(false).build());
         group.add(new ButtonSetting("hunter-reset-route",
             "Forget the current and recent trail routes, saved frontiers, the branch map, the bot routes, saved regear and visited trace in every saved region of this server while HunterBot is stopped.",
@@ -156,6 +160,7 @@ public final class HunterSettings {
         integer(group, "lava-fall-min-gap", 3, 1, 64, "M: blocks above the lava surface above which a fast fall over lava takes the bot over from the route.");
         integer(group, "lava-cushion-health-margin", 4, 0, 20,
             "M: with fire resistance, the lava cushions the fall instead of an obsidian block when the damage of landing on the block reaches the remaining health minus this margin.");
+        integer(group, "ascent-handoff-height", 40, 10, 100, "M: height above the ground at which the rocket ascent hands the flight to Baritone.");
         integer(group, "lava-low-flight-blocks", 9, 1, 64, "M: height above a lava column under which a gliding bot logs LAVA_LOW_FLIGHT.");
         integer(group, "lava-low-flight-log-seconds", 5, 1, 600, "M: minimum seconds between two LAVA_LOW_FLIGHT lines.");
         integer(group, "lava-glide-escape-ticks", 10, 1, 200,
@@ -234,6 +239,7 @@ public final class HunterSettings {
         integer(group, "acquire-band-chunks", 3, 1, 16, "M: chunks a trail band must continue ahead of the player in the look direction to start on it.");
         integer(group, "transition-seconds", 180, 10, 3600, "M: maximum time for a branch transfer, continuation search or recovery.");
         integer(group, "branch-attempts", 3, 1, 10, "M: visits to a branch that order its resumption; fewer visits resume first and no count ever excludes a branch.");
+        integer(group, "line-vertex-skips", 3, 1, 10, "M: consecutive vertices a drawn line may skip before it is abandoned.");
         integer(group, "memory-delay-ms", 100, 0, 30000, "M: maximum arrival delay for a memory timing estimate.");
         integer(group, "generation-delay-ms", 750, 1, 60000, "M: minimum arrival delay for a generation timing estimate.");
         integer(group, "min-hits", 5, 3, 128, "M: minimum centerline hits per segment.");
@@ -354,6 +360,8 @@ public final class HunterSettings {
     public boolean autopilot() {
         return autopilot != null && autopilot.get();
     }
+
+    public boolean lavaFallLog() { return lavaFallLog != null && lavaFallLog.get(); }
 
     public boolean exitsAtOnce() { return exitsAtOnce != null && exitsAtOnce.get(); }
 

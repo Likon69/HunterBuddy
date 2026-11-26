@@ -5,6 +5,7 @@ import com.hunterbuddy.behavior.mc.navigation.BaritoneBridge;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import java.util.Objects;
 import net.minecraft.util.math.BlockPos;
+import com.hunterbuddy.HunterBuddyAddon;
 
 public final class ElytraOutput {
     private static final int GRACE_TICKS = 20;
@@ -21,6 +22,7 @@ public final class ElytraOutput {
     private ElytraTakeoff takeoff = ElytraTakeoff.OURS;
     private Settings.Setting<Boolean> holdSetting;
     private Settings.Setting<Boolean> standingSetting;
+    private Settings.Setting<Boolean> aboveLimitSetting;
 
     public ElytraOutput(BaritoneBridge bridge, WorldReader world) { this.bridge = bridge; this.world = world; }
 
@@ -69,8 +71,14 @@ public final class ElytraOutput {
         var settings = bridge.settings();
         holdSetting = booleanSetting("elytraholdfireworks");
         standingSetting = takeoff == ElytraTakeoff.OURS ? booleanSetting("elytrastandingtakeoff") : null;
+        aboveLimitSetting = booleanSetting("elytraallowabovebuildlimit");
         saved = new Saved(holdSetting == null ? false : holdSetting.value, settings.elytraAutoJump.value,
-            standingSetting == null ? false : standingSetting.value, settings.elytraAutoSwap.value, settings.allowInventory.value);
+            standingSetting == null ? false : standingSetting.value, settings.elytraAutoSwap.value, settings.allowInventory.value,
+            aboveLimitSetting == null ? false : aboveLimitSetting.value);
+        if (aboveLimitSetting != null) {
+            aboveLimitSetting.value = false;
+            HunterBuddyAddon.LOG.info("HunterBot ELYTRA_ABOVE_LIMIT set=false user=" + saved.aboveLimit());
+        }
         if (holdSetting != null) holdSetting.value = !rockets;
         if (takeoff == ElytraTakeoff.OURS) settings.elytraAutoJump.value = false;
         if (standingSetting != null) standingSetting.value = false;
@@ -91,6 +99,10 @@ public final class ElytraOutput {
         if (standingSetting != null && !standingSetting.value) standingSetting.value = saved.standing();
         if (!settings.elytraAutoSwap.value) settings.elytraAutoSwap.value = saved.swap();
         if (!settings.allowInventory.value) settings.allowInventory.value = saved.inventory();
+        if (aboveLimitSetting != null && !aboveLimitSetting.value) {
+            aboveLimitSetting.value = saved.aboveLimit();
+            HunterBuddyAddon.LOG.info("HunterBot ELYTRA_ABOVE_LIMIT restored=" + saved.aboveLimit());
+        }
     }
 
     public boolean owns() { return flight != Flight.NONE && mode != Mode.YIELDING; }
@@ -121,7 +133,7 @@ public final class ElytraOutput {
         if (elytra) bridge.clearInputs();
         bridge.clearPathCorridor();
         flight = Flight.NONE;
-        com.hunterbuddy.HunterBuddyAddon.LOG.info("HunterBot PAUSE_RELEASE elytra=" + elytra + " corridor=true lease=parked");
+        HunterBuddyAddon.LOG.info("HunterBot PAUSE_RELEASE elytra=" + elytra + " corridor=true lease=parked");
     }
 
     public void advance() {
@@ -158,7 +170,7 @@ public final class ElytraOutput {
     }
 
     public String status() { return mode == Mode.IDLE ? null : "ELYTRA " + mode + " " + destination + " rockets=" + rockets; }
-    private record Saved(boolean hold, boolean jump, boolean standing, boolean swap, boolean inventory) { }
+    private record Saved(boolean hold, boolean jump, boolean standing, boolean swap, boolean inventory, boolean aboveLimit) { }
     private enum Mode { IDLE, ACTIVE, PAUSED, YIELDING }
     private enum Flight { NONE, STARTING, RUNNING }
 }

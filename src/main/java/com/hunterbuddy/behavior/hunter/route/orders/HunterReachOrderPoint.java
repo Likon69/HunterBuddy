@@ -41,7 +41,7 @@ public final class HunterReachOrderPoint extends Action {
             boolean passed = approach.passed(ctx.sensors());
             if (inView || passed || route.movement().reached(point, HunterMoveKind.TRANSIT)) {
                 HunterOrderedBranchEntry.enter(route, route.pilot().directOrderBranch(), cell, arrivalHeading(ctx, point));
-                route.pilot().finishDirectOrder("done", inView ? "click in view" : passed ? "point passed" : "point reached");
+                route.pilot().finishDirectOrder(HunterOrderState.DONE, inView ? "click in view" : passed ? "point passed" : "point reached");
                 return Success.INSTANCE;
             }
             return new Running("flying to the ordered point");
@@ -59,7 +59,7 @@ public final class HunterReachOrderPoint extends Action {
     }
 
     private NodeResult refuse(String reason) {
-        route.pilot().finishDirectOrder("refused", reason);
+        route.pilot().finishDirectOrder(HunterOrderState.REFUSED, reason);
         return Success.INSTANCE;
     }
 }

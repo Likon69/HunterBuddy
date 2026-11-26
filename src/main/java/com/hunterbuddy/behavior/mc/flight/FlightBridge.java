@@ -17,6 +17,7 @@ import java.util.Objects;
 import java.util.function.Function;
 import java.util.function.IntSupplier;
 import meteordevelopment.meteorclient.events.entity.player.InteractItemEvent;
+import meteordevelopment.meteorclient.utils.player.InvUtils;
 import meteordevelopment.orbit.EventHandler;
 import meteordevelopment.orbit.EventPriority;
 import net.minecraft.item.Items;
@@ -80,10 +81,14 @@ public final class FlightBridge {
 
     public FailureCode rocketRefusal(int slot) {
         if (!world.available() || !world.client().player.isGliding()) return FailureCode.NOT_CONFIRMED;
-        if (world.countMatching(Rockets::isPlain) == 0) return FailureCode.MISSING_ITEM;
-        if (!consumables.rocket()) return FailureCode.BUDGET;
-        if (landing() || !world.matchesSlot(slot, Rockets::isPlain)) return FailureCode.REFUSED;
-        return null;
+        FailureCode supply = supplyRefusal(world.countMatching(Rockets::isPlain) > 0);
+        if (supply != null) return supply;
+        return landing() || !world.matchesSlot(slot, Rockets::isPlain) ? FailureCode.REFUSED : null;
+    }
+
+    private FailureCode supplyRefusal(boolean rocketsPresent) {
+        if (!rocketsPresent) return FailureCode.MISSING_ITEM;
+        return consumables.rocket() ? null : FailureCode.BUDGET;
     }
 
     public boolean canTakeoff(int slot) {
@@ -108,6 +113,24 @@ public final class FlightBridge {
         require(ctx, Resource.MOVEMENT, Resource.LOOK);
         waterJump = pressed;
         if (pressed) Utils.holdJump(world.client()); else Utils.releaseJump(world.client());
+    }
+
+    public FailureCode swappedRocketRefusal() {
+        if (!world.available()) return FailureCode.REFUSED;
+        FailureCode supply = supplyRefusal(world.findSlot(Rockets::isPlain) >= 0);
+        if (supply != null) return supply;
+        return landing() ? FailureCode.REFUSED : null;
+    }
+
+    public boolean rocketBySlotSwap(TickContext ctx) {
+        require(ctx, Resource.INTERACT);
+        if (ctx.landing() || swappedRocketRefusal() != null || !world.client().player.isGliding()) return false;
+        int held = world.client().player.getInventory().getSelectedSlot();
+        int rockets = world.findSlot(Rockets::isPlain);
+        if (rockets != held && !InvUtils.swap(rockets, false)) return false;
+        boolean accepted = world.client().interactionManager.interactItem(world.client().player, Hand.MAIN_HAND).isAccepted();
+        if (rockets != held) InvUtils.swap(held, false);
+        return accepted;
     }
 
     public boolean rocket(TickContext ctx, int slot) {

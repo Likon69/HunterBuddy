@@ -36,6 +36,7 @@ public final class HunterBranchRun {
     private String lineReach;
     private boolean legRefused;
     private Long lastKnown;
+    private final HunterSessionBranchFact sessionFact = new HunterSessionBranchFact();
     private BlockPos returnToTrail;
     private double heading;
 
@@ -143,6 +144,10 @@ public final class HunterBranchRun {
 
     public Long lastKnown() { return lastKnown; }
 
+    public void noteEffectivelyFollowed() { sessionFact.noteFollowed(); }
+
+    public boolean followedInSession() { return sessionFact.followed(); }
+
     public boolean legRefused() { return legRefused; }
 
     public HunterModernTrail modernTrail() { return modernTrail; }
@@ -187,6 +192,7 @@ public final class HunterBranchRun {
     }
 
     void follow(HunterSegment segment, double heading, Long lastKnown, HunterModernTrail modernTrail) {
+        sessionFact.noteFollowed();
         this.segment = segment;
         this.heading = heading;
         this.lastKnown = lastKnown;

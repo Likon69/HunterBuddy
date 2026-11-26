@@ -48,6 +48,10 @@ public final class HunterRegion {
         return HunterCell.key(Math.floorDiv(chunkX, CHUNKS), Math.floorDiv(chunkZ, CHUNKS));
     }
 
+    public static int indexOf(int chunkX, int chunkZ) {
+        return Math.floorMod(chunkZ, CHUNKS) * CHUNKS + Math.floorMod(chunkX, CHUNKS);
+    }
+
     private int index(int chunkX, int chunkZ) {
         return Math.floorMod(chunkZ, CHUNKS) * CHUNKS + Math.floorMod(chunkX, CHUNKS);
     }
@@ -58,6 +62,15 @@ public final class HunterRegion {
         if ((packed & 7) == 0) return null;
         return new HunterCell(chunkX, chunkZ, ERAS[(packed & 7) - 1], firstSeen[index], lastSeen[index],
             PALETTES[packed >> 3 & 7], arrivalMs[index], ARRIVALS[packed >> 6 & 3], packed >> 8);
+    }
+
+    public boolean[] trailMask() {
+        boolean[] mask = new boolean[states.length];
+        for (int index = 0; index < states.length; index++) {
+            int era = states[index] & 7;
+            mask[index] = era != 0 && ERAS[era - 1].trail();
+        }
+        return mask;
     }
 
     public void put(HunterCell cell) {

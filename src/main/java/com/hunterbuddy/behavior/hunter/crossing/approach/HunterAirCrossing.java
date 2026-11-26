@@ -136,7 +136,7 @@ public final class HunterAirCrossing {
 
     private static Node flyAndPredictDrop(HunterCheckContext check, HunterAirLeg leg, HunterCheckRecord.Result failure) {
         return checkFallback("NAVIGATE", new Parallel("fly-and-predict-portal-drop", ParallelPolicy.ALL, RestartPolicy.ONCE,
-            HunterTravelTree.airborne(check.route(), leg.approach()), leg.watch(), new HunterAimPortalDrop(check)),
+            HunterTravelTree.airborne(check.route(), leg.approach()), leg.watch(), new HunterAimPortalDrop(check), new HunterNoteTargetRecheck(check, leg.approach())),
             shiftOrAbort(check, "NAVIGATE", failure));
     }
 }

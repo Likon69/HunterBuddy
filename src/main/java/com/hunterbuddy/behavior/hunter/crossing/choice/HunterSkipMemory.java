@@ -64,6 +64,7 @@ public final class HunterSkipMemory {
     private final HunterHubProximity hubs = new HunterHubProximity();
     private final HunterPortalExclusion exclusion = new HunterPortalExclusion();
     private final HunterCandidates candidates;
+    private final HunterEndRetention ends;
     private final HunterMotifRetention motifs;
     private final Set<String> unknownPaths = new HashSet<>();
     private final Map<String, String> decided = new HashMap<>();
@@ -221,36 +222,7 @@ public final class HunterSkipMemory {
     }
 
     public boolean retainEnd(long cell, ChunkEra era, List<String> segments, boolean late, String endReason) {
-        HunterCrossing crossing = passageZones.openCrossing();
-        if (crossing != null && Math.hypot(HunterCell.x(cell) + .5 - crossing.destination().x() / 16,
-            HunterCell.z(cell) + .5 - crossing.destination().z() / 16) < navigation.vd()) return false;
-        HunterNode known = skips.stream().filter(node -> node.dimension() == session.dimension() && node.kind() == HunterNode.Kind.END
-            && Math.hypot(node.chunkX() - HunterCell.x(cell), node.chunkZ() - HunterCell.z(cell)) < navigation.vd()).findFirst().orElse(null);
-        if (known != null) {
-            boolean changed = known.late() && !late;
-            if (changed) {
-                known.noteLate(false);
-                HunterGrid grid = runtime.regions().grid(known.dimension());
-                HunterNode current = grid == null ? null : grid.nodes().get(known.id());
-                if (current != null) {
-                    current.noteLate(false);
-                    grid.touch(current.chunkX(), current.chunkZ());
-                }
-            }
-            if (known.skip() == null && !known.late()) runState.noteEndCandidate(key(known));
-            else if (key(known).equals(runState.endCandidate())) runState.noteEndCandidate("");
-            if (changed) runtime.log("SKIP_RETAINED kind=END late=" + known.late() + " node=" + known.id() + " dim=" + known.dimension() + " end=" + endReason);
-            return true;
-        }
-        HunterNode node = new HunterNode(session.dimension(), HunterCell.x(cell), HunterCell.z(cell), HunterNode.Kind.END,
-            HunterNode.Square.NONE, 0, era, segments, player.epochMs());
-        node.noteLate(late);
-        HunterGrid grid = runtime.regions().grid();
-        if (grid != null) grid.putNode(node);
-        skips.add(node.snapshot());
-        if (!late) runState.noteEndCandidate(key(node));
-        runtime.log("SKIP_RETAINED kind=END late=" + late + " node=" + node.id() + " dim=" + node.dimension() + " end=" + endReason);
-        return true;
+        return ends.retain(cell, era, segments, late, endReason);
     }
 
     private void migrateSeenNodes(HunterGrid grid, HunterNode node, HunterPortal portal) {
@@ -269,16 +241,7 @@ public final class HunterSkipMemory {
         if (retained != null && node.skip() != null) retained.noteSkip(node.skip());
     }
 
-    public void confirmEnd(long cell) {
-        for (HunterNode node : skips) {
-            if (node.dimension() != session.dimension() || node.kind() != HunterNode.Kind.END
-                || Math.hypot(node.chunkX() - HunterCell.x(cell), node.chunkZ() - HunterCell.z(cell)) >= navigation.vd()) continue;
-            node.noteConfirmedEnd(true);
-            HunterGrid grid = runtime.regions().grid(node.dimension());
-            HunterNode current = grid == null ? null : grid.nodes().get(node.id());
-            if (current != null) { current.noteConfirmedEnd(true); grid.touch(current.chunkX(), current.chunkZ()); }
-        }
-    }
+    public void confirmEnd(long cell) { ends.confirm(cell); }
 
     private String forcedKey;
 
@@ -298,6 +261,14 @@ public final class HunterSkipMemory {
         if (!verdict.eligible()) return verdict.reason();
         if (node.square() == HunterNode.Square.SEEN_PORTAL && !usableSeenNode(node)) return "seen-portal-unusable";
         return knownPath(node, new Long2ByteOpenHashMap()) ? null : "no-known-path";
+    }
+
+    public boolean awaitingPath(HunterNode node) {
+        if (!eligibility.of(node).eligible()) return false;
+        if (node.square() == HunterNode.Square.SEEN_PORTAL && !usableSeenNode(node)) return false;
+        boolean pending = Double.isNaN(travelDistance(node, new Long2ByteOpenHashMap()));
+        if (pending) choice.markFieldPending();
+        return pending;
     }
 
     public HunterNode best() {
@@ -491,6 +462,7 @@ public final class HunterSkipMemory {
         activity = new HunterCrossingActivity(session, world, runtime, navigation);
         HunterMotifRules rules = new HunterMotifRules(settings);
         eligibility = new HunterCrossingEligibility(this::overworldTrailExhausted);
+        ends = new HunterEndRetention(() -> java.util.Collections.unmodifiableList(skips), skips::add, passageZones, navigation, session, player, runState, runtime);
         candidates = new HunterCandidates(settings, navigation.highways(), rules, dimension -> runtime.regions().grid(dimension));
         motifs = new HunterMotifRetention(this, runtime, player, navigation, settings, session, passageZones, rules,
             new HunterMotifDetector(settings, navigation.highways(), rules, exclusion));

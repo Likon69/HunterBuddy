@@ -120,9 +120,10 @@ public final class HunterPassageZones {
         return crossing.to() == session.dimension() ? crossing : null;
     }
 
-    public void endSide() {
+    public boolean endSide() {
         HunterCrossing crossing = openCrossing();
         endedCrossing = crossing == null ? null : crossing.id();
+        return crossing != null;
     }
 
     public boolean sideEnded() {
@@ -131,6 +132,8 @@ public final class HunterPassageZones {
     }
 
     public List<HunterCrossing> crossings() { return List.copyOf(crossings); }
+
+    public List<HunterCrossing> savedCrossings() { return crossings.stream().filter(crossing -> !crossing.synthetic()).toList(); }
 
     public boolean pushCrossing(HunterCrossing value) { return crossings.add(value); }
 

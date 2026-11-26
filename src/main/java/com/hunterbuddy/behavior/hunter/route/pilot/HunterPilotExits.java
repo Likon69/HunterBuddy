@@ -98,8 +98,7 @@ public final class HunterPilotExits {
         frontDeparture.forgetLeft();
         known.clear();
         if (lineRun.lineActive()) lineRun.abandonLine("RESTORE");
-        else lineRun.clearPlannedLine();
-        crossingRun.noteCrossHeadingNode(null);
+        else if (!lineRun.lineToFly()) crossingRun.noteCrossHeadingNode(null);
         orders.cancelDirect("restore");
         newExits.clear();
         turnBacks.clear();
@@ -170,8 +169,8 @@ public final class HunterPilotExits {
         this.selection = selection;
         this.crossingRun = crossingRun;
         this.pilot = pilot;
-        exits.planning(() -> pilot.guidedFlight() || lineRun.lineActive(), () -> HunterMapOrders.go(runtime.world().server(),
-            "exit limit reached: new exits not kept", false));
+        exits.planning(() -> pilot.guidedFlight() || lineRun.lineActive(), () -> HunterMapOrders.ended(runtime.world().server(),
+            "exit limit reached: new exits not kept"));
         this.forks = forks;
         known = new HunterKnownFollow(message -> runtime.log(message));
         orders = new HunterPilotOrders(position, this, runtime, session, navigation, acquisition, selection, requests, lineRun,

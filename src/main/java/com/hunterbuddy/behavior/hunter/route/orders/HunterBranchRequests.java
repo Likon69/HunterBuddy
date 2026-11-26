@@ -64,16 +64,26 @@ public final class HunterBranchRequests {
         HunterBranchRequest.Reason busy = busyReason(intent);
         return busy != null ? busy : branchRefusal(intent);
     }
+    public void preemptSearch(String why) {
+        if (!search.active()) return;
+        search.end(why);
+        runtime.log("SEARCH_PREEMPTED by=" + why);
+    }
     public String orderBusy() {
         HunterBranchRequest.Reason busy = busyReason(session.dimension());
         return busy == null ? null : busy.name();
     }
     private HunterBranchRequest.Reason busyReason(HunterBranchRequest.Intent intent) { return busyReason(intent.dimension()); }
-    private HunterBranchRequest.Reason busyReason(HunterDimension target) {
-        if (target != session.dimension()) return HunterBranchRequest.Reason.OTHER_DIMENSION;
-        if (crossingRun.portalBusy()) return HunterBranchRequest.Reason.PORTAL_BUSY;
-        if (search.active()) return HunterBranchRequest.Reason.SEARCH_ACTIVE;
-        return regear.needed() ? HunterBranchRequest.Reason.REGEAR_DUE : null;
+    private HunterBranchRequest.Reason busyReason(HunterDimension target) { return HunterBusyReason.forOrder(busyState(target)); }
+
+    private HunterBusyReason.State busyState(HunterDimension target) {
+        return new HunterBusyReason.State(target != session.dimension(), crossingRun.portalBusy(), search.active(), regear.needed());
+    }
+
+    public String orderBusyForUserCrossing() {
+        preemptSearch("user-crossing");
+        HunterBranchRequest.Reason busy = HunterBusyReason.forUserCrossing(busyState(session.dimension()));
+        return busy == null ? null : busy.name();
     }
     private HunterBranchRequest.Reason branchRefusal(HunterBranchRequest.Intent intent) {
         HunterGrid grid = runtime.regions().grid();

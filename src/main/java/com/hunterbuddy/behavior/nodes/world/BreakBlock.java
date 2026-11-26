@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.nodes.world;
 
+import meteordevelopment.meteorclient.utils.player.Rotations;
 import com.hunterbuddy.behavior.core.runtime.Action;
 import com.hunterbuddy.behavior.core.progress.EvidenceKind;
 import com.hunterbuddy.behavior.core.result.ExitReason;
@@ -19,11 +20,15 @@ import com.hunterbuddy.behavior.resource.Outputs;
 import com.hunterbuddy.behavior.resource.SlotIntent;
 import com.hunterbuddy.modules.mine.EnemyBlocks;
 import java.util.Objects;
+import net.minecraft.registry.Registries;
 import net.minecraft.util.math.BlockPos;
 
 public final class BreakBlock extends Action {
+    public enum Look { VISIBLE, SILENT }
+
     private final Key<BlockPos> posKey;
     private final boolean feetBelow;
+    private final boolean silent;
     private final WorldReader world;
     private final Outputs outputs;
     private BlockPos pos;
@@ -33,9 +38,14 @@ public final class BreakBlock extends Action {
     private ExitReason lastExit;
 
     public BreakBlock(Key<BlockPos> posKey, boolean feetBelow, WorldReader world, Outputs outputs) {
+        this(posKey, feetBelow, Look.VISIBLE, world, outputs);
+    }
+
+    public BreakBlock(Key<BlockPos> posKey, boolean feetBelow, Look look, WorldReader world, Outputs outputs) {
         super("break-block");
         this.posKey = Objects.requireNonNull(posKey);
         this.feetBelow = feetBelow;
+        this.silent = look == Look.SILENT;
         this.world = Objects.requireNonNull(world);
         this.outputs = Objects.requireNonNull(outputs);
         limit(300);
@@ -78,14 +88,14 @@ public final class BreakBlock extends Action {
         emptyTicks = 0;
         String refusal = mining.refusal();
         if (refusal != null) return fail(FailureCode.REFUSED, refusal);
-        if (world.hardness(pos) < 0 || mining.protectedBlock(pos)) return fail(FailureCode.REFUSED, "unbreakable or protected block=" + pos);
+        if (world.hardness(pos) < 0 || mining.protectedBlock(pos)) return fail(FailureCode.REFUSED, "unbreakable or protected block=" + pos + " type=" + Registries.BLOCK.getId(world.state(pos).getBlock()));
         if (feetBelow && ctx.sensors().y() >= pos.getY()) return fail(FailureCode.REFUSED, "feet must remain below the mined block");
         TargetPoint center = new TargetPoint(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
         TargetPoint eyes = world.eyes();
         if (center.distance(eyes.x(), eyes.y(), eyes.z()) > 4.5) return fail(FailureCode.UNREACHABLE, "mining position is out of reach");
         if (!mining.canQueue(pos)) return new Running("HMine is finishing its engaged block");
         LookIntent desired = Conditions.towards(eyes, center);
-        LookIntent look = new LookIntent(ctx.sensors().yaw() + Conditions.wrap(desired.yaw() - ctx.sensors().yaw()), desired.pitch());
+        LookIntent look = new LookIntent(ctx.sensors().yaw() + Conditions.wrap(desired.yaw() - ctx.sensors().yaw()), desired.pitch(), silent);
         outputs.look(ctx.owner(), look);
         int tool = mining.bestTool(pos);
         if (tool >= 0) {
@@ -95,12 +105,12 @@ public final class BreakBlock extends Action {
                 return new Running("selecting mining tool");
             }
         }
-        if (!Conditions.facing(ctx.sensors(), look)) {
+        if (!(silent ? facingServer(look) : Conditions.facing(ctx.sensors(), look))) {
             mining.releaseClick();
             return new Running("aligning visible mining look");
         }
         if (stage == Stage.READY) mining.prepare(ctx, pos);
-        if (stage != Stage.PACKET && mining.vanilla(pos) && mining.holdVanilla(ctx, pos)) stage = Stage.VANILLA;
+        if (!silent && stage != Stage.PACKET && mining.vanilla(pos) && mining.holdVanilla(ctx, pos)) stage = Stage.VANILLA;
         else {
             mining.releaseClick();
             if (stage != Stage.PACKET || outputs.nativeTick() - queuedAt >= 40) {
@@ -110,6 +120,11 @@ public final class BreakBlock extends Action {
             }
         }
         return new Running("mining block=" + pos + " via=" + stage);
+    }
+
+    private static boolean facingServer(LookIntent look) {
+        return Math.abs(Conditions.wrap(Conditions.wrap(look.yaw()) - Conditions.wrap(Rotations.serverYaw))) <= Conditions.LOOK_TOLERANCE
+            && Math.abs(look.pitch() - Rotations.serverPitch) <= Conditions.LOOK_TOLERANCE;
     }
 
     @Override

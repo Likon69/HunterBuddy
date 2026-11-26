@@ -6,6 +6,7 @@ import com.hunterbuddy.behavior.mc.world.WorldReader;
 import java.util.OptionalDouble;
 import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
+import net.minecraft.registry.Registries;
 import net.minecraft.registry.tag.FluidTags;
 import net.minecraft.util.math.BlockPos;
 
@@ -50,11 +51,29 @@ public final class HunterGroundBelow {
 
     static boolean regearCuttable(Floor floor, Floor predicted) { return drySolid(floor) && drySolid(predicted); }
 
+    public static boolean drySolidAt(WorldReader world, BlockPos point) { return drySolid(scan(world, point)); }
+
     private static boolean drySolid(Floor floor) { return floor != null && floor.solid() && !floor.lava(); }
 
     public static boolean cutForCrossing(WorldReader world, Sensors sensors, int lavaMargin) {
         Floor floor = scan(world, HunterDropPhysics.Motion.of(sensors).feet());
         return !sensors.inLava() && cuttable(floor, HunterDropPhysics.predict(sensors).cell().getY(), lavaMargin);
+    }
+
+    public static boolean lavaUnder(WorldReader world, BlockPos point) {
+        Floor floor = world.loaded(point) ? scan(world, point) : null;
+        return floor != null && floor.lava();
+    }
+
+    public static String floorBlock(WorldReader world, BlockPos point) {
+        Floor floor = world.loaded(point) ? scan(world, point) : null;
+        return floor == null ? "none" : Registries.BLOCK.getId(world.state(floor.cell()).getBlock()).toString();
+    }
+
+    public static String floorKind(WorldReader world, BlockPos point) {
+        if (!world.loaded(point)) return "unloaded";
+        Floor floor = scan(world, point);
+        return floor == null ? "none" : floor.lava() ? "lava" : floor.solid() ? "solid" : "fluid";
     }
 
     public static boolean targetCuttable(WorldReader world, BlockPos point, double fallToAnchor, int lavaMargin) {

@@ -1,0 +1,52 @@
+package com.hunterbuddy.behavior.hunter.route.line;
+
+import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCheckPoint;
+import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossing;
+import com.hunterbuddy.behavior.hunter.crossing.passage.HunterPassageZones;
+import com.hunterbuddy.behavior.hunter.flight.travel.HunterPlayerView;
+import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteSession;
+import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
+import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
+import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
+import java.util.List;
+
+final class HunterLineEnd {
+    private static final int CHUNK_CENTRE_BLOCKS = 8;
+
+    record Closing(List<HunterLineTrack> tracks, HunterDimension lineDimension, HunterSideEnd sideEnd, String why, int trailsSeen) {}
+
+    private final HunterLineMeasure measure;
+    private final HunterLineCoverage coverage;
+    private final HunterPassageZones passageZones;
+    private final HunterRouteSession session;
+    private final HunterPlayerView player;
+    private final HunterRouteRuntime runtime;
+
+    HunterLineEnd(HunterLineMeasure measure, HunterLineCoverage coverage, HunterPassageZones passageZones, HunterRouteSession session,
+                  HunterPlayerView player, HunterRouteRuntime runtime) {
+        this.measure = measure;
+        this.coverage = coverage;
+        this.passageZones = passageZones;
+        this.session = session;
+        this.player = player;
+        this.runtime = runtime;
+    }
+
+    void report(Closing closing) {
+        measure.log(closing.tracks(), coverage, runtime::log);
+        String before = HunterLineReturn.describe(passageZones);
+        if (closing.sideEnd() == HunterSideEnd.END_AND_RETURN && session.dimension() == closing.lineDimension()) {
+            HunterCrossing made = HunterLineReturn.ensureOpen(passageZones, session.dimension(), arrival(closing.tracks()), closing.tracks().getFirst().id());
+            if (made != null) runtime.log("LINE_RETURN_MADE crossing=" + made.id() + " arrival=" + Math.round(made.destination().x()) + "," + Math.round(made.destination().z()));
+        }
+        String side = closing.sideEnd() != HunterSideEnd.KEEP && passageZones.endSide() ? "ended" : "none";
+        runtime.log("LINE_END trailsSeen=" + closing.trailsSeen() + " reason=" + closing.why() + " side=" + side + " " + before);
+        coverage.report(runtime.world().server(), runtime::log);
+    }
+
+    private HunterCheckPoint arrival(List<HunterLineTrack> tracks) {
+        Long entry = measure.start();
+        long cell = entry != null ? entry : tracks.getFirst().vertices().getFirst();
+        return new HunterCheckPoint(HunterCell.x(cell) * 16 + CHUNK_CENTRE_BLOCKS, player.feet().getY(), HunterCell.z(cell) * 16 + CHUNK_CENTRE_BLOCKS);
+    }
+}
