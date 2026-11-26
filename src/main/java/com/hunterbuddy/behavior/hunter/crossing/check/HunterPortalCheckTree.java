@@ -47,7 +47,7 @@ public final class HunterPortalCheckTree {
         var actions = new ArrayList<Node>();
         actions.add(EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(route.world()), stack -> stack.isOf(Items.OBSIDIAN), OBSIDIAN_SLOT,
             route.outputs(), route.journal()));
-        actions.add(supportUnlessSolid(check, check.portalState().site().stand().offset(check.portalState().site().front().getOpposite()).down()));
+        actions.add(supportUnlessSolid(check, approachSupport(check)));
         for (BlockPos pos : check.portalState().site().frame()) {
             actions.addAll(placeFrameBlock(check, key, pos));
         }
@@ -55,8 +55,13 @@ public final class HunterPortalCheckTree {
         return new Retry(FRAME_PASSES, 0, new Sequence("place-frame-in-air", actions.toArray(Node[]::new)));
     }
 
+    private static BlockPos approachSupport(HunterCheckContext check) {
+        return check.portalState().site().stand().offset(check.portalState().site().front().getOpposite()).down();
+    }
+
     private static boolean frameComplete(HunterCheckContext check) {
-        return check.portalState().site().frame().stream().allMatch(pos -> check.route().world().state(pos).isOf(Blocks.OBSIDIAN));
+        return check.portalState().site().frame().stream().allMatch(pos -> check.route().world().state(pos).isOf(Blocks.OBSIDIAN))
+            && HunterAnchorSupport.solidSupport(check.route().world(), approachSupport(check).up());
     }
 
     private static List<Node> placeFrameBlock(HunterCheckContext check, Key<BlockPos> key, BlockPos pos) {

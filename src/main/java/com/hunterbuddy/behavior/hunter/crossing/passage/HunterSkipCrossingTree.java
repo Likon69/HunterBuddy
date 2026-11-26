@@ -14,6 +14,14 @@ import com.hunterbuddy.behavior.hunter.crossing.portals.HunterSeenPortalBudget;
 import com.hunterbuddy.behavior.hunter.crossing.returns.HunterPushCrossing;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNode;
+import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirDropTree;
+import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirEquipment;
+import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
+import com.hunterbuddy.behavior.mc.world.WorldReader;
+import com.hunterbuddy.behavior.nodes.flow.Condition;
+import com.hunterbuddy.behavior.nodes.flow.Selector;
+import com.hunterbuddy.behavior.nodes.lifecycle.InventoryMilestone;
+import net.minecraft.item.Items;
 import com.hunterbuddy.behavior.nodes.flow.Deferred;
 import com.hunterbuddy.behavior.nodes.flow.ReactiveSelector;
 import com.hunterbuddy.behavior.nodes.recovery.RepeatUntil;
@@ -53,10 +61,26 @@ public final class HunterSkipCrossingTree {
     }
 
     private static Node crossedSteps(HunterCheckContext check, int step) {
-        return new Sequence("crossed", new HunterBeginStage(check, "CROSSED"), new Timeout(step, HunterTreeKit.steadyFlight(check.route(), new HunterClassifyArrival(check))),
+        return new Sequence("crossed", new HunterBeginStage(check, "CROSSED"), restoreElytra(check), new Timeout(step, HunterTreeKit.steadyFlight(check.route(), new HunterClassifyArrival(check))),
             new Timeout(step, HunterTreeKit.steadyFlight(check.route(), new HunterMarkSkip(check, HunterNode.Skip.EXPLORED))), new HunterPushCrossing(check),
             new HunterNoteCrossingLaunched(check), new HunterNoteCrossingCost(check),
             new HunterSwitchRouteDimension(check), persist(check, step));
+    }
+
+    static Node equipSpareElytra(HunterRoute route) {
+        WorldReader world = route.world();
+        return new Selector("equip-spare-elytra-or-continue",
+            new Condition("elytra-worn-or-no-spare", sensors -> world.elytraEquipped() || !HunterAirEquipment.ELYTRA.owned(world)),
+            HunterAirDropTree.equipElytra(route, route.regear().drop()),
+            new Condition("continue-without-elytra", sensors -> true));
+    }
+
+    public static Node restoreElytra(HunterCheckContext check) {
+        HunterRoute route = check.route();
+        WorldReader world = route.world();
+        return new Sequence("restore-elytra-after-crossing", equipSpareElytra(route),
+            new InventoryMilestone("note-elytra-restored", ctx -> route.runtime().log("CROSSING_ELYTRA_RESTORED worn=" + world.elytraEquipped()
+                + " spare=" + world.countMatching(stack -> stack.isOf(Items.ELYTRA)))));
     }
 
     private static Node persist(HunterCheckContext check, int step) {

@@ -22,8 +22,10 @@ import com.hunterbuddy.behavior.nodes.recovery.Succeed;
 import java.util.Locale;
 import java.util.function.Supplier;
 import net.minecraft.util.math.BlockPos;
+import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalGeometry;
 
 public final class HunterPortalWalkTrace extends Action {
+    private static final int SUPPORT_SEARCH_DEPTH = 3;
     private static final Key<String> FAILURE = new Key<>("portal-walk-failure", String.class, Scope.OWNER, false);
     private final HunterCheckContext check;
     private final String walkName;
@@ -66,7 +68,20 @@ public final class HunterPortalWalkTrace extends Action {
         reported = true;
         check.route().runtime().log("PORTAL_WALK_END check=" + check.id() + " walk=" + walkName + " distance=" + distance
             + " onGround=" + sensors.onGround() + " sneak=" + sneak + " setbacks=" + (sensors.setbacks() - setbacks)
-            + " reason=" + reason);
+            + " reason=" + reason + " feetY=" + sensors.feetY() + " openingFloorY=" + (cell == null ? "unknown" : cell.getY()) + " nextSupportY=" + nextSupportY(sensors, cell));
+    }
+
+    private String nextSupportY(com.hunterbuddy.behavior.core.runtime.Sensors sensors, BlockPos cell) {
+        var world = check.route().world();
+        if (cell == null || !world.available()) return "unknown";
+        double dx = cell.getX() + 0.5 - sensors.x(), dz = cell.getZ() + 0.5 - sensors.z();
+        double distance = Math.hypot(dx, dz);
+        if (distance < 1.0E-6) return "unknown";
+        BlockPos ahead = BlockPos.ofFloored(sensors.x() + dx / distance, sensors.feetY(), sensors.z() + dz / distance);
+        for (int down = 1; down <= SUPPORT_SEARCH_DEPTH; down++) {
+            if (HunterPortalGeometry.supported(world, ahead.down(down - 1))) return String.valueOf(ahead.getY() - down);
+        }
+        return "none";
     }
 
     private static Node recordWalkStart(HunterPortalWalkTrace trace) {

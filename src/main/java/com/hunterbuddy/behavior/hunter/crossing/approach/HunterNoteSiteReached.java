@@ -20,6 +20,7 @@ public final class HunterNoteSiteReached extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             check.portalState().noteSiteReached();
+            check.route().runtime().log("SITE_CHECK_STATE " + check.placementState());
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }

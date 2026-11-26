@@ -197,6 +197,16 @@ public final class HunterCheckContext {
 
     public HunterAirPlatform platform() { return platform; }
 
+    public String placementState() {
+        var world = route.world();
+        var eyes = world.eyes();
+        var site = portalState().site();
+        return "feet=" + world.feet().toShortString() + " eyes=" + String.format(java.util.Locale.ROOT, "%.1f,%.1f,%.1f", eyes.x(), eyes.y(), eyes.z())
+            + " support=" + (platform().cell() == null ? "none" : platform().cell().toShortString())
+            + " anchor=" + (drop().anchor() == null ? "none" : drop().anchor().toShortString())
+            + " direction=" + (site == null ? "none" : site.front().getOpposite());
+    }
+
     public HunterDropFlight drop() { return drop; }
     public HunterCheckJourney journey() { return journey; }
     public HunterCheckPortal portalState() { return portalState; }

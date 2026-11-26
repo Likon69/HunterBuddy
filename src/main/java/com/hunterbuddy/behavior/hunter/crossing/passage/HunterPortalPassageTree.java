@@ -53,7 +53,7 @@ public final class HunterPortalPassageTree {
         boolean entering = target == check.targetDimension();
         Passage passage = new Passage(check, target, entering ? "ENTER" : "RETURN",
             entering ? HunterCheckRecord.Result.ABORTED : HunterCheckRecord.Result.FAILED_RETURN);
-        return new RepeatUntil("passage-confirmed", () -> check.passageConfirmed(target), entering ? Integer.MAX_VALUE : PASSAGE_REPEATS,
+        return new RepeatUntil("passage-confirmed", () -> check.passageConfirmed(target), PASSAGE_REPEATS,
             new ReactiveSelector("portal-passage",
             guard("passage-arrived", check::passageArrived, passage.fallback(new HunterConfirmArrival(check, target))),
             guard("passage-expired", check::passageExpired, passage.fallback(new Fail(FailureCode.TIMEOUT, "armed portal passage expired"))),
