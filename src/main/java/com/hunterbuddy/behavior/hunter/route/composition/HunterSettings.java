@@ -101,7 +101,7 @@ public final class HunterSettings {
         integer(group, "regear-gaps-goal", 16, 0, 2304, "Refill enchanted golden apples up to this amount.");
         integer(group, "regear-totems-min", 0, 0, 36, "Start regear below this many totems of undying, capped at the totem goal.");
         integer(group, "regear-totems-goal", 0, 0, 36, "Refill totems of undying up to this amount.");
-        integer(group, "regear-obsidian-min", 27, 0, 270, "Start regear below this many obsidian blocks, capped at the obsidian goal.");
+        integer(group, "regear-obsidian-min", 40, 0, 270, "Start regear below this many obsidian blocks, capped at the obsidian goal.");
         integer(group, "regear-obsidian-goal", 128, 0, 270, "Refill obsidian to this amount without going below the portal budget and reserve.");
         integer(group, "regear-ender-chests", 2, 2, 27, "Keep this many ender chests instead of consuming them during regear.");
         integer(group, "regear-max-shulkers", 8, 1, 8, "Use at most this many supply shulkers in one regear.");
