@@ -10,6 +10,7 @@ import com.hunterbuddy.behavior.hunter.journal.activity.HunterActivity;
 import com.hunterbuddy.behavior.hunter.journal.activity.HunterJournal;
 import com.hunterbuddy.behavior.hunter.journal.trace.HunterLogBuffer;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasMaps;
+import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
 import com.hunterbuddy.behavior.hunter.map.panels.HunterMapPanel;
 import com.hunterbuddy.behavior.hunter.map.screen.HunterDisplay;
 import com.hunterbuddy.behavior.hunter.mcp.HunterMcpBridge;
@@ -100,6 +101,7 @@ public final class HunterRuntime implements AutoCloseable, HunterRouteRuntime {
         }
         if (binding.state() == HunterWorldSession.State.CHANGED) {
             HunterAtlasMaps.end(binding.previousServer());
+            HunterMapOrders.serverChanged(binding.previousServer(), binding.server());
             regions.finishPrevious(binding.previousServer(), binding.server());
             world.apply(binding);
             chunks.clearArrivals();
@@ -199,6 +201,7 @@ public final class HunterRuntime implements AutoCloseable, HunterRouteRuntime {
         analysis.close();
         found.flush();
         HunterAtlasMaps.end(world.server());
+        HunterMapOrders.closed(world.server());
         regions.close();
     }
 }

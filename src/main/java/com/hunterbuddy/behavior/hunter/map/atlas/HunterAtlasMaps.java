@@ -10,7 +10,6 @@ import com.hunterbuddy.behavior.hunter.memory.regions.HunterRegionMemory;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterWorldSession;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterBranchRequest;
-import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import java.nio.file.Path;
@@ -108,7 +107,6 @@ public final class HunterAtlasMaps {
 
     public static void end(String server) {
         HunterBranchRequest.clear(server);
-        HunterMapOrders.clear(server);
         Map<HunterDimension, HunterAtlas> maps = SERVERS.get(server);
         if (maps != null) maps.values().forEach(HunterAtlas::end);
     }

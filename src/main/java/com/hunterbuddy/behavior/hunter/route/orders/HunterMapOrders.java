@@ -156,7 +156,23 @@ public final class HunterMapOrders {
         return go != null && go.refused() && System.currentTimeMillis() - go.at() < millis;
     }
 
-    public static void clear(String server) {
+    public static void serverChanged(String previous, String next) {
+        if (!String.valueOf(previous).equals(String.valueOf(next))) clear(previous);
+    }
+
+    public static void closed(String server) {
+        APPLIED.remove(String.valueOf(server));
+        if (landPending(server)) {
+            takeLand(server);
+            ended(server, "land: cancelled");
+        }
+        Queue<Order> queue = PENDING.get(String.valueOf(server));
+        Order go = queue == null ? null : queue.stream().filter(HunterMapOrders::goes).findFirst().orElse(null);
+        if (go != null) running(server, label(go) + ": queued: starts when the bot is turned on");
+        else release(server);
+    }
+
+    private static void clear(String server) {
         PENDING.remove(String.valueOf(server));
         APPLIED.remove(String.valueOf(server));
         GO.remove(String.valueOf(server));
