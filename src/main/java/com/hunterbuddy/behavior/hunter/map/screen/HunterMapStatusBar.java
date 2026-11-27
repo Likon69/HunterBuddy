@@ -18,7 +18,7 @@ import net.minecraft.client.gui.screen.Screen;
 final class HunterMapStatusBar {
     private static final int MARGIN = HunterMapLayout.MARGIN;
     private static final int TEXT_COLOR = HunterMapTheme.SCREEN_TEXT;
-    private static final String HINT = "Click: select branch · Ctrl+click: add/remove · Drag: move map · Right-drag: select area · Right-click: menu";
+    private static final String HINT = "Click: select · Buttons: give orders · Ctrl+click: add/remove branch · Drag: move map · Right-drag: select area";
 
     private final Screen screen;
     private final Supplier<TextRenderer> text;
@@ -45,7 +45,7 @@ final class HunterMapStatusBar {
         if (atlas.unavailable()) lines.add("Map data unavailable");
         if (!selection.ids().isEmpty()) lines.add(String.format(Locale.ROOT, "%d branches, %.1f chunks", selection.ids().size(),
             selection.lengths().values().stream().mapToDouble(Double::doubleValue).sum()));
-        if (!atlas.plan().blocks().isEmpty()) lines.add("Planned coverage " + atlas.plan().percent() + "%");
+        if (!atlas.plan().blocks().isEmpty()) lines.add(atlas.plan().coverageLabel());
         HunterSelectionView.View shown = HunterSelectionView.shown(server);
         if (shown != null) lines.add(CoordinateCensor.apply(shown.text()));
         return lines;

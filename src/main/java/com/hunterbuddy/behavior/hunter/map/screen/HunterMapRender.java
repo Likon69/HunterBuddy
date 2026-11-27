@@ -5,6 +5,7 @@ import com.hunterbuddy.behavior.hunter.journal.activity.HunterActivity;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlas;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasCanvas;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasData;
+import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasGroupLabel;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasMaps;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasScene;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasTarget;
@@ -23,7 +24,6 @@ import net.minecraft.client.gui.screen.Screen;
 final class HunterMapRender {
     private static final int TOP = HunterMapLayout.TOP;
     private static final int MARGIN = HunterMapLayout.MARGIN;
-    private static final int SHORT_ID = 12;
     private static final int TOOLTIP_PADDING = 3;
     private static final int TOOLTIP_SWATCH = 8;
     private static final int TEXT_COLOR = HunterMapTheme.SCREEN_TEXT;
@@ -61,11 +61,11 @@ final class HunterMapRender {
 
     int bottom() { return HunterMapLayout.bottom(text.get().fontHeight, statusBar.lines(HunterAtlasMaps.atlas(server, dimension.get())).size()); }
 
-    HunterAtlasCanvas drawMap(DrawContext context, int mouseX, int mouseY) {
+    HunterAtlasCanvas drawMap(DrawContext context, int mouseX, int mouseY, HunterAtlasCanvas.Layer layer) {
         context.fill(0, 0, screen.width, screen.height, BACKGROUND);
         HunterAtlas atlas = HunterAtlasMaps.atlas(server, dimension.get());
         HunterAtlasCanvas canvas = new HunterAtlasCanvas(context, view.get(), new HunterGroundPoint(mouseX, mouseY), selection.ids(), terrainTexture);
-        drawAtlas(context, canvas, mouseX, mouseY);
+        drawAtlas(context, canvas, new HunterGroundPoint(mouseX, mouseY), layer);
         if (area.active()) area.draw(context);
         statusBar.draw(context, atlas);
         return canvas;
@@ -75,22 +75,24 @@ final class HunterMapRender {
         HunterAtlas atlas = HunterAtlasMaps.atlas(server, dimension.get());
         HunterAtlasScene.Group group = canvas.group(atlas);
         if (group != null) shortTooltip(context, group.marks().size() == 1 ? markText(atlas,
-            group.marks().getFirst()) : group.marks().size() + " objects | Click to expand", mouseX, mouseY, group.color());
+            group.marks().getFirst()) : HunterAtlasGroupLabel.of(group) + (targetShown.getAsBoolean() ? " | Click to select" : " | Click to zoom"), mouseX, mouseY, group.color());
         else {
-            if (canvas.hover() != null) tooltip(context, canvas.hover(), new HunterGroundPoint(mouseX, mouseY));
-            else shortTooltip(context, (canvas.target(atlas).kind() == HunterAtlasTarget.Kind.TRAIL_CELL ? "Trail | " : "") + canvas.terrainLabel(atlas), mouseX, mouseY, TEXT_COLOR);
+            HunterAtlasTarget target = canvas.target(atlas);
+            String terrain = canvas.terrainLabel(atlas);
+            String label = target.kind() == HunterAtlasTarget.Kind.LOOK_POINT && !targetShown.getAsBoolean() ? terrain : target.hoverLabel(terrain);
+            shortTooltip(context, label, mouseX, mouseY, TEXT_COLOR);
         }
     }
 
-    private void drawAtlas(DrawContext context, HunterAtlasCanvas canvas, int mouseX, int mouseY) {
+    private void drawAtlas(DrawContext context, HunterAtlasCanvas canvas, HunterGroundPoint mouse, HunterAtlasCanvas.Layer layer) {
         HunterDimension shown = dimension.get();
         context.enableScissor(0, TOP, screen.width, Math.max(TOP + 1, screen.height - bottom()));
         HunterAtlas atlas = HunterAtlasMaps.atlas(server, shown);
         canvas.highways(highwayLines, shown);
         canvas.drawTerrain(atlas, 1);
         if (overlay.getAsBoolean()) canvas.overlay(HunterAtlasMaps.atlas(server, shown.opposite()), shown.opposite().project(1));
-        canvas.drawLines(atlas, 1, HunterAtlasCanvas.Layer.PRIMARY);
-        if (targetShown.getAsBoolean() && mouseY >= TOP && mouseY < screen.height - bottom()) canvas.highlight(atlas, canvas.target(atlas), HunterMapTheme.ACCENT);
+        canvas.drawLines(atlas, 1, layer);
+        if (targetShown.getAsBoolean() && mouse.z() >= TOP && mouse.z() < screen.height - bottom()) canvas.highlight(atlas, canvas.target(atlas), HunterMapTheme.ACCENT);
         canvas.selectionPlan(HunterSelectionView.shown(server), shown);
         canvas.activity(HunterActivity.current(server), shown);
         drawPlayer(canvas);
@@ -103,13 +105,6 @@ final class HunterMapRender {
         HunterGroundPoint position = HunterPlayerProjection.onMapOf(dimension.get(), HunterDimension.from(client.world.getRegistryKey().getValue().toString()),
             client.player.getX(), client.player.getZ());
         if (position != null) canvas.player(position, Math.toRadians(client.player.getYaw() + 90));
-    }
-
-    private void tooltip(DrawContext context, HunterAtlasCanvas.Hover hover, HunterGroundPoint mouse) {
-        String id = hover.line().id();
-        double width = HunterAtlasMaps.atlas(server, dimension.get()).width(id);
-        shortTooltip(context, CoordinateCensor.apply((CoordinateCensor.active() ? "branch" : shortId(id)) + " | " + hover.role().label + (width > 0
-            ? " | width " + Math.round(width) + " chunks" : "")), (int) mouse.x(), (int) mouse.z(), HunterAtlasCanvas.idColor(id));
     }
 
     private static String markText(HunterAtlas atlas, HunterAtlasData.Mark mark) {
@@ -127,6 +122,4 @@ final class HunterMapRender {
         context.fill(x, y + 1, x + TOOLTIP_SWATCH - TOOLTIP_PADDING, y + textRenderer.fontHeight - 1, color);
         context.drawTextWithShadow(textRenderer, label, x + TOOLTIP_SWATCH, y, TEXT_COLOR);
     }
-
-    private static String shortId(String id) { return id.substring(0, Math.min(SHORT_ID, id.length())); }
 }

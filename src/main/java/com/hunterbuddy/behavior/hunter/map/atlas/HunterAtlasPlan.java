@@ -4,20 +4,22 @@ import com.hunterbuddy.behavior.hunter.route.line.HunterLineFrame;
 import com.hunterbuddy.behavior.hunter.route.line.HunterLineTrack;
 import com.hunterbuddy.behavior.hunter.route.line.HunterRouteKind;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
-import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
-public record HunterAtlasPlan(List<Block> blocks, List<List<Long>> route, List<List<Long>> transit, List<List<Long>> retraced, int percent, Long returnCell, int frameChunks) {
-    public static final HunterAtlasPlan NONE = new HunterAtlasPlan(List.of(), List.of(), List.of(), List.of(), 0, null, 0);
-    private static final int BLOCK = 8;
-    private static final double REACHED_SHARE = 0.5;
+public record HunterAtlasPlan(List<Block> blocks, List<List<Long>> route, List<List<Long>> transit, List<List<Long>> retraced,
+                              int percent, int plannedPercent, Long returnCell, int frameChunks) {
+    public static final HunterAtlasPlan NONE = new HunterAtlasPlan(List.of(), List.of(), List.of(), List.of(), 0, 0, null, 0);
+    public enum Observation { PREVIEW, OBSERVED, REMAINING }
 
-    public record Block(int x, int z, int size, boolean reached) {}
+    public record Block(int x, int z, int size, Observation observation) {
+        private Block scaled(double factor) {
+            double left = x * factor, top = z * factor, width = size * factor;
+            Observation shown = observation == Observation.OBSERVED && (width < 1 || left != Math.floor(left) || top != Math.floor(top)) ? Observation.PREVIEW : observation;
+            return new Block((int) Math.floor(left), (int) Math.floor(top), Math.max(1, (int) Math.round(width)), shown);
+        }
+    }
 
     public HunterAtlasPlan {
         blocks = List.copyOf(blocks);
@@ -27,10 +29,9 @@ public record HunterAtlasPlan(List<Block> blocks, List<List<Long>> route, List<L
     }
 
     public HunterAtlasPlan scaled(double toOther) {
-        List<Block> scaled = blocks.stream().map(block -> new Block((int) Math.floor(block.x() * toOther), (int) Math.floor(block.z() * toOther),
-            Math.max(1, (int) Math.round(block.size() * toOther)), block.reached())).toList();
+        List<Block> scaled = blocks.stream().map(block -> block.scaled(toOther)).toList();
         return new HunterAtlasPlan(scaled, route.stream().map(leg -> scaleLeg(leg, toOther)).toList(), transit.stream().map(leg -> scaleLeg(leg, toOther)).toList(), retraced.stream().map(leg -> scaleLeg(leg, toOther)).toList(),
-            percent, returnCell == null ? null : scaleCell(returnCell, toOther), (int) Math.ceil(frameChunks * toOther));
+            percent, plannedPercent, returnCell == null ? null : scaleCell(returnCell, toOther), (int) Math.ceil(frameChunks * toOther));
     }
 
     public static List<List<Long>> transitBetween(List<HunterLineTrack> tracks) {
@@ -68,22 +69,11 @@ public record HunterAtlasPlan(List<Block> blocks, List<List<Long>> route, List<L
     }
 
     public static HunterAtlasPlan of(List<HunterLineTrack> tracks, List<List<Long>> transit, Set<Long> seen, Long returnCell) {
-        Map<Long, int[]> bins = new HashMap<>();
-        long total = 0, reachedTotal = 0;
-        for (HunterLineTrack track : tracks) {
-            Set<Long> reachable = seen != null ? seen : new LongOpenHashSet(track.reachable());
-            for (long cell : track.cells()) {
-                int[] bin = bins.computeIfAbsent(HunterCell.key(Math.floorDiv(HunterCell.x(cell), BLOCK), Math.floorDiv(HunterCell.z(cell), BLOCK)), key -> new int[2]);
-                bin[0]++;
-                total++;
-                if (reachable.contains(cell)) {
-                    bin[1]++;
-                    reachedTotal++;
-                }
-            }
-        }
-        List<Block> blocks = new ArrayList<>();
-        bins.forEach((key, bin) -> blocks.add(new Block(HunterCell.x(key) * BLOCK, HunterCell.z(key) * BLOCK, BLOCK, bin[1] >= bin[0] * REACHED_SHARE)));
-        return new HunterAtlasPlan(blocks, legs(tracks, false), transit, legs(tracks, true), total == 0 ? 100 : (int) Math.round(100.0 * reachedTotal / total), returnCell, HunterLineFrame.radius(tracks));
+        HunterAtlasCoverage.View coverage = HunterAtlasCoverage.of(tracks, seen);
+        return new HunterAtlasPlan(coverage.blocks(), legs(tracks, false), transit, legs(tracks, true), coverage.percent(), coverage.plannedPercent(), returnCell, HunterLineFrame.radius(tracks));
+    }
+
+    public String coverageLabel() {
+        return percent < 0 ? "Planned coverage: " + plannedPercent + "% (estimate)" : "Observed during this line: " + percent + "% | Planned: " + plannedPercent + "%";
     }
 }

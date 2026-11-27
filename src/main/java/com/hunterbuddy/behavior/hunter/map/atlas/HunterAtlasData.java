@@ -21,6 +21,13 @@ public final class HunterAtlasData {
         public final int color;
         public final String label;
         Marker(int color, String label) { this.color = color; this.label = label; }
+
+        public boolean portal() {
+            return switch (this) {
+                case BOT_PORTAL, USER_PORTAL, PORTAL, USED_PORTAL -> true;
+                default -> false;
+            };
+        }
     }
 
     public enum Role {

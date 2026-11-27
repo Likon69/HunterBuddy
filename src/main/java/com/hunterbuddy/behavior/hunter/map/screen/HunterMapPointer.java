@@ -18,8 +18,6 @@ final class HunterMapPointer {
 
         void selectArea(Click click);
 
-        void menuAt(Click click);
-
         void stopFollowing();
     }
 
@@ -70,9 +68,8 @@ final class HunterMapPointer {
     }
 
     void released(Click click) {
-        if (area.active() && moved) { targets.selectArea(click); targets.menuAt(click); }
+        if (area.active() && moved) targets.selectArea(click);
         else if (clicked(click)) targets.select(click);
-        else if (menuReleased(click)) targets.menuAt(click);
         area.end();
         press = null;
         moved = false;
@@ -95,5 +92,4 @@ final class HunterMapPointer {
 
     private boolean clicked(Click click) { return press != null && !moved && click.button() == 0; }
 
-    private boolean menuReleased(Click click) { return press != null && !moved && click.button() == RIGHT_BUTTON && dragButton == RIGHT_BUTTON; }
 }

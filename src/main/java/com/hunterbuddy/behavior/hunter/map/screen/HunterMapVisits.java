@@ -11,7 +11,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-public final class HunterMapVisits {
+public final class HunterMapVisits implements HunterMapPointPlacement.Edits {
     public enum Placement {
         QUEUED("queued"), STORED("stored");
 
@@ -50,6 +50,8 @@ public final class HunterMapVisits {
     public Placement add(long cell) { return place(HunterMapOrders.Kind.ADD_VISIT, cell); }
 
     public Placement remove(long cell) { return place(HunterMapOrders.Kind.REMOVE_VISIT, cell); }
+
+    public void refreshStored() { if (!lineHere.getAsBoolean() && !lineThere.getAsBoolean()) stored.run(); }
 
     private Placement place(HunterMapOrders.Kind kind, long cell) {
         if (lineHere.getAsBoolean()) {

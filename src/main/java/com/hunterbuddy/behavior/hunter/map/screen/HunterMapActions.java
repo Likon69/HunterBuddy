@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.function.Supplier;
 import net.minecraft.client.MinecraftClient;
 
-final class HunterMapMenuActions implements HunterMapMenuEntries.Actions {
+final class HunterMapActions implements HunterMapActionEntries.Actions {
     private static final int MAX_FORGET_REGIONS = HunterMapForgetting.MAX_REGIONS;
     private static final String SELECTION_CROSS = "selection:cross";
 
@@ -23,20 +23,16 @@ final class HunterMapMenuActions implements HunterMapMenuEntries.Actions {
     private final Supplier<HunterDimension> dimension;
     private final HunterMapBranchSelection selection;
     private final HunterMapConfirmations confirmations;
-    private final HunterMapMenu menu;
     private final HunterMapVisible visible;
-    private final Runnable reopen;
     private final Runnable clearSelection;
 
-    HunterMapMenuActions(String server, Supplier<HunterDimension> dimension, HunterMapBranchSelection selection, HunterMapConfirmations confirmations,
-                         HunterMapMenu menu, HunterMapVisible visible, Runnable reopen, Runnable clearSelection) {
+    HunterMapActions(String server, Supplier<HunterDimension> dimension, HunterMapBranchSelection selection, HunterMapConfirmations confirmations,
+                         HunterMapVisible visible, Runnable clearSelection) {
         this.server = server;
         this.dimension = dimension;
         this.selection = selection;
         this.confirmations = confirmations;
-        this.menu = menu;
         this.visible = visible;
-        this.reopen = reopen;
         this.clearSelection = clearSelection;
     }
 
@@ -45,7 +41,6 @@ final class HunterMapMenuActions implements HunterMapMenuEntries.Actions {
     void crossFollowSelection() {
         if (!SELECTION_CROSS.equals(confirmations.crossPending())) {
             confirmations.askCross(SELECTION_CROSS);
-            if (menu.isOpen()) reopen.run();
             return;
         }
         confirmations.clearCross();
@@ -77,7 +72,6 @@ final class HunterMapMenuActions implements HunterMapMenuEntries.Actions {
         List<HunterAtlasData.Mark> points = visible.points();
         if (confirmations.forgetVisiblePending() < 0) {
             confirmations.askForgetVisible(points.size());
-            reopen.run();
             return;
         }
         confirmations.clearForgetVisible();
@@ -99,7 +93,6 @@ final class HunterMapMenuActions implements HunterMapMenuEntries.Actions {
         if (points.isEmpty()) return;
         if (confirmations.forgetSelectedPending() != points.size()) {
             confirmations.askForgetSelected(points.size());
-            reopen.run();
             return;
         }
         confirmations.clearForgetSelected();
@@ -136,7 +129,6 @@ final class HunterMapMenuActions implements HunterMapMenuEntries.Actions {
         if (HunterJournal.get().running() || regions > MAX_FORGET_REGIONS) return;
         if (confirmations.forgetPending() != regions) {
             confirmations.askForgetRegions(regions);
-            reopen.run();
             return;
         }
         confirmations.clearForgetRegions();
@@ -162,7 +154,6 @@ final class HunterMapMenuActions implements HunterMapMenuEntries.Actions {
         String key = "cell:" + target.cell();
         if (!key.equals(confirmations.crossPending())) {
             confirmations.askCross(key);
-            reopen.run();
             return;
         }
         confirmations.clearCross();
@@ -170,25 +161,13 @@ final class HunterMapMenuActions implements HunterMapMenuEntries.Actions {
     }
 
     @Override
-    public boolean inCorridor(HunterAtlasTarget target) { return HunterAtlasMaps.atlas(server, dimension.get()).inCorridor(target.cell()); }
-
-    @Override
     public boolean onTrailCell(HunterAtlasTarget target) { return HunterAtlasMaps.atlas(server, dimension.get()).terrain().trailAt(target.cell()); }
-
-    @Override
-    public void lookHere(HunterAtlasTarget target) { visits().add(target.cell()); }
-
-    @Override
-    public void removeLook(HunterAtlasTarget target) { visits().remove(target.cell()); }
-
-    private HunterMapVisits visits() { return HunterMapVisits.forMap(server, dimension); }
 
     @Override
     public void crossBranch(HunterAtlasTarget target) {
         String key = "branch:" + target.line().id();
         if (!key.equals(confirmations.crossPending())) {
             confirmations.askCross(key);
-            reopen.run();
             return;
         }
         confirmations.clearCross();
@@ -199,7 +178,6 @@ final class HunterMapMenuActions implements HunterMapMenuEntries.Actions {
     public void crossPortal(HunterAtlasData.Mark mark) {
         if (!mark.id().equals(confirmations.crossPending())) {
             confirmations.askCross(mark.id());
-            reopen.run();
             return;
         }
         confirmations.clearCross();
@@ -220,7 +198,6 @@ final class HunterMapMenuActions implements HunterMapMenuEntries.Actions {
     public void copy(HunterAtlasTarget target) {
         if (CoordinateCensor.active() && !confirmations.copyPending()) {
             confirmations.askCopy();
-            reopen.run();
             return;
         }
         confirmations.confirmCopy();

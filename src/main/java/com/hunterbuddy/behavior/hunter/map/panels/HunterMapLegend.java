@@ -10,13 +10,15 @@ public final class HunterMapLegend {
     private static final String[] TERRAIN = {"Old trail", "Modern trail", "Flown", "Received", "Fresh (other)"};
     private static final int[] TERRAIN_STATES = {5, 2, 4, 3, 8};
     private static final String[] SHAPES = {"Square: marker group (with its count)", "Circle: step of the plan", "Arrow: the bot",
-        "Yellow dot: frontier", "Thick rose line: selected branch"};
+        "Yellow dot: frontier", "Rose ring: selected target", "Number: point to look at"};
+    private record LineState(String label, int color) {}
+    private static final LineState[] LINE_STATES = {new LineState("Observed during this line", HunterMapTheme.PLAN_REACHED),
+        new LineState("Still to observe", HunterMapTheme.PLAN_UNREACHED), new LineState("Selection / preview band", HunterMapTheme.SELECTED)};
     private static final int PADDING = 8;
     private static final int PANEL = HunterMapTheme.PANEL;
     private static final int BORDER = HunterMapTheme.BORDER;
     private static final int TEXT = HunterMapTheme.TEXT;
     private static final int TITLE = HunterMapTheme.ACCENT;
-    private static final int MAGENTA = HunterMapTheme.SELECTED;
     private boolean open;
     private int x;
     private int y;
@@ -31,10 +33,11 @@ public final class HunterMapLegend {
         int widest = 0;
         for (String line : SHAPES) widest = Math.max(widest, text.getWidth(line));
         for (String line : TERRAIN) widest = Math.max(widest, text.getWidth(line) + text.fontHeight + 2);
+        for (LineState state : LINE_STATES) widest = Math.max(widest, text.getWidth(state.label()) + text.fontHeight + 2);
         return widest + PADDING * 2;
     }
 
-    private int height(TextRenderer text) { return (TERRAIN.length + SHAPES.length + 2) * (text.fontHeight + 3) + PADDING * 2; }
+    private int height(TextRenderer text) { return (TERRAIN.length + SHAPES.length + LINE_STATES.length + 3) * (text.fontHeight + 3) + PADDING * 2; }
 
     public void draw(DrawContext context, TextRenderer text) {
         if (!open) return;
@@ -49,10 +52,17 @@ public final class HunterMapLegend {
             context.drawTextWithShadow(text, TERRAIN[index], x + PADDING + text.fontHeight + 2, row, TEXT);
             row += line;
         }
+        context.drawTextWithShadow(text, "Line", x + PADDING, row, TITLE);
+        row += line;
+        for (LineState state : LINE_STATES) {
+            context.fill(x + PADDING, row + 1, x + PADDING + text.fontHeight - 2, row + text.fontHeight - 1, state.color());
+            context.drawTextWithShadow(text, state.label(), x + PADDING + text.fontHeight + 2, row, TEXT);
+            row += line;
+        }
         context.drawTextWithShadow(text, "Shapes", x + PADDING, row, TITLE);
         row += line;
         for (String shape : SHAPES) {
-            context.drawTextWithShadow(text, shape, x + PADDING, row, shape.contains("magenta") ? MAGENTA : TEXT);
+            context.drawTextWithShadow(text, shape, x + PADDING, row, TEXT);
             row += line;
         }
     }

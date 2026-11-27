@@ -7,8 +7,8 @@ import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasTarget;
 import java.util.ArrayList;
 import java.util.List;
 
-final class HunterMapMenuEntries {
-    interface Actions {
+public final class HunterMapActionEntries {
+    public interface Actions {
         void explore(HunterAtlasData.Line line);
         void forget(HunterAtlasData.Mark mark);
         void go(HunterAtlasData.Mark mark);
@@ -17,10 +17,7 @@ final class HunterMapMenuEntries {
         String crossBranchLabel(HunterAtlasTarget target);
         String crossLookLabel(HunterAtlasTarget target);
         void crossLook(HunterAtlasTarget target);
-        boolean inCorridor(HunterAtlasTarget target);
         boolean onTrailCell(HunterAtlasTarget target);
-        void lookHere(HunterAtlasTarget target);
-        void removeLook(HunterAtlasTarget target);
         void crossBranch(HunterAtlasTarget target);
         void crossPortal(HunterAtlasData.Mark mark);
         String forgetExploredLabel();
@@ -34,12 +31,13 @@ final class HunterMapMenuEntries {
         void copy(HunterAtlasTarget target);
     }
 
-    record Entry(String label, Runnable action) {}
+    public record Entry(String label, Runnable action) {}
 
-    private HunterMapMenuEntries() {}
+    private HunterMapActionEntries() {}
 
-    static List<Entry> of(HunterAtlasTarget target, Actions actions, boolean editable) {
-        if (!editable || target.kind() == HunterAtlasTarget.Kind.EMPTY) return List.of();
+    public static List<Entry> of(HunterAtlasTarget target, Actions actions, boolean editable) {
+        if (!editable) return List.of();
+        if (target.kind() == HunterAtlasTarget.Kind.EMPTY) return List.of();
         List<Entry> entries = new ArrayList<>(orders(target, actions));
         if (target.kind() == HunterAtlasTarget.Kind.TRAIL_CELL || target.kind() == HunterAtlasTarget.Kind.BRANCH) entries.addAll(tools(actions));
         entries.add(new Entry(actions.copyLabel(), () -> actions.copy(target)));
@@ -59,10 +57,8 @@ final class HunterMapMenuEntries {
                     entries.add(new Entry("Fly here", () -> actions.goCell(target)));
                     entries.add(new Entry(actions.crossLookLabel(target), () -> actions.crossLook(target)));
                 }
-                if (actions.inCorridor(target)) entries.add(new Entry("Look here too", () -> actions.lookHere(target)));
             }
-            case LOOK_POINT -> entries.add(new Entry("Remove this point", () -> actions.removeLook(target)));
-            case EMPTY -> {}
+            case LOOK_POINT, EMPTY -> {}
         }
         return entries;
     }
@@ -76,7 +72,7 @@ final class HunterMapMenuEntries {
 
     private static Entry logged(HunterAtlasTarget target, Entry entry) {
         return new Entry(entry.label(), () -> {
-            HunterBuddyAddon.LOG.info("HunterBot MAP_MENU target=" + target.kind() + " entry=" + entry.label());
+            HunterBuddyAddon.LOG.info("HunterBot MAP_ACTION target=" + target.kind() + " entry=" + entry.label());
             entry.action().run();
         });
     }
