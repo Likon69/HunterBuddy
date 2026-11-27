@@ -65,8 +65,12 @@ public final class HunterAirCrossing {
     private static Node findFrameSite(HunterCheckContext check, int step, HunterCheckRecord.Result failure) {
         return guard("platform-standing", check::freePlatformStanding,
             checkFallback("SITE_CHECK", new Sequence("find-aerial-frame-site",
-                new HunterBeginStage(check, "SITE_CHECK"), awaitPlacedCells(check), new Timeout(step, new HunterFindAerialSite(check)),
-                new HunterNoteSiteReached(check)), shiftOrAbort(check, "SITE_CHECK", failure)));
+                new HunterBeginStage(check, "SITE_CHECK"), awaitPlacedCells(check), HunterHoldOnSupport.during(check, awaitOnSupport(check)),
+                new Timeout(step, new HunterFindAerialSite(check)), new HunterNoteSiteReached(check)), shiftOrAbort(check, "SITE_CHECK", failure)));
+    }
+
+    private static Node awaitOnSupport(HunterCheckContext check) {
+        return new WaitUntil(new Condition("feet-on-the-support", sensors -> HunterHoldOnSupport.onSupport(check)), PENDING_WAIT_TICKS);
     }
 
     private static Node awaitPlacedCells(HunterCheckContext check) {

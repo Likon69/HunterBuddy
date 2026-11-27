@@ -14,6 +14,7 @@ import com.hunterbuddy.behavior.hunter.crossing.passage.HunterPortalPassageTree;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterIgniteFrame;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAnchorSupport;
 import com.hunterbuddy.behavior.mc.inventory.InventoryLayout;
+import com.hunterbuddy.behavior.hunter.crossing.approach.HunterHoldOnSupport;
 import com.hunterbuddy.behavior.nodes.flow.Condition;
 import com.hunterbuddy.behavior.nodes.flow.Deferred;
 import com.hunterbuddy.behavior.nodes.world.PlaceBlock;
@@ -60,11 +61,20 @@ public final class HunterPortalCheckTree {
             route.outputs(), route.journal()));
         actions.add(supportUnlessSolid(check, approachSupport(check)));
         actions.add(bodyClearOfTheFrame(check));
+        var placements = new ArrayList<Node>();
         for (BlockPos pos : check.portalState().site().frame()) {
-            actions.addAll(placeFrameBlock(check, key, pos));
+            placements.add(onSupportOrLeft(check));
+            placements.addAll(placeFrameBlock(check, key, pos));
         }
+        actions.add(HunterHoldOnSupport.during(check, new Sequence("place-the-frame-blocks", placements.toArray(Node[]::new))));
         actions.add(new Condition("frame-complete", sensors -> frameComplete(check)));
         return new Retry(FRAME_PASSES, 0, new Sequence("place-frame-in-air", actions.toArray(Node[]::new)));
+    }
+
+    private static Node onSupportOrLeft(HunterCheckContext check) {
+        return new Selector("on-the-support-or-left-it",
+            new Condition("feet-on-the-support", sensors -> HunterHoldOnSupport.onSupport(check)),
+            new Fail(FailureCode.NO_OPTION, "left the support: no frame click from below"));
     }
 
     private static Node bodyClearOfTheFrame(HunterCheckContext check) {

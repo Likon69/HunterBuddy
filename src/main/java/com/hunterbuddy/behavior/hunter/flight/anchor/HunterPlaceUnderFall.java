@@ -57,7 +57,10 @@ public final class HunterPlaceUnderFall extends Action {
         try {
             Sensors sensors = ctx.sensors();
             if (sensors.inLava()) return fail(FailureCode.REFUSED, "in lava while dropping");
-            if (HunterGroundBelow.dryFloorUnderfoot(route.world())) return finish(ctx, route.world().feet().down());
+            if (HunterGroundBelow.dryFloorUnderfoot(route.world())) {
+                if (sentCell != null && !confirmedNoted && !route.world().state(sentCell).isReplaceable()) noteConfirmed(ctx);
+                return finish(ctx, route.world().feet().down());
+            }
             if (ctx.tick() - startedAt >= FALLBACK_TICKS) return fail(FailureCode.NOT_CONFIRMED, "falling anchor was not placed within the catch budget");
             if (sentCell == null) {
                 BlockPos fallback = HunterDropPhysics.driftCompensatedLandingPos(HunterDropPhysics.Motion.of(sensors));

@@ -9,6 +9,7 @@ import com.hunterbuddy.behavior.hunter.regear.site.HunterRegearBox;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.nodes.flow.Condition;
 import com.hunterbuddy.behavior.nodes.flow.If;
+import com.hunterbuddy.behavior.hunter.crossing.approach.HunterHoldOnSupport;
 import com.hunterbuddy.behavior.nodes.flow.Parallel;
 import com.hunterbuddy.behavior.nodes.flow.ParallelPolicy;
 import com.hunterbuddy.behavior.nodes.recovery.RestartPolicy;
@@ -80,13 +81,15 @@ public final class HunterAirAnchorTree {
         return new Sequence("place-anchor",
             new Condition("anchor-column-allowed", sensors -> site.crossing() || site.dropColumnAllowed(sensors)),
             new Condition("no-lava-near-anchor", sensors -> site.crossing() || noLavaBelow(route)),
-            leasedPlacement(route, anchor),
+            leasedPlacement(route, anchor, site.crossing()),
             site.noteAnchor().apply(anchor));
     }
 
-    private static Node leasedPlacement(HunterRoute route, Key<BlockPos> anchor) {
-        return new Timeout(PLACE_TICKS, new WithLease(Set.of(Resource.SLOT, Resource.LOOK, Resource.INTERACT), LeasePolicy.WAIT,
+    private static Node leasedPlacement(HunterRoute route, Key<BlockPos> anchor, boolean crossing) {
+        Node placement = new Timeout(PLACE_TICKS, new WithLease(Set.of(Resource.SLOT, Resource.LOOK, Resource.INTERACT), LeasePolicy.WAIT,
             new HunterPlaceUnderFall(route, anchor)));
+        if (!crossing) return placement;
+        return HunterHoldOnSupport.during(route, () -> null, placement);
     }
 
     public static boolean noLavaBelow(HunterRoute route) {
