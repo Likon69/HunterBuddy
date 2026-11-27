@@ -31,6 +31,8 @@ final class HunterApproachDirection {
         return aimed && fixedFor != null && (fixedFor.getX() != point.getX() || fixedFor.getZ() != point.getZ());
     }
 
+    boolean usableFor(BlockPos point) { return aimed && !fixedForAnotherColumn(point); }
+
     static boolean due(boolean aimed, boolean refined, boolean near, boolean passed) { return !aimed || !refined && near && !passed; }
 
     void reset(BlockPos target) {

@@ -77,6 +77,8 @@ public final class HunterAirApproach {
             + (sensors.z() - point.getZ() - 0.5) * direction.z() > 0;
     }
 
+    public boolean passedOnItsOwnDirection(Sensors sensors) { return direction.usableFor(target.get()) && passed(sensors); }
+
     private static double horizontalDistance(Sensors sensors, BlockPos point) {
         return Math.hypot(point.getX() + 0.5 - sensors.x(), point.getZ() + 0.5 - sensors.z());
     }

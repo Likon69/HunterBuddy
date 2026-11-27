@@ -26,7 +26,7 @@ final class HunterSearchView {
 
     boolean lineVertexReached(Sensors sensors) {
         return route.lineRun().lineActive() && route.search().targetPresent() && !sensors.gliding() && !HunterSearchTree.overworldLine(route)
-            && (targetApproach.distance(sensors) <= route.settings().decimal("air-arrival-blocks") || targetApproach.passed(sensors));
+            && (targetApproach.distance(sensors) <= route.settings().decimal("air-arrival-blocks") || targetApproach.passedOnItsOwnDirection(sensors));
     }
 
     boolean surveyLengthReached() {
