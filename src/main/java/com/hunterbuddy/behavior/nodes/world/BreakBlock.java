@@ -108,8 +108,7 @@ public final class BreakBlock extends Action {
         var player = world.client().player;
         if (!BlockReach.within(player.getEyePos(), pos, player.getBlockInteractionRange())) return fail(FailureCode.UNREACHABLE, "mining position is out of reach");
         if (!mining.canQueue(pos)) return new Running("HMine is finishing its engaged block");
-        boolean overTheEyes = pos.getX() == (int) Math.floor(eyes.x()) && pos.getZ() == (int) Math.floor(eyes.z());
-        LookChoice choice = chooseLook(straightUp, overTheEyes, this.silent, vanillaVisible, mining.vanilla(pos));
+        LookChoice choice = chooseLook(straightUp, this.silent, vanillaVisible, mining.vanilla(pos));
         boolean silent = choice == LookChoice.TOWARDS_SILENT;
         LookIntent desired = Conditions.towards(eyes, center);
         LookIntent look = choice == LookChoice.STRAIGHT_UP_VISIBLE ? new LookIntent(ctx.sensors().yaw(), STRAIGHT_UP_DEGREES, false)
@@ -143,11 +142,8 @@ public final class BreakBlock extends Action {
 
     enum LookChoice { STRAIGHT_UP_VISIBLE, TOWARDS_SILENT, TOWARDS_VISIBLE }
 
-    static LookChoice chooseLook(boolean straightUp, boolean overTheEyes, boolean baseSilent, boolean vanillaVisible, boolean vanilla) {
-        if (straightUp) {
-            if (overTheEyes) return LookChoice.STRAIGHT_UP_VISIBLE;
-            return vanilla ? LookChoice.TOWARDS_VISIBLE : LookChoice.TOWARDS_SILENT;
-        }
+    static LookChoice chooseLook(boolean straightUp, boolean baseSilent, boolean vanillaVisible, boolean vanilla) {
+        if (straightUp) return LookChoice.STRAIGHT_UP_VISIBLE;
         return baseSilent && !(vanillaVisible && vanilla) ? LookChoice.TOWARDS_SILENT : LookChoice.TOWARDS_VISIBLE;
     }
 

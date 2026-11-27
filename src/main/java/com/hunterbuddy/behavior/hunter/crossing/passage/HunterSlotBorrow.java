@@ -13,7 +13,7 @@ final class HunterSlotBorrow {
 
     HunterSlotBorrow(HunterRoute route) { this.route = route; }
 
-    static boolean mayFire(boolean gliding, boolean due, boolean stopDue) { return gliding && due && !stopDue; }
+    static boolean mayFire(boolean gliding, boolean due, boolean stopDue, boolean lookingStraightUp) { return gliding && due && !stopDue && lookingStraightUp; }
 
     String refusal() { return refusal; }
 

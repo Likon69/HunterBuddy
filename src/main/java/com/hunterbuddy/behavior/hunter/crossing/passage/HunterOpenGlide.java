@@ -30,6 +30,8 @@ final class HunterOpenGlide extends Action {
         centredNoted = false;
     }
 
+    static String stage(boolean onGround, HunterCentring.Offset offset) { return !onGround ? "airborne" : offset.off() ? "uncentred" : "centred"; }
+
     static boolean jumpWanted(boolean onGround, double velocityY) { return onGround || velocityY < 0; }
 
     @Override
@@ -45,7 +47,7 @@ final class HunterOpenGlide extends Action {
         }
         if (!centredNoted) {
             centredNoted = true;
-            log.accept(String.format(java.util.Locale.ROOT, "ROCKET_ASCENT stage=centred dx=%.2f dz=%.2f", offset.dx(), offset.dz()));
+            log.accept(String.format(java.util.Locale.ROOT, "ROCKET_ASCENT stage=%s dx=%.2f dz=%.2f off=%b", stage(sensors.onGround(), offset), offset.dx(), offset.dz(), offset.off()));
         }
         boolean press = jumpWanted(sensors.onGround(), sensors.velocityY()) && !lastPressed;
         lastPressed = press;

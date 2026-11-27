@@ -55,25 +55,26 @@ final class HunterRocketAscent {
                     (from, to) -> "ROCKET_ASCENT stage=step-out dug=0 from=" + from.toShortString() + " to=" + to.toShortString())),
             new Sequence("dig-out-of-the-frame",
                 new Condition("a-neighbour-column-can-be-dug", sensors -> HunterAscentColumn.digOutCell(world, route.outputs()) != null),
-                new Deferred("dig-then-walk-to-the-column", () -> {
-                    BlockPos from = world.feet();
-                    BlockPos to = HunterAscentColumn.digOutCell(world, route.outputs());
-                    int[] dug = {0};
-                    return new Sequence("dig-the-neighbour-column", digIfSolid(route, run, to, dug), digIfSolid(route, run, to.up(), dug),
-                        new InventoryMilestone("note-step-out-dug", ctx -> route.runtime().log("ROCKET_ASCENT stage=step-out dug=" + dug[0]
-                            + " from=" + from.toShortString() + " to=" + to.toShortString())),
-                        new Deferred("walk-into-the-dug-column", () -> GroundTravel.withoutBreaking(to, route.baritone(), route.outputs())));
-                })),
+                new Deferred("dig-then-walk-to-the-column", () -> digColumn(route, run, world.feet(), HunterAscentColumn.digOutCell(world, route.outputs())))),
             new Deferred("no-neighbour-column-can-be-dug", () -> {
                 route.runtime().log("ROCKET_ASCENT stage=step-out dug=0 from=" + world.feet().toShortString() + " to=none reason=no-neighbour-column-can-be-dug");
                 return new Fail(FailureCode.NO_OPTION, "no-neighbour-column-can-be-dug");
             }));
     }
 
+    static Node digColumn(HunterRoute route, HunterAscentRun run, BlockPos from, BlockPos to) {
+        int[] dug = {0};
+        return new Sequence("dig-the-neighbour-column", digIfSolid(route, run, to, dug), digIfSolid(route, run, to.up(), dug),
+            new InventoryMilestone("note-step-out-dug", ctx -> route.runtime().log("ROCKET_ASCENT stage=step-out dug=" + dug[0]
+                + " from=" + from.toShortString() + " to=" + to.toShortString())),
+            new Deferred("walk-into-the-dug-column", () -> GroundTravel.withoutBreaking(to, route.baritone(), route.outputs())));
+    }
+
     private static Node digIfSolid(HunterRoute route, HunterAscentRun run, BlockPos pos, int[] dug) {
         return new Selector("dig-if-solid",
             new Condition("already-open", sensors -> route.world().state(pos).isAir()),
-            new Sequence("dig-and-count", HunterAscentSteps.mine(route, run, ctx -> pos, HunterAscentSteps.Standing.ANYWHERE), new InventoryMilestone("count-dug", ctx -> dug[0]++)));
+            new Sequence("dig-and-count", new Timeout(HunterAscentCheck.BREAK_LIMIT_TICKS, HunterAscentSteps.mine(route, run, ctx -> pos, HunterAscentSteps.Standing.ANYWHERE)),
+            new InventoryMilestone("count-dug", ctx -> dug[0]++)));
     }
 
     private static Node headroom(HunterRoute route, HunterAscentRun run) {

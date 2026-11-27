@@ -12,11 +12,8 @@ final class HunterAscentCheck {
     private static final double JUMP_HEIGHT_BLOCKS = 1.25;
     private static final double BODY_HEIGHT_BLOCKS = 1.8;
     static final int HEADROOM_CELLS = (int) Math.ceil(JUMP_HEIGHT_BLOCKS + BODY_HEIGHT_BLOCKS);
-    static final int BOOST_TICKS_PER_FLIGHT_LEVEL = 10;
-    static final int PLAIN_ROCKET_FLIGHT_LEVEL = 1;
-    static final int ROCKET_OVERLAP_TICKS = 4;
-    static final int ROCKET_SPACING_TICKS = BOOST_TICKS_PER_FLIGHT_LEVEL * (1 + PLAIN_ROCKET_FLIGHT_LEVEL);
-    static final int PIN_WINDOW_TICKS = ROCKET_SPACING_TICKS * 3;
+    static final int USER_ROCKET_SPACING_TICKS = 30;
+    static final int PIN_WINDOW_TICKS = USER_ROCKET_SPACING_TICKS * 3;
     static final int PICKAXE_STONE_BREAK_TICKS = 20;
     static final int ROCKET_MARGIN = 2;
     static final int BREAK_LIMIT_TICKS = 300;
@@ -32,7 +29,7 @@ final class HunterAscentCheck {
 
     static int rocketsNeeded(HunterAscentColumn.Reading column, int ticksPerBlock, int handoffBlocks) {
         int ticks = column.solidBlocks() * ticksPerBlock + (column.airBlocks() + handoffBlocks) / BLOCKS_PER_BOOST_TICK;
-        return Math.ceilDiv(ticks, ROCKET_SPACING_TICKS) + ROCKET_MARGIN;
+        return Math.ceilDiv(ticks, USER_ROCKET_SPACING_TICKS) + ROCKET_MARGIN;
     }
 
     static String refusal(HunterRoute route, Sensors sensors, HunterAscentColumn.Reading column, int handoffBlocks) {

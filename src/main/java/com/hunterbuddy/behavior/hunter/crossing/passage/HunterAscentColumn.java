@@ -60,7 +60,7 @@ public final class HunterAscentColumn {
     static List<BlockPos> ceiling(WorldReader world) {
         var player = world.client().player;
         Box box = player.getBoundingBox();
-        return HunterAscentCeiling.cells(box.minX, box.maxX, box.minZ, box.maxZ, box.maxY, player.getEyePos(), player.getBlockInteractionRange(), pos -> full(world, pos));
+        return HunterAscentCeiling.cells(box.maxY, player.getEyePos(), player.getBlockInteractionRange(), pos -> full(world, pos));
     }
 
     static BlockPos headroomBlock(WorldReader world, int cells) {
