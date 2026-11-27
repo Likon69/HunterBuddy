@@ -4,12 +4,21 @@ import com.hunterbuddy.behavior.hunter.route.composition.HunterSettings;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterPlayerView;
 
 public final class HunterPortalMaterials {
+    private static final int PORTAL_OBSIDIAN = 14;
+
     private HunterPortalMaterials() {}
 
     public static String refusal(HunterPlayerView player, HunterSettings settings) {
-        if (player.obsidian() < 14 + settings.integer("portal-obsidian-reserve")) return "fourteen obsidian plus reserve required";
+        if (obsidianShort(player.obsidian(), PORTAL_OBSIDIAN + settings.integer("portal-obsidian-reserve"))) return "fourteen obsidian plus reserve required";
         return toolsRefusal(player);
     }
+
+    public static String returnRefusal(HunterPlayerView player, HunterSettings settings) {
+        if (obsidianShort(player.obsidian(), PORTAL_OBSIDIAN)) return "fourteen obsidian required for the return";
+        return toolsRefusal(player);
+    }
+
+    static boolean obsidianShort(int obsidian, int required) { return obsidian < required; }
 
     public static String toolsRefusal(HunterPlayerView player) {
         if (player.usableFlintAndSteel() == 0) return "usable flint and steel required";

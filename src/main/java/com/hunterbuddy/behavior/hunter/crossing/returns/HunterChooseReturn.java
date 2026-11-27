@@ -42,7 +42,7 @@ public final class HunterChooseReturn extends Action {
             if (route.crossingRun().crossingHold().returnRetryWaiting()) return new Running("waiting before the next return attempt");
             if (deepNether(crossing)) return refuse(crossing);
             String tools = HunterPortalMaterials.toolsRefusal(route.player());
-            String refusal = tools == null ? HunterPortalMaterials.refusal(route.player(), route.settings()) : tools;
+            String refusal = tools == null ? HunterPortalMaterials.returnRefusal(route.player(), route.settings()) : tools;
             if (refusal != null) {
                 route.crossingRun().crossingHold().noteCrossingRefused(true);
                 route.crossingRun().crossingHold().noteCrossingRefusal(refusal);
