@@ -39,7 +39,6 @@ final class HunterMapRender {
     private final HunterMapStatusBar statusBar;
     private final HunterAtlasTerrainTexture terrainTexture = new HunterAtlasTerrainTexture();
     private final HunterHighwayLines highwayLines = new HunterHighwayLines();
-    private int terrainRows;
 
     HunterMapRender(Screen screen, Supplier<TextRenderer> text, String server, Supplier<HunterDimension> dimension, BooleanSupplier overlay,
                     Supplier<HunterAtlasCanvas.View> view, HunterMapBranchSelection selection, HunterMapAreaSelection area,
@@ -52,20 +51,16 @@ final class HunterMapRender {
         this.view = view;
         this.selection = selection;
         this.area = area;
-        statusBar = new HunterMapStatusBar(screen, text, server, selection, panels, this::bottom);
+        statusBar = new HunterMapStatusBar(screen, text, server, selection, panels);
     }
 
     void close() { terrainTexture.close(); }
 
-    int bottom() {
-        return HunterMapLayout.bottom(text.get().fontHeight) + (terrainRows + (selection.ids().isEmpty() ? 0 : 1)
-            + (HunterSelectionView.shown(server) == null ? 0 : 1)) * text.get().fontHeight;
-    }
+    int bottom() { return HunterMapLayout.bottom(text.get().fontHeight, statusBar.lines(HunterAtlasMaps.atlas(server, dimension.get())).size()); }
 
     HunterAtlasCanvas drawMap(DrawContext context, int mouseX, int mouseY) {
         context.fill(0, 0, screen.width, screen.height, BACKGROUND);
         HunterAtlas atlas = HunterAtlasMaps.atlas(server, dimension.get());
-        terrainRows = 1 + (atlas.terrain().loading() ? 1 : 0) + (atlas.unavailable() ? 1 : 0) + (atlas.plan().blocks().isEmpty() ? 0 : 1);
         HunterAtlasCanvas canvas = new HunterAtlasCanvas(context, view.get(), new HunterGroundPoint(mouseX, mouseY), selection.ids(), terrainTexture);
         drawAtlas(context, canvas);
         if (area.active()) area.draw(context);

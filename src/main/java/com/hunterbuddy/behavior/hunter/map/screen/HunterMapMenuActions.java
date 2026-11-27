@@ -26,10 +26,9 @@ final class HunterMapMenuActions implements HunterMapMenuEntries.Actions {
     private final HunterMapVisible visible;
     private final Runnable reopen;
     private final Runnable clearSelection;
-    private final Runnable fit;
 
     HunterMapMenuActions(String server, Supplier<HunterDimension> dimension, HunterMapBranchSelection selection, HunterMapConfirmations confirmations,
-                         HunterMapMenu menu, HunterMapVisible visible, Runnable reopen, Runnable clearSelection, Runnable fit) {
+                         HunterMapMenu menu, HunterMapVisible visible, Runnable reopen, Runnable clearSelection) {
         this.server = server;
         this.dimension = dimension;
         this.selection = selection;
@@ -38,12 +37,9 @@ final class HunterMapMenuActions implements HunterMapMenuEntries.Actions {
         this.visible = visible;
         this.reopen = reopen;
         this.clearSelection = clearSelection;
-        this.fit = fit;
     }
 
-    String crossFollowLabel() {
-        return (SELECTION_CROSS.equals(confirmations.crossPending()) ? "Confirm: cross and follow (" : "Cross and follow selection (") + selection.ids().size() + ")";
-    }
+    String crossFollowLabel() { return confirmable(SELECTION_CROSS, "Cross and follow selection"); }
 
     void crossFollowSelection() {
         if (!SELECTION_CROSS.equals(confirmations.crossPending())) {
@@ -93,7 +89,7 @@ final class HunterMapMenuActions implements HunterMapMenuEntries.Actions {
     @Override
     public String forgetSelectedLabel() {
         int count = visible.selectedPoints().size();
-        return confirmations.forgetSelectedPending() == count ? "Confirm: forget selected points (" + count + ")" : "Forget selected points (" + count + ")";
+        return confirmations.forgetSelectedPending() == count ? "Confirm: forget " + count + " selected points" : "Forget " + count + " selected points";
     }
 
     @Override
@@ -121,7 +117,6 @@ final class HunterMapMenuActions implements HunterMapMenuEntries.Actions {
             target.line() == null ? List.of() : List.of(target.line().id()), dimension.get(), target.cell()));
     }
 
-    @Override
     public void land() {
         HunterMapOrders.place(server, new HunterMapOrders.Order(HunterMapOrders.Kind.LAND, List.of()));
     }
@@ -129,9 +124,9 @@ final class HunterMapMenuActions implements HunterMapMenuEntries.Actions {
     @Override
     public String forgetExploredLabel() {
         int regions = visible.regions();
-        if (HunterJournal.get().running()) return "Forget explored here (stop the bot first)";
-        if (regions > MAX_FORGET_REGIONS) return "Forget explored here (zoom in: " + regions + " > " + MAX_FORGET_REGIONS + " regions)";
-        return confirmations.forgetPending() == regions ? "Confirm: forget explored (" + regions + " regions)" : "Forget explored here";
+        if (HunterJournal.get().running()) return "Forget explored (stop the bot first)";
+        if (regions > MAX_FORGET_REGIONS) return "Forget explored (zoom in: " + regions + " > " + MAX_FORGET_REGIONS + " regions)";
+        return confirmations.forgetPending() == regions ? "Confirm: forget explored (" + regions + " regions)" : "Forget explored";
     }
 
     @Override
@@ -149,10 +144,17 @@ final class HunterMapMenuActions implements HunterMapMenuEntries.Actions {
     }
 
     @Override
-    public String crossLabel(HunterAtlasData.Mark mark) { return mark.id().equals(confirmations.crossPending()) ? "Confirm: cross this portal" : "Cross here"; }
+    public String crossPortalLabel(HunterAtlasData.Mark mark) { return confirmable(mark.id(), "Cross through this portal"); }
 
     @Override
-    public String crossCellLabel(HunterAtlasTarget target) { return ("cell:" + target.cell()).equals(confirmations.crossPending()) ? "Confirm: cross here" : "Cross here"; }
+    public String crossBranchLabel(HunterAtlasTarget target) { return confirmable("cell:" + target.cell(), "Cross here and follow this branch"); }
+
+    @Override
+    public String crossLookLabel(HunterAtlasTarget target) { return confirmable("cell:" + target.cell(), "Cross here and look"); }
+
+    private String confirmable(String key, String label) {
+        return key.equals(confirmations.crossPending()) ? "Confirm: " + Character.toLowerCase(label.charAt(0)) + label.substring(1) : label;
+    }
 
     @Override
     public void crossCell(HunterAtlasTarget target) {
@@ -178,17 +180,12 @@ final class HunterMapMenuActions implements HunterMapMenuEntries.Actions {
         HunterMapOrders.place(server, new HunterMapOrders.Order(HunterMapOrders.Kind.CROSS_PORTAL, List.of(mark.id()), dimension.get(), 0));
     }
 
-    @Override
     public boolean orderActive() { return HunterMapOrders.active(server) || HunterBranchRequest.current(server) != null && HunterBranchRequest.current(server).active(); }
 
-    @Override
     public void cancel() {
         HunterBranchRequest.cancel(server);
         HunterMapOrders.place(server, new HunterMapOrders.Order(HunterMapOrders.Kind.CANCEL, List.of()));
     }
-
-    @Override
-    public void fit() { fit.run(); }
 
     @Override
     public String copyLabel() { return CoordinateCensor.active() && confirmations.copyPending() ? "Confirm: copy coordinates" : "Copy coordinates"; }

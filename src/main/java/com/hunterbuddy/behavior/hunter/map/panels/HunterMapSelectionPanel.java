@@ -12,8 +12,7 @@ import java.util.Set;
 import java.util.function.Supplier;
 
 public final class HunterMapSelectionPanel implements HunterMapSidePanel {
-    private record Key(List<String> ids, List<HunterSelectionPlan.Step> steps, int index, Map<String, String> skipped, boolean censored, List<String> coverage,
-        String crossLabel) {}
+    private record Key(List<String> ids, List<HunterSelectionPlan.Step> steps, int index, Map<String, String> skipped, boolean censored, List<String> coverage, String crossLabel) {}
 
     private static final int MAX_LISTED = 6;
     private static final int SHORT_ID = 12;
@@ -81,8 +80,8 @@ public final class HunterMapSelectionPanel implements HunterMapSidePanel {
         }
         if (order.size() > MAX_LISTED) built.add(HunterMapPanelRow.text("+" + (order.size() - MAX_LISTED) + " more", HunterMapPanelRow.DIM));
         built.add(HunterMapPanelRow.button("Follow selection", follow));
-        built.add(HunterMapPanelRow.button("Clear", clear));
-        built.add(HunterMapPanelRow.button(state.crossLabel().startsWith("Confirm") ? state.crossLabel() : "Cross and follow", crossFollow));
+        built.add(HunterMapPanelRow.button(state.crossLabel(), crossFollow));
+        built.add(HunterMapPanelRow.button("Clear selection", clear));
         if (!state.coverage().isEmpty()) built.add(HunterMapPanelRow.text("Not covered (track: cells)", HunterMapPanelRow.WARM));
         state.coverage().forEach(line -> built.add(HunterMapPanelRow.text(line, HunterMapPanelRow.WARM)));
         return List.copyOf(built);

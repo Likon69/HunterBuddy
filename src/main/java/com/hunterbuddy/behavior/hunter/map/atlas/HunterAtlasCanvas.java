@@ -229,7 +229,8 @@ public final class HunterAtlasCanvas {
         if (group != null && group.marks().size() == 1) return HunterAtlasTarget.ofMark(group.marks().getFirst());
         Hover branch = hit(atlas);
         long cell = cellAt(mouse);
-        return branch == null ? HunterAtlasTarget.empty(cell) : HunterAtlasTarget.ofBranch(branch.line(), cell);
+        if (branch != null) return HunterAtlasTarget.ofBranch(branch.line(), cell);
+        return atlas.terrain().trailAt(cell) ? HunterAtlasTarget.trailCell(cell) : HunterAtlasTarget.empty(cell);
     }
 
     public String hitReport() { return "nearest=" + (nearestId == null ? "none" : nearestId) + " distance=" + nearest + " radius=" + HOVER_PIXELS; }

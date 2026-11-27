@@ -53,6 +53,7 @@ public final class HunterMapScreen extends Screen {
     private final HunterMapLegend legend = new HunterMapLegend();
     private HunterMapToolbar toolbar;
     private final HunterMapPauseButton pauseButton = new HunterMapPauseButton();
+    private HunterMapBotControls botControls;
     private final HunterMapConfirmations confirmations = new HunterMapConfirmations();
 
     private HunterMapPanels panels;
@@ -78,7 +79,7 @@ public final class HunterMapScreen extends Screen {
         });
         visible = new HunterMapVisible(server, () -> this.dimension, viewport, layers, selection, this::view);
         menuActions = new HunterMapMenuActions(server, () -> this.dimension, selection, confirmations, menu, visible, () -> openMenu(menuClick),
-            this::clearSelection, this::fit);
+            this::clearSelection);
         selection.restore(server, dimension);
         centerOnPlayer();
     }
@@ -96,10 +97,13 @@ public final class HunterMapScreen extends Screen {
             new HunterMapButton(() -> "Dimension: " + dimensionName(), () -> false, this::flipDimension),
             new HunterMapButton(() -> "Overlay other trails", () -> overlay, () -> overlay = !overlay),
             new HunterMapButton(() -> "Center", () -> false, this::centerOnPlayer),
+            new HunterMapButton(() -> "Fit map", () -> false, this::fit),
             new HunterMapButton(() -> "Track bot", () -> followBot, () -> followBot = !followBot),
-            new HunterMapButton(() -> "Layers", layersMenu::isOpen, () -> { legend.close(); layersMenu.toggle(toolbar.left(4), toolbar.bottom() + 2, textRenderer); }),
-            new HunterMapButton(() -> "?", legend::isOpen, () -> { layersMenu.close(); legend.toggle(toolbar.left(5), toolbar.bottom() + 2); }),
+            new HunterMapButton(() -> "Layers", layersMenu::isOpen, () -> { legend.close(); layersMenu.toggle(toolbar.left(5), toolbar.bottom() + 2, textRenderer); }),
+            new HunterMapButton(() -> "?", legend::isOpen, () -> { layersMenu.close(); legend.toggle(toolbar.left(6), toolbar.bottom() + 2); }),
             new HunterMapButton(() -> "Hide coordinates", CoordinateCensor::active, CoordinateCensor::toggle)), textRenderer);
+        botControls = new HunterMapBotControls(List.of(new HunterMapBotButton(() -> "Cancel order", menuActions::orderActive, menuActions::cancel),
+            new HunterMapBotButton(() -> "Land and stop the bot", () -> true, menuActions::land)));
         buildPanels();
     }
 
@@ -145,9 +149,10 @@ public final class HunterMapScreen extends Screen {
         HunterAtlasCanvas canvas = rendering.drawMap(context, mouseX, mouseY);
         panels.draw(context, mouseX, mouseY, width, height - bottom(), textRenderer);
         super.render(context, mouseX, mouseY, delta);
-        toolbar.reserveRight(pauseButton.left(textRenderer, width) - 4);
+        toolbar.reserveRight(botControls.left(textRenderer, pauseButton.left(textRenderer, width) - 4) - 4);
         toolbar.draw(context, mouseX, mouseY);
         pauseButton.draw(context, textRenderer, width, mouseX, mouseY);
+        botControls.draw(context, textRenderer, pauseButton.left(textRenderer, width) - 4, mouseX, mouseY);
         layersMenu.draw(context, mouseX, mouseY, textRenderer);
         legend.draw(context, textRenderer);
         if (!menu.isOpen() && !layersMenu.isOpen() && !legend.isOpen() && !panels.contains(mouseX, mouseY) && mouseY >= TOP && mouseY < height - bottom()) {
@@ -196,7 +201,9 @@ public final class HunterMapScreen extends Screen {
     private void openMenu(Click click) {
         HunterAtlasCanvas probe = new HunterAtlasCanvas(null, view(), new HunterGroundPoint(click.x(), click.y()), Set.of());
         HunterAtlasTarget target = probe.target(HunterAtlasMaps.atlas(server, dimension));
-        menu.open(new HunterMapMenu.Anchor((int) click.x(), (int) click.y(), width, height), HunterMapMenuEntries.of(target, menuActions), textRenderer);
+        List<HunterMapMenuEntries.Entry> entries = HunterMapMenuEntries.of(target, menuActions);
+        if (entries.isEmpty()) menu.close();
+        else menu.open(new HunterMapMenu.Anchor((int) click.x(), (int) click.y(), width, height), entries, textRenderer);
     }
 
     private void flipDimension() {
@@ -241,8 +248,8 @@ public final class HunterMapScreen extends Screen {
     public boolean mouseClicked(Click click, boolean doubled) {
         if (menu.mouseClicked(click, doubled)) return true;
         if (layersMenu.click(click) || legend.click(click, textRenderer)) return true;
-        toolbar.reserveRight(pauseButton.left(textRenderer, width) - 4);
-        if (pauseButton.click(click, textRenderer, width) || toolbar.click(click)) return true;
+        toolbar.reserveRight(botControls.left(textRenderer, pauseButton.left(textRenderer, width) - 4) - 4);
+        if (pauseButton.click(click, textRenderer, width) || botControls.click(click, textRenderer, pauseButton.left(textRenderer, width) - 4) || toolbar.click(click)) return true;
         if (panels.click(click, width, textRenderer)) return true;
         if (pointer.inMapArea(click) && (click.button() == 0 || click.button() == HunterMapPointer.RIGHT_BUTTON)) {
             HunterAtlasCanvas probe = new HunterAtlasCanvas(null, view(), new HunterGroundPoint(click.x(), click.y()), selection.ids());

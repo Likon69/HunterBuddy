@@ -82,6 +82,11 @@ public final class HunterAtlasTerrain {
     public boolean loading() { return !ready || revision == 0 && busy.get(); }
     public boolean importing() { return !ready || !imports.isEmpty(); }
 
+    public boolean trailAt(long cell) {
+        HunterAtlasTerrainTile tile = published.get(HunterRegion.key(HunterCell.x(cell), HunterCell.z(cell)));
+        return tile != null && tile.cell(HunterRegion.indexOf(HunterCell.x(cell), HunterCell.z(cell))) >= HunterAtlasTerrainTile.TRAIL;
+    }
+
     public Set<Long> flownChunks(int minX, int minZ, int maxX, int maxZ) {
         Set<Long> flown = new HashSet<>();
         for (HunterAtlasTerrainTile tile : published.values()) {

@@ -13,21 +13,18 @@ final class HunterMapMenuEntries {
         void forget(HunterAtlasData.Mark mark);
         void go(HunterAtlasData.Mark mark);
         void goCell(HunterAtlasTarget target);
-        void land();
-        String crossLabel(HunterAtlasData.Mark mark);
-        String crossCellLabel(HunterAtlasTarget target);
+        String crossPortalLabel(HunterAtlasData.Mark mark);
+        String crossBranchLabel(HunterAtlasTarget target);
+        String crossLookLabel(HunterAtlasTarget target);
         void crossCell(HunterAtlasTarget target);
         void crossPortal(HunterAtlasData.Mark mark);
         String forgetExploredLabel();
         void forgetExplored();
-        boolean orderActive();
         String forgetVisibleLabel();
         void forgetVisible();
         int selectedPointCount();
         String forgetSelectedLabel();
         void forgetSelected();
-        void cancel();
-        void fit();
         String copyLabel();
         void copy(HunterAtlasTarget target);
     }
@@ -37,28 +34,35 @@ final class HunterMapMenuEntries {
     private HunterMapMenuEntries() {}
 
     static List<Entry> of(HunterAtlasTarget target, Actions actions) {
-        List<Entry> entries = new ArrayList<>(specific(target, actions));
-        if (actions.selectedPointCount() > 0) entries.add(new Entry(actions.forgetSelectedLabel(), actions::forgetSelected));
-        entries.add(new Entry("Land, then turn the bot off", actions::land));
+        if (target.kind() == HunterAtlasTarget.Kind.EMPTY) return List.of();
+        List<Entry> entries = new ArrayList<>(orders(target, actions));
+        if (target.kind() == HunterAtlasTarget.Kind.TRAIL_CELL) entries.addAll(tools(actions));
         entries.add(new Entry(actions.copyLabel(), () -> actions.copy(target)));
         return entries.stream().map(entry -> logged(target, entry)).toList();
     }
 
-    private static List<Entry> specific(HunterAtlasTarget target, Actions actions) {
-        return switch (target.kind()) {
-            case MARK -> markEntries(target, actions);
-            case BRANCH -> List.of(new Entry("Explore branch", () -> actions.explore(target.line())), new Entry("Go here and follow",
-                () -> actions.goCell(target)), new Entry(actions.crossCellLabel(target), () -> actions.crossCell(target)), new Entry("Cancel order", actions::cancel));
-            case EMPTY -> withCancel(actions, new Entry("Go here and follow", () -> actions.goCell(target)), new Entry(actions.crossCellLabel(target),
-                () -> actions.crossCell(target)), new Entry("Fit atlas", actions::fit),
-                new Entry(actions.forgetVisibleLabel(), actions::forgetVisible), new Entry(actions.forgetExploredLabel(), actions::forgetExplored));
-        };
+    private static List<Entry> orders(HunterAtlasTarget target, Actions actions) {
+        List<Entry> entries = new ArrayList<>();
+        switch (target.kind()) {
+            case MARK -> entries.addAll(markEntries(target, actions));
+            case BRANCH -> {
+                entries.add(new Entry("Follow this branch", () -> actions.explore(target.line())));
+                entries.add(new Entry(actions.crossBranchLabel(target), () -> actions.crossCell(target)));
+            }
+            case TRAIL_CELL -> {
+                entries.add(new Entry("Fly here", () -> actions.goCell(target)));
+                entries.add(new Entry(actions.crossLookLabel(target), () -> actions.crossCell(target)));
+            }
+            case EMPTY -> {}
+        }
+        return entries;
     }
 
-    private static List<Entry> withCancel(Actions actions, Entry... entries) {
-        List<Entry> all = new ArrayList<>(List.of(entries));
-        if (actions.orderActive()) all.add(new Entry("Cancel order", actions::cancel));
-        return all;
+    private static List<Entry> tools(Actions actions) {
+        List<Entry> entries = new ArrayList<>(List.of(new Entry(actions.forgetVisibleLabel(), actions::forgetVisible),
+            new Entry(actions.forgetExploredLabel(), actions::forgetExplored)));
+        if (actions.selectedPointCount() > 0) entries.add(new Entry(actions.forgetSelectedLabel(), actions::forgetSelected));
+        return entries;
     }
 
     private static Entry logged(HunterAtlasTarget target, Entry entry) {
@@ -70,10 +74,10 @@ final class HunterMapMenuEntries {
 
     private static List<Entry> markEntries(HunterAtlasTarget target, Actions actions) {
         if (target.mark().id().startsWith(HunterAtlas.EXIT_PREFIX)) {
-            return withCancel(actions, new Entry("Go here and follow", () -> actions.go(target.mark())), new Entry("Forget this point", () -> actions.forget(target.mark())));
+            return List.of(new Entry("Follow from this exit", () -> actions.go(target.mark())), new Entry("Forget this point", () -> actions.forget(target.mark())));
         }
         if (crossable(target.mark().marker())) {
-            return withCancel(actions, new Entry(actions.crossLabel(target.mark()), () -> actions.crossPortal(target.mark())));
+            return List.of(new Entry(actions.crossPortalLabel(target.mark()), () -> actions.crossPortal(target.mark())));
         }
         return List.of();
     }
