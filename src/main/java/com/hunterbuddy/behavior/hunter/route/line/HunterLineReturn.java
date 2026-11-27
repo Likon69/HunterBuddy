@@ -12,7 +12,7 @@ final class HunterLineReturn {
     private HunterLineReturn() {}
 
     static HunterCrossing ensureOpen(HunterPassageZones zones, HunterDimension flown, HunterCheckPoint arrival, String lineId) {
-        if (zones.openCrossing() != null) return null;
+        if (flown != HunterDimension.OVERWORLD || zones.openCrossing() != null) return null;
         HunterCheckPoint source = new HunterCheckPoint(flown.project(arrival.x()), arrival.y(), flown.project(arrival.z()));
         HunterCrossing crossing = new HunterCrossing(HunterCrossing.LINE_RETURN_PREFIX + lineId, flown.opposite(), flown, source, arrival, "", List.of(), NO_RETURNS_TRIED);
         zones.pushCrossing(crossing);

@@ -174,6 +174,8 @@ public final class HunterBranchControl {
         branch.reopenFrontiers();
     }
 
+    public void flownLineNeedsNoAcquisition() { acquisition.markAcquired(); }
+
     public void beginArrivalAcquisition(double direction) {
         clearBranch();
         acquisition.deferAcquisition();

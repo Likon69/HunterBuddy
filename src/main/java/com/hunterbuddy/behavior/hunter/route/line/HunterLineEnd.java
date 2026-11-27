@@ -23,9 +23,10 @@ final class HunterLineEnd {
     private final HunterPlayerView player;
     private final HunterRouteRuntime runtime;
     private final HunterCrossingHold hold;
+    private final Runnable flownLineNeedsNoAcquisition;
 
     HunterLineEnd(HunterLineMeasure measure, HunterLineCoverage coverage, HunterPassageZones passageZones, HunterRouteSession session,
-                  HunterPlayerView player, HunterRouteRuntime runtime, HunterCrossingHold hold) {
+                  HunterPlayerView player, HunterRouteRuntime runtime, HunterCrossingHold hold, Runnable flownLineNeedsNoAcquisition) {
         this.measure = measure;
         this.coverage = coverage;
         this.passageZones = passageZones;
@@ -33,6 +34,7 @@ final class HunterLineEnd {
         this.player = player;
         this.runtime = runtime;
         this.hold = hold;
+        this.flownLineNeedsNoAcquisition = flownLineNeedsNoAcquisition;
     }
 
     void report(Closing closing) {
@@ -44,7 +46,7 @@ final class HunterLineEnd {
         }
         boolean ended = closing.sideEnd() != HunterSideEnd.KEEP && passageZones.endSide();
         String side = ended ? "ended" : "none";
-        if (ended && closing.sideEnd() == HunterSideEnd.END_AND_RETURN) endUserCrossingStay(closing.why());
+        if (ended && closing.sideEnd() == HunterSideEnd.END_AND_RETURN) { endUserCrossingStay(closing.why()); flownLineNeedsNoAcquisition.run(); }
         runtime.log("LINE_END trailsSeen=" + closing.trailsSeen() + " reason=" + closing.why() + " side=" + side + " " + before);
         coverage.report(runtime.world().server(), runtime::log);
     }

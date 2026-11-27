@@ -48,8 +48,6 @@ public final class HunterLineRun {
         Finish(String reason, String text) { this.reason = reason; this.text = text; }
     }
 
-    private enum Origin { SELECTION, SINGLE }
-
     private final HunterBranchControl branchControl;
     private final HunterLineTrails lineTrails;
     private final HunterPassageZones passageZones;
@@ -78,7 +76,7 @@ public final class HunterLineRun {
     private double lineHeading;
     private String lineText = "";
     private HunterSearchState lineSnapshot;
-    private Origin lineOrigin = Origin.SINGLE;
+    private HunterLineOrigin lineOrigin = HunterLineOrigin.SINGLE;
     private HunterSelectionPlanner.Job<List<HunterLineTrack>> planning;
     private double planningHeading;
     private int skipsInRow;
@@ -129,17 +127,17 @@ public final class HunterLineRun {
             return;
         }
         HunterLineTrack track = tracks.getFirst();
-        plan(List.of(track), planningHeading, "line: " + Math.round(HunterPolyline.length(track.vertices())) + " chunks, other half not flown", Origin.SINGLE);
+        plan(List.of(track), planningHeading, "line: " + Math.round(HunterPolyline.length(track.vertices())) + " chunks, other half not flown", HunterLineOrigin.SINGLE);
     }
 
-    public void planSelection(List<HunterLineTrack> tracks, double heading, String text) { plan(tracks, heading, text, Origin.SELECTION); }
+    public void planSelection(List<HunterLineTrack> tracks, double heading, String text) { plan(tracks, heading, text, HunterLineOrigin.SELECTION); }
 
-    private void plan(List<HunterLineTrack> tracks, double heading, String text, Origin origin) {
+    private void plan(List<HunterLineTrack> tracks, double heading, String text, HunterLineOrigin origin) {
         lineOrigin = origin;
         skipped.clear();
         lineDimension = session.dimension().opposite();
         double toArrival = session.dimension().project(1);
-        lineTracks = origin == Origin.SELECTION ? HunterLineOrder.of(tracks, player.x() / 16 * toArrival, player.z() / 16 * toArrival) : List.copyOf(tracks);
+        lineTracks = origin == HunterLineOrigin.SELECTION ? HunterLineOrder.of(tracks, player.x() / 16 * toArrival, player.z() / 16 * toArrival) : List.copyOf(tracks);
         if (lineTracks.isEmpty()) {
             clearPlannedLine();
             return;
@@ -149,7 +147,7 @@ public final class HunterLineRun {
         lineHeading = heading;
         lineText = text;
         measure.reset();
-        if (origin == Origin.SELECTION) measure.begin(HunterCell.key((int) Math.floor(player.x() / 16 * toArrival), (int) Math.floor(player.z() / 16 * toArrival)));
+        if (origin == HunterLineOrigin.SELECTION) measure.begin(HunterCell.key((int) Math.floor(player.x() / 16 * toArrival), (int) Math.floor(player.z() / 16 * toArrival)));
         coverage.begin(runtime.world().server(), lineTracks);
     }
 
@@ -179,7 +177,7 @@ public final class HunterLineRun {
         lineTrack = 0;
         lineCells = List.of();
         lineText = "";
-        lineOrigin = Origin.SINGLE;
+        lineOrigin = HunterLineOrigin.SINGLE;
     }
 
     public void beginLine() {
@@ -188,7 +186,7 @@ public final class HunterLineRun {
         double z = player.z() / 16;
         lineDimension = session.dimension();
         measure.begin(HunterCell.key((int) Math.floor(x), (int) Math.floor(z)));
-        if (lineOrigin == Origin.SELECTION) {
+        if (lineOrigin == HunterLineOrigin.SELECTION) {
             List<HunterLineTrack> planned = lineTracks;
             long started = System.nanoTime();
             lineTracks = HunterLineOrder.of(planned, x, z);
@@ -198,17 +196,12 @@ public final class HunterLineRun {
             coverage.begin(runtime.world().server(), lineTracks);
         }
         measure.follow(lineTracks);
-        int start = 0;
-        for (int at = 1; lineOrigin == Origin.SINGLE && at < lineCells.size(); at++) {
-            if (Math.hypot(HunterCell.x(lineCells.get(at)) - x, HunterCell.z(lineCells.get(at)) - z) < Math.hypot(HunterCell.x(lineCells.get(start)) - x,
-                HunterCell.z(lineCells.get(start)) - z)) start = at;
-        }
-        while (lineStartBehind(start, x, z)) start++;
+        int start = HunterLineStart.start();
         lineSnapshot = search.state();
         beginLineTrails();
         search.begin(new HunterSearchRequest(session.dimension(), runState.clockTick(), HunterSearchRequest.Reason.USER_LINE));
         lineIndex = start - 1;
-        runtime.log("LINE_BEGIN vertices=" + lineCells.size() + " start=" + start);
+        runtime.log("LINE_BEGIN vertices=" + lineCells.size() + " start=" + start + " " + HunterLineStart.describe(lineCells, x, z, lineHeading));
         advanceLine();
     }
 
@@ -373,9 +366,9 @@ public final class HunterLineRun {
 
     public void abandonLine(String why) { endLine(why, sideEnd()); }
 
-    private HunterSideEnd sideEnd() { return HunterSideEnd.at(lineOrigin == Origin.SELECTION, false); }
+    private HunterSideEnd sideEnd() { return HunterSideEnd.at(lineOrigin, false); }
 
-    private HunterSideEnd sideEndWhenFlown() { return HunterSideEnd.at(lineOrigin == Origin.SELECTION, true); }
+    private HunterSideEnd sideEndWhenFlown() { return HunterSideEnd.at(lineOrigin, true); }
 
     private void endLine(String why, HunterSideEnd sideEnd) {
         dropLine(why, sideEnd);
@@ -405,10 +398,10 @@ public final class HunterLineRun {
     }
 
     private void finishLine(Finish finish) {
-        boolean selection = lineOrigin == Origin.SELECTION;
+        boolean selection = lineOrigin == HunterLineOrigin.SELECTION;
         double cap = arrivalHeading();
         dropLine(finish.reason, finish == Finish.FLOWN ? sideEndWhenFlown() : sideEnd());
-        if (!selection) branchControl.beginArrivalAcquisition(cap);
+        if (!selection && finish != Finish.FLOWN) branchControl.beginArrivalAcquisition(cap);
         orderDone(finish.text, "cross here: " + finish.text);
         if (finish == Finish.FLOWN && selection) clearMapSelection("line-flown");
     }
@@ -430,10 +423,6 @@ public final class HunterLineRun {
 
     public void noteLineText(String value) { lineText = value; }
 
-    private boolean lineStartBehind(int start, double x, double z) {
-        return (lineOrigin == Origin.SINGLE && start < lineCells.size() - 1 && Math.cos(Math.atan2(HunterCell.z(lineCells.get(start)) - z,
-            HunterCell.x(lineCells.get(start)) - x) - lineHeading) < 0);
-    }
 
 
     public void beginLineTrails() { lineTrails.begin(HunterCell.key(navigation.x(), navigation.z())); }
@@ -468,7 +457,7 @@ public final class HunterLineRun {
         this.player = player;
         this.settings = settings;
         this.runtime = runtime;
-        this.end = new HunterLineEnd(measure, coverage, passageZones, session, player, runtime, hold);
+        this.end = new HunterLineEnd(measure, coverage, passageZones, session, player, runtime, hold, branchControl::flownLineNeedsNoAcquisition);
     }
 
 }
