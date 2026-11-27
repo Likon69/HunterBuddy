@@ -1,6 +1,7 @@
 package com.hunterbuddy.modules;
 
 import com.hunterbuddy.HunterBuddyAddon;
+import com.hunterbuddy.behavior.hunter.journal.trace.HunterTickClock;
 import com.hunterbuddy.behavior.bot.CoordinateCensor;
 import com.hunterbuddy.behavior.bot.LiveWorldBot;
 import com.hunterbuddy.behavior.core.engine.BehaviorEngine;
@@ -286,11 +287,13 @@ public final class TreeJava extends Module {
     }
 
     public void tickEngine() {
+        HunterTickClock.begin();
         serverFacts.beginTick();
         try {
             serverFacts.bind(mc.player == null ? -1 : mc.player.getId(), mc.getNetworkHandler() == null ? null : mc.getNetworkHandler().getConnection());
             engine.advanceNativeOutputs();
             messages.flush();
+            HunterTickClock.stage("bind-and-outputs");
             if (!isActive()) return;
             LiveWorldBot live = engine.liveBot();
             if (live == null) engine.tick();
@@ -316,6 +319,8 @@ public final class TreeJava extends Module {
         } finally {
             serverFacts.endTick();
             finishStopped();
+            String slow = HunterTickClock.slow();
+            if (slow != null) HunterBuddyAddon.LOG.info(slow);
         }
     }
 

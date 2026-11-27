@@ -9,6 +9,7 @@ import com.hunterbuddy.behavior.hunter.flight.travel.HunterPresence;
 import com.hunterbuddy.behavior.hunter.journal.activity.HunterActivity;
 import com.hunterbuddy.behavior.hunter.journal.activity.HunterJournal;
 import com.hunterbuddy.behavior.hunter.journal.trace.HunterLogBuffer;
+import com.hunterbuddy.behavior.hunter.journal.trace.HunterTickClock;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasMaps;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
 import com.hunterbuddy.behavior.hunter.map.panels.HunterMapPanel;
@@ -124,6 +125,7 @@ public final class HunterRuntime implements AutoCloseable, HunterRouteRuntime {
         if (closed) return;
         regions.load();
         boolean available = bind();
+        HunterTickClock.stage("runtime-bind");
         if (available && !mapShown) {
             HunterMapPanel.show();
             mapShown = true;
@@ -134,36 +136,46 @@ public final class HunterRuntime implements AutoCloseable, HunterRouteRuntime {
             regions.tick(x, z);
             chunks.move(x, z);
             chunks.poll();
+            HunterTickClock.stage("regions-chunks");
             java.util.Set<Long> loaded = new java.util.HashSet<>();
             int radius = client.options.getClampedViewDistance() + 2;
             for (int dx = -radius; dx <= radius; dx++) for (int dz = -radius; dz <= radius; dz++) {
                 if (client.world.getChunkManager().isChunkLoaded(x + dx, z + dz)) loaded.add(HunterCell.key(x + dx, z + dz));
             }
             regions.grid().publishLoaded(loaded);
+            HunterTickClock.stage("loaded-chunks");
             signals.poll();
             chunks.drain();
             signals.drain();
             chunks.mergeWaiting();
             signals.mergeWaiting();
+            HunterTickClock.stage("intake");
             fallbacks.tick(world.dimension(), world.session());
             analysis.trace(x, z);
+            HunterTickClock.stage("fallbacks-trace");
             display.atlas(tick);
+            HunterTickClock.stage("atlas");
             presence.scan();
+            HunterTickClock.stage("presence");
         }
         analysis.finish();
         analysis.submitIfDue(tick);
+        HunterTickClock.stage("analysis");
         if (available && regions.memory() != null) found.tick(tick, client.player.getX(), client.player.getZ());
         if (available && regions.memory() != null && evaluation.due(tick)) {
             evaluation.evaluate(tick);
             display.syncWaypoints();
         }
+        HunterTickClock.stage("evaluation");
         regions.saveIfDue(tick);
+        HunterTickClock.stage("save");
         if (available && regions.memory() != null) display.metricsIfDue(tick);
         if (available && regions.grid() != null) {
             String slow = regions.grid().measurements().flushTick(System.currentTimeMillis());
             if (slow != null) log(slow);
         }
         display.infoIfDue(tick);
+        HunterTickClock.stage("metrics-info");
     }
 
     @Override

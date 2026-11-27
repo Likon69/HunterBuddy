@@ -20,7 +20,11 @@ public final class HunterMapPlan {
     private Key published;
     private List<HunterLineTrack> corridorOf;
 
+    private static final long MILLIS_PER_TICK = 50;
+    private static final long NANOS_PER_MILLI = 1_000_000;
+
     public synchronized void refresh(String server, HunterRoute route) {
+        long started = System.nanoTime();
         HunterDimension dimension = route == null || !route.lineRun().lineToFly() ? null : route.lineRun().lineDimension();
         if (shown != null && shown != dimension) retire(server, shown);
         shown = dimension;
@@ -30,18 +34,35 @@ public final class HunterMapPlan {
             return;
         }
         HunterReturnPlan.Point point = returnPoint(route, dimension);
+        long returnPointDone = System.nanoTime();
         Key key = new Key(route.lineRun().plannedTracks(), route.lineRun().skippedCount(), route.lineRun().seenCount(), point, route.lineRun().transitLegs().size());
-        if (key.equals(published)) return;
+        long keyDone = System.nanoTime();
+        if (key.equals(published)) {
+            noteSlow(route, "same-key", started, returnPointDone, keyDone, keyDone, keyDone, keyDone);
+            return;
+        }
         if (point != null && (published == null || !point.equals(published.point()))) {
             route.runtime().log("RETURN_PLAN kind=" + point.kind() + " at=" + HunterCell.x(point.cell()) + "," + HunterCell.z(point.cell())
                 + " distance=" + Math.round(point.distance()));
         }
         published = key;
+        long compared = System.nanoTime();
         publishCorridor(server, dimension, key.tracks());
+        long corridorDone = System.nanoTime();
         HunterAtlasPlan plan = HunterAtlasPlan.of(route.lineRun().drawnTracks(), route.lineRun().transitLegs(), route.lineRun().seenCells(),
             point == null ? null : point.cell());
+        long planDone = System.nanoTime();
         HunterAtlasMaps.atlas(server, dimension).plan(plan);
         HunterAtlasMaps.atlas(server, dimension.opposite()).lineOfOtherDimension(plan.scaled(dimension.project(1)));
+        noteSlow(route, "published", started, returnPointDone, compared, corridorDone, planDone, System.nanoTime());
+    }
+
+    private static void noteSlow(HunterRoute route, String outcome, long started, long returnPointDone, long compared, long corridorDone, long planDone, long finished) {
+        if ((finished - started) / NANOS_PER_MILLI < MILLIS_PER_TICK) return;
+        route.runtime().log("MAP_PLAN_TIMING outcome=" + outcome + " returnPoint=" + (returnPointDone - started) / NANOS_PER_MILLI
+            + "ms key=" + (compared - returnPointDone) / NANOS_PER_MILLI + "ms corridor=" + (corridorDone - compared) / NANOS_PER_MILLI
+            + "ms plan=" + (planDone - corridorDone) / NANOS_PER_MILLI + "ms atlas=" + (finished - planDone) / NANOS_PER_MILLI
+            + "ms total=" + (finished - started) / NANOS_PER_MILLI + "ms");
     }
 
     private void retire(String server, HunterDimension line) {
