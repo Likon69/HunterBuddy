@@ -54,7 +54,13 @@ final class HunterLineEnd {
         runtime.log("LINE_END trailsSeen=" + closing.trailsSeen() + " reason=" + closing.why() + " side=" + side + " " + before);
         coverage.report(runtime.world().server(), runtime::log);
         unseenDimension = closing.lineDimension();
-        unseen.atEnd(coverage, cellStates(), runtime::log);
+        unseen.atEnd(coverage, cellStates(), flight(), runtime::log);
+    }
+
+    private HunterLineUnseen.Flight flight() {
+        HunterGrid grid = runtime.regions().grid(unseenDimension);
+        return new HunterLineUnseen.Flight(measure.flown(), measure.startedAtMillis(), measure.flownSince(), player.viewDistance(),
+            cell -> grid == null || grid.cell(HunterCell.x(cell), HunterCell.z(cell)) == null ? 0 : grid.cell(HunterCell.x(cell), HunterCell.z(cell)).firstSeenAt());
     }
 
     void reportUnseenAfterEnd() {
