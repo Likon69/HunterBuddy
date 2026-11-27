@@ -9,6 +9,7 @@ public final class HunterPendingCells {
     public static final int PENDING_TICKS = 10;
     private final WorldReader world;
     private final Map<BlockPos, Long> sentAt = new HashMap<>();
+    private int sent;
 
     public HunterPendingCells(WorldReader world) {
         this.world = world;
@@ -16,7 +17,12 @@ public final class HunterPendingCells {
 
     public void add(BlockPos cell, long tick) {
         sentAt.put(cell.toImmutable(), tick);
+        sent++;
     }
+
+    public int sentCount() { return sent; }
+
+    public void resetCount() { sent = 0; }
 
     public boolean pending(BlockPos cell, long tick) {
         Long sent = sentAt.get(cell);

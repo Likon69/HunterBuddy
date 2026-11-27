@@ -31,6 +31,7 @@ public final class HunterNoteStanding extends Action {
             if (!logged) {
                 check.drop().log(check.route(), "PORTAL_STALL", "check=" + check.id() + " attempt=" + check.aim().attemptNumber(), block);
                 check.route().runtime().log("PORTAL_PLATFORM check=" + check.id() + " pos=" + block.toShortString() + " attempt=" + check.aim().attemptNumber()
+                    + " clicks=" + check.route().pendingCells().sentCount()
                     + " offset=" + Math.hypot(block.getX() - check.aim().target().getX(), block.getZ() - check.aim().target().getZ()));
                 logged = true;
             }
