@@ -39,7 +39,7 @@ public final class HunterMeasureCrossingFlight extends Action {
     }
 
     @Override
-    protected void onActionStop(TickContext ctx, ExitReason reason) { if (check.route().settings().crossingMeasureLog()) noteDescent(); }
+    protected void onActionStop(TickContext ctx, ExitReason reason) { if (check.route().settings().crossingMeasureLog()) noteDescent(ctx.sensors()); }
 
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
@@ -56,7 +56,7 @@ public final class HunterMeasureCrossingFlight extends Action {
 
     private void measureDescent(Sensors sensors) {
         if (sensors.y() > peakY) {
-            noteDescent();
+            noteDescent(sensors);
             peakY = sensors.y();
             lowY = peakY;
         } else if (sensors.y() < lowY) {
@@ -65,8 +65,8 @@ public final class HunterMeasureCrossingFlight extends Action {
         }
     }
 
-    private void noteDescent() {
-        if (peakY > lowY) check.route().runtime().log(String.format(Locale.ROOT, "CROSSING_DESCENT depthBlocks=%.1f pitchAtLow=%.1f", peakY - lowY, pitchAtLow));
+    private void noteDescent(Sensors sensors) {
+        if (peakY > lowY) check.route().runtime().log(String.format(Locale.ROOT, "CROSSING_DESCENT depthBlocks=%.1f pitchAtLow=%.1f %s", peakY - lowY, pitchAtLow, HunterPassedWithoutCut.figures(check, sensors)));
     }
 
     private void measureCutFlip(Sensors sensors) {
@@ -84,13 +84,14 @@ public final class HunterMeasureCrossingFlight extends Action {
         var target = check.aim().target();
         if (target == null) return;
         double distance = Math.hypot(target.getX() + 0.5 - sensors.x(), target.getZ() + 0.5 - sensors.z());
-        if (distance > check.route().settings().decimal("native-arrival-distance")) {
+        double bound = HunterCrossingSiteRule.bound(check);
+        if (distance > bound) {
             lastTerms = null;
             return;
         }
         var drop = HunterDropPhysics.catchCell(sensors);
-        String terms = String.format(Locale.ROOT, "gliding=%s cutForCrossing=%s nearTarget=%s dropColumnAllowed=%s noLavaBelow=%s",
-            sensors.gliding(), HunterGroundBelow.cutForCrossing(check.route().world(), sensors, check.route().settings().integer("lava-anchor-margin")),
+        String terms = String.format(Locale.ROOT, "bound=%.0f gliding=%s cutForCrossing=%s nearTarget=%s dropColumnAllowed=%s noLavaBelow=%s",
+            bound, sensors.gliding(), HunterGroundBelow.cutForCrossing(check.route().world(), sensors, check.route().settings().integer("lava-anchor-margin")),
             HunterCrossingSiteRule.nearTarget(check, sensors.x(), sensors.z()), HunterCrossingSiteRule.onTrail(check, drop.getX(), drop.getZ()),
             HunterAirAnchorTree.noLavaBelow(check.route()));
         if (terms.equals(lastTerms)) return;

@@ -123,7 +123,7 @@ public final class HunterAirCrossing {
     }
 
     private static boolean flightEnded(HunterCheckContext check, HunterAirLeg leg, Sensors sensors) {
-        boolean beyondTheCutZone = leg.approach().passed(sensors) && leg.approach().distance(sensors) > check.route().settings().decimal("native-arrival-distance");
+        boolean beyondTheCutZone = HunterCrossingSiteRule.beyond(leg.approach().passed(sensors), leg.approach().distance(sensors), HunterCrossingSiteRule.bound(check));
         return flightEnded(sensors.gliding(), awaitingTakeoff(leg, sensors), leg.passedWithoutCut(sensors), beyondTheCutZone);
     }
 

@@ -41,7 +41,9 @@ public final class HunterPassedWithoutCut extends Action {
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
     }
 
-    private String cutFigures(Sensors sensors) {
+    private String cutFigures(Sensors sensors) { return figures(check, sensors); }
+
+    static String figures(HunterCheckContext check, Sensors sensors) {
         HunterGroundBelow.Floor under = HunterGroundBelow.scan(check.route().world(), HunterDropPhysics.Motion.of(sensors).feet());
         return "anchorY=" + HunterDropPhysics.predict(sensors).cell().getY() + " lavaY=" + (under != null && under.lava() ? String.valueOf(under.cell().getY()) : "none")
             + " margin=" + check.route().settings().integer("lava-anchor-margin") + " flightY=" + check.aim().flightY();
