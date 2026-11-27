@@ -9,7 +9,9 @@ import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteSession;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
+import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import java.util.List;
+import java.util.function.LongFunction;
 
 final class HunterLineEnd {
     private static final int CHUNK_CENTRE_BLOCKS = 8;
@@ -24,6 +26,8 @@ final class HunterLineEnd {
     private final HunterRouteRuntime runtime;
     private final HunterCrossingHold hold;
     private final Runnable flownLineNeedsNoAcquisition;
+    private final HunterLineUnseen unseen = new HunterLineUnseen();
+    private HunterDimension unseenDimension;
 
     HunterLineEnd(HunterLineMeasure measure, HunterLineCoverage coverage, HunterPassageZones passageZones, HunterRouteSession session,
                   HunterPlayerView player, HunterRouteRuntime runtime, HunterCrossingHold hold, Runnable flownLineNeedsNoAcquisition) {
@@ -49,6 +53,17 @@ final class HunterLineEnd {
         if (ended && closing.sideEnd() == HunterSideEnd.END_AND_RETURN) { endUserCrossingStay(closing.why()); flownLineNeedsNoAcquisition.run(); }
         runtime.log("LINE_END trailsSeen=" + closing.trailsSeen() + " reason=" + closing.why() + " side=" + side + " " + before);
         coverage.report(runtime.world().server(), runtime::log);
+        unseenDimension = closing.lineDimension();
+        unseen.atEnd(coverage, cellStates(), runtime::log);
+    }
+
+    void reportUnseenAfterEnd() {
+        if (unseenDimension != null) unseen.afterEnd(cellStates(), runtime::log);
+    }
+
+    private LongFunction<HunterLineUnseen.Cell> cellStates() {
+        HunterGrid grid = runtime.regions().grid(unseenDimension);
+        return cell -> grid == null ? HunterLineUnseen.Cell.ABSENT : HunterLineUnseen.cellOf(grid.cell(HunterCell.x(cell), HunterCell.z(cell)));
     }
 
     private HunterCheckPoint arrival(List<HunterLineTrack> tracks) {

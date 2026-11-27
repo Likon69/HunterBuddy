@@ -64,6 +64,8 @@ public final class HunterAtlas {
     private volatile HunterAtlasData.Fates fates = HunterAtlasData.Fates.NONE;
     private volatile List<Long> returnPath = List.of();
     private volatile Set<Long> veil = Set.of();
+    private volatile Set<Long> visits = Set.of();
+    private volatile HunterAtlasPlan otherLine = HunterAtlasPlan.NONE;
     private volatile HunterAtlasPlan plan = HunterAtlasPlan.NONE;
     private volatile HunterAtlasPlan ownPreview = HunterAtlasPlan.NONE;
     private volatile HunterAtlasPlan otherPreview = HunterAtlasPlan.NONE;
@@ -125,10 +127,26 @@ public final class HunterAtlas {
         otherPreview = next;
     }
 
+    public void lineOfOtherDimension(HunterAtlasPlan next) {
+        if (!otherLine.equals(next)) sceneRevision++;
+        otherLine = next;
+    }
+
+    public boolean lineHere() { return !plan.blocks().isEmpty(); }
+
+    public boolean lineThere() { return !otherLine.blocks().isEmpty(); }
+
     public HunterAtlasPlan plan() {
         if (!plan.blocks().isEmpty()) return plan;
+        if (!otherLine.blocks().isEmpty()) return otherLine;
         return ownPreview.blocks().isEmpty() ? otherPreview : ownPreview;
     }
+
+    public boolean inCorridor(long cell) { return veil.contains(cell); }
+
+    public Set<Long> visits() { return visits; }
+
+    public void visits(Set<Long> next) { visits = Set.copyOf(next); }
 
     public void veil(Set<Long> next) {
         if (!veil.equals(next)) sceneRevision++;
@@ -390,7 +408,9 @@ public final class HunterAtlas {
         fates = HunterAtlasData.Fates.NONE;
         returnPath = List.of();
         veil = Set.of();
+        visits = Set.of();
         plan = HunterAtlasPlan.NONE;
+        otherLine = HunterAtlasPlan.NONE;
         ownPreview = HunterAtlasPlan.NONE;
         otherPreview = HunterAtlasPlan.NONE;
         scenes = new HunterAtlasScene();

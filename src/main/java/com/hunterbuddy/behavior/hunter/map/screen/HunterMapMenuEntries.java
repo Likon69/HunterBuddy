@@ -16,7 +16,12 @@ final class HunterMapMenuEntries {
         String crossPortalLabel(HunterAtlasData.Mark mark);
         String crossBranchLabel(HunterAtlasTarget target);
         String crossLookLabel(HunterAtlasTarget target);
-        void crossCell(HunterAtlasTarget target);
+        void crossLook(HunterAtlasTarget target);
+        boolean inCorridor(HunterAtlasTarget target);
+        boolean onTrailCell(HunterAtlasTarget target);
+        void lookHere(HunterAtlasTarget target);
+        void removeLook(HunterAtlasTarget target);
+        void crossBranch(HunterAtlasTarget target);
         void crossPortal(HunterAtlasData.Mark mark);
         String forgetExploredLabel();
         void forgetExplored();
@@ -33,10 +38,10 @@ final class HunterMapMenuEntries {
 
     private HunterMapMenuEntries() {}
 
-    static List<Entry> of(HunterAtlasTarget target, Actions actions) {
-        if (target.kind() == HunterAtlasTarget.Kind.EMPTY) return List.of();
+    static List<Entry> of(HunterAtlasTarget target, Actions actions, boolean editable) {
+        if (!editable || target.kind() == HunterAtlasTarget.Kind.EMPTY) return List.of();
         List<Entry> entries = new ArrayList<>(orders(target, actions));
-        if (target.kind() == HunterAtlasTarget.Kind.TRAIL_CELL) entries.addAll(tools(actions));
+        if (target.kind() == HunterAtlasTarget.Kind.TRAIL_CELL || target.kind() == HunterAtlasTarget.Kind.BRANCH) entries.addAll(tools(actions));
         entries.add(new Entry(actions.copyLabel(), () -> actions.copy(target)));
         return entries.stream().map(entry -> logged(target, entry)).toList();
     }
@@ -45,14 +50,18 @@ final class HunterMapMenuEntries {
         List<Entry> entries = new ArrayList<>();
         switch (target.kind()) {
             case MARK -> entries.addAll(markEntries(target, actions));
-            case BRANCH -> {
-                entries.add(new Entry("Follow this branch", () -> actions.explore(target.line())));
-                entries.add(new Entry(actions.crossBranchLabel(target), () -> actions.crossCell(target)));
+            case BRANCH, TRAIL_CELL -> {
+                if (target.kind() == HunterAtlasTarget.Kind.BRANCH) {
+                    entries.add(new Entry("Follow this trail", () -> actions.explore(target.line())));
+                    entries.add(new Entry(actions.crossBranchLabel(target), () -> actions.crossBranch(target)));
+                }
+                if (target.kind() == HunterAtlasTarget.Kind.TRAIL_CELL || actions.onTrailCell(target)) {
+                    entries.add(new Entry("Fly here", () -> actions.goCell(target)));
+                    entries.add(new Entry(actions.crossLookLabel(target), () -> actions.crossLook(target)));
+                }
+                if (actions.inCorridor(target)) entries.add(new Entry("Look here too", () -> actions.lookHere(target)));
             }
-            case TRAIL_CELL -> {
-                entries.add(new Entry("Fly here", () -> actions.goCell(target)));
-                entries.add(new Entry(actions.crossLookLabel(target), () -> actions.crossCell(target)));
-            }
+            case LOOK_POINT -> entries.add(new Entry("Remove this point", () -> actions.removeLook(target)));
             case EMPTY -> {}
         }
         return entries;

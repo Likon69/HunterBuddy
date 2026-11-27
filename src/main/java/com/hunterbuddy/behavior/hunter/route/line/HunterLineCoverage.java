@@ -41,6 +41,8 @@ public final class HunterLineCoverage {
         }
     }
 
+    void follow(List<HunterLineTrack> edited) { tracks = edited; }
+
     List<List<Long>> snapshot() { return covered.stream().map(set -> (List<Long>) new ArrayList<>(set)).toList(); }
 
     void markNear(int flying, HunterGroundPoint at, double radius, LongPredicate loaded) {
@@ -62,6 +64,10 @@ public final class HunterLineCoverage {
         LongSet done = covered.get(track);
         return (int) tracks.get(track).reachable().stream().filter(cell -> !done.contains(cell.longValue())).count();
     }
+
+    List<HunterLineTrack> tracks() { return tracks; }
+
+    LongSet covered(int track) { return covered.get(track); }
 
     long seenCount() { return covered.stream().mapToLong(LongSet::size).sum(); }
 

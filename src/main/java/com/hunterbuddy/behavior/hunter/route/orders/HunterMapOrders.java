@@ -11,7 +11,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 public final class HunterMapOrders {
     public enum Kind {
         FORGET_POINT("forget-point"), FORGET_VISIBLE("forget-visible"), GO_POINT("go-point"), GO_CELL("go-cell"), FOLLOW_SELECTION("follow-selection"),
-            CROSS_SELECTION("cross-selection"), CROSS_PORTAL("cross-portal"), CROSS_CELL("cross-cell"), CANCEL("cancel"), LAND("land");
+            CROSS_SELECTION("cross-selection"), CROSS_PORTAL("cross-portal"), CROSS_CELL("cross-cell"), CROSS_LOOK("cross-look"), ADD_VISIT("add-visit"), REMOVE_VISIT("remove-visit"), CANCEL("cancel"), LAND("land");
 
         public final String label;
 
@@ -67,7 +67,7 @@ public final class HunterMapOrders {
 
     private static boolean isGo(Order order) { return order.kind() == Kind.GO_POINT || order.kind() == Kind.GO_CELL; }
 
-    private static boolean queuedWhenOff(Order order) { return isGo(order) || order.selection() || order.kind() == Kind.CROSS_CELL || order.kind() == Kind.CROSS_PORTAL; }
+    private static boolean queuedWhenOff(Order order) { return isGo(order) || order.selection() || order.kind() == Kind.CROSS_CELL || order.kind() == Kind.CROSS_LOOK || order.kind() == Kind.CROSS_PORTAL; }
 
     private static String label(Order order) {
 
@@ -83,11 +83,14 @@ public final class HunterMapOrders {
         if (order.kind() == Kind.CROSS_CELL) {
             return "cross here";
         }
+        if (order.kind() == Kind.CROSS_LOOK) {
+            return "cross here and look";
+        }
         return "go to point";
     }
 
     private static boolean goes(Order order) { return order.kind() == Kind.GO_POINT || order.kind() == Kind.GO_CELL || order.selection()
-        || order.kind() == Kind.CROSS_PORTAL || order.kind() == Kind.CROSS_CELL; }
+        || order.kind() == Kind.CROSS_PORTAL || order.kind() == Kind.CROSS_CELL || order.kind() == Kind.CROSS_LOOK; }
 
     public static boolean cancelQueued(String server) {
         Queue<Order> queue = PENDING.get(String.valueOf(server));

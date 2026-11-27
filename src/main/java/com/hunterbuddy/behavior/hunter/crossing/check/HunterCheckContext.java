@@ -8,6 +8,7 @@ import com.hunterbuddy.behavior.hunter.crossing.approach.HunterCrossingAim;
 import com.hunterbuddy.behavior.hunter.crossing.approach.HunterCrossingSiteRule;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCheckPoint;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossing;
+import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossingOrigin;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalGeometry;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalShape;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirAnchorTree;
@@ -197,6 +198,10 @@ public final class HunterCheckContext {
     public HunterDimension targetDimension() { return targetDimension; }
 
     public HunterNode skipNode() { return skipNode; }
+
+    public HunterCrossingOrigin crossingOrigin() {
+        return skipNode != null && (skipNode.user() || route.pilot().crossingOrdered(skipNode)) ? HunterCrossingOrigin.USER_ORDER : HunterCrossingOrigin.HUNT;
+    }
 
     HunterCrossing inPlaceFor() { return inPlaceFor; }
 

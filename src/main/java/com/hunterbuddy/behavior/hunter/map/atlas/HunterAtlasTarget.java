@@ -6,7 +6,7 @@ public record HunterAtlasTarget(Kind kind, HunterAtlasData.Mark mark, HunterAtla
     private static final int CHUNK_BLOCKS = 16;
     private static final int CHUNK_CENTER = 8;
 
-    public enum Kind { MARK, BRANCH, TRAIL_CELL, EMPTY }
+    public enum Kind { MARK, BRANCH, TRAIL_CELL, LOOK_POINT, EMPTY }
 
     static HunterAtlasTarget ofMark(HunterAtlasData.Mark mark) { return new HunterAtlasTarget(Kind.MARK, mark, null, mark.cell()); }
 
@@ -14,7 +14,26 @@ public record HunterAtlasTarget(Kind kind, HunterAtlasData.Mark mark, HunterAtla
 
     static HunterAtlasTarget trailCell(long cell) { return new HunterAtlasTarget(Kind.TRAIL_CELL, null, null, cell); }
 
+    static HunterAtlasTarget lookPoint(long cell) { return new HunterAtlasTarget(Kind.LOOK_POINT, null, null, cell); }
+
     static HunterAtlasTarget empty(long cell) { return new HunterAtlasTarget(Kind.EMPTY, null, null, cell); }
+
+    public String title() {
+        return switch (kind) {
+            case MARK -> markTitle();
+            case BRANCH, TRAIL_CELL -> "Trail";
+            case LOOK_POINT -> "Look point";
+            case EMPTY -> null;
+        };
+    }
+
+    private String markTitle() {
+        if (mark.id().startsWith(HunterAtlas.EXIT_PREFIX)) return "Exit point";
+        return switch (mark.marker()) {
+            case BOT_PORTAL, USER_PORTAL, PORTAL, USED_PORTAL -> "Portal";
+            default -> mark.marker().label;
+        };
+    }
 
     public int blockX() { return HunterCell.x(cell) * CHUNK_BLOCKS + CHUNK_CENTER; }
 

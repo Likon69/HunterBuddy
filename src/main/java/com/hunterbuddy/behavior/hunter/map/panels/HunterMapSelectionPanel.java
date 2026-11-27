@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 public final class HunterMapSelectionPanel implements HunterMapSidePanel {
@@ -25,12 +26,13 @@ public final class HunterMapSelectionPanel implements HunterMapSidePanel {
     private final Runnable clear;
     private final Runnable crossFollow;
     private final Supplier<String> crossLabel;
+    private final BooleanSupplier editable;
     private final Supplier<List<String>> coverage;
     private Key key;
     private List<HunterMapPanelRow> rows = List.of();
 
     public HunterMapSelectionPanel(Set<String> selected, Map<String, Double> chunks, Supplier<HunterSelectionView.View> plan,
-                            Supplier<HunterDimension> dimension, Runnable follow, Runnable clear, Runnable crossFollow, Supplier<String> crossLabel,
+                            Supplier<HunterDimension> dimension, Runnable follow, Runnable clear, Runnable crossFollow, Supplier<String> crossLabel, BooleanSupplier editable,
                                 Supplier<List<String>> coverage) {
         this.selected = selected;
         this.chunks = chunks;
@@ -40,6 +42,7 @@ public final class HunterMapSelectionPanel implements HunterMapSidePanel {
         this.clear = clear;
         this.crossFollow = crossFollow;
         this.crossLabel = crossLabel;
+        this.editable = editable;
         this.coverage = coverage;
     }
 
@@ -47,7 +50,7 @@ public final class HunterMapSelectionPanel implements HunterMapSidePanel {
 
     @Override public String icon() { return "S"; }
 
-    @Override public boolean visible() { return !selected.isEmpty(); }
+    @Override public boolean visible() { return !selected.isEmpty() && editable.getAsBoolean(); }
 
     @Override
     public List<HunterMapPanelRow> rows() {

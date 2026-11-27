@@ -21,7 +21,7 @@ public final class HunterPushCrossing extends Action {
             if (!check.inPlace() && check.route().passageZones().crossingsStream().noneMatch(crossing -> crossing.id().equals(check.id()))) {
                 check.route().passageZones().pushCrossing(new HunterCrossing(check.id(), check.originDimension(), check.targetDimension(),
                     HunterCheckPoint.at(check.portalState().sourcePortal().base()), check.journey().destination(), check.skipNode().id(),
-                    check.portalState().placed().stream().map(HunterCheckPoint::at).toList(), 0));
+                    check.portalState().placed().stream().map(HunterCheckPoint::at).toList(), 0, check.crossingOrigin()));
             }
             check.outcome().addFlag("SOURCE_FRAME_REMAINS");
             return Success.INSTANCE;

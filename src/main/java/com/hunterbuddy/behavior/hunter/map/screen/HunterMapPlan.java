@@ -8,23 +8,25 @@ import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.route.line.HunterLineTrack;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
+import com.hunterbuddy.behavior.hunter.route.line.HunterLineVisits;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 public final class HunterMapPlan {
     private record Key(List<HunterLineTrack> tracks, int skipped, long seen, HunterReturnPlan.Point point, int transit) {}
 
     private HunterDimension shown;
     private Key published;
+    private List<HunterLineTrack> corridorOf;
 
     public synchronized void refresh(String server, HunterRoute route) {
         HunterDimension dimension = route == null || !route.lineRun().lineToFly() ? null : route.lineRun().lineDimension();
-        if (shown != null && shown != dimension) {
-            HunterAtlasMaps.atlas(server, shown).plan(HunterAtlasPlan.NONE);
-            HunterAtlasMaps.atlas(server, shown.opposite()).plan(HunterAtlasPlan.NONE);
-        }
+        if (shown != null && shown != dimension) retire(server, shown);
         shown = dimension;
         if (dimension == null) {
             published = null;
+            corridorOf = null;
             return;
         }
         HunterReturnPlan.Point point = returnPoint(route, dimension);
@@ -35,10 +37,29 @@ public final class HunterMapPlan {
                 + " distance=" + Math.round(point.distance()));
         }
         published = key;
+        publishCorridor(server, dimension, key.tracks());
         HunterAtlasPlan plan = HunterAtlasPlan.of(route.lineRun().drawnTracks(), route.lineRun().transitLegs(), route.lineRun().seenCells(),
             point == null ? null : point.cell());
         HunterAtlasMaps.atlas(server, dimension).plan(plan);
-        HunterAtlasMaps.atlas(server, dimension.opposite()).plan(plan.scaled(dimension.project(1)));
+        HunterAtlasMaps.atlas(server, dimension.opposite()).lineOfOtherDimension(plan.scaled(dimension.project(1)));
+    }
+
+    private void retire(String server, HunterDimension line) {
+        HunterAtlasMaps.atlas(server, line).plan(HunterAtlasPlan.NONE);
+        HunterAtlasMaps.atlas(server, line.opposite()).lineOfOtherDimension(HunterAtlasPlan.NONE);
+        HunterAtlasMaps.atlas(server, line).veil(Set.of());
+        HunterMapVisits.showStored(server, line);
+        HunterMapVisits.showStored(server, line.opposite());
+    }
+
+    private void publishCorridor(String server, HunterDimension dimension, List<HunterLineTrack> tracks) {
+        if (tracks == corridorOf) return;
+        corridorOf = tracks;
+        Set<Long> corridor = new HashSet<>();
+        for (HunterLineTrack track : tracks) corridor.addAll(track.cells());
+        HunterAtlasMaps.atlas(server, dimension).veil(corridor);
+        HunterAtlasMaps.atlas(server, dimension).visits(new HashSet<>(HunterLineVisits.cells(tracks)));
+        HunterAtlasMaps.atlas(server, dimension.opposite()).visits(HunterLineVisits.inOtherDimension(HunterLineVisits.cells(tracks), dimension.opposite().project(1)));
     }
 
     private static HunterReturnPlan.Point returnPoint(HunterRoute route, HunterDimension dimension) {

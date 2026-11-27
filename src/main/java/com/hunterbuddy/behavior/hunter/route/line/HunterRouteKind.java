@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public enum HunterRouteKind {
-    TRUNK, FORTH, BACK, LOOP, REFLOWN, SHORTCUT;
+    TRUNK, FORTH, BACK, LOOP, REFLOWN, SHORTCUT, VISIT, VISIT_RETURN;
 
     public HunterRouteKind reversed() {
         return switch (this) {

@@ -11,6 +11,7 @@ import com.hunterbuddy.behavior.core.result.Success;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCheckPoint;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossing;
+import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossingOrigin;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNode;
@@ -88,14 +89,17 @@ public final class HunterEndCrossing extends Action {
             && route.passageZones().crossingsStream().noneMatch(crossing -> crossing.id().equals(check.id()))) {
             route.passageZones().pushCrossing(new HunterCrossing(check.id(), check.originDimension(), current, HunterCheckPoint.at(check.portalState().sourcePortal().base()),
                 check.journey().destination() == null ? HunterCheckPoint.at(route.player().feet()) : check.journey().destination(), check.skipNode().id(),
-                check.portalState().placed().stream().map(HunterCheckPoint::at).toList(), 0));
+                check.portalState().placed().stream().map(HunterCheckPoint::at).toList(), 0, check.crossingOrigin()));
         }
         if (current != route.session().dimension()) {
             route.sessionKeeper().switchDimension(current);
             if (check.returning() || check.inPlace()) route.acquisition().markAcquired();
         }
         if (!check.returning() && !check.inPlace() && current != check.originDimension()) {
-            if (check.skipNode().user() || route.pilot().crossingOrdered(check.skipNode())) route.crossingRun().crossingHold().noteStayAfterUserCrossing(true);
+            if (check.crossingOrigin() == HunterCrossingOrigin.USER_ORDER) {
+                route.crossingRun().crossingHold().noteStayAfterUserCrossing(true);
+                route.crossingRun().crossingHold().noteLookArrived();
+            }
             route.branchControl().clearBranch();
             route.acquisition().deferAcquisition();
             if (check.skipNode().id().equals(route.crossingRun().crossHeadingNode())) {

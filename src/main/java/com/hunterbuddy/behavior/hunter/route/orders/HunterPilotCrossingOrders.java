@@ -13,6 +13,7 @@ import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteSession;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckContext;
 import com.hunterbuddy.behavior.hunter.crossing.choice.HunterCrossingValue;
 import com.hunterbuddy.behavior.hunter.crossing.choice.HunterSkipMemory;
+import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossingHold;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossingRun;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalMaterials;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
@@ -21,11 +22,9 @@ import com.hunterbuddy.behavior.hunter.route.line.HunterLineTrack;
 import com.hunterbuddy.behavior.hunter.route.line.HunterLineTracks;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
-import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
 import com.hunterbuddy.behavior.hunter.trail.exits.HunterExitRegistry;
 import com.hunterbuddy.behavior.hunter.trail.map.HunterTrailMap;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNavigation;
-import com.hunterbuddy.behavior.hunter.trail.navigation.HunterTrailFronts;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNode;
 import java.util.List;
 import java.util.function.Supplier;
@@ -54,6 +53,8 @@ public final class HunterPilotCrossingOrders {
     private long crossCell;
     private String selectionText = "";
     private String crossNote = "";
+    private boolean look;
+    private String lookingId;
 
     private final Supplier<HunterGrid> grid;
     private final Runnable cancelOrder;
@@ -87,6 +88,7 @@ public final class HunterPilotCrossingOrders {
         crossText = "cross portal";
         crossFrom = dimension;
         crossingRun.crossingHold().noteStayAfterUserCrossing(false);
+        crossingRun.crossingHold().noteLookOnly(false);
     }
 
     public String crossSelectionOrder(HunterMapOrders.Order cellOrder, List<HunterLineTrack> tracks, String text) {
@@ -125,7 +127,11 @@ public final class HunterPilotCrossingOrders {
         lineRun.planLine(half, dimension, crossingRun.crossHeading(), trail);
     }
 
-    public String crossCellOrder(HunterMapOrders.Order order) {
+    public String crossCellOrder(HunterMapOrders.Order order) { return crossCell(order, false); }
+
+    public String crossLookOrder(HunterMapOrders.Order order) { return crossCell(order, true); }
+
+    private String crossCell(HunterMapOrders.Order order, boolean lookOrder) {
         HunterDimension dimension = session.dimension();
         HunterNavigation navigation = this.navigation;
         HunterLineRun lineRun = this.lineRun;
@@ -140,12 +146,15 @@ public final class HunterPilotCrossingOrders {
             refusal = skipMemory.refusal(node);
         }
         if (refusal != null) {
-            crossText = selectionTracks == null ? "cross here" : "cross and follow selection";
+            crossText = lookOrder ? "cross here and look" : selectionTracks == null ? "cross here" : "cross and follow selection";
+            look = lookOrder;
             noteCrossing(id, HunterOrderState.REFUSED, refusal);
+            look = false;
             return refusal;
         }
         cancelOrder.run();
         cancelCrossing();
+        look = lookOrder;
         crossUserNode = node;
         crossSelection = selectionTracks != null;
         crossCell = cell;
@@ -153,18 +162,17 @@ public final class HunterPilotCrossingOrders {
         crossNode = node.id();
         crossActive = false;
         crossSelected = false;
-        crossText = selectionTracks == null ? "cross here" : "cross and follow selection";
+        crossText = lookOrder ? "cross here and look" : selectionTracks == null ? "cross here" : "cross and follow selection";
         crossFrom = dimension;
         crossingRun.crossingHold().noteStayAfterUserCrossing(false);
+        crossingRun.crossingHold().noteLookOnly(lookOrder);
         crossingRun.noteCrossHeadingNode(node.id());
-        HunterTrailMap.Branch branch = order.exits().isEmpty() ? null : currentGrid.trailMap().branch(order.exits().getFirst());
-        if (branch == null) branch = currentGrid.trailMap().nearest(new HunterGroundPoint(HunterCell.x(cell) + .5, HunterCell.z(cell) + .5),
-            HunterTrailFronts.radius(currentGrid, player.viewDistance()));
+        HunterTrailMap.Branch branch = lookOrder || order.exits().isEmpty() ? null : currentGrid.trailMap().branch(order.exits().getFirst());
         crossingRun.noteCrossHeading(crossHeading(branch, cell));
         if (selectionTracks != null) lineRun.planSelection(selectionTracks, HunterLineTracks.heading(selectionTracks.getFirst()), selectionText);
         else if (branch != null) planHalf(branch, cell, currentGrid, dimension);
         else lineRun.clearPlannedLine();
-        if (branch == null && selectionTracks == null) lineRun.noteLineText("no branch here: no line");
+        if (branch == null && selectionTracks == null && !lookOrder) lineRun.noteLineText("no branch here: no line");
         return null;
     }
 
@@ -176,6 +184,7 @@ public final class HunterPilotCrossingOrders {
     }
 
     public void cancelCrossingByUser() {
+        if (lookingId != null) endLook(HunterOrderState.CANCELLED, "");
         if (crossing == null) return;
         if (crossingRun.skip() != null) noteCrossing(crossing, HunterOrderState.REFUSED, "crossing in progress");
         else cancelCrossing();
@@ -183,6 +192,10 @@ public final class HunterPilotCrossingOrders {
 
     public void driveCrossing() {
         HunterDimension dimension = session.dimension();
+        if (lookingId != null) {
+            driveLook(dimension);
+            return;
+        }
         HunterLineRun lineRun = this.lineRun;
         HunterCrossingRun crossingRun = this.crossingRun;
         HunterSkipMemory skipMemory = this.skipMemory;
@@ -237,11 +250,39 @@ public final class HunterPilotCrossingOrders {
     }
 
     public void cancelCrossing() {
+        if (lookingId != null) endLook(HunterOrderState.CANCELLED, "");
         if (crossing != null) finishCrossing(HunterOrderState.CANCELLED, "");
+    }
+
+    public void endLookReplaced() {
+        if (lookingId != null) endLook(HunterOrderState.CANCELLED, "replaced by another order");
+    }
+
+    private void driveLook(HunterDimension dimension) {
+        HunterCrossingHold hold = crossingRun.crossingHold();
+        if (dimension == crossFrom) endLook(HunterOrderState.DONE, "looked");
+        else if (hold.crossingRefused()) {
+            String blocked = String.valueOf(hold.crossingRefusal());
+            runtime.log("LOOK_RETURN_BLOCKED crossing=" + lookingId + " reason=" + blocked);
+            endLook(HunterOrderState.REFUSED, "return blocked: " + blocked);
+        }
+    }
+
+    private void endLook(HunterOrderState state, String reason) {
+        String id = lookingId;
+        noteCrossing(id, state, reason);
+        lookingId = null;
+        look = false;
+        crossingRun.crossingHold().noteLookOnly(false);
+        crossingRun.crossingHold().noteStayAfterUserCrossing(false);
     }
 
     private void finishCrossing(HunterOrderState state, String reason) {
         String id = crossing;
+        if (state == HunterOrderState.CANCELLED) lineRun.reportUnseenAfterEnd();
+        boolean looked = look && state == HunterOrderState.DONE && session.dimension() != crossFrom;
+        if (!looked) look = false;
+        if (!looked) crossingRun.crossingHold().noteLookOnly(false);
         crossing = null;
         crossSelection = false;
         crossSelected = false;
@@ -251,7 +292,10 @@ public final class HunterPilotCrossingOrders {
         if (!lineToFly && !lineRun.lineActive()) lineRun.clearPlannedLine();
         skipMemory.removeSkips(known -> known.user());
         skipMemory.force(null);
-        if (lineToFly) noteCrossing(id, HunterOrderState.CROSSED, "line to fly");
+        if (looked) {
+            lookingId = id;
+            noteCrossing(id, HunterOrderState.ACCEPTED, "looking: returning to the source");
+        } else if (lineToFly) noteCrossing(id, HunterOrderState.CROSSED, "line to fly");
         else noteCrossing(id, state, reason);
     }
 
@@ -259,7 +303,7 @@ public final class HunterPilotCrossingOrders {
         String key = id + ":" + state.label() + ":" + reason;
         if (key.equals(crossNote)) return;
         crossNote = key;
-        runtime.log("MAP_ORDER kind=" + (crossText.equals("cross portal") ? "cross-portal" : "cross-cell") + " portal=" + id + " state=" + state.label()
+        runtime.log("MAP_ORDER kind=" + (crossText.equals("cross portal") ? "cross-portal" : look ? "cross-look" : "cross-cell") + " portal=" + id + " state=" + state.label()
             + " reason=" + (reason.isEmpty() ? "none" : reason));
         String text = crossText + ": " + (reason.isEmpty() ? state.label() : state.label() + ": " + reason);
         if (state == HunterOrderState.REFUSED) HunterMapOrders.refuse(runtime.world().server(), text);

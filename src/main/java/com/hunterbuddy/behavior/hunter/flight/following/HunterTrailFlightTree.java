@@ -11,6 +11,7 @@ import com.hunterbuddy.behavior.hunter.route.branches.HunterEndBranchRequest;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterRetainSkipSquares;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterNoteRouteFailure;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
+import com.hunterbuddy.behavior.hunter.crossing.passage.HunterWatchLookReturn;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteTree;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
@@ -103,6 +104,7 @@ public final class HunterTrailFlightTree {
     private static List<Node> backgroundServices(HunterRoute route, HunterBlockedFlightControl control) {
         return List.of(
             HunterTreeKit.fallback("OBSERVE_ROUTE", new HunterObserveRoute(route), new HunterNoteRouteFailure(route, "OBSERVE_ROUTE")),
+            HunterTreeKit.fallback("LOOK_WATCH", new HunterWatchLookReturn(route), new HunterNoteRouteFailure(route, "LOOK_WATCH")),
             HunterTreeKit.fallback("RETAIN_SKIPS", new HunterRetainSkipSquares(route), new HunterNoteRouteFailure(route, "RETAIN_SKIPS")),
             HunterTreeKit.fallback("FLIGHT_CONTROL", control, new HunterNoteRouteFailure(route, "FLIGHT_CONTROL")));
     }

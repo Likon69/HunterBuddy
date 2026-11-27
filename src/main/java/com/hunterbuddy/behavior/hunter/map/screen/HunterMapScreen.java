@@ -70,7 +70,8 @@ public final class HunterMapScreen extends Screen {
         this.server = server;
         this.dimension = dimension;
         home = dimension;
-        rendering = new HunterMapRender(this, () -> textRenderer, server, () -> this.dimension, () -> overlay, this::view, selection, area, () -> panels);
+        rendering = new HunterMapRender(this, () -> textRenderer, server, () -> this.dimension, () -> overlay, this::view, selection, area, () -> panels,
+            () -> showsThePlayersDimension() && !menu.isOpen() && !layersMenu.isOpen() && !legend.isOpen());
         pointer = new HunterMapPointer(this, viewport, area, () -> panels, this::bottom, new HunterMapPointer.Targets() {
             @Override public void select(Click click) { HunterMapScreen.this.select(click); }
             @Override public void selectArea(Click click) { HunterMapScreen.this.selectArea(click); }
@@ -86,8 +87,8 @@ public final class HunterMapScreen extends Screen {
 
     public static void open() {
         MinecraftClient client = MinecraftClient.getInstance();
-        if (client.world == null || client.player == null) return;
-        HunterDimension dimension = HunterDimension.from(client.world.getRegistryKey().getValue().toString());
+        if (client.player == null) return;
+        HunterDimension dimension = playersDimension();
         if (dimension != null) client.setScreen(new HunterMapScreen(HunterWorldSession.serverOf(client), dimension));
     }
 
@@ -111,7 +112,7 @@ public final class HunterMapScreen extends Screen {
         panels = new HunterMapPanels(List.of(
             new HunterMapBotPanel(() -> HunterActivity.current(server)),
             new HunterMapSelectionPanel(selection.ids(), selection.lengths(), () -> HunterSelectionView.shown(server), () -> dimension,
-                menuActions::followSelection, this::clearSelection, menuActions::crossFollowSelection, menuActions::crossFollowLabel, () -> HunterLineCoverage.panel(server)),
+                menuActions::followSelection, this::clearSelection, menuActions::crossFollowSelection, menuActions::crossFollowLabel, this::showsThePlayersDimension, () -> HunterLineCoverage.panel(server)),
             new HunterMapFoundPanel(() -> HunterAtlasMaps.atlas(server, dimension), () -> dimension, layers, this::zoneBranches, this::goTo)));
     }
 
@@ -129,7 +130,11 @@ public final class HunterMapScreen extends Screen {
     private void clearSelection() {
         selection.clearAll();
         HunterMapSelection.clear(server);
-        for (HunterDimension each : HunterDimension.values()) HunterAtlasMaps.atlas(server, each).plan(HunterAtlasPlan.NONE);
+        for (HunterDimension each : HunterDimension.values()) {
+            HunterAtlasMaps.atlas(server, each).plan(HunterAtlasPlan.NONE);
+            HunterAtlasMaps.atlas(server, each).lineOfOtherDimension(HunterAtlasPlan.NONE);
+            HunterAtlasMaps.atlas(server, each).visits(Set.of());
+        }
         HunterMapOrders.place(server, new HunterMapOrders.Order(HunterMapOrders.Kind.CANCEL, List.of()));
         HunterBuddyAddon.LOG.info("HunterBot MAP_SELECTION_CLEARED reason=user");
     }
@@ -171,7 +176,15 @@ public final class HunterMapScreen extends Screen {
 
     private HunterAtlasCanvas.View view() { return viewport.view(width, height, this::bottom, layers); }
 
+    private static HunterDimension playersDimension() {
+        MinecraftClient client = MinecraftClient.getInstance();
+        return client.world == null ? null : HunterDimension.from(client.world.getRegistryKey().getValue().toString());
+    }
+
+    private boolean showsThePlayersDimension() { return playersDimension() == dimension; }
+
     private void select(Click click) {
+        if (!showsThePlayersDimension()) return;
         HunterAtlasCanvas probe = new HunterAtlasCanvas(null, view(), new HunterGroundPoint(click.x(), click.y()), Set.of());
         HunterAtlasCanvas.Hover hit = probe.hit(HunterAtlasMaps.atlas(server, dimension));
         selection.chooseLine(hit == null ? null : hit.line(), (click.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0, server, dimension);
@@ -187,6 +200,7 @@ public final class HunterMapScreen extends Screen {
     }
 
     private void selectArea(Click click) {
+        if (!showsThePlayersDimension()) return;
         HunterAtlasCanvas probe = new HunterAtlasCanvas(null, view(), new HunterGroundPoint(click.x(), click.y()), Set.of());
         List<HunterAtlasData.Line> branches = area.branches(HunterAtlasMaps.atlas(server, dimension), probe);
         selection.chooseLines(branches, (click.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0, server, dimension);
@@ -201,9 +215,9 @@ public final class HunterMapScreen extends Screen {
     private void openMenu(Click click) {
         HunterAtlasCanvas probe = new HunterAtlasCanvas(null, view(), new HunterGroundPoint(click.x(), click.y()), Set.of());
         HunterAtlasTarget target = probe.target(HunterAtlasMaps.atlas(server, dimension));
-        List<HunterMapMenuEntries.Entry> entries = HunterMapMenuEntries.of(target, menuActions);
+        List<HunterMapMenuEntries.Entry> entries = HunterMapMenuEntries.of(target, menuActions, showsThePlayersDimension());
         if (entries.isEmpty()) menu.close();
-        else menu.open(new HunterMapMenu.Anchor((int) click.x(), (int) click.y(), width, height), entries, textRenderer);
+        else menu.open(new HunterMapMenu.Anchor((int) click.x(), (int) click.y(), width, height), target.title(), entries, textRenderer);
     }
 
     private void flipDimension() {
@@ -233,14 +247,14 @@ public final class HunterMapScreen extends Screen {
         }
         if (page > 0) entries.add(new HunterMapMenuEntries.Entry("Previous", () -> openGroup(group, page - 1, x, y)));
         if (end < group.marks().size()) entries.add(new HunterMapMenuEntries.Entry("Next", () -> openGroup(group, page + 1, x, y)));
-        menu.open(new HunterMapMenu.Anchor(x, y, width, height), entries, textRenderer);
+        menu.open(new HunterMapMenu.Anchor(x, y, width, height), null, entries, textRenderer);
     }
 
     @Override
     public boolean keyPressed(KeyInput input) {
         if (menu.keyPressed(input)) return true;
         if (input.key() == GLFW.GLFW_KEY_ESCAPE && (layersMenu.isOpen() || legend.isOpen())) { layersMenu.close(); legend.close(); return true; }
-        if (input.key() == GLFW.GLFW_KEY_ESCAPE && !selection.ids().isEmpty()) { selection.clear(); return true; }
+        if (input.key() == GLFW.GLFW_KEY_ESCAPE && showsThePlayersDimension() && !selection.ids().isEmpty()) { selection.clear(); return true; }
         return super.keyPressed(input);
     }
 
@@ -256,7 +270,7 @@ public final class HunterMapScreen extends Screen {
             HunterAtlasScene.Group group = probe.group(HunterAtlasMaps.atlas(server, dimension));
             if (group != null && group.marks().size() > 1) {
                 if (click.button() == 0) noteSelection(click, "reason=marker-group markers=" + group.marks().size());
-                if (actionable(group)) openGroup(group, 0, (int) click.x(), (int) click.y());
+                if (actionable(group) && showsThePlayersDimension()) openGroup(group, 0, (int) click.x(), (int) click.y());
                 else viewport.focusMarks(group.marks(), width, height, this::bottom);
                 return true;
             }
@@ -286,7 +300,7 @@ public final class HunterMapScreen extends Screen {
 
     private void followPlayer() {
         MinecraftClient client = MinecraftClient.getInstance();
-        if (client.player != null && client.world != null && HunterDimension.from(client.world.getRegistryKey().getValue().toString()) == dimension) centerOnPlayer();
+        if (client.player != null && showsThePlayersDimension()) centerOnPlayer();
     }
 
     private void centerOnPlayer() { viewport.centerOnPlayer(dimension); }

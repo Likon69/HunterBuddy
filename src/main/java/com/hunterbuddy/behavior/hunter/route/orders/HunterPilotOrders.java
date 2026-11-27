@@ -40,6 +40,7 @@ public final class HunterPilotOrders {
     private final HunterSelectionRun selection;
     private final HunterBranchRequests requests;
     private final HunterLineRun lineRun;
+    private final HunterLineVisitOrders visits;
     private final HunterBranchRun branch;
     private final HunterPlayerView player;
     private final HunterSearchSlots search;
@@ -90,12 +91,13 @@ public final class HunterPilotOrders {
             if (order.kind() == HunterMapOrders.Kind.LAND) { held.add(order); continue; }
             if (order.selection()) { acquisition.clearViewStart(); held.add(order); continue; }
             if (order.kind() == HunterMapOrders.Kind.FORGET_POINT || order.kind() == HunterMapOrders.Kind.FORGET_VISIBLE) { forget(server, order); continue; }
+            if (order.kind() == HunterMapOrders.Kind.ADD_VISIT || order.kind() == HunterMapOrders.Kind.REMOVE_VISIT) { visits.apply(order); continue; }
             if (selection.active()) {
                 held.add(order);
                 noteHeld(order, "selection active");
                 continue;
             }
-            if (order.kind() == HunterMapOrders.Kind.CROSS_CELL && regionWaiting(order)) {
+            if ((order.kind() == HunterMapOrders.Kind.CROSS_CELL || order.kind() == HunterMapOrders.Kind.CROSS_LOOK) && regionWaiting(order)) {
                 held.add(order);
                 noteHeld(order, "region of the cell not loaded");
                 continue;
@@ -117,6 +119,9 @@ public final class HunterPilotOrders {
                 case CROSS_PORTAL -> crossingOrders.crossOrder(order);
                 case CROSS_CELL -> {
                     if (resumedForOrder(order.dimension() + ":cross-cell:" + HunterExitRegistry.text(order.cell()), true)) crossingOrders.crossCellOrder(order);
+                }
+                case CROSS_LOOK -> {
+                    if (resumedForOrder(order.dimension() + ":cross-look:" + HunterExitRegistry.text(order.cell()), true)) crossingOrders.crossLookOrder(order);
                 }
                 case CANCEL -> {
                     if (held.removeIf(landOrder -> landOrder.kind() == HunterMapOrders.Kind.LAND)) {
@@ -160,8 +165,8 @@ public final class HunterPilotOrders {
         if (order.kind() == HunterMapOrders.Kind.CROSS_PORTAL) {
             label = "cross portal";
         } else {
-            if (order.kind() == HunterMapOrders.Kind.CROSS_CELL) {
-                label = "cross here";
+            if (order.kind() == HunterMapOrders.Kind.CROSS_CELL || order.kind() == HunterMapOrders.Kind.CROSS_LOOK) {
+                label = order.kind() == HunterMapOrders.Kind.CROSS_LOOK ? "cross here and look" : "cross here";
             } else {
                 if (order.kind() == HunterMapOrders.Kind.GO_POINT || order.kind() == HunterMapOrders.Kind.GO_CELL) {
                     label = "go to point";
@@ -320,6 +325,7 @@ public final class HunterPilotOrders {
     }
 
     private void driveOrder() {
+        if (selection.active() || direct.active()) crossingOrders.endLookReplaced();
         crossingOrders.driveCrossing();
         driveDirect();
         if (forced == null) {
@@ -424,6 +430,7 @@ public final class HunterPilotOrders {
         this.selection = selection;
         this.requests = requests;
         this.lineRun = lineRun;
+        this.visits = new HunterLineVisitOrders(lineRun, player, runtime);
         this.branch = branch;
         this.player = player;
         this.search = search;

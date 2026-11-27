@@ -67,6 +67,8 @@ public final class HunterRouteTree {
     public static Node build(HunterRoute route) {
         List<Node> decision = new ArrayList<>();
         decision.add(flightPathBlocked(route));
+        decision.add(learningTheCrossing(route));
+        decision.add(lookReturn(route));
         decision.addAll(refusedOrMissing(route));
         decision.addAll(relocating(route));
         decision.addAll(endingTheTrail(route));
@@ -78,6 +80,8 @@ public final class HunterRouteTree {
 
     public static Node end(HunterRoute route) {
         List<Node> decision = new ArrayList<>();
+        decision.add(learningTheCrossing(route));
+        decision.add(lookReturn(route));
         decision.addAll(refusedOrMissing(route));
         decision.addAll(relocating(route));
         decision.addAll(endingTheTrail(route));
@@ -85,9 +89,12 @@ public final class HunterRouteTree {
         return new Timeout(UNBOUNDED, new ReactiveSelector("end-route-decision", decision.toArray(Node[]::new)));
     }
 
+    private static Node learningTheCrossing(HunterRoute route) {
+        return guard("crossing-result-known", route.crossingLearning()::crossingResultKnown, fallback("LEARN", new HunterNoteCrossingResult(route), noteRouteFailure(route, "LEARN")));
+    }
+
     private static List<Node> refusedOrMissing(HunterRoute route) {
         return List.of(
-            guard("crossing-result-known", route.crossingLearning()::crossingResultKnown, fallback("LEARN", new HunterNoteCrossingResult(route), noteRouteFailure(route, "LEARN"))),
             guard("arrival-hunter-portal", () -> route.crossingRun().crossingNotSelected() && HunterArrivalPortalKind.hunterReason(route) != null, fallback("ARRIVAL_RETURN",
                 new HunterSelectArrivalReturn(route), noteRouteFailure(route, "ARRIVAL_RETURN"))),
             guard("public-leg-refused", route.branch()::publicLegRefused, fallback("ROUTE", new HunterDropRefusedLeg(route), noteRouteFailure(route, "ROUTE"))),
@@ -179,6 +186,12 @@ public final class HunterRouteTree {
     private static List<Node> followingTheTrail(HunterRoute route) {
         return List.of(guard("following", route.branch()::following, fallback("FOLLOW", new Timeout(UNBOUNDED, new HunterFollowTrail(route)),
             endBranchAfterStage(route, "FOLLOW"))));
+    }
+
+    private static Node lookReturn(HunterRoute route) {
+        return guard("look-return-due", route.crossingRun()::lookReturnDue, fallback("RETURN_CROSSING", new Sequence("look-return-start",
+            new InventoryMilestone("note-look-return", ctx -> route.runtime().log("LOOK_RETURN crossing=" + route.passageZones().openCrossing().id())),
+            new HunterChooseReturn(route)), noteRouteFailure(route, "RETURN_CROSSING")));
     }
 
     private static Node returnAfterLine(HunterRoute route) {

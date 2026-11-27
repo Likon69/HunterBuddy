@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.map.screen;
 
+import com.hunterbuddy.behavior.hunter.route.line.HunterLineVisitStore;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -16,6 +17,7 @@ public final class HunterMapSelection {
         HunterMapVeil.instance().select(server, dimension, ids);
     }
     public static void clear(String server) {
+        HunterLineVisitStore.clear(server);
         for (HunterDimension dimension : HunterDimension.values()) set(server, dimension, List.of(), Map.of());
     }
     static Map<String, Double> lengths(String server, HunterDimension dimension) { return LENGTHS.getOrDefault(server + "|" + dimension, Map.of()); }

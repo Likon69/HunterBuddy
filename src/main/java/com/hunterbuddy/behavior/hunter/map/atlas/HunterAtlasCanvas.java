@@ -18,6 +18,11 @@ public final class HunterAtlasCanvas {
     public static final double NO_ROTATION = 0;
     static final int DASH_PIXELS = 5;
     private static final int HOVER_PIXELS = 6;
+    private static final int HIGHLIGHT_WIDTH = 3;
+    private static final int RING_RADIUS = 8;
+    private static final int RING_STEPS = 32;
+    private static final int VISIT_HALF = 4;
+    private static final long NO_VISIT = Long.MIN_VALUE;
     private static final int ARROW_MARGIN = 6;
     private static final int ARROW_STEPS = 6;
     private static final int HIGHWAY_COLOR = 0x66a0a0a0;
@@ -134,6 +139,7 @@ public final class HunterAtlasCanvas {
                 path.role() == HunterAtlasData.Role.CROSSING || path.role() == HunterAtlasData.Role.TRANSIT || path.role() == HunterAtlasData.Role.RETRACED);
         }
         for (HunterAtlasScene.Group group : frame.groups()) drawGroup(group, factor);
+        if (layer == Layer.PRIMARY) drawVisits(atlas);
         if (mouse != NOWHERE && layer == Layer.PRIMARY) hit(atlas);
     }
 
@@ -227,10 +233,70 @@ public final class HunterAtlasCanvas {
     public HunterAtlasTarget target(HunterAtlas atlas) {
         HunterAtlasScene.Group group = group(atlas);
         if (group != null && group.marks().size() == 1) return HunterAtlasTarget.ofMark(group.marks().getFirst());
+        long visit = visitAt(atlas);
+        if (visit != NO_VISIT) return HunterAtlasTarget.lookPoint(visit);
         Hover branch = hit(atlas);
         long cell = cellAt(mouse);
         if (branch != null) return HunterAtlasTarget.ofBranch(branch.line(), cell);
         return atlas.terrain().trailAt(cell) ? HunterAtlasTarget.trailCell(cell) : HunterAtlasTarget.empty(cell);
+    }
+
+    public void highlight(HunterAtlas atlas, HunterAtlasTarget target, int color) {
+        switch (target.kind()) {
+            case BRANCH -> {
+                for (HunterAtlasScene.Hit hit : frame(atlas, 1).segmentsOf(target.line().id())) {
+                    HunterGroundPoint a = point(hit.x1(), hit.z1()), b = point(hit.x2(), hit.z2());
+                    surface.line(new Segment(a.x(), a.z(), b.x(), b.z()), color, HIGHLIGHT_WIDTH, 0, false);
+                }
+            }
+            case TRAIL_CELL -> frameCell(target.cell(), color);
+            case LOOK_POINT -> ring(point(HunterCell.x(target.cell()) + .5, HunterCell.z(target.cell()) + .5), color);
+            case MARK -> {
+                HunterAtlasScene.Group group = group(atlas);
+                if (group != null) ring(point(group.x(), group.z()), color);
+            }
+            case EMPTY -> {}
+        }
+    }
+
+    private void frameCell(long cell, int color) {
+        HunterGroundPoint a = point(HunterCell.x(cell), HunterCell.z(cell)), b = point(HunterCell.x(cell) + 1.0, HunterCell.z(cell) + 1.0);
+        surface.line(new Segment(a.x(), a.z(), b.x(), a.z()), color, 1, 0, false);
+        surface.line(new Segment(b.x(), a.z(), b.x(), b.z()), color, 1, 0, false);
+        surface.line(new Segment(b.x(), b.z(), a.x(), b.z()), color, 1, 0, false);
+        surface.line(new Segment(a.x(), b.z(), a.x(), a.z()), color, 1, 0, false);
+    }
+
+    private void ring(HunterGroundPoint centre, int color) {
+        for (int step = 0; step < RING_STEPS; step++) {
+            double angle = 2 * Math.PI * step / RING_STEPS;
+            int x = (int) Math.round(centre.x() + Math.cos(angle) * RING_RADIUS), y = (int) Math.round(centre.z() + Math.sin(angle) * RING_RADIUS);
+            if (inside(x, y)) surface.box(x, y, x + 1, y + 1, color);
+        }
+    }
+
+    private long visitAt(HunterAtlas atlas) {
+        long closest = NO_VISIT;
+        double distance = HOVER_PIXELS + 2;
+        for (long cell : atlas.visits()) {
+            double next = point(HunterCell.x(cell) + .5, HunterCell.z(cell) + .5).distanceTo(mouse);
+            if (next < distance) { distance = next; closest = cell; }
+        }
+        return closest;
+    }
+
+    private void drawVisits(HunterAtlas atlas) {
+        for (long cell : atlas.visits()) {
+            HunterGroundPoint p = point(HunterCell.x(cell) + .5, HunterCell.z(cell) + .5);
+            int x = (int) Math.round(p.x()), y = (int) Math.round(p.z());
+            if (!inside(x, y)) continue;
+            int color = HunterAtlasData.Marker.CHECK.color;
+            surface.box(x - VISIT_HALF, y - VISIT_HALF, x + VISIT_HALF + 1, y - VISIT_HALF + 1, color);
+            surface.box(x - VISIT_HALF, y + VISIT_HALF, x + VISIT_HALF + 1, y + VISIT_HALF + 1, color);
+            surface.box(x - VISIT_HALF, y - VISIT_HALF, x - VISIT_HALF + 1, y + VISIT_HALF + 1, color);
+            surface.box(x + VISIT_HALF, y - VISIT_HALF, x + VISIT_HALF + 1, y + VISIT_HALF + 1, color);
+            surface.box(x - 1, y - 1, x + 2, y + 2, color);
+        }
     }
 
     public String hitReport() { return "nearest=" + (nearestId == null ? "none" : nearestId) + " distance=" + nearest + " radius=" + HOVER_PIXELS; }

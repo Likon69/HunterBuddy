@@ -15,6 +15,7 @@ final class HunterMapMenu {
     private static final int ENTRY_HEIGHT = 16;
     private static final int TEXT_PADDING = 12;
     private List<HunterMapMenuEntries.Entry> entries;
+    private String title;
     private TextRenderer text;
     private int x;
     private int y;
@@ -24,20 +25,25 @@ final class HunterMapMenu {
 
     void close() { entries = null; }
 
-    void open(Anchor anchor, List<HunterMapMenuEntries.Entry> items, TextRenderer renderer) {
+    void open(Anchor anchor, String heading, List<HunterMapMenuEntries.Entry> items, TextRenderer renderer) {
         text = renderer;
-        width = items.stream().mapToInt(entry -> renderer.getWidth(entry.label())).max().orElse(0) + TEXT_PADDING + PADDING * 2;
-        int height = items.size() * ENTRY_HEIGHT + PADDING * 2;
+        title = heading;
+        int widest = Math.max(items.stream().mapToInt(entry -> renderer.getWidth(entry.label())).max().orElse(0), heading == null ? 0 : renderer.getWidth(heading));
+        width = widest + TEXT_PADDING + PADDING * 2;
+        int height = items.size() * ENTRY_HEIGHT + titleHeight() + PADDING * 2;
         x = Math.clamp(anchor.x(), PADDING, Math.max(PADDING, anchor.screenWidth() - width - PADDING));
         y = Math.clamp(anchor.y(), PADDING, Math.max(PADDING, anchor.screenHeight() - height - PADDING));
         entries = items;
     }
 
-    private int height() { return entries.size() * ENTRY_HEIGHT + PADDING * 2; }
+    private int titleHeight() { return title == null ? 0 : ENTRY_HEIGHT; }
+
+    private int height() { return entries.size() * ENTRY_HEIGHT + titleHeight() + PADDING * 2; }
 
     private int row(double mouseX, double mouseY) {
-        if (mouseX < x + 1 || mouseX >= x + width - 1 || mouseY < y + PADDING || mouseY >= y + PADDING + entries.size() * ENTRY_HEIGHT) return -1;
-        return (int) (mouseY - y - PADDING) / ENTRY_HEIGHT;
+        int first = y + PADDING + titleHeight();
+        if (mouseX < x + 1 || mouseX >= x + width - 1 || mouseY < first || mouseY >= first + entries.size() * ENTRY_HEIGHT) return -1;
+        return (int) (mouseY - first) / ENTRY_HEIGHT;
     }
 
     void draw(DrawContext context, int mouseX, int mouseY, float delta) {
@@ -45,8 +51,13 @@ final class HunterMapMenu {
         context.fill(x, y, x + width, y + height(), HunterMapTheme.BORDER);
         context.fill(x + 1, y + 1, x + width - 1, y + height() - 1, HunterMapTheme.PANEL);
         int hovered = row(mouseX, mouseY);
+        if (title != null) {
+            int titleTop = y + PADDING;
+            context.drawTextWithShadow(text, title, x + PADDING + TEXT_PADDING / 2, titleTop + (ENTRY_HEIGHT - text.fontHeight) / 2 + 1, HunterMapTheme.ACCENT);
+            context.fill(x + 1, titleTop + ENTRY_HEIGHT - 1, x + width - 1, titleTop + ENTRY_HEIGHT, HunterMapTheme.BUTTON_BORDER);
+        }
         for (int index = 0; index < entries.size(); index++) {
-            int top = y + PADDING + index * ENTRY_HEIGHT;
+            int top = y + PADDING + titleHeight() + index * ENTRY_HEIGHT;
             int color = HunterMapMenuRow.draw(context, x + 1, top, x + width - 1, ENTRY_HEIGHT, index == hovered, index == entries.size() - 1);
             context.drawTextWithShadow(text, entries.get(index).label(), x + PADDING + TEXT_PADDING / 2, top + (ENTRY_HEIGHT - text.fontHeight) / 2 + 1, color);
         }

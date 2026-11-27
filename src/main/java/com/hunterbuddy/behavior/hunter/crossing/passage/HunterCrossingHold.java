@@ -12,6 +12,10 @@ public final class HunterCrossingHold {
 
     public HunterCrossingHold(WorldReader world, Consumer<String> log) { this.world = world; this.log = log; }
     private boolean stayAfterUserCrossing;
+    private boolean lookOnly;
+    private boolean lookArrived;
+    private long lookReadyTick = -1;
+    private boolean lookBlockedNoted;
     private boolean crossingRefused;
     private String crossingRefusal;
     private boolean regear;
@@ -57,8 +61,27 @@ public final class HunterCrossingHold {
     public boolean crossingRefused() { return crossingRefused; }
     public String crossingRefusal() { return crossingRefusal; }
     public boolean stayAfterUserCrossing() { return stayAfterUserCrossing; }
+    public boolean lookOnly() { return lookOnly; }
     public void noteCrossingRefused(boolean value) { crossingRefused = value; }
     public void noteCrossingRefusal(String value) { crossingRefusal = value; }
     public void noteStayAfterUserCrossing(boolean value) { stayAfterUserCrossing = value; }
+    public void noteLookOnly(boolean value) {
+        lookOnly = value;
+        lookArrived = false;
+        lookReadyTick = -1;
+        lookBlockedNoted = false;
+    }
+    public void noteLookArrived() { lookArrived = lookOnly; }
+    public boolean lookArrived() { return lookArrived; }
+    public void lookViewDone(boolean found) {
+        if (found) noteLookOnly(false);
+        else stayAfterUserCrossing = false;
+    }
+
+    public void noteLookReady(long tick) { lookReadyTick = tick; }
+    public boolean lookReady() { return lookOnly && lookReadyTick >= 0; }
+    public long lookReadyTick() { return lookReadyTick; }
+    public boolean lookBlockedNoted() { return lookBlockedNoted; }
+    public void noteLookBlocked() { lookBlockedNoted = true; }
 
 }

@@ -80,10 +80,16 @@ public final class HunterSurfaceExit {
 
     public enum Target { ORDER, BRANCHES, NONE }
 
+    public static Target chosen(boolean look, boolean ordered, boolean stay, Target requested) {
+        return look ? Target.NONE : ordered || stay ? Target.ORDER : requested;
+    }
+
+    public static boolean runs(boolean underground, Target target) { return underground && target != Target.NONE; }
+
     public static void decide(HunterRoute route, Target target, String detail) {
         if (route.session().dimension() != HunterDimension.OVERWORLD) return;
         boolean underground = HunterAscentColumn.solidAbove(route.world(), route.outputs());
-        boolean run = underground && target != Target.NONE;
+        boolean run = runs(underground, target);
         route.runtime().log("SURFACE_EXIT_DECISION underground=" + underground + " target=" + target.name().toLowerCase(java.util.Locale.ROOT) + " run=" + run + " " + detail);
         if (run) route.crossingRun().noteSurfaceExitPending(true);
     }

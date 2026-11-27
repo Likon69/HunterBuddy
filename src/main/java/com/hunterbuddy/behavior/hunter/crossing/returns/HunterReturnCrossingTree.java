@@ -18,6 +18,7 @@ import com.hunterbuddy.behavior.nodes.flow.Deferred;
 import com.hunterbuddy.behavior.nodes.flow.ReactiveSelector;
 import com.hunterbuddy.behavior.nodes.recovery.RepeatUntil;
 import com.hunterbuddy.behavior.nodes.flow.Sequence;
+import com.hunterbuddy.behavior.nodes.lifecycle.InventoryMilestone;
 import com.hunterbuddy.behavior.nodes.timing.Timeout;
 import net.minecraft.util.math.BlockPos;
 import static com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit.checkFallback;
@@ -78,8 +79,15 @@ public final class HunterReturnCrossingTree {
     private static Node flyBackToSource(HunterCheckContext check, int step) {
         HunterAirApproach approach = new HunterAirApproach(check.route(), () -> sourceAtFlightHeight(check));
         return guard("return-arrival-offset", check::returnOffset, new Timeout(HunterAirCrossing.CROSSING_STAGES * step,
-            new Sequence("fly-back-to-return-source", new HunterNoteReturnOffset(check),
+            new Sequence("fly-back-to-return-source", new HunterNoteReturnOffset(check), noteLookReturnBlocked(check),
                 new HunterAimAirApproach(approach), HunterTravelTree.airborne(check.route(), approach))));
+    }
+
+    private static Node noteLookReturnBlocked(HunterCheckContext check) {
+        return new InventoryMilestone("note-look-return-blocked", ctx -> {
+            if (check.route().crossingRun().crossingHold().lookOnly()) check.route().runtime().log("LOOK_RETURN_BLOCKED crossing=" + check.returnCrossing().id()
+                + " reason=the return portal is not under the bot and a look does not fly");
+        });
     }
 
     private static BlockPos sourceAtFlightHeight(HunterCheckContext check) {

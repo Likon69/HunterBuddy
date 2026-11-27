@@ -14,6 +14,7 @@ import com.hunterbuddy.behavior.hunter.crossing.passage.HunterPassageZones;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchChoice;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchRun;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossing;
+import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossingOrigin;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortal;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalExclusion;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalFrames;
@@ -245,6 +246,7 @@ public final class HunterSkipMemory {
     public void confirmEnd(long cell) { ends.confirm(cell); }
 
     private String forcedKey;
+    private String farPortalLoggedFor;
 
     private boolean forced(HunterNode node) { return forcedKey != null && key(node).equals(forcedKey); }
     public void force(HunterNode node) { forcedKey = node == null ? null : key(node); }
@@ -287,6 +289,29 @@ public final class HunterSkipMemory {
         })
             .min(preference(cells)).orElse(null);
     }
+
+    public boolean candidateBeatsReturn(HunterCrossing open) { return beatsReturn(open, best()); }
+
+    public boolean lateEndBeatsReturn(HunterCrossing open) { return beatsReturn(open, lateBest()); }
+
+    public boolean lateEndHoldsReturn(HunterCrossing open) { return open != null && holdsReturn(open.origin(), lateEndBeatsReturn(open)); }
+
+    private boolean beatsReturn(HunterCrossing open, HunterNode candidate) {
+        if (candidate == null) return false;
+        if (open == null) return true;
+        double chunks = navigation.distance(HunterCell.key(candidate.chunkX(), candidate.chunkZ()));
+        int limit = settings.integer("crossing-now-chunks");
+        boolean beats = beats(open.origin(), chunks, limit);
+        if (!beats && !open.id().equals(farPortalLoggedFor)) {
+            farPortalLoggedFor = open.id();
+            runtime.log("RETURN_OVER_FAR_PORTAL portal=" + candidate.id() + " chunks=" + Math.round(chunks) + " limit=" + limit);
+        }
+        return beats;
+    }
+
+    static boolean holdsReturn(HunterCrossingOrigin origin, boolean lateEndWins) { return origin == HunterCrossingOrigin.USER_ORDER && lateEndWins; }
+
+    static boolean beats(HunterCrossingOrigin origin, double chunks, int limit) { return origin != HunterCrossingOrigin.USER_ORDER || chunks <= limit; }
 
     public HunterNode nowBest() {
         synchronizeStatuses();

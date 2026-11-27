@@ -5,7 +5,7 @@ import java.util.List;
 
 public record HunterCrossing(String id, HunterDimension from, HunterDimension to,
                              HunterCheckPoint source, HunterCheckPoint destination, String candidate,
-                             List<HunterCheckPoint> placed, int returnAttempts) {
+                             List<HunterCheckPoint> placed, int returnAttempts, HunterCrossingOrigin origin) {
     public static final String LINE_RETURN_PREFIX = "line-return:";
     private static final int MAX_RETURN_ATTEMPTS = 3;
 
@@ -13,6 +13,13 @@ public record HunterCrossing(String id, HunterDimension from, HunterDimension to
         candidate = candidate == null ? "" : candidate;
         placed = placed == null ? List.of() : List.copyOf(placed);
     }
+
+    public HunterCrossing(String id, HunterDimension from, HunterDimension to, HunterCheckPoint source, HunterCheckPoint destination, String candidate,
+                          List<HunterCheckPoint> placed, int returnAttempts) {
+        this(id, from, to, source, destination, candidate, placed, returnAttempts, HunterCrossingOrigin.HUNT);
+    }
+
+    public HunterCrossingOrigin origin() { return origin == null ? HunterCrossingOrigin.HUNT : origin; }
 
     public boolean synthetic() { return id.startsWith(LINE_RETURN_PREFIX); }
 
@@ -23,6 +30,6 @@ public record HunterCrossing(String id, HunterDimension from, HunterDimension to
     public boolean droppedAfterFailedReturn() { return returnsExhausted() && !returnsToOverworldFromNether(); }
 
     public HunterCrossing failedReturn() {
-        return new HunterCrossing(id, from, to, source, destination, candidate, placed, returnAttempts + 1);
+        return new HunterCrossing(id, from, to, source, destination, candidate, placed, returnAttempts + 1, origin());
     }
 }

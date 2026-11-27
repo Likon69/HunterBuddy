@@ -101,7 +101,7 @@ public final class HunterLineRun {
         cancelPlanning();
         HunterLineTracks.Projection projection = HunterLineTracks.projection(from, settings, player.viewDistance());
         planningHeading = heading;
-        planning = HunterSelectionPlanner.submit(HunterSelectionPlanner.Lane.FLIGHT, () -> HunterLineTracks.of(List.of(HunterSelectionChains.single(half, trail, projection.viewCells())), projection));
+        planning = HunterSelectionPlanner.submit(HunterSelectionPlanner.Lane.FLIGHT, () -> HunterLineTracks.ordered(List.of(HunterSelectionChains.single(half, trail, projection.viewCells())), projection, runtime::log));
     }
 
     private void cancelPlanning() {
@@ -130,14 +130,14 @@ public final class HunterLineRun {
         plan(List.of(track), planningHeading, "line: " + Math.round(HunterPolyline.length(track.vertices())) + " chunks, other half not flown", HunterLineOrigin.SINGLE);
     }
 
-    public void planSelection(List<HunterLineTrack> tracks, double heading, String text) { plan(tracks, heading, text, HunterLineOrigin.SELECTION); }
+    public void planSelection(List<HunterLineTrack> tracks, double heading, String text) { HunterLinePlanReport.pockets(tracks, player.viewDistance(), runtime::log); plan(tracks, heading, text, HunterLineOrigin.SELECTION); }
 
     private void plan(List<HunterLineTrack> tracks, double heading, String text, HunterLineOrigin origin) {
         lineOrigin = origin;
         skipped.clear();
         lineDimension = session.dimension().opposite();
         double toArrival = session.dimension().project(1);
-        lineTracks = origin == HunterLineOrigin.SELECTION ? HunterLineOrder.of(tracks, player.x() / 16 * toArrival, player.z() / 16 * toArrival) : List.copyOf(tracks);
+        lineTracks = HunterLineVisits.launched(origin, tracks, toArrival, player, runtime, session, text);
         if (lineTracks.isEmpty()) {
             clearPlannedLine();
             return;
@@ -211,7 +211,11 @@ public final class HunterLineRun {
     }
 
     private void stepLine() {
-        lineIndex++;
+        lineIndex = HunterLineVisits.advance(lineTracks, lineTrack, lineIndex, runtime::log);
+        aimAtVertex();
+    }
+
+    private void aimAtVertex() {
         failedTrack = -1;
         skipForbiddenVertices();
         while (lineIndex >= lineCells.size()) {
@@ -359,6 +363,17 @@ public final class HunterLineRun {
     public void logMeasureAtStop() {
         if (lineActive()) measure.log(lineTracks, coverage, runtime::log);
     }
+
+    public void retrack(HunterLineVisits.Edit edit) {
+        Long aimed = lineIndex >= 0 && lineIndex < lineCells.size() ? lineCells.get(lineIndex) : null;
+        lineTracks = edit.apply(lineTracks, lineTrack, Math.max(0, lineIndex));
+        lineCells = lineTracks.get(lineTrack).vertices();
+        measure.follow(lineTracks);
+        coverage.follow(lineTracks);
+        boolean stillAimed = lineIndex < lineCells.size() && aimed != null && aimed.equals(lineCells.get(lineIndex));
+        if (aimed != null && !stillAimed) aimAtVertex();
+    }
+    public void reportUnseenAfterEnd() { end.reportUnseenAfterEnd(); }
 
     public void cancelLine() {
         if (lineActive()) finishLine(Finish.CANCELLED);

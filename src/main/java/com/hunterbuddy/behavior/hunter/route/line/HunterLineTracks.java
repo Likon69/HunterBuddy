@@ -42,14 +42,26 @@ public final class HunterLineTracks {
 
     public static List<HunterLineTrack> of(List<HunterSelectionChains.Chain> chains, Projection projection) { return of(chains, projection, ignored -> { }); }
 
-    public static List<HunterLineTrack> of(List<HunterSelectionChains.Chain> chains, Projection projection, Consumer<String> log) {
+    public static List<HunterLineTrack> of(List<HunterSelectionChains.Chain> chains, Projection projection, Consumer<String> log) { return build(chains, projection, log).tracks(); }
+
+    public static List<HunterLineTrack> ordered(List<HunterSelectionChains.Chain> chains, Projection projection, Consumer<String> log) {
+        Built built = build(chains, projection, log);
+        HunterLinePlanReport.single(chains, built.routes(), built.tracks(), projection, log);
+        return built.tracks();
+    }
+
+    private record Built(List<HunterLineTrack> tracks, List<HunterBandSkeleton.Route> routes) {}
+
+    private static Built build(List<HunterSelectionChains.Chain> chains, Projection projection, Consumer<String> log) {
         LongSet claimed = new LongOpenHashSet();
         List<HunterLineTrack> tracks = new ArrayList<>();
+        List<HunterBandSkeleton.Route> routes = new ArrayList<>();
         for (Piece piece : pieces(chains, projection)) {
             piece.route().notes().forEach(log);
+            routes.add(piece.route());
             tracks.add(track(piece, projection, claimed));
         }
-        return List.copyOf(tracks);
+        return new Built(List.copyOf(tracks), List.copyOf(routes));
     }
 
     static List<Piece> pieces(List<HunterSelectionChains.Chain> chains, Projection projection) {
@@ -137,7 +149,7 @@ public final class HunterLineTracks {
 
     private static double distanceToEnd(long from, long to, double t, long end) { return HunterPolyline.distance(lerp(from, to, t), end); }
 
-    private static List<Long> reach(List<Long> vertices, List<Long> corridor, int view) {
+    static List<Long> reach(List<Long> vertices, List<Long> corridor, int view) {
         LongSet target = new LongOpenHashSet(corridor);
         LongList reached = new LongArrayList();
         LongSet marked = new LongOpenHashSet();
@@ -157,7 +169,7 @@ public final class HunterLineTracks {
         return reached;
     }
 
-    private static List<Long> corridor(Set<Long> band, double factor, LongSet claimed) {
+    static List<Long> corridor(Set<Long> band, double factor, LongSet claimed) {
         LongList cells = new LongArrayList();
         for (long cell : band) {
             int minX = (int) Math.floor(HunterCell.x(cell) * factor), maxX = (int) Math.ceil((HunterCell.x(cell) + 1) * factor) - 1;

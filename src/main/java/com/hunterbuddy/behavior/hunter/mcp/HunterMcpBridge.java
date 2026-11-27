@@ -19,6 +19,7 @@ import com.hunterbuddy.behavior.hunter.route.composition.HunterSettings;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterWorldSession;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterBotPause;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterBranchRequest;
+import com.hunterbuddy.behavior.hunter.map.screen.HunterMapVisits;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
@@ -106,12 +107,14 @@ public final class HunterMcpBridge {
         HunterDimension dimension = dimension(key);
         String server = HunterWorldSession.serverOf(net.minecraft.client.MinecraftClient.getInstance());
         if (kind.equals("forget_selected") || kind.equals("forget_visible") || kind.equals("forget_explored")) return forget(coords, kind, dimension, server, x, z, radius);
+        if (kind.equals("add_visit") || kind.equals("remove_visit")) return visit(coords, kind, dimension, server, x, z);
         java.util.List<String> selected = HunterMapSelection.get(server, dimension);
         HunterMapOrders.Kind action = switch (kind) {
             case "follow_selection" -> HunterMapOrders.Kind.FOLLOW_SELECTION;
             case "cross_selection" -> HunterMapOrders.Kind.CROSS_SELECTION;
             case "go_cell" -> HunterMapOrders.Kind.GO_CELL;
             case "cross_here" -> HunterMapOrders.Kind.CROSS_CELL;
+            case "cross_look" -> HunterMapOrders.Kind.CROSS_LOOK;
             case "cancel" -> HunterMapOrders.Kind.CANCEL;
             case "forget_point" -> HunterMapOrders.Kind.FORGET_POINT;
             case "go_point" -> HunterMapOrders.Kind.GO_POINT;
@@ -123,7 +126,7 @@ public final class HunterMcpBridge {
         if (selectionMissing) throw new IllegalArgumentException("selection is empty");
         long cell = 0;
         java.util.List<String> targets = java.util.List.of();
-        if (action == HunterMapOrders.Kind.GO_CELL || action == HunterMapOrders.Kind.CROSS_CELL) {
+        if (action == HunterMapOrders.Kind.GO_CELL || action == HunterMapOrders.Kind.CROSS_CELL || action == HunterMapOrders.Kind.CROSS_LOOK) {
             long absoluteX = coords.absoluteChunk(dimension.key(), x, true);
             long absoluteZ = coords.absoluteChunk(dimension.key(), z, false);
             boolean cellOutOfRange = absoluteX < Integer.MIN_VALUE || absoluteX > Integer.MAX_VALUE || absoluteZ < Integer.MIN_VALUE || absoluteZ > Integer.MAX_VALUE;
@@ -142,6 +145,17 @@ public final class HunterMcpBridge {
         JsonObject result = new JsonObject();
         result.addProperty("order", coords.text(HunterMapOrders.describe(server, 60000), dimension.name()));
         result.addProperty("active", orderActive(server));
+        return result;
+    }
+
+    private static JsonObject visit(McpCoords coords, String kind, HunterDimension dimension, String server, long x, long z) {
+        long absoluteX = coords.absoluteChunk(dimension.key(), x, true);
+        long absoluteZ = coords.absoluteChunk(dimension.key(), z, false);
+        if (absoluteX < Integer.MIN_VALUE || absoluteX > Integer.MAX_VALUE || absoluteZ < Integer.MIN_VALUE || absoluteZ > Integer.MAX_VALUE) throw new IllegalArgumentException("map cell out of range");
+        HunterMapVisits visits = HunterMapVisits.forMap(server, () -> dimension);
+        long cell = HunterCell.key((int) absoluteX, (int) absoluteZ);
+        JsonObject result = new JsonObject();
+        result.addProperty("visit", (kind.equals("add_visit") ? visits.add(cell) : visits.remove(cell)).label);
         return result;
     }
 

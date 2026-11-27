@@ -14,6 +14,7 @@ import com.hunterbuddy.behavior.hunter.crossing.approach.HunterCrossingApproach;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckContext;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
+import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNode;
 
 public final class HunterCrossingRun {
@@ -44,11 +45,11 @@ public final class HunterCrossingRun {
     public boolean skipSelected() { return skip != null; }
 
     public boolean portalCandidateDue() { return !hold.stayAfterUserCrossing() && !hold.held() && !lineRun.lineActive() && branch.noCurrentBranch()
-        && !skipMemory.crossingPostponed() && skipMemory.best() != null; }
+        && !skipMemory.crossingPostponed() && skipMemory.candidateBeatsReturn(passageZones.openCrossing()); }
 
     public boolean lateEndDue() { return !hold.stayAfterUserCrossing() && !hold.held() && !lineRun.lineActive() && !hold.crossingRefused()
         && branch.noCurrentBranch() && !skipMemory.crossingPostponed() && skipMemory.best() == null
-        && branch.frontierExhausted() && skipMemory.lateBest() != null; }
+        && branch.frontierExhausted() && skipMemory.lateEndBeatsReturn(passageZones.openCrossing()); }
 
     public void deferCrossing(TickContext ctx, HunterCheckContext check) {
         if (check.aim().budgetAbort() && regear.wanted()) hold.waitForRegear(runtime::log);
@@ -59,7 +60,8 @@ public final class HunterCrossingRun {
     public boolean userCrossingStayOver() { return hold.stayAfterUserCrossing() && branch.frontiersExhausted() && passageZones.openCrossing() != null; }
 
     public boolean returnCrossingDue() { return !hold.stayAfterUserCrossing() && !hold.held() && !lineRun.lineActive() && !hold.crossingRefused()
-        && !skipMemory.crossingPostponed() && skipMemory.best() == null && passageZones.openCrossing() != null
+        && !skipMemory.crossingPostponed() && passageZones.openCrossing() != null && !skipMemory.candidateBeatsReturn(passageZones.openCrossing())
+        && !(branch.frontierExhausted() && skipMemory.best() == null && skipMemory.lateEndHoldsReturn(passageZones.openCrossing()))
         && (passageZones.sideEnded() || branch.noCurrentBranch() && branch.frontierExhausted()); }
 
     public boolean crossingWaitsForPlayerToLeave() {
@@ -103,6 +105,15 @@ public final class HunterCrossingRun {
 
 
     public boolean surfaceExitPending() { return surfaceExitPending; }
+
+    public boolean flightHeld(HunterDimension dimension) { return flightHeld(dimension, surfaceExitPending, hold.lookArrived()); }
+
+    static boolean flightHeld(HunterDimension dimension, boolean surfaceExitPending, boolean lookArrived) {
+        return lookArrived || dimension == HunterDimension.OVERWORLD && surfaceExitPending;
+    }
+
+    public boolean lookReturnDue() { return hold.lookArrived() && !hold.held() && !hold.crossingRefused() && !lineRun.lineActive() && skip == null
+        && passageZones.openCrossing() != null; }
 
     public void noteCrossHeading(double value) { crossHeading = value; }
 

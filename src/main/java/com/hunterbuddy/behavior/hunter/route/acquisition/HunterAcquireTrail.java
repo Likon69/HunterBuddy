@@ -2,6 +2,7 @@ package com.hunterbuddy.behavior.hunter.route.acquisition;
 
 import com.hunterbuddy.behavior.hunter.route.composition.HunterWorldSession;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterBranchRequest;
+import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossingHold;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterSurfaceExit;
 import com.hunterbuddy.behavior.core.runtime.Action;
 import com.hunterbuddy.behavior.core.result.FailureCode;
@@ -21,6 +22,8 @@ import com.hunterbuddy.behavior.hunter.trail.map.HunterMapView;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterBand;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterSegment;
 import java.util.Comparator;
+import java.util.HashSet;
+import java.util.Set;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterAcquireTrail extends Action {
@@ -28,6 +31,7 @@ public final class HunterAcquireTrail extends Action {
     private static final int ARRIVAL_MIN_STAY_TICKS = 15 * 20;
     private static final double ARRIVAL_VIEW_LOADED_RATIO = 0.9;
     private int arrivalOldChunks;
+    private int arrivalTrails;
     private boolean surfaceDecided;
     private long arrivalWaitStarted;
     private boolean arrivalViewLogged;
@@ -49,6 +53,7 @@ public final class HunterAcquireTrail extends Action {
         arrivalWaitStarted = ctx.tick();
         arrivalViewLogged = false;
         arrivalOldChunks = 0;
+        arrivalTrails = 0;
         surfaceDecided = false;
     }
 
@@ -60,6 +65,10 @@ public final class HunterAcquireTrail extends Action {
             if (grid == null || !route.session().memoryLoaded()) return waiting(ctx, "waiting for regional memory and perception");
             NodeResult arrival = awaitArrivalView(ctx, grid);
             if (arrival != null) return arrival;
+            if (route.acquisition().arrival() && route.crossingRun().crossingHold().lookOnly()) {
+                NodeResult looked = finishLook(ctx, grid);
+                if (looked != null) return looked;
+            }
             NodeResult acquired = acquireVisibleTrail(ctx, grid);
             if (acquired != null) return acquired;
             return acquireSavedFrontier(ctx);
@@ -81,7 +90,7 @@ public final class HunterAcquireTrail extends Action {
         route.runState().waiting(null, ctx.tick());
     }
 
-    private record ArrivalView(int seen, int total, int old, int generated) {
+    private record ArrivalView(int seen, int total, int old, int generated, int trails) {
         boolean ready() { return seen >= total * ARRIVAL_VIEW_LOADED_RATIO; }
     }
 
@@ -91,6 +100,7 @@ public final class HunterAcquireTrail extends Action {
         int total = 0;
         int old = 0;
         int generated = 0;
+        Set<String> trails = new HashSet<>();
         for (int dx = -radius; dx <= radius; dx++) for (int dz = -radius; dz <= radius; dz++) {
             if (dx * dx + dz * dz > radius * radius) continue;
             int x = route.navigation().x() + dx;
@@ -100,10 +110,12 @@ public final class HunterAcquireTrail extends Action {
             if (era == ChunkEra.OLD_112) old++;
             HunterCell cell = grid.cell(x, z);
             if (cell != null && cell.arrival() == HunterCell.Arrival.GEN) generated++;
+            String owner = grid.trailMap().owner(HunterCell.key(x, z));
+            if (owner != null) trails.add(owner);
             var point = new BlockPos(x * 16 + 8, route.player().feet().getY(), z * 16 + 8);
             if (route.player().loaded(point) && era != ChunkEra.UNSEEN) seen++;
         }
-        return new ArrivalView(seen, total, old, generated);
+        return new ArrivalView(seen, total, old, generated, trails.size());
     }
 
     private void noteTrailAfterCrossing() {
@@ -118,7 +130,8 @@ public final class HunterAcquireTrail extends Action {
     private void decideSurfaceExit(HunterSurfaceExit.Target target, String path) {
         if (route.session().dimension() != HunterDimension.OVERWORLD || !route.acquisition().arrival() || surfaceDecided) return;
         surfaceDecided = true;
-        HunterSurfaceExit.decide(route, ordered() || route.crossingRun().crossingHold().stayAfterUserCrossing() ? HunterSurfaceExit.Target.ORDER : target, "oldChunks=" + arrivalOldChunks + " path=" + path);
+        HunterCrossingHold hold = route.crossingRun().crossingHold();
+        HunterSurfaceExit.decide(route, HunterSurfaceExit.chosen(hold.lookOnly(), ordered(), hold.stayAfterUserCrossing(), target), "oldChunks=" + arrivalOldChunks + " path=" + path);
     }
 
     private HunterBand band(HunterGrid grid, double heading) {
@@ -163,7 +176,8 @@ public final class HunterAcquireTrail extends Action {
             return waiting(ctx, "waiting for the arrival view to load");
         }
         if (view != null) arrivalOldChunks = view.old();
-        if (view != null) decideSurfaceExit(HunterSurfaceExit.Target.BRANCHES, "arrival-view");
+        if (view != null) arrivalTrails = view.trails();
+        if (view != null && !route.crossingRun().crossingHold().lookOnly()) decideSurfaceExit(HunterSurfaceExit.Target.BRANCHES, "arrival-view");
         if (view != null && !arrivalViewLogged) {
             arrivalViewLogged = true;
             route.runtime().log("ARRIVAL_VIEW seen=" + view.seen() + "/" + view.total() + " oldChunks=" + view.old() + "/" + view.total() + " genArrivals=" + view.generated()
@@ -172,11 +186,44 @@ public final class HunterAcquireTrail extends Action {
         return null;
     }
 
+    private NodeResult finishLook(TickContext ctx, HunterGrid grid) {
+        boolean found = trailInView(grid, route.branch().acquisitionHeading()).found();
+        route.runtime().log("CROSS_LOOK_DONE trails=" + arrivalTrails + " oldChunks=" + arrivalOldChunks + " found=" + found);
+        route.crossingRun().crossingHold().lookViewDone(found);
+        if (found) return null;
+        decideSurfaceExit(HunterSurfaceExit.Target.NONE, "look");
+        route.crossingLearning().nothingFoundAfterCrossing();
+        route.crossingRun().crossingHold().noteLookReady(route.runState().clockTick());
+        route.acquisition().markAcquired();
+        route.runtime().log("USER_CROSSING_STAY_ENDED reason=looked");
+        route.runState().waiting(null, ctx.tick());
+        return Success.INSTANCE;
+    }
+
+    private record InView(HunterSegment segment, HunterBand band, Long modern) {
+        static final InView NONE = new InView(null, null, null);
+
+        boolean found() { return segment != null || band != null || modern != null; }
+    }
+
+    private InView trailInView(HunterGrid grid, double heading) {
+        boolean arrival = route.acquisition().arrival();
+        HunterSegment segment = route.navigation().nearest(grid, route.session().dimension(), route.navigation().x(), route.navigation().z(), heading,
+            route.navigation().tuning(), ChunkEra.OLD_112, arrival);
+        if (segment != null) return new InView(segment, null, null);
+        if (arrival && arrivalOldChunks == 0) return InView.NONE;
+        HunterBand band = arrival ? arrivalBand(grid) : band(grid, heading);
+        if (band != null) return new InView(null, band, null);
+        Long modern = route.navigation().modernTrail(grid, route.session().dimension(), route.navigation().x(), route.navigation().z(),
+            route.player().viewDistance(), route.navigation().tuning(), route.settings().integer("modern-highway-corridor"));
+        return modern == null ? InView.NONE : new InView(null, null, modern);
+    }
+
     private NodeResult acquireVisibleTrail(TickContext ctx, HunterGrid grid) {
         if (route.acquisition().arrival() && ordered()) decideSurfaceExit(HunterSurfaceExit.Target.ORDER, "order");
         double heading = route.branch().acquisitionHeading();
-        HunterSegment segment = route.navigation().nearest(grid, route.session().dimension(), route.navigation().x(), route.navigation().z(), heading,
-            route.navigation().tuning(), ChunkEra.OLD_112, route.acquisition().arrival());
+        InView view = trailInView(grid, heading);
+        HunterSegment segment = view.segment();
         if (segment != null) {
             if (route.acquisition().arrival()) heading = direction(segment.centerline().stream()
                 .max(Comparator.comparingDouble(cell -> distance(cell, ctx))).orElseThrow(), ctx);
@@ -187,16 +234,14 @@ public final class HunterAcquireTrail extends Action {
             route.runState().waiting(null, ctx.tick());
             return Success.INSTANCE;
         }
-        if (route.acquisition().arrival() && arrivalOldChunks == 0) return null;
-        HunterBand band = route.acquisition().arrival() ? arrivalBand(grid) : band(grid, heading);
+        HunterBand band = view.band();
         if (band != null) {
             if (route.acquisition().arrival()) heading = direction(band.center(), ctx);
             decideSurfaceExit(HunterSurfaceExit.Target.BRANCHES, "band");
             followBand(band.center(), heading, ctx);
             return Success.INSTANCE;
         }
-        Long modern = route.navigation().modernTrail(grid, route.session().dimension(), route.navigation().x(), route.navigation().z(),
-            route.player().viewDistance(), route.navigation().tuning(), route.settings().integer("modern-highway-corridor"));
+        Long modern = view.modern();
         if (modern != null) {
             decideSurfaceExit(HunterSurfaceExit.Target.BRANCHES, "modern");
             followBand(modern, heading, ctx);

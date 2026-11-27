@@ -7,6 +7,7 @@ import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasCanvas;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasData;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasMaps;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasScene;
+import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasTarget;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasTerrainTexture;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapTheme;
 import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionView;
@@ -33,6 +34,7 @@ final class HunterMapRender {
     private final String server;
     private final Supplier<HunterDimension> dimension;
     private final BooleanSupplier overlay;
+    private final BooleanSupplier targetShown;
     private final Supplier<HunterAtlasCanvas.View> view;
     private final HunterMapBranchSelection selection;
     private final HunterMapAreaSelection area;
@@ -42,7 +44,8 @@ final class HunterMapRender {
 
     HunterMapRender(Screen screen, Supplier<TextRenderer> text, String server, Supplier<HunterDimension> dimension, BooleanSupplier overlay,
                     Supplier<HunterAtlasCanvas.View> view, HunterMapBranchSelection selection, HunterMapAreaSelection area,
-                    Supplier<com.hunterbuddy.behavior.hunter.map.panels.HunterMapPanels> panels) {
+                    Supplier<com.hunterbuddy.behavior.hunter.map.panels.HunterMapPanels> panels, BooleanSupplier targetShown) {
+        this.targetShown = targetShown;
         this.screen = screen;
         this.text = text;
         this.server = server;
@@ -62,7 +65,7 @@ final class HunterMapRender {
         context.fill(0, 0, screen.width, screen.height, BACKGROUND);
         HunterAtlas atlas = HunterAtlasMaps.atlas(server, dimension.get());
         HunterAtlasCanvas canvas = new HunterAtlasCanvas(context, view.get(), new HunterGroundPoint(mouseX, mouseY), selection.ids(), terrainTexture);
-        drawAtlas(context, canvas);
+        drawAtlas(context, canvas, mouseX, mouseY);
         if (area.active()) area.draw(context);
         statusBar.draw(context, atlas);
         return canvas;
@@ -75,11 +78,11 @@ final class HunterMapRender {
             group.marks().getFirst()) : group.marks().size() + " objects | Click to expand", mouseX, mouseY, group.color());
         else {
             if (canvas.hover() != null) tooltip(context, canvas.hover(), new HunterGroundPoint(mouseX, mouseY));
-            else shortTooltip(context, canvas.terrainLabel(atlas), mouseX, mouseY, TEXT_COLOR);
+            else shortTooltip(context, (canvas.target(atlas).kind() == HunterAtlasTarget.Kind.TRAIL_CELL ? "Trail | " : "") + canvas.terrainLabel(atlas), mouseX, mouseY, TEXT_COLOR);
         }
     }
 
-    private void drawAtlas(DrawContext context, HunterAtlasCanvas canvas) {
+    private void drawAtlas(DrawContext context, HunterAtlasCanvas canvas, int mouseX, int mouseY) {
         HunterDimension shown = dimension.get();
         context.enableScissor(0, TOP, screen.width, Math.max(TOP + 1, screen.height - bottom()));
         HunterAtlas atlas = HunterAtlasMaps.atlas(server, shown);
@@ -87,6 +90,7 @@ final class HunterMapRender {
         canvas.drawTerrain(atlas, 1);
         if (overlay.getAsBoolean()) canvas.overlay(HunterAtlasMaps.atlas(server, shown.opposite()), shown.opposite().project(1));
         canvas.drawLines(atlas, 1, HunterAtlasCanvas.Layer.PRIMARY);
+        if (targetShown.getAsBoolean() && mouseY >= TOP && mouseY < screen.height - bottom()) canvas.highlight(atlas, canvas.target(atlas), HunterMapTheme.ACCENT);
         canvas.selectionPlan(HunterSelectionView.shown(server), shown);
         canvas.activity(HunterActivity.current(server), shown);
         drawPlayer(canvas);

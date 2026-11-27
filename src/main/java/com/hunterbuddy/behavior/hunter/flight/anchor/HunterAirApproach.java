@@ -30,7 +30,9 @@ public final class HunterAirApproach {
     public void reset() { direction.reset(target.get()); destination = null; }
 
     public boolean followLine(Sensors sensors) {
-        if (!searchTarget || !route.lineRun().lineActive() || distance(sensors) > route.settings().decimal("air-arrival-blocks") && !passed(sensors)) return true;
+        if (!searchTarget || !route.lineRun().lineActive()) return true;
+        if (direction.fixedForAnotherColumn(target.get())) direction.forget();
+        if (distance(sensors) > route.settings().decimal("air-arrival-blocks") && !(direction.aimed() && passed(sensors))) return true;
         if (HunterSearchTree.overworldLine(route) && !sensors.gliding()) return true;
         route.lineRun().advanceLine();
         if (!route.search().targetPresent()) return false;

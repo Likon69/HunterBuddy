@@ -9,6 +9,7 @@ import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasTarget;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGridBits;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterBranchRequest;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
+import com.hunterbuddy.behavior.hunter.route.line.HunterLineVisitStore;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import java.util.List;
 import java.util.function.Supplier;
@@ -147,7 +148,7 @@ final class HunterMapMenuActions implements HunterMapMenuEntries.Actions {
     public String crossPortalLabel(HunterAtlasData.Mark mark) { return confirmable(mark.id(), "Cross through this portal"); }
 
     @Override
-    public String crossBranchLabel(HunterAtlasTarget target) { return confirmable("cell:" + target.cell(), "Cross here and follow this branch"); }
+    public String crossBranchLabel(HunterAtlasTarget target) { return confirmable("branch:" + target.line().id(), "Cross and follow this trail"); }
 
     @Override
     public String crossLookLabel(HunterAtlasTarget target) { return confirmable("cell:" + target.cell(), "Cross here and look"); }
@@ -157,7 +158,7 @@ final class HunterMapMenuActions implements HunterMapMenuEntries.Actions {
     }
 
     @Override
-    public void crossCell(HunterAtlasTarget target) {
+    public void crossLook(HunterAtlasTarget target) {
         String key = "cell:" + target.cell();
         if (!key.equals(confirmations.crossPending())) {
             confirmations.askCross(key);
@@ -165,8 +166,33 @@ final class HunterMapMenuActions implements HunterMapMenuEntries.Actions {
             return;
         }
         confirmations.clearCross();
-        HunterMapOrders.place(server, new HunterMapOrders.Order(HunterMapOrders.Kind.CROSS_CELL,
-            target.line() == null ? List.of() : List.of(target.line().id()), dimension.get(), target.cell()));
+        HunterMapOrders.place(server, new HunterMapOrders.Order(HunterMapOrders.Kind.CROSS_LOOK, List.of(), dimension.get(), target.cell()));
+    }
+
+    @Override
+    public boolean inCorridor(HunterAtlasTarget target) { return HunterAtlasMaps.atlas(server, dimension.get()).inCorridor(target.cell()); }
+
+    @Override
+    public boolean onTrailCell(HunterAtlasTarget target) { return HunterAtlasMaps.atlas(server, dimension.get()).terrain().trailAt(target.cell()); }
+
+    @Override
+    public void lookHere(HunterAtlasTarget target) { visits().add(target.cell()); }
+
+    @Override
+    public void removeLook(HunterAtlasTarget target) { visits().remove(target.cell()); }
+
+    private HunterMapVisits visits() { return HunterMapVisits.forMap(server, dimension); }
+
+    @Override
+    public void crossBranch(HunterAtlasTarget target) {
+        String key = "branch:" + target.line().id();
+        if (!key.equals(confirmations.crossPending())) {
+            confirmations.askCross(key);
+            reopen.run();
+            return;
+        }
+        confirmations.clearCross();
+        HunterMapOrders.place(server, new HunterMapOrders.Order(HunterMapOrders.Kind.CROSS_SELECTION, List.of(target.line().id()), dimension.get(), 0));
     }
 
     @Override
