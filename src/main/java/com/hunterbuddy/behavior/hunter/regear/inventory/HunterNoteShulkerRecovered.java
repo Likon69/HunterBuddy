@@ -16,7 +16,7 @@ public final class HunterNoteShulkerRecovered extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            var shulker = route.regear().shulker();
+            var shulker = route.regear().supply().shulker();
             shulker.pickedUpShulker(ctx, route.outputs().inventory());
             route.outputs().mining().forgetTemporaryBlock(shulker.pos());
             route.regear().save(ctx, "shulker-picked-up");

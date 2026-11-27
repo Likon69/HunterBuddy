@@ -6,6 +6,7 @@ import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalGeometry;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterUserPortals;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterRegionMemory;
+import com.hunterbuddy.behavior.hunter.perception.signals.HunterLavaFall;
 import com.hunterbuddy.behavior.hunter.perception.signals.HunterSignalIntake;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterArrivalTracker;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterSettings;
@@ -41,6 +42,7 @@ public final class HunterChunkIntake implements AutoCloseable {
     private HunterUserPortals userPortals;
     private final HunterArrivalTracker arrivals = new HunterArrivalTracker();
     private final HunterChunkSource source;
+    private final HunterLavaFall lavaFall;
     private final Deque<Pending> waiting = new ArrayDeque<>();
     private long observed;
     private long dropped;
@@ -64,6 +66,7 @@ public final class HunterChunkIntake implements AutoCloseable {
         this.closed = closed;
         this.bind = bind;
         this.readPortal = readPortal;
+        lavaFall = new HunterLavaFall(log);
         source = new HunterChunkSource(client, this::receive);
     }
 
@@ -102,6 +105,7 @@ public final class HunterChunkIntake implements AutoCloseable {
         HunterArrivalTracker.Estimate timing = received ? arrivals.estimate(chunk.getPos().x, chunk.getPos().z, monotone(),
             settings.integer("memory-delay-ms"), settings.integer("generation-delay-ms"))
             : new HunterArrivalTracker.Estimate(-1, HunterCell.Arrival.UNKNOWN, HunterArrivalTracker.Origin.UNKNOWN);
+        if (received && settings.lavaFallLog() && (known == null || !known.has(HunterCell.FIRST_RECEIPT))) lavaFall.read(chunk, world.dimension(), known == null ? ChunkEra.UNSEEN : known.era(), timing.arrival().name());
         long start = System.nanoTime();
         HunterChunkSnapshot snapshot = HunterChunkSnapshot.capture(world.server(), world.dimension(), world.session(), chunk, timing, received);
         if (grid != null && received) grid.measurements().capture(System.nanoTime() - start);

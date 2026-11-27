@@ -97,6 +97,10 @@ public final class HunterCrossingRun {
 
     public HunterCheckContext skip() { return skip; }
 
+    public boolean plannedFallInProgress(com.hunterbuddy.behavior.core.runtime.Sensors sensors) {
+        return skip != null && skip.drop().plannedFallInProgress(sensors);
+    }
+
 
     boolean surfaceExitPending() { return surfaceExitPending; }
 

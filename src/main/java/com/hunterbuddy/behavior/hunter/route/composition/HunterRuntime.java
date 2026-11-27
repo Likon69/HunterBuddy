@@ -1,5 +1,7 @@
 package com.hunterbuddy.behavior.hunter.route.composition;
 
+import com.hunterbuddy.behavior.hunter.map.screen.HunterMapVeil;
+import com.hunterbuddy.behavior.hunter.flight.following.HunterPathBlockage;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckRegistry;
 import com.hunterbuddy.behavior.hunter.crossing.choice.HunterEvaluation;
 import com.hunterbuddy.behavior.hunter.crossing.choice.HunterFallbackReader;
@@ -35,6 +37,7 @@ public final class HunterRuntime implements AutoCloseable, HunterRouteRuntime {
     private final HunterPresence presence;
     private final HunterEvaluation evaluation;
     private final HunterDisplay display;
+    private final HunterPathBlockage blockage;
     private final HunterCheckRegistry checks;
     private final HunterFallbackReader fallbacks;
     private final HunterFoundWatch found;
@@ -57,6 +60,7 @@ public final class HunterRuntime implements AutoCloseable, HunterRouteRuntime {
         evaluation = new HunterEvaluation(client, settings, log, announce, world, regions);
         chunks = new HunterChunkIntake(client, settings, log, world, regions, signals, analysis, () -> closed, this::bind,
             (id, pos) -> checks().readFrame(world.dimension(), id, pos, true));
+        blockage = new HunterPathBlockage(log);
         display = new HunterDisplay(settings, log, world, regions, chunks, signals, evaluation);
         fallbacks = new HunterFallbackReader(regions, (dim, portal) -> checks().rememberPortal(dim, portal),
             pin -> display.pin(pin.name(), pin.dimension(), pin.x(), pin.z()), this::log, settings, new WorldReader(client));
@@ -72,6 +76,7 @@ public final class HunterRuntime implements AutoCloseable, HunterRouteRuntime {
         bind();
         MeteorClient.EVENT_BUS.subscribe(chunks.source());
         MeteorClient.EVENT_BUS.subscribe(display);
+        MeteorClient.EVENT_BUS.subscribe(blockage);
         MeteorClient.EVENT_BUS.subscribe(signals.source());
         log.accept("HunterBot mode=" + (settings.autopilot() ? "PILOT" : "SHADOW") + "; thresholds marked M are estimates");
     }
@@ -152,6 +157,10 @@ public final class HunterRuntime implements AutoCloseable, HunterRouteRuntime {
         }
         regions.saveIfDue(tick);
         if (available && regions.memory() != null) display.metricsIfDue(tick);
+        if (available && regions.grid() != null) {
+            String slow = regions.grid().measurements().flushTick(System.currentTimeMillis());
+            if (slow != null) log(slow);
+        }
         display.infoIfDue(tick);
     }
 
@@ -170,6 +179,7 @@ public final class HunterRuntime implements AutoCloseable, HunterRouteRuntime {
     public HunterPresence presence() { return presence; }
     public HunterEvaluation evaluation() { return evaluation; }
     public HunterDisplay display() { return display; }
+    @Override public HunterPathBlockage blockage() { return blockage; }
     public HunterCheckRegistry checks() { return checks; }
     public HunterFoundWatch found() { return found; }
 
@@ -178,9 +188,11 @@ public final class HunterRuntime implements AutoCloseable, HunterRouteRuntime {
         HunterMcpBridge.release(this);
         if (closed) return;
         closed = true;
+        HunterMapVeil.instance().offline();
         HunterJournal.get().end();
         MeteorClient.EVENT_BUS.unsubscribe(chunks.source());
         MeteorClient.EVENT_BUS.unsubscribe(display);
+        MeteorClient.EVENT_BUS.unsubscribe(blockage);
         MeteorClient.EVENT_BUS.unsubscribe(signals.source());
         signals.close();
         chunks.close();

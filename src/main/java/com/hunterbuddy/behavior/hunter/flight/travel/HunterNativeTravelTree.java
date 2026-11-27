@@ -17,6 +17,10 @@ import com.hunterbuddy.behavior.mc.flight.FlightPlan;
 import com.hunterbuddy.behavior.nodes.flight.BaritoneElytraTo;
 import com.hunterbuddy.behavior.nodes.flow.Condition;
 import com.hunterbuddy.behavior.nodes.flight.ConfirmFlightArrival;
+import com.hunterbuddy.behavior.hunter.crossing.passage.HunterAscentColumn;
+import com.hunterbuddy.behavior.hunter.crossing.passage.HunterStepOut;
+import net.minecraft.block.Blocks;
+import net.minecraft.util.math.BlockPos;
 import com.hunterbuddy.behavior.nodes.flow.Deferred;
 import com.hunterbuddy.behavior.nodes.recovery.Fail;
 import com.hunterbuddy.behavior.nodes.flight.FlightScope;
@@ -91,6 +95,7 @@ public final class HunterNativeTravelTree {
             walkWhenLandedAway(course),
             stopAtFlightReserve(course),
             prepareFlight(course),
+            stepOutOfPortalFrame(course),
             takeOffFirst(course, takeoff),
             flyPreparedPath(course, flyPath));
     }
@@ -145,6 +150,15 @@ public final class HunterNativeTravelTree {
         FlightPlan plan = course.plan();
         return held(new Condition("needs-preparation", sensors -> course.needsPreparation()), fallback(course,
             prepareNativeFlight(course, plan)));
+    }
+
+    private static Node stepOutOfPortalFrame(HunterNativeCourse course) {
+        FlightPlan plan = course.plan();
+        HunterStepOutGate gate = new HunterStepOutGate(plan, course.log());
+        return held(new Condition("grounded-in-portal-frame", gate::due),
+            HunterStepOut.walk("step-out-before-takeoff", plan.world(), plan.outputs(), plan.baritone(), course.log(),
+                (from, to) -> "TAKEOFF_STEP_OUT from=" + from.toShortString() + " to=" + to.toShortString()
+                    + " protectedAbove=" + HunterAscentColumn.protectedAbove(plan.world(), plan.outputs()) + " elytraDestinationSet=" + (plan.baritone().elytraDestination() != null)));
     }
 
     private static Node takeOffFirst(HunterNativeCourse course, HunterTakeoffOwner owner) {

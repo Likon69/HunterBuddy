@@ -12,7 +12,7 @@ public final class McpPermissions {
     public static void block(String name) { if (!BLOCKS.contains(name)) throw new IllegalArgumentException("block not allowed"); }
     public static void hunter(String name) {
         String lower = name.toLowerCase(java.util.Locale.ROOT);
-        boolean forbiddenHunterSetting = (!name.startsWith("hunter-") && !name.equals("exits-at-once")
+        boolean forbiddenHunterSetting = (!name.startsWith("hunter-") && !name.equals("exits-at-once") && !name.equals("crossing-measure-log")
             || lower.matches(".*(coord|position|location|corner|waypoint|reset|open-map|map-screen|regear-cell|regear-pos).*" )
             || lower.matches(".*[-_](x|y|z)([-_].*|$)"));
         if (forbiddenHunterSetting) throw new IllegalArgumentException("Hunter setting not allowed");

@@ -26,7 +26,7 @@ public final class HunterNoteFlightFailure extends Action {
             route.flightRecovery().noteFlightFailureCode(failure == null ? FailureCode.FAULT : failure.code());
             if (route.movement().nativeMode() && !route.pilot().endMode()) route.pilot().noteFlightFailure();
             route.runState().noteFailure(ctx, "FLIGHT");
-            route.regear().noteInventoryFull();
+            route.regear().triggers().noteInventoryFull();
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }

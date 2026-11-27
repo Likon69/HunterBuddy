@@ -15,6 +15,9 @@ public final class HunterMapSelection {
         SELECTED.put(server + "|" + dimension, List.copyOf(new LinkedHashSet<>(ids)));
         HunterMapVeil.instance().select(server, dimension, ids);
     }
+    public static void clear(String server) {
+        for (HunterDimension dimension : HunterDimension.values()) set(server, dimension, List.of(), Map.of());
+    }
     static Map<String, Double> lengths(String server, HunterDimension dimension) { return LENGTHS.getOrDefault(server + "|" + dimension, Map.of()); }
     static void set(String server, HunterDimension dimension, List<String> ids, Map<String, Double> lengths) {
         set(server, dimension, ids);

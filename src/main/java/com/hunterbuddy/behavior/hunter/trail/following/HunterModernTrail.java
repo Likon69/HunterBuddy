@@ -75,6 +75,7 @@ public final class HunterModernTrail {
     private long followTick = -1;
     private int escapes;
     private boolean offBranchLogged;
+    private boolean reengageSkippedLogged;
     private long offBranchSince = NOT_OFF_BRANCH;
     private long gainTick = -1;
     private long followedGainTick = -1;
@@ -116,10 +117,13 @@ public final class HunterModernTrail {
             runtime.log("OFF_BRANCH branch=" + view.branchId() + " cursor=" + Math.round(view.cursor()));
         offBranchLogged = offBranch;
         if (offBranch) reengageWhenStuck(ctx, grid, navigation.era(grid, dimension, HunterCell.x(cell), HunterCell.z(cell)).trail(), reengage);
-        else offBranchSince = NOT_OFF_BRANCH;
+        else {
+            offBranchSince = NOT_OFF_BRANCH;
+            reengageSkippedLogged = false;
+        }
         if (Double.isFinite(view.averageHeading())) {
             if (arrival) resetHeading(Math.toDegrees(view.averageHeading()) - 90);
-            else if (Math.cos(view.averageHeading() - referenceHeading()) < 0) holdHeading(ctx, view.averageHeading());
+            else if (grid.trailMap().engaged() == null && Math.cos(view.averageHeading() - referenceHeading()) < 0) holdHeading(ctx, view.averageHeading());
             else setWanted(view.averageHeading());
         }
         if (!view.lost()) { arrival = false; escaping = false; }
@@ -133,10 +137,20 @@ public final class HunterModernTrail {
     private void reengageWhenStuck(TickContext ctx, HunterGrid grid, boolean onTrail, LongConsumer reengage) {
         if (offBranchSince == NOT_OFF_BRANCH) offBranchSince = ctx.tick();
         long off = ctx.tick() - offBranchSince;
-        if (!live || off < HunterTrailMap.REENGAGE_TICKS || !onTrail) return;
-        if (grid.trailMap().under(new HunterGroundPoint(viewInput.x() / 16, viewInput.z() / 16))) return;
+        if (!live || off < HunterTrailMap.REENGAGE_TICKS) return;
+        boolean under = grid.trailMap().under(new HunterGroundPoint(viewInput.x() / 16, viewInput.z() / 16));
+        if (!onTrail || under) {
+            noteReengageSkipped(onTrail, under, off);
+            return;
+        }
         reengage.accept(off);
         offBranchSince = ctx.tick();
+    }
+
+    private void noteReengageSkipped(boolean onTrail, boolean under, long off) {
+        if (reengageSkippedLogged) return;
+        reengageSkippedLogged = true;
+        runtime.log("MAP_REENGAGE_SKIPPED onTrail=" + onTrail + " under=" + under + " off=" + off);
     }
 
     private HunterMapView view(HunterGrid grid, HunterDimension dimension, HunterViewInput input) {

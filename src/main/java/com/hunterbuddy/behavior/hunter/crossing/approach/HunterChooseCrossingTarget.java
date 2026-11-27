@@ -22,6 +22,8 @@ import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNode;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterTrailChunks;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterTrailFronts;
 import java.util.List;
+import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
+import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterChooseCrossingTarget extends Action {
@@ -146,6 +148,19 @@ public final class HunterChooseCrossingTarget extends Action {
                 point -> HunterGroundBelow.targetCuttable(world, point, fall, margin)));
         examined = targets.examined();
         dry = targets.dry();
-        return sourceUsable && (shifted == null || !HunterGroundBelow.drySolidAt(world, shifted)) ? candidate : shifted;
+        BlockPos chosen = sourceUsable && (shifted == null || !HunterGroundBelow.drySolidAt(world, shifted)) ? candidate : shifted;
+        noteShiftCell(grid, trail, source, chosen);
+        return chosen;
+    }
+
+    private void noteShiftCell(HunterGrid grid, HunterTrailChunks trail, BlockPos source, BlockPos chosen) {
+        if (chosen == null || chosen.equals(lastCandidate)) return;
+        double x = (chosen.getX() >> 4) + 0.5;
+        double z = (chosen.getZ() >> 4) + 0.5;
+        Long line = grid.trailMap().nearestCell(new HunterGroundPoint(x, z));
+        String lineDistance = line == null ? "none" : String.format(java.util.Locale.ROOT, "%.1f", Math.hypot(HunterCell.x(line) + 0.5 - x, HunterCell.z(line) + 0.5 - z));
+        check.route().runtime().log(String.format(java.util.Locale.ROOT, "CROSSING_SHIFT_CELL check=%s attempt=%d offsetFromSourceChunks=%.1f lineDistanceChunks=%s eraTrail=%b",
+            check.id(), check.aim().attemptNumber(), Math.hypot((chosen.getX() >> 4) - (source.getX() >> 4), (chosen.getZ() >> 4) - (source.getZ() >> 4)), lineDistance,
+            trail.era(grid, check.originDimension(), chosen.getX() >> 4, chosen.getZ() >> 4).trail()));
     }
 }

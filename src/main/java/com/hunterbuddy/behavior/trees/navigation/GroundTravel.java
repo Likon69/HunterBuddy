@@ -52,6 +52,10 @@ public final class GroundTravel {
         return goal(new Target(new GoalComposite(goals), positions.getFirst(), null), Edit.NONE, bridge, outputs);
     }
 
+    public static Node breakingAndPlacing(BlockPos pos, List<Item> items, BaritoneBridge bridge, Outputs outputs) {
+        return goal(new Target(new GoalBlock(pos), pos, List.copyOf(items)), Edit.BREAK_PLACE, bridge, outputs);
+    }
+
     public static Node placingWithoutBreaking(BlockPos pos, List<Item> items, BaritoneBridge bridge, Outputs outputs) {
         return goal(new Target(new GoalBlock(pos), pos, List.copyOf(items)), Edit.PLACE, bridge, outputs);
     }
@@ -68,7 +72,7 @@ public final class GroundTravel {
     private record Target(Goal goal, BlockPos destination, List<Item> placementItems) {}
 
     private enum Edit {
-        BREAK(true, false), NONE(false, false), PLACE(false, true);
+        BREAK(true, false), NONE(false, false), PLACE(false, true), BREAK_PLACE(true, true);
 
         private final boolean breaks;
         private final boolean places;

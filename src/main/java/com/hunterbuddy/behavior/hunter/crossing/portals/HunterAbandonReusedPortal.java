@@ -15,16 +15,22 @@ import net.minecraft.util.math.BlockPos;
 
 public final class HunterAbandonReusedPortal extends Action {
     private final HunterCheckContext check;
+    private final HunterPortalApproach approach;
 
-    public HunterAbandonReusedPortal(HunterCheckContext check) { super("abandon-unreachable-reused-portal"); this.check = check; }
+    public HunterAbandonReusedPortal(HunterCheckContext check, HunterPortalApproach approach) {
+        super("abandon-unreachable-reused-portal");
+        this.check = check;
+        this.approach = approach;
+    }
 
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            String reason = ctx.bb().get(ctx.owner(), HunterCheckContext.failureKey()).orElse("missing walk failure");
+            String reason = approach.why();
             HunterPortal portal = check.reused().portal();
             check.route().skipMemory().noteFailedPortal(HunterPortalGeometry.portalKey(check.originDimension(), portal));
-            check.route().runtime().log("PORTAL_UNREACHABLE check=" + check.id() + " portal=" + portal.id() + " reason=" + reason);
+            check.route().runtime().log("PORTAL_UNREACHABLE id=" + portal.id() + " reason=" + reason + " attempts=" + approach.attempt()
+                + " obsidianPlaced=" + approach.obsidianPlaced(check.route().player().obsidian()));
             check.outcome().addFlag("PORTAL_UNREACHABLE");
             check.outcome().removeFlag("REUSED_SOURCE");
             check.route().runtime().log(unreachableState(ctx));

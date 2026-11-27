@@ -272,8 +272,17 @@ public final class HunterPilotOrders {
             <= HunterTrailFronts.radius(position.grid(), player.viewDistance());
     }
 
+    private HunterExit restoredUserExit(String id) {
+        java.util.OptionalLong cell = HunterExitRegistry.userCell(id);
+        HunterDimension dimension = HunterExitRegistry.userDimension(id);
+        if (cell.isEmpty() || dimension == null) return null;
+        exits.registerUser(dimension, cell.getAsLong());
+        runtime.log("GO_POINT_RESTORED id=" + id);
+        return exits.byId(id).orElse(null);
+    }
+
     private void goOrder(String id) {
-        HunterExit exit = exits.byId(id).orElse(null);
+        HunterExit exit = exits.byId(id).orElseGet(() -> restoredUserExit(id));
         String refusal = exit == null ? "unknown-point" : exit.dimension() != session.dimension() ? "other-dimension" : !exit.open() ? "closed" : null;
         if (refusal != null) refuseClick(id, refusal);
         else {

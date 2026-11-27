@@ -12,6 +12,7 @@ import com.hunterbuddy.behavior.trace.Kind;
 import com.hunterbuddy.behavior.trace.TraceReasons;
 import java.util.Objects;
 import java.util.function.Consumer;
+import com.hunterbuddy.HunterBuddyAddon;
 import java.util.function.Supplier;
 
 public final class SafeRestart extends Composite {
@@ -46,6 +47,7 @@ public final class SafeRestart extends Composite {
         if (restarts.tryRestart(ctx.nowMs())) return restart(ctx, result);
         if (limit.get() == RestartLimit.STOP) return children().get(1).execute(ctx);
         waiting = true;
+        HunterBuddyAddon.LOG.info("HunterBot RESTART_WAIT waitMs={}", restarts.waitMillis(ctx.nowMs()));
         ctx.event(this, Kind.BOT, null, TraceReasons.RESTART_WAIT, "waiting=restart-window");
         return new Running(TraceReasons.RESTART_WAIT);
     }
@@ -58,6 +60,7 @@ public final class SafeRestart extends Composite {
 
     private NodeResult restart(TickContext ctx, NodeResult result) {
         restartReady = true;
+        HunterBuddyAddon.LOG.info("HunterBot SAFE_RESTART source={} restartsInTheHour={}", hook() == Hook.RECOVERY ? "recovery" : "idle", restarts.count());
         ctx.event(this, Kind.BOT, null, TraceReasons.RESTART, hook() == Hook.RECOVERY ? "level=4" : "source=idle");
         return result;
     }

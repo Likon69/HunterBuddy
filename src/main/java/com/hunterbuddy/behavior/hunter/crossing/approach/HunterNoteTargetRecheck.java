@@ -38,7 +38,11 @@ public final class HunterNoteTargetRecheck extends Action {
 
     private void recheck(BlockPos target, Sensors sensors) {
         var world = check.route().world();
-        if (!HunterGroundBelow.lavaUnder(world, target)) return;
+        if (!HunterGroundBelow.lavaUnder(world, target)) {
+            check.route().runtime().log("CROSSING_TARGET_RECHECK check=" + check.id() + " attempt=" + check.aim().attemptNumber() + " floor="
+                + HunterGroundBelow.floorKind(world, target) + " block=" + HunterGroundBelow.floorBlock(world, target));
+            return;
+        }
         var grid = check.route().runtime().regions().grid(check.originDimension());
         var targets = new HunterCrossingTargets(grid, check.originDimension(), check.route().navigation().trailChunks(), world);
         BlockPos dry = targets.shiftTarget(check.journey().source().block(), check.aim().tried(), check.aim().arrivalHeading(), check.aim().flightY(),

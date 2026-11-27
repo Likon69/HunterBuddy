@@ -57,7 +57,9 @@ public final class HunterGroundBelow {
 
     public static boolean cutForCrossing(WorldReader world, Sensors sensors, int lavaMargin) {
         Floor floor = scan(world, HunterDropPhysics.Motion.of(sensors).feet());
-        return !sensors.inLava() && cuttable(floor, HunterDropPhysics.predict(sensors).cell().getY(), lavaMargin);
+        BlockPos cell = HunterDropPhysics.predict(sensors).cell();
+        Floor predicted = scan(world, new BlockPos(cell.getX(), sensors.feetY(), cell.getZ()));
+        return !sensors.inLava() && cuttable(floor, cell.getY(), lavaMargin) && cuttable(predicted, cell.getY(), lavaMargin);
     }
 
     public static boolean lavaUnder(WorldReader world, BlockPos point) {

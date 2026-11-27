@@ -20,6 +20,7 @@ public final class HunterCrossingAim {
     private int attempt;
     private long lastShiftAt;
     private boolean unloadedChoice;
+    private boolean airPassFailed;
 
     public BlockPos target() { return target; }
     int flightY() { return flightY; }
@@ -28,6 +29,8 @@ public final class HunterCrossingAim {
     public int attemptNumber() { return attempt + 1; }
     public boolean chosen() { return target != null; }
     boolean untried() { return tried.isEmpty(); }
+    public void noteAirPassFailed() { airPassFailed = true; }
+    public boolean airPassFailed() { return airPassFailed; }
     public boolean first() { return attempt == 0; }
     public boolean attemptsLeft() { return attempt + 1 < ATTEMPTS; }
     public boolean lastAttemptUsed() { return attempt + 1 >= ATTEMPTS; }

@@ -14,6 +14,7 @@ import com.hunterbuddy.behavior.mc.flight.FlightPlan;
 import com.hunterbuddy.behavior.nodes.flow.Condition;
 import com.hunterbuddy.behavior.nodes.flow.Deferred;
 import com.hunterbuddy.behavior.nodes.timing.Delay;
+import com.hunterbuddy.behavior.nodes.lifecycle.InventoryMilestone;
 import com.hunterbuddy.behavior.nodes.recovery.Fail;
 import com.hunterbuddy.behavior.nodes.flow.Guard;
 import com.hunterbuddy.behavior.nodes.flow.ReactiveSelector;
@@ -81,7 +82,12 @@ public final class HunterTreeKit {
     }
 
     private static Node anchorThenResume(HunterRoute route, String stage, HunterGlideClock clock) {
-        return new Sequence("anchor-then-resume-step", new HunterNoteSteadyAnchor(route, stage, clock), new Deferred("anchor-long-glide", () -> anchorGliding(route)),
+        return new Sequence("anchor-then-resume-step", new HunterNoteSteadyAnchor(route, stage, clock),
+            new Selector("anchor-or-keep-gliding",
+                new RecordFailure(HunterRunState.failureKey(), new Deferred("anchor-long-glide", () -> anchorGliding(route))),
+                new Sequence("anchor-refused-glide-resumes",
+                    new InventoryMilestone("log-anchor-refused", ctx -> route.runtime().log("STEADY_ANCHOR_REFUSED stage=" + stage + " reason=" + route.runState().failure(ctx))),
+                    new HunterRestartGlideClock(clock), new Fail(FailureCode.NO_OPTION, "anchor refused: the glide resumes"))),
             new Fail(FailureCode.NO_OPTION, "step resumes standing after the air anchor"));
     }
 

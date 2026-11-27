@@ -77,11 +77,12 @@ public final class McpCoords {
             Matcher matcher = format.pattern().matcher(safe);
             while (matcher.find()) {
                 Origin selected = origin;
-                if (format.name().equals("exit-coordinate-id") || format.name().equals("node-coordinate-id")) {
+                if (format.layout() == McpLogFormats.Layout.DIMENSION_PREFIX) {
                     String prefix = safe.substring(safe.lastIndexOf(' ', matcher.start("pos")) + 1, matcher.start("pos"));
                     if (prefix.contains("OVERWORLD:")) selected = origins.get(McpDimension.key("OVERWORLD"));
                     else if (prefix.contains("NETHER:")) selected = origins.get(McpDimension.key("NETHER"));
                 }
+                if (format.layout() == McpLogFormats.Layout.ANALYSIS_WINDOW) selected = origins.get(McpDimension.opposite(dimension));
                 String relative = convert(format, matcher.group("pos"), selected);
                 String marker = "\uE000" + Character.toString(0xE100 + replacements.size()) + "\uE001";
                 replacements.add(relative);
@@ -117,7 +118,7 @@ public final class McpCoords {
             List<String> relative = new ArrayList<>();
             for (int at = 0; at < numbers.size(); at++) {
                 double offset = numbers.size() == 3 ? (at == 0 ? x : at == 1 ? origin.y() : z)
-                    : format.name().equals("analysis-window") ? (at < 2 ? x : z) : (at % 2 == 0 ? x : z);
+                    : format.layout() == McpLogFormats.Layout.ANALYSIS_WINDOW ? (at < 2 ? x : z) : (at % 2 == 0 ? x : z);
                 double value = numbers.get(at) - offset;
                 if (!Double.isFinite(value)) return "[hidden]";
                 relative.add(Double.toString(value));

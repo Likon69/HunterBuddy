@@ -100,11 +100,17 @@ final class InventoryPackets {
             manual.foreignClick(click.syncId());
             boolean unconfirmedForeignClick = (tickets.current() != null && click.syncId() == tickets.current().transaction().syncId() && !tickets.current().finished()
                 && (!tickets.current().confirmed() || tickets.current().transaction().action() == SlotActionType.PICKUP));
-            if (unconfirmedForeignClick) quarantine.quarantine("another actor clicked the inventory");
+            if (unconfirmedForeignClick && !unrelatedThrow(click)) quarantine.quarantine("another actor clicked the inventory");
             if (session.handler() != null && click.syncId() == session.handler().syncId) {
                 if (world.available() && session.handler() != world.client().player.playerScreenHandler) quarantine.disown(session.handler());
                 session.forgetScreen();
             }
         }
+    }
+
+    private boolean unrelatedThrow(ClickSlotC2SPacket click) {
+        InventoryTransaction transaction = tickets.current().transaction();
+        return click.actionType() == SlotActionType.THROW && transaction.action() != SlotActionType.PICKUP
+            && click.slot() != transaction.fromSlot() && click.slot() != transaction.toSlot();
     }
 }

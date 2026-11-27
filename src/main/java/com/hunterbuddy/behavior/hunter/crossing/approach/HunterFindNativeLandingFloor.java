@@ -20,6 +20,7 @@ import java.util.stream.Stream;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterFindNativeLandingFloor extends Action {
+    public static final String NO_FLOOR = "no loaded dry landing floor";
     private final HunterNativeCourse course;
     private int index;
     private final List<BlockPos> portalFloors;
@@ -63,7 +64,7 @@ public final class HunterFindNativeLandingFloor extends Action {
                 plan.course().chooseLanding(pos);
                 return Success.INSTANCE;
             }
-            return index >= 17 * 17 * 120 ? fail(FailureCode.UNREACHABLE, "no loaded dry landing floor below the Nether roof")
+            return index >= 17 * 17 * 120 ? fail(FailureCode.UNREACHABLE, NO_FLOOR + " below the Nether roof")
                 : new Running("inspecting safe landing floors below the roof");
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.FAULT, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
@@ -86,6 +87,6 @@ public final class HunterFindNativeLandingFloor extends Action {
             }
             course.log().accept("PORTAL_LANDING_REFUSED check=" + check.id() + " cells=" + reasons);
         }
-        return fail(FailureCode.UNREACHABLE, "no loaded dry landing floor at the portal frame level");
+        return fail(FailureCode.UNREACHABLE, NO_FLOOR + " at the portal frame level");
     }
 }

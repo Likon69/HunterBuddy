@@ -13,6 +13,10 @@ public final class RestartBudget {
         return true;
     }
 
+    public long waitMillis(long nowMs) {
+        return restarts.size() < 3 ? 0 : Math.max(0, restarts.peekFirst() + 3_600_000 - nowMs);
+    }
+
     public int count() {
         return restarts.size();
     }

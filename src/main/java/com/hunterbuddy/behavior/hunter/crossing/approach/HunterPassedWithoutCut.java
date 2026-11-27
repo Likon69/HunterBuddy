@@ -30,6 +30,7 @@ public final class HunterPassedWithoutCut extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
+            check.aim().noteAirPassFailed();
             check.route().runtime().log(report(ctx));
             String figures = cutFigures(ctx.sensors());
             check.route().runtime().log("PASSED_WITHOUT_CUT_FIGURES check=" + check.id() + " " + figures);

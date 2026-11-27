@@ -43,6 +43,7 @@ public final class HunterSettings {
     private Setting<Boolean> autopilot;
     private Setting<Boolean> exitsAtOnce;
     private Setting<Boolean> lavaFallLog;
+    private Setting<Boolean> crossingMeasureLog;
     private Setting<HunterEndAction> endAction;
     private Setting<HunterTrailKind> trailKind;
     private Supplier<String> squareSides;
@@ -72,6 +73,9 @@ public final class HunterSettings {
             .defaultValue(false).build());
         lavaFallLog = group.add(new BoolSetting.Builder().name("lava-fall-log")
             .description("M: measurement only: log the lava columns falling from the Nether roof of every received chunk (reads 8192 blocks per chunk on the client thread).")
+            .defaultValue(false).build());
+        crossingMeasureLog = group.add(new BoolSetting.Builder().name("crossing-measure-log")
+            .description("M: measurement only: log the cut flips and the descents of more than 10 blocks of an air crossing flight (chatty, off by default).")
             .defaultValue(false).build());
         group.add(new ButtonSetting("hunter-reset-route",
             "Forget the current and recent trail routes, saved frontiers, the branch map, the bot routes, saved regear and visited trace in every saved region of this server while HunterBot is stopped.",
@@ -362,6 +366,8 @@ public final class HunterSettings {
     }
 
     public boolean lavaFallLog() { return lavaFallLog != null && lavaFallLog.get(); }
+
+    public boolean crossingMeasureLog() { return crossingMeasureLog != null && crossingMeasureLog.get(); }
 
     public boolean exitsAtOnce() { return exitsAtOnce != null && exitsAtOnce.get(); }
 

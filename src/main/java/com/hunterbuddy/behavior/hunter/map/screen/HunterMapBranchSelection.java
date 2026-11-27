@@ -27,6 +27,12 @@ final class HunterMapBranchSelection {
 
     void clear() { selected.clear(); selectedLengths.clear(); }
 
+    void clearAll() {
+        clear();
+        keptSelected.clear();
+        keptLengths.clear();
+    }
+
     Set<String> selected(HunterDimension shown, HunterDimension dimension, String server) {
         return new LinkedHashSet<>(shown == dimension ? selected : keptSelected.getOrDefault(dimension, new LinkedHashSet<>(HunterMapSelection.get(server, dimension))));
     }

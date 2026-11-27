@@ -16,10 +16,7 @@ public final class HunterAirApproach {
     private final HunterRoute route;
     private final Supplier<BlockPos> target;
     private final boolean searchTarget;
-    private double directionX;
-    private double directionZ;
-    private boolean aimed;
-    private boolean refined;
+    private final HunterApproachDirection direction = new HunterApproachDirection();
     private BlockPos destination;
 
     public HunterAirApproach(HunterRoute route, Supplier<BlockPos> target) { this(route, target, false); }
@@ -30,27 +27,26 @@ public final class HunterAirApproach {
         this.searchTarget = searchTarget;
     }
 
-    public void reset() { aimed = false; refined = false; destination = null; }
+    public void reset() { direction.reset(target.get()); destination = null; }
 
     public boolean followLine(Sensors sensors) {
         if (!searchTarget || !route.lineRun().lineActive() || distance(sensors) > route.settings().decimal("air-arrival-blocks") && !passed(sensors)) return true;
         if (HunterSearchTree.overworldLine(route) && !sensors.gliding()) return true;
         route.lineRun().advanceLine();
         if (!route.search().targetPresent()) return false;
-        aimed = false;
-        refined = false;
+        direction.forget();
         return true;
     }
 
     public void aim(Sensors sensors) {
         BlockPos point = target.get();
         double distance = horizontalDistance(sensors, point);
-        if (!aimed || !refined && distance <= route.settings().decimal("native-arrival-distance")) fixDirection(sensors, point, distance);
+        if (HunterApproachDirection.due(direction.aimed(), direction.refined(), distance <= route.settings().decimal("native-arrival-distance"), passed(sensors))) fixDirection(sensors, point, distance);
         BlockPos carrot = carrotBeyond(point, sensors);
         if (destination == null || movedEnough(carrot)) destination = carrot;
     }
 
-    public double heading() { return aimed ? Math.atan2(directionZ, directionX) : Double.NaN; }
+    public double heading() { return direction.aimed() ? Math.atan2(direction.z(), direction.x()) : Double.NaN; }
 
     public BlockPos destination() { return Objects.requireNonNull(destination, "air approach is not aimed"); }
 
@@ -66,7 +62,7 @@ public final class HunterAirApproach {
 
     public double lateral(Sensors sensors) {
         BlockPos point = target.get();
-        return (sensors.x() - point.getX() - 0.5) * directionZ - (sensors.z() - point.getZ() - 0.5) * directionX;
+        return (sensors.x() - point.getX() - 0.5) * direction.z() - (sensors.z() - point.getZ() - 0.5) * direction.x();
     }
 
     boolean missedCut(Sensors sensors, HunterWatchAirFlight flight) {
@@ -75,8 +71,8 @@ public final class HunterAirApproach {
 
     public boolean passed(Sensors sensors) {
         BlockPos point = target.get();
-        return destination != null && (sensors.x() - point.getX() - 0.5) * directionX
-            + (sensors.z() - point.getZ() - 0.5) * directionZ > 0;
+        return destination != null && (sensors.x() - point.getX() - 0.5) * direction.x()
+            + (sensors.z() - point.getZ() - 0.5) * direction.z() > 0;
     }
 
     private static double horizontalDistance(Sensors sensors, BlockPos point) {
@@ -84,17 +80,13 @@ public final class HunterAirApproach {
     }
 
     private void fixDirection(Sensors sensors, BlockPos point, double distance) {
-        double speed = Math.hypot(sensors.velocityX(), sensors.velocityZ());
-        directionX = distance > 0 ? (point.getX() + 0.5 - sensors.x()) / distance : speed > 0 ? sensors.velocityX() / speed : 1;
-        directionZ = distance > 0 ? (point.getZ() + 0.5 - sensors.z()) / distance : speed > 0 ? sensors.velocityZ() / speed : 0;
-        refined = distance <= route.settings().decimal("native-arrival-distance");
-        aimed = true;
+        direction.fix(point, sensors.x(), sensors.z(), sensors.velocityX(), sensors.velocityZ(), distance <= route.settings().decimal("native-arrival-distance"));
     }
 
     private BlockPos carrotBeyond(BlockPos point, Sensors sensors) {
         double lead = Math.max(route.settings().decimal("native-path-distance"), route.settings().decimal("native-min-carrot"));
-        double x = point.getX() + 0.5 + directionX * lead;
-        double z = point.getZ() + 0.5 + directionZ * lead;
+        double x = point.getX() + 0.5 + direction.x() * lead;
+        double z = point.getZ() + 0.5 + direction.z() * lead;
         if (searchTarget && HunterSearchTree.overworldLine(route)) {
             BlockPos goal = BlockPos.ofFloored(x, point.getY(), z);
             return goal.withY(Math.max(point.getY(), HunterSearchTree.overworldLineHeight(route, goal)));

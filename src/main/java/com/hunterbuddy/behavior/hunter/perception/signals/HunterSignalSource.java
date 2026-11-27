@@ -72,7 +72,8 @@ public final class HunterSignalSource {
     private final HunterBotTrack track;
     private final HunterEndermanWatch watch;
     private final HunterMobView view;
-    private final HunterMobReader reader = new HunterMobReader(new HunterNaturalEquipment(), new HunterNaturalCarriedBlocks(), new HunterNaturalSpecies());
+    private final HunterNaturalEquipment equipment = new HunterNaturalEquipment();
+    private final HunterMobReader reader = new HunterMobReader(equipment, new HunterNaturalCarriedBlocks(), new HunterNaturalSpecies());
     private final Map<UUID, EnumSet<HunterSignal.Kind>> reported = new HashMap<>();
     private final Set<UUID> excludedLogged = new HashSet<>();
     private final ArrayBlockingQueue<HunterSignalCapture> actions;
@@ -298,7 +299,7 @@ public final class HunterSignalSource {
         else if (entity instanceof AbstractBoatEntity) kind = HunterSignal.Kind.BOAT;
         else if (entity instanceof AbstractMinecartEntity && !(entity instanceof ChestMinecartEntity)) kind = HunterSignal.Kind.MINECART;
         else if (entity instanceof ItemFrameEntity) kind = HunterSignal.Kind.FRAME;
-        else if (entity instanceof ArmorStandEntity) kind = HunterSignal.Kind.ARMOR_STAND;
+        else if (entity instanceof ArmorStandEntity stand) { if (!equipment.naturalArmorStand(stand)) kind = HunterSignal.Kind.ARMOR_STAND; }
         else if (entity instanceof TameableEntity pet && pet.isTamed() && pet.getOwnerReference() != null) {
             kind = HunterSignal.Kind.TAMED;
             own = pet.getOwnerReference().getUuid().equals(client.player.getUuid());

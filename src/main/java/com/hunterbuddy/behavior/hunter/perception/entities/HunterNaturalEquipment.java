@@ -4,6 +4,9 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.decoration.ArmorStandEntity;
+import net.minecraft.item.Items;
 
 public final class HunterNaturalEquipment {
     private static final Set<String> ARMOR_TIERS = armorTiers();
@@ -20,6 +23,16 @@ public final class HunterNaturalEquipment {
     public boolean natural(String species, HunterItemFacts item) {
         Table table = TABLES.get(species);
         return table != null && table.accepts(item);
+    }
+
+    public boolean naturalArmorStand(ArmorStandEntity stand) {
+        boolean helmet = stand.getEquippedStack(EquipmentSlot.HEAD).isOf(Items.IRON_HELMET) && stand.getEquippedStack(EquipmentSlot.HEAD).getCount() == 1;
+        boolean chestplate = stand.getEquippedStack(EquipmentSlot.CHEST).isOf(Items.IRON_CHESTPLATE);
+        boolean others = stand.getEquippedStack(EquipmentSlot.MAINHAND).isEmpty() && stand.getEquippedStack(EquipmentSlot.OFFHAND).isEmpty()
+            && stand.getEquippedStack(EquipmentSlot.LEGS).isEmpty() && stand.getEquippedStack(EquipmentSlot.FEET).isEmpty();
+        boolean headEmpty = stand.getEquippedStack(EquipmentSlot.HEAD).isEmpty();
+        boolean chestEmpty = stand.getEquippedStack(EquipmentSlot.CHEST).isEmpty();
+        return others && (helmet && chestEmpty || chestplate && headEmpty);
     }
 
     public boolean armed(String species) { return ARMED_FAMILIES.contains(species); }

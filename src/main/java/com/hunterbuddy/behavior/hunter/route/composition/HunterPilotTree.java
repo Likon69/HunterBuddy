@@ -12,6 +12,7 @@ import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAimAirApproach;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirApproach;
 import com.hunterbuddy.behavior.hunter.flight.following.HunterTrailFlightTree;
 import com.hunterbuddy.behavior.hunter.flight.lava.HunterLavaEscapeTree;
+import com.hunterbuddy.behavior.hunter.crossing.approach.HunterNoteLavaCaughtCut;
 import com.hunterbuddy.behavior.hunter.flight.lava.HunterLavaFallTree;
 import com.hunterbuddy.behavior.hunter.flight.lava.HunterNoteLavaEscapeFailed;
 import com.hunterbuddy.behavior.hunter.flight.lava.HunterWatchLava;
@@ -89,7 +90,7 @@ public final class HunterPilotTree {
                 "refuse-xaero-and-stop", "finish-xaero-refusal-report", "REFUSE_XAERO_REPORT", XAERO_MESSAGE)),
             refuseWhen("nether-roof-unsupported", route.movement()::netherRoofUnsupported, route, new Refusal("REFUSE_PILOT",
                 "refuse-pilot-and-stop", "finish-refusal-report", "REFUSE", ROOF_MESSAGE)),
-            refuseWhen("gliding-without-chestplate", route.regear()::glidingWithoutChestplate, route, new Refusal("REFUSE_NO_CHESTPLATE",
+            refuseWhen("gliding-without-chestplate", route.regear().triggers()::glidingWithoutChestplate, route, new Refusal("REFUSE_NO_CHESTPLATE",
                 "refuse-no-chestplate-and-stop", "finish-no-chestplate-report", "REFUSE_CHESTPLATE", CHESTPLATE_MESSAGE)),
             restoreState(route),
             HunterSelectionTree.orders(route),
@@ -115,8 +116,9 @@ public final class HunterPilotTree {
     }
 
     private static Node fallingTowardLava(HunterRoute route) {
-        return new Guard(new Condition("falling-toward-lava", route.lava()::fallingTowardLava), HunterTreeKit.fallback("LAVA_FALL",
-            HunterLavaFallTree.build(route), new HunterNoteRouteFailure(route, "LAVA_FALL")))
+        return new Guard(new Condition("falling-toward-lava", sensors -> route.lava().fallingTowardLava(sensors) && !route.crossingRun().plannedFallInProgress(sensors)),
+            HunterTreeKit.fallback("LAVA_FALL", new Sequence("note-cut-then-catch", new HunterNoteLavaCaughtCut(route), HunterLavaFallTree.build(route)),
+                new HunterNoteRouteFailure(route, "LAVA_FALL")))
             .stayWhile(new Condition("until-lava-catch-finished", route.lava()::outOfLava));
     }
 

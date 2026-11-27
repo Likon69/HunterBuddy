@@ -12,7 +12,7 @@ public final class HunterRecoverShulkerTree {
     private HunterRecoverShulkerTree() {}
 
     public static Node build(HunterRoute route) {
-        var shulker = route.regear().shulker();
+        var shulker = route.regear().supply().shulker();
         return new Timeout(900, new Selector("recover-supply-shulker",
             new Sequence("collect-broken-supply-shulker", new Condition("shulker-already-broken", sensors -> shulker.broken()),
                 EquipmentTree.pickup(shulker, route.world(), route.baritone(), route.outputs(), route.journal()),

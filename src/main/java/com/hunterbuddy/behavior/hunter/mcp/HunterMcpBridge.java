@@ -211,7 +211,7 @@ public final class HunterMcpBridge {
         JsonObject sample = new JsonObject();
         HunterActivity activity = HunterActivity.current();
         sample.addProperty("action", activity.action());
-        sample.addProperty("reason", coords.text(activity.reason(), activity.dimension() == null ? "unknown" : activity.dimension().name()));
+        sample.addProperty("reason", coords.text(activity.reason() == null ? "unknown" : activity.reason(), activity.dimension() == null ? "unknown" : activity.dimension().name()));
         sample.addProperty("order", coords.text(orderText(), activity.dimension() == null ? "unknown" : activity.dimension().name()));
         if (activity.goal() != null && net.minecraft.client.MinecraftClient.getInstance().player != null) {
             var player = net.minecraft.client.MinecraftClient.getInstance().player;
@@ -229,7 +229,7 @@ public final class HunterMcpBridge {
         result.addProperty("moduleActive", module.isActive());
         result.addProperty("paused", HunterBotPause.paused());
         result.addProperty("action", coords.text(activity.action(), dimension));
-        result.addProperty("reason", coords.text(activity.reason(), dimension));
+        result.addProperty("reason", coords.text(activity.reason() == null ? "unknown" : activity.reason(), dimension));
         result.add("lines", coords.sanitize(GSON.toJsonTree(activity.lines()), dimension));
         result.add("goal", target(activity.goal(), dimension, coords));
         result.add("next", target(activity.next(), dimension, coords));

@@ -10,7 +10,7 @@ import java.util.Optional;
 final class HunterChooseTakeoff {
     private HunterChooseTakeoff() {}
 
-    static HunterTakeoffMode choose(Sensors sensors, FlightPlan plan, boolean baritoneStalled) {
+    static HunterTakeoffMode choose(Sensors sensors, FlightPlan plan) {
         if (sensors.inWater() || sensors.submerged()) return HunterTakeoffMode.WATER;
         if (!sensors.onGround() || !plan.world().available()) return HunterTakeoffMode.BARITONE;
         BlockPos feet = plan.world().feet();
@@ -18,6 +18,6 @@ final class HunterChooseTakeoff {
         Optional<Float> yaw = FlightTerrain.launchYaw(new Vec3d(sensors.x(), sensors.y(), sensors.z()), plan.world(),
             plan.course().destination(), sensors.yaw());
         if (yaw.isEmpty()) return HunterTakeoffMode.BARITONE;
-        return baritoneStalled || HunterVoidAhead.at(plan.world(), feet, yaw.get()) ? HunterTakeoffMode.IN_PLACE : HunterTakeoffMode.BARITONE;
+        return HunterVoidAhead.at(plan.world(), feet, yaw.get()) ? HunterTakeoffMode.IN_PLACE : HunterTakeoffMode.BARITONE;
     }
 }

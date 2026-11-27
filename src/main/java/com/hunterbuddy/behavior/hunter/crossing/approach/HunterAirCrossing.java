@@ -82,7 +82,7 @@ public final class HunterAirCrossing {
         Key<BlockPos> ground = new Key<>("hunter-ground-platform", BlockPos.class, Scope.OWNER, false);
         return new Guard(new Condition("standing-on-dry-ground-at-new-site", check::groundedAtNewSite),
             checkFallback("PLATFORM", new Sequence("note-ground-as-platform",
-                new HunterBeginStage(check, "PLATFORM"), new SetValue<>(ground, ctx -> check.route().world().feet().down()), site.noteAnchor().apply(ground)),
+                new HunterBeginStage(check, "PLATFORM"), new HunterNoteGroundSite(check), new SetValue<>(ground, ctx -> check.route().world().feet().down()), site.noteAnchor().apply(ground)),
                 shiftOrAbort(check, "PLATFORM", failure)));
     }
 
@@ -90,7 +90,8 @@ public final class HunterAirCrossing {
         return new Guard(new Condition("predicted-anchor-ready", site::cutReady),
             checkFallback("PLATFORM", new Sequence("anchor-crossing-in-air",
                 new HunterNoteCheckArea(check), new HunterBeginStage(check, "PLATFORM"),
-                HunterAirAnchorTree.build(check.route(), check.drop(), site)), shiftOrAbort(check, "PLATFORM", failure)))
+                HunterAirAnchorTree.build(check.route(), check.drop(), site)),
+                new Sequence("note-air-pass-failed-then-shift", new HunterNoteAirPassFailed(check), shiftOrAbort(check, "PLATFORM", failure))))
             .stayWhile(new Condition("cut-committed-or-ready", sensors -> check.drop().cut() != null || site.cutReady(sensors)));
     }
 
@@ -116,9 +117,18 @@ public final class HunterAirCrossing {
             HunterTreeKit.steadyFlight(check.route(), holdChestPiece(check)),
             new ReactiveSelector("fly-to-air-point",
                 anchorAtCrossingPoint(check, site, failure),
-                new Guard(new Condition("crossing-flight-ended", sensors -> !sensors.gliding() && !awaitingTakeoff(leg, sensors)),
+                new Guard(new Condition("crossing-flight-ended", sensors -> flightEnded(check, leg, sensors)),
                     abandonPassedTarget(check, leg, failure)),
                 new Guard(new Condition("fly-to-crossing", sensors -> true), flyAndPredictDrop(check, leg, failure))));
+    }
+
+    private static boolean flightEnded(HunterCheckContext check, HunterAirLeg leg, Sensors sensors) {
+        boolean beyondTheCutZone = leg.approach().passed(sensors) && leg.approach().distance(sensors) > check.route().settings().decimal("native-arrival-distance");
+        return flightEnded(sensors.gliding(), awaitingTakeoff(leg, sensors), leg.passedWithoutCut(sensors), beyondTheCutZone);
+    }
+
+    static boolean flightEnded(boolean gliding, boolean awaitingTakeoff, boolean passedWithoutCut, boolean beyondTheCutZone) {
+        return !gliding && !awaitingTakeoff || gliding && passedWithoutCut && beyondTheCutZone;
     }
 
     private static boolean awaitingTakeoff(HunterAirLeg leg, Sensors sensors) {
@@ -136,7 +146,7 @@ public final class HunterAirCrossing {
 
     private static Node flyAndPredictDrop(HunterCheckContext check, HunterAirLeg leg, HunterCheckRecord.Result failure) {
         return checkFallback("NAVIGATE", new Parallel("fly-and-predict-portal-drop", ParallelPolicy.ALL, RestartPolicy.ONCE,
-            HunterTravelTree.airborne(check.route(), leg.approach()), leg.watch(), new HunterAimPortalDrop(check), new HunterNoteTargetRecheck(check, leg.approach())),
+            HunterTravelTree.airborne(check.route(), leg.approach()), leg.watch(), new HunterAimPortalDrop(check), new HunterNoteTargetRecheck(check, leg.approach()), new HunterMeasureCrossingFlight(check)),
             shiftOrAbort(check, "NAVIGATE", failure));
     }
 }

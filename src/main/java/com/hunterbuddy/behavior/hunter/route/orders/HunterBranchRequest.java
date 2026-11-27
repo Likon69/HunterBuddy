@@ -40,6 +40,7 @@ public final class HunterBranchRequest {
         public boolean active() { return state() == State.PLACED || state() == State.ENGAGED; }
         Reason waiting() { return waiting; }
         public void waiting(Reason why) {
+            if (why != null && why != waiting) com.hunterbuddy.HunterBuddyAddon.LOG.info("HunterBot BRANCH_REQUEST state=waiting reason=" + why + " branch=" + shortId(intent.branchId()));
             if (waiting != null && why == null) placedAt = System.currentTimeMillis();
             waiting = why;
         }
@@ -65,6 +66,7 @@ public final class HunterBranchRequest {
 
     public static Request place(Intent intent, int limitTicks) {
         Request request = new Request(intent, limitTicks);
+        com.hunterbuddy.HunterBuddyAddon.LOG.info("HunterBot BRANCH_REQUEST state=placed branch=" + shortId(intent.branchId()));
         CURRENT.put(key(intent.server()), request);
         REJECTED.remove(key(intent.server()));
         return request;

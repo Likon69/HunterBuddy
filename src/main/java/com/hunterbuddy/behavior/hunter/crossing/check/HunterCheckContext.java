@@ -10,6 +10,8 @@ import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCheckPoint;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossing;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalGeometry;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalShape;
+import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirAnchorTree;
+import net.minecraft.block.Blocks;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterReusedPortal;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirPlatform;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterDropFlight;
@@ -121,6 +123,14 @@ public final class HunterCheckContext {
     }
     public double returnOffsetChunks() { return Math.hypot(route.player().x() - returnCrossing.source().x(), route.player().z() - returnCrossing.source().z()) / 16; }
     public boolean sourcePortalLit() { return portalState.sourcePortal() != null; }
+    public boolean sourcePortalOut() {
+        var site = portalState.site();
+        if (site == null || !route.world().loaded(site.origin().up())) return false;
+        return HunterPortalShape.read(route.world(), site.origin().up()) == null;
+    }
+    public boolean frameInWorld() {
+        return portalState.site() != null && portalState.site().frame().stream().allMatch(pos -> route.world().state(pos).isOf(Blocks.OBSIDIAN));
+    }
     public boolean frameComplete() { return portalState.site() != null && portalState.placed().containsAll(portalState.site().frame()); }
     public boolean frameSiteReached() { return portalState.siteReached(); }
     public boolean atCheckArea() { return journey.atArea(); }
@@ -136,7 +146,13 @@ public final class HunterCheckContext {
     public boolean groundedAtNewSite(Sensors sensors) {
         BlockPos feet = route.world().feet();
         return readyToAnchor() && !reused.present() && sensors.onGround() && HunterGroundBelow.dryFloorUnderfoot(route.world())
-            && HunterCrossingSiteRule.nearTarget(this, sensors.x(), sensors.z()) && HunterCrossingSiteRule.onTrail(this, feet.getX(), feet.getZ());
+            && (HunterCrossingSiteRule.nearTarget(this, sensors.x(), sensors.z()) || airAttemptFailed()) && HunterAirAnchorTree.noLavaBelow(route)
+            && HunterCrossingSiteRule.onTrail(this, feet.getX(), feet.getZ());
+    }
+    public boolean airAttemptFailed() { return aim.airPassFailed(); }
+    public long distanceToTarget(Sensors sensors) {
+        BlockPos target = aim.target();
+        return target == null ? -1 : Math.round(Math.hypot(target.getX() + 0.5 - sensors.x(), target.getZ() + 0.5 - sensors.z()));
     }
     public boolean returnPortalUnsearched() { return !journey.returnPortalSearched(); }
     public boolean interiorBlocked() { return portalState.site() != null && !portalState.site().blockedInterior(route.world()).isEmpty(); }
@@ -147,6 +163,7 @@ public final class HunterCheckContext {
     public HunterPortalShape portal(HunterDimension target) { return target == targetDimension ? portalState.sourcePortal() : portalState.destinationPortal(); }
     public boolean passageConfirmed(HunterDimension target) { return target == targetDimension ? journey.arrivedAt() > 0 : journey.returned(); }
     public boolean passageArrived() { return route.passage().arrived(); }
+    public boolean sourcePortalOutWhileArmed() { return route.passage().armed() && !passageArrived() && sourcePortalOut(); }
     public boolean passageExpired() { return route.passage().expired(); }
     public boolean cooldownOutsidePortal() {
         return cooldownInsidePortal() && !portalContact();

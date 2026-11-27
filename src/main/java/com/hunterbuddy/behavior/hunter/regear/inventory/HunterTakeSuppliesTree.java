@@ -24,7 +24,7 @@ public final class HunterTakeSuppliesTree {
     public static Node build(HunterRoute route) {
         InventoryBridge inventory = route.outputs().inventory();
         List<HunterSupplyTake> takes = HunterRegearNeeds.plan(route.regear().needs().all(true), inventory.containerContents(),
-            route.regear().needs().freeSlots(), route.world().count(Items.OBSIDIAN), route.regear().roundsState().roundKind());
+            route.regear().needs().carried(), route.world().count(Items.OBSIDIAN), route.regear().supply().rounds().roundKind(), route.runtime()::log);
         List<Node> steps = new ArrayList<>();
         int budget = 100;
         for (HunterSupplyTake take : takes) {
@@ -33,10 +33,10 @@ public final class HunterTakeSuppliesTree {
             steps.add(takeSupply(route, inventory, take, ticks));
         }
         int worn = route.world().countMatching(HunterSupplyKind::wornElytra);
-        if (worn > 0 && route.regear().roundsState().roundKind() == HunterSupplyKind.ELYTRAS) {
+        if (worn > 0 && route.regear().supply().rounds().roundKind() == HunterSupplyKind.ELYTRAS) {
             budget += 1_200;
             steps.add(depositWornElytras(route));
-            steps.add(new InventoryMilestone("record-shulker-contents-after-deposit", route.regear()::noteShulkerContents));
+            steps.add(new InventoryMilestone("record-shulker-contents-after-deposit", route.regear().supply()::noteContents));
             route.runtime().log("REGEAR_ELYTRA_SWAP worn=" + worn + " taken="
                 + takes.stream().filter(take -> take.kind() == HunterSupplyKind.ELYTRAS).mapToInt(HunterSupplyTake::count).sum());
         }
@@ -48,7 +48,7 @@ public final class HunterTakeSuppliesTree {
     private static Node takeSupply(HunterRoute route, InventoryBridge inventory, HunterSupplyTake take, int ticks) {
         return new Timeout(ticks, new WithLease(Set.of(Resource.INVENTORY), LeasePolicy.WAIT,
                 new TransferItems(inventory, () -> take.transaction(inventory), null, route.journal(),
-                    "supply " + take.kind().label + " x" + take.count(), null, ctx -> route.regear().noteShulkerContents(ctx))));
+                    "supply " + take.kind().label + " x" + take.count(), null, ctx -> route.regear().supply().noteContents(ctx))));
     }
 
     private static Node depositWornElytras(HunterRoute route) {

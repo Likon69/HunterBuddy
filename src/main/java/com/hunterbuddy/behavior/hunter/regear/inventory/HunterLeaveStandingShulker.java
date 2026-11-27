@@ -21,7 +21,7 @@ public final class HunterLeaveStandingShulker extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             HunterRegear regear = route.regear();
-            if (regear.shulkerStanding()) route.runtime().log("REGEAR_SHULKER_LEFT supply shulker could not be recovered at " + regear.shulker().pos().toShortString());
+            if (regear.supply().standing()) route.runtime().log("REGEAR_SHULKER_LEFT supply shulker could not be recovered at " + regear.supply().shulker().pos().toShortString());
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }

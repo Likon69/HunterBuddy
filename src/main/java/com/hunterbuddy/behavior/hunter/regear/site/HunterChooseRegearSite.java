@@ -26,9 +26,9 @@ public final class HunterChooseRegearSite extends Action {
             if (!box.known()) return fail(FailureCode.UNREACHABLE, "no regear box to hold the service ender chest and the supply shulker");
             BlockPos service = box.serviceCell();
             BlockPos shulker = box.shulkerCell();
-            if (service.equals(regear.service().pos()) && shulker.equals(regear.shulkerPos())) return Success.INSTANCE;
+            if (service.equals(regear.service().pos()) && shulker.equals(regear.supply().position())) return Success.INSTANCE;
             regear.service().locate(service.toImmutable());
-            regear.locateShulker(shulker);
+            regear.supply().locate(shulker);
             route.runtime().log("REGEAR_SITE service=" + service.toShortString() + " shulker=" + shulker.toShortString());
             regear.save(ctx, "site");
             return Success.INSTANCE;

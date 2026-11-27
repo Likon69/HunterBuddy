@@ -1,6 +1,8 @@
 package com.hunterbuddy.behavior.hunter.map.screen;
 
 import com.hunterbuddy.HunterBuddyAddon;
+import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasPlan;
+import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
 import com.hunterbuddy.behavior.bot.CoordinateCensor;
 import com.hunterbuddy.behavior.hunter.journal.activity.HunterActivity;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasCanvas;
@@ -121,8 +123,11 @@ public final class HunterMapScreen extends Screen {
     }
 
     private void clearSelection() {
-        selection.clear();
-        HunterMapSelection.set(server, dimension, List.of(), Map.of());
+        selection.clearAll();
+        HunterMapSelection.clear(server);
+        for (HunterDimension each : HunterDimension.values()) HunterAtlasMaps.atlas(server, each).plan(HunterAtlasPlan.NONE);
+        HunterMapOrders.place(server, new HunterMapOrders.Order(HunterMapOrders.Kind.CANCEL, List.of()));
+        HunterBuddyAddon.LOG.info("HunterBot MAP_SELECTION_CLEARED reason=user");
     }
 
     @Override

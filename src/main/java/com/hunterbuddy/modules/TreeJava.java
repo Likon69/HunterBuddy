@@ -19,6 +19,7 @@ import com.hunterbuddy.behavior.farmer.zones.FarmerZoneReport;
 import com.hunterbuddy.behavior.farmer.mission.MissionJournal;
 import com.hunterbuddy.behavior.farmer.knowledge.WorldKnowledge;
 import com.hunterbuddy.behavior.hooks.Hook;
+import com.hunterbuddy.behavior.hunter.map.screen.HunterMapScreen;
 import com.hunterbuddy.behavior.mc.navigation.BaritoneBridge;
 import com.hunterbuddy.behavior.mc.runtime.BehaviorEvents;
 import com.hunterbuddy.behavior.mc.runtime.BehaviorMessages;
@@ -146,7 +147,7 @@ public final class TreeJava extends Module {
         engine.persistence(store, new ResumeGate(world, this::resumeRefusal));
         engine.registerSharedOwner(WorldKnowledge.OWNER);
         engine.gates().connect(mining::ownsMining, engine.outputs()::ownBaritone);
-        mcSensors.screenOwner(inventory::isOurs);
+        mcSensors.screenOwner(() -> inventory.isOurs() || net.minecraft.client.MinecraftClient.getInstance().currentScreen instanceof HunterMapScreen);
         engine.flightKeeper(new KeepFlying(world, baritone, engine.outputs()));
         engine.registerRoutine(new GateSurvivalRoutine());
         engine.registerRoutine(new GateCombatRoutine(world, baritone, engine.outputs()));

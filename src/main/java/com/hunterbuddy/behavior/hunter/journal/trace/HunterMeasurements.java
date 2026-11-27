@@ -115,6 +115,8 @@ public final class HunterMeasurements {
         tickRegions += nanos;
     }
 
+    public String flushTick(long nowMs) { return slowTick(0, nowMs); }
+
     public String slowTick(long carrotNanos, long nowMs) {
         long total = carrotNanos + tickRegions + tickScan;
         String line = total < SLOW_TICK_NANOS || nowMs - lastSlowTickMs < SLOW_TICK_SPACING_MS ? null : String.format(Locale.ROOT,

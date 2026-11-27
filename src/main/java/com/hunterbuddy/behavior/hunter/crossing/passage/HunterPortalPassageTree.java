@@ -5,6 +5,7 @@ import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.hunter.crossing.approach.HunterStepOnto;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckContext;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckRecord;
+import com.hunterbuddy.behavior.hunter.crossing.check.HunterPortalCheckTree;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterFindPortalExit;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalShape;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterManualWalk;
@@ -12,6 +13,7 @@ import com.hunterbuddy.behavior.hunter.journal.trace.HunterPortalWalkTrace;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.nodes.flow.Condition;
+import com.hunterbuddy.behavior.nodes.flow.Guard;
 import com.hunterbuddy.behavior.nodes.flow.Deferred;
 import com.hunterbuddy.behavior.nodes.recovery.Fail;
 import com.hunterbuddy.behavior.nodes.flow.Parallel;
@@ -56,12 +58,25 @@ public final class HunterPortalPassageTree {
         return new RepeatUntil("passage-confirmed", () -> check.passageConfirmed(target), PASSAGE_REPEATS,
             new ReactiveSelector("portal-passage",
             guard("passage-arrived", check::passageArrived, passage.fallback(new HunterConfirmArrival(check, target))),
+            relightGuard(passage),
             guard("passage-expired", check::passageExpired, passage.fallback(new Fail(FailureCode.TIMEOUT, "armed portal passage expired"))),
             guard("cooldown-outside-portal", check::cooldownOutsidePortal, passage.fallback(waitCooldownOver(passage))),
             guard("cooldown-inside-portal", check::cooldownInsidePortal, passage.fallback(leavePortalForCooldown(passage))),
             guard("ready-to-enter", () -> true, entering
                 ? new Selector("retry-entry-until-stage-timeout", walkInAndWaitForArrivalGuard(passage), new Succeed())
                 : passage.fallback(walkInAndWaitForArrivalGuard(passage)))));
+    }
+
+    private static Node relightGuard(Passage passage) {
+        HunterCheckContext check = passage.check();
+        return new Guard(new Condition("portal-out-while-armed", sensors -> check.sourcePortalOutWhileArmed()), passage.fallback(relightWhileArmed(passage)))
+            .stayWhile(new Condition("until-relit", sensors -> true));
+    }
+
+    private static Node relightWhileArmed(Passage passage) {
+        HunterCheckContext check = passage.check();
+        return new Sequence("relight-portal-while-armed", new HunterNotePortalOut(check),
+            new Timeout(passage.stepTicks(), HunterPortalCheckTree.ignite(check)), new HunterRearmPassage(check));
     }
 
     private static Node waitCooldownOver(Passage passage) {

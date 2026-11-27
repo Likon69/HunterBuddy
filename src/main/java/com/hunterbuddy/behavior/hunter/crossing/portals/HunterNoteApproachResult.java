@@ -18,7 +18,7 @@ final class HunterNoteApproachResult extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         Failure failure = RecordFailure.recorded(ctx, HunterReusedPortalTree.approachFailureKey());
-        approach.failed(failure == null ? "unknown" : failure.code() + ":" + failure.reason());
+        approach.failed(failure);
         return Success.INSTANCE;
     }
 }

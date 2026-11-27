@@ -21,6 +21,9 @@ import com.hunterbuddy.behavior.nodes.recovery.Retry;
 import com.hunterbuddy.behavior.nodes.flow.Selector;
 import com.hunterbuddy.behavior.nodes.flow.Sequence;
 import com.hunterbuddy.behavior.nodes.lifecycle.InventoryMilestone;
+import com.hunterbuddy.behavior.nodes.recovery.RecordFailure;
+import com.hunterbuddy.behavior.hunter.route.composition.HunterRunState;
+import com.hunterbuddy.behavior.nodes.timing.WaitUntil;
 import com.hunterbuddy.behavior.nodes.lifecycle.SetValue;
 import com.hunterbuddy.behavior.nodes.recovery.Fail;
 import com.hunterbuddy.behavior.nodes.timing.Timeout;
@@ -84,6 +87,23 @@ public final class HunterPortalCheckTree {
         });
     }
 
+    private static Node rebuildOrExplain(HunterCheckContext check) {
+        return new Selector("rebuild-or-explain",
+            new RecordFailure(HunterRunState.failureKey(), new Timeout(STEP_TICKS, frame(check))),
+            new Sequence("explain-the-rebuild-failure",
+                new InventoryMilestone("log-rebuild-failure", ctx -> check.route().runtime().log("IGNITE_REBUILD_FAILED check=" + check.id()
+                    + " reason=" + check.route().runState().failure(ctx))),
+                new Fail(FailureCode.NO_OPTION, "frame rebuild failed: see IGNITE_REBUILD_FAILED")));
+    }
+
+    private static void noteIgniteTerms(HunterCheckContext check, Sensors sensors) {
+        var world = check.route().world();
+        var frame = check.portalState().site().frame();
+        long inWorld = frame.stream().filter(pos -> world.state(pos).isOf(Blocks.OBSIDIAN)).count();
+        check.route().runtime().log("IGNITE_FRAME check=" + check.id() + " frameInWorld=" + inWorld + "/" + frame.size() + " placed=" + check.portalState().placed().size()
+            + " support=" + HunterAnchorSupport.solidSupport(world, approachSupport(check).up()) + " bodyClear=" + bodyClear(check, sensors) + " standCell=" + (clearStandCell(check) != null));
+    }
+
     private static boolean bodyClear(HunterCheckContext check, Sensors sensors) {
         return !check.portalState().site().bodyOverlaps(sensors.x(), sensors.y(), sensors.z());
     }
@@ -102,7 +122,7 @@ public final class HunterPortalCheckTree {
     }
 
     private static boolean frameComplete(HunterCheckContext check) {
-        return check.portalState().site().frame().stream().allMatch(pos -> check.route().world().state(pos).isOf(Blocks.OBSIDIAN))
+        return check.frameInWorld()
             && HunterAnchorSupport.solidSupport(check.route().world(), approachSupport(check).up());
     }
 
@@ -130,8 +150,10 @@ public final class HunterPortalCheckTree {
 
     public static Node ignite(HunterCheckContext check) {
         return new Sequence("check-interior-then-light", new HunterCheckInterior(check), new Retry(IGNITE_PASSES, 0, new Sequence("complete-frame-and-light",
+            new InventoryMilestone("note-ignite-frame-terms", ctx -> noteIgniteTerms(check, ctx.sensors())),
             new Selector("frame-whole-or-rebuilt", new Condition("frame-in-world", sensors -> frameComplete(check)),
-                new Deferred("rebuild-frame", () -> new Timeout(STEP_TICKS, frame(check)))),
+                new WaitUntil(new Condition("frame-reaches-the-world", sensors -> frameComplete(check)), PLACE_TICKS),
+                new Deferred("rebuild-frame", () -> rebuildOrExplain(check))),
             EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(check.route().world()),
                 stack -> stack.isOf(Items.FLINT_AND_STEEL) && !stack.willBreakNextUse(), TOOL_SLOT, check.route().outputs(), check.route().journal()),
             new WithLease(Set.of(Resource.SLOT, Resource.LOOK, Resource.INTERACT), LeasePolicy.WAIT, new HunterIgniteFrame(check)))));

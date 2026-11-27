@@ -25,6 +25,10 @@ public final class HunterDropFlight {
             prediction.ticks(), actual.toShortString(), cut.y() - actual.getY()));
     }
 
+    public boolean plannedFallInProgress(Sensors sensors) {
+        return cut != null && prediction != null && sensors.dimensionKey().equals(dimension) && sensors.y() > cut.y() - prediction.bodyFall();
+    }
+
     public void clear() { cut = null; prediction = null; dimension = null; anchor = null; }
 
     public BlockPos anchor() { return anchor; }

@@ -95,6 +95,7 @@ public final class HunterSkipMemory {
     private void retainTopology(HunterGrid grid, long since) {
         for (HunterNode node : grid.nodes().values().stream().toList()) {
             if (node.dimension() != session.dimension() || node.kind() != HunterNode.Kind.SQUARE && node.kind() != HunterNode.Kind.STOP) continue;
+            if (node.user()) continue;
             if (node.seenAt() < since) { noteNotRetained(node, "seenAt-before-since", since); continue; }
             if (node.square() == HunterNode.Square.SEEN_PORTAL && !usableSeenNode(node)) { noteNotRetained(node, "seen-portal-unusable", since); continue; }
             if (node.skip() != null) { synchronize(node); continue; }
@@ -366,7 +367,7 @@ public final class HunterSkipMemory {
         for (HunterNode node : skips) {
             HunterGrid grid = runtime.regions().grid(node.dimension());
             HunterNode current = grid == null ? null : grid.nodes().get(node.id());
-            if (current != null) {
+            if (current != null && takesStatusFromTheMap(node)) {
                 node.synchronizeStatus(current);
             }
             if (node.skip() == null && !node.user() && oppositeCrossing(node)) {
@@ -377,7 +378,10 @@ public final class HunterSkipMemory {
         if (skips.stream().noneMatch(node -> node.skip() == null && !node.late() && key(node).equals(runState.endCandidate()))) runState.noteEndCandidate("");
     }
 
+    static boolean needsKnownPath(HunterNode node) { return !node.user(); }
+
     private boolean knownPath(HunterNode node, Long2ByteMap cells) {
+        if (!needsKnownPath(node)) return true;
         double length = travelDistance(node, cells);
         if (Double.isNaN(length)) { choice.markFieldPending(); return false; }
         if (Double.isFinite(length)) return true;
@@ -395,6 +399,7 @@ public final class HunterSkipMemory {
         if (status == HunterNode.Skip.FAILED && node.square() == HunterNode.Square.SEEN_PORTAL) return CompletableFuture.completedFuture(null);
         node.noteSkip(status);
         if (key(node).equals(runState.endCandidate())) runState.noteEndCandidate("");
+        if (!takesStatusFromTheMap(node)) return CompletableFuture.completedFuture(null);
         synchronize(node);
         if (!runtime.regions().regionReady(node.dimension(), node.x(), node.z())) return null;
         HunterGrid grid = runtime.regions().grid(node.dimension());
@@ -408,10 +413,12 @@ public final class HunterSkipMemory {
         return skips.stream().filter(known -> known.dimension() == node.dimension() && known.id().equals(node.id())).findFirst().orElse(null);
     }
 
+    static boolean takesStatusFromTheMap(HunterNode node) { return !node.user(); }
+
     private void synchronize(HunterNode node) {
         HunterNode known = retained(node);
         if (known == null) return;
-        if (node.skip() != null) known.noteSkip(node.skip());
+        if (node.skip() != null && takesStatusFromTheMap(known)) known.noteSkip(node.skip());
         else if (known.skip() != null) node.noteSkip(known.skip());
         known.synchronizeScore(node);
     }

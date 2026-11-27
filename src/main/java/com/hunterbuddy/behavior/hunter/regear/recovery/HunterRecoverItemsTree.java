@@ -39,7 +39,7 @@ public final class HunterRecoverItemsTree {
 
     private static boolean storable(HunterRoute route) {
         HunterRegear regear = route.regear();
-        return regear.shulker() != null && regear.shulker().pickedUpConfirmed() && !regear.stored() && regear.shulkerInInventory()
+        return regear.supply().shulker() != null && regear.supply().shulker().pickedUpConfirmed() && !regear.supply().stored() && regear.supply().inInventory()
             && regear.service().placed() && regear.service().present(route.world());
     }
 
@@ -63,7 +63,7 @@ public final class HunterRecoverItemsTree {
 
     private static Selector recoverStandingShulker(HunterRoute route) {
         return new Selector("recover-standing-shulker",
-                    new Condition("no-shulker-standing", sensors -> !route.regear().shulkerStanding()),
+                    new Condition("no-shulker-standing", sensors -> !route.regear().supply().standing()),
                     new Retry(ATTEMPTS, 0, new Deferred("recover-shulker-once", () -> recoverShulker(route))));
     }
 

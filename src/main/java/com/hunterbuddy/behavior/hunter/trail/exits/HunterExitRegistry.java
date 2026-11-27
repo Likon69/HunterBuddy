@@ -210,6 +210,28 @@ public final class HunterExitRegistry {
         return id;
     }
 
+    public static java.util.OptionalLong userCell(String id) {
+        int marker = id.indexOf(":" + USER);
+        if (marker < 0) return java.util.OptionalLong.empty();
+        String[] parts = id.substring(marker + 1 + USER.length()).split(",");
+        if (parts.length != 2) return java.util.OptionalLong.empty();
+        try {
+            return java.util.OptionalLong.of(HunterCell.key(Integer.parseInt(parts[0]), Integer.parseInt(parts[1])));
+        } catch (NumberFormatException ex) {
+            return java.util.OptionalLong.empty();
+        }
+    }
+
+    public static HunterDimension userDimension(String id) {
+        int marker = id.indexOf(":" + USER);
+        if (marker < 0) return null;
+        try {
+            return HunterDimension.valueOf(id.substring(0, marker));
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
+    }
+
     public static String text(long cell) { return HunterCell.x(cell) + "," + HunterCell.z(cell); }
 
     private void forgetOldestWhenFull() {

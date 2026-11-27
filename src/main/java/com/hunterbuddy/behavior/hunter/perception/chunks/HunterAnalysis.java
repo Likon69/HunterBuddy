@@ -1,5 +1,7 @@
 package com.hunterbuddy.behavior.hunter.perception.chunks;
 
+import com.hunterbuddy.behavior.hunter.perception.signals.HunterSignal;
+import com.hunterbuddy.behavior.hunter.trail.topology.HunterCellClusters;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterRegionMemory;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterSettings;
@@ -35,6 +37,7 @@ public final class HunterAnalysis implements AutoCloseable {
     private final HunterRegionMemory regions;
     private final HunterExploration exploration = new HunterExploration();
     private final HunterOwnPassages ownPassages = new HunterOwnPassages();
+    private final HunterCellClusters clusters = new HunterCellClusters();
     private final ExecutorService analyzer = Executors.newSingleThreadExecutor(task -> {
         Thread thread = new Thread(task, "hunter-topology");
         thread.setDaemon(true);
@@ -101,7 +104,11 @@ public final class HunterAnalysis implements AutoCloseable {
         int vd = grid.measuredVd();
         long now = System.currentTimeMillis();
         analysisStartedAt = now;
-        analysis = analyzer.submit(() -> new HunterTopology().analyze(window.dimension(), cells, window.x(), window.z(), vd, tuning, now));
+        List<HunterSignal> signals = grid.signals(window.x() * 16.0, window.z() * 16.0, tuning.radius() * 16, now, settings.signalPolicy());
+        analysis = analyzer.submit(() -> {
+            clusters.log(window.dimension(), window.x(), window.z(), signals, log);
+            return new HunterTopology().analyze(window.dimension(), cells, window.x(), window.z(), vd, tuning, now);
+        });
     }
 
     private void finishAnalysis() {

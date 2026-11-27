@@ -21,7 +21,7 @@ public final class HunterNextRegearRound extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             HunterRegear regear = route.regear();
-            regear.beginNextRound();
+            regear.supply().beginNextRound();
             regear.save(ctx, "next-round");
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }

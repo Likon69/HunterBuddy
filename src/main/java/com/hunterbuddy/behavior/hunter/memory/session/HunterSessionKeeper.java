@@ -76,7 +76,7 @@ public final class HunterSessionKeeper {
         if (session.dimension() != null && !session.dataSuspended()) snapshot.put(session.dimension(), branch.branchState(crossingRun.skipSelected()));
         return new HunterPilotState(1, choice.attempts(), choice.ledger().deferrals(runState.clockTick()), snapshot,
             runtime.found().reported(), skipMemory.skipsStream().filter(node -> !node.user()).map(node -> HunterSkip.at(node,
-            runState.clockTick())).toList(), passageZones.crossings(), false, runState.endCandidate(), choice.ledger().ends(),
+            runState.clockTick())).toList(), passageZones.savedCrossings(), false, runState.endCandidate(), choice.ledger().ends(),
             crossingLearning.learningState(), lineRun.lineSnapshot() != null ? lineRun.lineSnapshot() : search.state(),
             userPortals.snapshot(), pilot.exitState(), selection.plan(), lineRun.lineState(pilot.selectionCrossing(), pilot.crossCell()));
     }

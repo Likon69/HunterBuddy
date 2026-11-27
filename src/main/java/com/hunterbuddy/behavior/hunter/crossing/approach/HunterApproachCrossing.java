@@ -38,6 +38,11 @@ public final class HunterApproachCrossing extends Action {
                 route.movement().finishFlightPoint();
                 return Success.INSTANCE;
             }
+            var context = route.crossingRun().skip();
+            if (context != null && context.skipNode() != null && route.pilot().crossingOrdered(context.skipNode())) {
+                route.movement().aim(key, ctx);
+                return new Running("flying directly to the ordered crossing point");
+            }
             HunterPathResult<Long> waypoint = route.movement().travelWaypoint(key, "CROSSING_PATH x=" + point.getX() + " z=" + point.getZ());
             if (waypoint instanceof HunterPathResult.Pending<Long>) return new Running("waiting for the known-terrain crossing path");
             route.movement().aim(waypoint.require(), ctx);

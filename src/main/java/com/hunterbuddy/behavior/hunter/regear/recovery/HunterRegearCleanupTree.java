@@ -33,8 +33,8 @@ public final class HunterRegearCleanupTree {
                 new Condition("already-near-regear-site", sensors -> !regear.awayFromSite()),
                 new Deferred("cleanup-return-to-site", () -> HunterRegearReturnTree.build(route))).propagateFailures()),
             attempt(route, "WALK_SHULKER", new Selector("walk-to-cleanup-shulker",
-                new Condition("no-shulker-walk-needed", sensors -> sensors.gliding() || !regear.shulkerStanding() || !farFrom(route, regear.shulker().pos())),
-                new Deferred("cleanup-walk-to-shulker", () -> GroundTravel.build(regear.shulker().pos(), 2, route.baritone(), route.outputs()))).propagateFailures()),
+                new Condition("no-shulker-walk-needed", sensors -> sensors.gliding() || !regear.supply().standing() || !farFrom(route, regear.supply().shulker().pos())),
+                new Deferred("cleanup-walk-to-shulker", () -> GroundTravel.build(regear.supply().shulker().pos(), 2, route.baritone(), route.outputs()))).propagateFailures()),
             attempt(route, "SHULKER", new Deferred("cleanup-recover-shulker", () -> recoverShulker(route))),
             attempt(route, "WALK_CHEST", new Selector("walk-to-cleanup-chest",
                 new Condition("no-chest-walk-needed", sensors -> sensors.gliding() || !chest.present(route.world()) || !farFrom(route, chest.pos())),
@@ -49,7 +49,7 @@ public final class HunterRegearCleanupTree {
     }
 
     private static Node recoverShulker(HunterRoute route) {
-        if (!route.regear().shulkerStanding()) return new Succeed();
+        if (!route.regear().supply().standing()) return new Succeed();
         return new Sequence("confirm-and-recover-shulker", new Timeout(240, new HunterConfirmShulkerPlacement(route)), HunterRecoverShulkerTree.build(route));
     }
 

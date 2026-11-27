@@ -161,9 +161,7 @@ final class HunterTrailCursor {
     }
 
     void release() {
-        if (engaged != null) geometry.log().accept("MAP_ENGAGED_RELEASED branch=" + engaged + " by=" + StackWalker.getInstance().walk(frames ->
-            frames.skip(1).limit(3).map(frame -> frame.getClassName().substring(frame.getClassName().lastIndexOf('.') + 1) + "." + frame.getMethodName() + ":" + frame.getLineNumber())
-                .collect(java.util.stream.Collectors.joining("<"))));
+        if (engaged != null) geometry.log().accept("MAP_ENGAGED_RELEASED branch=" + engaged);
         setEngaged(null); previousPlayer = null; traveledSinceProjection = 0; offBranch = false;
     }
 

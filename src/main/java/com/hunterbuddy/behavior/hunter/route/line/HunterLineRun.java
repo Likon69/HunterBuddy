@@ -29,6 +29,7 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterPolyline;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossingHold;
+import com.hunterbuddy.behavior.hunter.map.screen.HunterMapSelection;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterPassageZones;
 import java.util.ArrayList;
 import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionPlanner;
@@ -379,6 +380,12 @@ public final class HunterLineRun {
     private void endLine(String why, HunterSideEnd sideEnd) {
         dropLine(why, sideEnd);
         orderDone(why, "cross here: line ended: " + why);
+        if (sideEnd == HunterSideEnd.END_AND_RETURN) clearMapSelection("line-gave-up");
+    }
+
+    private void clearMapSelection(String reason) {
+        HunterMapSelection.clear(runtime.world().server());
+        runtime.log("MAP_SELECTION_CLEARED reason=" + reason);
     }
 
     private void orderDone(String reason, String shown) {
@@ -403,6 +410,7 @@ public final class HunterLineRun {
         dropLine(finish.reason, finish == Finish.FLOWN ? sideEndWhenFlown() : sideEnd());
         if (!selection) branchControl.beginArrivalAcquisition(cap);
         orderDone(finish.text, "cross here: " + finish.text);
+        if (finish == Finish.FLOWN && selection) clearMapSelection("line-flown");
     }
 
     private double arrivalHeading() {

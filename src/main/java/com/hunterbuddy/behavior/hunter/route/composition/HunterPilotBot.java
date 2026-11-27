@@ -67,10 +67,23 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
         route = new HunterRoute(runtime, settings, world, baritone, outputs, passage, new HunterClientPlayerView(world), new HunterTrailChunks());
         outputs.mining().breakRule(new HunterMiningRule(route)::allows);
         outputs.mining().protectFromBaritone(List.of(Blocks.OBSIDIAN));
-        outputs.placement().airClicks(text -> runtime.log("FRAME_CLICK " + text));
-        outputs.placement().airWaits(text -> runtime.log("FRAME_WAIT " + text));
+        outputs.placement().airClicks(text -> runtime.log("FRAME_CLICK " + text + placementFacts(text)));
+        outputs.placement().airWaits(text -> runtime.log("FRAME_WAIT " + text + placementFacts(text)));
         runtime.display().route(route);
         outputs.flight().claim(context.owner(), () -> outputs.flight().minimumRockets());
+    }
+
+    private String placementFacts(String text) {
+        var check = route == null ? null : route.crossingRun().skip();
+        if (check == null) return "";
+        String facts = " " + check.placementState();
+        var matcher = java.util.regex.Pattern.compile("pos=(-?\\d+),(-?\\d+),(-?\\d+)").matcher(text);
+        if (text.contains("out of reach") && matcher.find()) {
+            var eyes = world.eyes();
+            facts += String.format(java.util.Locale.ROOT, " eyeDistance=%.2f", Math.sqrt(Math.pow(Integer.parseInt(matcher.group(1)) + .5 - eyes.x(), 2)
+                + Math.pow(Integer.parseInt(matcher.group(2)) + .5 - eyes.y(), 2) + Math.pow(Integer.parseInt(matcher.group(3)) + .5 - eyes.z(), 2)));
+        }
+        return facts;
     }
 
     @Override
@@ -96,6 +109,7 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
                 });
             } catch (RuntimeException ex) { runtime.log("PILOT_STATE_SAVE_FAILED reason=" + ex.getMessage()); }
         }
+        if (route != null) route.lineRun().logMeasureAtStop();
         if (runtime != null) runtime.log("PILOT_TREE_STOP reason=" + report.reason() + " detail=" + report.detail());
         try {
             if (route != null) route.regear().releaseTool();

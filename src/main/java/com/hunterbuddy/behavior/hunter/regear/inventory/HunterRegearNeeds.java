@@ -8,11 +8,13 @@ import com.hunterbuddy.behavior.resource.ConsumablePolicy;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import net.minecraft.item.ItemStack;
 
 public final class HunterRegearNeeds {
+    private static final int MAIN_INVENTORY_SLOTS = 36;
     private final HunterRegear regear;
     private final HunterSettings settings;
     private final WorldReader world;
@@ -78,7 +80,7 @@ public final class HunterRegearNeeds {
 
     public int freeSlots() {
         InventoryLayout layout = new InventoryLayout(world);
-        return (int) IntStream.range(0, 36).filter(slot -> layout.stack(slot).isEmpty()).count();
+        return (int) IntStream.range(0, MAIN_INVENTORY_SLOTS).filter(slot -> layout.stack(slot).isEmpty()).count();
     }
 
     public static int reservedSlots(int obsidian) {
@@ -95,8 +97,18 @@ public final class HunterRegearNeeds {
             .flatMap(kind -> needs.stream().filter(need -> need.kind() == kind && need.missing() > 0)).toList();
     }
 
-    static List<HunterSupplyTake> plan(List<HunterSupplyNeed> needs, List<ItemStack> contents, int freeSlots, int obsidian,
-                                      HunterSupplyKind roundKind) {
+    public List<ItemStack> carried() {
+        InventoryLayout layout = new InventoryLayout(world);
+        return IntStream.range(0, MAIN_INVENTORY_SLOTS).mapToObj(layout::stack).toList();
+    }
+
+    static List<HunterSupplyTake> plan(List<HunterSupplyNeed> needs, List<ItemStack> contents, List<ItemStack> carried, int obsidian,
+                                      HunterSupplyKind roundKind, Consumer<String> log) {
+        if (roundKind == HunterSupplyKind.ROCKETS) {
+            return needs.stream().filter(need -> need.kind() == HunterSupplyKind.ROCKETS).findFirst()
+                .map(need -> HunterRocketRoom.plan(need.missing(), contents, carried, reservedSlots(obsidian), log)).orElse(List.of());
+        }
+        int freeSlots = (int) carried.stream().filter(ItemStack::isEmpty).count();
         List<HunterSupplyTake> takes = new ArrayList<>();
         int free = Math.max(0, freeSlots - reservedSlots(obsidian));
         List<HunterSupplyNeed> targets = roundKind == HunterSupplyKind.ROCKETS

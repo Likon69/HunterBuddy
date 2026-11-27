@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.flight.following;
 
+import com.hunterbuddy.behavior.hunter.flight.anchor.HunterGroundBelow;
 import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirApproach;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterCruiseAltitude;
@@ -10,6 +11,7 @@ import com.hunterbuddy.behavior.hunter.journal.trace.HunterMeasurements;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
+import com.hunterbuddy.behavior.hunter.trail.navigation.HunterFrontPath;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCellKnowledge;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
@@ -21,12 +23,14 @@ import com.hunterbuddy.behavior.hunter.trail.navigation.HunterTrailExclusions;
 import com.hunterbuddy.behavior.mc.flight.FlightPlan;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.OptionalInt;
 import java.util.Set;
 import net.minecraft.util.math.BlockPos;
 
 final class HunterFlightCarrot {
     private static final long TRAIL_LOG_TICKS = 20;
+    private static final int NEAR_RETURN_PATH_CELLS = 2;
     private static final int EXCEPTION_LIMIT_TICKS = 20;
     private final HunterRoute route;
     private final HunterTrailCarrot trail;
@@ -45,6 +49,9 @@ final class HunterFlightCarrot {
     private long trailLoggedAt = -TRAIL_LOG_TICKS;
     private long raisedLoggedAt = -TRAIL_LOG_TICKS;
     private HunterGoalSource source = HunterGoalSource.BRANCH;
+    private List<Long> returnPath;
+    private String returnExit;
+    private boolean returnKeptLogged;
     private long observedAt = Long.MIN_VALUE;
 
     HunterFlightCarrot(HunterRoute route) {
@@ -144,24 +151,28 @@ final class HunterFlightCarrot {
     private BlockPos carrotAt(List<HunterGroundPoint> path, Sensors sensors) {
         HunterGroundPoint end = path.getLast();
         int y = route.session().dimension() == HunterDimension.NETHER ? sensors.feetY() : route.movement().cruiseY(List.of(end), sensors.feetY());
+        noteBlockage(sensors, y);
         return BlockPos.ofFloored(end.x(), y, end.z());
+    }
+
+    private void noteBlockage(Sensors sensors, int goalY) {
+        HunterGroundBelow.Floor floor = HunterGroundBelow.scan(route.world(), BlockPos.ofFloored(sensors.x(), sensors.feetY(), sensors.z()));
+        route.runtime().blockage().observe(sensors.feetY(), floor == null ? -1 : sensors.feetY() - floor.cell().getY() - 1, goalY);
     }
 
     private HunterPathResult<BlockPos> towardPoint(Sensors sensors, FlightPlan plan) {
         double distance = Math.max(route.movement().trailFlightDistance(), route.settings().decimal("native-min-carrot"));
         BlockPos goal = routePoint(plan);
         HunterGrid grid = route.runtime().regions().grid();
+        if (source != HunterGoalSource.BACKTRACK) returnPath = null;
         if (source == HunterGoalSource.BACKTRACK && grid != null) {
-            Long from = grid.trailMap().nearestCell(new HunterGroundPoint(sensors.x() / 16, sensors.z() / 16));
             long to = HunterCell.key(goal.getX() >> 4, goal.getZ() >> 4);
-            if (from != null && grid.trailMap().contains(to)) {
-                HunterPathResult<List<Long>> back = grid.trailMap().path(from, to, cell -> false);
-                if (back instanceof HunterPathResult.Ready<List<Long>> ready && !ready.value().isEmpty()) {
-                    HunterGroundPoint here = new HunterGroundPoint(sensors.x(), sensors.z());
-                    List<HunterGroundPoint> along = trail.extendedToMinimumUnlessGoalNear(follow.along(ready.value(), sensors), here,
-                        new HunterGroundPoint(goal.getX() + 0.5, goal.getZ() + 0.5));
-                    return aimed(new HunterPathResult.Ready<>(along), sensors, distance);
-                }
+            List<Long> back = grid.trailMap().contains(to) ? returnPathTo(grid, sensors, to) : List.of();
+            if (!back.isEmpty()) {
+                HunterGroundPoint here = new HunterGroundPoint(sensors.x(), sensors.z());
+                List<HunterGroundPoint> along = trail.extendedToMinimumUnlessGoalNear(follow.along(back, sensors), here,
+                    new HunterGroundPoint(goal.getX() + 0.5, goal.getZ() + 0.5));
+                return aimed(new HunterPathResult.Ready<>(along), sensors, distance);
             }
         }
         HunterGroundPoint point = new HunterGroundPoint(goal.getX() + 0.5, goal.getZ() + 0.5);
@@ -169,6 +180,32 @@ final class HunterFlightCarrot {
         HunterPathResult<List<HunterGroundPoint>> result = trail.toward(new HunterGroundPoint(sensors.x(), sensors.z()),
             pointGoal, distance);
         return aimed(result, sensors, distance);
+    }
+
+    private List<Long> returnPathTo(HunterGrid grid, Sensors sensors, long to) {
+        String reason = returnPathReason(sensors);
+        if (reason == null) {
+            if (!returnKeptLogged) {
+                returnKeptLogged = true;
+                route.runtime().log("RETURN_PATH kept cells=" + returnPath.size());
+            }
+            return returnPath;
+        }
+        Long from = grid.trailMap().nearestCell(new HunterGroundPoint(sensors.x() / 16, sensors.z() / 16));
+        if (from == null || !(grid.trailMap().path(from, to, cell -> false) instanceof HunterPathResult.Ready<List<Long>> ready) || ready.value().isEmpty()) return List.of();
+        returnPath = ready.value();
+        returnExit = route.pilot().returningExit();
+        returnKeptLogged = false;
+        route.runtime().log("RETURN_PATH recomputed reason=" + reason + " cells=" + returnPath.size());
+        return returnPath;
+    }
+
+    private String returnPathReason(Sensors sensors) {
+        if (returnPath == null || returnPath.isEmpty()) return "no-path";
+        String exit = route.pilot().returningExit();
+        if (!Objects.equals(exit, returnExit)) return "exit-changed";
+        long here = HunterCell.key((int) Math.floor(sensors.x() / 16), (int) Math.floor(sensors.z() / 16));
+        return returnPath.stream().anyMatch(cell -> HunterFrontPath.cellsApart(cell, here) <= NEAR_RETURN_PATH_CELLS) ? null : "left-path";
     }
 
     private HunterPathResult<BlockPos> aimed(HunterPathResult<List<HunterGroundPoint>> result, Sensors sensors, double distance) {

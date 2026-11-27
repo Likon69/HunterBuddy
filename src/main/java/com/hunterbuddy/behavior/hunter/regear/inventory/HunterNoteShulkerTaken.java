@@ -21,14 +21,14 @@ public final class HunterNoteShulkerTaken extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             HunterRegear regear = route.regear();
-            if (regear.shulkerInInventory()) {
-                regear.confirmShulkerTaken();
+            if (regear.supply().inInventory()) {
+                regear.supply().confirmTaken();
                 return Success.INSTANCE;
             }
-            regear.noteShulkerNotTaken();
-            route.runtime().log("REGEAR_SHULKER_NOT_TAKEN returns=" + regear.shulkerReturns() + "/" + HunterRegear.MAX_SHULKER_RETURNS);
-            if (regear.shulkerReturns() >= HunterRegear.MAX_SHULKER_RETURNS) {
-                return fail(FailureCode.NOT_CONFIRMED, "the supply shulker is not in the inventory after " + regear.shulkerReturns() + " takes");
+            regear.supply().noteNotTaken();
+            route.runtime().log("REGEAR_SHULKER_NOT_TAKEN returns=" + regear.supply().returns() + "/" + HunterRegear.MAX_SHULKER_RETURNS);
+            if (regear.supply().returns() >= HunterRegear.MAX_SHULKER_RETURNS) {
+                return fail(FailureCode.NOT_CONFIRMED, "the supply shulker is not in the inventory after " + regear.supply().returns() + " takes");
             }
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }

@@ -28,14 +28,14 @@ public final class HunterChooseSupplyShulker extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             HunterRegear regear = route.regear();
-            if (regear.shulker() != null) return Success.INSTANCE;
+            if (regear.supply().shulker() != null) return Success.INSTANCE;
             List<ItemStack> contents = route.outputs().inventory().containerContents();
             int free = regear.needs().freeSlots();
             int obsidian = route.world().count(Items.OBSIDIAN);
             if (free <= HunterRegearNeeds.reservedSlots(obsidian)) {
                 return finishRounds(ctx, contents, free, "inventory reserve reached", HunterRegearNeeds.inventoryFull(free, obsidian));
             }
-            if (regear.roundsState().rounds() >= route.settings().integer("regear-max-shulkers")) {
+            if (regear.supply().rounds().rounds() >= route.settings().integer("regear-max-shulkers")) {
                 return finishRounds(ctx, contents, free, "maximum shulker rounds reached");
             }
             Map<Integer, ShulkerSignature> shulkers = new LinkedHashMap<>();
@@ -51,26 +51,41 @@ public final class HunterChooseSupplyShulker extends Action {
                     break;
                 }
             }
-            if (kind == null && regear.roundsState().rocketRounds() < route.settings().integer("regear-rocket-shulkers")) {
+            if (kind == null && regear.supply().rounds().rocketRounds() < route.settings().integer("regear-rocket-shulkers")) {
                 best = bestSlot(shulkers, HunterSupplyKind.ROCKETS);
                 if (best >= 0) kind = HunterSupplyKind.ROCKETS;
             }
             if (kind == null) return finishRounds(ctx, contents, free, "no remaining supply type");
-            TemporaryEquipment chosen = new TemporaryEquipment("regear-shulker", regear.shulkerPos(), false, route.world(), route.journal());
+            TemporaryEquipment chosen = new TemporaryEquipment("regear-shulker", regear.supply().position(), false, route.world(), route.journal());
             chosen.signature(shulkers.get(best));
             chosen.milestone(ctx, "expected-before-taking");
-            regear.chooseSupply(chosen, kind);
-            route.runtime().log("REGEAR_ROUND n=" + (regear.roundsState().rounds() + 1) + " kind=" + kind + " shulker=slot " + best);
+            regear.supply().choose(chosen, kind);
+            route.runtime().log("REGEAR_ROUND n=" + (regear.supply().rounds().rounds() + 1) + " kind=" + kind + " shulker=slot " + best
+                + " reason=" + (regear.supply().rounds().rounds() == 0 ? "first" : "room left and " + kind.label + " still missing")
+                + " freeSlots=" + free + " reserve=" + HunterRegearNeeds.reservedSlots(obsidian)
+                + " inShulker=" + shulkers.get(best).contents().stream().filter(kind.filter).mapToInt(ItemStack::getCount).sum()
+                + " carried=" + route.world().countMatching(kind.filter) + " shulkersLeftForKind=" + shulkersLeftForKind(shulkers, best, kind));
             regear.save(ctx, "shulker-chosen");
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
     }
 
+    private static long shulkersLeftForKind(Map<Integer, ShulkerSignature> shulkers, int chosen, HunterSupplyKind kind) {
+        return shulkers.entrySet().stream().filter(entry -> entry.getKey() != chosen
+            && entry.getValue().contents().stream().anyMatch(stack -> kind.filter.test(stack))).count();
+    }
+
     private int bestSlot(Map<Integer, ShulkerSignature> shulkers, HunterSupplyKind kind) {
+        int started = kind == HunterSupplyKind.ROCKETS ? mostIn(shulkers, kind, true) : -1;
+        return started >= 0 ? started : mostIn(shulkers, kind, false);
+    }
+
+    private int mostIn(Map<Integer, ShulkerSignature> shulkers, HunterSupplyKind kind, boolean startedOnly) {
         int best = -1;
         int most = 0;
         for (Map.Entry<Integer, ShulkerSignature> entry : shulkers.entrySet()) {
+            if (startedOnly && entry.getValue().contents().stream().noneMatch(ItemStack::isEmpty)) continue;
             int count = entry.getValue().contents().stream().filter(kind.filter).mapToInt(ItemStack::getCount).sum();
             if (count > most) {
                 best = entry.getKey();
@@ -88,8 +103,8 @@ public final class HunterChooseSupplyShulker extends Action {
         HunterRegear regear = route.regear();
         List<String> missing = regear.needs().unmet().stream().filter(need -> need.kind() != HunterSupplyKind.OBSIDIAN)
             .map(need -> need.kind().label).toList();
-        regear.finishRounds(contents, missing, blocked);
-        route.runtime().log("REGEAR_ROUNDS_DONE rounds=" + regear.roundsState().rounds() + " rocketRounds=" + regear.roundsState().rocketRounds()
+        regear.supply().finishRounds(contents, missing, blocked);
+        route.runtime().log("REGEAR_ROUNDS_DONE rounds=" + regear.supply().rounds().rounds() + " rocketRounds=" + regear.supply().rounds().rocketRounds()
             + " free=" + free + " cause=" + cause);
         regear.save(ctx, "rounds-done");
         return Success.INSTANCE;

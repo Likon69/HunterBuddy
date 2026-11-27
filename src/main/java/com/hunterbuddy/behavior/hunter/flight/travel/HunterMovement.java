@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.flight.travel;
 
+import com.hunterbuddy.behavior.hunter.flight.following.HunterPathBlockage;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterSettings;
 import com.hunterbuddy.behavior.mc.navigation.BaritoneBridge;
@@ -31,6 +32,7 @@ import java.util.function.LongPredicate;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterMovement {
+    private static final int ONWARD_CELLS = 2;
     private final HunterSelectionRun selection;
     private final HunterBranchRun branch;
     private final HunterAcquisition acquisition;
@@ -47,6 +49,7 @@ public final class HunterMovement {
     private final LongPredicate directTarget;
 
     private BlockPos target;
+    private static final double YAW_TO_HEADING = 90;
     private HunterGoalSource goalSource;
     private FlightPlan flightPlan;
     private BooleanSupplier nativeProbe;
@@ -121,6 +124,19 @@ public final class HunterMovement {
         if (source == goalSource) return;
         goalSource = source;
         runtime.log("GOAL source=" + source + " target=" + target.getX() + "," + target.getY() + "," + target.getZ());
+        if (source == HunterGoalSource.BRANCH) noteBranchGoal();
+    }
+
+    private void noteBranchGoal() {
+        var grid = runtime.regions().grid();
+        var map = grid == null ? null : grid.trailMap();
+        var onward = map == null ? java.util.List.<Long>of() : map.onward(ONWARD_CELLS);
+        String direction = onward.size() < 2 ? "none" : String.valueOf(Math.round(Math.toDegrees(Math.atan2(HunterCell.z(onward.get(1)) - HunterCell.z(onward.get(0)),
+            HunterCell.x(onward.get(1)) - HunterCell.x(onward.get(0))))));
+        String origin = branch.frontier() != null ? "frontier" : branch.lastKnown() != null ? "lastKnown" : "course";
+        runtime.log("GOAL_BRANCH heading=" + Math.round(Math.toDegrees(branch.heading())) + " frontier=" + (branch.frontier() == null ? "none" : branch.frontier().id())
+            + " cursor=" + (map == null || map.engaged() == null ? "none" : HunterCell.x(map.cursorCell()) + "," + HunterCell.z(map.cursorCell())) + " direction=" + direction
+            + " source=" + origin + " lastForcedLandTick=" + HunterPathBlockage.lastComplete());
     }
 
     public void aim(BlockPos destination, TickContext ctx) {
@@ -147,8 +163,14 @@ public final class HunterMovement {
         if (search.active()) noteGoal(HunterGoalSource.SEARCH, target);
         else if (branch.frontierChosen() || acquisition.returningToAnchor() || branch.returnToTrailDue()) noteGoal(HunterGoalSource.BACKTRACK, target);
         else if (!branch.following()) noteGoal(HunterGoalSource.BRANCH, target);
+        else if (facingTheLook(destination)) branch.noteEffectivelyFollowed();
         noteReplaced(replaced, replacedSource);
         ctx.bb().set(ctx.owner(), TickContext.CURRENT_TARGET, "hunter " + branch.stage() + " " + target.toShortString());
+    }
+
+    private boolean facingTheLook(BlockPos goal) {
+        double toGoal = Math.atan2(goal.getZ() + 0.5 - player.z(), goal.getX() + 0.5 - player.x());
+        return Math.cos(toGoal - Math.toRadians(player.yaw() + YAW_TO_HEADING)) > 0;
     }
 
     private void noteReplaced(BlockPos from, HunterGoalSource fromSource) {

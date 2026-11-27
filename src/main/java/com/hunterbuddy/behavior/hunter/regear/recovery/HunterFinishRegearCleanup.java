@@ -20,7 +20,7 @@ public final class HunterFinishRegearCleanup extends Action {
         try {
             HunterRegear regear = route.regear();
             regear.releaseTool();
-            boolean shulker = regear.shulkerStanding();
+            boolean shulker = regear.supply().standing();
             boolean chest = remaining(regear.service()) || remaining(regear.spare());
             if (!shulker && !chest) { regear.finishCleanup(); route.regear().noteRequested(false); }
             else { regear.resumeCleanup(); }

@@ -73,15 +73,15 @@ public final class HunterRegearTree {
             guard("spare-conversion-due", regear::spareConversionDue, step(route, "SPARE", convertOneSpareChest(route))),
             guard("service-chest-broken", regear::serviceChestBroken, step(route, "COLLECT", new Sequence("collect-service-obsidian",
                 collectObsidian(route, regear.service()), finishUnlessConversionDue(route)))),
-            guard("next-regear-round", regear::nextRoundDue, step(route, "NEXT_ROUND", new HunterNextRegearRound(route))),
-            guard("shulker-stored", regear::shulkerStored, step(route, "BREAK", new Sequence("close-and-break-service-chest",
+            guard("next-regear-round", regear.supply()::nextRoundDue, step(route, "NEXT_ROUND", new HunterNextRegearRound(route))),
+            guard("shulker-stored", regear.supply()::storedOrNone, step(route, "BREAK", new Sequence("close-and-break-service-chest",
                 ContainerTree.close(route.outputs()), HunterConsumedChestTree.breakChest(route, regear.service())))),
-            guard("shulker-recovered", regear::shulkerRecovered, step(route, "STORE", new Sequence("open-chest-and-store-shulker",
+            guard("shulker-recovered", regear.supply()::recovered, step(route, "STORE", new Sequence("open-chest-and-store-shulker",
                 openServiceChest(route), openDelay(route), storeShulker(route)))),
-            guard("supplies-taken", regear::suppliesTaken, step(route, "RECOVER", closeAndRecoverShulker(route))),
-            guard("shulker-open", regear::shulkerOpen, step(route, "TAKE", waitAndTakeSupplies(route))),
-            guard("shulker-placed", regear::shulkerPlaced, step(route, "OPEN_SHULKER", new Deferred("open-shulker", () -> openShulker(route)))),
-            guard("shulker-in-inventory", regear::shulkerInInventory, step(route, "PLACE_SHULKER", closeAndPlaceShulker(route))),
+            guard("supplies-taken", regear.supply()::suppliesTaken, step(route, "RECOVER", closeAndRecoverShulker(route))),
+            guard("shulker-open", regear.supply()::open, step(route, "TAKE", waitAndTakeSupplies(route))),
+            guard("shulker-placed", regear.supply()::placed, step(route, "OPEN_SHULKER", new Deferred("open-shulker", () -> openShulker(route)))),
+            guard("shulker-in-inventory", regear.supply()::inInventory, step(route, "PLACE_SHULKER", closeAndPlaceShulker(route))),
             guard("service-chest-open", regear::serviceChestOpen, step(route, "TAKE_SHULKER", chooseAndTakeSupplyShulker(route, regear))),
             guard("service-chest-placed", regear::serviceChestPlaced, step(route, "OPEN_SERVICE", openService(route))),
             guard("box-built", regear::boxBuilt, step(route, "PLACE_SERVICE", placeServiceChest(route))),
@@ -99,7 +99,7 @@ public final class HunterRegearTree {
 
     static Node placeShulker(HunterRoute route) {
         return new Timeout(SHULKER_UNIT_TICKS, new Sequence("place-supply-shulker",
-            EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(route.world()), stack -> route.regear().shulker().signature().matches(stack), 8,
+            EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(route.world()), stack -> route.regear().supply().shulker().signature().matches(stack), 8,
                 route.outputs(), route.journal()),
             HunterBoxTree.recenter(route, HunterCenterOnBox.DONE_DISTANCE),
             placeOrSkipSupplyShulker(route)));
@@ -108,7 +108,7 @@ public final class HunterRegearTree {
     static Node openShulker(HunterRoute route) {
         return new Timeout(OPEN_ATTEMPTS * OPEN_ATTEMPT_TICKS + 300, new Sequence("confirm-and-open-shulker", new HunterConfirmShulkerPlacement(route),
             openDelay(route), new Retry(OPEN_ATTEMPTS, 0, new Timeout(OPEN_ATTEMPT_TICKS,
-                ContainerTree.open(route.regear().shulker(), route.world(), route.outputs(), route.journal())))));
+                ContainerTree.open(route.regear().supply().shulker(), route.world(), route.outputs(), route.journal())))));
     }
 
     static Node recoverShulker(HunterRoute route) {
@@ -135,15 +135,15 @@ public final class HunterRegearTree {
 
     private static Node takeShulkerOut(HunterRoute route) {
         return new Sequence("take-and-check-supply-shulker", new Timeout(240, new WithLease(Set.of(Resource.INVENTORY), LeasePolicy.WAIT,
-            new TransferItems(route.outputs().inventory(), route.regear()::takeShulkerTransaction, null, route.journal(),
-                "take supply shulker", null, route.regear()::noteShulkerTaken))),
+            new TransferItems(route.outputs().inventory(), route.regear().supply()::takeTransaction, null, route.journal(),
+                "take supply shulker", null, route.regear().supply()::noteTaken))),
             new HunterNoteShulkerTaken(route), ContainerTree.close(route.outputs()));
     }
 
     public static Node storeShulker(HunterRoute route) {
         return new Timeout(240, new WithLease(Set.of(Resource.INVENTORY), LeasePolicy.WAIT,
-            new TransferItems(route.outputs().inventory(), route.regear()::storeShulkerTransaction, null, route.journal(),
-                "store supply shulker", null, route.regear()::noteStored)));
+            new TransferItems(route.outputs().inventory(), route.regear().supply()::storeTransaction, null, route.journal(),
+                "store supply shulker", null, route.regear().supply()::noteStored)));
     }
 
     private static Node convertOneSpareChest(HunterRoute route) {
@@ -161,8 +161,8 @@ public final class HunterRegearTree {
 
     private static Node finishUnlessConversionDue(HunterRoute route) {
         return new Selector("finish-unless-conversion-due",
-            new Sequence("finish-with-shortage", new Condition("regear-shortage", sensors -> route.regear().hasShortage()),
-                new HunterMarkResourcesExhausted(route, () -> route.regear().shortage())),
+            new Sequence("finish-with-shortage", new Condition("regear-shortage", sensors -> route.regear().supply().hasShortage()),
+                new HunterMarkResourcesExhausted(route, () -> route.regear().supply().shortage())),
             new Condition("regear-already-finished", sensors -> route.regear().done()),
             new Condition("spare-conversion-due", sensors -> route.regear().spareConversionDue()), new HunterMarkRegearDone(route)).propagateFailures();
     }
@@ -199,7 +199,7 @@ public final class HunterRegearTree {
 
     private static Deferred placeShulkerOnce(HunterRoute route) {
         return new Deferred("place-shulker-once", () -> placementAttempt(route, "shulker", new Timeout(SHULKER_ATTEMPT_TICKS,
-                        EquipmentTree.place(route.regear().shulker(), route.world(), route.outputs()))));
+                        EquipmentTree.place(route.regear().supply().shulker(), route.world(), route.outputs()))));
     }
 
     private static Deferred convertSpareInLowBox(HunterRoute route) {
@@ -225,7 +225,7 @@ public final class HunterRegearTree {
     private static Sequence chooseAndTakeSupplyShulker(HunterRoute route, HunterRegear regear) {
         return new Sequence("choose-and-take-supply-shulker",
                 openDelay(route), new HunterChooseSupplyShulker(route), new Selector("take-chosen-supply-shulker",
-                    new Condition("no-supply-shulker", sensors -> regear.noSupplyShulker()), takeShulkerOut(route)));
+                    new Condition("no-supply-shulker", sensors -> regear.supply().none()), takeShulkerOut(route)));
     }
 
     private static Selector placeOrSkipSupplyShulker(HunterRoute route) {

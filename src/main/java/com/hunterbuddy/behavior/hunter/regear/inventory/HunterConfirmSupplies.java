@@ -21,7 +21,7 @@ public final class HunterConfirmSupplies extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             HunterRegear regear = route.regear();
-            regear.confirmSupplies();
+            regear.supply().confirmSupplies();
             route.runtime().log("REGEAR_SUPPLIES_TAKEN");
             regear.save(ctx, "supplies-taken");
             return Success.INSTANCE;

@@ -23,10 +23,10 @@ public final class HunterConfirmShulkerPlacement extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             HunterRegear regear = route.regear();
-            TemporaryEquipment shulker = regear.shulker();
+            TemporaryEquipment shulker = regear.supply().shulker();
             if (shulker == null) return fail(FailureCode.REFUSED, "no supply shulker chosen");
             if (shulker.tracked()) return Success.INSTANCE;
-            if (!shulker.placementRequested() || !regear.shulkerBlockPresent()) return fail(FailureCode.CONDITION_FALSE, "no pending shulker placement");
+            if (!shulker.placementRequested() || !regear.supply().blockPresent()) return fail(FailureCode.CONDITION_FALSE, "no pending shulker placement");
             if (route.world().countMatching(shulker.filter()) != shulker.beforePickup()) return new Running("waiting for shulker placement inventory evidence");
             shulker.placed(ctx, route.outputs().inventory());
             route.outputs().mining().trackTemporaryBlock(shulker.pos());
