@@ -7,16 +7,18 @@ import com.hunterbuddy.behavior.resource.Outputs;
 import net.minecraft.fluid.FluidState;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.tag.FluidTags;
+import java.util.List;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
 
 public final class HunterAscentColumn {
     static final int UNKNOWN_BLOCKS = -1;
     private static final int HEAD_CELLS_ABOVE_FEET = 2;
     private static final int SIDE_BLOCKS = 1;
     private static final int BODY_CELLS_ABOVE_FEET = 2;
-    private static final double MINING_REACH_BLOCKS = 4.5;
+    private static final int BODY_TOP_ROW = 1;
 
-    public record Reading(int skyBlocks, BlockPos solid, boolean clear, boolean lava, boolean water, int falling, int solidBlocks, int airBlocks) {}
+    public record Reading(int skyBlocks, BlockPos solid, boolean clear, boolean lava, boolean water, int falling, int solidBlocks, int airBlocks, List<BlockPos> ceiling) {}
 
     private HunterAscentColumn() {}
 
@@ -24,30 +26,46 @@ public final class HunterAscentColumn {
         BlockPos feet = world.feet();
         int surfaceY = world.terrainTopY(feet);
         int sky = Math.max(0, surfaceY - feet.getY());
-        BlockPos solid = null;
         int solidBlocks = 0;
         int airBlocks = 0;
         boolean lava = lavaAround(world);
         boolean water = false;
         int falling = 0;
-        double eyeY = world.eyes().y();
+        List<BlockPos> ceiling = ceiling(world);
+        BlockPos solid = ceiling.isEmpty() ? null : ceiling.getFirst();
         for (int y = feet.getY(); y <= Math.min(surfaceY, world.topY() - 1); y++) {
             BlockPos pos = new BlockPos(feet.getX(), y, feet.getZ());
-            if (!world.inBounds(pos) || !world.loaded(pos)) return new Reading(UNKNOWN_BLOCKS, solid, solidBlocks == 0, lava, water, falling, solidBlocks, airBlocks);
+            if (!world.inBounds(pos) || !world.loaded(pos)) return new Reading(UNKNOWN_BLOCKS, solid, solidBlocks == 0, lava, water, falling, solidBlocks, airBlocks, ceiling);
             BlockState state = world.state(pos);
             FluidState fluid = state.getFluidState();
             lava |= fluid.isIn(FluidTags.LAVA);
             water |= fluid.isIn(FluidTags.WATER);
             if (state.getBlock() instanceof FallingBlock) falling++;
-            if (y < feet.getY() + HEAD_CELLS_ABOVE_FEET) continue;
-            if (state.isAir() || !fluid.isEmpty()) {
-                airBlocks++;
-                continue;
-            }
-            solidBlocks++;
-            if (solid == null && pos.getY() + 0.5 - eyeY <= MINING_REACH_BLOCKS) solid = pos;
+            if (y < feet.getY() + BODY_TOP_ROW) continue;
+            if (full(world, pos)) solidBlocks++;
+            else airBlocks++;
         }
-        return new Reading(sky, solid, solidBlocks == 0, lava, water, falling, solidBlocks, airBlocks);
+        return new Reading(sky, solid, solidBlocks == 0, lava, water, falling, solidBlocks, airBlocks, ceiling);
+    }
+
+    static boolean outOfTheGround(WorldReader world) {
+        BlockPos feet = world.feet();
+        return world.loaded(feet) && feet.getY() >= world.terrainTopY(feet) && ceiling(world).isEmpty();
+    }
+
+    static boolean full(WorldReader world, BlockPos pos) {
+        return world.inBounds(pos) && world.loaded(pos) && !world.state(pos).getCollisionShape(world.client().world, pos).isEmpty();
+    }
+
+    static List<BlockPos> ceiling(WorldReader world) {
+        var player = world.client().player;
+        Box box = player.getBoundingBox();
+        return HunterAscentCeiling.cells(box.minX, box.maxX, box.minZ, box.maxZ, box.maxY, player.getEyePos(), player.getBlockInteractionRange(), pos -> full(world, pos));
+    }
+
+    static BlockPos headroomBlock(WorldReader world, int cells) {
+        int limit = world.feet().getY() + cells;
+        return ceiling(world).stream().filter(pos -> pos.getY() < limit).findFirst().orElse(null);
     }
 
     static boolean lavaAround(WorldReader world) {
@@ -73,8 +91,7 @@ public final class HunterAscentColumn {
         for (int y = feet.getY() + HEAD_CELLS_ABOVE_FEET; y <= Math.min(world.terrainTopY(feet), world.topY() - 1); y++) {
             BlockPos pos = new BlockPos(feet.getX(), y, feet.getZ());
             if (!world.inBounds(pos) || !world.loaded(pos)) return false;
-            var state = world.state(pos);
-            if (!state.isAir() && state.getFluidState().isEmpty() && !outputs.mining().protectedBlock(pos)) return true;
+            if (full(world, pos) && !outputs.mining().protectedBlock(pos)) return true;
         }
         return false;
     }
@@ -120,19 +137,6 @@ public final class HunterAscentColumn {
             BlockState state = world.state(pos);
             if (state.isAir() || !state.getFluidState().isEmpty()) continue;
             if (outputs.mining().protectedBlock(pos)) return "protected-block-above type=" + Registries.BLOCK.getId(state.getBlock()) + " y=" + y;
-        }
-        return null;
-    }
-
-    static boolean touchesHead(int feetY, int solidY) { return solidY <= feetY + HEAD_CELLS_ABOVE_FEET; }
-
-    static BlockPos solidWithin(WorldReader world, int cells) {
-        BlockPos feet = world.feet();
-        for (int up = HEAD_CELLS_ABOVE_FEET; up < cells; up++) {
-            BlockPos pos = feet.up(up);
-            if (!world.loaded(pos)) return null;
-            BlockState state = world.state(pos);
-            if (!state.isAir() && state.getFluidState().isEmpty()) return pos;
         }
         return null;
     }

@@ -25,6 +25,7 @@ final class HunterAscentHeight extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         if (run.observeHeight(ctx.sensors().y(), outputs.nativeTick())) ctx.progress(new ProgressEvidence(EvidenceKind.MILESTONE, 1, "ascent-height"));
+        run.notePinned(outputs.nativeTick(), world);
         run.noteClimb(world, outputs.nativeTick());
         run.noteSurface(world);
         return new Running("observing the height reached");

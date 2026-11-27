@@ -180,6 +180,12 @@ public final class Outputs {
         look = Objects.requireNonNull(intent);
     }
 
+    private long slotBorrowTick = Long.MIN_VALUE / 2;
+
+    public void noteSlotBorrow(long tick) { slotBorrowTick = tick; }
+
+    public boolean slotBorrowedRecently(long tick) { return tick - slotBorrowTick <= 1; }
+
     public void slot(String owner, SlotIntent intent) {
         slotLease = requireLease(owner, Resource.SLOT);
         slot = Objects.requireNonNull(intent);

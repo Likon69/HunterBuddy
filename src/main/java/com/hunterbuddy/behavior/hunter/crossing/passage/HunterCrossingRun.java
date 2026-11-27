@@ -102,7 +102,7 @@ public final class HunterCrossingRun {
     }
 
 
-    boolean surfaceExitPending() { return surfaceExitPending; }
+    public boolean surfaceExitPending() { return surfaceExitPending; }
 
     public void noteCrossHeading(double value) { crossHeading = value; }
 

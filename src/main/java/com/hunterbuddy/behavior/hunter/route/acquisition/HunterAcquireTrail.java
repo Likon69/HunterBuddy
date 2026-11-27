@@ -118,7 +118,7 @@ public final class HunterAcquireTrail extends Action {
     private void decideSurfaceExit(HunterSurfaceExit.Target target, String path) {
         if (route.session().dimension() != HunterDimension.OVERWORLD || !route.acquisition().arrival() || surfaceDecided) return;
         surfaceDecided = true;
-        HunterSurfaceExit.decide(route, ordered() ? HunterSurfaceExit.Target.ORDER : arrivalOldChunks > 0 ? target : HunterSurfaceExit.Target.NONE, "oldChunks=" + arrivalOldChunks + " path=" + path);
+        HunterSurfaceExit.decide(route, ordered() || route.crossingRun().crossingHold().stayAfterUserCrossing() ? HunterSurfaceExit.Target.ORDER : target, "oldChunks=" + arrivalOldChunks + " path=" + path);
     }
 
     private HunterBand band(HunterGrid grid, double heading) {
@@ -163,6 +163,7 @@ public final class HunterAcquireTrail extends Action {
             return waiting(ctx, "waiting for the arrival view to load");
         }
         if (view != null) arrivalOldChunks = view.old();
+        if (view != null) decideSurfaceExit(HunterSurfaceExit.Target.BRANCHES, "arrival-view");
         if (view != null && !arrivalViewLogged) {
             arrivalViewLogged = true;
             route.runtime().log("ARRIVAL_VIEW seen=" + view.seen() + "/" + view.total() + " oldChunks=" + view.old() + "/" + view.total() + " genArrivals=" + view.generated()

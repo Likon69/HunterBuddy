@@ -44,6 +44,7 @@ import com.hunterbuddy.behavior.resource.LeasePolicy;
 import com.hunterbuddy.behavior.resource.Resource;
 import com.hunterbuddy.behavior.trees.flight.FlightEquipmentTree;
 import com.hunterbuddy.behavior.trees.navigation.GroundTravel;
+import com.hunterbuddy.behavior.nodes.timing.WaitUntil;
 import java.util.Set;
 import java.util.function.Function;
 
@@ -85,6 +86,8 @@ public final class HunterNativeTravelTree {
     private static Node decide(HunterNativeCourse course, Function<HunterNativeCourse, Node> flyPath) {
         HunterTakeoffOwner takeoff = new HunterTakeoffOwner(course.plan(), course.log());
         return new ReactiveSelector("native-elytra-travel",
+            new Guard(new Condition("underground-surface-exit-pending", sensors -> course.flightHeld()),
+                new WaitUntil(new Condition("never", sensors -> false), Integer.MAX_VALUE)),
             recoverTakeoff(course),
             recoverStuckTakeoff(course),
             relaunchWhenLandedEnRoute(course),

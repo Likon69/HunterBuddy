@@ -75,7 +75,8 @@ public final class HunterTravelTree {
     }
 
     private static HunterNativeCourse course(HunterRoute route, FlightPlan plan) {
-        return new HunterNativeCourse(plan, route.settings(), () -> plan.course().destination(), route.runtime()::log, route.flightDistance());
+        return new HunterNativeCourse(plan, route.settings(), () -> plan.course().destination(), route.runtime()::log, route.flightDistance(),
+            () -> route.session().dimension() == com.hunterbuddy.behavior.hunter.spatial.HunterDimension.OVERWORLD && route.crossingRun().surfaceExitPending());
     }
 
     public static Node portalLanding(HunterCheckContext check, Supplier<BlockPos> target) {

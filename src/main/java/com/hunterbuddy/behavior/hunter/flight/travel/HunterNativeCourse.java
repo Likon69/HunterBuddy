@@ -27,6 +27,7 @@ public class HunterNativeCourse {
     private final Consumer<String> log;
     private final HunterFlightDistance flightDistance;
     private final HunterRetargetRule retargets;
+    private final java.util.function.BooleanSupplier flightHeld;
     private final HunterNativeTakeoff takeoffState = new HunterNativeTakeoff();
     private final HunterNativeFlightState flightState = new HunterNativeFlightState();
     private final HunterNativeCommand commandState = new HunterNativeCommand();
@@ -36,14 +37,17 @@ public class HunterNativeCourse {
     private static final int TAKEOFF_PILLAR_BLOCKS = 3;
 
     public HunterNativeCourse(FlightPlan plan, HunterSettings settings, Supplier<BlockPos> destination,
-                              Consumer<String> log, HunterFlightDistance flightDistance) {
+                              Consumer<String> log, HunterFlightDistance flightDistance, java.util.function.BooleanSupplier flightHeld) {
         this.plan = plan;
+        this.flightHeld = flightHeld;
         this.settings = settings;
         this.destination = destination;
         this.log = log;
         this.flightDistance = flightDistance;
         retargets = new HunterRetargetRule(settings);
     }
+
+    boolean flightHeld() { return flightHeld.getAsBoolean(); }
 
     public Node flight() {
         return new BaritoneElytraTo(DESTINATION, plan.baritone(), plan.outputs(), this::noteAirborne).limit(Integer.MAX_VALUE);

@@ -1035,6 +1035,14 @@ public class HMine extends Module {
         }
     }
 
+    public boolean stopNear() {
+        if (this.mc.player == null || this.mc.world == null) return false;
+        for (MiningData d : this.active) {
+            if (d.started && !cleared(d.state()) && d.damage + BreakMath.delta(this.mc.player, d.state(), this.mc.world, d.position) >= 1.0f) return true;
+        }
+        return false;
+    }
+
     public boolean isMining() {
         return !this.active.isEmpty();
     }

@@ -33,7 +33,7 @@ final class HunterRocketAscent {
         HunterAscentRun run = new HunterAscentRun(route.runtime()::log, () -> route.settings().integer("ascent-handoff-height"));
         WorldReader world = route.world();
         Node ascent = new Sequence("rocket-ascent-steps", HunterSkipCrossingTree.equipSpareElytra(route), stepOut(route, run),
-            new HunterAscentCheckStep(route, run), headroom(route, run), HunterAscentSteps.openOrNote(route),
+            new HunterAscentCheckStep(route, run), headroom(route, run),
             new InventoryMilestone("note-climb-start", ctx -> {
                 run.startClimb(ctx.sensors().y(), route.outputs().nativeTick());
                 run.note("climb", world.feet().getY(), "falling=" + run.falling());
@@ -78,8 +78,8 @@ final class HunterRocketAscent {
 
     private static Node headroom(HunterRoute route, HunterAscentRun run) {
         WorldReader world = route.world();
-        return new Timeout(HEADROOM_TICKS, new RepeatUntil("clear-headroom", () -> HunterAscentColumn.solidWithin(world, HunterAscentCheck.HEADROOM_CELLS) == null,
-            HunterAscentCheck.HEADROOM_CELLS, HunterAscentSteps.mine(route, run, ctx -> HunterAscentColumn.solidWithin(world, HunterAscentCheck.HEADROOM_CELLS))));
+        return new Timeout(HEADROOM_TICKS, new RepeatUntil("clear-headroom", () -> HunterAscentColumn.headroomBlock(world, HunterAscentCheck.HEADROOM_CELLS) == null,
+            HunterAscentCheck.HEADROOM_CELLS, HunterAscentSteps.mine(route, run, ctx -> HunterAscentColumn.headroomBlock(world, HunterAscentCheck.HEADROOM_CELLS))));
     }
 
     private static Node levelOff(HunterRoute route) {

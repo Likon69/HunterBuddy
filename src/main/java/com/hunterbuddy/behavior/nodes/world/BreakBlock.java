@@ -24,11 +24,14 @@ import net.minecraft.registry.Registries;
 import net.minecraft.util.math.BlockPos;
 
 public final class BreakBlock extends Action {
-    public enum Look { VISIBLE, SILENT }
+    public enum Look { VISIBLE, SILENT, SILENT_EXCEPT_VANILLA, UP }
 
+    private static final float STRAIGHT_UP_DEGREES = -90f;
     private final Key<BlockPos> posKey;
     private final boolean feetBelow;
     private final boolean silent;
+    private final boolean vanillaVisible;
+    private final boolean straightUp;
     private final WorldReader world;
     private final Outputs outputs;
     private BlockPos pos;
@@ -45,7 +48,9 @@ public final class BreakBlock extends Action {
         super("break-block");
         this.posKey = Objects.requireNonNull(posKey);
         this.feetBelow = feetBelow;
-        this.silent = look == Look.SILENT;
+        this.silent = look == Look.SILENT || look == Look.SILENT_EXCEPT_VANILLA;
+        this.straightUp = look == Look.UP;
+        this.vanillaVisible = look == Look.SILENT_EXCEPT_VANILLA;
         this.world = Objects.requireNonNull(world);
         this.outputs = Objects.requireNonNull(outputs);
         limit(300);
@@ -72,6 +77,14 @@ public final class BreakBlock extends Action {
 
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
+        BlockPos wanted = ctx.bb().get(ctx.owner(), posKey).orElse(pos);
+        if (wanted != null && !wanted.equals(pos)) {
+            outputs.mining().releaseClick();
+            pos = wanted;
+            stage = Stage.READY;
+            queuedAt = -40;
+            emptyTicks = 0;
+        }
         if (pos == null) return fail(FailureCode.NO_OPTION, "mining position is missing");
         if (!world.inBounds(pos) || !world.loaded(pos)) return fail(FailureCode.UNREACHABLE, "mining position outside loaded world");
         MiningBridge mining = outputs.mining();
@@ -92,15 +105,21 @@ public final class BreakBlock extends Action {
         if (feetBelow && ctx.sensors().y() >= pos.getY()) return fail(FailureCode.REFUSED, "feet must remain below the mined block");
         TargetPoint center = new TargetPoint(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
         TargetPoint eyes = world.eyes();
-        if (center.distance(eyes.x(), eyes.y(), eyes.z()) > 4.5) return fail(FailureCode.UNREACHABLE, "mining position is out of reach");
+        var player = world.client().player;
+        if (!BlockReach.within(player.getEyePos(), pos, player.getBlockInteractionRange())) return fail(FailureCode.UNREACHABLE, "mining position is out of reach");
         if (!mining.canQueue(pos)) return new Running("HMine is finishing its engaged block");
+        boolean overTheEyes = pos.getX() == (int) Math.floor(eyes.x()) && pos.getZ() == (int) Math.floor(eyes.z());
+        LookChoice choice = chooseLook(straightUp, overTheEyes, this.silent, vanillaVisible, mining.vanilla(pos));
+        boolean silent = choice == LookChoice.TOWARDS_SILENT;
         LookIntent desired = Conditions.towards(eyes, center);
-        LookIntent look = new LookIntent(ctx.sensors().yaw() + Conditions.wrap(desired.yaw() - ctx.sensors().yaw()), desired.pitch(), silent);
+        LookIntent look = choice == LookChoice.STRAIGHT_UP_VISIBLE ? new LookIntent(ctx.sensors().yaw(), STRAIGHT_UP_DEGREES, false)
+            : new LookIntent(ctx.sensors().yaw() + Conditions.wrap(desired.yaw() - ctx.sensors().yaw()), desired.pitch(), silent);
         outputs.look(ctx.owner(), look);
         int tool = mining.bestTool(pos);
         if (tool >= 0) {
             outputs.slot(ctx.owner(), new SlotIntent(tool, true));
-            if (ctx.sensors().selectedSlot() != tool || ctx.sensors().serverSlot() != tool || !outputs.slotSettled(tool)) {
+            boolean borrowed = outputs.slotBorrowedRecently(outputs.nativeTick());
+            if (ctx.sensors().selectedSlot() != tool || !borrowed && (ctx.sensors().serverSlot() != tool || !outputs.slotSettled(tool))) {
                 mining.releaseClick();
                 return new Running("selecting mining tool");
             }
@@ -120,6 +139,16 @@ public final class BreakBlock extends Action {
             }
         }
         return new Running("mining block=" + pos + " via=" + stage);
+    }
+
+    enum LookChoice { STRAIGHT_UP_VISIBLE, TOWARDS_SILENT, TOWARDS_VISIBLE }
+
+    static LookChoice chooseLook(boolean straightUp, boolean overTheEyes, boolean baseSilent, boolean vanillaVisible, boolean vanilla) {
+        if (straightUp) {
+            if (overTheEyes) return LookChoice.STRAIGHT_UP_VISIBLE;
+            return vanilla ? LookChoice.TOWARDS_VISIBLE : LookChoice.TOWARDS_SILENT;
+        }
+        return baseSilent && !(vanillaVisible && vanilla) ? LookChoice.TOWARDS_SILENT : LookChoice.TOWARDS_VISIBLE;
     }
 
     private static boolean facingServer(LookIntent look) {

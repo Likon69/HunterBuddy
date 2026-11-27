@@ -139,6 +139,11 @@ public final class MiningBridge {
             && !(baritoneProtected.contains(block) && world.identity().equals(temporaryBlocks.get(pos)));
     }
 
+    public boolean stopDue() {
+        HMine mine = mine();
+        return mine != null && mine.stopNear();
+    }
+
     public boolean vanilla(BlockPos pos) {
         HMine mine = mine();
         if (mine == null) return false;
