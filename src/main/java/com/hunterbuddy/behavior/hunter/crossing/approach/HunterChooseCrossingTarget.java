@@ -24,12 +24,13 @@ import com.hunterbuddy.behavior.hunter.trail.navigation.HunterTrailFronts;
 import java.util.List;
 import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
+import java.util.OptionalInt;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterChooseCrossingTarget extends Action {
-    private static final int NETHER_MIN_Y = 40;
     private static final int NETHER_MIN_BUILD_Y = 80;
-    private static final int NETHER_MAX_Y = 116;
+    private static final int NETHER_MIN_Y = 40;
+    static final int NETHER_MAX_Y = 116;
     private static final double MIN_ARRIVAL_SPEED = 0.05;
     private final HunterCheckContext check;
     private BlockPos lastCandidate;
@@ -78,8 +79,14 @@ public final class HunterChooseCrossingTarget extends Action {
         return Math.hypot(point.getX() + 0.5 - check.route().player().x(), point.getZ() + 0.5 - check.route().player().z()) / 16;
     }
 
+    static int startingAltitude(HunterDimension origin, int feetY, OptionalInt lavaY, int margin) {
+        int feet = origin == HunterDimension.NETHER ? Math.clamp(feetY, NETHER_MIN_Y, NETHER_MAX_Y) : feetY;
+        return HunterGroundBelow.departureAltitude(feet, lavaY, margin);
+    }
+
     private void beginFlight(Sensors sensors) {
-        int altitude = check.originDimension() == HunterDimension.NETHER ? Math.clamp(sensors.feetY(), NETHER_MIN_Y, NETHER_MAX_Y) : sensors.feetY();
+        int altitude = startingAltitude(check.originDimension(), sensors.feetY(),
+            HunterGroundBelow.lavaSurface(check.route().world(), check.journey().source().block()), check.route().settings().integer("lava-anchor-margin"));
         double heading = Math.hypot(sensors.velocityX(), sensors.velocityZ()) > MIN_ARRIVAL_SPEED
             ? Math.atan2(sensors.velocityZ(), sensors.velocityX()) : check.route().branch().heading();
         check.aim().beginFlight(altitude, heading);

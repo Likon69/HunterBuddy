@@ -4,6 +4,7 @@ import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hunter.regear.site.HunterRegearBox;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import java.util.OptionalDouble;
+import java.util.OptionalInt;
 import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
 import net.minecraft.registry.Registries;
@@ -87,7 +88,26 @@ public final class HunterGroundBelow {
     }
 
     static boolean cuttable(Floor floor, int fallY, int lavaMargin) {
-        return floor != null && (floor.solid() || floor.lava() && fallY >= floor.cell().getY() + 1 + lavaMargin);
+        return floor != null && (floor.solid() || floor.lava() && clearsLava(fallY, floor.cell().getY(), lavaMargin));
+    }
+
+    public static int lavaClearance(int lavaY, int margin) { return lavaY + 1 + margin; }
+
+    public static boolean clearsLava(int impactY, int lavaY, int margin) { return impactY >= lavaClearance(lavaY, margin); }
+
+    public static int altitudeAboveLava(int lavaY, int margin, double fall) { return (int) Math.ceil(lavaClearance(lavaY, margin) + fall); }
+
+    public static int departureAltitude(int feetY, OptionalInt lavaY, int margin) {
+        return lavaY.isPresent() ? Math.max(feetY, lavaClearance(lavaY.getAsInt(), margin)) : feetY;
+    }
+
+    public static int raisedAltitude(int targetY, OptionalInt lavaY, int margin, double fall) {
+        return lavaY.isPresent() ? Math.max(targetY, altitudeAboveLava(lavaY.getAsInt(), margin, fall)) : targetY;
+    }
+
+    public static OptionalInt lavaSurface(WorldReader world, BlockPos point) {
+        Floor floor = world.loaded(point) ? scan(world, point) : null;
+        return floor != null && floor.lava() ? OptionalInt.of(floor.cell().getY()) : OptionalInt.empty();
     }
 
     static boolean hasLavaNearPlatform(WorldReader world, BlockPos platform) {
@@ -113,7 +133,7 @@ public final class HunterGroundBelow {
 
     private static boolean clearOfLava(Sensors sensors, Floor floor, int lavaMargin) {
         if (sensors.inLava() || floor == null) return false;
-        return !floor.lava() || HunterDropPhysics.predict(sensors).cell().getY() >= floor.cell().getY() + 1 + lavaMargin;
+        return !floor.lava() || clearsLava(HunterDropPhysics.predict(sensors).cell().getY(), floor.cell().getY(), lavaMargin);
     }
 
     public static OptionalDouble lavaGap(WorldReader world, Sensors sensors) {
