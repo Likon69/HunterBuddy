@@ -61,10 +61,14 @@ public final class FlightTerrain {
         return world.client().world.getDimension().hasCeiling() && feet.y < 128 || openSky(feet, world);
     }
 
+    public static float desiredYaw(Vec3d feet, BlockPos destination, float lookYaw) {
+        return destination == null ? lookYaw
+            : (float) Math.toDegrees(Math.atan2(-(destination.getX() + 0.5 - feet.x), destination.getZ() + 0.5 - feet.z));
+    }
+
     public static Optional<Float> launchYaw(Vec3d feet, WorldReader world, BlockPos destination, float lookYaw) {
         if (!launch(feet, world)) return Optional.empty();
-        float desired = destination == null ? lookYaw
-            : (float) Math.toDegrees(Math.atan2(-(destination.getX() + 0.5 - feet.x), destination.getZ() + 0.5 - feet.z));
+        float desired = desiredYaw(feet, destination, lookYaw);
         List<Float> directions = new ArrayList<>(16);
         for (int i = 0; i < 16; i++) directions.add(i * 22.5f);
         directions.sort(Comparator.comparingDouble(yaw -> Math.abs(Conditions.wrap(yaw - desired))));
