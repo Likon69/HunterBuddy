@@ -1,5 +1,7 @@
 package com.hunterbuddy.behavior.hunter.map.atlas;
 
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongSets;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.ConcurrentHashMap;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterRegion;
@@ -146,12 +148,15 @@ public final class HunterAtlas {
 
     public Set<Long> visits() { return visits; }
 
-    public void visits(Set<Long> next) { visits = Set.copyOf(next); }
+    public void visits(Set<Long> next) { visits = frozen(next); }
 
     public void veil(Set<Long> next) {
-        if (!veil.equals(next)) sceneRevision++;
-        veil = Set.copyOf(next);
+        Set<Long> frozen = frozen(next);
+        if (!veil.equals(frozen)) sceneRevision++;
+        veil = frozen;
     }
+
+    static Set<Long> frozen(Set<Long> cells) { return LongSets.unmodifiable(new LongOpenHashSet(cells)); }
     void returnPath(List<Long> next) { if (!returnPath.equals(next)) sceneRevision++; returnPath = List.copyOf(next); }
 
     void observe(HunterGrid grid) {
