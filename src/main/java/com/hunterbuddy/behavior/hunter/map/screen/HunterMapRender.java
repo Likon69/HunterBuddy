@@ -84,7 +84,7 @@ final class HunterMapRender {
         context.fill(0, 0, screen.width, screen.height, BACKGROUND);
         drawGrid(context);
         HunterAtlas atlas = HunterAtlasMaps.atlas(server, dimension.get());
-        HunterAtlasCanvas canvas = new HunterAtlasCanvas(context, view.get(), new HunterGroundPoint(mouseX, mouseY), selection.ids(), terrainTexture);
+        HunterAtlasCanvas canvas = new HunterAtlasCanvas(context, text.get(), view.get(), new HunterGroundPoint(mouseX, mouseY), selection.ids(), terrainTexture);
         drawAtlas(context, canvas, new HunterGroundPoint(mouseX, mouseY), layer);
         if (area.active()) area.draw(context);
         statusBar.draw(context, new HunterMapMouse(mouseX, mouseY));

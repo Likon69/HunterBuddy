@@ -13,7 +13,7 @@ final class HunterAtlasMarks {
     private HunterAtlasMarks() {}
 
     static boolean route(HunterAtlasData.Mark mark) {
-        return mark.marker() == HunterAtlasData.Marker.CHECK || mark.marker() == HunterAtlasData.Marker.CANDIDATE
+        return mark.marker() == HunterAtlasData.Marker.CANDIDATE
             || mark.marker() == HunterAtlasData.Marker.FRONTIER && mark.id().startsWith(EXIT_PREFIX);
     }
 

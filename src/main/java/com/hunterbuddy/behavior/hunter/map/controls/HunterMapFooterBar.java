@@ -67,7 +67,7 @@ public final class HunterMapFooterBar {
     private static boolean hovered(HunterMapMouse mouse, int left, int width, int barTop) { return mouse.x() >= left && mouse.x() < left + width && mouse.y() >= barTop; }
 
     private static int label(DrawContext context, TextRenderer text, String label, int x, int y, int color) {
-        context.drawText(text, label, x, y, color, false);
+        context.drawText(text, label, x, y, color, true);
         return x + text.getWidth(label);
     }
 

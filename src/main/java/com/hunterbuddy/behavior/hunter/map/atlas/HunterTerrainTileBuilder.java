@@ -79,7 +79,7 @@ final class HunterTerrainTileBuilder {
             int right = Math.min(size, Math.max((int) Math.round((rect.x() - originX) * scale) + 1, (int) Math.round((rect.x() + rect.width() - originX) * scale)));
             int bottom = Math.min(size, Math.max((int) Math.round((rect.z() - originZ) * scale) + 1, (int) Math.round((rect.z() + rect.height() - originZ) * scale)));
             if (right <= left || bottom <= top) continue;
-            image.fillRect(left, top, right - left, bottom - top, rect.band());
+            image.fillRect(left, top, right - left, bottom - top, rect.color());
             painted++;
         }
         return painted;

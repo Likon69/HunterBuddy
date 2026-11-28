@@ -37,7 +37,7 @@ final class HunterMapBotButton {
         boolean hovered = hit(left, text, mouse.x(), mouse.y());
         HunterMapButtonSurface.draw(context, new HunterMapButtonSurface.Bounds(left, TOP, left + width(text), TOP + HEIGHT), HunterMapButtonStyle.SECONDARY,
             hovered ? HunterMapButtonSurface.Interaction.HOVERED : HunterMapButtonSurface.Interaction.IDLE);
-        context.drawText(text, label.get(), left + (width(text) - text.getWidth(label.get())) / 2, TOP + (HEIGHT - text.fontHeight) / 2 + 1, HunterMapButtonStyle.SECONDARY.text(), false);
+        context.drawText(text, label.get(), left + (width(text) - text.getWidth(label.get())) / 2, TOP + (HEIGHT - text.fontHeight) / 2 + 1, HunterMapButtonStyle.SECONDARY.text(), true);
         if (hovered) HunterMapTooltip.show(text, Text.literal("Land and stop the bot"), mouse.x(), mouse.y());
     }
 

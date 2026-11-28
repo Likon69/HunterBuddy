@@ -50,7 +50,7 @@ public final class HunterMapPopup implements HunterMapMenu {
         List<Item> rows = items.get();
         int width = width(text, rows), x = left(width), y = anchor.top();
         HunterMapRound.fill(context, x, y, x + width, y + ROW * (rows.size() + 1) + PADDING, HunterMapTheme.PANEL, 5);
-        context.drawText(text, title, x + PADDING, y + PADDING, HunterMapTheme.ACCENT, false);
+        context.drawText(text, title, x + PADDING, y + PADDING, HunterMapTheme.ACCENT, true);
         for (int index = 0; index < rows.size(); index++) drawItem(context, text, rows.get(index),
             new Row(x, y + ROW * (index + 1), width, pointer));
     }
@@ -66,7 +66,7 @@ public final class HunterMapPopup implements HunterMapMenu {
         String label = CoordinateCensor.apply(item.label());
         if (item.box() != Box.NONE) HunterMapCheckBox.draw(context, row.x() + PADDING + 2, row.y() + (ROW - HunterMapCheckBox.SIZE) / 2, item.box() == Box.CHECKED);
         int room = Math.max(0, row.width() - PADDING * 2 - item.indent());
-        context.drawText(text, text.trimToWidth(label, room), row.x() + PADDING + item.indent(), row.y() + PADDING, item.style().text(), false);
+        context.drawText(text, text.trimToWidth(label, room), row.x() + PADDING + item.indent(), row.y() + PADDING, item.style().text(), true);
         if (row.hovered() && text.getWidth(label) > room) HunterMapTooltip.show(text, Text.literal(label), row.pointer().x(), row.pointer().y());
     }
 

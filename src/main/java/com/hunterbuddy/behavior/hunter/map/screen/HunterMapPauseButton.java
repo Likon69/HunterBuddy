@@ -49,7 +49,7 @@ final class HunterMapPauseButton {
             HunterMapIcons.PAUSE.draw(context, at + HunterMapIcons.SIZE / 2, TOP + HEIGHT / 2, style.text());
             at += iconSpan();
         }
-        context.drawText(text, text.trimToWidth(HunterBotPause.label(), MAX_LABEL_WIDTH), at, TOP + (HEIGHT - text.fontHeight) / 2 + 1, style.text(), false);
+        context.drawText(text, text.trimToWidth(HunterBotPause.label(), MAX_LABEL_WIDTH), at, TOP + (HEIGHT - text.fontHeight) / 2 + 1, style.text(), true);
         if (hovered && text.getWidth(HunterBotPause.label()) > MAX_LABEL_WIDTH) HunterMapTooltip.show(text, Text.literal(HunterBotPause.label()), mouse.x(), mouse.y());
     }
 

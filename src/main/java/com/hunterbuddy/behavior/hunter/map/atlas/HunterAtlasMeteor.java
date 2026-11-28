@@ -34,7 +34,6 @@ public final class HunterAtlasMeteor implements HunterAtlasCanvas.Surface {
         return created;
     }
 
-    @Override public int terrainColor(HunterAtlasCellKind kind, int color) { return kind.minimapColor(color); }
 
     @Override
     public void box(int left, int top, int right, int bottom, int color) {

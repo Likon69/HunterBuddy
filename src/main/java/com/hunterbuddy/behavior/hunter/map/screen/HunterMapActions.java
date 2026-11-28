@@ -24,16 +24,18 @@ final class HunterMapActions implements HunterMapActionEntries.Actions {
     private final HunterMapConfirmations confirmations;
     private final HunterMapVisible visible;
     private final Runnable clearSelection;
+    private final Runnable clearTarget;
     private final HunterMapForgetVisible forgetVisible;
 
     HunterMapActions(String server, Supplier<HunterDimension> dimension, HunterMapBranchSelection selection, HunterMapConfirmations confirmations,
-                         HunterMapVisible visible, Runnable clearSelection) {
+                         HunterMapVisible visible, Runnable clearSelection, Runnable clearTarget) {
         this.server = server;
         this.dimension = dimension;
         this.selection = selection;
         this.confirmations = confirmations;
         this.visible = visible;
         this.clearSelection = clearSelection;
+        this.clearTarget = clearTarget;
         forgetVisible = new HunterMapForgetVisible(visible::scope, confirmations,
             scope -> visible.forgetPoints(HunterMapOrders.Kind.FORGET_VISIBLE, scope.points(), visible::contains));
     }
@@ -56,6 +58,7 @@ final class HunterMapActions implements HunterMapActionEntries.Actions {
     @Override
     public void forget(HunterAtlasData.Mark mark) {
         visible.forgetPoints(HunterMapOrders.Kind.FORGET_POINT, List.of(mark), step -> false);
+        clearTarget.run();
     }
 
     @Override public String forgetVisibleLabel() { return forgetVisible.label(); }
@@ -124,9 +127,6 @@ final class HunterMapActions implements HunterMapActionEntries.Actions {
     }
 
     @Override
-    public String crossPortalLabel(HunterAtlasData.Mark mark) { return confirmable(mark.id(), "Cross through this portal"); }
-
-    @Override
     public String crossLookLabel(HunterAtlasTarget target) { return confirmable("cell:" + target.cell(), "Cross here and look"); }
 
     private String confirmable(String key, String label) {
@@ -146,16 +146,6 @@ final class HunterMapActions implements HunterMapActionEntries.Actions {
 
     @Override
     public boolean onTrailCell(HunterAtlasTarget target) { return HunterAtlasMaps.atlas(server, dimension.get()).terrain().trailAt(target.cell()); }
-
-    @Override
-    public void crossPortal(HunterAtlasData.Mark mark) {
-        if (!mark.id().equals(confirmations.crossPending())) {
-            confirmations.askCross(mark.id());
-            return;
-        }
-        confirmations.clearCross();
-        HunterMapOrders.place(server, new HunterMapOrders.Order(HunterMapOrders.Kind.CROSS_PORTAL, List.of(mark.id()), dimension.get(), 0));
-    }
 
     public boolean orderActive() { return HunterMapOrders.active(server) || HunterBranchRequest.current(server) != null && HunterBranchRequest.current(server).active(); }
 

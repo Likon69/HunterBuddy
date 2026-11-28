@@ -14,13 +14,12 @@ public final class HunterAtlasData {
     public enum Kind { BRANCH, ROUTE, CROSSING }
     public enum State { KNOWN, CLOSED, FRONTIER }
     public enum Marker {
-        BOT_PORTAL(HunterMapTheme.PORTAL_BOT, "Bot portal", "H"), USER_PORTAL(HunterMapTheme.PORTAL_USER, "User portal", "U"),
-        PORTAL(HunterMapTheme.PORTAL_SEEN, "Seen portal", "P"), USED_PORTAL(HunterMapTheme.PORTAL_USED, "Seen portal (used)", "P"),
-        CANDIDATE(0xff42ded1, "Interest point"), CHECK(0xffff8ac6, "Check"), CLOSED(0xffff4545, "Closed end"),
+        BOT_PORTAL(HunterMapTheme.PORTAL_BOT, "Bot portal (built)", "H"), USER_PORTAL(HunterMapTheme.PORTAL_USER, "User portal", "U"),
+        PORTAL(HunterMapTheme.PORTAL_SEEN, "Seen portal", "P"), USED_PORTAL(HunterMapTheme.PORTAL_USED, "Bot portal (borrowed)", "P"),
+        CANDIDATE(0xff42ded1, "Interest point"), CLOSED(0xffff4545, "Closed end"),
         FRONTIER(0xffffdf45, "Frontier"), JUNCTION(0xffc0c9d2, "Junction"), BASE(0xffff2a2a, "Found base"),
-        TURN_BACK(0xffff9f43, "Turned back"),
-        REFUSED_BOT_PORTAL(HunterMapTheme.PORTAL_REFUSED, "Refused bot portal", "H"), REFUSED_USER_PORTAL(HunterMapTheme.PORTAL_REFUSED, "Refused user portal", "U"),
-        REFUSED_PORTAL(HunterMapTheme.PORTAL_REFUSED, "Refused seen portal", "P"), REFUSED_USED_PORTAL(HunterMapTheme.PORTAL_REFUSED, "Refused seen portal (used)", "P");
+        REFUSED_BOT_PORTAL(HunterMapTheme.PORTAL_REFUSED, "Refused bot portal (built)", "H"), REFUSED_USER_PORTAL(HunterMapTheme.PORTAL_REFUSED, "Refused user portal", "U"),
+        REFUSED_PORTAL(HunterMapTheme.PORTAL_REFUSED, "Refused seen portal", "P"), REFUSED_USED_PORTAL(HunterMapTheme.PORTAL_REFUSED, "Refused bot portal (borrowed)", "P");
 
         public final int color;
         public final String label;

@@ -55,13 +55,13 @@ public final class HunterMapTrailLegend {
 
     private void band(DrawContext context, TextRenderer text, int top, int width, String label, HunterAtlasCellKind kind) {
         int left = footprint.left() + PADDING + 2;
-        context.fill(left, top, left + SWATCH, top + text.fontHeight, kind.bandColor(kind.color()));
-        context.drawText(text, text.trimToWidth(label, Math.max(0, width - SWATCH - PADDING * 3)), left + SWATCH + PADDING, top, LEGEND_TEXT, false);
+        context.fill(left, top, left + SWATCH, top + text.fontHeight, kind.color());
+        context.drawText(text, text.trimToWidth(label, Math.max(0, width - SWATCH - PADDING * 3)), left + SWATCH + PADDING, top, LEGEND_TEXT, true);
     }
 
     private void row(DrawContext context, TextRenderer text, int top, int width, String label, int color, int thickness) {
         int left = footprint.left() + PADDING + 2, middle = top + text.fontHeight / 2;
         for (int dash = 0; dash < SWATCH; dash += DASH * 2) context.fill(left + dash, middle, left + dash + DASH, middle + thickness, color);
-        context.drawText(text, text.trimToWidth(label, Math.max(0, width - SWATCH - PADDING * 3)), left + SWATCH + PADDING, top, LEGEND_TEXT, false);
+        context.drawText(text, text.trimToWidth(label, Math.max(0, width - SWATCH - PADDING * 3)), left + SWATCH + PADDING, top, LEGEND_TEXT, true);
     }
 }

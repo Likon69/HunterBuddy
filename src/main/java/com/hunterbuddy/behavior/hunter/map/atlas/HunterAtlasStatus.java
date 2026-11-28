@@ -5,7 +5,6 @@ import com.hunterbuddy.behavior.hunter.memory.regions.HunterRegionMemory;
 import com.hunterbuddy.behavior.hunter.perception.found.HunterFoundSite;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterWorldSession;
-import com.hunterbuddy.behavior.hunter.route.pilot.HunterTurnBacks;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.trail.exits.HunterExit;
@@ -51,7 +50,6 @@ public final class HunterAtlasStatus {
         map.activity(botHere ? activity() : HunterAtlasData.Activity.elsewhere(world.dimension().name()));
         publishExits(map, grid, dimension);
         publishFound(map, dimension);
-        publishTurnBacks(map, dimension);
         publishNodes(map, grid, dimension);
         if (botHere) publishEnd(map);
     }
@@ -64,14 +62,6 @@ public final class HunterAtlasStatus {
             map.mark(new HunterAtlasData.Mark(id, HunterAtlasData.Marker.BASE, HunterCell.key(Math.floorDiv((int) Math.round(site.x()), 16),
                 Math.floorDiv((int) Math.round(site.z()), 16))));
             map.note(id, site.kind() + " | " + site.evidenceText() + (seed.isEmpty() ? "" : " | seed=" + seed));
-        }
-    }
-
-    private void publishTurnBacks(HunterAtlas map, HunterDimension dimension) {
-        for (HunterTurnBacks.Turn turn : route.pilot().turnBacks().all()) {
-            if (turn.dimension() != dimension) continue;
-            map.mark(new HunterAtlasData.Mark(turn.id(), HunterAtlasData.Marker.TURN_BACK, turn.cell()));
-            map.note(turn.id(), turn.time() + " | " + turn.reason());
         }
     }
 
@@ -90,13 +80,17 @@ public final class HunterAtlasStatus {
         for (HunterAtlasData.Mark mark : map.marks(HunterAtlasData.Marker.FRONTIER)) {
             if (!mark.id().startsWith(HunterAtlas.EXIT_PREFIX)) continue;
             HunterExit exit = registered.get(mark.id());
-            boolean settled = exit == null ? grid.trailMap().followed(mark.cell(), grid.trailMap().width()) : !exit.open() || exit.entry() != mark.cell();
+            boolean settled = exit == null ? grid.trailMap().followed(mark.cell(), grid.trailMap().width()) : !exit.open() || exit.entry() != mark.cell() || received(exit, grid);
             if (settled) map.unmark(mark);
         }
         for (var entry : registered.entrySet()) {
-            if (entry.getValue().open()) map.mark(new HunterAtlasData.Mark(entry.getKey(), HunterAtlasData.Marker.FRONTIER, entry.getValue().entry()));
+            if (entry.getValue().open() && !received(entry.getValue(), grid)) map.mark(new HunterAtlasData.Mark(entry.getKey(), HunterAtlasData.Marker.FRONTIER, entry.getValue().entry()));
         }
+        List<String> listed = map.marks(HunterAtlasData.Marker.FRONTIER).stream().map(mark -> (mark.id().startsWith(HunterAtlas.EXIT_PREFIX) ? "exit:" : "legacy:") + mark.id()).sorted().toList();
+        if (map.frontierMarksChanged(listed.toString())) route.runtime().log("ATLAS_FRONTIER_MARKS dim=" + dimension + " count=" + listed.size() + " marks=" + listed);
     }
+
+    private static boolean received(HunterExit exit, HunterGrid grid) { return !exit.cells().isEmpty() && exit.cells().stream().allMatch(grid::wasReceived); }
 
     private void publishEnd(HunterAtlas map) {
         MinecraftClient client = MinecraftClient.getInstance();

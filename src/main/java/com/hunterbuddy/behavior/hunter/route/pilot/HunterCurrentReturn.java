@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.route.pilot;
 
+import com.hunterbuddy.behavior.hunter.journal.activity.HunterJournal;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterOrderState;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterPilotOrders;
@@ -15,7 +16,6 @@ final class HunterCurrentReturn {
     private final HunterPilotPosition position;
     private final HunterTrailHeadings headings;
     private final HunterReturnWhy why;
-    private final HunterTurnBacks turnBacks;
 
     private String exit;
     private String screenReason;
@@ -38,7 +38,7 @@ final class HunterCurrentReturn {
         orders.leaveFront(target.id());
         runtime.log(why.text());
         screenReason = why.screen();
-        turnBacks.note(HunterPilotCourse.cellOf(position.point()), screenReason, java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")));
+        HunterJournal.get().tally().turnBack();
         runtime.log("RETURN_BEGIN exit=" + target.id() + " attach=" + HunterExitRegistry.text(target.attach()) + " path=" + pick.path().size()
             + " reason=" + (target.id().equals(orders.requestedExit()) ? "order" : why.cause()) + " heading="
                 + HunterContinueBeyond.degrees(HunterPilotCourse.cellOf(position.point()), pick.path(), headings.midView(), headings.carriedHeading())
@@ -59,13 +59,12 @@ final class HunterCurrentReturn {
     }
 
     HunterCurrentReturn(HunterRouteRuntime runtime, HunterPilotOrders orders, HunterExitRegistry exits, HunterPilotPosition position,
-                        HunterTrailHeadings headings, HunterReturnWhy why, HunterTurnBacks turnBacks) {
+                        HunterTrailHeadings headings, HunterReturnWhy why) {
         this.runtime = runtime;
         this.orders = orders;
         this.exits = exits;
         this.position = position;
         this.headings = headings;
         this.why = why;
-        this.turnBacks = turnBacks;
     }
 }

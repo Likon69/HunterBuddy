@@ -54,6 +54,7 @@ public final class HunterGrid {
     private final Set<String> traversed = new HashSet<>();
     private final Map<String, HunterFrontier> frontier = new LinkedHashMap<>();
     private final Map<String, HunterPortal> portals = new HashMap<>();
+    private final Set<String> replacedPortals = new HashSet<>();
     private final HunterPortalReadings portalReadings = new HunterPortalReadings();
     private final Map<String, HunterCheckRecord> checks = new HashMap<>();
     private final HunterSpatialIndex<HunterNode> nodeIndex = new HunterSpatialIndex<>();
@@ -213,6 +214,17 @@ public final class HunterGrid {
     public void removePortal(String id) {
         if (portals.containsKey(id)) portalEpoch++;
         dropPortal(id);
+    }
+
+    public void replacePortal(String oldId, String newId) {
+        removePortal(oldId);
+        if (!oldId.equals(newId)) replacedPortals.add(oldId);
+    }
+
+    public List<String> takeReplacedPortals() {
+        List<String> taken = List.copyOf(replacedPortals);
+        replacedPortals.clear();
+        return taken;
     }
 
     private static boolean sameExclusionFields(HunterPortal first, HunterPortal second) {

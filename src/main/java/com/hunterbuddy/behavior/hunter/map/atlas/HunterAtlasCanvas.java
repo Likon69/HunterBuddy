@@ -8,9 +8,9 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 
 public final class HunterAtlasCanvas {
@@ -54,7 +54,6 @@ public final class HunterAtlasCanvas {
         void line(Segment segment, int color, int width, int grow, boolean dashed);
         void area(double x, double y, double width, double height, double rotation, int color);
         void text(int x, int y, String text, int color);
-        default int terrainColor(HunterAtlasCellKind kind, int color) { return color; }
         default boolean terrain(View view, HunterAtlasTerrain data) { return false; }
     }
     public record View(HunterGroundPoint center, double scale, HunterAtlasData.Bounds screen, double rotation, boolean history, int hiddenMarkers) {
@@ -64,11 +63,11 @@ public final class HunterAtlasCanvas {
     public record Hover(HunterAtlasData.Line line, String state, HunterAtlasData.Role role) {}
 
     public HunterAtlasCanvas(DrawContext context, View view, HunterGroundPoint mouse, Set<String> selected) {
-        this(context, view, mouse, selected, null);
+        this(context, null, view, mouse, selected, null);
     }
 
-    public HunterAtlasCanvas(DrawContext context, View view, HunterGroundPoint mouse, Set<String> selected, HunterAtlasTerrainTexture terrain) {
-        this(new HunterAtlasPixels(context, view.screen(), terrain), view, mouse, selected);
+    public HunterAtlasCanvas(DrawContext context, TextRenderer text, View view, HunterGroundPoint mouse, Set<String> selected, HunterAtlasTerrainTexture terrain) {
+        this(new HunterAtlasPixels(context, text, view.screen(), terrain), view, mouse, selected);
     }
 
     private HunterAtlasCanvas(Surface surface, View view, HunterGroundPoint mouse, Set<String> selected) {
@@ -94,7 +93,7 @@ public final class HunterAtlasCanvas {
         double width = rect.width() * view.scale() * factor, height = rect.height() * view.scale() * factor, reach = Math.hypot(width, height);
         if (p.x() + reach < view.screen().minX() || p.x() - reach > view.screen().maxX()
             || p.z() + reach < view.screen().minZ() || p.z() - reach > view.screen().maxZ()) return;
-        surface.area(p.x(), p.z(), width, height, view.rotation(), surface.terrainColor(rect.kind(), color));
+        surface.area(p.x(), p.z(), width, height, view.rotation(), color);
     }
 
     public void drawTerrain(HunterAtlas atlas, double factor) {
@@ -141,10 +140,7 @@ public final class HunterAtlasCanvas {
         int color = mark.marker().color;
         if (mark.marker() == HunterAtlasData.Marker.JUNCTION) { disc(x, y, 3, HunterMapTheme.JUNCTION_DOT); return; }
         if (mark.marker().portal()) drawPortal(x, y, mark.marker());
-        else if (mark.marker() == HunterAtlasData.Marker.CHECK) {
-            surface.box(x - 3, y, x + 4, y + 1, color);
-            surface.box(x, y - 3, x + 1, y + 4, color);
-        } else if (mark.marker() == HunterAtlasData.Marker.FRONTIER) disc(x, y, 3, color);
+        else if (mark.marker() == HunterAtlasData.Marker.FRONTIER) { disc(x, y, 4, HunterMapTheme.PLAYER_OUTLINE); disc(x, y, 3, color); }
         else surface.box(x - 2, y - 2, x + 3, y + 3, color);
     }
 
@@ -223,8 +219,20 @@ public final class HunterAtlasCanvas {
         return hover;
     }
 
+    public HunterAtlasScene.Group selectableGroup(HunterAtlas atlas) {
+        HunterAtlasScene.Group closest = null;
+        double distance = HOVER_PIXELS + 2;
+        for (HunterAtlasScene.Group group : frame(atlas, 1).groups()) {
+            List<HunterAtlasData.Mark> marks = group.marks().stream().filter(mark -> !mark.marker().portal()).toList();
+            if (marks.isEmpty()) continue;
+            double next = point(group.x(), group.z()).distanceTo(mouse);
+            if (next < distance) { distance = next; closest = new HunterAtlasScene.Group(group.x(), group.z(), marks, group.color()); }
+        }
+        return closest;
+    }
+
     public HunterAtlasTarget target(HunterAtlas atlas) {
-        HunterAtlasScene.Group group = group(atlas);
+        HunterAtlasScene.Group group = selectableGroup(atlas);
         if (group != null && group.marks().size() == 1) return HunterAtlasTarget.ofMark(group.marks().getFirst());
         long visit = visitAt(atlas);
         if (visit != NO_VISIT) return HunterAtlasTarget.lookPoint(visit);
@@ -239,7 +247,7 @@ public final class HunterAtlasCanvas {
             case BRANCH, TRAIL_CELL -> highlightTrailCell(frame(atlas, 1), target.cell(), color);
             case LOOK_POINT -> glyphs.ring(point(HunterCell.x(target.cell()) + .5, HunterCell.z(target.cell()) + .5), color);
             case MARK -> {
-                HunterAtlasScene.Group group = group(atlas);
+                HunterAtlasScene.Group group = selectableGroup(atlas);
                 if (group != null) glyphs.ring(point(group.x(), group.z()), color);
             }
             case EMPTY -> {}
@@ -272,7 +280,7 @@ public final class HunterAtlasCanvas {
             HunterGroundPoint p = point(HunterCell.x(cell) + .5, HunterCell.z(cell) + .5);
             int x = (int) Math.round(p.x()), y = (int) Math.round(p.z());
             if (!inside(x, y)) continue;
-            int color = HunterAtlasData.Marker.CHECK.color;
+            int color = HunterMapTheme.VISIT;
             surface.box(x - VISIT_HALF, y - VISIT_HALF, x + VISIT_HALF + 1, y - VISIT_HALF + 1, color);
             surface.box(x - VISIT_HALF, y + VISIT_HALF, x + VISIT_HALF + 1, y + VISIT_HALF + 1, color);
             surface.box(x - VISIT_HALF, y - VISIT_HALF, x - VISIT_HALF + 1, y + VISIT_HALF + 1, color);

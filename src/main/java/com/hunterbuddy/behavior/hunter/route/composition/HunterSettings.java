@@ -36,7 +36,7 @@ public final class HunterSettings {
     private final Map<String, IntSupplier> integers = new HashMap<>();
     private final Map<String, DoubleSupplier> decimals = new HashMap<>();
     private Setting<Keybind> mapKey;
-    private Setting<Integer> mapUiScale;
+    private Setting<Double> mapUiScale;
     private Setting<Boolean> waypoints;
     private Setting<Integer> legacyMapRadius;
     private Setting<Integer> legacyMapSize;
@@ -92,10 +92,10 @@ public final class HunterSettings {
             .description("Which trails to follow: both, only 1.12 old trails, or only modern stored trails.").defaultValue(HunterTrailKind.BOTH).build());
         mapKey = group.add(new KeybindSetting.Builder().name("hunter-open-map").description(
             "Open the global trail atlas, even while the module is off. Drag to pan and scroll to zoom.").defaultValue(Keybind.none()).build());
-        mapUiScale = group.add(new IntSetting.Builder().name("hunter-map-ui-scale")
-            .description("Map UI scale: size of the whole map screen, whatever the game interface scale (1, 2 or 3).")
+        mapUiScale = group.add(new DoubleSetting.Builder().name("hunter-map-scale")
+            .description("Map UI scale: size of the whole map screen, whatever the game interface scale (from 1 to 3, in steps of 0.25).")
             .defaultValue(HunterMapUiScale.MIN).min(HunterMapUiScale.MIN).max(HunterMapUiScale.MAX).sliderRange(HunterMapUiScale.MIN, HunterMapUiScale.MAX).build());
-        HunterMapUiScale.bind(mapUiScale::get);
+        HunterMapUiScale.bind(mapUiScale::get, mapUiScale::set);
         group.add(new ButtonSetting("hunter-map-screen", "Open the global trail atlas.", "Open map", HunterMapScreen::open));
         group.add(new ButtonSetting("hunter-reset-map", "Clear only this server's global map atlas. Route reset keeps the atlas.", "Reset map", this::resetMap));
         legacyMapRadius = group.add(new IntSetting.Builder().name("hunter-map-zoom").description("Previous minimap radius, used when creating its HUD element.")

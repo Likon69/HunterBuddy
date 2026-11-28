@@ -53,8 +53,7 @@ final class HunterTerrainRects {
         }
         coarse.forEach((bucket, counts) -> rectangles.add(new HunterAtlasTerrainTile.Rect(
             HunterCell.x(bucket) * (double) step, HunterCell.z(bucket) * (double) step,
-            step, step, HunterAtlasTerrainTile.color(counts, (long) step * step, HunterAtlasTerrainTile.VIVID),
-            HunterAtlasTerrainTile.color(counts, (long) step * step, HunterAtlasTerrainTile.BAND), HunterAtlasCellKind.of(counts))));
+            step, step, HunterAtlasTerrainTile.color(counts, (long) step * step), HunterAtlasCellKind.of(counts))));
         return rectangles;
     }
 }

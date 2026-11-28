@@ -2,16 +2,17 @@ package com.hunterbuddy.behavior.hunter.map.theme;
 
 public final class HunterMapTheme {
     public static final int TERRAIN_KNOWN = 0xff172333;
-    public static final int TERRAIN_MODERN_TRAIL = 0xff60c5ee;
-    public static final int TERRAIN_MODERN_RECEIVED = 0xff5266b8;
-    public static final int TERRAIN_MODERN_FLOWN = 0xff32bc99;
-    public static final int TERRAIN_OLD_TRAIL = 0xfff0a030;
-    public static final int TERRAIN_OLD_RECEIVED = 0xffa86a2a;
-    public static final int TERRAIN_OLD_FLOWN = 0xffc9c24a;
+    private static final int TRAIL_MODERN = 0xffffb21f;
+    private static final int TRAIL_OLD = 0xffb5e61d;
+    private static final double RECEIVED_OPACITY = 0.6;
+    private static final double FLOWN_OPACITY = 0.8;
+    public static final int TERRAIN_MODERN_TRAIL = TRAIL_MODERN;
+    public static final int TERRAIN_MODERN_RECEIVED = fade(TRAIL_MODERN, RECEIVED_OPACITY);
+    public static final int TERRAIN_MODERN_FLOWN = fade(TRAIL_MODERN, FLOWN_OPACITY);
+    public static final int TERRAIN_OLD_TRAIL = TRAIL_OLD;
+    public static final int TERRAIN_OLD_RECEIVED = fade(TRAIL_OLD, RECEIVED_OPACITY);
+    public static final int TERRAIN_OLD_FLOWN = fade(TRAIL_OLD, FLOWN_OPACITY);
     public static final int TERRAIN_FRESH_OTHER = 0xff3e5873;
-    public static final int MINIMAP_TRAIL_BAND = 0xff263e52;
-    public static final int MINIMAP_RECEIVED_BAND = 0xff20374b;
-    public static final int MINIMAP_FLOWN_BAND = 0xff1a3040;
     public static final int MINIMAP_FIELD = 0xff09121d;
     public static final int ICON_OBSIDIAN = 0xff0f0a1b;
     public static final int ICON_PORTAL = 0xff743fc2;
@@ -82,6 +83,15 @@ public final class HunterMapTheme {
     public static final int TRAIL_LINE = 0xff36c8a9;
     public static final int PLAYER_FILL = 0xfff3f6fc;
     public static final int PLAYER_OUTLINE = 0xff10151c;
+    public static final int VISIT = 0xffff8ac6;
+
+    private static int fade(int color, double opacity) {
+        return 0xff000000 | channel(color, TERRAIN_KNOWN, opacity, 16) << 16 | channel(color, TERRAIN_KNOWN, opacity, 8) << 8 | channel(color, TERRAIN_KNOWN, opacity, 0);
+    }
+
+    private static int channel(int color, int under, double opacity, int shift) {
+        return (int) Math.round((color >> shift & 255) * opacity + (under >> shift & 255) * (1 - opacity));
+    }
 
     private HunterMapTheme() {}
 }

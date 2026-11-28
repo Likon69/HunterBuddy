@@ -2,6 +2,7 @@ package com.hunterbuddy.behavior.hunter.map.screen;
 
 import com.hunterbuddy.HunterBuddyAddon;
 import com.hunterbuddy.behavior.bot.CoordinateCensor;
+import com.hunterbuddy.behavior.hunter.map.scale.HunterMapUiScale;
 import com.hunterbuddy.behavior.hunter.map.scale.HunterScaledScreen;
 import com.hunterbuddy.behavior.hunter.journal.activity.HunterActivity;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasCanvas;
@@ -59,6 +60,7 @@ public final class HunterMapScreen extends HunterScaledScreen {
     private static final int LAVA_MENU_HEIGHT = 56;
     private static final int STOP_WIDTH = 76;
     private static final int MARGIN = HunterMapLayout.MARGIN;
+    private static final int TITLE_GAP = 2 * HunterMapButtonMetrics.ACTION_PADDING;
 
     private final HunterMapSelectionClearing clearing = new HunterMapSelectionClearing(this::clearSelectionState, this::cancelOrders);
     private final HunterMapViewport viewport = new HunterMapViewport(this::mapTop, this::viewChanged);
@@ -106,7 +108,7 @@ public final class HunterMapScreen extends HunterScaledScreen {
             @Override public void stopFollowing() { followBot = false; }
         }), viewport, area);
         visible = new HunterMapVisible(server, () -> this.dimension, viewport, layers, selection, this::view);
-        actions = new HunterMapActions(server, () -> this.dimension, selection, confirmations, visible, clearing::forgetOnly);
+        actions = new HunterMapActions(server, () -> this.dimension, selection, confirmations, visible, clearing::forgetOnly, targetSelection::clear);
         selection.restore(server, dimension);
         viewport.centerOnPlayer(dimension, HunterMapViewport.Cause.FOLLOW);
     }
@@ -133,13 +135,14 @@ public final class HunterMapScreen extends HunterScaledScreen {
         toolbar = new HunterMapToolbar(List.of(
             new HunterMapButton(HunterMapTool.DIMENSION, () -> dimensionName(), () -> menus.isOpen(HunterMapMenus.Kind.DIMENSION), () -> toggleMenu(HunterMapMenus.Kind.DIMENSION), HunterMapIcons.CHEVRON),
             new HunterMapButton(HunterMapTool.CENTER, () -> "Center on the bot", () -> false, this::centerOnPlayer, HunterMapIcons.CENTER),
-            new HunterMapButton(HunterMapTool.FIT, () -> "Fit the whole map", () -> false, this::fit, HunterMapIcons.FIT),
             new HunterMapButton(HunterMapTool.TRACK, () -> "Track the bot", () -> followBot, () -> followBot = !followBot, HunterMapIcons.TRACK),
             new HunterMapButton(HunterMapTool.LAYERS, () -> "Layers", () -> menus.isOpen(HunterMapMenus.Kind.LAYERS), () -> toggleMenu(HunterMapMenus.Kind.LAYERS), HunterMapIcons.LAYERS),
             new HunterMapButton(HunterMapTool.OVERLAY, () -> "Overlay other trails: " + (overlay ? "on" : "off"), () -> overlay, () -> overlay = !overlay, HunterMapIcons.OVERLAY),
             new HunterMapButton(HunterMapTool.HELP, () -> "Help", () -> menus.isOpen(HunterMapMenus.Kind.HELP), () -> toggleMenu(HunterMapMenus.Kind.HELP), HunterMapIcons.HELP),
             new HunterMapButton(HunterMapTool.DATA, () -> "Map data", () -> menus.isOpen(HunterMapMenus.Kind.DATA), () -> toggleMenu(HunterMapMenus.Kind.DATA), HunterMapIcons.CHEVRON),
-            new HunterMapButton(HunterMapTool.HIDE_COORDINATES, () -> "Hide coords", CoordinateCensor::active, CoordinateCensor::toggle)), textRenderer, menus::beforeControl);
+            new HunterMapButton(HunterMapTool.HIDE_COORDINATES, () -> "Hide coords", CoordinateCensor::active, CoordinateCensor::toggle),
+            new HunterMapButton(HunterMapTool.UI_SMALLER, () -> "UI -", () -> false, () -> { HunterMapUiScale.smaller(); rescale(); }),
+            new HunterMapButton(HunterMapTool.UI_LARGER, () -> "UI +", () -> false, () -> { HunterMapUiScale.larger(); rescale(); })), textRenderer, menus::beforeControl);
     }
 
     private HunterMapControlState controlsState() { return HunterMapControlState.from(HunterBotStatus.current()); }
@@ -185,7 +188,7 @@ public final class HunterMapScreen extends HunterScaledScreen {
         rendering.prepare();
         int globalLeft = pauseButton.visible() ? pauseButton.left(textRenderer, pauseRight())
             : botControls.left(textRenderer, powerButton.left(textRenderer, powerRight()) - HunterMapEdgeButton.GAP);
-        toolbar.prepare(width - MARGIN, MARGIN * 3 + textRenderer.getWidth("HUNTERBOT"), globalLeft - HunterMapEdgeButton.GAP - stateWidth());
+        toolbar.prepare(width - MARGIN, MARGIN * 2 + textRenderer.getWidth("HUNTERBOT") + TITLE_GAP, globalLeft - HunterMapEdgeButton.GAP - stateWidth());
         mapTop = barBottom() + (!showsThePlayersDimension() || pointPlacement.active() ? HunterMapLayout.CONTEXT_STATUS_HEIGHT : 0);
     }
 
@@ -200,7 +203,7 @@ public final class HunterMapScreen extends HunterScaledScreen {
                 new HunterMapSelectionPanel.Display(this::showsThePlayersDimension, () -> HunterLineCoverage.panel(server), () -> HunterAtlasMaps.atlas(server, dimension).plan())),
             new HunterMapActionsPanel(this::chosenTarget, target -> HunterMapActionEntries.of(target, actions, showsThePlayersDimension()), this::showsThePlayersDimension),
             new HunterMapGroupPanel(this::chosenGroup, this::chooseMark),
-            new HunterMapPointsPanel(() -> HunterMapVisitNumbers.of(HunterAtlasMaps.atlas(server, dimension).visits()), pointPlacement, this::showsThePlayersDimension),
+            new HunterMapPointsPanel(() -> HunterMapVisitNumbers.of(HunterAtlasMaps.atlas(server, dimension).visits()), pointPlacement, () -> showsThePlayersDimension() && !selection.ids().isEmpty()),
             new HunterMapFoundPanel(() -> HunterAtlasMaps.atlas(server, dimension), () -> dimension, layers, this::zoneBranches, this::goTo)));
     }
 
@@ -213,7 +216,7 @@ public final class HunterMapScreen extends HunterScaledScreen {
     private void goTo(HunterAtlasData.Mark mark) {
         viewport.focusMark(mark);
         followBot = false;
-        if (showsThePlayersDimension()) chooseMark(mark);
+        if (showsThePlayersDimension() && !mark.marker().portal()) chooseMark(mark);
     }
 
     private HunterAtlasTarget chosenTarget() {
@@ -309,12 +312,12 @@ public final class HunterMapScreen extends HunterScaledScreen {
         context.fill(0, 0, width, barBottom(), HunterMapTheme.BAR);
         int controlsLeft = pauseButton.visible() ? pauseButton.left(textRenderer, pauseRight()) : powerButton.left(textRenderer, powerRight());
         context.drawText(textRenderer, Text.literal(textRenderer.trimToWidth("HUNTERBOT", Math.max(0, controlsLeft - MARGIN * 2))).formatted(Formatting.BOLD), MARGIN * 2,
-            (HunterMapButtonMetrics.BAR - textRenderer.fontHeight) / 2 + 1, HunterMapTheme.TITLE, false);
+            (HunterMapButtonMetrics.BAR - textRenderer.fontHeight) / 2 + 1, HunterMapTheme.TITLE, true);
         drawState(context, controlsLeft);
         String contextLabel = !showsThePlayersDimension() ? "READ ONLY - view the bot dimension to issue orders"
             : pointPlacement.active() ? "PLACING LOOK POINTS - click the band | Esc: done" : "";
         if (!contextLabel.isEmpty()) context.drawText(textRenderer, textRenderer.trimToWidth(contextLabel, width - MARGIN * 2), MARGIN,
-            mapTop() - HunterMapLayout.CONTEXT_STATUS_HEIGHT, HunterMapTheme.HIGHLIGHT, false);
+            mapTop() - HunterMapLayout.CONTEXT_STATUS_HEIGHT, HunterMapTheme.HIGHLIGHT, true);
     }
 
     private void drawState(DrawContext context, int controlsLeft) {
@@ -326,7 +329,7 @@ public final class HunterMapScreen extends HunterScaledScreen {
         };
         int textLeft = controlsLeft - HunterMapEdgeButton.GAP - textRenderer.getWidth(state.label());
         int middle = HunterMapButtonMetrics.BAR / 2;
-        context.drawText(textRenderer, state.label(), textLeft, middle - textRenderer.fontHeight / 2 + 1, color, false);
+        context.drawText(textRenderer, state.label(), textLeft, middle - textRenderer.fontHeight / 2 + 1, color, true);
         HunterMapIcons.DOT.draw(context, textLeft - HunterMapIcons.SIZE / 2 - 2, middle, color);
     }
 
@@ -452,7 +455,7 @@ public final class HunterMapScreen extends HunterScaledScreen {
     private boolean chooseGroupAt(Click click) {
         if (!pointer.inMapArea(click) || click.button() != 0 || pointPlacement.active()) return false;
         HunterAtlasCanvas probe = new HunterAtlasCanvas(null, view(), new HunterGroundPoint(click.x(), click.y()), selection.ids());
-        HunterAtlasScene.Group group = probe.group(HunterAtlasMaps.atlas(server, dimension));
+        HunterAtlasScene.Group group = probe.selectableGroup(HunterAtlasMaps.atlas(server, dimension));
         if (group == null || group.marks().size() <= 1) return false;
         noteSelection(click, "reason=marker-group markers=" + group.marks().size());
         if (showsThePlayersDimension()) {
@@ -491,5 +494,4 @@ public final class HunterMapScreen extends HunterScaledScreen {
 
     private void centerOnPlayer() { viewport.centerOnPlayer(dimension, HunterMapViewport.Cause.GESTURE); }
 
-    private void fit() { viewport.fit(server, dimension, frame()); }
 }

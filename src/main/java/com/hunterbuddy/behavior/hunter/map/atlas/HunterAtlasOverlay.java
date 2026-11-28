@@ -19,7 +19,7 @@ final class HunterAtlasOverlay {
     }
 
     void drawBands(HunterAtlasScene.Frame frame, double factor, Set<String> selected) {
-        for (var rectangle : frame.trails()) area(rectangle, factor, rectangle.band() & 0xffffff | LINE_ALPHA);
+        for (var rectangle : frame.trails()) area(rectangle, factor, rectangle.color() & 0xffffff | LINE_ALPHA);
         lines(frame, factor, path -> path.hit().line() != null && selected.contains(path.hit().line().id()));
     }
 

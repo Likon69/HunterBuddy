@@ -3,15 +3,18 @@ package com.hunterbuddy.behavior.hunter.map.atlas;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterHighways;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 
 final class HunterAtlasPixels implements HunterAtlasCanvas.Surface {
     private final DrawContext context;
+    private final TextRenderer text;
     private final HunterAtlasData.Bounds screen;
     private final HunterAtlasTerrainTexture terrain;
 
-    HunterAtlasPixels(DrawContext context, HunterAtlasData.Bounds screen, HunterAtlasTerrainTexture terrain) {
+    HunterAtlasPixels(DrawContext context, TextRenderer text, HunterAtlasData.Bounds screen, HunterAtlasTerrainTexture terrain) {
         this.context = context;
+        this.text = text;
         this.screen = screen;
         this.terrain = terrain;
     }
@@ -43,7 +46,7 @@ final class HunterAtlasPixels implements HunterAtlasCanvas.Surface {
 
     @Override
     public void text(int x, int y, String text, int color) {
-        if (context != null) context.drawText(net.minecraft.client.MinecraftClient.getInstance().textRenderer, text, x, y, color, false);
+        if (context != null) context.drawText(this.text, text, x, y, color, true);
     }
 
     @Override

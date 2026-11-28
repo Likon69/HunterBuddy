@@ -13,11 +13,9 @@ public final class HunterMapActionEntries {
         void forget(HunterAtlasData.Mark mark);
         void go(HunterAtlasData.Mark mark);
         void goCell(HunterAtlasTarget target);
-        String crossPortalLabel(HunterAtlasData.Mark mark);
         String crossLookLabel(HunterAtlasTarget target);
         void crossLook(HunterAtlasTarget target);
         boolean onTrailCell(HunterAtlasTarget target);
-        void crossPortal(HunterAtlasData.Mark mark);
         String forgetExploredLabel();
         void forgetExplored();
         boolean forgetExploredAvailable();
@@ -77,13 +75,6 @@ public final class HunterMapActionEntries {
         if (target.mark().id().startsWith(HunterAtlas.EXIT_PREFIX)) {
             return List.of(new Entry("Follow from this exit", () -> actions.go(target.mark())), new Entry("Forget this point", () -> actions.forget(target.mark()), HunterMapButtonStyle.DESTRUCTIVE));
         }
-        if (crossable(target.mark().marker())) {
-            return List.of(new Entry(actions.crossPortalLabel(target.mark()), () -> actions.crossPortal(target.mark())));
-        }
         return List.of();
-    }
-
-    private static boolean crossable(HunterAtlasData.Marker marker) {
-        return marker == HunterAtlasData.Marker.PORTAL || marker == HunterAtlasData.Marker.USER_PORTAL || marker == HunterAtlasData.Marker.USED_PORTAL;
     }
 }

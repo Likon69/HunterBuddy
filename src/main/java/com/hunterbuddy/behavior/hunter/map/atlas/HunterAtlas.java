@@ -65,6 +65,7 @@ public final class HunterAtlas {
     private volatile HunterAtlasData.Activity activity = HunterAtlasData.Activity.IDLE;
     private volatile HunterAtlasData.Fates fates = HunterAtlasData.Fates.NONE;
     private volatile Set<Long> veil = Set.of();
+    private String frontierLogged = "";
     private volatile Set<Long> visits = Set.of();
     private volatile HunterAtlasPlan otherLine = HunterAtlasPlan.NONE;
     private volatile HunterAtlasPlan plan = HunterAtlasPlan.NONE;
@@ -154,6 +155,12 @@ public final class HunterAtlas {
         Set<Long> frozen = frozen(next);
         if (!veil.equals(frozen)) sceneRevision++;
         veil = frozen;
+    }
+
+    boolean frontierMarksChanged(String listed) {
+        if (listed.equals(frontierLogged)) return false;
+        frontierLogged = listed;
+        return true;
     }
 
     static Set<Long> frozen(Set<Long> cells) { return LongSets.unmodifiable(new LongOpenHashSet(cells)); }
@@ -344,10 +351,10 @@ public final class HunterAtlas {
     }
 
     public List<HunterAtlasData.Mark> marks() {
-        List<HunterAtlasData.Mark> found = new ArrayList<>();
-        for (HunterAtlasData.Tile tile : tiles.values()) found.addAll(tile.marks().values());
-        for (Map<String, HunterAtlasData.Mark> queued : queuedMarks.values()) found.addAll(queued.values());
-        return found;
+        Map<String, HunterAtlasData.Mark> found = new LinkedHashMap<>();
+        for (HunterAtlasData.Tile tile : tiles.values()) tile.marks().values().forEach(mark -> found.put(HunterAtlasMarks.key(mark), mark));
+        for (Map<String, HunterAtlasData.Mark> queued : queuedMarks.values()) queued.values().forEach(mark -> found.put(HunterAtlasMarks.key(mark), mark));
+        return new ArrayList<>(found.values());
     }
 
     public List<HunterAtlasData.Mark> marks(HunterAtlasData.Marker marker) { return marks().stream().filter(mark -> mark.marker() == marker).toList(); }

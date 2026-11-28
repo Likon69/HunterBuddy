@@ -2,7 +2,6 @@ package com.hunterbuddy.behavior.hunter.map.screen;
 
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasCanvas;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasData;
-import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasMaps;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterWorldLimit;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
@@ -55,15 +54,6 @@ final class HunterMapViewport {
     }
 
     void centerOn(HunterGroundPoint point, Cause cause) { move(point, scale, cause); }
-
-    void fit(String server, HunterDimension dimension, Frame frame) {
-        HunterAtlasData.Bounds bounds = HunterAtlasMaps.atlas(server, dimension).bounds();
-        if (bounds == null) return;
-        HunterGroundPoint next = new HunterGroundPoint((bounds.minX() + bounds.maxX()) / 2, (bounds.minZ() + bounds.maxZ()) / 2);
-        double zoom = Math.clamp(Math.min((frame.width() - MARGIN * 2.0) / Math.max(1, bounds.maxX() - bounds.minX()),
-            (frame.height() - top() - frame.bottom() - MARGIN * 2.0) / Math.max(1, bounds.maxZ() - bounds.minZ())), minScale(frame), MAX_SCALE);
-        move(next, zoom, Cause.GESTURE);
-    }
 
     private static final int MARGIN = HunterMapLayout.MARGIN;
 

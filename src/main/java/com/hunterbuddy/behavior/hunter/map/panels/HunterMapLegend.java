@@ -49,7 +49,7 @@ public final class HunterMapLegend implements HunterMapMenu {
         var rows = HunterMapLegendContent.rows();
         layout(text, viewport, rows);
         HunterMapRound.fill(context, x, y, x + width, y + height, HunterMapTheme.PANEL, 5);
-        context.drawText(text, "CONTROLS / LEGEND", x + PADDING, y + PADDING, HunterMapTheme.ACCENT, false);
+        context.drawText(text, "CONTROLS / LEGEND", x + PADDING, y + PADDING, HunterMapTheme.ACCENT, true);
         context.enableScissor(x, y + HEADER, x + width, y + height - PADDING);
         String tooltip = drawRows(context, text, viewport, rows);
         context.disableScissor();
@@ -67,7 +67,7 @@ public final class HunterMapLegend implements HunterMapMenu {
             drawSymbol(context, row, x + PADDING, top);
             if (row.symbol() == HunterMapLegendContent.Symbol.SECTION) left = x + PADDING;
             String label = row.marker() == null ? row.label() : row.marker().letter + "  " + row.label();
-            context.drawText(text, text.trimToWidth(label, Math.max(0, x + width - PADDING - left)), left, top, row.color(), false);
+            context.drawText(text, text.trimToWidth(label, Math.max(0, x + width - PADDING - left)), left, top, row.color(), true);
             if (viewport.mouse().x() >= x && viewport.mouse().x() < x + width && viewport.mouse().y() >= top && viewport.mouse().y() < top + rowHeight) tooltip = label;
         }
         return tooltip;

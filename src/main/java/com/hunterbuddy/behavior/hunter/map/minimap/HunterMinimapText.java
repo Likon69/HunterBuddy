@@ -4,8 +4,12 @@ import com.hunterbuddy.behavior.bot.CoordinateCensor;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasMeteor;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
 import java.util.function.LongConsumer;
+import meteordevelopment.meteorclient.renderer.text.TextRenderer;
 import meteordevelopment.meteorclient.renderer.text.VanillaTextRenderer;
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.utils.render.color.Color;
@@ -18,6 +22,8 @@ final class HunterMinimapText implements Runnable, HunterAtlasMeteor.Text {
     private static final double MARK_SCALE = 1;
     private static final double PADDING = HunterMinimapFrame.PADDING;
     private static final int COLOR_CACHE_LIMIT = 64;
+    private static final double VANILLA_FACTOR = 2;
+    private static final String ELLIPSIS = "...";
     private final List<Label> marks = new ArrayList<>();
     private final Int2ObjectOpenHashMap<Color> colors = new Int2ObjectOpenHashMap<>();
     private final LongConsumer timing;
@@ -37,7 +43,7 @@ final class HunterMinimapText implements Runnable, HunterAtlasMeteor.Text {
 
     void renderCost(long nanos) { geometryNanos = nanos; }
 
-    @Override public double width(String label) { return MinecraftClient.getInstance().textRenderer.getWidth(label) * MARK_SCALE; }
+    @Override public double width(String label) { return measure(label, MARK_SCALE); }
 
     @Override public void draw(int x, int y, String label, int color) { marks.add(new Label(CoordinateCensor.apply(label), x, y, MARK_SCALE, color)); }
 
@@ -56,14 +62,25 @@ final class HunterMinimapText implements Runnable, HunterAtlasMeteor.Text {
         dimension = fit(view.dimensionLabel(), badge.width() - (HunterMinimapFrame.ICON + PADDING * 2) * scale, SMALL_SCALE * fontScale);
         session = fit(view.session(), layout.footer().width() - padding * 2, SMALL_SCALE * fontScale);
         percent = view.showsCoverage() ? view.coverage() + "%" : "";
-        distanceWidth = MinecraftClient.getInstance().textRenderer.getWidth(view.distance()) * SMALL_SCALE * fontScale;
+        distanceWidth = measure(view.distance(), SMALL_SCALE * fontScale);
     }
 
     private String fit(String text, double width, double scale) {
-        var renderer = MinecraftClient.getInstance().textRenderer;
-        int available = Math.max(0, (int) (width / scale));
-        if (renderer.getWidth(text) <= available) return text;
-        return renderer.trimToWidth(text, Math.max(0, available - renderer.getWidth("..."))) + "...";
+        if (measure(text, scale) <= width) return text;
+        String kept = text;
+        while (!kept.isEmpty() && measure(kept + ELLIPSIS, scale) > width) kept = kept.substring(0, kept.length() - 1);
+        return kept + ELLIPSIS;
+    }
+
+    private double measure(String text, double scale) {
+        TextRenderer font = TextRenderer.get();
+        if (font instanceof VanillaTextRenderer) return MinecraftClient.getInstance().textRenderer.getWidth(text) * scale;
+        font.begin(scale / VANILLA_FACTOR, true, false);
+        try {
+            return font.getWidth(text);
+        } finally {
+            font.end();
+        }
     }
 
     private Color color(int packed) {
@@ -76,37 +93,59 @@ final class HunterMinimapText implements Runnable, HunterAtlasMeteor.Text {
 
     @Override public void run() {
         long started = System.nanoTime();
-        VanillaTextRenderer renderer = VanillaTextRenderer.INSTANCE;
+        TextRenderer font = TextRenderer.get();
+        if (font instanceof VanillaTextRenderer vanilla) drawVanilla(vanilla);
+        else drawFont(font);
+        timing.accept(geometryNanos + System.nanoTime() - started);
+    }
+
+    private void drawVanilla(VanillaTextRenderer renderer) {
         boolean previous = renderer.scaleIndividually;
         renderer.scaleIndividually = true;
         renderer.begin();
         try {
-            for (Label mark : marks) drawLabel(renderer, mark);
-            drawReadout(renderer);
+            labels(label -> drawGrid(renderer, label));
         } finally {
             renderer.end();
             renderer.scaleIndividually = previous;
-            timing.accept(geometryNanos + System.nanoTime() - started);
         }
     }
 
-    private void drawLabel(VanillaTextRenderer renderer, Label label) {
+    private void labels(Consumer<Label> draw) {
+        marks.forEach(draw);
+        readout(draw);
+    }
+
+    private void drawGrid(VanillaTextRenderer renderer, Label label) {
         renderer.scale = HunterMinimapFontGrid.scale(label.scale());
         renderer.render(label.text(), HunterMinimapFontGrid.origin(label.x(), renderer.scale), HunterMinimapFontGrid.origin(label.y(), renderer.scale), color(label.color()), false);
     }
 
-    private void drawReadout(VanillaTextRenderer renderer) {
+    private void drawFont(TextRenderer font) {
+        Map<Double, List<Label>> bySize = new LinkedHashMap<>();
+        labels(label -> bySize.computeIfAbsent(label.scale(), ignored -> new ArrayList<>()).add(label));
+        bySize.forEach((scale, group) -> {
+            font.begin(scale / VANILLA_FACTOR);
+            try {
+                for (Label label : group) font.render(label.text(), label.x(), label.y(), color(label.color()), false);
+            } finally {
+                font.end();
+            }
+        });
+    }
+
+    private void readout(Consumer<Label> draw) {
         var header = layout.header();
         var badge = HunterMinimapFrame.badge(layout, fitted);
         double scale = layout.scale(), fontScale = HunterMinimapFontGrid.scale(scale), padding = PADDING * scale;
-        drawLabel(renderer, new Label(status, header.x() + (PADDING * 2 + HunterMinimapFrame.DOT) * scale, header.y() + padding, HEADER_SCALE * fontScale, HunterMinimapFrame.TITLE.getPacked()));
-        if (layout.outer().width() >= HunterMinimapFrame.COMPACT_WIDTH) drawLabel(renderer,
+        draw.accept(new Label(status, header.x() + (PADDING * 2 + HunterMinimapFrame.DOT) * scale, header.y() + padding, HEADER_SCALE * fontScale, HunterMinimapFrame.TITLE.getPacked()));
+        if (layout.outer().width() >= HunterMinimapFrame.COMPACT_WIDTH) draw.accept(
             new Label(dimension, badge.x() + (PADDING + HunterMinimapFrame.ICON) * scale, badge.y() + padding / 2, SMALL_SCALE * fontScale, HunterMinimapFrame.TITLE.getPacked()));
-        drawLabel(renderer, new Label(session, layout.footer().x() + padding, layout.footer().y() + padding / 2, SMALL_SCALE * fontScale, HunterMinimapFrame.TITLE.getPacked()));
-        drawLabel(renderer, new Label(fitted.distance(), layout.map().right() - padding - distanceWidth, layout.map().y() + padding, SMALL_SCALE * fontScale, HunterMinimapFrame.TITLE.getPacked()));
-        if (fitted.showsCoverage()) drawLabel(renderer, new Label(percent, layout.progress().right() - HunterMinimapFrame.PERCENT_RESERVE * scale,
+        draw.accept(new Label(session, layout.footer().x() + padding, layout.footer().y() + padding / 2, SMALL_SCALE * fontScale, HunterMinimapFrame.TITLE.getPacked()));
+        draw.accept(new Label(fitted.distance(), layout.map().right() - padding - distanceWidth, layout.map().y() + padding, SMALL_SCALE * fontScale, HunterMinimapFrame.TITLE.getPacked()));
+        if (fitted.showsCoverage()) draw.accept(new Label(percent, layout.progress().right() - HunterMinimapFrame.PERCENT_RESERVE * scale,
             layout.progress().y() + padding / 2, HEADER_SCALE * fontScale, HunterMinimapFrame.TITLE.getPacked()));
-        if (fitted.refused()) drawLabel(renderer, new Label("Refused", layout.map().x() + padding, layout.map().bottom() - padding * 2, SMALL_SCALE * fontScale, HunterMinimapFrame.WARNING.getPacked()));
+        if (fitted.refused()) draw.accept(new Label("Refused", layout.map().x() + padding, layout.map().bottom() - padding * 2, SMALL_SCALE * fontScale, HunterMinimapFrame.WARNING.getPacked()));
     }
 
     void drawDirection(HudRenderer renderer, HunterMinimapDirection direction) {

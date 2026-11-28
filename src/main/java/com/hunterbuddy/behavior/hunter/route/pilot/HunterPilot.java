@@ -130,7 +130,6 @@ public final class HunterPilot {
 
     public void noteMovement(Sensors sensors) { progress.noteMovement(sensors); }
 
-    public HunterTurnBacks turnBacks() { return exitsRun.turnBacks(); }
     public List<HunterExit> exitState() { return exitsRun.exitState(); }
 
 

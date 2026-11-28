@@ -12,6 +12,8 @@ public abstract class HunterScaledScreen extends Screen {
 
     protected abstract void populate();
 
+    protected final void rescale() { init(); }
+
     protected abstract void paint(DrawContext context, int mouseX, int mouseY, float delta);
 
     protected abstract boolean clicked(Click click, boolean doubled);

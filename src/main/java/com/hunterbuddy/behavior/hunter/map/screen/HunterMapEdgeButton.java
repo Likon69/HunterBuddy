@@ -62,7 +62,7 @@ final class HunterMapEdgeButton {
             icon.get().draw(context, at + HunterMapIcons.SIZE / 2, TOP + HEIGHT / 2, colors.text());
             at += iconSpan();
         }
-        context.drawText(text, label.get(), at, TOP + (HEIGHT - text.fontHeight) / 2 + 1, colors.text(), false);
+        context.drawText(text, label.get(), at, TOP + (HEIGHT - text.fontHeight) / 2 + 1, colors.text(), true);
         if (hovered && !tooltip.isEmpty()) HunterMapTooltip.show(text, Text.literal(tooltip), mouse.x(), mouse.y());
     }
 

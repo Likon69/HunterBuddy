@@ -60,7 +60,6 @@ public final class HunterPilotExits {
 
     private final HunterCurrentReturn current;
 
-    private final HunterTurnBacks turnBacks;
 
     boolean activityReturning() { return current.active(); }
 
@@ -86,7 +85,6 @@ public final class HunterPilotExits {
         forks.register(session.dimension(), new HunterFrontPath.Found(observed.outcome(), List.of(), observed.tie(), others, observed.census()));
     }
 
-    HunterTurnBacks turnBacks() { return turnBacks; }
 
     List<HunterExit> exitState() { return exits.snapshot(); }
 
@@ -99,7 +97,6 @@ public final class HunterPilotExits {
         else if (!lineRun.lineToFly()) crossingRun.noteCrossHeadingNode(null);
         orders.cancelDirect("restore");
         newExits.clear();
-        turnBacks.clear();
         peeks.reset();
         exits.restore(saved.stream().filter(exit -> !HunterExitRegistry.user(exit)).toList());
     }
@@ -176,8 +173,7 @@ public final class HunterPilotExits {
         crossingOrders = orders.crossings();
         headings = new HunterTrailHeadings(position, branch, player);
         HunterReturnWhy why = new HunterReturnWhy();
-        turnBacks = new HunterTurnBacks(session);
-        current = new HunterCurrentReturn(runtime, orders, exits, position, headings, why, turnBacks);
+        current = new HunterCurrentReturn(runtime, orders, exits, position, headings, why);
         peeks = new HunterExitPeeks(exits, forks, position, runtime, runState, session, current, newExits, frontDeparture);
         decision = new HunterReturnDecision(position, goalsRun, exits, forks, runtime, session, navigation, player, branch, settings, runState, known, why, current, peeks, newExits, frontDeparture, headings, orders, crossingOrders, passageZones);
     }
