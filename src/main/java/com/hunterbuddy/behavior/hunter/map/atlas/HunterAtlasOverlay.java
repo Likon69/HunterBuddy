@@ -7,7 +7,6 @@ import java.util.function.Predicate;
 
 final class HunterAtlasOverlay {
     private static final int LINE_ALPHA = 0xcc000000;
-    private static final int FILL = HunterMapTheme.OVERLAY & 0xffffff | 0x26000000;
     private static final int LINE = HunterMapTheme.OVERLAY & 0xffffff | LINE_ALPHA;
     private final HunterAtlasCanvas.Surface surface;
     private final HunterAtlasCanvas.View view;
@@ -17,11 +16,6 @@ final class HunterAtlasOverlay {
         this.surface = surface;
         this.view = view;
         this.projection = projection;
-    }
-
-    void draw(HunterAtlasScene.Frame frame, double factor) {
-        for (var rectangle : frame.trails()) area(rectangle, factor, FILL);
-        lines(frame, factor, path -> true);
     }
 
     void drawBands(HunterAtlasScene.Frame frame, double factor, Set<String> selected) {

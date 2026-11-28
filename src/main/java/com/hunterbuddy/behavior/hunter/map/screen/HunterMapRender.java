@@ -45,7 +45,6 @@ final class HunterMapRender {
     private final HunterMapStatusBar statusBar;
     private final HunterAtlasTerrainTexture terrainTexture = new HunterAtlasTerrainTexture();
     private static final int GRID_STEP = 53;
-    private final HunterTrailFrameCost trailCost = new HunterTrailFrameCost();
     private final HunterHighwayLines highwayLines = new HunterHighwayLines();
 
     HunterMapRender(Sources sources, Display display, HunterMapBranchSelection selection, HunterMapAreaSelection area) {
@@ -110,11 +109,8 @@ final class HunterMapRender {
         context.enableScissor(0, top(), screen.width, Math.max(top() + 1, screen.height - bottom()));
         HunterAtlas atlas = HunterAtlasMaps.atlas(server, shown);
         canvas.highways(highwayLines, shown);
-        long started = System.nanoTime();
         canvas.drawTerrain(atlas, 1);
-        int segments = canvas.drawTrails(atlas);
         if (overlay.getAsBoolean()) canvas.overlayBands(HunterAtlasMaps.atlas(server, shown.opposite()), shown.opposite().project(1));
-        trailCost.note(System.nanoTime() - started, segments);
         canvas.drawLines(atlas, 1, layer);
         if (targetShown.getAsBoolean() && mouse.z() >= top() && mouse.z() < screen.height - bottom()) canvas.highlight(atlas, canvas.target(atlas), HunterMapTheme.ACCENT);
         canvas.selectionPlan(HunterSelectionView.shown(server), shown);

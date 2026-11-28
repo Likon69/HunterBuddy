@@ -16,6 +16,7 @@ public final class HunterAtlasGlyphs {
     private static final double DIAMOND_ROTATION = Math.PI / 4;
     private static final int GOAL_RING_RADIUS = 12;
     private static final int GOAL_DOT_RADIUS = 5;
+    private static final int GOAL_DOT_MIN_RADIUS = 2;
     private static final int GOAL_DASH = 3;
     private static final double ARROW_TIP = 10.5;
     private static final double ARROW_TAIL = 10.5;
@@ -104,7 +105,7 @@ public final class HunterAtlasGlyphs {
     }
 
     private void goal(int x, int y, double scale) {
-        int radius = Math.max(GOAL_DOT_RADIUS, (int) Math.round(GOAL_RING_RADIUS * scale));
+        int radius = (int) Math.round(GOAL_RING_RADIUS * scale), dot = Math.max(GOAL_DOT_MIN_RADIUS, (int) Math.round(GOAL_DOT_RADIUS * scale));
         int steps = (int) Math.round(2 * Math.PI * radius);
         for (int step = 0; step < steps; step++) {
             if (step / GOAL_DASH % 2 != 0) continue;
@@ -112,8 +113,8 @@ public final class HunterAtlasGlyphs {
             surface.box(x + (int) Math.round(Math.cos(angle) * radius), y + (int) Math.round(Math.sin(angle) * radius), x + (int) Math.round(Math.cos(angle) * radius) + 1,
                 y + (int) Math.round(Math.sin(angle) * radius) + 1, HunterMapTheme.GOAL_RING);
         }
-        disc(x, y, GOAL_DOT_RADIUS, HunterMapTheme.GOAL_EDGE);
-        disc(x, y, GOAL_DOT_RADIUS - 1, HunterMapTheme.GOAL_DOT);
+        disc(x, y, dot, HunterMapTheme.GOAL_EDGE);
+        disc(x, y, dot - 1, HunterMapTheme.GOAL_DOT);
     }
 
     private void disc(int cx, int cy, int radius, int color) {

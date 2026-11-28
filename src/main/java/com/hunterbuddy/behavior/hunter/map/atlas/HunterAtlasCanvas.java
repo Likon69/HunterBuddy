@@ -28,13 +28,10 @@ public final class HunterAtlasCanvas {
     private static final int VISIT_LABEL_HEIGHT = 9;
     private static final long NO_VISIT = Long.MIN_VALUE;
     private static final int HIGHWAY_COLOR = 0x66a0a0a0;
-    private static final int MINIMAP_TRAIL_WIDTH = 1;
-    private static final int TRAIL_LEVEL_MAX = 24;
-    private static final int TRAIL_LINE_WIDTH = 2;
     private static final int SELECTED_COLOR = HunterMapTheme.SELECTED;
     private static final int PLAN_REACHED_COLOR = HunterMapTheme.PLAN_REACHED & 0xffffff | 0x4d000000;
     private static final int PLAN_UNREACHED_COLOR = HunterMapTheme.PLAN_UNREACHED & 0xffffff | 0x4d000000;
-    private static final int RETURN_POINT_COLOR = HunterAtlasData.Role.RETURN.color;
+    private static final int RETURN_POINT_COLOR = 0xff4de1ff;
     private static final int VEIL_COLOR = HunterMapTheme.SELECTED & 0xffffff | 0x59000000;
     private static final int STEP_RADIUS = 8;
     private static final int STEP_FILL = HunterMapTheme.STEP_FILL;
@@ -42,7 +39,6 @@ public final class HunterAtlasCanvas {
     private final Surface surface;
     private final HunterAtlasGlyphs glyphs;
     private final HunterAtlasOverlay overlay;
-    private final HunterAtlasStroke stroke = new HunterAtlasStroke();
     private final View view;
     private final HunterGroundPoint mouse;
     private final Set<String> selected;
@@ -54,7 +50,6 @@ public final class HunterAtlasCanvas {
     public enum Layer { PRIMARY, READ_ONLY }
     enum PlanOrigin { LOCAL, PROJECTED }
     interface Surface {
-        default void solid(HunterAtlasStroke stroke, int color, int width) { line(new Segment(stroke.x1(), stroke.y1(), stroke.x2(), stroke.y2()), color, width, 0, false); }
         void box(int left, int top, int right, int bottom, int color);
         void line(Segment segment, int color, int width, int grow, boolean dashed);
         void area(double x, double y, double width, double height, double rotation, int color);
@@ -92,8 +87,6 @@ public final class HunterAtlasCanvas {
 
     public void highways(HunterHighwayLines lines, HunterDimension dimension) { highwayLines = lines.within(dimension, bounds(1)); }
 
-    public void overlay(HunterAtlas other, double factor) { overlay.draw(frame(other, factor, true), factor); }
-
     public void overlayBands(HunterAtlas other, double factor) { overlay.drawBands(frame(other, factor, true), factor, selected); }
 
     private void area(HunterAtlasTerrainTile.Rect rect, double factor, int color) {
@@ -107,47 +100,6 @@ public final class HunterAtlasCanvas {
     public void drawTerrain(HunterAtlas atlas, double factor) {
         if (factor == 1 && surface.terrain(view, atlas.terrain())) return;
         for (HunterAtlasTerrainTile.Rect rect : frame(atlas, factor, false).terrain()) area(rect, factor, rect.color());
-    }
-
-    public int drawTrails(HunterAtlas atlas) {
-        if (selected.isEmpty()) return 0;
-        int level = Math.clamp((int) Math.ceil(Math.log(1 / view.scale()) / Math.log(2)), 0, TRAIL_LEVEL_MAX) / 2;
-        List<HunterAtlasScene.Hit> lines = atlas.trailLines(level);
-        var visible = bounds(1);
-        List<HunterAtlasScene.Hit> shown = new ArrayList<>();
-        for (var hit : lines) {
-            if (!isSelected(hit)) continue;
-            if (Math.max(hit.x1(), hit.x2()) < visible.minX() || Math.min(hit.x1(), hit.x2()) > visible.maxX()
-                || Math.max(hit.z1(), hit.z2()) < visible.minZ() || Math.min(hit.z1(), hit.z2()) > visible.maxZ()) continue;
-            shown.add(hit);
-        }
-        for (var hit : shown) drawTrailStroke(hit, HunterMapTheme.TRAIL_SELECTED, TRAIL_LINE_WIDTH + 1);
-        return shown.size();
-    }
-
-    private boolean isSelected(HunterAtlasScene.Hit hit) { return hit.line() != null && selected.contains(hit.line().id()); }
-
-    private void drawTrailStroke(HunterAtlasScene.Hit hit, int color, int width) {
-        double cos = Math.cos(view.rotation()), sin = Math.sin(view.rotation());
-        double ax = (hit.x1() - view.center().x()) * view.scale(), ay = (hit.z1() - view.center().z()) * view.scale();
-        double bx = (hit.x2() - view.center().x()) * view.scale(), by = (hit.z2() - view.center().z()) * view.scale();
-        surface.line(new Segment(middleX() + ax * cos - ay * sin, middleZ() + ax * sin + ay * cos, middleX() + bx * cos - by * sin, middleZ() + bx * sin + by * cos), color, width, 0, false);
-    }
-
-    public void trailCenters(HunterAtlas atlas, int color, double scale) { drawTrailCenters(frame(atlas, 1).trailCenters(), color, Math.max(MINIMAP_TRAIL_WIDTH, (int) Math.round(scale))); }
-
-    void drawTrailCenters(List<HunterAtlasScene.Hit> centers, int color, int width) {
-        var visible = bounds(1);
-        double cos = Math.cos(view.rotation()), sin = Math.sin(view.rotation());
-        for (var hit : centers) {
-            if (Math.max(hit.x1(), hit.x2()) < visible.minX() || Math.min(hit.x1(), hit.x2()) > visible.maxX()
-                || Math.max(hit.z1(), hit.z2()) < visible.minZ() || Math.min(hit.z1(), hit.z2()) > visible.maxZ()) continue;
-            double ax = (hit.x1() - view.center().x()) * view.scale(), ay = (hit.z1() - view.center().z()) * view.scale();
-            double bx = (hit.x2() - view.center().x()) * view.scale(), by = (hit.z2() - view.center().z()) * view.scale();
-            stroke.place(middleX() + ax * cos - ay * sin, middleZ() + ax * sin + ay * cos,
-                middleX() + bx * cos - by * sin, middleZ() + bx * sin + by * cos);
-            surface.solid(stroke, color, width);
-        }
     }
 
     public void drawLines(HunterAtlas atlas, double factor, Layer layer) {
@@ -165,8 +117,7 @@ public final class HunterAtlasCanvas {
             if (projectedPlanPath(origin, path)) continue;
             HunterAtlasScene.Hit hit = path.hit();
             HunterGroundPoint a = point(hit.x1() * factor, hit.z1() * factor), b = point(hit.x2() * factor, hit.z2() * factor);
-            surface.line(new Segment(a.x(), a.z(), b.x(), b.z()), path.role().color, path.role() == HunterAtlasData.Role.RETURN || path.role() == HunterAtlasData.Role.ROUTE ? 2 : 1, 0,
-                path.role() == HunterAtlasData.Role.CROSSING || path.role() == HunterAtlasData.Role.TRANSIT || path.role() == HunterAtlasData.Role.RETRACED);
+            surface.line(new Segment(a.x(), a.z(), b.x(), b.z()), path.role().color, path.role() == HunterAtlasData.Role.ROUTE ? 2 : 1, 0, path.role() == HunterAtlasData.Role.CROSSING);
         }
         for (HunterAtlasScene.Group group : frame.groups()) drawGroup(group, factor);
         if (layer == Layer.PRIMARY) drawVisits(atlas);
@@ -174,8 +125,7 @@ public final class HunterAtlasCanvas {
     }
 
     static boolean projectedPlanPath(PlanOrigin origin, HunterAtlasScene.Path path) {
-        return origin == PlanOrigin.PROJECTED && path.hit().line() == null
-            && (path.role() == HunterAtlasData.Role.ROUTE || path.role() == HunterAtlasData.Role.TRANSIT || path.role() == HunterAtlasData.Role.RETRACED);
+        return origin == PlanOrigin.PROJECTED && path.hit().line() == null && path.role() == HunterAtlasData.Role.ROUTE;
     }
 
     void drawGroup(HunterAtlasScene.Group group, double factor) {

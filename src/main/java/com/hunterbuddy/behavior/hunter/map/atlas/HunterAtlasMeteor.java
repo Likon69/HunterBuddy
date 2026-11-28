@@ -74,13 +74,6 @@ public final class HunterAtlasMeteor implements HunterAtlasCanvas.Surface {
     }
 
     @Override
-    public void solid(HunterAtlasStroke source, int color, int width) {
-        stroke.place(source.x1(), source.y1(), source.x2(), source.y2());
-        boolean visible = stroke.clip(clip);
-        if (visible) stroke(width, paint(color));
-    }
-
-    @Override
     public void line(HunterAtlasCanvas.Segment segment, int color, int width, int grow, boolean dashed) {
         double dx = segment.x2() - segment.x1(), dy = segment.y2() - segment.y1();
         double length = Math.max(Math.abs(dx), Math.abs(dy));

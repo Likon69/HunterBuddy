@@ -64,8 +64,6 @@ public final class HunterPilotExits {
 
     boolean activityReturning() { return current.active(); }
 
-    List<Long> returnPath() { return !current.active() || goalsRun.frontPlan().outcome() != HunterFrontPath.Outcome.RETURN ? List.of() : List.copyOf(goalsRun.frontPlan().path()); }
-
     int exitsCreated() { return exits.created(); }
 
     int exitsForgotten() { return exits.forgottenOldest(); }

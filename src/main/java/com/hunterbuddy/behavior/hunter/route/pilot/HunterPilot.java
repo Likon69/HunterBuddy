@@ -67,7 +67,6 @@ public final class HunterPilot {
     public String returningExit() { return exitsRun.returning(); }
     public String activityReason() { return goalsRun.activityReason(exitsRun.returning(), exitsRun.returnReason()); }
 
-    public List<Long> returnPath() { return exitsRun.returnPath(); }
     public boolean endMode() { return goalsRun.endMode(); }
 
     public void evaluate(Sensors sensors) {

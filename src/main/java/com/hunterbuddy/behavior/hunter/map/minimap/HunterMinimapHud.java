@@ -6,7 +6,6 @@ import com.hunterbuddy.behavior.hunter.journal.activity.HunterJournal;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlas;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasCanvas;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasData;
-import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasMaps;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasMeteor;
 import com.hunterbuddy.behavior.hunter.map.screen.HunterHighwayLines;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterSettings;
@@ -31,6 +30,7 @@ public final class HunterMinimapHud extends HudElement {
     public static final HudElementInfo<HunterMinimapHud> INFO = new HudElementInfo<>(HunterBuddyAddon.HUD_GROUP,
         "HunterMinimap", "Movable and resizable local Hunter trail minimap.", HunterMinimapHud::new);
     private static final double BLOCKS_PER_CHUNK = 16;
+    private static final double GLYPH_SHARE = 0.5;
     private static final double HALF_TURN = Math.PI;
     private static final double QUARTER_TURN = Math.PI / 2;
     private static final double YAW_OFFSET = 90;
@@ -46,9 +46,6 @@ public final class HunterMinimapHud extends HudElement {
     private HunterMinimapLayout layout;
     private HunterAtlasData.Bounds screen;
     private HunterAtlasMeteor surface;
-    private HunterAtlas opposite;
-    private String oppositeServer;
-    private HunterDimension oppositeDimension;
     private final SettingGroup general = settings.getDefaultGroup();
     private final Setting<Integer> mapSize = general.add(new IntSetting.Builder().name("size")
         .description("Minimap width in pixels.").defaultValue(192).min(96).max(512).sliderRange(96, 512).build());
@@ -150,28 +147,18 @@ public final class HunterMinimapHud extends HudElement {
         var canvas = HunterAtlasCanvas.drawingOn(surface, mapView(frame.player()), Set.of());
         if (frame.dimension() != null) canvas.highways(highways, frame.dimension());
         canvas.drawTerrain(frame.atlas(), 1);
-        drawOpposite(canvas, frame);
-        canvas.trailCenters(frame.atlas(), HunterMinimapFrame.ACCENT.getPacked(), layout.scale());
         canvas.drawLines(frame.atlas(), 1, HunterAtlasCanvas.Layer.PRIMARY);
-        canvas.glyphs().activity(frame.activity(), frame.dimension(), layout.scale());
-        canvas.glyphs().player(frame.player(), heading(), layout.scale());
+        canvas.glyphs().activity(frame.activity(), frame.dimension(), glyphScale());
+        canvas.glyphs().player(frame.player(), heading(), glyphScale());
     }
 
-    private void drawOpposite(HunterAtlasCanvas canvas, MapFrame frame) {
-        if (frame.activity().mode() != HunterActivity.Mode.LINE || frame.dimension() == null || frame.activity().server().isEmpty()) return;
-        if (opposite == null || oppositeDimension != frame.dimension() || !frame.activity().server().equals(oppositeServer)) {
-            oppositeServer = frame.activity().server();
-            oppositeDimension = frame.dimension();
-            opposite = HunterAtlasMaps.atlas(oppositeServer, oppositeDimension.opposite());
-        }
-        canvas.overlay(opposite, frame.dimension().opposite().project(1));
-    }
+    private double glyphScale() { return layout.scale() * GLYPH_SHARE; }
 
     private HunterAtlasCanvas.View mapView(HunterGroundPoint player) {
         int radius = mapRadius.get();
         var actual = new HunterMinimapReadout.Player(currentDimension(), player, yaw());
         var center = HunterMinimapDirection.center(actual, orientation(), radius);
-        return new HunterAtlasCanvas.View(center, (screen.maxX() - screen.minX()) / (radius * 2), screen, rotation());
+        return new HunterAtlasCanvas.View(center, (screen.maxX() - screen.minX()) / (radius * 2), screen, rotation(), true, 0);
     }
 
     private static HunterDimension currentDimension() {

@@ -80,7 +80,6 @@ public final class HunterMapTheme {
     public static final int HEADLINE_TITLE = 0xff4ddbb9;
     public static final int BUTTON_OUTLINE = 0xff43546b;
     public static final int TRAIL_LINE = 0xff36c8a9;
-    public static final int TRAIL_SELECTED = 0xff80e9d2;
     public static final int PLAYER_FILL = 0xfff3f6fc;
     public static final int PLAYER_OUTLINE = 0xff10151c;
 

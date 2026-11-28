@@ -49,7 +49,6 @@ public final class HunterAtlasStatus {
         boolean botHere = dimension == world.dimension();
         map.fates(fates(grid, dimension));
         map.activity(botHere ? activity() : HunterAtlasData.Activity.elsewhere(world.dimension().name()));
-        map.returnPath(botHere ? route.pilot().returnPath() : List.of());
         publishExits(map, grid, dimension);
         publishFound(map, dimension);
         publishTurnBacks(map, dimension);

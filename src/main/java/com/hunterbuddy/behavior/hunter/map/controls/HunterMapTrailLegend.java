@@ -15,7 +15,6 @@ public final class HunterMapTrailLegend {
     private static final int SWATCH = 24;
     private static final int DASH = 4;
     private static final int LINE = 3;
-    private static final int SELECTED_LINE = 5;
     private static final int LEGEND_TEXT = 0xffc4cfdf;
     private static final String MODERN = "Modern trail";
     private static final String OLD = "1.12 trail";
@@ -37,10 +36,9 @@ public final class HunterMapTrailLegend {
 
     public void draw(DrawContext context, TextRenderer text, Bounds bounds) {
         var view = dimension.get();
-        String selected = "Selected trail";
-        int rows = overlay.getAsBoolean() ? 4 : 3;
+        int rows = overlay.getAsBoolean() ? 3 : 2;
         int height = rows * ROW + PADDING * 2, top = bounds.bottom() - height - PADDING;
-        int widest = Math.max(text.getWidth(MODERN), Math.max(text.getWidth(OLD), Math.max(text.getWidth(selected), overlay.getAsBoolean() ? text.getWidth(view.overlayLabel()) : 0)));
+        int widest = Math.max(text.getWidth(MODERN), Math.max(text.getWidth(OLD), overlay.getAsBoolean() ? text.getWidth(view.overlayLabel()) : 0));
         int width = Math.min(bounds.width() - PADDING * 2, widest + SWATCH + PADDING * 3);
         footprint = place(bounds, width, height);
         if (footprint == null) return;
@@ -51,10 +49,8 @@ public final class HunterMapTrailLegend {
         band(context, text, at, width, OLD, HunterAtlasCellKind.OLD_TRAIL);
         at += ROW;
         if (overlay.getAsBoolean()) {
-            row(context, text, at, width, view.overlayLabel(), HunterMapTheme.OVERLAY, LINE, true);
-            at += ROW;
+            row(context, text, at, width, view.overlayLabel(), HunterMapTheme.OVERLAY, LINE);
         }
-        row(context, text, at, width, selected, HunterMapTheme.TRAIL_SELECTED, SELECTED_LINE, false);
     }
 
     private void band(DrawContext context, TextRenderer text, int top, int width, String label, HunterAtlasCellKind kind) {
@@ -63,10 +59,9 @@ public final class HunterMapTrailLegend {
         context.drawText(text, text.trimToWidth(label, Math.max(0, width - SWATCH - PADDING * 3)), left + SWATCH + PADDING, top, LEGEND_TEXT, false);
     }
 
-    private void row(DrawContext context, TextRenderer text, int top, int width, String label, int color, int thickness, boolean dashed) {
+    private void row(DrawContext context, TextRenderer text, int top, int width, String label, int color, int thickness) {
         int left = footprint.left() + PADDING + 2, middle = top + text.fontHeight / 2;
-        if (dashed) for (int dash = 0; dash < SWATCH; dash += DASH * 2) context.fill(left + dash, middle, left + dash + DASH, middle + thickness, color);
-        else context.fill(left, middle, left + SWATCH, middle + thickness, color);
+        for (int dash = 0; dash < SWATCH; dash += DASH * 2) context.fill(left + dash, middle, left + dash + DASH, middle + thickness, color);
         context.drawText(text, text.trimToWidth(label, Math.max(0, width - SWATCH - PADDING * 3)), left + SWATCH + PADDING, top, LEGEND_TEXT, false);
     }
 }

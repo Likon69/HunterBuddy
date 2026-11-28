@@ -169,7 +169,6 @@ public final class HunterLineRun {
 
     public HunterDimension lineDimension() { return lineDimension; }
 
-    public List<List<Long>> transitLegs() { return measure.transitLegs(lineTracks); }
 
     public void clearPlannedLine() {
         cancelPlanning();
