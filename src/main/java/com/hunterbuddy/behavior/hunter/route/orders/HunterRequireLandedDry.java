@@ -27,10 +27,11 @@ public final class HunterRequireLandedDry extends Action {
         String reason = sensors.gliding() ? "gliding" : sensors.inLava() ? "in lava" : !sensors.onGround() ? "not on the ground" : !solidDryFloor() ? "no solid dry floor" : harmfulBlock() ? "harmful block" : null;
         if (reason != null) {
             route.runtime().log("LAND_ORDER state=retry reason=" + reason);
+            route.runtime().log("LAND_GUARD landPending=" + HunterMapOrders.landPending(route.runtime().world().server()) + " directOrder=" + route.pilot().directOrderLanding()
+                + " gliding=" + sensors.gliding() + " onGround=" + sensors.onGround() + " vy=" + sensors.velocityY()
+                + " regearStarted=" + route.regear().started() + " regearStep=" + route.regear().step());
             return fail(FailureCode.NO_OPTION, "land order not finished: " + reason);
         }
-        route.runtime().log("LAND_ORDER state=landed");
-        HunterMapOrders.ended(route.runtime().world().server(), "land: done");
         return Success.INSTANCE;
     }
 
