@@ -16,6 +16,7 @@ import net.minecraft.util.math.BlockPos;
 public final class HunterCrossingTargets {
     static final int REUSE_CHUNKS = 4;
     private static final int SHIFT_RADIUS = 6;
+    static final int SHIFT_REACH_BLOCKS = SHIFT_RADIUS * 16;
     private static final int SHIFT_SEPARATION = 2;
 
     private final HunterGrid grid;

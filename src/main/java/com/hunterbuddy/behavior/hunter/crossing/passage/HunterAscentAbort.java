@@ -8,8 +8,15 @@ import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRunState;
 import com.hunterbuddy.behavior.nodes.recovery.RecordFailure;
+import java.util.List;
+import java.util.Locale;
+import net.minecraft.entity.FallingBlockEntity;
+import net.minecraft.registry.Registries;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
 
 final class HunterAscentAbort extends Action {
+    private static final double COLUMN_MARGIN = HunterCentring.PLAYER_WIDTH_BLOCKS / 2;
     private final HunterRoute route;
     private final HunterAscentRun run;
 
@@ -24,7 +31,17 @@ final class HunterAscentAbort extends Action {
         Failure recorded = RecordFailure.recorded(ctx, HunterRunState.failureKey());
         boolean grounded = ctx.sensors().onGround();
         String reason = run.reason().isEmpty() ? recorded == null ? "unknown" : recorded.reason() : run.reason();
-        run.note("abort", route.world().feet().getY(), "caught=" + grounded + " reason=" + reason);
+        run.note("abort", route.world().feet().getY(), "caught=" + grounded + " reason=" + reason + overhead());
         return fail(FailureCode.NO_OPTION, reason);
+    }
+
+    private String overhead() {
+        BlockPos feet = route.world().feet();
+        BlockPos above = feet.up(HunterAscentColumn.HEAD_CELLS_ABOVE_FEET);
+        Box column = new Box(feet.getX() - COLUMN_MARGIN, feet.getY(), feet.getZ() - COLUMN_MARGIN, feet.getX() + 1 + COLUMN_MARGIN, feet.getY() + HunterAscentCheck.HEADROOM_CELLS, feet.getZ() + 1 + COLUMN_MARGIN);
+        List<FallingBlockEntity> sand = route.world().client().world.getEntitiesByClass(FallingBlockEntity.class, column, entity -> true);
+        double nearest = sand.stream().mapToDouble(entity -> entity.getY() - feet.getY()).min().orElse(Double.NaN);
+        return " above=" + Registries.BLOCK.getId(route.world().state(above).getBlock()) + " fallingBlocksInColumn=" + HunterAscentColumn.read(route.world()).falling()
+            + " fallingEntities=" + sand.size() + " nearestFallingDy=" + (sand.isEmpty() ? "none" : String.format(Locale.ROOT, "%.1f", nearest));
     }
 }

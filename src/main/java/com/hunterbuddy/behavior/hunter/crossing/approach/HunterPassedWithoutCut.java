@@ -31,6 +31,7 @@ public final class HunterPassedWithoutCut extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             check.aim().noteAirPassFailed();
+            if (failedTakeoff(leg.approach().passed(ctx.sensors()), leg.approach().distance(ctx.sensors()), HunterCrossingSiteRule.takeoffBound(check))) check.aim().noteTakeoffFailed();
             check.route().runtime().log(report(ctx));
             String figures = cutFigures(ctx.sensors());
             check.route().runtime().log("PASSED_WITHOUT_CUT_FIGURES check=" + check.id() + " " + figures);
@@ -40,6 +41,8 @@ public final class HunterPassedWithoutCut extends Action {
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
     }
+
+    static boolean failedTakeoff(boolean passed, double distance, double bound) { return !passed && distance > bound; }
 
     private String cutFigures(Sensors sensors) { return figures(check, sensors); }
 

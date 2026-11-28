@@ -115,7 +115,7 @@ public final class HunterAirCrossing {
     }
 
     private static Node reachAirPoint(HunterCheckContext check, HunterCrossingDropSite site, HunterCheckRecord.Result failure) {
-        HunterAirLeg leg = new HunterAirLeg(new HunterAirApproach(check.route(), check.aim()::target), new HunterWatchAirFlight(check.route()), site::cutReady);
+        HunterAirLeg leg = new HunterAirLeg(new HunterAirApproach(check.route(), check.aim()::target), new HunterWatchAirFlight(check.route(), check.aim()::shiftNumber), site::cutReady);
         return new Sequence("reach-air-crossing-point",
             new HunterAimAirApproach(leg.approach()),
             HunterTreeKit.steadyFlight(check.route(), holdChestPiece(check)),

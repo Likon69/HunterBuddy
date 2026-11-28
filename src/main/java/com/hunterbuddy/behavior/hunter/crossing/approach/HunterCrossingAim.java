@@ -21,12 +21,17 @@ public final class HunterCrossingAim {
     private long lastShiftAt;
     private boolean unloadedChoice;
     private boolean airPassFailed;
+    private boolean takeoffFailed;
+    private int shifts;
+    private int failedTakeoffs;
 
     public BlockPos target() { return target; }
     int flightY() { return flightY; }
     double arrivalHeading() { return arrivalHeading; }
     List<BlockPos> tried() { return List.copyOf(tried); }
     public int attemptNumber() { return attempt + 1; }
+
+    public int shiftNumber() { return shifts; }
     public boolean chosen() { return target != null; }
     boolean untried() { return tried.isEmpty(); }
     public void noteAirPassFailed() { airPassFailed = true; }
@@ -64,9 +69,17 @@ public final class HunterCrossingAim {
 
     public void shift(long now) {
         lastShiftAt = now;
+        shifts++;
+        if (takeoffFailed) {
+            takeoffFailed = false;
+            if (++failedTakeoffs <= ATTEMPTS) return;
+        }
+        failedTakeoffs = 0;
         attempt++;
         target = null;
     }
+
+    public void noteTakeoffFailed() { takeoffFailed = true; }
 
     public void trackCrossingTicks(java.util.function.IntSupplier source) { crossingTicks = source; }
     void trackApproachTicks(java.util.function.IntSupplier source) { approachTicks = source; }
@@ -91,4 +104,6 @@ public final class HunterCrossingAim {
     public boolean budgetAbort() { return budgetAbort; }
 
     public boolean transientAbort() { return transientAbort; }
+
+    public void deferForSupplies() { transientAbort = true; }
 }

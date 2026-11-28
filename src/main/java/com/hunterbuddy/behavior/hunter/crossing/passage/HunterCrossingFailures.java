@@ -3,6 +3,7 @@ package com.hunterbuddy.behavior.hunter.crossing.passage;
 import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckContext;
+import com.hunterbuddy.behavior.hunter.crossing.approach.HunterResumeFrameSupport;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckRecord;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterEndCrossing;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterMarkCheckFailed;
@@ -47,7 +48,9 @@ public final class HunterCrossingFailures {
     }
 
     public static Node frameFailure(HunterCheckContext check, HunterCheckRecord.Result failure) {
-        return HunterTreeKit.recoverThen("recover-before-frame-failure", recover(check), new Selector("abort-after-frame-started",
+        return HunterTreeKit.recoverThen("recover-before-frame-failure", recover(check), new Selector("resume-or-abort-after-frame-started",
+            new Sequence("resume-the-existing-frame", new Condition("existing-frame-support-can-be-reached", sensors -> HunterResumeFrameSupport.available(check)),
+                HunterResumeFrameSupport.build(check)),
             new Sequence("shift-before-frame-started", new Condition("no-frame-block-placed", sensors -> check.noFrameBlockPlaced()),
                 shiftOrAbort(check, "BUILD", failure)),
             new HunterMarkCheckFailed(check, "BUILD", check.returnFailure())));

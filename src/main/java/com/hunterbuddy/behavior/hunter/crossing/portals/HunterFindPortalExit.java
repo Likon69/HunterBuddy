@@ -8,6 +8,8 @@ import com.hunterbuddy.behavior.core.result.Success;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckContext;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
+import com.hunterbuddy.behavior.mc.world.WorldReader;
+import net.minecraft.registry.tag.FluidTags;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 
@@ -31,16 +33,22 @@ public final class HunterFindPortalExit extends Action {
                 return Success.INSTANCE;
             }
             Direction front = portal.along() == Direction.EAST ? Direction.NORTH : Direction.EAST;
-            for (Direction direction : new Direction[] {front, front.getOpposite()}) for (int distance = 1; distance <= 3; distance++) {
-                BlockPos pos = portal.base().offset(direction, distance);
-                if (world.loaded(pos) && world.inBounds(pos.down()) && world.state(pos).isAir() && world.state(pos.up()).isAir()
-                    && world.state(pos.down()).isFullCube(world.client().world, pos.down()) && HunterPortalSite.dry(world, pos)) {
-                    check.journey().noteExit(pos);
-                    return Success.INSTANCE;
-                }
-            }
+            BlockPos exit = HunterPortalExitCell.find(portal.base(), front, cell -> supported(world, cell) && HunterPortalSite.dry(world, cell)
+                && world.state(cell).isAir() && world.state(cell.up()).isAir(),
+                cell -> (ctx.sensors().inWater() || ctx.sensors().submerged()) && supported(world, cell) && water(world, cell));
+            if (exit != null) { check.journey().noteExit(exit); return Success.INSTANCE; }
             return fail(FailureCode.UNREACHABLE, "no safe exit for portal cooldown");
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
+    }
+
+    private static boolean supported(WorldReader world, BlockPos cell) {
+        return world.inBounds(cell.down()) && world.inBounds(cell.up()) && world.loaded(cell.down()) && world.loaded(cell) && world.loaded(cell.up())
+            && world.state(cell.down()).isFullCube(world.client().world, cell.down());
+    }
+
+    private static boolean water(WorldReader world, BlockPos cell) {
+        return world.state(cell).getFluidState().isIn(FluidTags.WATER) && (world.state(cell.up()).isAir() || world.state(cell.up()).getFluidState().isIn(FluidTags.WATER))
+            && world.state(cell).getCollisionShape(world.client().world, cell).isEmpty() && world.state(cell.up()).getCollisionShape(world.client().world, cell.up()).isEmpty();
     }
 }

@@ -41,6 +41,12 @@ public final class HunterChooseReturn extends Action {
             if (crossing == null) return fail(FailureCode.NO_OPTION, "no open crossing arrives in the current dimension");
             if (route.crossingRun().crossingHold().returnRetryWaiting()) return new Running("waiting before the next return attempt");
             if (deepNether(crossing)) return refuse(crossing);
+            if (HunterArrivalPortalKind.of(route) != null) {
+                if (HunterArrivalObsidian.mustWait(route)) return Success.INSTANCE;
+                route.crossingRun().selectSkip(new HunterCheckContext(route, crossing));
+                route.runtime().log("CROSSING_RETURN_START crossing=" + crossing.id() + " source=arrival-portal");
+                return Success.INSTANCE;
+            }
             String tools = HunterPortalMaterials.toolsRefusal(route.player());
             String refusal = tools == null ? HunterPortalMaterials.returnRefusal(route.player(), route.settings()) : tools;
             if (refusal != null) {
@@ -52,7 +58,7 @@ public final class HunterChooseReturn extends Action {
             }
             HunterReturnPlan.Decision decision = HunterReturnPlan.decide(route, new HunterReturnPlan.Spot(route.session().dimension(), route.player().x(), route.player().z(),
                 HunterReturnPlan.dryHere(route)), HunterReturnPlan.target(crossing));
-            if (decision.way() == HunterReturnPlacement.Way.IN_PLACE) {
+            if (decision.way() == HunterReturnPlacement.Way.IN_PLACE || crossing.returnAttempts() == 0 && route.crossingRun().crossingHold().groundRetried(crossing.id())) {
                 route.crossingRun().selectSkip(HunterCheckContext.inPlace(route, crossing));
                 route.runtime().log("CROSSING_RETURN_IN_PLACE crossing=" + crossing.id() + " arrivalPortalChunks=" + Math.round(decision.chunksToArrival())
                     + " nearestPortalChunks=" + Math.round(decision.chunksToPortal()) + " limit=" + route.settings().integer("return-arrival-chunks"));
@@ -63,7 +69,8 @@ public final class HunterChooseReturn extends Action {
                     ? "known-portal" : "arrival-portal") + " distance=" + Math.round(decision.chunksToPortal()));
             }
             route.crossingRun().selectSkip(new HunterCheckContext(route, crossing));
-            route.runtime().log("CROSSING_RETURN_START crossing=" + crossing.id());
+            route.runtime().log("CROSSING_RETURN_START crossing=" + crossing.id() + " solidInView=" + HunterReturnPlan.dryHere(route) + " returnAttempts=" + crossing.returnAttempts()
+                + " chunksToPortal=" + Math.round(decision.chunksToPortal()) + " limit=" + route.settings().integer("return-arrival-chunks"));
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }

@@ -17,7 +17,9 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
+import com.hunterbuddy.behavior.mc.world.WorldReader;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
 
 public final class HunterFindNativeLandingFloor extends Action {
     public static final String NO_FLOOR = "no loaded dry landing floor";
@@ -37,11 +39,19 @@ public final class HunterFindNativeLandingFloor extends Action {
         this.course = course;
         this.check = check;
         portalStand = check == null ? null : check.reused().stand();
-        portalFloors = portalStand == null ? null : Stream.concat(
-            Stream.of(portalStand.offset(check.reused().normal().getOpposite())),
-            IntStream.range(0, 17 * 17).mapToObj(next -> portalStand.add(next % 17 - 8, 0, next / 17 - 8))
-                .sorted(Comparator.comparingDouble(pos -> pos.getSquaredDistance(portalStand)))).distinct().toList();
+        portalFloors = portalStand == null ? null : portalFloors(portalStand, check.reused().normal());
         limit(course.settings().integer("portal-stage-seconds") * 20);
+    }
+
+    public static List<BlockPos> portalFloors(BlockPos stand, Direction normal) {
+        return Stream.concat(
+            Stream.of(stand.offset(normal.getOpposite())),
+            IntStream.range(0, 17 * 17).mapToObj(next -> stand.add(next % 17 - 8, 0, next / 17 - 8))
+                .sorted(Comparator.comparingDouble(pos -> pos.getSquaredDistance(stand)))).distinct().toList();
+    }
+
+    public static boolean landableNear(WorldReader world, BlockPos stand, Direction normal) {
+        return portalFloors(stand, normal).stream().anyMatch(pos -> HunterPortalLandingFloor.allowed(world, pos));
     }
 
     @Override

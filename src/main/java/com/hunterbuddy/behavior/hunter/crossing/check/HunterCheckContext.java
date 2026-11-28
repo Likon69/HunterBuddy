@@ -86,7 +86,7 @@ public final class HunterCheckContext {
         if (started()) {
             if (!portalState.placed().isEmpty()) outcome.addFlag("SOURCE_FRAME_REMAINS");
             if (!outcome.flags().contains("PERSIST_FAILED")) abort("check interrupted: " + reason,
-                returning() && !journey.returned()
+                returning() && !journey.returned() && !aim.transientAbort()
                     ? HunterCheckRecord.Result.FAILED_RETURN : HunterCheckRecord.Result.ABORTED);
             finishStage();
             route.runtime().checks().persistCheck(this, true).exceptionally(ex -> {
@@ -110,6 +110,8 @@ public final class HunterCheckContext {
         route.runtime().log("CROSSING_DIAG phase=abort check=" + id + " " + aim.takeDiag(reason));
         route.crossingRun().noteCrossingFailure(reason);
     }
+
+    public void deferForSupplies(String reason) { aim.deferForSupplies(); abort(reason, HunterCheckRecord.Result.ABORTED); }
 
     public boolean started() { return stages.started(); }
     public boolean finished() { return outcome.persisted() || outcome.persistFailed(); }
@@ -147,7 +149,7 @@ public final class HunterCheckContext {
     public boolean groundedAtNewSite(Sensors sensors) {
         BlockPos feet = route.world().feet();
         return readyToAnchor() && !reused.present() && sensors.onGround() && HunterGroundBelow.dryFloorUnderfoot(route.world())
-            && (HunterCrossingSiteRule.nearTarget(this, sensors.x(), sensors.z()) || airAttemptFailed()) && HunterAirAnchorTree.noLavaBelow(route)
+            && (HunterCrossingSiteRule.nearTarget(this, sensors.x(), sensors.z()) || airAttemptFailed() && HunterCrossingSiteRule.withinOrder(this, sensors.x(), sensors.z())) && HunterAirAnchorTree.noLavaBelow(route)
             && HunterCrossingSiteRule.onTrail(this, feet.getX(), feet.getZ());
     }
     public boolean airAttemptFailed() { return aim.airPassFailed(); }
@@ -244,6 +246,8 @@ public final class HunterCheckContext {
         journey.locateReturn(route);
         portalState.noteDestinationPortal(HunterPortalShape.nearby(route.world(), returnCrossing.source().block()));
     }
+
+    public HunterCheckRecord.Result classifyReturn(HunterPortalShape exit) { return HunterCheckRecord.classify(journey.expected(), journey.destination(), exit.corners()); }
 
     public void confirmReturn() {
         journey.confirmReturned();
