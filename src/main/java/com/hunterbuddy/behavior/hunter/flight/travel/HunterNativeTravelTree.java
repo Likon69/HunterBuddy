@@ -4,6 +4,7 @@ import com.hunterbuddy.behavior.core.result.ExitReason;
 import com.hunterbuddy.behavior.core.result.FailureCode;
 import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.hunter.crossing.approach.HunterFindNativeLandingFloor;
+import com.hunterbuddy.behavior.hunter.crossing.approach.HunterChooseFrameLanding;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckContext;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterRequirePortalFlightBudget;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterReusedPortalTree;
@@ -65,11 +66,19 @@ public final class HunterNativeTravelTree {
     }
 
     static Node portalLanding(HunterNativeCourse course, HunterCheckContext check) {
+        return portalLanding(course, check, new HunterFindNativeLandingFloor(course, check), new HunterRequirePortalFlightBudget(check));
+    }
+
+    static Node supportLanding(HunterNativeCourse course, HunterCheckContext check) {
+        return portalLanding(course, check, new HunterChooseFrameLanding(course.plan(), check), HunterRequirePortalFlightBudget.forFrame(check.aim().crossingTicks()));
+    }
+
+    private static Node portalLanding(HunterNativeCourse course, HunterCheckContext check, Node floor, Node budget) {
         FlightPlan plan = course.plan();
         return new Timeout(HunterReusedPortalTree.REACH_TICKS, FlightScope.unmeasured(plan, new Sequence("native-portal-flight",
-            new HunterRequirePortalFlightBudget(check), FlightEquipmentTree.wear(plan, true), FlightEquipmentTree.rockets(plan),
+            budget, FlightEquipmentTree.wear(plan, true, "native-portal-flight"), FlightEquipmentTree.rockets(plan),
             new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK), LeasePolicy.WAIT,
-                new SteadyFlight(plan, new HunterFindNativeLandingFloor(course, check))),
+                new SteadyFlight(plan, floor)),
             new HunterAimNativePath(course), approachPortalFloor(course, plan, check.route()))));
     }
 
@@ -84,7 +93,8 @@ public final class HunterNativeTravelTree {
     }
 
     private static Node decide(HunterNativeCourse course, Function<HunterNativeCourse, Node> flyPath) {
-        HunterTakeoffOwner takeoff = new HunterTakeoffOwner(course.plan(), course.log());
+        HunterTakeoffOwner takeoff = new HunterTakeoffOwner(course.plan(), course.log(), course.ownShaft());
+        HunterStepOutGate gate = new HunterStepOutGate(course.plan(), course.log());
         return new ReactiveSelector("native-elytra-travel",
             new Guard(new Condition("underground-surface-exit-pending", sensors -> course.flightHeld()),
                 new WaitUntil(new Condition("never", sensors -> false), Integer.MAX_VALUE)),
@@ -97,8 +107,10 @@ public final class HunterNativeTravelTree {
             finishArrivedOnFoot(course),
             walkWhenLandedAway(course),
             stopAtFlightReserve(course),
+            walkShortGoal(course),
             prepareFlight(course),
-            stepOutOfPortalFrame(course),
+            stepOutOfPortalFrame(course, gate),
+            stepOutOfPortalWater(course, gate),
             takeOffFirst(course, takeoff),
             flyPreparedPath(course, flyPath));
     }
@@ -138,6 +150,12 @@ public final class HunterNativeTravelTree {
             markArrivalOnFoot(course)));
     }
 
+    private static Node walkShortGoal(HunterNativeCourse course) {
+        return held(new Condition("goal-nearer-than-air-arrival", course::goalTooNear), fallback(course,
+            new Selector("short-goal-on-foot", new Sequence("goal-in-the-players-chunk", new Condition("same-chunk", course::goalInThePlayersChunk), new HunterMarkNativeArrived(course)),
+                walkToArrival(course.plan()))));
+    }
+
     private static Node walkWhenLandedAway(HunterNativeCourse course) {
         FlightPlan plan = course.plan();
         return held(new Condition("landed-away", course::landedAway), fallback(course,
@@ -155,13 +173,20 @@ public final class HunterNativeTravelTree {
             prepareNativeFlight(course, plan)));
     }
 
-    private static Node stepOutOfPortalFrame(HunterNativeCourse course) {
+    private static Node stepOutOfPortalFrame(HunterNativeCourse course, HunterStepOutGate gate) {
+        return held(new Condition("grounded-in-portal-frame", sensors -> gate.due(sensors) && !gate.swimming(sensors)), stepOutWalk(course));
+    }
+
+    private static Node stepOutOfPortalWater(HunterNativeCourse course, HunterStepOutGate gate) {
+        return held(new Condition("swimming-in-portal-frame", sensors -> gate.due(sensors) && gate.swimming(sensors)), fallback(course, stepOutWalk(course)));
+    }
+
+    private static Node stepOutWalk(HunterNativeCourse course) {
         FlightPlan plan = course.plan();
-        HunterStepOutGate gate = new HunterStepOutGate(plan, course.log());
-        return held(new Condition("grounded-in-portal-frame", gate::due),
-            HunterStepOut.walk("step-out-before-takeoff", plan.world(), plan.outputs(), plan.baritone(), course.log(),
+        return HunterStepOut.walk("step-out-before-takeoff", new HunterStepOut.Travel(plan.world(), plan.outputs(), plan.baritone(), course.log()),
                 (from, to) -> "TAKEOFF_STEP_OUT from=" + from.toShortString() + " to=" + to.toShortString()
-                    + " protectedAbove=" + HunterAscentColumn.protectedAbove(plan.world(), plan.outputs()) + " elytraDestinationSet=" + (plan.baritone().elytraDestination() != null)));
+                    + " medium=" + HunterAscentColumn.medium(plan.world(), to)
+                    + " protectedAbove=" + HunterAscentColumn.protectedAbove(plan.world(), plan.outputs()) + " elytraDestinationSet=" + (plan.baritone().elytraDestination() != null));
     }
 
     private static Node takeOffFirst(HunterNativeCourse course, HunterTakeoffOwner owner) {
@@ -235,7 +260,7 @@ public final class HunterNativeTravelTree {
     }
 
     private static Node markArrivalOnFoot(HunterNativeCourse course) {
-        return new Sequence("finish-native-arrival", FlightEquipmentTree.wear(course.plan(), false), new HunterMarkNativeArrived(course));
+        return new Sequence("finish-native-arrival", FlightEquipmentTree.wear(course.plan(), false, "finish-native-arrival"), new HunterMarkNativeArrived(course));
     }
 
     private static Node walkToArrival(FlightPlan plan) {
@@ -244,7 +269,7 @@ public final class HunterNativeTravelTree {
     }
 
     private static Node prepareNativeFlight(HunterNativeCourse course, FlightPlan plan) {
-        return new Sequence("prepare-native-flight", FlightEquipmentTree.wear(plan, true), FlightEquipmentTree.rockets(plan),
+        return new Sequence("prepare-native-flight", FlightEquipmentTree.wear(plan, true, "prepare-native-flight"), FlightEquipmentTree.rockets(plan),
                 new HunterMarkPrepared(course));
     }
 

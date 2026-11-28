@@ -33,7 +33,7 @@ public final class HunterCandidates {
 
     public HunterCandidate of(HunterNode node, double detourChunks, long now) {
         HunterGrid grid = grids.apply(node.dimension());
-        Set<HunterSignal.Kind> kinds = rules.valueKinds(rules.window(grid, node.chunkX(), node.chunkZ(), now), grid.census());
+        Set<HunterSignal.Kind> kinds = rules.valueKinds(rules.window(grid, node.dimension(), node.chunkX(), node.chunkZ(), now), grid.census());
         List<String> classes = new ArrayList<>(kinds.stream().map(Enum::name).sorted().toList());
         if (topologyStop(node, grid)) classes.add(HunterPriors.TOPOLOGY_STOP);
         squareClass(node).ifPresent(classes::add);

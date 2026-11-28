@@ -47,7 +47,7 @@ public final class FlyToTree {
         Node journey = new Retry(3, 0, attempt).on(FailureCode.NO_OPTION, FailureCode.UNREACHABLE,
             FailureCode.NOT_CONFIRMED, FailureCode.NO_PROGRESS);
         return new TaskScope(new FlightScope(plan, new Sequence("fly-to-destination",
-            journey, FlightEquipmentTree.wear(plan, false))));
+            journey, FlightEquipmentTree.wear(plan, false, "fly-to-destination"))));
     }
 
     private static Node flight(FlightPlan plan) {
@@ -55,14 +55,14 @@ public final class FlyToTree {
             new InventoryMilestone("new-flight-attempt", ctx -> {
                 plan.beginAttempt(ctx);
             }),
-            FlightEquipmentTree.wear(plan, true), FlightEquipmentTree.rockets(plan), FlightTakeoffTree.build(plan),
-            cruise(plan), FlightEquipmentTree.wear(plan, true), landing(plan),
+            FlightEquipmentTree.wear(plan, true, "prepare-takeoff-cruise-land"), FlightEquipmentTree.rockets(plan), FlightTakeoffTree.build(plan),
+            cruise(plan), FlightEquipmentTree.wear(plan, true, "prepare-takeoff-cruise-land"), landing(plan),
             new Timeout(100, new ConfirmFlightArrival(plan)));
     }
 
     private static Node cruise(FlightPlan plan) {
         return new RepeatUntil("cruise-until-approach-range", plan::nearDestination, plan.pilot().cruiseRounds(),
-            new Sequence("flight-and-equipment-maintenance", FlightEquipmentTree.wear(plan, true),
+            new Sequence("flight-and-equipment-maintenance", FlightEquipmentTree.wear(plan, true, "flight-and-equipment-maintenance"),
                 FlightEquipmentTree.rockets(plan), FlightTakeoffTree.build(plan),
                 new Timeout(72000, new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK, Resource.ROCKETS),
                     LeasePolicy.WAIT, new Cruise(plan)))));

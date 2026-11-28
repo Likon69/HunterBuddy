@@ -15,14 +15,19 @@ final class HunterStepOutGate {
         this.log = log;
     }
 
-    static boolean due(boolean groundedInFrame, boolean elytraDestinationSet) { return groundedInFrame && !elytraDestinationSet; }
+    static boolean due(HunterStepOut.Kind kind, boolean elytraDestinationSet) {
+        return kind == HunterStepOut.Kind.WATER || kind == HunterStepOut.Kind.GROUND && !elytraDestinationSet;
+    }
+
+    boolean swimming(Sensors sensors) { return HunterStepOut.kind(sensors, plan.world(), plan.outputs()) == HunterStepOut.Kind.WATER; }
 
     boolean due(Sensors sensors) {
-        if (!HunterStepOut.groundedInFrame(sensors, plan.world(), plan.outputs())) {
+        HunterStepOut.Kind kind = HunterStepOut.kind(sensors, plan.world(), plan.outputs());
+        if (kind == HunterStepOut.Kind.NONE) {
             heldNoted = false;
             return false;
         }
-        if (due(true, sensors.elytraDestinationSet())) return true;
+        if (due(kind, sensors.elytraDestinationSet())) return true;
         if (!heldNoted) {
             heldNoted = true;
             log.accept("TAKEOFF_STEP_OUT_SKIPPED reason=baritone-walking-to-takeoff");

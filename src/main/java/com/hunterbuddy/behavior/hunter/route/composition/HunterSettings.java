@@ -3,7 +3,8 @@ package com.hunterbuddy.behavior.hunter.route.composition;
 import com.hunterbuddy.behavior.bot.ButtonSetting;
 import com.hunterbuddy.behavior.hunter.crossing.choice.HunterPriors;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasMaps;
-import com.hunterbuddy.behavior.hunter.map.panels.HunterMapPanel;
+import com.hunterbuddy.behavior.hunter.map.minimap.HunterMinimapHud;
+import com.hunterbuddy.behavior.hunter.map.scale.HunterMapUiScale;
 import com.hunterbuddy.behavior.hunter.map.screen.HunterMapScreen;
 import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteReset;
 import com.hunterbuddy.behavior.hunter.perception.signals.HunterSignal;
@@ -35,6 +36,7 @@ public final class HunterSettings {
     private final Map<String, IntSupplier> integers = new HashMap<>();
     private final Map<String, DoubleSupplier> decimals = new HashMap<>();
     private Setting<Keybind> mapKey;
+    private Setting<Integer> mapUiScale;
     private Setting<Boolean> waypoints;
     private Setting<Integer> legacyMapRadius;
     private Setting<Integer> legacyMapSize;
@@ -43,6 +45,7 @@ public final class HunterSettings {
     private Setting<Boolean> autopilot;
     private Setting<Boolean> exitsAtOnce;
     private Setting<Boolean> lavaFallLog;
+    private Setting<Boolean> lavaFlowCounted;
     private Setting<Boolean> crossingMeasureLog;
     private Setting<HunterEndAction> endAction;
     private Setting<HunterTrailKind> trailKind;
@@ -71,6 +74,9 @@ public final class HunterSettings {
         exitsAtOnce = group.add(new BoolSetting.Builder().name("exits-at-once")
             .description("M: test only: inspect a new open exit once, then return to the left branch front")
             .defaultValue(false).build());
+        lavaFlowCounted = group.add(new BoolSetting.Builder().name("lava-flow-counted")
+            .description("M: lava flow votes in the motif cumulation (the map button Lava flow switches it).")
+            .defaultValue(true).build());
         lavaFallLog = group.add(new BoolSetting.Builder().name("lava-fall-log")
             .description("M: measurement only: log the lava columns falling from the Nether roof of every received chunk (reads 8192 blocks per chunk on the client thread).")
             .defaultValue(false).build());
@@ -86,6 +92,10 @@ public final class HunterSettings {
             .description("Which trails to follow: both, only 1.12 old trails, or only modern stored trails.").defaultValue(HunterTrailKind.BOTH).build());
         mapKey = group.add(new KeybindSetting.Builder().name("hunter-open-map").description(
             "Open the global trail atlas, even while the module is off. Drag to pan and scroll to zoom.").defaultValue(Keybind.none()).build());
+        mapUiScale = group.add(new IntSetting.Builder().name("hunter-map-ui-scale")
+            .description("Map UI scale: size of the whole map screen, whatever the game interface scale (1, 2 or 3).")
+            .defaultValue(HunterMapUiScale.MIN).min(HunterMapUiScale.MIN).max(HunterMapUiScale.MAX).sliderRange(HunterMapUiScale.MIN, HunterMapUiScale.MAX).build());
+        HunterMapUiScale.bind(mapUiScale::get);
         group.add(new ButtonSetting("hunter-map-screen", "Open the global trail atlas.", "Open map", HunterMapScreen::open));
         group.add(new ButtonSetting("hunter-reset-map", "Clear only this server's global map atlas. Route reset keeps the atlas.", "Reset map", this::resetMap));
         legacyMapRadius = group.add(new IntSetting.Builder().name("hunter-map-zoom").description("Previous minimap radius, used when creating its HUD element.")
@@ -95,9 +105,9 @@ public final class HunterSettings {
         legacyMapRotate = group.add(new BoolSetting.Builder().name("hunter-map-rotate").description("Previous minimap rotation, used when creating its HUD element.")
             .defaultValue(false).visible(() -> false).build());
         group.add(new KeybindSetting.Builder().name("hunter-map-zoom-in").description("Zoom in on the minimap.")
-            .defaultValue(Keybind.none()).action(() -> HunterMapPanel.zoom(-4)).build());
+            .defaultValue(Keybind.none()).action(() -> HunterMinimapHud.zoom(-4)).build());
         group.add(new KeybindSetting.Builder().name("hunter-map-zoom-out").description("Zoom out on the minimap.")
-            .defaultValue(Keybind.none()).action(() -> HunterMapPanel.zoom(4)).build());
+            .defaultValue(Keybind.none()).action(() -> HunterMinimapHud.zoom(4)).build());
         declare(group);
     }
 
@@ -345,7 +355,7 @@ public final class HunterSettings {
 
     public static String meteorName(String name) { return "hunter-" + name; }
 
-    public void initializeMap(HunterMapPanel panel) {
+    public void initializeMap(HunterMinimapHud panel) {
         if (legacyMapSize != null) panel.initialize(legacyMapSize.get(), legacyMapRadius.get(), legacyMapRotate.get());
     }
 
@@ -364,6 +374,10 @@ public final class HunterSettings {
     public boolean autopilot() {
         return autopilot != null && autopilot.get();
     }
+
+    public boolean lavaFlowCounted() { return lavaFlowCounted == null || lavaFlowCounted.get(); }
+
+    public void switchLavaFlow() { if (lavaFlowCounted != null) lavaFlowCounted.set(!lavaFlowCounted.get()); }
 
     public boolean lavaFallLog() { return lavaFallLog != null && lavaFallLog.get(); }
 

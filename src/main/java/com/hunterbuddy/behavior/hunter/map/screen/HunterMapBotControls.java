@@ -1,12 +1,13 @@
 package com.hunterbuddy.behavior.hunter.map.screen;
 
+import com.hunterbuddy.behavior.hunter.map.controls.HunterMapMouse;
 import java.util.List;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 
 final class HunterMapBotControls {
-    private static final int GAP = 4;
+    private static final int GAP = com.hunterbuddy.behavior.hunter.map.theme.HunterMapButtonMetrics.ACTION_GAP;
 
     private final List<HunterMapBotButton> buttons;
 
@@ -18,11 +19,11 @@ final class HunterMapBotControls {
         return left;
     }
 
-    void draw(DrawContext context, TextRenderer text, int rightEdge, int mouseX, int mouseY) {
+    void draw(DrawContext context, TextRenderer text, int rightEdge, HunterMapMouse mouse) {
         int at = left(text, rightEdge);
         for (HunterMapBotButton button : buttons) {
             if (!button.visible()) continue;
-            button.draw(context, text, at, mouseX, mouseY);
+            button.draw(context, text, at, mouse);
             at += button.width(text) + GAP;
         }
     }

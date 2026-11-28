@@ -10,4 +10,14 @@ interface HunterMapSidePanel {
     boolean visible();
 
     List<HunterMapPanelRow> rows();
+
+    enum Look { CAPTION, HEADLINE, ROW }
+
+    default int stripe() { return 0; }
+
+    default Look look() { return Look.CAPTION; }
+
+    default Runnable close() { return null; }
+
+    default Runnable add() { return null; }
 }

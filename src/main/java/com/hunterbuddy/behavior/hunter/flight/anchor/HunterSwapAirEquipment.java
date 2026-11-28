@@ -11,6 +11,7 @@ import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.resource.MovementIntent;
 import com.hunterbuddy.behavior.resource.SlotIntent;
+import com.hunterbuddy.behavior.mc.inventory.EquipmentSwapLine;
 import com.hunterbuddy.util.GliderSwap;
 import java.util.function.Predicate;
 import net.minecraft.component.EnchantmentEffectComponentTypes;
@@ -21,6 +22,7 @@ import net.minecraft.util.Hand;
 
 public final class HunterSwapAirEquipment extends Action {
     private final HunterRoute route;
+    private final String by;
     private final HunterDropFlight drop;
     private final HunterAirEquipment equipment;
     private final Predicate<Sensors> ready;
@@ -28,8 +30,9 @@ public final class HunterSwapAirEquipment extends Action {
     private ItemStack expected;
     private long version;
 
-    HunterSwapAirEquipment(HunterRoute route, HunterDropFlight drop, HunterAirEquipment equipment, Predicate<Sensors> ready, boolean crossing) {
+    HunterSwapAirEquipment(HunterRoute route, HunterDropFlight drop, HunterAirEquipment equipment, Predicate<Sensors> ready, boolean crossing, String by) {
         super(equipment.leafName);
+        this.by = by;
         this.route = route; this.drop = drop; this.equipment = equipment; this.ready = ready; this.crossing = crossing;
     }
 
@@ -74,6 +77,7 @@ public final class HunterSwapAirEquipment extends Action {
             expected = player.getInventory().getStack(slot).copy();
             route.outputs().inventory().observePlayer();
             version = route.outputs().inventory().playerVersion();
+            EquipmentSwapLine.write(by, worn, expected);
             GliderSwap.swapSilently(Hand.MAIN_HAND);
             return new Running("confirming the air equipment exchange");
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }

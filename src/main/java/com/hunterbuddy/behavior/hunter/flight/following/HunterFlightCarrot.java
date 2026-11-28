@@ -9,6 +9,7 @@ import com.hunterbuddy.behavior.hunter.flight.travel.HunterPathReason;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterPathResult;
 import com.hunterbuddy.behavior.hunter.journal.trace.HunterMeasurements;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
+import com.hunterbuddy.behavior.hunter.journal.trace.HunterSecondGate;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterFrontPath;
@@ -49,10 +50,13 @@ final class HunterFlightCarrot {
     private long trailLoggedAt = -TRAIL_LOG_TICKS;
     private long raisedLoggedAt = -TRAIL_LOG_TICKS;
     private HunterGoalSource source = HunterGoalSource.BRANCH;
+    private Long returnFrom;
+    private Long returnTo;
     private List<Long> returnPath;
     private String returnExit;
     private boolean returnKeptLogged;
     private long observedAt = Long.MIN_VALUE;
+    private final HunterSecondGate second;
 
     HunterFlightCarrot(HunterRoute route) {
         this(route, new HunterTrailCarrot(new HunterRouteTerrain(route), () -> route.settings().decimal("native-min-carrot")));
@@ -60,6 +64,7 @@ final class HunterFlightCarrot {
 
     HunterFlightCarrot(HunterRoute route, HunterTrailCarrot trail) {
         this.route = route;
+        second = new HunterSecondGate(route.runState()::clockTick);
         altitude = new HunterCruiseAltitude(route.world());
         this.trail = trail;
         follow = new HunterFollowCarrot(route);
@@ -73,7 +78,7 @@ final class HunterFlightCarrot {
     List<HunterGroundPoint> path() { return lavaPath == null ? List.of() : lavaPath; }
 
     void observe(Sensors sensors, FlightPlan plan) {
-        if (observedAt == route.runState().clockTick()) return;
+        if (observedAt == route.runState().clockTick() && Objects.equals(plan.course().destination(), desired)) return;
         observedAt = route.runState().clockTick();
         long started = System.nanoTime();
         try {
@@ -176,9 +181,10 @@ final class HunterFlightCarrot {
             }
         }
         HunterGroundPoint point = new HunterGroundPoint(goal.getX() + 0.5, goal.getZ() + 0.5);
-        if (pointGoal == null || !pointGoal.point().equals(point)) pointGoal = new HunterTrailCarrot.Goal(point, route.movement().onwardHeading());
+        if (pointGoal == null || !pointGoal.point().equals(point)) pointGoal = new HunterTrailCarrot.Goal(point, route.movement().headingToward(goal));
         HunterPathResult<List<HunterGroundPoint>> result = trail.toward(new HunterGroundPoint(sensors.x(), sensors.z()),
             pointGoal, distance);
+        logCarrotSide(result, sensors);
         return aimed(result, sensors, distance);
     }
 
@@ -192,12 +198,19 @@ final class HunterFlightCarrot {
             return returnPath;
         }
         Long from = grid.trailMap().nearestCell(new HunterGroundPoint(sensors.x() / 16, sensors.z() / 16));
+        if (sameQuestion(from, to, returnFrom, returnTo, returnPath)) return returnPath;
         if (from == null || !(grid.trailMap().path(from, to, cell -> false) instanceof HunterPathResult.Ready<List<Long>> ready) || ready.value().isEmpty()) return List.of();
         returnPath = ready.value();
+        returnFrom = from;
+        returnTo = to;
         returnExit = route.pilot().returningExit();
         returnKeptLogged = false;
         route.runtime().log("RETURN_PATH recomputed reason=" + reason + " cells=" + returnPath.size());
         return returnPath;
+    }
+
+    static boolean sameQuestion(Long from, long to, Long lastFrom, Long lastTo, List<Long> path) {
+        return from != null && path != null && !path.isEmpty() && from.equals(lastFrom) && lastTo != null && to == lastTo;
     }
 
     private String returnPathReason(Sensors sensors) {
@@ -305,6 +318,13 @@ final class HunterFlightCarrot {
             return desired;
         }
         return plan.course().destination(); }
+
+    private void logCarrotSide(HunterPathResult<List<HunterGroundPoint>> result, Sensors sensors) {
+        if (!second.open()) return;
+        String distance = result instanceof HunterPathResult.Ready<List<HunterGroundPoint>> ready && !ready.value().isEmpty()
+            ? String.valueOf(Math.round(ready.value().getLast().distanceTo(new HunterGroundPoint(sensors.x(), sensors.z())) * 10) / 10.0) : "none";
+        route.runtime().log("CARROT_SIDE side=" + (trail.extended() ? "extended" : "path") + " distance=" + distance + " threshold=" + trail.threshold());
+    }
 
     private void logTrailCarrot(double distance, BlockPos carrot) {
         if (route.runState().clockTick() - trailLoggedAt < TRAIL_LOG_TICKS) return;

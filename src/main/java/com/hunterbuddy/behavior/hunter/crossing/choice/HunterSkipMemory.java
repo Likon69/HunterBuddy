@@ -30,6 +30,8 @@ import com.hunterbuddy.behavior.hunter.trail.topology.HunterHubProximity;
 import com.hunterbuddy.behavior.hunter.trail.topology.HunterSquareProjection;
 import it.unimi.dsi.fastutil.longs.Long2ByteMap;
 import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
+import java.util.function.Supplier;
+import com.hunterbuddy.behavior.hunter.search.HunterSearchTarget;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -487,12 +489,12 @@ public final class HunterSkipMemory {
     public HunterSkipMemory(HunterBranchRun branch, HunterBranchChoice choice, HunterPassageZones passageZones, HunterCrossingHold hold, HunterExitRegistry exits,
         HunterNavigation navigation, HunterRouteSession session, HunterPlayerView player, HunterRunState runState,
         HunterCrossingLearning crossingLearning, HunterUserPortals userPortals, HunterSettings settings, HunterRouteRuntime runtime,
-        WorldReader world) {
+        WorldReader world, Supplier<List<HunterSearchTarget>> groups) {
         this.branch = branch; this.choice = choice; this.passageZones = passageZones; this.hold = hold; this.exits = exits; this.navigation = navigation;
         this.session = session; this.player = player; this.runState = runState; this.crossingLearning = crossingLearning; this.userPortals = userPortals;
         this.settings = settings; this.runtime = runtime; this.world = world;
         activity = new HunterCrossingActivity(session, world, runtime, navigation);
-        HunterMotifRules rules = new HunterMotifRules(settings);
+        HunterMotifRules rules = new HunterMotifRules(settings, runtime::log, groups, runtime::lavaColumns);
         eligibility = new HunterCrossingEligibility(this::overworldTrailExhausted);
         ends = new HunterEndRetention(() -> java.util.Collections.unmodifiableList(skips), skips::add, passageZones, navigation, session, player, runState, runtime);
         candidates = new HunterCandidates(settings, navigation.highways(), rules, dimension -> runtime.regions().grid(dimension));

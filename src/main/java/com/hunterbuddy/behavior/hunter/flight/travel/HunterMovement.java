@@ -201,9 +201,13 @@ public final class HunterMovement {
 
     public static long cellOf(BlockPos point) { return HunterCell.key(point.getX() >> 4, point.getZ() >> 4); }
 
+    public double headingToward(BlockPos point) {
+        return navigation.paths().onwardHeading(cellOf(point), new HunterGroundPoint(player.x() / 16, player.z() / 16));
+    }
+
     public double onwardHeading() {
         if (target == null) return branch.frontierChosen() ? branch.frontier().heading() : branch.heading();
-        return navigation.paths().onwardHeading(cellOf(target), new HunterGroundPoint(player.x() / 16, player.z() / 16));
+        return headingToward(target);
     }
 
     public double trailFlightDistance() {
@@ -295,7 +299,7 @@ public final class HunterMovement {
         this.settings = settings;
         this.runtime = runtime;
         this.directTarget = directTarget;
-        arrival = new HunterAirArrival(this, branch, player, settings, runtime);
+        arrival = new HunterAirArrival(this, branch, player, settings, runtime, runState::clockTick);
     }
 
 }

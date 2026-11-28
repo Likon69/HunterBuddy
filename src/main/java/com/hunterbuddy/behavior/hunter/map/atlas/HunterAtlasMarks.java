@@ -24,7 +24,7 @@ final class HunterAtlasMarks {
 
     static String key(HunterAtlasData.Mark mark) {
         return switch (mark.marker()) {
-            case BOT_PORTAL, USER_PORTAL, PORTAL -> "portal:" + mark.id();
+            case BOT_PORTAL, USER_PORTAL, PORTAL, USED_PORTAL, REFUSED_BOT_PORTAL, REFUSED_USER_PORTAL, REFUSED_PORTAL, REFUSED_USED_PORTAL -> "portal:" + mark.id();
             default -> mark.marker() + ":" + mark.id();
         };
     }

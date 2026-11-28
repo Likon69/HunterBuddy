@@ -1,76 +1,80 @@
 package com.hunterbuddy.behavior.hunter.map.screen;
 
-import com.hunterbuddy.behavior.hunter.map.theme.HunterMapTheme;
+import com.hunterbuddy.behavior.hunter.map.scale.HunterMapTooltip;
+import com.hunterbuddy.behavior.hunter.map.controls.HunterMapTool;
+import com.hunterbuddy.behavior.hunter.map.controls.HunterMapToolPositions;
+import com.hunterbuddy.behavior.hunter.map.menus.HunterMapMenu;
+import com.hunterbuddy.behavior.hunter.map.theme.HunterMapButtonMetrics;
+import com.hunterbuddy.behavior.hunter.map.theme.HunterMapButtonStyle;
+import com.hunterbuddy.behavior.hunter.map.theme.HunterMapButtonSurface;
+import com.hunterbuddy.behavior.hunter.map.theme.HunterMapIcons;
 import java.util.List;
+import java.util.function.Consumer;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.text.Text;
 
 final class HunterMapToolbar {
     private static final int GAP = 4;
-    private static final int TOP = 10;
-    private static final int OFF = HunterMapTheme.BUTTON;
-    private static final int HOVER = HunterMapTheme.HOVER;
-    private static final int ON = HunterMapTheme.BUTTON_ACTIVE;
-    private static final int BORDER_OFF = HunterMapTheme.BUTTON_BORDER;
-    private static final int BORDER_ON = HunterMapTheme.ACCENT;
-    private static final int TEXT = HunterMapTheme.TEXT;
+    private static final int CHEVRON_GAP = 6;
+    private static final int TOP = HunterMapButtonMetrics.TOP;
     private final List<HunterMapButton> buttons;
     private final TextRenderer text;
-    private final int[] lefts;
-    private final int[] tops;
-    private int limit = Integer.MAX_VALUE;
+    private final Consumer<HunterMapTool> activated;
+    private final HunterMapToolPositions positions = new HunterMapToolPositions();
     private int bottom = TOP + HunterMapButton.HEIGHT;
 
-    HunterMapToolbar(List<HunterMapButton> buttons, TextRenderer text) {
+    HunterMapToolbar(List<HunterMapButton> buttons, TextRenderer text, Consumer<HunterMapTool> activated) {
         this.buttons = buttons;
         this.text = text;
-        lefts = new int[buttons.size()];
-        tops = new int[buttons.size()];
+        this.activated = activated;
     }
 
-    void reserveRight(int right) { limit = right; }
+    void prepare(int right, int firstLeft, int firstRight) { layout(right, firstLeft, firstRight); }
 
-    private int width(HunterMapButton button) { return text.getWidth(button.label().get()) + HunterMapButton.PADDING * 2; }
-
-    private void layout() {
-        int x = HunterMapLayout.MARGIN;
-        int y = TOP;
-        for (int index = 0; index < buttons.size(); index++) {
-            int width = width(buttons.get(index));
-            if (x > HunterMapLayout.MARGIN && x + width > limit) {
-                x = HunterMapLayout.MARGIN;
-                y += HunterMapButton.HEIGHT + GAP;
-            }
-            lefts[index] = x;
-            tops[index] = y;
-            x += width + GAP;
-        }
-        bottom = y + HunterMapButton.HEIGHT;
+    private int width(HunterMapButton button) {
+        if (button.iconOnly()) return HunterMapButton.HEIGHT;
+        return Math.max(button.minWidth(), text.getWidth(button.label().get()) + (button.chevron() ? HunterMapIcons.SIZE + CHEVRON_GAP : 0) + HunterMapButton.PADDING * 2);
     }
 
-    int left(int index) { layout(); return lefts[index]; }
+    private void layout(int right, int firstLeft, int firstRight) {
+        var measured = buttons.stream().map(button -> new HunterMapToolPositions.Measure(button.tool(), width(button))).toList();
+        positions.toolbar(new HunterMapToolPositions.Request(measured, HunterMapLayout.MARGIN, TOP, right), firstLeft, firstRight);
+        bottom = positions.bottom();
+    }
 
-    int bottom() { layout(); return bottom; }
+    HunterMapMenu.Anchor anchor(HunterMapTool tool, int screenWidth) {
+        var bounds = positions.bounds(tool);
+        return new HunterMapMenu.Anchor(bounds.left(), bounds.top() + bounds.height() + GAP, screenWidth);
+    }
+
+    int bottom() { return bottom; }
 
     void draw(DrawContext context, int mouseX, int mouseY) {
-        layout();
         for (int index = 0; index < buttons.size(); index++) {
             HunterMapButton button = buttons.get(index);
-            int left = lefts[index], right = left + width(button), top = tops[index], bottom = top + HunterMapButton.HEIGHT;
+            var bounds = positions.bounds(button.tool());
+            int left = bounds.left(), right = left + bounds.width(), top = bounds.top(), bottom = top + bounds.height();
             boolean hovered = mouseX >= left && mouseX < right && mouseY >= top && mouseY < bottom;
             boolean on = button.on().getAsBoolean();
-            context.fill(left, top, right, bottom, on ? BORDER_ON : BORDER_OFF);
-            context.fill(left + 1, top + 1, right - 1, bottom - 1, on ? ON : hovered ? HOVER : OFF);
-            context.drawTextWithShadow(text, button.label().get(), left + HunterMapButton.PADDING, top + (HunterMapButton.HEIGHT - text.fontHeight) / 2 + 1, TEXT);
+            HunterMapButtonStyle style = button.iconOnly() ? on ? HunterMapButtonStyle.TOOL_ACTIVE : HunterMapButtonStyle.TOOL : on ? HunterMapButtonStyle.ACTIVE : HunterMapButtonStyle.MENU;
+            HunterMapButtonSurface.draw(context, new HunterMapButtonSurface.Bounds(left, top, right, bottom), style,
+                hovered ? HunterMapButtonSurface.Interaction.HOVERED : HunterMapButtonSurface.Interaction.IDLE);
+            if (button.iconOnly()) button.icon().draw(context, (left + right) / 2, (top + bottom) / 2, style.text());
+            else {
+                context.drawText(text, button.label().get(), left + HunterMapButton.PADDING, top + (HunterMapButton.HEIGHT - text.fontHeight) / 2 + 1, style.text(), false);
+                if (button.chevron()) button.icon().draw(context, right - HunterMapButton.PADDING - HunterMapIcons.SIZE / 2, (top + bottom) / 2 + 1, style.text());
+            }
+            if (hovered && button.iconOnly()) HunterMapTooltip.show(text, Text.literal(button.label().get()), mouseX, mouseY);
         }
     }
 
     boolean click(Click click) {
-        layout();
         if (click.button() != 0) return false;
         for (int index = 0; index < buttons.size(); index++) {
-            if (click.x() >= lefts[index] && click.x() < lefts[index] + width(buttons.get(index)) && click.y() >= tops[index] && click.y() < tops[index] + HunterMapButton.HEIGHT) {
+            if (positions.bounds(buttons.get(index).tool()).contains(click.x(), click.y())) {
+                activated.accept(buttons.get(index).tool());
                 buttons.get(index).action().run();
                 return true;
             }

@@ -62,6 +62,7 @@ final class HunterMapBranchSelection {
     }
 
     void chooseLine(HunterAtlasData.Line line, boolean toggle, String server, HunterDimension dimension) {
+        if (line == null && toggle) return;
         if (!toggle || line == null) {
             selected.clear();
             selectedLengths.clear();

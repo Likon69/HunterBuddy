@@ -26,6 +26,7 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
+import java.util.function.BooleanSupplier;
 
 public final class HunterBranchChoice {
     private final HunterBranchRun branch;
@@ -343,8 +344,19 @@ public final class HunterBranchChoice {
 
     public boolean inaccessibleBranchRemains() {
         HunterGrid grid = runtime.regions().grid();
-        return grid != null && grid.frontier().values().stream()
-            .anyMatch(branch -> unknownFrontiers.contains(branch.id()) && !ledger.ended(session.dimension(), branch.id()));
+        if (grid == null) return false;
+        Long2ByteOpenHashMap rays = new Long2ByteOpenHashMap();
+        return grid.frontier().values().stream().anyMatch(branch -> lineReachable(grid, branch, rays));
+    }
+
+    private boolean lineReachable(HunterGrid grid, HunterFrontier branch, Long2ByteOpenHashMap rays) {
+        return lineReachable(unknownFrontiers.contains(branch.id()), followable(grid, branch), ledger.ended(session.dimension(), branch.id()), retryReady(branch),
+            ledger.failures(branch.id()) < settings.integer("branch-failure-resumes"),
+            () -> navigation.knownLine(grid, session.dimension(), player.x() / 16, player.z() / 16, branch.target(), rays));
+    }
+
+    static boolean lineReachable(boolean unknownPath, boolean followable, boolean ended, boolean retryReady, boolean failuresLeft, BooleanSupplier knownLine) {
+        return unknownPath && followable && !ended && retryReady && failuresLeft && knownLine.getAsBoolean();
     }
 
     private HunterFrontier lineReachBranch() {
@@ -353,12 +365,13 @@ public final class HunterBranchChoice {
         List<HunterFrontier> unknown = followableFrontiers(grid).stream()
             .filter(branch -> unknownFrontiers.contains(branch.id()) && retryReady(branch) && !ledger.ended(session.dimension(), branch.id()))
             .sorted(Comparator.comparingDouble((HunterFrontier branch) -> navigation.distance(branch.target())).thenComparing(HunterFrontier::id)).toList();
+        Long2ByteOpenHashMap rays = new Long2ByteOpenHashMap();
         for (HunterFrontier branch : unknown) {
             if (ledger.failures(branch.id()) >= settings.integer("branch-failure-resumes")) {
                 settleUnreachable(branch);
                 continue;
             }
-            if (!navigation.knownLine(grid, session.dimension(), player.x() / 16, player.z() / 16, branch.target())) continue;
+            if (!lineReachable(grid, branch, rays)) continue;
             if (!runtime.regions().loadAt(HunterCell.x(branch.target()), HunterCell.z(branch.target()))) {
                 fieldPending = true;
                 return null;

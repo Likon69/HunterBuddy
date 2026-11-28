@@ -35,20 +35,20 @@ public final class HunterAirDropTree {
 
     private HunterAirDropTree() {}
 
-    public static Node equipElytra(HunterRoute route, HunterDropFlight drop) {
-        return exchange(route, drop, HunterAirEquipment.ELYTRA, sensors -> true, false);
+    public static Node equipElytra(HunterRoute route, HunterDropFlight drop, String by) {
+        return exchange(route, drop, HunterAirEquipment.ELYTRA, sensors -> true, false, by);
     }
 
-    static Node equipChestplate(HunterRoute route, HunterDropFlight drop, Predicate<Sensors> ready, boolean crossing) {
-        return exchange(route, drop, HunterAirEquipment.CHESTPLATE, ready, crossing);
+    static Node equipChestplate(HunterRoute route, HunterDropFlight drop, Predicate<Sensors> ready, boolean crossing, String by) {
+        return exchange(route, drop, HunterAirEquipment.CHESTPLATE, ready, crossing, by);
     }
 
-    private static Node exchange(HunterRoute route, HunterDropFlight drop, HunterAirEquipment equipment, Predicate<Sensors> ready, boolean crossing) {
+    private static Node exchange(HunterRoute route, HunterDropFlight drop, HunterAirEquipment equipment, Predicate<Sensors> ready, boolean crossing, String by) {
         return new Timeout(EXCHANGE_TICKS, new Sequence(equipment.treeName,
             HunterTreeKit.heldGlide(route, EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(route.world()), equipment::wearable, equipment.slot,
                 route.outputs(), route.journal())),
             new Timeout(SWAP_TICKS, new WithLease(Set.of(Resource.MOVEMENT, Resource.SLOT, Resource.INTERACT), LeasePolicy.WAIT,
-                new HunterSwapAirEquipment(route, drop, equipment, ready, crossing)))));
+                new HunterSwapAirEquipment(route, drop, equipment, ready, crossing, by)))));
     }
 
     static boolean needsRecovery(HunterDropFlight drop, Sensors sensors, BlockPos anchor, BlockPos stand) {
@@ -60,12 +60,12 @@ public final class HunterAirDropTree {
         Predicate<Sensors> nothingToRecover = sensors -> !needsRecovery(drop, sensors, anchor.get(), stand.get());
         return new Timeout(RECOVERY_TICKS, new Selector("air-drop-recovery-first",
             new Condition("no-unsafe-drop-to-recover", nothingToRecover),
-            new Sequence("elytra-then-redeploy-before-any-fallback", equipElytra(route, drop), redeployGlide(route), glidingOrTakeoff(route))));
+            new Sequence("elytra-then-redeploy-before-any-fallback", equipElytra(route, drop, "air-drop-recovery-first"), redeployGlide(route), glidingOrTakeoff(route))));
     }
 
     public static Node restoreElytraFlight(HunterRoute route, HunterDropFlight drop) {
         return new Selector("elytra-worn-or-restored-for-flight", new Condition("elytra-worn", sensors -> route.world().elytraEquipped()),
-            new Timeout(RECOVERY_TICKS, new Sequence("equip-elytra-then-take-off", equipElytra(route, drop), redeployGlide(route), glidingOrTakeoff(route))));
+            new Timeout(RECOVERY_TICKS, new Sequence("equip-elytra-then-take-off", equipElytra(route, drop, "elytra-worn-or-restored-for-flight"), redeployGlide(route), glidingOrTakeoff(route))));
     }
 
     private static Node glidingOrTakeoff(HunterRoute route) {
@@ -84,7 +84,7 @@ public final class HunterAirDropTree {
             plan.pilot().useEquipmentJournal(route.journal());
             plan.course().continueCruising();
             return FlightScope.unmeasured(plan, new Timeout(TAKEOFF_TICKS, new Sequence("launch-after-missed-drop",
-                FlightEquipmentTree.wear(plan, true), FlightEquipmentTree.rockets(plan), FlightTakeoffTree.build(plan))));
+                FlightEquipmentTree.wear(plan, true, "launch-after-missed-drop"), FlightEquipmentTree.rockets(plan), FlightTakeoffTree.build(plan))));
         });
     }
 }

@@ -4,6 +4,7 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 
@@ -69,6 +70,12 @@ public final class HunterSearchSlots {
     public void forgetIsland(HunterDimension dimension, String id) { islands.remove(dimension + ISLAND_SEPARATOR + id); }
 
     boolean rejected(String id) { return rejected.contains(id); }
+
+    private List<HunterSearchTarget> lastTargets = List.of();
+
+    void publishTargets(List<HunterSearchTarget> targets) { lastTargets = List.copyOf(targets); }
+
+    public List<HunterSearchTarget> targets() { return lastTargets; }
 
     Set<String> rejectedIds() { return Set.copyOf(rejected); }
 

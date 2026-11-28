@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.ToIntFunction;
 
 public final class HunterAtlasTerrainTile {
     static final byte UNKNOWN = 0;
@@ -19,18 +20,22 @@ public final class HunterAtlasTerrainTile {
     static final byte AGE_OLD = 1;
     static final byte AGE_MODERN = 2;
     static final byte AGE_FRESH = 3;
-    private static final int[] COLORS = {0, 0xff172333, 0xff60c5ee, 0xff5266b8, 0xff32bc99, 0xfff0a030, 0xffa86a2a, 0xffc9c24a, 0xff3e5873};
     private static final int OLD_SHIFT = 3;
-    private static final int FRESH_COLOR = 8;
-    static final int PALETTE = COLORS.length;
+    private static final int FRESH_COLOR = HunterAtlasCellKind.FRESH_OTHER.index();
+    static final int PALETTE = HunterAtlasCellKind.paletteSize();
     private final long key;
     private final byte[] cells;
     private final byte[] ages;
     private final List<List<Rect>> levels;
     private final int[] counts;
 
-    record Rect(double x, double z, double width, double height, int color) {}
-    private record Run(int x, int width, int color) {}
+    record Rect(double x, double z, double width, double height, int color, int band, HunterAtlasCellKind kind) {
+        Rect(double x, double z, double width, double height, int color, HunterAtlasCellKind kind) { this(x, z, width, height, color, kind.bandColor(color), kind); }
+    }
+    private record Paint(int color, int band, HunterAtlasCellKind kind) {}
+    static final ToIntFunction<HunterAtlasCellKind> VIVID = HunterAtlasCellKind::color;
+    static final ToIntFunction<HunterAtlasCellKind> BAND = kind -> kind.bandColor(kind.color());
+    private record Run(int x, int width, Paint paint) {}
 
     HunterAtlasTerrainTile(long key, byte[] cells) { this(key, cells, new byte[cells.length]); }
 
@@ -47,9 +52,17 @@ public final class HunterAtlasTerrainTile {
 
     long key() { return key; }
 
-    byte strongest() {
-        for (byte state = FLOWN; state >= TRAIL; state--) if (counts[state] + counts[state + OLD_SHIFT] > 0) return state;
+    int strongestPalette() {
+        for (byte state = FLOWN; state >= TRAIL; state--) {
+            if (counts[state] > 0) return state;
+            if (counts[state + OLD_SHIFT] > 0) return state + OLD_SHIFT;
+        }
         return UNKNOWN;
+    }
+
+    static int stronger(int first, int second) {
+        int firstState = first > FLOWN ? first - OLD_SHIFT : first, secondState = second > FLOWN ? second - OLD_SHIFT : second;
+        return firstState > secondState || firstState == secondState && first < second ? first : second;
     }
     byte[] cells() { return cells.clone(); }
     byte[] ages() { return ages.clone(); }
@@ -71,7 +84,7 @@ public final class HunterAtlasTerrainTile {
         };
     }
 
-    public static int swatch(int palette) { return COLORS[palette]; }
+    public static int swatch(HunterAtlasCellKind kind) { return kind.bandColor(kind.color()); }
 
     static byte[] forgotten(long key, byte[] cells, HunterGridBits.Rect zone) {
         byte[] lowered = cells.clone();
@@ -119,19 +132,20 @@ public final class HunterAtlasTerrainTile {
     int[] counts() { return counts.clone(); }
     List<Rect> level(int level) { return levels.get(Math.min(level, levels.size() - 1)); }
 
-    static int color(int[] counts, long area) {
+    static int color(int[] counts, long area, ToIntFunction<HunterAtlasCellKind> palette) {
         long[] values = new long[counts.length];
         for (int state = 0; state < counts.length; state++) values[state] = counts[state];
-        return color(values, area);
+        return color(values, area, palette);
     }
 
-    static int color(long[] counts, long area) {
+    static int color(long[] counts, long area, ToIntFunction<HunterAtlasCellKind> palette) {
         long known = 0, red = 0, green = 0, blue = 0;
-        for (int state = OUTSIDE; state < COLORS.length; state++) {
+        for (int state = OUTSIDE; state < PALETTE; state++) {
             known += counts[state];
-            red += (long) (COLORS[state] >> 16 & 255) * counts[state];
-            green += (long) (COLORS[state] >> 8 & 255) * counts[state];
-            blue += (long) (COLORS[state] & 255) * counts[state];
+            int color = palette.applyAsInt(HunterAtlasCellKind.at(state));
+            red += (long) (color >> 16 & 255) * counts[state];
+            green += (long) (color >> 8 & 255) * counts[state];
+            blue += (long) (color & 255) * counts[state];
         }
         if (known == 0) return 0;
         int alpha = (int) Math.max(1, Math.min(255, 255 * known / area));
@@ -145,14 +159,14 @@ public final class HunterAtlasTerrainTile {
             Map<Run, Rect> row = new HashMap<>();
             int x = 0;
             while (x < HunterRegion.CHUNKS) {
-                int color = block(x, z, step);
+                Paint paint = block(x, z, step);
                 int end = x + step;
-                while (end < HunterRegion.CHUNKS && block(end, z, step) == color) end += step;
-                if (color != 0) {
-                    Run run = new Run(x, end - x, color);
+                while (end < HunterRegion.CHUNKS && block(end, z, step).equals(paint)) end += step;
+                if (paint.color() != 0) {
+                    Run run = new Run(x, end - x, paint);
                     Rect prior = previous.remove(run);
-                    row.put(run, prior == null ? new Rect(HunterCell.x(key) * 32.0 + x, HunterCell.z(key) * 32.0 + z, end - x, step, color)
-                        : new Rect(prior.x(), prior.z(), prior.width(), prior.height() + step, color));
+                    row.put(run, prior == null ? new Rect(HunterCell.x(key) * 32.0 + x, HunterCell.z(key) * 32.0 + z, end - x, step, paint.color(), paint.band(), paint.kind())
+                        : new Rect(prior.x(), prior.z(), prior.width(), prior.height() + step, paint.color(), paint.band(), paint.kind()));
                 }
                 x = end;
             }
@@ -163,12 +177,12 @@ public final class HunterAtlasTerrainTile {
         return List.copyOf(rectangles);
     }
 
-    private int block(int x, int z, int step) {
+    private Paint block(int x, int z, int step) {
         int[] counts = new int[PALETTE];
         for (int dz = 0; dz < step; dz++) for (int dx = 0; dx < step; dx++) {
             int index = (z + dz) * 32 + x + dx;
             counts[palette(cells[index], ages[index])]++;
         }
-        return color(counts, (long) step * step);
+        return new Paint(color(counts, (long) step * step, VIVID), color(counts, (long) step * step, BAND), HunterAtlasCellKind.of(counts));
     }
 }

@@ -40,9 +40,11 @@ public final class HunterMapFoundPanel implements HunterMapSidePanel {
         this.goTo = goTo;
     }
 
-    @Override public String title() { return "Found"; }
+    @Override public String title() { return "Found near trail"; }
 
     @Override public String icon() { return "F"; }
+
+    @Override public Look look() { return Look.ROW; }
 
     @Override public boolean visible() { return true; }
 

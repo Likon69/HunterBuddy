@@ -50,7 +50,7 @@ public final class HunterLavaFallTree {
 
     private static Node wearElytra(HunterRoute route) {
         return new Selector("elytra-worn-or-exchange", new Condition("elytra-worn", sensors -> route.world().elytraEquipped()),
-            HunterAirDropTree.equipElytra(route, route.regear().drop()));
+            HunterAirDropTree.equipElytra(route, route.regear().drop(), "elytra-worn-or-exchange"));
     }
 
     private static Node lavaCushion(HunterRoute route) {

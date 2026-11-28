@@ -8,7 +8,7 @@ import java.util.function.Predicate;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterLandingFloorSearch {
-    private static final int WINDOW = 17;
+    public static final int RADIUS = 8;
     private static final int LAYERS = 120;
 
     private HunterLandingFloorSearch() {}
@@ -23,17 +23,33 @@ public final class HunterLandingFloorSearch {
     }
 
     static BlockPos near(WorldReader world, BlockPos center, Predicate<BlockPos> takeable) {
+        return scan(center, -1, RADIUS, floorAt(world, takeable));
+    }
+
+    public static BlockPos band(WorldReader world, BlockPos center, int inner, int outer) {
+        HunterDimension dimension = HunterDimension.from(world.identity().dimensionKey());
+        return scan(center, inner, outer, floorAt(world, cell -> flightCanTake(dimension, center.getY(), cell.getY())));
+    }
+
+    private static Predicate<BlockPos> floorAt(WorldReader world, Predicate<BlockPos> takeable) {
+        return pos -> takeable.test(pos) && world.inBounds(pos) && world.loaded(pos) && world.state(pos).isAir() && FlightTerrain.landing(pos, world)
+            && HunterPortalSite.dry(world, pos) && !HunterHarmfulBlock.harms(world.state(pos.down()));
+    }
+
+    static BlockPos scan(BlockPos center, int inner, int outer, Predicate<BlockPos> floor) {
         BlockPos best = null;
         double bestDistance = Double.MAX_VALUE;
-        for (int next = 0; next < WINDOW * WINDOW * LAYERS; next++) {
-            int layer = next / (WINDOW * WINDOW);
-            int dy = layer == 0 ? 0 : (layer + 1) / 2 * (layer % 2 == 1 ? -1 : 1);
-            BlockPos pos = new BlockPos(center.getX() + next % WINDOW - WINDOW / 2, center.getY() + dy, center.getZ() + next / WINDOW % WINDOW - WINDOW / 2);
-            double distance = center.getSquaredDistance(pos);
-            if (distance >= bestDistance) continue;
-            if (takeable.test(pos) && world.inBounds(pos) && world.loaded(pos) && world.state(pos).isAir() && FlightTerrain.landing(pos, world) && HunterPortalSite.dry(world, pos) && !HunterHarmfulBlock.harms(world.state(pos.down()))) {
-                best = pos;
-                bestDistance = distance;
+        for (int dx = -outer; dx <= outer; dx++) for (int dz = -outer; dz <= outer; dz++) {
+            if (Math.max(Math.abs(dx), Math.abs(dz)) <= inner) continue;
+            for (int layer = 0; layer < LAYERS; layer++) {
+                int dy = layer == 0 ? 0 : (layer + 1) / 2 * (layer % 2 == 1 ? -1 : 1);
+                BlockPos pos = new BlockPos(center.getX() + dx, center.getY() + dy, center.getZ() + dz);
+                double distance = center.getSquaredDistance(pos);
+                if (distance >= bestDistance) continue;
+                if (floor.test(pos)) {
+                    best = pos;
+                    bestDistance = distance;
+                }
             }
         }
         return best;

@@ -24,7 +24,7 @@ public final class HunterMapActionsPanel implements HunterMapSidePanel {
 
     @Override public String icon() { return "A"; }
 
-    @Override public boolean visible() { return editable.getAsBoolean() && target.get() != null; }
+    @Override public boolean visible() { return editable.getAsBoolean() && target.get() != null && target.get().kind() != HunterAtlasTarget.Kind.EMPTY; }
 
     @Override
     public List<HunterMapPanelRow> rows() {
@@ -36,7 +36,7 @@ public final class HunterMapActionsPanel implements HunterMapSidePanel {
         if (available.isEmpty()) rows.add(HunterMapPanelRow.text("No action at this cell", HunterMapPanelRow.DIM));
         for (HunterMapActionEntries.Entry entry : available) rows.add(HunterMapPanelRow.button(entry.label(), () -> {
             if (editable.getAsBoolean() && chosen.equals(target.get())) entry.action().run();
-        }));
+        }, entry.style()));
         return List.copyOf(rows);
     }
 }

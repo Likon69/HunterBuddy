@@ -54,7 +54,7 @@ final class HunterMotifRetention {
     }
 
     private void retainAround(HunterGrid grid, int chunkX, int chunkZ, long now) {
-        List<HunterSignal> window = rules.window(grid, chunkX, chunkZ, now);
+        List<HunterSignal> window = rules.window(grid, session.dimension(), chunkX, chunkZ, now);
         long seed = HunterCell.key(chunkX, chunkZ);
         if (window.isEmpty() || unchanged(seed, rules.counts(window))) return;
         HunterMotif motif = HunterMotif.of(window, rules.counts(window));

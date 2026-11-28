@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.map.atlas;
 
+import com.hunterbuddy.behavior.hunter.map.theme.HunterMapTheme;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import java.util.List;
 import java.util.Map;
@@ -13,19 +14,38 @@ public final class HunterAtlasData {
     public enum Kind { BRANCH, ROUTE, CROSSING }
     public enum State { KNOWN, CLOSED, FRONTIER }
     public enum Marker {
-        BOT_PORTAL(0xffba7bff, "Bot portal"), USER_PORTAL(0xffff9838, "User portal"), PORTAL(0xffddbaff, "Seen portal"), USED_PORTAL(0xffc9a7e8, "Seen portal (used)"),
+        BOT_PORTAL(HunterMapTheme.PORTAL_BOT, "Bot portal", "H"), USER_PORTAL(HunterMapTheme.PORTAL_USER, "User portal", "U"),
+        PORTAL(HunterMapTheme.PORTAL_SEEN, "Seen portal", "P"), USED_PORTAL(HunterMapTheme.PORTAL_USED, "Seen portal (used)", "P"),
         CANDIDATE(0xff42ded1, "Interest point"), CHECK(0xffff8ac6, "Check"), CLOSED(0xffff4545, "Closed end"),
         FRONTIER(0xffffdf45, "Frontier"), JUNCTION(0xffc0c9d2, "Junction"), BASE(0xffff2a2a, "Found base"),
-        TURN_BACK(0xffff9f43, "Turned back");
+        TURN_BACK(0xffff9f43, "Turned back"),
+        REFUSED_BOT_PORTAL(HunterMapTheme.PORTAL_REFUSED, "Refused bot portal", "H"), REFUSED_USER_PORTAL(HunterMapTheme.PORTAL_REFUSED, "Refused user portal", "U"),
+        REFUSED_PORTAL(HunterMapTheme.PORTAL_REFUSED, "Refused seen portal", "P"), REFUSED_USED_PORTAL(HunterMapTheme.PORTAL_REFUSED, "Refused seen portal (used)", "P");
 
         public final int color;
         public final String label;
-        Marker(int color, String label) { this.color = color; this.label = label; }
+        public final String letter;
+        Marker(int color, String label) { this(color, label, ""); }
+        Marker(int color, String label, String letter) { this.color = color; this.label = label; this.letter = letter; }
 
-        public boolean portal() {
+        public boolean portal() { return !letter.isEmpty(); }
+
+        public boolean refused() {
             return switch (this) {
-                case BOT_PORTAL, USER_PORTAL, PORTAL, USED_PORTAL -> true;
+                case REFUSED_BOT_PORTAL, REFUSED_USER_PORTAL, REFUSED_PORTAL, REFUSED_USED_PORTAL -> true;
                 default -> false;
+            };
+        }
+
+        public boolean used() { return this == USED_PORTAL || this == REFUSED_USED_PORTAL; }
+
+        public Marker refusedKind() {
+            return switch (this) {
+                case BOT_PORTAL -> REFUSED_BOT_PORTAL;
+                case USER_PORTAL -> REFUSED_USER_PORTAL;
+                case PORTAL -> REFUSED_PORTAL;
+                case USED_PORTAL -> REFUSED_USED_PORTAL;
+                default -> this;
             };
         }
     }

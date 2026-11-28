@@ -19,10 +19,12 @@ public final class HunterSelectArrivalReturn extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             HunterCrossing crossing = route.passageZones().openCrossing();
-            String reason = HunterArrivalPortalKind.hunterReason(route);
-            if (crossing == null || reason == null) return fail(FailureCode.NO_OPTION, "no hunter-shaped arrival portal to return through");
+            HunterArrivalPortalKind kind = HunterArrivalPortalKind.of(route);
+            if (crossing == null || kind != HunterArrivalPortalKind.SHAPE) return fail(FailureCode.NO_OPTION, "no hunter-shaped arrival portal to return through");
+            if (route.crossingRun().crossingHold().returnRetryWaiting()) return new com.hunterbuddy.behavior.core.result.Running("waiting before the next arrival return attempt");
+            if (HunterArrivalObsidian.mustWait(route)) return Success.INSTANCE;
             route.crossingRun().selectSkip(new HunterCheckContext(route, crossing));
-            route.runtime().log("ARRIVAL_HUNTER_PORTAL_RETURN reason=" + reason + " crossing=" + crossing.id());
+            route.runtime().log("ARRIVAL_HUNTER_PORTAL_RETURN reason=" + kind.name().toLowerCase(java.util.Locale.ROOT) + " crossing=" + crossing.id());
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }

@@ -4,20 +4,40 @@ import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossing;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalShape;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
+import net.minecraft.registry.tag.FluidTags;
+import net.minecraft.util.math.Direction;
 
-public final class HunterArrivalPortalKind {
+public enum HunterArrivalPortalKind {
+    SHAPE, DROWNED;
     private static final double ARRIVAL_RADIUS_BLOCKS = 8;
     private static final int FRAME_CORNERS = 4;
 
-    private HunterArrivalPortalKind() {}
-
-    public static String hunterReason(HunterRoute route) {
-        if (route.session().dimension() != HunterDimension.OVERWORLD || !route.world().loadedRadiusOne()) return null;
+    public static HunterArrivalPortalKind of(HunterRoute route) {
         HunterCrossing crossing = route.passageZones().openCrossing();
-        if (crossing == null || crossing.from() != HunterDimension.NETHER || crossing.returnAttempts() > 0) return null;
+        if (!arrivesHere(route.session().dimension(), crossing) || !route.world().loadedRadiusOne()) return null;
         if (Math.hypot(route.player().x() - crossing.destination().x(), route.player().z() - crossing.destination().z()) > ARRIVAL_RADIUS_BLOCKS) return null;
         HunterPortalShape shape = HunterPortalShape.nearby(route.world(), route.world().feet());
         if (shape == null) return null;
-        return shape.corners() < FRAME_CORNERS ? "shape" : null;
+        return classify(shape.corners(), waterBeside(route, shape));
     }
+
+    static boolean arrivesHere(HunterDimension dimension, HunterCrossing crossing) {
+        return dimension == HunterDimension.OVERWORLD && crossing != null && crossing.from() == HunterDimension.NETHER;
+    }
+
+    public static boolean returnDue(HunterRoute route) {
+        return route.crossingRun().crossingNotSelected() && !route.crossingRun().crossingHold().held() && of(route) == SHAPE;
+    }
+
+    private static boolean waterBeside(HunterRoute route, HunterPortalShape shape) {
+        if (!shape.contains(route.world().feet())) return false;
+        Direction normal = shape.along().rotateYClockwise();
+        for (Direction side : new Direction[] {normal, normal.getOpposite()}) for (int column = 0; column < shape.width(); column++) {
+            var cell = shape.base().offset(side).offset(shape.along(), column);
+            if (route.world().loaded(cell) && route.world().state(cell).getFluidState().isIn(FluidTags.WATER)) return true;
+        }
+        return false;
+    }
+
+    static HunterArrivalPortalKind classify(int corners, boolean drowned) { return drowned ? DROWNED : corners < FRAME_CORNERS ? SHAPE : null; }
 }

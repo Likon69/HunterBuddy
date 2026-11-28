@@ -2,6 +2,7 @@ package com.hunterbuddy.behavior.hunter.crossing.passage;
 
 import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.hunter.crossing.approach.HunterAirCrossing;
+import com.hunterbuddy.behavior.hunter.crossing.approach.HunterKeepSupport;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterAbortCheck;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterBeginStage;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckContext;
@@ -45,7 +46,7 @@ public final class HunterSkipCrossingTree {
                 buildFrame(check, step),
                 approachByAir(check, step))));
         check.aim().trackCrossingTicks(crossing::remainingTicks);
-        return crossing;
+        return HunterKeepSupport.during(check, crossing);
     }
 
     private static Node abortFailedCrossing(HunterCheckContext check, int step) {
@@ -71,7 +72,7 @@ public final class HunterSkipCrossingTree {
         WorldReader world = route.world();
         return new Selector("equip-spare-elytra-or-continue",
             new Condition("elytra-worn-or-no-spare", sensors -> world.elytraEquipped() || !HunterAirEquipment.ELYTRA.owned(world)),
-            HunterAirDropTree.equipElytra(route, route.regear().drop()),
+            HunterAirDropTree.equipElytra(route, route.regear().drop(), "equip-spare-elytra-or-continue"),
             new Condition("continue-without-elytra", sensors -> true));
     }
 

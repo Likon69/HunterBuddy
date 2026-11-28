@@ -6,6 +6,7 @@ import com.hunterbuddy.behavior.core.result.NodeResult;
 import com.hunterbuddy.behavior.core.result.Running;
 import com.hunterbuddy.behavior.core.result.Success;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
+import com.hunterbuddy.behavior.mc.inventory.EquipmentSwapLine;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import com.hunterbuddy.behavior.resource.Outputs;
 import com.hunterbuddy.behavior.resource.SlotIntent;
@@ -20,15 +21,17 @@ public final class FlightEquipmentSwap extends Action {
     private final ItemStack expected;
     private final WorldReader world;
     private final Outputs outputs;
+    private final String by;
     private long version;
     private boolean emitted;
     private boolean resumed;
 
-    public FlightEquipmentSwap(ItemStack expected, WorldReader world, Outputs outputs) {
+    public FlightEquipmentSwap(ItemStack expected, WorldReader world, Outputs outputs, String by) {
         super("flight-chest-equipment-swap");
         this.expected = expected.copy();
         this.world = world;
         this.outputs = outputs;
+        this.by = by;
         limit(100);
     }
 
@@ -79,6 +82,7 @@ public final class FlightEquipmentSwap extends Action {
         if (ctx.sensors().usingItem()) return new Running("waiting for held-item use to finish");
         outputs.inventory().observePlayer();
         version = outputs.inventory().playerVersion();
+        EquipmentSwapLine.write(by, worn, expected);
         GliderSwap.swapSilently(Hand.MAIN_HAND);
         emitted = true;
         return new Running("confirming wearable use");

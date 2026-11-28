@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.route.orders;
 
+import com.hunterbuddy.HunterBuddyAddon;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import java.util.ArrayList;
 import java.util.List;
@@ -24,6 +25,8 @@ public final class HunterMapOrders {
         public boolean selection() { return kind == Kind.FOLLOW_SELECTION || kind == Kind.CROSS_SELECTION; }
     }
 
+    public record Note(HunterOrderState state, String reason) {}
+
     private record Applied(int points, long at) {}
 
     private enum GoState { ACTIVE, ENDED, REFUSED }
@@ -38,6 +41,7 @@ public final class HunterMapOrders {
     private static final Map<String, Applied> APPLIED = new ConcurrentHashMap<>();
     private static final Map<String, Go> GO = new ConcurrentHashMap<>();
     private static final Map<String, String> LAST = new ConcurrentHashMap<>();
+    private static final Map<String, Note> NOTES = new ConcurrentHashMap<>();
 
     private HunterMapOrders() {}
 
@@ -49,20 +53,32 @@ public final class HunterMapOrders {
     public static void place(String server, Order order) {
         boolean off = !HunterBotPause.available();
         if (off && order.kind() == Kind.LAND) {
+            trace(order, "refused", "bot is off");
             refuse(server, "land: refused: bot is off");
             return;
         }
         if (off && goes(order) && !queuedWhenOff(order)) {
+            trace(order, "refused", "bot is off");
             refuse(server, label(order) + ": refused: bot is off");
             return;
         }
         Queue<Order> queue = PENDING.computeIfAbsent(String.valueOf(server), key -> new ConcurrentLinkedQueue<>());
-        if (goes(order)) queue.removeIf(HunterMapOrders::goes);
+        if (goes(order)) queue.removeIf(old -> {
+            if (!goes(old)) return false;
+            trace(old, "replaced", "superseded by " + order.kind());
+            return true;
+        });
+        trace(order, "queued", off ? "bot is off, starts when it is turned on" : "waiting for the pilot");
         if (order.kind() == Kind.CANCEL && queue.removeIf(HunterMapOrders::goes)) GO.remove(String.valueOf(server));
         if (order.kind() == Kind.CANCEL && landPending(server)) ended(server, "land: cancelled");
         queue.add(order);
+        if (goes(order)) HunterBotPause.resume();
         if (order.kind() == Kind.LAND) ended(server, "land: queued");
         if (goes(order)) running(server, label(order) + (off ? ": queued: starts when the bot is turned on" : ": queued"));
+    }
+
+    private static void trace(Order order, String state, String reason) {
+        HunterBuddyAddon.LOG.info("HunterBot MAP_ORDER kind=" + order.kind() + " state=" + state + " reason=" + reason);
     }
 
     private static boolean isGo(Order order) { return order.kind() == Kind.GO_POINT || order.kind() == Kind.GO_CELL; }
@@ -163,11 +179,18 @@ public final class HunterMapOrders {
         if (!String.valueOf(previous).equals(String.valueOf(next))) clear(previous);
     }
 
+    public enum Closing { STOP_FROM_MAP }
+
+    private static final Map<String, Closing> NEXT_CLOSING = new ConcurrentHashMap<>();
+
+    public static void stopFromMap(String server) { NEXT_CLOSING.put(String.valueOf(server), Closing.STOP_FROM_MAP); }
+
     public static void closed(String server) {
         APPLIED.remove(String.valueOf(server));
+        Closing closing = NEXT_CLOSING.remove(String.valueOf(server));
         if (landPending(server)) {
             takeLand(server);
-            ended(server, "land: cancelled");
+            ended(server, closing == Closing.STOP_FROM_MAP ? "land: done by the stop" : "land: cancelled");
         }
         Queue<Order> queue = PENDING.get(String.valueOf(server));
         Order go = queue == null ? null : queue.stream().filter(HunterMapOrders::goes).findFirst().orElse(null);
@@ -199,4 +222,8 @@ public final class HunterMapOrders {
     }
 
     public static String last(String server) { return LAST.get(String.valueOf(server)); }
+
+    public static void noted(String server, HunterOrderState state, String reason) { NOTES.put(String.valueOf(server), new Note(state, reason)); }
+
+    public static Note lastNote(String server) { return NOTES.get(String.valueOf(server)); }
 }

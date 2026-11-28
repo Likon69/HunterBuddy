@@ -1,10 +1,12 @@
 package com.hunterbuddy.behavior.hunter.crossing.passage;
 
 import com.hunterbuddy.behavior.mc.world.WorldReader;
+import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import java.util.function.Consumer;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterCrossingHold {
+    private HunterDimension arrivalSupplyIn;
     private static final long RETURN_RETRY_MILLIS = 5000;
 
     private final WorldReader world;
@@ -42,8 +44,27 @@ public final class HunterCrossingHold {
             log.accept("CROSSING_HOLD clear reason=chunk-loaded");
             chunk = null;
         }
-        return regear || chunk != null;
+        return regear || chunk != null || awaitingArrivalObsidian();
     }
+
+    public void waitForArrivalObsidian(HunterDimension dimension) { arrivalSupplyIn = dimension; }
+
+    public boolean awaitingArrivalObsidian() { return arrivalSupplyIn != null; }
+
+    public enum ArrivalWaitEnd {
+        OBSIDIAN_UNAVAILABLE("arrival-obsidian-unavailable"), FOOTING_GONE("arrival-footing-gone");
+
+        private final String label;
+
+        ArrivalWaitEnd(String label) { this.label = label; }
+    }
+
+    public void giveUpArrivalObsidian(ArrivalWaitEnd reason) {
+        if (arrivalSupplyIn != null) log.accept("CROSSING_HOLD clear reason=" + reason.label);
+        arrivalSupplyIn = null;
+    }
+
+    public void arrivalObsidianChanged(int available, HunterDimension dimension) { if (available > 0 || dimension != arrivalSupplyIn) arrivalSupplyIn = null; }
 
     public void noteReturnFailed(String crossingId) {
         returnRetryAt = System.currentTimeMillis() + RETURN_RETRY_MILLIS;
@@ -66,6 +87,7 @@ public final class HunterCrossingHold {
     public void noteCrossingRefusal(String value) { crossingRefusal = value; }
     public void noteStayAfterUserCrossing(boolean value) { stayAfterUserCrossing = value; }
     public void noteLookOnly(boolean value) {
+        arrivalSupplyIn = null;
         lookOnly = value;
         lookArrived = false;
         lookReadyTick = -1;

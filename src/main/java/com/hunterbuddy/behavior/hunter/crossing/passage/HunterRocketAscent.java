@@ -51,8 +51,9 @@ final class HunterRocketAscent {
             new Condition("nothing-protected-above", sensors -> HunterAscentColumn.protectedAbove(world, route.outputs()) == null),
             new Sequence("walk-out-of-the-frame",
                 new Condition("a-free-neighbour-column-exists", sensors -> HunterAscentColumn.stepOutCell(world, route.outputs()) != null),
-                HunterStepOut.walk("walk-to-the-free-column", world, route.outputs(), route.baritone(), route.runtime()::log,
-                    (from, to) -> "ROCKET_ASCENT stage=step-out dug=0 from=" + from.toShortString() + " to=" + to.toShortString())),
+                new InventoryMilestone("note-ascent-shaft", ctx -> route.crossingRun().ascentShaft().note(world.feet())),
+                HunterStepOut.walk("walk-to-the-free-column", new HunterStepOut.Travel(world, route.outputs(), route.baritone(), route.runtime()::log),
+                    (from, to) -> "ROCKET_ASCENT stage=step-out dug=0 from=" + from.toShortString() + " to=" + to.toShortString() + " medium=" + HunterAscentColumn.medium(world, to))),
             new Sequence("dig-out-of-the-frame",
                 new Condition("a-neighbour-column-can-be-dug", sensors -> HunterAscentColumn.digOutCell(world, route.outputs()) != null),
                 new Deferred("dig-then-walk-to-the-column", () -> digColumn(route, run, world.feet(), HunterAscentColumn.digOutCell(world, route.outputs())))),
@@ -64,6 +65,7 @@ final class HunterRocketAscent {
 
     static Node digColumn(HunterRoute route, HunterAscentRun run, BlockPos from, BlockPos to) {
         int[] dug = {0};
+        route.crossingRun().ascentShaft().note(from);
         return new Sequence("dig-the-neighbour-column", digIfSolid(route, run, to, dug), digIfSolid(route, run, to.up(), dug),
             new InventoryMilestone("note-step-out-dug", ctx -> route.runtime().log("ROCKET_ASCENT stage=step-out dug=" + dug[0]
                 + " from=" + from.toShortString() + " to=" + to.toShortString())),

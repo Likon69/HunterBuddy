@@ -1,69 +1,28 @@
 package com.hunterbuddy.behavior.hunter.map.screen;
 
-import com.hunterbuddy.behavior.hunter.map.theme.HunterMapTheme;
+import com.hunterbuddy.behavior.hunter.map.menus.HunterMapMenu;
+import com.hunterbuddy.behavior.hunter.map.menus.HunterMapPopup;
+import com.hunterbuddy.behavior.hunter.map.theme.HunterMapButtonStyle;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
 
-final class HunterMapLayersMenu {
-    private static final int ROW = 16;
-    private static final int PADDING = 6;
-    private static final int BOX = 9;
-    private static final int PANEL = HunterMapTheme.PANEL;
-    private static final int BORDER = HunterMapTheme.BORDER;
-    private static final int CHECK = HunterMapTheme.ACCENT;
-    private static final int TICK = HunterMapTheme.TICK;
+final class HunterMapLayersMenu implements HunterMapMenu {
     private final HunterMapLayers layers;
-    private boolean open;
-    private int x;
-    private int y;
-    private int width;
+    private final HunterMapPopup popup = new HunterMapPopup("LAYERS", this::items);
 
     HunterMapLayersMenu(HunterMapLayers layers) { this.layers = layers; }
 
-    boolean isOpen() { return open; }
-
-    void close() { open = false; }
-
-    void toggle(int left, int top, TextRenderer text) {
-        open = !open;
-        x = left;
-        y = top;
-        int widest = 0;
-        for (HunterMapLayers.Layer layer : HunterMapLayers.Layer.values()) widest = Math.max(widest, text.getWidth(layer.label));
-        width = widest + BOX + PADDING * 3;
+    private List<HunterMapPopup.Item> items() {
+        List<HunterMapPopup.Item> items = new ArrayList<>();
+        for (var layer : HunterMapLayers.Layer.values()) items.add(new HunterMapPopup.Item(
+            layer.label, HunterMapButtonStyle.SECONDARY, () -> layers.toggle(layer),
+            layers.shown(layer) ? HunterMapPopup.Box.CHECKED : HunterMapPopup.Box.EMPTY));
+        return List.copyOf(items);
     }
 
-    private int height() { return HunterMapLayers.Layer.values().length * ROW + PADDING * 2; }
-
-    void draw(DrawContext context, int mouseX, int mouseY, TextRenderer text) {
-        if (!open) return;
-        context.fill(x, y, x + width, y + height(), BORDER);
-        context.fill(x + 1, y + 1, x + width - 1, y + height() - 1, PANEL);
-        int row = 0;
-        for (HunterMapLayers.Layer layer : HunterMapLayers.Layer.values()) {
-            int top = y + PADDING + row++ * ROW;
-            boolean hovered = mouseX >= x + 1 && mouseX < x + width - 1 && mouseY >= top && mouseY < top + ROW;
-            int color = HunterMapMenuRow.draw(context, x + 1, top, x + width - 1, ROW, hovered, row == HunterMapLayers.Layer.values().length);
-            int boxLeft = x + PADDING, boxTop = top + (ROW - BOX) / 2;
-            boolean shown = layers.shown(layer);
-            context.fill(boxLeft, boxTop, boxLeft + BOX, boxTop + BOX, shown ? CHECK : BORDER);
-            context.fill(boxLeft + 1, boxTop + 1, boxLeft + BOX - 1, boxTop + BOX - 1, shown ? CHECK : PANEL);
-            if (shown) {
-                context.fill(boxLeft + 2, boxTop + 4, boxLeft + 4, boxTop + 6, TICK);
-                context.fill(boxLeft + 4, boxTop + 5, boxLeft + 5, boxTop + 7, TICK);
-                context.fill(boxLeft + 5, boxTop + 3, boxLeft + 7, boxTop + 5, TICK);
-            }
-            context.drawTextWithShadow(text, layer.label, boxLeft + BOX + PADDING, top + (ROW - text.fontHeight) / 2 + 1, color);
-        }
-    }
-
-    boolean click(Click click) {
-        if (!open) return false;
-        boolean inside = click.x() >= x && click.x() < x + width && click.y() >= y && click.y() < y + height();
-        if (!inside) { open = false; return false; }
-        int row = (int) (click.y() - y - PADDING) / ROW;
-        if (click.y() >= y + PADDING && row < HunterMapLayers.Layer.values().length) layers.toggle(HunterMapLayers.Layer.values()[row]);
-        return true;
-    }
+    @Override public void open(Anchor anchor, TextRenderer text) { popup.open(anchor, text); }
+    @Override public void draw(Display display) { popup.draw(display); }
+    @Override public boolean click(Click click, TextRenderer text) { return popup.click(click, text); }
 }

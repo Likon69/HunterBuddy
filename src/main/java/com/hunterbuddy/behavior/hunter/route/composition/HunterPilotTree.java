@@ -7,7 +7,10 @@ import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckContext;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossingFailures;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterSkipCrossingTree;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterSurfaceExit;
+import com.hunterbuddy.behavior.hunter.crossing.returns.HunterArrivalObsidian;
+import com.hunterbuddy.behavior.hunter.crossing.returns.HunterAwaitArrivalObsidian;
 import com.hunterbuddy.behavior.hunter.crossing.returns.HunterReturnCrossingTree;
+import com.hunterbuddy.behavior.hunter.journal.trace.HunterTimedBranch;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAimAirApproach;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirApproach;
 import com.hunterbuddy.behavior.hunter.flight.following.HunterTrailFlightTree;
@@ -36,6 +39,9 @@ import com.hunterbuddy.behavior.hunter.route.acquisition.HunterNoteAcquisitionFa
 import com.hunterbuddy.behavior.hunter.route.branches.HunterEndBranch;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterEndPlace;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterResumeBranch;
+import com.hunterbuddy.behavior.hunter.route.orders.HunterAwaitLandingFloor;
+import com.hunterbuddy.behavior.hunter.route.orders.HunterFinishDirectLanding;
+import com.hunterbuddy.behavior.hunter.route.orders.HunterLandingFloorSearch;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterLandingSite;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterLandingTree;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
@@ -65,6 +71,7 @@ import java.util.function.BooleanSupplier;
 import static com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit.guard;
 
 public final class HunterPilotTree {
+    private static final int BLOCKS_PER_CHUNK = 16;
     private static final String XAERO_MESSAGE = "XaeroPlus Palette New Chunks must be enabled and saved to disk";
     private static final String ROOF_MESSAGE = "Nether under-roof autopilot requires the native Baritone elytra process";
     private static final String CHESTPLATE_MESSAGE = "no chestplate while gliding";
@@ -99,6 +106,7 @@ public final class HunterPilotTree {
             crossAndEnd(route),
             HunterSurfaceExit.build(route),
             regear(route),
+            awaitArrivalObsidian(route),
             HunterSelectionTree.build(route),
             flyToOrderPoint(route),
             resumeSuspended(route),
@@ -115,6 +123,11 @@ public final class HunterPilotTree {
             HunterTreeKit.fallback("VIEW_BRANCH_ENTRY", new Timeout(Integer.MAX_VALUE, new HunterEnterViewBranch(route)), new HunterNoteRouteFailure(route, "VIEW_BRANCH_ENTRY")));
     }
 
+    private static Node awaitArrivalObsidian(HunterRoute route) {
+        var hold = route.crossingRun().crossingHold();
+        return guard("arrival-footing-needs-obsidian", () -> hold.awaitingArrivalObsidian() || HunterArrivalObsidian.mustWait(route), new HunterAwaitArrivalObsidian(route));
+    }
+
     private static Node fallingTowardLava(HunterRoute route) {
         return new Guard(new Condition("falling-toward-lava", sensors -> route.lava().fallingTowardLava(sensors) && !route.crossingRun().plannedFallInProgress(sensors)),
             HunterTreeKit.fallback("LAVA_FALL", new Sequence("note-cut-then-catch", new HunterNoteLavaCaughtCut(route), HunterLavaFallTree.build(route)),
@@ -129,10 +142,15 @@ public final class HunterPilotTree {
     }
 
     private static Node landOnOrder(HunterRoute route) {
-        HunterLandingSite site = new HunterLandingSite(route, () -> HunterMapOrders.landPending(route.runtime().world().server()));
+        HunterLandingSite site = new HunterLandingSite(route, () -> HunterMapOrders.landPending(route.runtime().world().server()) || route.pilot().directOrderLanding(),
+            () -> route.pilot().directOrderLanding() ? route.navigation().point(route.pilot().directOrderCell(), route.player().feet().getY()) : route.player().feet(),
+            () -> route.pilot().refuseDirectLanding("no dry floor in the loaded area"),
+            () -> route.pilot().directOrderLanding() ? route.player().viewDistance() * BLOCKS_PER_CHUNK : HunterLandingFloorSearch.RADIUS);
         return new Guard(new Condition("land-ordered", site::ready), HunterTreeKit.fallback("LAND",
-            new Sequence("land-and-stop", HunterLandingTree.flyDownIfGliding(route, site), new HunterRequireLandedDry(route), new HunterTakeLandOrder(route),
-                StopBot.withReason(ExitReason.STOPPED, ctx -> "land order")),
+            new Sequence("land-and-finish", new HunterAwaitLandingFloor(site), HunterLandingTree.flyDownIfGliding(route, site), new HunterRequireLandedDry(route),
+                new Selector("finish-fly-here-or-stop", new Sequence("finish-fly-here", new Condition("fly-here-landing", sensors -> route.pilot().directOrderLanding()),
+                    new HunterFinishDirectLanding(route)),
+                    new Sequence("take-land-order-and-stop", new HunterTakeLandOrder(route), StopBot.withReason(ExitReason.STOPPED, ctx -> "land order")))),
             new HunterNoteRouteFailure(route, "LAND")));
     }
 
@@ -151,13 +169,13 @@ public final class HunterPilotTree {
     }
 
     private static Node restoreState(HunterRoute route) {
-        return guard("pilot-state-pending", route.session()::pilotStatePending, HunterTreeKit.fallback("RESTORE",
-            new Timeout(Integer.MAX_VALUE, HunterTreeKit.steadyFlight(route, new HunterRestorePilotState(route))), new HunterNoteRouteFailure(route, "RESTORE")));
+        return guard("pilot-state-pending", route.session()::pilotStatePending, new HunterTimedBranch("restoreState", HunterTreeKit.fallback("RESTORE",
+            new Timeout(Integer.MAX_VALUE, HunterTreeKit.steadyFlight(route, new HunterRestorePilotState(route))), new HunterNoteRouteFailure(route, "RESTORE"))));
     }
 
     private static Node endRun(HunterRoute route) {
-        return guard("end-reached", route.runState()::endReached, HunterTreeKit.fallback("END_ACTION", reportEndAndStop(route),
-            new HunterNoteRouteFailure(route, "END_ACTION")));
+        return guard("end-reached", route.runState()::endReached, new HunterTimedBranch("endRun", HunterTreeKit.fallback("END_ACTION", reportEndAndStop(route),
+            new HunterNoteRouteFailure(route, "END_ACTION"))));
     }
 
     private static Node cleanupBeforeEnd(HunterRoute route) {
@@ -190,21 +208,21 @@ public final class HunterPilotTree {
     }
 
     private static Node crossAndEnd(HunterRoute route) {
-        return guard("skip-selected", route.crossingRun()::skipSelected, HunterTreeKit.fallback("CROSSING",
+        return guard("skip-selected", route.crossingRun()::skipSelected, new HunterTimedBranch("crossAndEnd", HunterTreeKit.fallback("CROSSING",
             crossingAndEnd(route),
-            HunterCrossingFailures.end(route)));
+            HunterCrossingFailures.end(route))));
     }
 
     private static Node regear(HunterRoute route) {
-        return new Guard(new Condition("regear-needed", sensors -> route.regear().needed()), HunterTreeKit.fallback("REGEAR",
+        return new Guard(new Condition("regear-needed", sensors -> route.regear().needed()), new HunterTimedBranch("regear", HunterTreeKit.fallback("REGEAR",
             new Deferred("regear", () -> HunterRegearTree.build(route)),
-            recoverBeforeRegearFailure(route)))
+            recoverBeforeRegearFailure(route))))
             .stayWhile(new Condition("until-finished", sensors -> true));
     }
 
     private static Node flyToOrderPoint(HunterRoute route) {
         HunterAirApproach approach = new HunterAirApproach(route, () -> route.navigation().point(route.pilot().directOrderCell(), route.player().feet().getY()));
-        return guard("direct-order-active", route.pilot()::directOrderActive,
+        return guard("direct-order-active", () -> route.pilot().directOrderActive() && !route.pilot().directOrderLanding(),
             new Parallel("direct-order-straight-flight", ParallelPolicy.MAIN, RestartPolicy.restart(Integer.MAX_VALUE),
                 HunterTreeKit.fallback("DIRECT_ORDER", new HunterReachOrderPoint(route, approach), new HunterNoteRouteFailure(route, "DIRECT_ORDER")),
                 HunterTreeKit.fallback("DIRECT_ORDER_FLIGHT", new Sequence("aim-then-fly-to-order-point", new HunterAimAirApproach(approach),
@@ -223,11 +241,11 @@ public final class HunterPilotTree {
 
     private static Node flyTrail(HunterRoute route) {
         return guard("trail-acquired", route.acquisition()::trailAcquired,
-            HunterTreeKit.fallback("FLIGHT", HunterTrailFlightTree.build(route), new HunterNoteRouteFailure(route, "FLIGHT")));
+            new HunterTimedBranch("flyTrail", HunterTreeKit.fallback("FLIGHT", HunterTrailFlightTree.build(route), new HunterNoteRouteFailure(route, "FLIGHT"))));
     }
 
     private static Node acquireTrail(HunterRoute route) {
-        return guard("no-trail-yet", route.acquisition()::noTrailYet, HunterTreeKit.fallback("ACQUIRE", acquire(route), noTrailAtStart(route)));
+        return guard("no-trail-yet", route.acquisition()::noTrailYet, new HunterTimedBranch("acquireTrail", HunterTreeKit.fallback("ACQUIRE", acquire(route), noTrailAtStart(route))));
     }
 
     private static Node acquire(HunterRoute route) {

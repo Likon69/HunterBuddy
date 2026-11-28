@@ -154,7 +154,7 @@ public final class HunterBoxTree {
             FlightPlan plan = HunterTreeKit.flightPlan(route, route.world()::feet);
             plan.pilot().useEquipmentJournal(route.journal());
             return FlightScope.unmeasured(plan, new Timeout(1800, new Sequence("wear-arm-and-take-off",
-                FlightEquipmentTree.wear(plan, true), FlightEquipmentTree.rockets(plan), FlightTakeoffTree.build(plan))));
+                FlightEquipmentTree.wear(plan, true, "wear-arm-and-take-off"), FlightEquipmentTree.rockets(plan), FlightTakeoffTree.build(plan))));
         });
     }
 

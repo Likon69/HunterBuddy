@@ -26,7 +26,11 @@ public record HunterCheckRecord(String id, String node, HunterCheckPoint nether,
             return HunterDimension.NETHER;
         }
         return HunterDimension.OVERWORLD; }
-    public enum Result { LINKED_EXISTING_PORTAL, CREATED_NEW_PORTAL, FAILED_PLACEMENT, FAILED_RETURN, ABORTED }
+    public enum Result {
+        LINKED_EXISTING_PORTAL, CREATED_NEW_PORTAL, FAILED_PLACEMENT, FAILED_RETURN, ABORTED;
+
+        public boolean crossed() { return this != FAILED_PLACEMENT && this != ABORTED; }
+    }
     public record Coverage(double minX, double minZ, double maxX, double maxZ) {
         public static Coverage around(HunterCheckPoint point) { return new Coverage(point.x() - 16, point.z() - 16, point.x() + 16, point.z() + 16); }
     }

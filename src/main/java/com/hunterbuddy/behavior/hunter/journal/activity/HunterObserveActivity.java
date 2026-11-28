@@ -48,7 +48,7 @@ public final class HunterObserveActivity extends Action {
         String id = Integer.toHexString(System.identityHashCode(route)) + ":" + intent.action();
         HunterJournal.get().activity(new HunterActivity(route.runtime().world().server(), route.session().dimension(),
             System.identityHashCode(route.world().client().world), ctx.tick(), id, intent.action() == null ? DECIDING : intent.action(), intent.reason(), intent.goal(), intent.next(), lines,
-            route.lineRun().lineToFly() ? HunterActivity.Mode.LINE : intent.mode(), route.lineRun().coveragePercent()));
+            route.lineRun().lineToFly() ? HunterActivity.Mode.LINE : intent.mode(), route.lineRun().coveragePercent(), detail(intent)));
     }
 
 
@@ -177,6 +177,13 @@ public final class HunterObserveActivity extends Action {
                 candidate.side() > 0 ? "portal at a " + candidate.side() + "x" + candidate.side() + " square" : "portal");
         }
         return new ActivityIntent(action, reason, goal, next, mode);
+    }
+
+    private HunterActivity.Detail detail(ActivityIntent intent) {
+        String server = route.runtime().world().server();
+        String order = HunterMapOrders.describe(server, route.settings().integer("branch-request-ticks") * MILLIS_PER_TICK);
+        String crossingWait = FOLLOWING_TRAIL.equals(intent.action()) ? route.skipMemory().activityWait() : null;
+        return HunterActivity.Detail.of(server, order, crossingWait, HunterMapOrders.landPending(server) || route.pilot().directOrderLanding());
     }
 
     private List<String> activityLines(TickContext ctx, ActivityIntent intent, boolean regear) {

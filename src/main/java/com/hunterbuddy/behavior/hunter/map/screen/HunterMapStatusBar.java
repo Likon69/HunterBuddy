@@ -1,64 +1,79 @@
 package com.hunterbuddy.behavior.hunter.map.screen;
 
+import com.hunterbuddy.behavior.hunter.map.scale.HunterMapTooltip;
 import com.hunterbuddy.behavior.bot.CoordinateCensor;
-import com.hunterbuddy.behavior.hunter.journal.activity.HunterActivity;
+import com.hunterbuddy.behavior.hunter.journal.activity.HunterJournal;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlas;
-import com.hunterbuddy.behavior.hunter.map.panels.HunterMapPanels;
+import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasPlan;
+import com.hunterbuddy.behavior.hunter.map.controls.HunterMapFooterBar;
+import com.hunterbuddy.behavior.hunter.map.controls.HunterMapMouse;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapTheme;
-import com.hunterbuddy.behavior.hunter.route.orders.HunterBotPause;
 import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionView;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Supplier;
 import net.minecraft.client.font.TextRenderer;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.text.Text;
 
 final class HunterMapStatusBar {
     private static final int MARGIN = HunterMapLayout.MARGIN;
-    private static final int TEXT_COLOR = HunterMapTheme.SCREEN_TEXT;
-    private static final String HINT = "Click: select · Buttons: give orders · Ctrl+click: add/remove branch · Drag: move map · Right-drag: select area";
 
+    private static final long REFRESH_NANOS = 200_000_000L;
+    private List<String> cached = List.of();
+    private String summary = "";
+    private List<Text> tooltip = List.of();
+    private long refreshed;
+    private HunterAtlas sampledAtlas;
+    private boolean censored;
     private final Screen screen;
     private final Supplier<TextRenderer> text;
     private final String server;
     private final HunterMapBranchSelection selection;
-    private final Supplier<HunterMapPanels> panels;
+    private final HunterMapFooterBar footer;
 
-    HunterMapStatusBar(Screen screen, Supplier<TextRenderer> text, String server, HunterMapBranchSelection selection, Supplier<HunterMapPanels> panels) {
+    HunterMapStatusBar(Screen screen, Supplier<TextRenderer> text, String server, HunterMapBranchSelection selection, HunterMapFooterBar footer) {
+        this.footer = footer;
         this.screen = screen;
         this.text = text;
         this.server = server;
         this.selection = selection;
-        this.panels = panels;
     }
 
-    List<String> lines(HunterAtlas atlas) {
-        List<String> lines = new ArrayList<>();
-        HunterActivity activity = HunterActivity.current(server);
-        if (HunterBotPause.paused()) lines.add("paused by user (you have control)");
-        else if (panels.get().expanded(0, screen.width)) lines.add(activity.knownReason() ? activity.action() + " | Why: " + activity.reason() : activity.action());
-        else lines.addAll(activity.lines());
-        lines.replaceAll(CoordinateCensor::apply);
-        if (atlas.terrain().loading()) lines.add("Loading terrain");
-        if (atlas.unavailable()) lines.add("Map data unavailable");
-        if (!selection.ids().isEmpty()) lines.add(String.format(Locale.ROOT, "%d branches, %.1f chunks", selection.ids().size(),
-            selection.lengths().values().stream().mapToDouble(Double::doubleValue).sum()));
-        if (!atlas.plan().blocks().isEmpty()) lines.add(atlas.plan().coverageLabel());
+    void refresh(HunterAtlas atlas) {
+        long now = System.nanoTime();
+        if (now - refreshed < REFRESH_NANOS && !cached.isEmpty() && sampledAtlas == atlas && censored == CoordinateCensor.active()) return;
+        sampledAtlas = atlas;
+        censored = CoordinateCensor.active();
+        cached = build(atlas);
+        summary = String.join(" | ", cached);
+        tooltip = cached.stream().map(line -> (Text) Text.literal(line)).toList();
+        refreshed = now;
+    }
+
+    private List<String> build(HunterAtlas atlas) {
+        String selected = selection.ids().isEmpty() ? "" : String.format(Locale.ROOT, "%d branches, %.1f chunks", selection.ids().size(),
+            selection.lengths().values().stream().mapToDouble(Double::doubleValue).sum());
         HunterSelectionView.View shown = HunterSelectionView.shown(server);
-        if (shown != null) lines.add(CoordinateCensor.apply(shown.text()));
-        return lines;
+        List<String> lines = new ArrayList<>(HunterMapFooterContent.lines(HunterJournal.get().tally().report(), atlas.plan(), selected, shown == null ? "" : shown.text()));
+        if (atlas.terrain().loading()) lines.add(lines.size() - 1, "Loading terrain");
+        if (atlas.unavailable()) lines.add(lines.size() - 1, "Map data unavailable");
+        return List.copyOf(lines);
     }
 
-    void draw(DrawContext context, HunterAtlas atlas) {
-        TextRenderer textRenderer = text.get();
-        int width = screen.width;
-        List<String> lines = lines(atlas);
-        int top = screen.height - MARGIN - lines.size() * textRenderer.fontHeight;
-        int row = 0;
-        for (String line : lines) context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(line, Math.max(0, width - MARGIN * 2)), MARGIN, top + row++ * textRenderer.fontHeight, TEXT_COLOR);
-        int hintLeft = width - MARGIN - textRenderer.getWidth(HINT);
-        if (!lines.isEmpty() && hintLeft > MARGIN + textRenderer.getWidth(lines.getFirst()) + MARGIN) context.drawTextWithShadow(textRenderer, HINT, hintLeft, top, TEXT_COLOR);
+    private int top() { return screen.height - HunterMapFooterBar.HEIGHT; }
+
+    void draw(DrawContext context, HunterMapMouse pointer) {
+        footer.draw(context, text.get(), screen.width, screen.height, HunterJournal.get().tally().report(),
+            sampledAtlas == null ? HunterAtlasPlan.NONE : sampledAtlas.plan(), HunterLavaFlowSwitch.label(), pointer);
+    }
+
+    boolean click(Click click) { return footer.click(click, screen.height); }
+
+    void tooltip(DrawContext context, HunterMapMouse pointer) {
+        if (pointer.y() >= top() && pointer.y() < screen.height) HunterMapTooltip.show(text.get(), tooltip, pointer.x(), pointer.y());
     }
 }

@@ -33,6 +33,7 @@ public final class HunterAtlasScene {
     private volatile Source source;
     private volatile Frame recent = Frame.EMPTY;
     private volatile Frame recentOverlay = Frame.EMPTY;
+    private volatile HunterAtlasTrailLines.Lines trailLines = HunterAtlasTrailLines.Lines.EMPTY;
 
     record Source(long revision, Map<Long, HunterAtlasTerrainTile> terrain, List<HunterAtlasData.Tile> tiles,
                   String followed, HunterAtlasData.Fates fates, List<Long> returnPath, Set<Long> veil, HunterAtlasPlan plan, Map<String, Double> widths) {}
@@ -41,8 +42,9 @@ public final class HunterAtlasScene {
     public record Group(double x, double z, List<HunterAtlasData.Mark> marks, int color) {}
     record Frame(long revision, List<HunterAtlasTerrainTile.Rect> terrain, List<Path> paths, List<Group> groups,
                  Map<Long, List<Hit>> hits, double hitStep, Map<Long, HunterAtlasTerrainTile> tiles, List<HunterAtlasTerrainTile.Rect> trails,
-                 List<HunterAtlasTerrainTile.Rect> veil, List<HunterAtlasTerrainTile.Rect> planReached, List<HunterAtlasTerrainTile.Rect> planUnreached, List<HunterAtlasTerrainTile.Rect> planReturn) {
-        static final Frame EMPTY = new Frame(-1, List.of(), List.of(), List.of(), Map.of(), 1, Map.of(), List.of(), List.of(), List.of(), List.of(), List.of());
+                 List<HunterAtlasTerrainTile.Rect> veil, List<HunterAtlasTerrainTile.Rect> planReached, List<HunterAtlasTerrainTile.Rect> planUnreached, List<HunterAtlasTerrainTile.Rect> planReturn,
+                 List<Hit> trailCenters) {
+        static final Frame EMPTY = new Frame(-1, List.of(), List.of(), List.of(), Map.of(), 1, Map.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
         boolean trailAt(double x, double z) {
             int cx = (int) Math.floor(x), cz = (int) Math.floor(z);
             HunterAtlasTerrainTile tile = tiles.get(HunterRegion.key(cx, cz));
@@ -71,6 +73,8 @@ public final class HunterAtlasScene {
         return frames.getOrDefault(key, overlay ? recentOverlay : recent);
     }
 
+    List<Hit> trailLines(int level) { return trailLines.at(level); }
+
     List<HunterAtlasData.Bounds> interests() {
         List<HunterAtlasData.Bounds> found = new ArrayList<>();
         HunterAtlasData.Bounds bounds;
@@ -93,6 +97,7 @@ public final class HunterAtlasScene {
                     requested.remove(oldest);
                 }
                 Source snapshot = source;
+                if (trailLines.revision() != snapshot.revision()) trailLines = HunterAtlasTrailLines.build(snapshot);
                 List<Key> order = new ArrayList<>(fresh);
                 windows.keySet().stream().filter(window -> !fresh.contains(window)).forEach(order::add);
                 for (Key window : order) {
@@ -104,7 +109,7 @@ public final class HunterAtlasScene {
                             frames.put(window, built);
                             if (window.overlay()) recentOverlay = built; else recent = built;
                         }
-                        catch (RuntimeException ex) { frames.put(window, new Frame(snapshot.revision(), List.of(), List.of(), List.of(), Map.of(), 1, Map.of(), List.of(), List.of(), List.of(), List.of(), List.of())); }
+                        catch (RuntimeException ex) { frames.put(window, new Frame(snapshot.revision(), List.of(), List.of(), List.of(), Map.of(), 1, Map.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of())); }
                     }
                 }
             } finally { busy.set(false); }
@@ -116,6 +121,7 @@ public final class HunterAtlasScene {
         List<HunterAtlasTerrainTile.Rect> terrain = key.overlay() ? List.of() : terrain(source.terrain(), key);
         Map<Long, List<Hit>> hits = new HashMap<>();
         List<Path> paths = new ArrayList<>();
+        HunterAtlasTrailCenters centers = new HunterAtlasTrailCenters();
         Map<String, HunterAtlasData.Mark> marks = new HashMap<>();
         double hitStep = Math.scalb(8.0, key.level());
         for (HunterAtlasData.Tile tile : source.tiles()) {
@@ -132,6 +138,7 @@ public final class HunterAtlasScene {
                         source.widths().getOrDefault(line.id(), 0.0) / 2);
                     if (line.kind() == HunterAtlasData.Kind.BRANCH && !key.overlay()) {
                         index(hits, hit, bounds, hitStep);
+                        if (intersects(bounds, hit)) centers.add(hit);
                     }
                     else if (intersects(bounds, hit)) paths.add(new Path(hit, role));
                 }
@@ -155,7 +162,7 @@ public final class HunterAtlasScene {
             key.overlay() ? List.of() : selectionVeil(source, bounds), key.overlay() ? List.of() : planBlocks(source.plan(), HunterAtlasPlan.Observation.OBSERVED, bounds),
             key.overlay() ? List.of() : planBlocks(source.plan(), HunterAtlasPlan.Observation.REMAINING, bounds), key.overlay() || source.plan().returnCell() == null ? List.of()
                 : List.of(new HunterAtlasTerrainTile.Rect(HunterCell.x(source.plan().returnCell()) - RETURN_MARKER_RADIUS, HunterCell.z(source.plan().returnCell()) - RETURN_MARKER_RADIUS,
-                    2 * RETURN_MARKER_RADIUS + 1, 2 * RETURN_MARKER_RADIUS + 1, 0)));
+                    2 * RETURN_MARKER_RADIUS + 1, 2 * RETURN_MARKER_RADIUS + 1, 0, HunterAtlasCellKind.DECORATION)), centers.snapshot());
     }
 
     private static void addLegs(List<Path> paths, List<List<Long>> legs, HunterAtlasData.Role role, HunterAtlasData.Bounds bounds) {
@@ -175,57 +182,41 @@ public final class HunterAtlasScene {
         for (HunterAtlasPlan.Block block : plan.blocks()) {
             if (block.observation() != observation) continue;
             if (block.x() + block.size() >= bounds.minX() && block.x() <= bounds.maxX() && block.z() + block.size() >= bounds.minZ() && block.z() <= bounds.maxZ()) {
-                rects.add(new HunterAtlasTerrainTile.Rect(block.x(), block.z(), block.size(), block.size(), 0));
+                rects.add(new HunterAtlasTerrainTile.Rect(block.x(), block.z(), block.size(), block.size(), 0, HunterAtlasCellKind.DECORATION));
             }
         }
         return rects;
     }
 
     private static List<HunterAtlasTerrainTile.Rect> terrain(Map<Long, HunterAtlasTerrainTile> tiles, Key key) {
-        List<HunterAtlasTerrainTile.Rect> rectangles = new ArrayList<>();
-        Map<Long, long[]> coarse = new HashMap<>();
-        int step = 1 << key.level();
-        for (HunterAtlasTerrainTile tile : tiles.values()) {
-            int x = HunterCell.x(tile.key()), z = HunterCell.z(tile.key());
-            if (x < key.minX() || x > key.maxX() || z < key.minZ() || z > key.maxZ()) continue;
-            if (key.level() < 5) rectangles.addAll(tile.level(key.level()));
-            else {
-                long bucket = HunterCell.key(Math.floorDiv(x * 32, step), Math.floorDiv(z * 32, step));
-                long[] counts = coarse.computeIfAbsent(bucket, ignored -> new long[HunterAtlasTerrainTile.PALETTE]);
-                int[] add = tile.counts();
-                for (int state = 0; state < counts.length; state++) counts[state] += add[state];
-            }
-        }
-        coarse.forEach((bucket, counts) -> rectangles.add(new HunterAtlasTerrainTile.Rect(HunterCell.x(bucket) * (double) step,
-            HunterCell.z(bucket) * (double) step, step, step, HunterAtlasTerrainTile.color(counts, (long) step * step))));
-        return rectangles;
+        return HunterTerrainRects.of(tiles, new HunterTerrainRects.Region(key.minX(), key.minZ(), key.maxX(), key.maxZ()), key.level());
     }
 
     private static List<HunterAtlasTerrainTile.Rect> trails(Map<Long, HunterAtlasTerrainTile> tiles, Key key) {
         int step = 1 << key.level();
-        Map<Long, Byte> strongest = new HashMap<>();
+        Map<Long, Integer> strongest = new HashMap<>();
         for (HunterAtlasTerrainTile tile : tiles.values()) {
             int x = HunterCell.x(tile.key()), z = HunterCell.z(tile.key());
             if (x < key.minX() || x > key.maxX() || z < key.minZ() || z > key.maxZ()) continue;
             if (step >= HunterRegion.CHUNKS) strongest.merge(HunterCell.key(Math.floorDiv(x * HunterRegion.CHUNKS, step),
-                Math.floorDiv(z * HunterRegion.CHUNKS, step)), tile.strongest(), (a, b) -> (byte) Math.max(a, b));
+                Math.floorDiv(z * HunterRegion.CHUNKS, step)), tile.strongestPalette(), HunterAtlasTerrainTile::stronger);
             else for (int index = 0; index < HunterRegion.CHUNKS * HunterRegion.CHUNKS; index++) {
                 byte state = tile.cell(index);
                 if (state < HunterAtlasTerrainTile.TRAIL) continue;
                 long bucket = HunterCell.key(Math.floorDiv(x * HunterRegion.CHUNKS + index % HunterRegion.CHUNKS, step),
                     Math.floorDiv(z * HunterRegion.CHUNKS + index / HunterRegion.CHUNKS, step));
-                strongest.merge(bucket, state, (a, b) -> (byte) Math.max(a, b));
+                strongest.merge(bucket, HunterAtlasTerrainTile.palette(state, tile.age(index)), HunterAtlasTerrainTile::stronger);
             }
         }
         List<HunterAtlasTerrainTile.Rect> rectangles = new ArrayList<>();
-        strongest.forEach((bucket, state) -> {
-            if (state >= HunterAtlasTerrainTile.TRAIL) rectangles.add(new HunterAtlasTerrainTile.Rect(HunterCell.x(bucket) * (double) step,
-                HunterCell.z(bucket) * (double) step, step, step, HunterAtlasTerrainTile.swatch(state)));
+        strongest.forEach((bucket, palette) -> {
+            if (palette >= HunterAtlasTerrainTile.TRAIL) rectangles.add(new HunterAtlasTerrainTile.Rect(HunterCell.x(bucket) * (double) step,
+                HunterCell.z(bucket) * (double) step, step, step, HunterAtlasCellKind.at(palette).color(), HunterAtlasCellKind.at(palette)));
         });
         return List.copyOf(rectangles);
     }
 
-    private static HunterAtlasData.Role role(Source source, HunterAtlasData.Line line) {
+    static HunterAtlasData.Role role(Source source, HunterAtlasData.Line line) {
         return switch (line.kind()) {
             case ROUTE -> HunterAtlasData.Role.ROUTE;
             case CROSSING -> HunterAtlasData.Role.CROSSING;

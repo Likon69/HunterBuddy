@@ -8,12 +8,13 @@ import net.minecraft.fluid.FluidState;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.tag.FluidTags;
 import java.util.List;
+import java.util.function.Predicate;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 
 public final class HunterAscentColumn {
     static final int UNKNOWN_BLOCKS = -1;
-    private static final int HEAD_CELLS_ABOVE_FEET = 2;
+    static final int HEAD_CELLS_ABOVE_FEET = 2;
     private static final int SIDE_BLOCKS = 1;
     private static final int BODY_CELLS_ABOVE_FEET = 2;
     private static final int BODY_TOP_ROW = 1;
@@ -116,18 +117,38 @@ public final class HunterAscentColumn {
     }
 
     public static BlockPos stepOutCell(WorldReader world, Outputs outputs) {
-        BlockPos feet = world.feet();
+        return exitCell(world.feet(), cell -> exitable(world, outputs, cell) && standable(world, cell),
+            cell -> exitable(world, outputs, cell) && wadeable(world, cell));
+    }
+
+    static BlockPos exitCell(BlockPos feet, Predicate<BlockPos> air, Predicate<BlockPos> water) {
+        BlockPos dry = nearest(feet, air);
+        return dry != null ? dry : nearest(feet, water);
+    }
+
+    private static BlockPos nearest(BlockPos feet, Predicate<BlockPos> valid) {
         BlockPos best = null;
         for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
             BlockPos cell = feet.add(dx, 0, dz);
-            if ((dx == 0 && dz == 0) || !world.inBounds(cell.up()) || !world.loaded(cell) || !standable(world, cell) || protectedAbove(world, outputs, cell) != null) continue;
+            if ((dx == 0 && dz == 0) || !valid.test(cell)) continue;
             if (best == null || cell.getSquaredDistance(feet) < best.getSquaredDistance(feet)) best = cell;
         }
         return best;
     }
 
+    private static boolean exitable(WorldReader world, Outputs outputs, BlockPos cell) {
+        return world.inBounds(cell.up()) && world.loaded(cell) && world.loaded(cell.up()) && protectedAbove(world, outputs, cell) == null;
+    }
+
+    private static boolean wadeable(WorldReader world, BlockPos cell) {
+        return world.state(cell).getFluidState().isIn(FluidTags.WATER) && (world.state(cell.up()).isAir() || world.state(cell.up()).getFluidState().isIn(FluidTags.WATER))
+            && !full(world, cell) && !full(world, cell.up());
+    }
+
+    public static String medium(WorldReader world, BlockPos cell) { return world.state(cell).getFluidState().isIn(FluidTags.WATER) ? "water" : "air"; }
+
     private static boolean standable(WorldReader world, BlockPos cell) {
-        return world.state(cell).isAir() && world.state(cell.up()).isAir() && world.state(cell.down()).isSolidBlock(world.client().world, cell.down());
+        return world.loaded(cell.down()) && world.state(cell).isAir() && world.state(cell.up()).isAir() && world.state(cell.down()).isSolidBlock(world.client().world, cell.down());
     }
 
     private static String protectedAbove(WorldReader world, Outputs outputs, BlockPos feet) {

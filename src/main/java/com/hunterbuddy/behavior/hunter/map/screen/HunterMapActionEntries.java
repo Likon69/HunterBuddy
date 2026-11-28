@@ -4,24 +4,23 @@ import com.hunterbuddy.HunterBuddyAddon;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlas;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasData;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasTarget;
+import com.hunterbuddy.behavior.hunter.map.theme.HunterMapButtonStyle;
 import java.util.ArrayList;
 import java.util.List;
 
 public final class HunterMapActionEntries {
     public interface Actions {
-        void explore(HunterAtlasData.Line line);
         void forget(HunterAtlasData.Mark mark);
         void go(HunterAtlasData.Mark mark);
         void goCell(HunterAtlasTarget target);
         String crossPortalLabel(HunterAtlasData.Mark mark);
-        String crossBranchLabel(HunterAtlasTarget target);
         String crossLookLabel(HunterAtlasTarget target);
         void crossLook(HunterAtlasTarget target);
         boolean onTrailCell(HunterAtlasTarget target);
-        void crossBranch(HunterAtlasTarget target);
         void crossPortal(HunterAtlasData.Mark mark);
         String forgetExploredLabel();
         void forgetExplored();
+        boolean forgetExploredAvailable();
         String forgetVisibleLabel();
         void forgetVisible();
         int selectedPointCount();
@@ -31,7 +30,9 @@ public final class HunterMapActionEntries {
         void copy(HunterAtlasTarget target);
     }
 
-    public record Entry(String label, Runnable action) {}
+    public record Entry(String label, Runnable action, HunterMapButtonStyle style) {
+        public Entry(String label, Runnable action) { this(label, action, HunterMapButtonStyle.SECONDARY); }
+    }
 
     private HunterMapActionEntries() {}
 
@@ -49,10 +50,6 @@ public final class HunterMapActionEntries {
         switch (target.kind()) {
             case MARK -> entries.addAll(markEntries(target, actions));
             case BRANCH, TRAIL_CELL -> {
-                if (target.kind() == HunterAtlasTarget.Kind.BRANCH) {
-                    entries.add(new Entry("Follow this trail", () -> actions.explore(target.line())));
-                    entries.add(new Entry(actions.crossBranchLabel(target), () -> actions.crossBranch(target)));
-                }
                 if (target.kind() == HunterAtlasTarget.Kind.TRAIL_CELL || actions.onTrailCell(target)) {
                     entries.add(new Entry("Fly here", () -> actions.goCell(target)));
                     entries.add(new Entry(actions.crossLookLabel(target), () -> actions.crossLook(target)));
@@ -64,9 +61,8 @@ public final class HunterMapActionEntries {
     }
 
     private static List<Entry> tools(Actions actions) {
-        List<Entry> entries = new ArrayList<>(List.of(new Entry(actions.forgetVisibleLabel(), actions::forgetVisible),
-            new Entry(actions.forgetExploredLabel(), actions::forgetExplored)));
-        if (actions.selectedPointCount() > 0) entries.add(new Entry(actions.forgetSelectedLabel(), actions::forgetSelected));
+        List<Entry> entries = new ArrayList<>();
+        if (actions.selectedPointCount() > 0) entries.add(new Entry(actions.forgetSelectedLabel(), actions::forgetSelected, HunterMapButtonStyle.DESTRUCTIVE));
         return entries;
     }
 
@@ -74,12 +70,12 @@ public final class HunterMapActionEntries {
         return new Entry(entry.label(), () -> {
             HunterBuddyAddon.LOG.info("HunterBot MAP_ACTION target=" + target.kind() + " entry=" + entry.label());
             entry.action().run();
-        });
+        }, entry.style());
     }
 
     private static List<Entry> markEntries(HunterAtlasTarget target, Actions actions) {
         if (target.mark().id().startsWith(HunterAtlas.EXIT_PREFIX)) {
-            return List.of(new Entry("Follow from this exit", () -> actions.go(target.mark())), new Entry("Forget this point", () -> actions.forget(target.mark())));
+            return List.of(new Entry("Follow from this exit", () -> actions.go(target.mark())), new Entry("Forget this point", () -> actions.forget(target.mark()), HunterMapButtonStyle.DESTRUCTIVE));
         }
         if (crossable(target.mark().marker())) {
             return List.of(new Entry(actions.crossPortalLabel(target.mark()), () -> actions.crossPortal(target.mark())));

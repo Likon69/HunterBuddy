@@ -47,7 +47,7 @@ public final class HunterMapPointPlacement {
         if (!active()) { cancel(); return Result.INACTIVE; }
         if (!corridor.test(cell)) { status = Status.OUTSIDE_CORRIDOR; return Result.OUTSIDE_CORRIDOR; }
         visits.add(cell);
-        cancel();
+        status = Status.PLACING;
         return Result.ADDED;
     }
 

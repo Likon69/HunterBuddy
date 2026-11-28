@@ -7,6 +7,7 @@ import net.minecraft.util.math.Vec3d;
 import com.hunterbuddy.behavior.mc.runtime.Conditions;
 import java.util.Locale;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterTakeoffOwner {
@@ -14,14 +15,16 @@ public final class HunterTakeoffOwner {
     private static final float SECTOR_DEGREES = 11.25f;
     private final FlightPlan plan;
     private final Consumer<String> log;
+    private final Predicate<BlockPos> ownShaft;
     private HunterTakeoffMode mode = HunterTakeoffMode.BARITONE;
     private int attempts;
     private boolean handoffLogged;
     private String aim = "";
 
-    public HunterTakeoffOwner(FlightPlan plan, Consumer<String> log) {
+    public HunterTakeoffOwner(FlightPlan plan, Consumer<String> log, Predicate<BlockPos> ownShaft) {
         this.plan = plan;
         this.log = log;
+        this.ownShaft = ownShaft;
     }
 
     public boolean due(Sensors sensors) {
@@ -30,7 +33,7 @@ public final class HunterTakeoffOwner {
             handoffLogged = false;
             return false;
         }
-        mode = attempts >= MAX_ATTEMPTS ? HunterTakeoffMode.BARITONE : HunterChooseTakeoff.choose(sensors, plan);
+        mode = attempts >= MAX_ATTEMPTS ? HunterTakeoffMode.BARITONE : HunterChooseTakeoff.choose(sensors, plan, ownShaft);
         if (mode == HunterTakeoffMode.IN_PLACE) aim = aim(sensors);
         if (mode == HunterTakeoffMode.BARITONE && !handoffLogged) {
             handoffLogged = true;

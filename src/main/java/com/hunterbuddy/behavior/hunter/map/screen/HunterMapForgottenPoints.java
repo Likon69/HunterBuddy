@@ -9,8 +9,12 @@ final class HunterMapForgottenPoints {
     private HunterMapForgottenPoints() {}
 
     static List<HunterAtlasData.Mark> visible(HunterAtlas atlas, HunterMapLayers layers, double centerX, double centerZ, double halfX, double halfZ) {
-        return atlas.marks().stream().filter(mark -> layers.shows(mark.marker())
+        return atlas.marks().stream().filter(mark -> forgettable(mark) && layers.shows(mark.marker())
             && Math.abs(HunterCell.x(mark.cell()) + .5 - centerX) <= halfX && Math.abs(HunterCell.z(mark.cell()) + .5 - centerZ) <= halfZ).toList();
+    }
+
+    static boolean forgettable(HunterAtlasData.Mark mark) {
+        return mark.marker() == HunterAtlasData.Marker.FRONTIER && mark.id().startsWith(HunterAtlas.EXIT_PREFIX);
     }
 
     static List<String> exitIds(List<HunterAtlasData.Mark> marks) {

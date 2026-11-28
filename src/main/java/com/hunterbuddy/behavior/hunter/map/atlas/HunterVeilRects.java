@@ -56,6 +56,6 @@ final class HunterVeilRects {
     }
 
     private static HunterAtlasTerrainTile.Rect rect(Run run, int firstRow, int lastRow) {
-        return new HunterAtlasTerrainTile.Rect(run.x(), firstRow, run.width(), lastRow - firstRow + 1, 0);
+        return new HunterAtlasTerrainTile.Rect(run.x(), firstRow, run.width(), lastRow - firstRow + 1, 0, HunterAtlasCellKind.DECORATION);
     }
 }

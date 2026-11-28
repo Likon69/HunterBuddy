@@ -33,7 +33,7 @@ public final class HunterTrailCourse extends HunterNativeCourse {
 
     HunterTrailCourse(HunterRoute route, FlightPlan plan, Supplier<BlockPos> destination) {
         super(plan, route.settings(), destination, route.runtime()::log, route.flightDistance(),
-            () -> route.crossingRun().flightHeld(route.session().dimension()));
+            () -> route.crossingRun().flightHeld(route.session().dimension()), route.crossingRun().ascentShaft()::contains);
         this.route = route;
     }
 

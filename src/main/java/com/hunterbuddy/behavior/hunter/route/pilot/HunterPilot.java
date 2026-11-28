@@ -94,6 +94,14 @@ public final class HunterPilot {
 
     public long directOrderCell() { return orders.directCell(); }
 
+    public boolean directOrderLanding() { return orders.directLanding(); }
+
+    public void beginDirectLanding() { orders.beginDirectLanding(); }
+
+    public int noteDirectFarArrival() { return orders.noteDirectFarArrival(); }
+
+    public void refuseDirectLanding(String reason) { orders.refuseDirectLanding(reason); }
+
     public boolean directOrderInView() { return orders.directInView(); }
 
     public String directOrderBranch() { return orders.directBranch(); }

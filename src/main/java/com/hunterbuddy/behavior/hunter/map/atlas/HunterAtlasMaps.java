@@ -4,6 +4,7 @@ import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckRecord;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCheckPoint;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossing;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortal;
+import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalGeometry;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterMemoryStore;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterRegionMemory;
@@ -75,13 +76,15 @@ public final class HunterAtlasMaps {
             if (portal.source() == HunterPortal.Source.INFERRED) continue;
             boolean user = users.contains(dimension + "|" + portal.id()) || users.contains(dimension + "|seen:" + ((int) Math.floor(portal.x()) >> 4) + ":"
                 + ((int) Math.floor(portal.z()) >> 4));
-            HunterAtlasData.Marker marker = portalMarker(user, portal);
+            HunterAtlasData.Marker kind = portalMarker(user, portal);
+            HunterAtlasData.Marker marker = route != null && route.skipMemory().portalFailed(HunterPortalGeometry.portalKey(dimension, portal)) ? kind.refusedKind() : kind;
             atlas.mark(new HunterAtlasData.Mark(portal.id(), marker, cell(portal.x(), portal.z())));
         }
         for (HunterCheckRecord check : grid.checks().values()) check(server, check);
     }
 
     private static void check(String server, HunterCheckRecord check) {
+        if (!check.result().crossed()) return;
         if (check.nether() != null) atlas(server, HunterDimension.NETHER).mark(new HunterAtlasData.Mark(check.id(), HunterAtlasData.Marker.CHECK,
             cell(check.nether().x(), check.nether().z())));
         HunterCheckPoint point = check.destination() != null ? check.destination() : check.expected();

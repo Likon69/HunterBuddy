@@ -33,13 +33,16 @@ public class HunterNativeCourse {
     private final HunterNativeCommand commandState = new HunterNativeCommand();
     private final HunterNativeRelaunch relaunchState = new HunterNativeRelaunch();
 
+    private final java.util.function.Predicate<BlockPos> ownShaft;
     private static final int MAX_TAKEOFF_RETRIES = 3;
     private static final int TAKEOFF_PILLAR_BLOCKS = 3;
 
     public HunterNativeCourse(FlightPlan plan, HunterSettings settings, Supplier<BlockPos> destination,
-                              Consumer<String> log, HunterFlightDistance flightDistance, java.util.function.BooleanSupplier flightHeld) {
+                              Consumer<String> log, HunterFlightDistance flightDistance, java.util.function.BooleanSupplier flightHeld,
+                              java.util.function.Predicate<BlockPos> ownShaft) {
         this.plan = plan;
         this.flightHeld = flightHeld;
+        this.ownShaft = ownShaft;
         this.settings = settings;
         this.destination = destination;
         this.log = log;
@@ -48,6 +51,8 @@ public class HunterNativeCourse {
     }
 
     boolean flightHeld() { return flightHeld.getAsBoolean(); }
+
+    java.util.function.Predicate<BlockPos> ownShaft() { return ownShaft; }
 
     public Node flight() {
         return new BaritoneElytraTo(DESTINATION, plan.baritone(), plan.outputs(), this::noteAirborne).limit(Integer.MAX_VALUE);
@@ -62,8 +67,8 @@ public class HunterNativeCourse {
         return retargets.reason(distanceToCommanded(ctx.sensors()), turnTo(heading), deviationFromCommanded(desired), ctx.tick());
     }
 
-    boolean finished() { return flightState.arrived() || failed() && !takeoffRecoveryDue() && !takeoffStuck() && !relaunchState.pending(); }
-    boolean relaunchDue() { return relaunchState.pending(); }
+    boolean finished() { return flightState.arrived() || failed() && !takeoffRecoveryDue() && !takeoffStuck() && !relaunchDue(); }
+    boolean relaunchDue() { return hasGoal() && relaunchState.pending(); }
     void enableRelaunch() { relaunchState.enable(); }
     void judgeRelaunch(Sensors sensors) {
         relaunchState.judge(flightState.failureCode() == FailureCode.UNREACHABLE && sensors.onGround() && !sensors.gliding()
@@ -119,14 +124,23 @@ public class HunterNativeCourse {
     }
     boolean failed() { return flightState.failureCode() != null; }
     boolean settingsInvalid() { return settings.decimal("native-advance-distance") >= settings.decimal("native-path-distance"); }
+    private boolean hasGoal() { return plan.course().destination() != null; }
     boolean landingDue(Sensors sensors) {
-        return !plan.course().cruiseThrough() && sensors.gliding() && plan.distance(plan.course().destination()) <= settings.decimal("native-arrival-distance");
+        return hasGoal() && !plan.course().cruiseThrough() && sensors.gliding() && plan.distance(plan.course().destination()) <= settings.decimal("native-arrival-distance");
     }
     boolean arrivedOnFoot(Sensors sensors) {
-        return !plan.course().cruiseThrough() && sensors.onGround() && !sensors.gliding() && plan.distance(plan.course().destination()) <= 12;
+        return hasGoal() && !plan.course().cruiseThrough() && sensors.onGround() && !sensors.gliding() && plan.distance(plan.course().destination()) <= 12;
     }
+    boolean goalTooNear(Sensors sensors) {
+        return hasGoal() && tooNear(sensors.onGround(), sensors.gliding(), plan.distance(plan.course().destination()), settings.decimal("air-arrival-blocks"));
+    }
+    boolean goalInThePlayersChunk(Sensors sensors) {
+        BlockPos goal = plan.course().destination();
+        return hasGoal() && goal.getX() >> 4 == (int) Math.floor(sensors.x()) >> 4 && goal.getZ() >> 4 == (int) Math.floor(sensors.z()) >> 4;
+    }
+    static boolean tooNear(boolean onGround, boolean gliding, double distance, double limit) { return onGround && !gliding && distance < limit; }
     boolean landedAway(Sensors sensors) {
-        return !plan.course().cruiseThrough() && sensors.onGround() && !sensors.gliding() && flightState.launched() && plan.distance(plan.course().destination()) > 12;
+        return hasGoal() && !plan.course().cruiseThrough() && sensors.onGround() && !sensors.gliding() && flightState.launched() && plan.distance(plan.course().destination()) > 12;
     }
     boolean flightReserveReached() { return !plan.outputs().flight().rocketAvailable() || plan.totalDurability() <= plan.returnWear() + 16; }
     boolean needsPreparation() { return !flightState.prepared() || plan.equipmentNeeded(); }

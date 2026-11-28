@@ -26,6 +26,8 @@ public final class HunterMapForgetting {
     public static void forgetPoints(String server, HunterDimension dimension, HunterMapOrders.Kind kind, List<HunterAtlasData.Mark> marks, Predicate<HunterSelectionPlan.Step> planned) {
         List<String> exits = HunterMapForgottenPoints.exitIds(marks);
         if (!exits.isEmpty()) HunterMapOrders.place(server, new HunterMapOrders.Order(kind, exits));
+        HunterBuddyAddon.LOG.info("HunterBot MAP_ORDER kind=" + kind.label + " points=" + marks.size() + " exits=" + exits.size()
+            + (exits.isEmpty() ? " state=nothing-to-forget" : " state=placed"));
         HunterAtlasMaps.forget(server, dimension, HunterMapForgottenPoints.cells(marks));
         HunterSelectionView.View view = HunterSelectionView.get(server);
         if (view != null && view.plan() != null && view.plan().dimension() == dimension && view.plan().steps().stream().anyMatch(planned)) {

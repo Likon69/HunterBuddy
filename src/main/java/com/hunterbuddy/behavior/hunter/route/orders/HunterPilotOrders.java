@@ -253,6 +253,21 @@ public final class HunterPilotOrders {
 
     public long directCell() { return direct.cell(); }
 
+    public boolean directLanding() { return direct.active() && direct.landing(); }
+
+    public void refuseDirectLanding(String reason) {
+        if (!direct.active() || !direct.landing()) return;
+        runtime.log("FLY_HERE state=refused reason=" + reason);
+        finishDirect(HunterOrderState.REFUSED, reason);
+    }
+
+    public int noteDirectFarArrival() { return direct.noteFarArrival(); }
+
+    public void beginDirectLanding() {
+        direct.beginLanding();
+        noteOrder(direct.id(), HunterOrderState.ACCEPTED, "landing at the point");
+    }
+
     public String directBranch() { return direct.branch(); }
 
     public void finishDirect(HunterOrderState state, String reason) {
@@ -366,6 +381,7 @@ public final class HunterPilotOrders {
         if (key.equals(orderNote)) return;
         orderNote = key;
         runtime.log("MAP_ORDER kind=go-point exit=" + id + " state=" + state.label() + " reason=" + (reason.isEmpty() ? "none" : reason));
+        HunterMapOrders.noted(runtime.world().server(), state, reason);
         String text = "go to point: " + (reason.isEmpty() ? state.label() : state.label() + ": " + reason);
         if (state == HunterOrderState.REFUSED) HunterMapOrders.refuse(runtime.world().server(), text);
         else if (state.pending()) HunterMapOrders.running(runtime.world().server(), text);

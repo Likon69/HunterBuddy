@@ -34,6 +34,16 @@ public final class HunterTally {
 
     public synchronized void distance(double blocks) { distanceBlocks += blocks; }
 
+    public record Report(boolean started, long minutes, long distanceBlocks, long newTrailChunks, int crossings, int regears, int turnBacks) {
+        public static final Report NONE = new Report(false, 0, 0, 0, 0, 0, 0);
+    }
+
+    public synchronized Report report() {
+        if (startedMs == 0) return Report.NONE;
+        long minutes = ((endedMs == 0 ? System.currentTimeMillis() : endedMs) - startedMs) / MS_PER_MINUTE;
+        return new Report(true, minutes, Math.round(distanceBlocks), newTrailChunks, crossings, regears, turnBacks);
+    }
+
     public synchronized String line() {
         long minutes = ((endedMs == 0 ? System.currentTimeMillis() : endedMs) - startedMs) / MS_PER_MINUTE;
         String duration = minutes >= MINUTES_PER_HOUR ? minutes / MINUTES_PER_HOUR + "h" + String.format("%02d", minutes % MINUTES_PER_HOUR) : minutes + "min";

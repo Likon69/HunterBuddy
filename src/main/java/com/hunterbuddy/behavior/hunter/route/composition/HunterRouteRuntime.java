@@ -10,6 +10,7 @@ public interface HunterRouteRuntime {
     void log(String message);
     void trace(String message);
     HunterRouteRegions regions();
+    com.hunterbuddy.behavior.hunter.perception.signals.HunterLavaColumns lavaColumns();
     HunterWorldSession world();
     HunterCheckRegistry checks();
     HunterFoundWatch found();

@@ -76,7 +76,7 @@ public final class HunterTravelTree {
 
     private static HunterNativeCourse course(HunterRoute route, FlightPlan plan) {
         return new HunterNativeCourse(plan, route.settings(), () -> plan.course().destination(), route.runtime()::log, route.flightDistance(),
-            () -> route.crossingRun().flightHeld(route.session().dimension()));
+            () -> route.crossingRun().flightHeld(route.session().dimension()), route.crossingRun().ascentShaft()::contains);
     }
 
     public static Node portalLanding(HunterCheckContext check, Supplier<BlockPos> target) {
@@ -85,6 +85,14 @@ public final class HunterTravelTree {
             FlightPlan plan = plan(route, target);
             plan.pilot().observeWith(ctx -> route.movement().noteGoal(HunterGoalSource.BRANCH, plan.course().destination()));
             return HunterNativeTravelTree.portalLanding(course(route, plan), check);
+        });
+    }
+
+    public static Node supportLanding(HunterCheckContext check) {
+        return new Deferred("native-frame-support-landing", () -> {
+            HunterRoute route = check.route();
+            FlightPlan plan = plan(route, () -> check.platform().cell().up());
+            return HunterNativeTravelTree.supportLanding(course(route, plan), check);
         });
     }
 

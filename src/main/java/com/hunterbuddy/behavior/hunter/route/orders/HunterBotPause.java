@@ -22,6 +22,16 @@ public final class HunterBotPause {
         return module != null && module.userPaused();
     }
 
+    public static void pauseAfterOrder() {
+        TreeJava module = module();
+        if (module != null) module.pauseByUser();
+    }
+
+    public static void resume() {
+        TreeJava module = module();
+        if (module != null) module.resumeFromUser();
+    }
+
     public static String label() {
         if (notice != null && System.currentTimeMillis() - noticeAt < NOTICE_MILLIS) return notice;
         return paused() ? "Resume" : "Pause";

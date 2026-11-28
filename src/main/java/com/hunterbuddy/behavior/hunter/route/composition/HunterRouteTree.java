@@ -95,7 +95,7 @@ public final class HunterRouteTree {
 
     private static List<Node> refusedOrMissing(HunterRoute route) {
         return List.of(
-            guard("arrival-hunter-portal", () -> route.crossingRun().crossingNotSelected() && HunterArrivalPortalKind.hunterReason(route) != null, fallback("ARRIVAL_RETURN",
+            guard("arrival-hunter-portal", () -> HunterArrivalPortalKind.returnDue(route), fallback("ARRIVAL_RETURN",
                 new HunterSelectArrivalReturn(route), noteRouteFailure(route, "ARRIVAL_RETURN"))),
             guard("public-leg-refused", route.branch()::publicLegRefused, fallback("ROUTE", new HunterDropRefusedLeg(route), noteRouteFailure(route, "ROUTE"))),
             guard("trail-memory-missing", route::trailMemoryMissing, fallback("ROUTE", endBranch(route, "current trail unavailable", HunterEndPlace.NONE),

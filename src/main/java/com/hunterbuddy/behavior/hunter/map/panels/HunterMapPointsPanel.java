@@ -2,6 +2,7 @@ package com.hunterbuddy.behavior.hunter.map.panels;
 
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterMapVisitNumbers;
 import com.hunterbuddy.behavior.hunter.map.screen.HunterMapPointPlacement;
+import com.hunterbuddy.behavior.hunter.map.theme.HunterMapButtonStyle;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import java.util.ArrayList;
 import java.util.List;
@@ -21,9 +22,13 @@ public final class HunterMapPointsPanel implements HunterMapSidePanel {
         this.editable = editable;
     }
 
-    @Override public String title() { return "Points"; }
+    @Override public String title() { return "Look points (" + points.get().size() + ")"; }
 
     @Override public String icon() { return "P"; }
+
+    @Override public Look look() { return Look.ROW; }
+
+    @Override public Runnable add() { return placement.status() == HunterMapPointPlacement.Status.IDLE ? placement::begin : null; }
 
     @Override public boolean visible() { return editable.getAsBoolean(); }
 
@@ -37,21 +42,21 @@ public final class HunterMapPointsPanel implements HunterMapSidePanel {
             case IDLE -> rows.add(HunterMapPanelRow.button("Add a look point", placement::begin));
             case PLACING, OUTSIDE_CORRIDOR -> {
                 rows.add(HunterMapPanelRow.text(placement.status() == HunterMapPointPlacement.Status.PLACING
-                    ? "Click in the search band" : "Choose a cell in the band", HunterMapPanelRow.WARM));
-                rows.add(HunterMapPanelRow.button("Cancel placement", placement::cancel));
+                    ? "Click the band to add points" : "Choose a cell in the band", HunterMapPanelRow.WARM));
+                rows.add(HunterMapPanelRow.button("Done placing points", placement::cancel));
             }
         }
         if (shown.isEmpty()) rows.add(HunterMapPanelRow.text("No look points", HunterMapPanelRow.DIM));
         HunterDimension owner = placement.dimension();
         int first = page * POINTS_PER_PAGE, end = Math.min(shown.size(), first + POINTS_PER_PAGE);
         if (shown.size() > POINTS_PER_PAGE) {
-            rows.add(HunterMapPanelRow.text("Points " + (first + 1) + "-" + end + " of " + shown.size()));
-            if (page > 0) rows.add(HunterMapPanelRow.button("Previous points", this::previous));
-            if (end < shown.size()) rows.add(HunterMapPanelRow.button("Next points", this::next));
+            var navigation = new ArrayList<HunterMapPanelRow.Button>();
+            navigation.add(HunterMapPanelRow.button("<", page > 0 ? this::previous : null, page > 0 ? HunterMapButtonStyle.SECONDARY : HunterMapButtonStyle.DISABLED));
+            navigation.add(HunterMapPanelRow.button(">", end < shown.size() ? this::next : null, end < shown.size() ? HunterMapButtonStyle.SECONDARY : HunterMapButtonStyle.DISABLED));
+            rows.add(new HunterMapPanelRow.Controls("Page " + (page + 1) + " / " + ((shown.size() + POINTS_PER_PAGE - 1) / POINTS_PER_PAGE), navigation));
         }
         for (HunterMapVisitNumbers.Point point : shown.subList(first, end)) {
-            rows.add(HunterMapPanelRow.text(point.number() + ". Point to look at"));
-            rows.add(HunterMapPanelRow.button("Remove point " + point.number(), () -> placement.remove(owner, point.cell())));
+            rows.add(new HunterMapPanelRow.Controls(point.number() + ". Look point", List.of(HunterMapPanelRow.button("Remove", () -> placement.remove(owner, point.cell())))));
         }
         return List.copyOf(rows);
     }

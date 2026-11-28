@@ -84,6 +84,8 @@ public final class HunterAtlas {
 
     public HunterAtlasTerrain terrain() { return terrain; }
 
+    List<HunterAtlasScene.Hit> trailLines(int level) { return scenes.trailLines(level); }
+
     HunterAtlasScene.Frame scene(HunterAtlasData.Bounds bounds, double scale, boolean history, boolean overlay, int hidden) {
         return scenes.request(bounds, scale, history, overlay, hidden);
     }

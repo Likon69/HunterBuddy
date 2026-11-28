@@ -97,7 +97,7 @@ public final class ProtectionExitTree {
                 }), LogisticsOperations.prepare(logistics,
                     stack -> GliderSwap.isGlider(stack) && ItemEquipmentRules.healthy(stack), 8),
                 new WithLease(Set.of(Resource.SLOT, Resource.INTERACT), LeasePolicy.WAIT,
-                    new SwapArmor(true, logistics.world(), logistics.outputs(), logistics.mission())),
+                    new SwapArmor(true, logistics.world(), logistics.outputs(), logistics.mission(), "exit-through-top")),
                 TakeoffTree.build(logistics.world(), logistics.outputs()),
                 new WaitUntil(new Condition("above protection", sensors -> sensors.gliding()
                     && sensors.y() >= logistics.facts().origin().getY() + 2), 100))));

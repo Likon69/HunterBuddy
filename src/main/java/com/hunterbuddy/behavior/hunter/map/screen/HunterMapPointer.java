@@ -8,7 +8,7 @@ import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.screen.Screen;
 
 final class HunterMapPointer {
-    private static final int TOP = HunterMapLayout.TOP;
+    record Host(Screen screen, Supplier<HunterMapPanels> panels, IntSupplier bottom, Targets targets) {}
     private static final int SELECT_PIXELS = 4;
     static final int RIGHT_BUTTON = 1;
     private static final int MIDDLE_BUTTON = 2;
@@ -32,17 +32,17 @@ final class HunterMapPointer {
     private boolean moved;
     private int dragButton;
 
-    HunterMapPointer(Screen screen, HunterMapViewport viewport, HunterMapAreaSelection area, Supplier<HunterMapPanels> panels, IntSupplier bottom, Targets targets) {
-        this.screen = screen;
+    HunterMapPointer(Host host, HunterMapViewport viewport, HunterMapAreaSelection area) {
+        screen = host.screen();
         this.viewport = viewport;
         this.area = area;
-        this.panels = panels;
-        this.bottom = bottom;
-        this.targets = targets;
+        panels = host.panels();
+        bottom = host.bottom();
+        targets = host.targets();
     }
 
     boolean inMapArea(Click click) {
-        return click.y() >= TOP && click.y() < screen.height - bottom.getAsInt();
+        return click.y() >= viewport.top() && click.y() < screen.height - bottom.getAsInt();
     }
 
     boolean begin(Click click) {
@@ -77,8 +77,8 @@ final class HunterMapPointer {
     }
 
     boolean scrolled(double x, double y, double vertical) {
-        if (y < TOP || y >= screen.height - bottom.getAsInt() || panels.get().contains(x, y)) return false;
-        viewport.zoom(x, y, vertical, screen.width, screen.height, bottom);
+        if (y < viewport.top() || y >= screen.height - bottom.getAsInt() || panels.get().contains(x, y)) return false;
+        viewport.zoom(new HunterGroundPoint(x, y), vertical, new HunterMapViewport.Frame(screen.width, screen.height, bottom.getAsInt()));
         return true;
     }
 

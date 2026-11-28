@@ -32,6 +32,7 @@ public final class HunterCrossingRun {
     private final HunterPlayerView player;
     private final WorldReader world;
     private final HunterRouteRuntime runtime;
+    private final HunterAscentShaft ascentShaft = new HunterAscentShaft();
 
     private String crossHeadingNode;
     private String crossingFailure;
@@ -106,7 +107,7 @@ public final class HunterCrossingRun {
 
     public boolean surfaceExitPending() { return surfaceExitPending; }
 
-    public boolean flightHeld(HunterDimension dimension) { return flightHeld(dimension, surfaceExitPending, hold.lookArrived()); }
+    public boolean flightHeld(HunterDimension dimension) { return hold.awaitingArrivalObsidian() || flightHeld(dimension, surfaceExitPending, hold.lookArrived()); }
 
     static boolean flightHeld(HunterDimension dimension, boolean surfaceExitPending, boolean lookArrived) {
         return lookArrived || dimension == HunterDimension.OVERWORLD && surfaceExitPending;
@@ -190,6 +191,8 @@ public final class HunterCrossingRun {
         return null;
     }
 
+
+    public HunterAscentShaft ascentShaft() { return ascentShaft; }
 
     public HunterCrossingRun(HunterCrossingApproach crossingApproach, HunterOwnPortals ownPortals, HunterRegear regear,
                              HunterLineRun lineRun, HunterSkipMemory skipMemory, HunterPassageZones passageZones,

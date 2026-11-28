@@ -1,7 +1,6 @@
 package com.hunterbuddy.behavior.hunter.route.orders;
 
 import com.hunterbuddy.behavior.core.runtime.Node;
-import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit;
 import com.hunterbuddy.behavior.nodes.flight.BaritoneElytraTo;
@@ -18,7 +17,7 @@ public final class HunterLandingTree {
     private HunterLandingTree() {}
 
     public static Node flyDownIfGliding(HunterRoute route, HunterLandingSite site) {
-        return new Selector("fly-down-if-gliding", new Sequence("baritone-lands-itself", new Condition("gliding", Sensors::gliding),
+        return new Selector("fly-down-if-gliding", new Sequence("baritone-lands-itself", new Condition("flight-needed", site::flightNeeded),
             HunterTreeKit.fallback("LAND_FLIGHT", new Sequence("choose-floor-and-fly",
                 new HunterChooseLandDestination(route, site),
                 new WithLease(Set.of(Resource.BARITONE, Resource.ROCKETS), LeasePolicy.WAIT,

@@ -39,14 +39,30 @@ public final class HunterReachOrderPoint extends Action {
             }
             boolean inView = route.pilot().directOrderInView();
             boolean passed = approach.passed(ctx.sensors());
-            if (inView || passed || route.movement().reached(point, HunterMoveKind.TRANSIT)) {
+            boolean signal = inView || passed || route.movement().reached(point, HunterMoveKind.TRANSIT);
+            double distance = approach.distance(ctx.sensors());
+            Arrival arrival = decide(signal, distance, route.settings().decimal("air-arrival-blocks"), signal && distance > route.settings().decimal("air-arrival-blocks") ? route.pilot().noteDirectFarArrival() : 0);
+            if (arrival == Arrival.RETARGET) {
+                approach.reset();
+                route.runtime().log("FLY_HERE state=retarget reason=arrival signal at " + Math.round(distance) + " blocks");
+            }
+            if (arrival == Arrival.LAND) {
                 HunterOrderedBranchEntry.enter(route, route.pilot().directOrderBranch(), cell, arrivalHeading(ctx, point));
-                route.pilot().finishDirectOrder(HunterOrderState.DONE, inView ? "click in view" : passed ? "point passed" : "point reached");
+                route.runtime().log("FLY_HERE state=landing reason=" + (inView ? "click in view" : passed ? "point passed" : "point reached"));
+                route.pilot().beginDirectLanding();
                 return Success.INSTANCE;
             }
             return new Running("flying to the ordered point");
         } catch (OperationFailure ex) { return refuse(ex.getMessage()); }
         catch (RuntimeException ex) { return refuse(Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
+    }
+
+    enum Arrival { FLY, RETARGET, LAND }
+
+    static Arrival decide(boolean signal, double distance, double radius, int farSignals) {
+        if (!signal) return Arrival.FLY;
+        if (distance <= radius) return Arrival.LAND;
+        return farSignals >= 2 ? Arrival.LAND : Arrival.RETARGET;
     }
 
     private double arrivalHeading(TickContext ctx, BlockPos point) {

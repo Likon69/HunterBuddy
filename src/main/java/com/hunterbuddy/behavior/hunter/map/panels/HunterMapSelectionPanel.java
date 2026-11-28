@@ -1,6 +1,9 @@
 package com.hunterbuddy.behavior.hunter.map.panels;
 
+import com.hunterbuddy.behavior.hunter.map.theme.HunterMapIcons;
 import com.hunterbuddy.behavior.bot.CoordinateCensor;
+import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasPlan;
+import com.hunterbuddy.behavior.hunter.map.theme.HunterMapButtonStyle;
 import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionPlan;
 import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionView;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
@@ -13,80 +16,98 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 public final class HunterMapSelectionPanel implements HunterMapSidePanel {
-    private record Key(List<String> ids, List<HunterSelectionPlan.Step> steps, int index, Map<String, String> skipped, boolean censored, List<String> coverage, String crossLabel) {}
+    public record Selection(Set<String> ids, Map<String, Double> chunks, Supplier<HunterSelectionView.View> plan, Supplier<HunterDimension> dimension) {}
+    public record Commands(Runnable follow, Runnable clear, Runnable crossFollow, Supplier<String> crossLabel) {}
+    public record Display(BooleanSupplier editable, Supplier<List<String>> coverage, Supplier<HunterAtlasPlan> atlasPlan) {}
+    private record Key(List<String> ids, List<HunterSelectionPlan.Step> steps, int index, Map<String, String> skipped,
+                       boolean censored, List<String> coverage, String crossLabel, String coverageLabel, int percent, int plannedPercent) {}
 
-    private static final int MAX_LISTED = 6;
     private static final int SHORT_ID = 12;
     private static final double BLOCKS_PER_CHUNK = 16;
-    private final Set<String> selected;
-    private final Map<String, Double> chunks;
-    private final Supplier<HunterSelectionView.View> plan;
-    private final Supplier<HunterDimension> dimension;
-    private final Runnable follow;
-    private final Runnable clear;
-    private final Runnable crossFollow;
-    private final Supplier<String> crossLabel;
-    private final BooleanSupplier editable;
-    private final Supplier<List<String>> coverage;
+    private static final int NO_ACTIVE_STEP = -1;
+    private final Selection selection;
+    private final Commands commands;
+    private final Display display;
+    private enum OrderView { COLLAPSED, EXPANDED }
+    private OrderView orderView = OrderView.COLLAPSED;
     private Key key;
     private List<HunterMapPanelRow> rows = List.of();
 
-    public HunterMapSelectionPanel(Set<String> selected, Map<String, Double> chunks, Supplier<HunterSelectionView.View> plan,
-                            Supplier<HunterDimension> dimension, Runnable follow, Runnable clear, Runnable crossFollow, Supplier<String> crossLabel, BooleanSupplier editable,
-                                Supplier<List<String>> coverage) {
-        this.selected = selected;
-        this.chunks = chunks;
-        this.plan = plan;
-        this.dimension = dimension;
-        this.follow = follow;
-        this.clear = clear;
-        this.crossFollow = crossFollow;
-        this.crossLabel = crossLabel;
-        this.editable = editable;
-        this.coverage = coverage;
+    public HunterMapSelectionPanel(Selection selection, Commands commands, Display display) {
+        this.selection = selection;
+        this.commands = commands;
+        this.display = display;
     }
 
-    @Override public String title() { return "Selection"; }
+    @Override public String title() { return "Trail selection"; }
+
+    @Override public Look look() { return Look.HEADLINE; }
+
+    @Override public Runnable close() { return () -> runIfEditable(commands.clear()); }
 
     @Override public String icon() { return "S"; }
 
-    @Override public boolean visible() { return !selected.isEmpty() && editable.getAsBoolean(); }
+    @Override public boolean visible() { return !selection.ids().isEmpty() && display.editable().getAsBoolean(); }
 
     @Override
     public List<HunterMapPanelRow> rows() {
-        HunterSelectionView.View view = plan.get();
-        HunterSelectionPlan accepted = view != null && view.plan() != null && view.plan().dimension() == dimension.get() ? view.plan() : null;
-        Key next = new Key(List.copyOf(selected), accepted == null ? List.of() : accepted.steps(), accepted == null ? 0 : accepted.index(),
-            view == null ? Map.of() : view.skipped(), CoordinateCensor.active(), coverage.get(), crossLabel.get());
+        if (!visible()) return List.of();
+        Key next = capture();
         if (!next.equals(key)) {
             key = next;
-            rows = build(next, accepted != null);
+            rows = build(next);
         }
         return rows;
     }
 
-    private List<HunterMapPanelRow> build(Key state, boolean accepted) {
-        List<String> order = accepted ? state.steps().stream().map(HunterSelectionPlan.Step::id).toList() : state.ids();
-        double total = state.ids().stream().mapToDouble(id -> chunks.getOrDefault(id, 0.0)).sum();
-        List<HunterMapPanelRow> built = new ArrayList<>();
-        built.add(HunterMapPanelRow.text("Branches: " + state.ids().size()));
-        built.add(HunterMapPanelRow.text(String.format(Locale.ROOT, "Length: %.1f chunks", total)));
-        built.add(HunterMapPanelRow.text("Distance: " + Math.round(total * BLOCKS_PER_CHUNK) + " blocks"));
-        built.add(HunterMapPanelRow.text(accepted ? "Plan order (step " + Math.min(state.index() + 1, order.size()) + "/" + order.size() + ")" : "Click order",
-            HunterMapPanelRow.DIM));
-        for (int number = 0; number < Math.min(MAX_LISTED, order.size()); number++) {
-            String id = order.get(number);
-            String skipped = state.skipped().get(id);
-            String text = (accepted && number == state.index() ? "> " : "") + (number + 1) + ". " + (state.censored() ? "branch" : id.substring(0, Math.min(SHORT_ID, id.length())))
-                + (chunks.containsKey(id) ? String.format(Locale.ROOT, "  %.1f ch", chunks.get(id)) : "") + (skipped == null ? "" : "  " + skipped);
-            built.add(HunterMapPanelRow.text(text, skipped == null ? HunterMapPanelRow.TEXT : HunterMapPanelRow.WARM));
-        }
-        if (order.size() > MAX_LISTED) built.add(HunterMapPanelRow.text("+" + (order.size() - MAX_LISTED) + " more", HunterMapPanelRow.DIM));
-        built.add(HunterMapPanelRow.button("Follow selection", follow));
-        built.add(HunterMapPanelRow.button(state.crossLabel(), crossFollow));
-        built.add(HunterMapPanelRow.button("Clear selection", clear));
+    private Key capture() {
+        HunterSelectionView.View view = selection.plan().get();
+        HunterSelectionPlan accepted = view != null && view.plan() != null && view.plan().dimension() == selection.dimension().get() ? view.plan() : null;
+        HunterAtlasPlan estimate = display.atlasPlan().get();
+        String label = estimate.blocks().isEmpty() ? "" : estimate.coverageLabel();
+        int percent = estimate.percent() < 0 ? estimate.plannedPercent() : estimate.percent();
+        return new Key(List.copyOf(selection.ids()), accepted == null ? List.of() : accepted.steps(), accepted == null ? NO_ACTIVE_STEP : accepted.index(),
+            view == null ? Map.of() : view.skipped(), CoordinateCensor.active(), display.coverage().get(), commands.crossLabel().get(), label, percent, estimate.plannedPercent());
+    }
+
+    private List<HunterMapPanelRow> build(Key state) {
+        List<HunterMapPanelRow> built = summary(state);
+        if (!state.coverageLabel().isEmpty()) built.add(HunterMapPanelRow.progress(state.percent() == state.plannedPercent() ? "Planned coverage (est.)" : "Observed during this line", state.percent()));
+        addOrder(built, state);
+        built.add(HunterMapPanelRow.iconButton("Follow selection", HunterMapIcons.PLAY, () -> runIfEditable(commands.follow()), HunterMapButtonStyle.PRIMARY));
+        built.add(HunterMapPanelRow.iconButton(state.crossLabel(), HunterMapIcons.CROSS_ARROW, () -> runIfEditable(commands.crossFollow()), HunterMapButtonStyle.OUTLINE));
         if (!state.coverage().isEmpty()) built.add(HunterMapPanelRow.text("Not covered (track: cells)", HunterMapPanelRow.WARM));
         state.coverage().forEach(line -> built.add(HunterMapPanelRow.text(line, HunterMapPanelRow.WARM)));
         return List.copyOf(built);
     }
+
+    private List<HunterMapPanelRow> summary(Key state) {
+        double total = state.ids().stream().mapToDouble(id -> selection.chunks().getOrDefault(id, 0.0)).sum();
+        List<HunterMapPanelRow> built = new ArrayList<>();
+        built.add(HunterMapPanelRow.metrics(new HunterMapPanelMetrics("Branches", Integer.toString(state.ids().size()), "Distance", Long.toString(Math.round(total * BLOCKS_PER_CHUNK)), "blocks")));
+        return built;
+    }
+
+    private void addOrder(List<HunterMapPanelRow> built, Key state) {
+        List<String> order = state.index() == NO_ACTIVE_STEP ? state.ids() : state.steps().stream().map(HunterSelectionPlan.Step::id).toList();
+        double total = state.ids().stream().mapToDouble(id -> selection.chunks().getOrDefault(id, 0.0)).sum();
+        String first = order.isEmpty() ? "" : "1. branch";
+        built.add(HunterMapPanelRow.link(String.format(Locale.ROOT, "Click order: %s \u00b7 %.1f chunks", first, total), HunterMapPanelRow.DIM, this::toggleOrder));
+        if (orderView == OrderView.COLLAPSED) return;
+        for (int number = 0; number < order.size(); number++) built.add(orderRow(state, order.get(number), number));
+    }
+
+    private void toggleOrder() {
+        orderView = orderView == OrderView.COLLAPSED ? OrderView.EXPANDED : OrderView.COLLAPSED;
+        key = null;
+    }
+
+    private HunterMapPanelRow orderRow(Key state, String id, int number) {
+        String skipped = state.skipped().get(id);
+        String text = (number == state.index() ? "> " : "") + (number + 1) + ". " + (state.censored() ? "branch" : id.substring(0, Math.min(SHORT_ID, id.length())))
+            + (selection.chunks().containsKey(id) ? String.format(Locale.ROOT, "  %.1f ch", selection.chunks().get(id)) : "") + (skipped == null ? "" : "  " + skipped);
+        return HunterMapPanelRow.text(text, skipped == null ? HunterMapPanelRow.TEXT : HunterMapPanelRow.WARM);
+    }
+
+    private void runIfEditable(Runnable action) { if (visible()) action.run(); }
 }

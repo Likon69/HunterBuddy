@@ -26,7 +26,7 @@ import com.hunterbuddy.behavior.nodes.flow.TreeOperations;
 public final class FlightEquipmentTree {
     private FlightEquipmentTree() {}
 
-    public static Node wear(FlightPlan plan, boolean glider) {
+    public static Node wear(FlightPlan plan, boolean glider, String by) {
         return TreeOperations.unless(glider ? "elytra budget equipped" : "chestplate held after landing",
             () -> glider ? !plan.renewalNeeded()
                 : GliderSwap.isChestPiece(plan.world().client().player.getEquippedStack(EquipmentSlot.CHEST)),
@@ -41,7 +41,7 @@ public final class FlightEquipmentTree {
                     EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(plan.world()), stack -> ItemStack.areEqual(stack, expected),
                         8, plan.outputs(), plan.pilot().equipmentJournal()),
                     new WithLease(Set.of(Resource.SLOT, Resource.INTERACT), LeasePolicy.WAIT,
-                        new FlightEquipmentSwap(expected, plan.world(), plan.outputs()))));
+                        new FlightEquipmentSwap(expected, plan.world(), plan.outputs(), by))));
                 return steady(plan, exchange);
             }));
     }

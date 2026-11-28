@@ -1,76 +1,99 @@
 package com.hunterbuddy.behavior.hunter.map.panels;
 
+import com.hunterbuddy.behavior.hunter.map.scale.HunterMapTooltip;
+import com.hunterbuddy.behavior.hunter.map.theme.HunterMapRound;
+import com.hunterbuddy.behavior.hunter.map.menus.HunterMapMenu;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapTheme;
-import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasTerrainTile;
+import java.util.List;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.text.Text;
 
-public final class HunterMapLegend {
-    private static final String[] TERRAIN = {"Old trail", "Modern trail", "Flown", "Received", "Fresh (other)"};
-    private static final int[] TERRAIN_STATES = {5, 2, 4, 3, 8};
-    private static final String[] SHAPES = {"Square: marker group (with its count)", "Circle: step of the plan", "Arrow: the bot",
-        "Yellow dot: frontier", "Rose ring: selected target", "Number: point to look at"};
-    private record LineState(String label, int color) {}
-    private static final LineState[] LINE_STATES = {new LineState("Observed during this line", HunterMapTheme.PLAN_REACHED),
-        new LineState("Still to observe", HunterMapTheme.PLAN_UNREACHED), new LineState("Selection / preview band", HunterMapTheme.SELECTED)};
+public final class HunterMapLegend implements HunterMapMenu {
     private static final int PADDING = 8;
-    private static final int PANEL = HunterMapTheme.PANEL;
-    private static final int BORDER = HunterMapTheme.BORDER;
-    private static final int TEXT = HunterMapTheme.TEXT;
-    private static final int TITLE = HunterMapTheme.ACCENT;
-    private boolean open;
+    private static final int HEADER = 24;
+    private static final int ROW_GAP = 6;
+    private static final int WHEEL_ROWS = 3;
+    private static final int SWATCH = 8;
+    private static final int RING_STEPS = 16;
+    private static final int RING_RADIUS = 3;
+    private static final int DASH_LENGTH = 2;
+    private static final int DASH_PERIOD = 4;
     private int x;
     private int y;
+    private int width;
+    private int height;
+    private int offset;
+    private int maximum;
 
-    public boolean isOpen() { return open; }
+    @Override public void open(Anchor anchor, TextRenderer text) { x = anchor.left(); y = anchor.top(); offset = 0; }
 
-    public void close() { open = false; }
+    public void scroll(double vertical) { offset = Math.clamp(offset - (int) Math.round(vertical * WHEEL_ROWS), 0, maximum); }
 
-    public void toggle(int left, int top) { open = !open; x = left; y = top; }
-
-    private int width(TextRenderer text) {
-        int widest = 0;
-        for (String line : SHAPES) widest = Math.max(widest, text.getWidth(line));
-        for (String line : TERRAIN) widest = Math.max(widest, text.getWidth(line) + text.fontHeight + 2);
-        for (LineState state : LINE_STATES) widest = Math.max(widest, text.getWidth(state.label()) + text.fontHeight + 2);
-        return widest + PADDING * 2;
+    private void layout(TextRenderer text, Display viewport, List<HunterMapLegendContent.Entry> rows) {
+        int widest = text.getWidth("CONTROLS / LEGEND");
+        for (var row : rows) widest = Math.max(widest, text.getWidth(row.label()) + SWATCH + PADDING);
+        width = Math.max(1, Math.min(widest + PADDING * 2, viewport.width() - PADDING * 2));
+        height = Math.max(HEADER, Math.min(HEADER + rows.size() * (text.fontHeight + ROW_GAP) + PADDING, viewport.height() - PADDING * 2));
+        x = Math.clamp(x, PADDING, Math.max(PADDING, viewport.width() - width - PADDING));
+        y = Math.clamp(y, PADDING, Math.max(PADDING, viewport.height() - height - PADDING));
+        int visible = Math.max(1, (height - HEADER - PADDING) / (text.fontHeight + ROW_GAP));
+        maximum = Math.max(0, rows.size() - visible);
+        offset = Math.clamp(offset, 0, maximum);
     }
 
-    private int height(TextRenderer text) { return (TERRAIN.length + SHAPES.length + LINE_STATES.length + 3) * (text.fontHeight + 3) + PADDING * 2; }
+    @Override public void draw(Display viewport) {
+        DrawContext context = viewport.context();
+        TextRenderer text = viewport.text();
+        var rows = HunterMapLegendContent.rows();
+        layout(text, viewport, rows);
+        HunterMapRound.fill(context, x, y, x + width, y + height, HunterMapTheme.PANEL, 5);
+        context.drawText(text, "CONTROLS / LEGEND", x + PADDING, y + PADDING, HunterMapTheme.ACCENT, false);
+        context.enableScissor(x, y + HEADER, x + width, y + height - PADDING);
+        String tooltip = drawRows(context, text, viewport, rows);
+        context.disableScissor();
+        if (tooltip != null) HunterMapTooltip.show(text, Text.literal(tooltip), viewport.mouse().x(), viewport.mouse().y());
+    }
 
-    public void draw(DrawContext context, TextRenderer text) {
-        if (!open) return;
-        int width = width(text), height = height(text), line = text.fontHeight + 3;
-        context.fill(x, y, x + width, y + height, BORDER);
-        context.fill(x + 1, y + 1, x + width - 1, y + height - 1, PANEL);
-        int row = y + PADDING;
-        context.drawTextWithShadow(text, "Terrain", x + PADDING, row, TITLE);
-        row += line;
-        for (int index = 0; index < TERRAIN.length; index++) {
-            context.fill(x + PADDING, row + 1, x + PADDING + text.fontHeight - 2, row + text.fontHeight - 1, HunterAtlasTerrainTile.swatch(TERRAIN_STATES[index]));
-            context.drawTextWithShadow(text, TERRAIN[index], x + PADDING + text.fontHeight + 2, row, TEXT);
-            row += line;
+    private String drawRows(DrawContext context, TextRenderer text, Display viewport, List<HunterMapLegendContent.Entry> rows) {
+        String tooltip = null;
+        int rowHeight = text.fontHeight + ROW_GAP;
+        for (int index = offset; index < rows.size(); index++) {
+            int top = y + HEADER + (index - offset) * rowHeight;
+            if (top + rowHeight > y + height - PADDING) break;
+            var row = rows.get(index);
+            int left = x + PADDING + SWATCH + PADDING;
+            drawSymbol(context, row, x + PADDING, top);
+            if (row.symbol() == HunterMapLegendContent.Symbol.SECTION) left = x + PADDING;
+            String label = row.marker() == null ? row.label() : row.marker().letter + "  " + row.label();
+            context.drawText(text, text.trimToWidth(label, Math.max(0, x + width - PADDING - left)), left, top, row.color(), false);
+            if (viewport.mouse().x() >= x && viewport.mouse().x() < x + width && viewport.mouse().y() >= top && viewport.mouse().y() < top + rowHeight) tooltip = label;
         }
-        context.drawTextWithShadow(text, "Line", x + PADDING, row, TITLE);
-        row += line;
-        for (LineState state : LINE_STATES) {
-            context.fill(x + PADDING, row + 1, x + PADDING + text.fontHeight - 2, row + text.fontHeight - 1, state.color());
-            context.drawTextWithShadow(text, state.label(), x + PADDING + text.fontHeight + 2, row, TEXT);
-            row += line;
-        }
-        context.drawTextWithShadow(text, "Shapes", x + PADDING, row, TITLE);
-        row += line;
-        for (String shape : SHAPES) {
-            context.drawTextWithShadow(text, shape, x + PADDING, row, TEXT);
-            row += line;
+        return tooltip;
+    }
+
+    private static void drawSymbol(DrawContext context, HunterMapLegendContent.Entry row, int x, int y) {
+        switch (row.symbol()) {
+            case SECTION -> {}
+            case SWATCH -> context.fill(x, y, x + SWATCH, y + SWATCH, row.color());
+            case HIGHWAY -> context.fill(x, y + SWATCH / 2, x + SWATCH, y + SWATCH / 2 + 1, row.color());
+            case DOTTED -> {
+                for (int at = 0; at < SWATCH; at += DASH_PERIOD) context.fill(x + at, y + SWATCH / 2, x + at + DASH_LENGTH, y + SWATCH / 2 + 1, row.color());
+            }
+            case RING -> {
+                for (int step = 0; step < RING_STEPS; step++) {
+                    double angle = Math.PI * 2 * step / RING_STEPS;
+                    int px = x + SWATCH / 2 + (int) Math.round(Math.cos(angle) * RING_RADIUS);
+                    int py = y + SWATCH / 2 + (int) Math.round(Math.sin(angle) * RING_RADIUS);
+                    context.fill(px, py, px + 1, py + 1, row.color());
+                }
+            }
         }
     }
 
-    public boolean click(Click click, TextRenderer text) {
-        if (!open) return false;
-        boolean inside = click.x() >= x && click.x() < x + width(text) && click.y() >= y && click.y() < y + height(text);
-        if (!inside) open = false;
+    @Override public boolean click(Click click, TextRenderer text) {
+        boolean inside = click.x() >= x && click.x() < x + width && click.y() >= y && click.y() < y + height;
         return inside;
     }
 }

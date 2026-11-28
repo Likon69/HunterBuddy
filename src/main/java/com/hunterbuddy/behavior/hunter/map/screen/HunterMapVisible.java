@@ -13,6 +13,9 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 final class HunterMapVisible {
+    record Scope(HunterDimension dimension, HunterAtlasCanvas.View view, List<HunterAtlasData.Mark> points) {
+        Scope { points = List.copyOf(points); }
+    }
     private final String server;
     private final Supplier<HunterDimension> dimension;
     private final HunterMapViewport viewport;
@@ -30,7 +33,9 @@ final class HunterMapVisible {
         this.view = view;
     }
 
-    List<HunterAtlasData.Mark> points() {
+    Scope scope() { return new Scope(dimension.get(), view.get(), points()); }
+
+    private List<HunterAtlasData.Mark> points() {
         HunterAtlasData.Bounds screen = view.get().screen();
         double halfX = (screen.maxX() - screen.minX()) / 2 / viewport.scale(), halfZ = (screen.maxZ() - screen.minZ()) / 2 / viewport.scale();
         return HunterMapForgottenPoints.visible(HunterAtlasMaps.atlas(server, dimension.get()), layers, viewport.center().x(), viewport.center().z(), halfX, halfZ);

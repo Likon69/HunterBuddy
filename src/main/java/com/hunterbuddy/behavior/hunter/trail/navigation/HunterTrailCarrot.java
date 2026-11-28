@@ -33,6 +33,7 @@ public final class HunterTrailCarrot {
     private boolean straight;
     private boolean unchecked;
     private boolean blockedAhead;
+    private boolean extended;
 
     public HunterTrailCarrot(Terrain terrain, DoubleSupplier minimum) {
         this.terrain = terrain;
@@ -44,6 +45,10 @@ public final class HunterTrailCarrot {
     public boolean unchecked() { return unchecked; }
 
     public boolean blockedAhead() { return blockedAhead; }
+
+    public boolean extended() { return extended; }
+
+    public double threshold() { return minimum.getAsDouble() + GOAL_ROUNDING_MARGIN; }
 
     HunterPathResult<List<HunterGroundPoint>> carrot(HunterGroundPoint from, double direction, double distance, HunterGroundPoint goal) {
         Reach reach = new Reach(distance, this::openAlongTrail);
@@ -67,8 +72,8 @@ public final class HunterTrailCarrot {
         Reach reach = new Reach(distance, this::permitted);
         List<HunterGroundPoint> path = joined(ready.value(), openRun(goal.point(), goal.heading(), reach));
         List<HunterGroundPoint> carrot = reaching(path, from, reach);
-        if (carrot.isEmpty() || from.distanceTo(carrot.getLast()) < minimum.getAsDouble() + GOAL_ROUNDING_MARGIN)
-            carrot = extendedPoint(ready.value(), from, goal, distance);
+        extended = carrot.isEmpty() || from.distanceTo(carrot.getLast()) < threshold();
+        if (extended) carrot = extendedPoint(ready.value(), from, goal, distance);
         if (entersHighway(goal))
             return new HunterPathResult.None<>(HunterPathReason.HIGHWAY);
         return new HunterPathResult.Ready<>(remember(carrot));

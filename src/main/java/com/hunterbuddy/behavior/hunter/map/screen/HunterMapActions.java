@@ -9,7 +9,6 @@ import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasTarget;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGridBits;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterBranchRequest;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
-import com.hunterbuddy.behavior.hunter.route.line.HunterLineVisitStore;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import java.util.List;
 import java.util.function.Supplier;
@@ -25,6 +24,7 @@ final class HunterMapActions implements HunterMapActionEntries.Actions {
     private final HunterMapConfirmations confirmations;
     private final HunterMapVisible visible;
     private final Runnable clearSelection;
+    private final HunterMapForgetVisible forgetVisible;
 
     HunterMapActions(String server, Supplier<HunterDimension> dimension, HunterMapBranchSelection selection, HunterMapConfirmations confirmations,
                          HunterMapVisible visible, Runnable clearSelection) {
@@ -34,6 +34,8 @@ final class HunterMapActions implements HunterMapActionEntries.Actions {
         this.confirmations = confirmations;
         this.visible = visible;
         this.clearSelection = clearSelection;
+        forgetVisible = new HunterMapForgetVisible(visible::scope, confirmations,
+            scope -> visible.forgetPoints(HunterMapOrders.Kind.FORGET_VISIBLE, scope.points(), visible::contains));
     }
 
     String crossFollowLabel() { return confirmable(SELECTION_CROSS, "Cross and follow selection"); }
@@ -52,31 +54,13 @@ final class HunterMapActions implements HunterMapActionEntries.Actions {
     }
 
     @Override
-    public void explore(HunterAtlasData.Line line) {
-        selection.chooseLine(line, false, server, dimension.get());
-        order(line);
-    }
-
-    @Override
     public void forget(HunterAtlasData.Mark mark) {
         visible.forgetPoints(HunterMapOrders.Kind.FORGET_POINT, List.of(mark), step -> false);
     }
 
-    @Override
-    public String forgetVisibleLabel() {
-        return confirmations.forgetVisiblePending() >= 0 ? "Confirm: forget visible points (" + confirmations.forgetVisiblePending() + ")" : "Forget visible points";
-    }
+    @Override public String forgetVisibleLabel() { return forgetVisible.label(); }
 
-    @Override
-    public void forgetVisible() {
-        List<HunterAtlasData.Mark> points = visible.points();
-        if (confirmations.forgetVisiblePending() < 0) {
-            confirmations.askForgetVisible(points.size());
-            return;
-        }
-        confirmations.clearForgetVisible();
-        visible.forgetPoints(HunterMapOrders.Kind.FORGET_VISIBLE, points, visible::contains);
-    }
+    @Override public void forgetVisible() { forgetVisible.run(); }
 
     @Override
     public int selectedPointCount() { return visible.selectedPoints().size(); }
@@ -124,9 +108,12 @@ final class HunterMapActions implements HunterMapActionEntries.Actions {
     }
 
     @Override
+    public boolean forgetExploredAvailable() { return !HunterJournal.get().running() && visible.regions() <= MAX_FORGET_REGIONS; }
+
+    @Override
     public void forgetExplored() {
         int regions = visible.regions();
-        if (HunterJournal.get().running() || regions > MAX_FORGET_REGIONS) return;
+        if (!forgetExploredAvailable()) return;
         if (confirmations.forgetPending() != regions) {
             confirmations.askForgetRegions(regions);
             return;
@@ -138,9 +125,6 @@ final class HunterMapActions implements HunterMapActionEntries.Actions {
 
     @Override
     public String crossPortalLabel(HunterAtlasData.Mark mark) { return confirmable(mark.id(), "Cross through this portal"); }
-
-    @Override
-    public String crossBranchLabel(HunterAtlasTarget target) { return confirmable("branch:" + target.line().id(), "Cross and follow this trail"); }
 
     @Override
     public String crossLookLabel(HunterAtlasTarget target) { return confirmable("cell:" + target.cell(), "Cross here and look"); }
@@ -162,17 +146,6 @@ final class HunterMapActions implements HunterMapActionEntries.Actions {
 
     @Override
     public boolean onTrailCell(HunterAtlasTarget target) { return HunterAtlasMaps.atlas(server, dimension.get()).terrain().trailAt(target.cell()); }
-
-    @Override
-    public void crossBranch(HunterAtlasTarget target) {
-        String key = "branch:" + target.line().id();
-        if (!key.equals(confirmations.crossPending())) {
-            confirmations.askCross(key);
-            return;
-        }
-        confirmations.clearCross();
-        HunterMapOrders.place(server, new HunterMapOrders.Order(HunterMapOrders.Kind.CROSS_SELECTION, List.of(target.line().id()), dimension.get(), 0));
-    }
 
     @Override
     public void crossPortal(HunterAtlasData.Mark mark) {
@@ -204,16 +177,4 @@ final class HunterMapActions implements HunterMapActionEntries.Actions {
         MinecraftClient.getInstance().keyboard.setClipboard(target.blockX() + " " + target.blockZ());
     }
 
-    private void order(HunterAtlasData.Line line) {
-        HunterAtlas atlas = HunterAtlasMaps.atlas(server, dimension.get());
-        HunterBranchRequest.Reason refusal = HunterBranchRequest.entryRefusal(atlas.activity(), dimension.get().name(), line.id(), atlas.followed());
-        if (refusal == null) HunterBranchRequest.place(intent(line), atlas.activity().requestTicks()).waiting(HunterBranchRequest.entryWait(atlas.activity()));
-        else HunterBranchRequest.reject(server, refusal);
-    }
-
-    private HunterBranchRequest.Intent intent(HunterAtlasData.Line line) {
-        return new HunterBranchRequest.Intent(server, dimension.get(), line.id(), accessCell(line));
-    }
-
-    private static long accessCell(HunterAtlasData.Line line) { return line.levels().getFirst().getFirst().getFirst(); }
 }

@@ -77,6 +77,7 @@ public final class TreeJava extends Module {
     private final BaritoneBridge baritone = new BaritoneBridge();
     private final FarmerSettings farmerSettings = new FarmerSettings();
     private final FarmerCatalog farmerCatalog = FarmerCatalog.load();
+    private final com.hunterbuddy.behavior.hunter.route.composition.HunterSettings hunterSettings;
     private final XaeroWaypoints farmerWaypoints = new XaeroWaypoints(world);
     private final FarmerZoneLookup farmerZoneLookup = new FarmerZoneLookup(farmerWaypoints, farmerSettings::zone);
     private final Setting<Boolean> censorCoords = general.add(new BoolSetting.Builder()
@@ -125,7 +126,7 @@ public final class TreeJava extends Module {
         runInMainMenu = true;
         autoSubscribe = false;
         engine.bots().register("farmerbuddy", () -> new FarmerBuddyBot(farmerSettings, farmerCatalog, world, baritone, engine.outputs(), farmerWaypoints));
-        com.hunterbuddy.behavior.hunter.route.composition.HunterSettings hunterSettings = new com.hunterbuddy.behavior.hunter.route.composition.HunterSettings();
+        hunterSettings = new com.hunterbuddy.behavior.hunter.route.composition.HunterSettings();
         engine.bots().register("hunterbot", () -> hunterSettings.autopilot()
             ? new com.hunterbuddy.behavior.hunter.route.composition.HunterPilotBot(hunterSettings, world, baritone, engine.outputs())
             : new com.hunterbuddy.behavior.hunter.route.composition.HunterBot(hunterSettings));
@@ -309,10 +310,11 @@ public final class TreeJava extends Module {
             else if (userPaused && com.hunterbuddy.behavior.hunter.mcp.HunterMcpBridge.controlsGame()) engine.tickCaptured(mcSensors::capture, serverFacts::samplesValid);
             else {
                 String refusal = world.refusal(live.resources(), baritone.capture(), engine.outputs().ownBaritone() || engine.outputs().borrowedBaritone());
+                HunterTickClock.stage("baritone-capture-and-refusal");
                 if (refusal == null && !world.legacyRegear() && engine.outputs().foreignMovement()) refusal = "Another producer owns Baritone movement inputs";
                 if (refusal != null && !engine.landingToStop()) engine.requestStop(
                     ExitReason.STOPPED, "Live refused: " + refusal, mcSensors.capture());
-                else engine.tickCaptured(mcSensors::capture, serverFacts::samplesValid);
+                else engine.tickCaptured(this::timedCapture, serverFacts::samplesValid);
             }
         } catch (RuntimeException ex) {
             engine.fault(ex);
@@ -322,6 +324,13 @@ public final class TreeJava extends Module {
             String slow = HunterTickClock.slow();
             if (slow != null) HunterBuddyAddon.LOG.info(slow);
         }
+    }
+
+    private Sensors timedCapture() {
+        HunterTickClock.stage("engine-before-capture");
+        Sensors captured = mcSensors.capture();
+        HunterTickClock.stage("sensors-capture");
+        return captured;
     }
 
     private void finishStopped() {
@@ -404,6 +413,14 @@ public final class TreeJava extends Module {
         if (world.legacyRegear()) { flight.cancel(); return; }
         engine.tickPost();
         finishStopped();
+    }
+
+    public boolean lavaFlowCounted() { return hunterSettings.lavaFlowCounted(); }
+
+    public void switchLavaFlow() { hunterSettings.switchLavaFlow(); }
+
+    public boolean landingToStop() {
+        return engine.landingToStop();
     }
 
     public boolean userPaused() {

@@ -1,7 +1,9 @@
 package com.hunterbuddy.behavior.hunter.map.panels;
 
-import com.hunterbuddy.behavior.hunter.map.theme.HunterMapTheme;
+import com.hunterbuddy.behavior.hunter.map.scale.HunterMapTooltip;
+import com.hunterbuddy.behavior.hunter.map.theme.HunterMapIcons;
 import com.hunterbuddy.behavior.bot.CoordinateCensor;
+import com.hunterbuddy.behavior.hunter.map.controls.HunterMapMouse;
 import com.hunterbuddy.behavior.hunter.map.screen.HunterMapLayout;
 import java.util.ArrayList;
 import java.util.List;
@@ -11,25 +13,24 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.text.Text;
 
 public final class HunterMapPanels {
-    private record Placed(int index, HunterMapSidePanel panel, int x, int y, int width, int height, List<HunterMapPanelRow> rows, boolean icon) {
-        boolean contains(double px, double py) { return px >= x && px < x + width && py >= y && py < y + height; }
-    }
-
-    private static final int WIDTH = 190;
-    private static final int ICON = 18;
-    private static final int GAP = 4;
+    public record Surface(DrawContext context, TextRenderer text, int width, int bottom) {}
+    private static final int MIN_WIDTH = 190;
+    private static final int PANEL_WIDTH = 284;
+    private static final int DESIGN_SCREEN_WIDTH = 960;
+    private static final int GAP = 8;
+    private static final int PANEL_GAP = 7;
+    private static final int RIGHT_MARGIN = 12;
+    private static final int FIRST_TOP = 11;
     private static final double MIN_MAP_SHARE = 0.6;
-    private static final int FRAME = HunterMapTheme.PANEL;
-    private static final int BORDER = HunterMapTheme.BORDER;
-    private static final int HOVER = HunterMapTheme.HOVER;
-    private static final int BUTTON = HunterMapTheme.BUTTON;
-    private static final int TITLE = HunterMapTheme.ACCENT;
     private final List<HunterMapSidePanel> panels;
+    private final HunterMapPanelContents contents = new HunterMapPanelContents(CoordinateCensor::active);
     private final boolean[] open;
     private final boolean[] iconOpen;
-    private final List<Placed> placed = new ArrayList<>();
-    private int visibleBottom;
+    private final List<HunterMapPanelCard> placed = new ArrayList<>();
     private final HunterMapPanelScroll scrolling = new HunterMapPanelScroll();
+    private int visibleBottom;
+    private TextRenderer text;
+    private int top = HunterMapLayout.TOP;
 
     public HunterMapPanels(List<HunterMapSidePanel> panels) {
         this.panels = panels;
@@ -38,14 +39,18 @@ public final class HunterMapPanels {
         java.util.Arrays.fill(open, true);
     }
 
-    private static boolean compact(int screenWidth) { return screenWidth - WIDTH - HunterMapLayout.MARGIN * 2 < screenWidth * MIN_MAP_SHARE; }
+    private static int width(int screenWidth) { return Math.clamp(screenWidth * PANEL_WIDTH / DESIGN_SCREEN_WIDTH, MIN_WIDTH, PANEL_WIDTH); }
+
+    private static boolean compact(int screenWidth) { return screenWidth - width(screenWidth) - HunterMapLayout.MARGIN - RIGHT_MARGIN < screenWidth * MIN_MAP_SHARE; }
 
     public boolean expanded(int index, int screenWidth) { return compact(screenWidth) ? iconOpen[index] : open[index]; }
 
-    public void revealTop() { scrolling.reset(); }
+    public void revealTop() { scrolling.reset(); contents.invalidate(); }
+
+    public void layoutTop(int top) { this.top = top; }
 
     public boolean contains(double x, double y) {
-        return y >= HunterMapLayout.TOP && y < visibleBottom && placed.stream().anyMatch(item -> item.contains(x, y));
+        return y >= top && y < visibleBottom && placed.stream().anyMatch(item -> item.bounds().contains(x, y));
     }
 
     public boolean scroll(double x, double y, double vertical) {
@@ -54,86 +59,101 @@ public final class HunterMapPanels {
         return true;
     }
 
-    public void draw(DrawContext context, int mouseX, int mouseY, int screenWidth, int limit, TextRenderer text) {
-        layout(screenWidth, limit, text);
-        visibleBottom = Math.max(HunterMapLayout.TOP + 1, limit);
-        context.enableScissor(0, HunterMapLayout.TOP, screenWidth, Math.max(HunterMapLayout.TOP + 1, limit));
+    public void draw(Surface surface, HunterMapMouse mouse) {
+        text = surface.text();
+        layout(surface.width(), surface.bottom(), surface.text());
+        visibleBottom = Math.max(top + 1, surface.bottom());
+        surface.context().enableScissor(0, top, surface.width(), visibleBottom);
         String tooltip = null;
-        for (Placed item : placed) {
-            context.fill(item.x(), item.y(), item.x() + item.width(), item.y() + item.height(), BORDER);
-            context.fill(item.x() + 1, item.y() + 1, item.x() + item.width() - 1, item.y() + item.height() - 1, item.contains(mouseX, mouseY) && item.icon() ? HOVER : FRAME);
-            if (item.icon()) {
-                context.drawCenteredTextWithShadow(text, item.panel().icon(), item.x() + ICON / 2, item.y() + (ICON - text.fontHeight) / 2 + 1, TITLE);
-                continue;
-            }
-            int row = rowHeight(text);
-            context.drawTextWithShadow(text, (expanded(item.index(), screenWidth) ? "v " : "> ") + item.panel().title(), item.x() + 5, item.y() + 3, TITLE);
-            for (int number = 0; number < item.rows().size() && item.y() + row * (number + 2) <= visibleBottom; number++) {
-                String hovered = drawRow(context, text, item, item.rows().get(number), item.y() + row + number * row, row, mouseX, mouseY);
-                if (hovered != null) tooltip = hovered;
-            }
+        var canvas = new HunterMapPanelPainter.Canvas(surface.context(), surface.text(), mouse.x(), mouse.y());
+        for (var card : placed) {
+            String next = HunterMapPanelPainter.draw(canvas, card);
+            if (next != null) tooltip = next;
         }
-        context.disableScissor();
-        if (tooltip != null) context.drawTooltip(text, Text.literal(tooltip), mouseX, mouseY);
+        surface.context().disableScissor();
+        if (tooltip != null && contains(mouse.x(), mouse.y())) HunterMapTooltip.show(surface.text(), Text.literal(tooltip), mouse.x(), mouse.y());
     }
-
-    private String drawRow(DrawContext context, TextRenderer text, Placed item, HunterMapPanelRow row, int y, int height, int mouseX, int mouseY) {
-        boolean hovered = row.action() != null && mouseX >= item.x() && mouseX < item.x() + item.width() && mouseY >= y && mouseY < y + height;
-        if (row.button()) {
-            context.fill(item.x() + 4, y, item.x() + item.width() - 4, y + height - 1, BORDER);
-            context.fill(item.x() + 5, y + 1, item.x() + item.width() - 5, y + height - 2, hovered ? HOVER : BUTTON);
-        } else if (hovered) context.fill(item.x() + 1, y, item.x() + item.width() - 1, y + height, HOVER);
-        context.drawTextWithShadow(text, text.trimToWidth(CoordinateCensor.apply(row.text()), item.width() - 14), item.x() + 7, y + 2, row.color());
-        String label = CoordinateCensor.apply(row.text());
-        return hovered && y >= HunterMapLayout.TOP && text.getWidth(label) > item.width() - 14 ? label : null;
-    }
-
-    private int rowHeight(TextRenderer text) { return text.fontHeight + 4; }
 
     private void layout(int screenWidth, int limit, TextRenderer text) {
         placed.clear();
-        boolean compact = compact(screenWidth);
-        int y = HunterMapLayout.TOP + HunterMapLayout.MARGIN;
+        int y = top + FIRST_TOP;
         for (int index = 0; index < panels.size(); index++) {
-            HunterMapSidePanel panel = panels.get(index);
-            if (!panel.visible()) continue;
-            if (compact && !iconOpen[index]) {
-                placed.add(new Placed(index, panel, screenWidth - HunterMapLayout.MARGIN - ICON, y, ICON, ICON, List.of(), true));
-                y += ICON + GAP;
-                continue;
-            }
-            List<HunterMapPanelRow> rows = expanded(index, screenWidth) ? panel.rows() : List.of();
-            int height = rowHeight(text) * (1 + rows.size()) + 4;
-            placed.add(new Placed(index, panel, screenWidth - HunterMapLayout.MARGIN - WIDTH, y, WIDTH, height, rows, false));
-            y += height + GAP;
+            if (!panels.get(index).visible()) continue;
+            var card = place(index, screenWidth, y, text);
+            placed.add(card);
+            y += card.bounds().height() + PANEL_GAP;
         }
-        scrolling.layout(y - GAP, limit, rowHeight(text));
-        if (scrolling.offset() > 0) placed.replaceAll(item -> new Placed(item.index(), item.panel(), item.x(), item.y() - scrolling.offset(),
-            item.width(), item.height(), item.rows(), item.icon()));
+        scrolling.layout(y - PANEL_GAP, limit, text.fontHeight + GAP);
+        if (scrolling.offset() > 0) placed.replaceAll(card -> card.shifted(-scrolling.offset()));
     }
 
-    public boolean click(Click click, int screenWidth, TextRenderer text) {
-        if (click.button() != 0 && click.button() != 1) return false;
-        if (click.y() < HunterMapLayout.TOP || click.y() >= visibleBottom) return false;
-        for (Placed item : placed) {
-            if (!item.contains(click.x(), click.y())) continue;
+    private HunterMapPanelCard place(int index, int screenWidth, int y, TextRenderer text) {
+        boolean icon = compact(screenWidth) && !iconOpen[index];
+        int width = icon ? HunterMapPanelPainter.ICON : width(screenWidth);
+        int x = Math.max(0, screenWidth - RIGHT_MARGIN - width);
+        var presentation = icon ? HunterMapPanelCard.Presentation.ICON
+            : expanded(index, screenWidth) ? HunterMapPanelCard.Presentation.OPEN : HunterMapPanelCard.Presentation.CLOSED;
+        HunterMapPanelContents.Snapshot content = contents.read(panels.get(index), System.nanoTime());
+        List<HunterMapPanelCard.Row> rows = rows(content, new HunterMapPanelCard.Bounds(x, y, width, 0), text, presentation);
+        int bottom = rows.isEmpty() ? y + HunterMapPanelPainter.HEADER : rows.getLast().bounds().y() + rows.getLast().bounds().height() + GAP;
+        return new HunterMapPanelCard(index, content, new HunterMapPanelCard.Bounds(x, y, width, bottom - y), presentation, rows);
+    }
+
+    private List<HunterMapPanelCard.Row> rows(HunterMapPanelContents.Snapshot snapshot, HunterMapPanelCard.Bounds bounds, TextRenderer text, HunterMapPanelCard.Presentation presentation) {
+        if (presentation != HunterMapPanelCard.Presentation.OPEN) return List.of();
+        List<HunterMapPanelCard.Row> rows = new ArrayList<>();
+        int y = bounds.y() + HunterMapPanelPainter.HEADER;
+        for (var content : snapshot.rows()) {
+            int height = HunterMapPanelPainter.height(content, text.fontHeight);
+            rows.add(new HunterMapPanelCard.Row(content, new HunterMapPanelCard.Bounds(bounds.x() + HunterMapPanelPainter.INSET, y, bounds.width() - HunterMapPanelPainter.INSET * 2, height)));
+            y += height;
+        }
+        return rows;
+    }
+
+    public boolean click(Click click, int screenWidth) {
+        if (click.y() < top || click.y() >= visibleBottom) return false;
+        for (var card : placed) {
+            if (!card.bounds().contains(click.x(), click.y())) continue;
             if (click.button() != 0) return true;
-            if (item.icon()) iconOpen[item.index()] = true;
-            else if (click.y() < item.y() + rowHeight(text)) toggle(item.index(), screenWidth);
-            else {
-                int number = (int) ((click.y() - item.y() - rowHeight(text)) / rowHeight(text));
-                boolean clickableRow = (number >= 0 && number < item.rows().size() && item.y() + rowHeight(text) * (number + 1) >= HunterMapLayout.TOP
-                    && item.y() + rowHeight(text) * (number + 2) <= visibleBottom
-                    && item.rows().get(number).action() != null);
-                if (clickableRow) item.rows().get(number).action().run();
-            }
+            if (click.y() < card.bounds().y() + HunterMapPanelPainter.HEADER) headerClick(card, click, screenWidth);
+            else activateRow(card, click);
             return true;
         }
         return false;
     }
 
+    private void headerClick(HunterMapPanelCard card, Click click, int screenWidth) {
+        var panel = panels.get(card.index());
+        int right = card.bounds().x() + card.bounds().width() - HunterMapPanelPainter.PADDING;
+        boolean headline = card.panel().look() == HunterMapSidePanel.Look.HEADLINE;
+        if (headline && panel.close() != null && click.x() >= right - HunterMapPanelPainter.CLOSE_ZONE) { panel.close().run(); contents.invalidate(); return; }
+        if (!headline && panel.add() != null && click.x() >= right - HunterMapIcons.SIZE - HunterMapPanelPainter.ADD_ZONE && click.x() < right - HunterMapIcons.SIZE) { panel.add().run(); contents.invalidate(); return; }
+        toggle(card.index(), screenWidth);
+    }
+
+    private void activateRow(HunterMapPanelCard card, Click click) {
+        for (var row : card.rows()) {
+            boolean fullyVisible = row.bounds().y() >= top && row.bounds().y() + row.bounds().height() <= visibleBottom;
+            if (fullyVisible && row.content() instanceof HunterMapPanelRow.Controls controls) {
+                for (var button : HunterMapPanelInline.place(controls, row.bounds(), text::getWidth)) {
+                    if (button.bounds().contains(click.x(), click.y()) && button.content().action() != null) {
+                        button.content().action().run();
+                        contents.invalidate();
+                        return;
+                    }
+                }
+            }
+            if (fullyVisible && row.bounds().contains(click.x(), click.y()) && row.content().action() != null) {
+                row.content().action().run();
+                contents.invalidate();
+                return;
+            }
+        }
+    }
+
     private void toggle(int index, int screenWidth) {
-        if (compact(screenWidth)) iconOpen[index] = false;
+        if (compact(screenWidth)) iconOpen[index] = !iconOpen[index];
         else open[index] = !open[index];
     }
 }

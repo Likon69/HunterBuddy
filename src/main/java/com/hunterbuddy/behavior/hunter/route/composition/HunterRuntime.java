@@ -12,7 +12,7 @@ import com.hunterbuddy.behavior.hunter.journal.trace.HunterLogBuffer;
 import com.hunterbuddy.behavior.hunter.journal.trace.HunterTickClock;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasMaps;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
-import com.hunterbuddy.behavior.hunter.map.panels.HunterMapPanel;
+import com.hunterbuddy.behavior.hunter.map.minimap.HunterMinimapHud;
 import com.hunterbuddy.behavior.hunter.map.screen.HunterDisplay;
 import com.hunterbuddy.behavior.hunter.mcp.HunterMcpBridge;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterRegionMemory;
@@ -127,7 +127,7 @@ public final class HunterRuntime implements AutoCloseable, HunterRouteRuntime {
         boolean available = bind();
         HunterTickClock.stage("runtime-bind");
         if (available && !mapShown) {
-            HunterMapPanel.show();
+            HunterMinimapHud.show();
             mapShown = true;
         }
         if (available && regions.memory() != null) {
@@ -186,6 +186,7 @@ public final class HunterRuntime implements AutoCloseable, HunterRouteRuntime {
     public void trace(String message) { traceSink.accept("HunterBot " + message); }
     public HunterWorldSession world() { return world; }
     private String mcpDimension() { return com.hunterbuddy.mcp.game.McpDimension.key(world == null || world.dimension() == null ? null : world.dimension().key()); }
+    @Override public com.hunterbuddy.behavior.hunter.perception.signals.HunterLavaColumns lavaColumns() { return chunks.lavaColumns(); }
     public HunterRegionMemory regions() { return regions; }
     public HunterChunkIntake chunks() { return chunks; }
     public HunterSignalIntake signals() { return signals; }

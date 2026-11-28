@@ -17,9 +17,9 @@ final class HunterAtlasPixels implements HunterAtlasCanvas.Surface {
     }
 
     @Override
-    public boolean terrain(HunterAtlasCanvas.View view, List<HunterAtlasTerrainTile.Rect> rects) {
+    public boolean terrain(HunterAtlasCanvas.View view, HunterAtlasTerrain data) {
         if (terrain == null || context == null) return false;
-        terrain.draw(context, view, rects);
+        terrain.draw(context, view, data);
         return true;
     }
 
@@ -43,7 +43,7 @@ final class HunterAtlasPixels implements HunterAtlasCanvas.Surface {
 
     @Override
     public void text(int x, int y, String text, int color) {
-        if (context != null) context.drawTextWithShadow(net.minecraft.client.MinecraftClient.getInstance().textRenderer, text, x, y, color);
+        if (context != null) context.drawText(net.minecraft.client.MinecraftClient.getInstance().textRenderer, text, x, y, color, false);
     }
 
     @Override

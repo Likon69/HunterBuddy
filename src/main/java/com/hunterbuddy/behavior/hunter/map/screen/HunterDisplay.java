@@ -7,7 +7,7 @@ import com.hunterbuddy.behavior.hunter.journal.activity.HunterInfoRow;
 import com.hunterbuddy.behavior.hunter.journal.activity.HunterJournal;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasMaps;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasStatus;
-import com.hunterbuddy.behavior.hunter.map.panels.HunterMapPanel;
+import com.hunterbuddy.behavior.hunter.map.minimap.HunterMinimapHud;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterRegionMemory;
 import com.hunterbuddy.behavior.hunter.perception.chunks.HunterChunkIntake;
@@ -50,7 +50,7 @@ public final class HunterDisplay {
         this.log = log;
         this.world = world;
         this.regions = regions;
-        HunterMapPanel.bind(settings, () -> world.dimension() == null ? null : HunterAtlasMaps.atlas(world.server(), world.dimension()), nanos -> {
+        HunterMinimapHud.bind(settings, () -> world.dimension() == null ? null : HunterAtlasMaps.atlas(world.server(), world.dimension()), nanos -> {
             HunterGrid grid = regions.grid();
             if (grid != null) grid.measurements().panel(nanos);
         });
