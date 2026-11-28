@@ -8,6 +8,7 @@ import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirEquipment;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterGroundBelow;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterCatchMethod;
+import com.hunterbuddy.behavior.hunter.journal.trace.HunterSecondGate;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit;
 import java.util.Locale;
 import java.util.OptionalDouble;
@@ -31,6 +32,7 @@ public final class HunterLavaHazard {
     private long lowFlightQuietUntil;
     private BlockPos escapeStart;
     private HunterLavaExit escapeMethod;
+    private final HunterSecondGate platformGate;
 
 
     public boolean fallingTowardLava(Sensors sensors) {
@@ -51,6 +53,14 @@ public final class HunterLavaHazard {
     public boolean outOfLava(Sensors sensors) { return !sensors.inLava(); }
 
     public boolean standingDry(Sensors sensors) { return sensors.onGround() && !sensors.inLava(); }
+
+    public boolean onEscapePlatform(Sensors sensors) {
+        if (escapeMethod != HunterLavaExit.SURFACE || !standingDry(sensors)) return false;
+        BlockPos under = HunterLavaTerrain.feet(sensors).down();
+        boolean platform = HunterLavaTerrain.obsidianBesideLava(world, under);
+        if (platformGate.open()) runtime.log("LAVA_PLATFORM under=" + under.toShortString() + " block=" + world.state(under).getBlock().getTranslationKey() + " platform=" + platform);
+        return platform;
+    }
 
     boolean glideAvailable(Sensors sensors) { return world.elytraEquipped() || HunterAirEquipment.ELYTRA.owned(world); }
 
@@ -123,6 +133,7 @@ public final class HunterLavaHazard {
         this.world = world;
         this.runtime = runtime;
         this.player = player;
+        platformGate = new HunterSecondGate(() -> world.client().world == null ? 0 : world.client().world.getTime());
         lavaClearance = new HunterLavaClearance(player::floorBelow, player::underCeiling, () -> settings.integer("nether-lava-clearance"));
     }
 

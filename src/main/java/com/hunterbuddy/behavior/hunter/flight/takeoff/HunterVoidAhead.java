@@ -20,7 +20,7 @@ final class HunterVoidAhead {
         return BlockPos.ofFloored(feet.getX() + 0.5 - Math.sin(angle) * REACH, feet.getY(), feet.getZ() + 0.5 + Math.cos(angle) * REACH);
     }
 
-    static boolean at(WorldReader world, BlockPos feet, float yaw) {
+    private static boolean at(WorldReader world, BlockPos feet, float yaw) {
         BlockPos ahead = cellAhead(feet, yaw);
         for (int below = 1; below <= DROP; below++) {
             BlockPos cell = ahead.down(below);

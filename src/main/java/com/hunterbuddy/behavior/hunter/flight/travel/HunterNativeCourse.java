@@ -34,15 +34,17 @@ public class HunterNativeCourse {
     private final HunterNativeRelaunch relaunchState = new HunterNativeRelaunch();
 
     private final java.util.function.Predicate<BlockPos> ownShaft;
+    private final java.util.function.Predicate<Sensors> ownPlatform;
     private static final int MAX_TAKEOFF_RETRIES = 3;
     private static final int TAKEOFF_PILLAR_BLOCKS = 3;
 
     public HunterNativeCourse(FlightPlan plan, HunterSettings settings, Supplier<BlockPos> destination,
                               Consumer<String> log, HunterFlightDistance flightDistance, java.util.function.BooleanSupplier flightHeld,
-                              java.util.function.Predicate<BlockPos> ownShaft) {
+                              java.util.function.Predicate<BlockPos> ownShaft, java.util.function.Predicate<Sensors> ownPlatform) {
         this.plan = plan;
         this.flightHeld = flightHeld;
         this.ownShaft = ownShaft;
+        this.ownPlatform = ownPlatform;
         this.settings = settings;
         this.destination = destination;
         this.log = log;
@@ -53,6 +55,8 @@ public class HunterNativeCourse {
     boolean flightHeld() { return flightHeld.getAsBoolean(); }
 
     java.util.function.Predicate<BlockPos> ownShaft() { return ownShaft; }
+
+    java.util.function.Predicate<Sensors> ownPlatform() { return ownPlatform; }
 
     public Node flight() {
         return new BaritoneElytraTo(DESTINATION, plan.baritone(), plan.outputs(), this::noteAirborne).limit(Integer.MAX_VALUE);

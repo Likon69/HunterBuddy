@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.flight.travel;
 
+import com.hunterbuddy.behavior.hunter.journal.trace.HunterSecondGate;
 import com.hunterbuddy.behavior.hunter.flight.following.HunterPathBlockage;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterSettings;
@@ -59,6 +60,7 @@ public final class HunterMovement {
     record Intent(String id, long version, HunterMoveKind kind, BlockPos goal) {}
     record Observation(Intent intent, Outcome outcome, String branch, double cursor, double closest) {}
     private final HunterAirArrival arrival;
+    private final HunterSecondGate waypointGate;
     private Intent intent;
     private Observation observed;
     private int attempts;
@@ -241,11 +243,14 @@ public final class HunterMovement {
         double x = player.x() / 16;
         double z = player.z() / 16;
         long current = HunterCell.key((int) Math.floor(x), (int) Math.floor(z));
-        if (grid != null && grid.trailMap().contains(current) && grid.trailMap().contains(key)) {
+        HunterKnownPaths.Travel following = navigation.paths().current();
+        boolean followingKnown = following != null && following.target() == key && following.dimension() == session.dimension();
+        if (!followingKnown && grid != null && grid.trailMap().contains(current) && grid.trailMap().contains(key)) {
             HunterPathResult<List<Long>> graph = navigation.graphPath(grid, current, key);
-            return graph.map(line -> line.get(Math.min(line.size() - 1, Math.max(1, (int) Math.ceil(settings.decimal("native-advance-distance") / 16)))));
+            HunterPathResult<Long> graphed = graph.map(line -> line.get(Math.min(line.size() - 1, Math.max(1, (int) Math.ceil(settings.decimal("native-advance-distance") / 16)))));
+            noteWaypointSource("graph", current, key, graphed instanceof HunterPathResult.Ready<Long> ready ? ready.value() : null);
+            return graphed;
         }
-        HunterKnownPaths.Travel previous = navigation.paths().current();
         HunterPathResult<HunterKnownPaths.Travel> result = navigation.paths().travel(
             new HunterPathQuery(grid, session.dimension(), new HunterGroundPoint(x, z), key));
         if (result instanceof HunterPathResult.None<HunterKnownPaths.Travel> && branch.modernTrail() != null && grid != null
@@ -262,11 +267,18 @@ public final class HunterMovement {
             runtime.log("TRAVEL_UNREACHABLE key=" + HunterCell.x(key) + "," + HunterCell.z(key) + " reason=" + none.reason().label());
         if (!(result instanceof HunterPathResult.Ready<HunterKnownPaths.Travel> ready)) return result.map(travel -> key);
         HunterKnownPaths.Travel travel = ready.value();
-        if (travel != previous) runtime.log(label + " length=" + Math.round(travel.length() * 10) / 10.0 + " straight=" + travel.straight()
+        if (travel != following) runtime.log(label + " length=" + Math.round(travel.length() * 10) / 10.0 + " straight=" + travel.straight()
             + " waypoints=" + travel.segments() + " highway=" + Math.round(navigation.paths().highwayClearance(travel)));
         Long waypoint = navigation.paths().waypoint(grid, x, z, player.feet(), navigation.tuning());
         if (waypoint != null) navigation.noteZoneUse(grid, session.dimension(), HunterCell.x(waypoint), HunterCell.z(waypoint));
+        noteWaypointSource("known", current, key, waypoint);
         return new HunterPathResult.Ready<>(waypoint);
+    }
+
+    private void noteWaypointSource(String source, long current, long key, Long waypoint) {
+        if (!waypointGate.open()) return;
+        runtime.log("WAYPOINT_SOURCE source=" + source + " player=" + HunterCell.x(current) + "," + HunterCell.z(current) + " target=" + HunterCell.x(key) + "," + HunterCell.z(key)
+            + " waypoint=" + (waypoint == null ? "none" : HunterCell.x(waypoint) + "," + HunterCell.z(waypoint)));
     }
 
     public FlightPlan flightPlan() { return flightPlan; }
@@ -300,6 +312,7 @@ public final class HunterMovement {
         this.runtime = runtime;
         this.directTarget = directTarget;
         arrival = new HunterAirArrival(this, branch, player, settings, runtime, runState::clockTick);
+        waypointGate = new HunterSecondGate(runState::clockTick);
     }
 
 }

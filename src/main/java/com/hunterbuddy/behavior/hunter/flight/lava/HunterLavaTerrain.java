@@ -4,6 +4,7 @@ import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.core.runtime.TargetPoint;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalSite;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
+import net.minecraft.block.Blocks;
 import net.minecraft.registry.tag.FluidTags;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
@@ -30,6 +31,15 @@ final class HunterLavaTerrain {
         int count = 0;
         while (count < limit && lava(world, probe.up(count))) count++;
         return count;
+    }
+
+    static boolean obsidianBesideLava(WorldReader world, BlockPos block) {
+        if (!world.inBounds(block) || !world.loaded(block) || !world.state(block).isOf(Blocks.OBSIDIAN)) return false;
+        for (Direction direction : Direction.Type.HORIZONTAL) {
+            BlockPos beside = block.offset(direction);
+            if (lava(world, beside) || lava(world, beside.down())) return true;
+        }
+        return false;
     }
 
     static boolean replaceable(WorldReader world, BlockPos pos) {

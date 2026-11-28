@@ -175,8 +175,12 @@ final class HunterFlightCarrot {
             List<Long> back = grid.trailMap().contains(to) ? returnPathTo(grid, sensors, to) : List.of();
             if (!back.isEmpty()) {
                 HunterGroundPoint here = new HunterGroundPoint(sensors.x(), sensors.z());
-                List<HunterGroundPoint> along = trail.extendedToMinimumUnlessGoalNear(follow.along(back, sensors), here,
+                dropPassedVertices(sensors);
+                List<Long> ahead = returnPath;
+                List<HunterGroundPoint> followed = follow.along(ahead, sensors);
+                List<HunterGroundPoint> along = trail.extendedToMinimumUnlessGoalNear(followed, here,
                     new HunterGroundPoint(goal.getX() + 0.5, goal.getZ() + 0.5));
+                logCarrotReturn(followed, ahead, goal, here);
                 return aimed(new HunterPathResult.Ready<>(along), sensors, distance);
             }
         }
@@ -189,7 +193,7 @@ final class HunterFlightCarrot {
     }
 
     private List<Long> returnPathTo(HunterGrid grid, Sensors sensors, long to) {
-        String reason = returnPathReason(sensors);
+        String reason = returnPathReason(sensors, to);
         if (reason == null) {
             if (!returnKeptLogged) {
                 returnKeptLogged = true;
@@ -213,8 +217,25 @@ final class HunterFlightCarrot {
         return from != null && path != null && !path.isEmpty() && from.equals(lastFrom) && lastTo != null && to == lastTo;
     }
 
-    private String returnPathReason(Sensors sensors) {
+    private void dropPassedVertices(Sensors sensors) {
+        while (returnPath.size() > 1 && passedVertex(returnPath.get(0), returnPath.get(1), sensors)) returnPath = returnPath.subList(1, returnPath.size());
+    }
+
+    private static boolean passedVertex(long vertex, long next, Sensors sensors) {
+        double dx = (HunterCell.x(next) - HunterCell.x(vertex)) * 16.0, dz = (HunterCell.z(next) - HunterCell.z(vertex)) * 16.0;
+        return (sensors.x() - HunterCell.x(vertex) * 16.0 - 8) * dx + (sensors.z() - HunterCell.z(vertex) * 16.0 - 8) * dz > 0;
+    }
+
+    private void logCarrotReturn(List<HunterGroundPoint> followed, List<Long> ahead, BlockPos goal, HunterGroundPoint here) {
+        if (!second.open()) return;
+        long end = ahead.getLast();
+        route.runtime().log("CARROT_RETURN points=" + followed.size() + " lastDistance=" + Math.round(here.distanceTo(followed.getLast()))
+            + " pathEndToGoal=" + Math.round(Math.hypot(HunterCell.x(end) * 16.0 + 8 - goal.getX() - 0.5, HunterCell.z(end) * 16.0 + 8 - goal.getZ() - 0.5)));
+    }
+
+    private String returnPathReason(Sensors sensors, long to) {
         if (returnPath == null || returnPath.isEmpty()) return "no-path";
+        if (returnTo == null || returnTo != to) return "goal-changed";
         String exit = route.pilot().returningExit();
         if (!Objects.equals(exit, returnExit)) return "exit-changed";
         long here = HunterCell.key((int) Math.floor(sensors.x() / 16), (int) Math.floor(sensors.z() / 16));
