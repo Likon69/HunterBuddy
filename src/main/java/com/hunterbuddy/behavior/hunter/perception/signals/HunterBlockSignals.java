@@ -33,10 +33,12 @@ public final class HunterBlockSignals {
             int bottom = chunk.bottomY() + index * 16;
             boolean player = strict && section.hasAny(state -> player(state, ruined));
             boolean fire = section.hasAny(state -> state.isOf(Blocks.FIRE));
-            if (!player && !fire) continue;
+            boolean rotated = chunk.dimension() == HunterDimension.NETHER && section.hasAny(HunterRotatedBasalt::of);
+            if (!player && !fire && !rotated) continue;
             for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
                 BlockState state = section.getBlockState(x, y, z);
                 if (player && player(state, ruined)) blocks.add(kind(state), chunk.x() * 16 + x, bottom + y, chunk.z() * 16 + z);
+                if (rotated && HunterRotatedBasalt.of(state)) blocks.add(HunterSignal.Kind.ROTATED_BASALT, chunk.x() * 16 + x, bottom + y, chunk.z() * 16 + z);
                 if (fire && state.isOf(Blocks.FIRE)) {
                     BlockState base = state(chunk, x, bottom + y - 1, z);
                     if (!base.isOf(Blocks.NETHERRACK) && !base.isOf(Blocks.MAGMA_BLOCK)) {

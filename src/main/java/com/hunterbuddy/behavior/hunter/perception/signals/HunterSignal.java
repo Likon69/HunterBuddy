@@ -32,7 +32,8 @@ public record HunterSignal(Kind kind, int x, int y, int z, long seenAt, ChunkEra
         BOAT(3, false), MINECART(3, false), FRAME(3, false), ARMOR_STAND(3, false),
         TAMED(3, false), PIGLIN(2, false), CONTAINER_OPEN(5, true),
         LAVA_FLOW(1, true), MOB_MASS(2, true), MOB_EQUIPPED(1, true), MOB_GEAR(2, false), PERSISTENT_MOB(2, false),
-        ENDERMAN_BLOCK(2, false), ENDERMAN_CARRY(1, false), MOB_OUT_OF_PLACE(2, false);
+        ENDERMAN_BLOCK(2, false), ENDERMAN_CARRY(1, false), MOB_OUT_OF_PLACE(2, false),
+        ROTATED_BASALT(1, false), PARALLEL(1, false), LAVA_STOP(1, false);
 
         public final int defaultWeight;
         public final boolean live;

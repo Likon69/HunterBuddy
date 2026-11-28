@@ -50,12 +50,15 @@ public final class HunterAnalysis implements AutoCloseable {
     private Window analyzing;
     private long lastAnalysis;
     private long analysisStartedAt;
+    private final HunterActivityWatch activity;
+    private HunterActivityWatch.Reading windowReading;
 
     public HunterAnalysis(HunterSettings settings, Consumer<String> log, HunterWorldSession world, HunterRegionMemory regions) {
         this.settings = settings;
         this.log = log;
         this.world = world;
         this.regions = regions;
+        activity = new HunterActivityWatch(log);
     }
 
     public void clearTrace() { lastTrace.clear(); }
@@ -105,6 +108,9 @@ public final class HunterAnalysis implements AutoCloseable {
         long now = System.currentTimeMillis();
         analysisStartedAt = now;
         List<HunterSignal> signals = grid.signals(window.x() * 16.0, window.z() * 16.0, tuning.radius() * 16, now, settings.signalPolicy());
+        List<HunterCell> trail = cells.values().stream().filter(cell -> cell.era().trail()).toList();
+        windowReading = new HunterActivityWatch.Reading(trail.size(), false, cells.size() >= (2 * tuning.radius() + 1) * (2 * tuning.radius() + 1),
+            (int) trail.stream().map(HunterCell::era).distinct().count());
         analysis = analyzer.submit(() -> {
             clusters.log(window.dimension(), window.x(), window.z(), signals, log);
             return new HunterTopology().analyze(window.dimension(), cells, window.x(), window.z(), vd, tuning, now);
@@ -126,6 +132,8 @@ public final class HunterAnalysis implements AutoCloseable {
                 + " segments=" + result.segments().size() + " branchesCreated=" + created
                 + " nodes=" + nodeCounts(result) + " dense=" + result.dense() + " analysisMs=" + (mergedAt - analysisStartedAt)
                 + (result.noSegment().isEmpty() ? "" : " noSegment=" + result.noSegment()) + result.trace());
+            if (windowReading != null) activity.note(result.dimension(), result.centerX(), result.centerZ(), new HunterActivityWatch.Reading(windowReading.activity(),
+                result.nodes().stream().anyMatch(node -> node.kind() == HunterNode.Kind.END), windowReading.complete(), windowReading.eras()), settings.decimal("motif-concentration-factor"));
             int previous = grid.measuredVd();
             exploration.measureVd(grid, settings.integer("min-width-samples"));
             if (grid.measuredVd() != previous) log.accept("HunterBot MEASURED_VD dim=" + result.dimension() + " vd=" + grid.measuredVd()

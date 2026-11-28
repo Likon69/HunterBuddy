@@ -1,5 +1,9 @@
 package com.hunterbuddy.behavior.hunter.perception.signals;
 
+import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
+import it.unimi.dsi.fastutil.longs.LongSet;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import net.minecraft.world.biome.BiomeKeys;
 import com.hunterbuddy.behavior.hunter.map.screen.HunterArrowState;
 import com.hunterbuddy.behavior.hunter.perception.entities.HunterBotTrack;
 import com.hunterbuddy.behavior.hunter.perception.entities.HunterEndermanWatch;
@@ -68,6 +72,7 @@ public final class HunterSignalSource {
     private final HunterSignalPerception processor;
     private final HunterSettings settings;
     private final Consumer<String> log;
+    private final LongSet deltaChunksLogged = new LongOpenHashSet();
     private final HunterFlowTally lava = new HunterFlowTally();
     private final HunterBotTrack track;
     private final HunterEndermanWatch watch;
@@ -167,8 +172,15 @@ public final class HunterSignalSource {
 
     private void noteFlow(BlockPos pos, BlockState state) {
         Frame current = frame;
-        if (current != null && current.dimension().openSky(pos.getY()) && state.getFluidState().isOf(Fluids.FLOWING_LAVA)) lava.add(pos.getX(), pos.getY(), pos.getZ());
+        if (current == null || !current.dimension().openSky(pos.getY()) || !state.getFluidState().isOf(Fluids.FLOWING_LAVA)) return;
+        if (inBasaltDeltas(pos)) {
+            if (deltaChunksLogged.add(HunterCell.key(pos.getX() >> 4, pos.getZ() >> 4))) log.accept("HunterBot LAVA_FLOW_IGNORED reason=basalt_deltas chunk=" + (pos.getX() >> 4) + "," + (pos.getZ() >> 4));
+            return;
+        }
+        lava.add(pos.getX(), pos.getY(), pos.getZ());
     }
+
+    private boolean inBasaltDeltas(BlockPos pos) { return client.world != null && client.world.getBiome(pos).matchesKey(BiomeKeys.BASALT_DELTAS); }
 
     private void track(Frame frame, int id) { offer(entities, new Tracked(frame.session(), id, 0, System.currentTimeMillis())); }
 
