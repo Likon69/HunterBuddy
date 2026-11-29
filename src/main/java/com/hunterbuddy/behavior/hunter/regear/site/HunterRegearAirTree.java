@@ -45,7 +45,7 @@ public final class HunterRegearAirTree {
 
     public static Node platformOrLand(HunterRoute route) {
         return new Selector("air-platform-or-land-for-ground-regear", platformInFlight(route),
-            new Sequence("land-then-regear-on-the-ground", new HunterNoteAirRegearLanding(route),
+            new Sequence("land-then-regear-on-the-ground", new HunterRefuseFlyOnLanding(route), new HunterNoteAirRegearLanding(route),
                 new Deferred("land-for-ground-regear", () -> landOnDryFloor(route))));
     }
 
@@ -62,10 +62,10 @@ public final class HunterRegearAirTree {
     }
 
     private static Node findSafeAirAnchor(HunterRoute route, HunterRegearDropSite site) {
-        return new Sequence("find-safe-air-anchor", platformAttemptsLeft(route),
-            new Selector("safe-drop-here-or-fly-on",
+        return new Sequence("find-safe-air-anchor", new HunterResetPlatformCause(route), platformAttemptsLeft(route),
+            new HunterFlyOnWatch(route, new Selector("safe-drop-here-or-fly-on",
                 new Condition("safe-trail-column", sensors -> route.regear().recovery().platformFailures() == 0 && site.cutReady(sensors)),
-                flyToNextCell(route, site)),
+                flyToNextCell(route, site))),
             HunterAirAnchorTree.build(route, route.regear().drop(), site));
     }
 

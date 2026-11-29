@@ -22,6 +22,8 @@ public final class HunterGroupLookup {
         HunterGroupExclusion exclusion = new HunterGroupExclusion(blocked, navigation.trailChunks()::follows,
             segment -> navigation.highways().follows(dimension, segment, tuning));
         HunterGroupFinder finder = new HunterGroupFinder(rules, new HunterGroupGeometry(rules));
-        return finder.find(candidates, exclusion, dimension, HunterCell.key(navigation.x(), navigation.z()));
+        List<HunterSearchTarget> targets = finder.find(candidates, exclusion, dimension, HunterCell.key(navigation.x(), navigation.z()));
+        search.publishTargets(targets);
+        return targets;
     }
 }
