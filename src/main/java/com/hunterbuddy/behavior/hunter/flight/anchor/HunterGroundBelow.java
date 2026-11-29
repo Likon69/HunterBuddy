@@ -31,6 +31,17 @@ public final class HunterGroundBelow {
         return null;
     }
 
+    public static String unknownReason(WorldReader world, BlockPos feet) {
+        for (int y = feet.getY() - 1; y >= world.bottomY(); y--) {
+            BlockPos probe = new BlockPos(feet.getX(), y, feet.getZ());
+            if (!world.inBounds(probe)) return "out-of-bounds";
+            if (!world.loaded(probe)) return "not-loaded";
+            var state = world.state(probe);
+            if (!state.getFluidState().isEmpty() || !state.isReplaceable()) return "known";
+        }
+        return "void-below";
+    }
+
     public static boolean dryFloorUnderfoot(WorldReader world) {
         BlockPos feet = world.feet();
         return drySupportUnderfoot(world)
@@ -56,11 +67,13 @@ public final class HunterGroundBelow {
 
     private static boolean drySolid(Floor floor) { return floor != null && floor.solid() && !floor.lava(); }
 
-    public static boolean cutForCrossing(WorldReader world, Sensors sensors, int lavaMargin) {
+    public static boolean cutForCrossing(WorldReader world, Sensors sensors, int lavaMargin) { return cutForCrossing(world, sensors, lavaMargin, false); }
+
+    public static boolean cutForCrossing(WorldReader world, Sensors sensors, int lavaMargin, boolean overWater) {
         Floor floor = scan(world, HunterDropPhysics.Motion.of(sensors).feet());
         BlockPos cell = HunterDropPhysics.predict(sensors).cell();
         Floor predicted = scan(world, new BlockPos(cell.getX(), sensors.feetY(), cell.getZ()));
-        return !sensors.inLava() && cuttable(floor, cell.getY(), lavaMargin) && cuttable(predicted, cell.getY(), lavaMargin);
+        return !sensors.inLava() && cuttable(floor, cell.getY(), lavaMargin, overWater) && cuttable(predicted, cell.getY(), lavaMargin, overWater);
     }
 
     public static boolean lavaUnder(WorldReader world, BlockPos point) {
@@ -79,16 +92,22 @@ public final class HunterGroundBelow {
         return floor == null ? "none" : floor.lava() ? "lava" : floor.solid() ? "solid" : "fluid";
     }
 
-    public static boolean targetCuttable(WorldReader world, BlockPos point, double fallToAnchor, int lavaMargin) {
-        return columnCuttable(world.loaded(point), scan(world, point), (int) Math.floor(point.getY() - fallToAnchor), lavaMargin);
+    public static boolean targetCuttable(WorldReader world, BlockPos point, double fallToAnchor, int lavaMargin) { return targetCuttable(world, point, fallToAnchor, lavaMargin, false); }
+
+    public static boolean targetCuttable(WorldReader world, BlockPos point, double fallToAnchor, int lavaMargin, boolean overWater) {
+        return columnCuttable(world.loaded(point), scan(world, point), (int) Math.floor(point.getY() - fallToAnchor), lavaMargin, overWater);
     }
 
-    static boolean columnCuttable(boolean loaded, Floor floor, int fallY, int lavaMargin) {
-        return !loaded || cuttable(floor, fallY, lavaMargin);
+    static boolean columnCuttable(boolean loaded, Floor floor, int fallY, int lavaMargin) { return columnCuttable(loaded, floor, fallY, lavaMargin, false); }
+
+    static boolean columnCuttable(boolean loaded, Floor floor, int fallY, int lavaMargin, boolean overWater) {
+        return !loaded || cuttable(floor, fallY, lavaMargin, overWater);
     }
 
-    static boolean cuttable(Floor floor, int fallY, int lavaMargin) {
-        return floor != null && (floor.solid() || floor.lava() && clearsLava(fallY, floor.cell().getY(), lavaMargin));
+    static boolean cuttable(Floor floor, int fallY, int lavaMargin) { return cuttable(floor, fallY, lavaMargin, false); }
+
+    static boolean cuttable(Floor floor, int fallY, int lavaMargin, boolean overWater) {
+        return floor != null && (floor.solid() || overWater && !floor.lava() || floor.lava() && clearsLava(fallY, floor.cell().getY(), lavaMargin));
     }
 
     public static int lavaClearance(int lavaY, int margin) { return lavaY + 1 + margin; }
@@ -103,6 +122,11 @@ public final class HunterGroundBelow {
 
     public static int raisedAltitude(int targetY, OptionalInt lavaY, int margin, double fall) {
         return lavaY.isPresent() ? Math.max(targetY, altitudeAboveLava(lavaY.getAsInt(), margin, fall)) : targetY;
+    }
+
+    public static OptionalInt waterSurface(WorldReader world, BlockPos point) {
+        Floor floor = world.loaded(point) ? scan(world, point) : null;
+        return floor != null && !floor.lava() && !floor.solid() ? OptionalInt.of(floor.cell().getY()) : OptionalInt.empty();
     }
 
     public static OptionalInt lavaSurface(WorldReader world, BlockPos point) {
