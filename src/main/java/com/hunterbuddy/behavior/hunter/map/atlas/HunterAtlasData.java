@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.map.atlas;
 
+import com.hunterbuddy.behavior.hunter.perception.found.HunterFoundSite;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapTheme;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import java.util.List;
@@ -70,7 +71,17 @@ public final class HunterAtlasData {
 
     public record Summary(double blocks, State state) {}
     public record Line(String id, Kind kind, List<List<List<Long>>> levels, Summary summary) {}
-    public record Mark(String id, Marker marker, long cell) {}
+    public record Mark(String id, Marker marker, long cell) {
+        public static final int STASH_COLOR = 0xffff9a2a;
+        public static final String STASH_LABEL = "Found stash";
+        private static final String STASH_ID = "found:FOUND_" + HunterFoundSite.Kind.STASH + " ";
+
+        public boolean stash() { return marker == Marker.BASE && id.startsWith(STASH_ID); }
+
+        public String label() { return stash() ? STASH_LABEL : marker.label; }
+
+        public int color() { return stash() ? STASH_COLOR : marker.color; }
+    }
     record Tile(Map<String, Line> lines, Map<String, Mark> marks) {
         Tile { lines = Map.copyOf(lines); marks = Map.copyOf(marks); }
         static Tile empty() { return new Tile(Map.of(), Map.of()); }

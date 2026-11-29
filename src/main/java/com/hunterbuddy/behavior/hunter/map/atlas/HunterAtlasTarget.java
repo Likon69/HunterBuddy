@@ -31,7 +31,7 @@ public record HunterAtlasTarget(Kind kind, HunterAtlasData.Mark mark, HunterAtla
         if (mark.id().startsWith(HunterAtlas.EXIT_PREFIX)) return "Exit point";
         return switch (mark.marker()) {
             case BOT_PORTAL, USER_PORTAL, PORTAL, USED_PORTAL -> "Portal";
-            default -> mark.marker().label;
+            default -> mark.label();
         };
     }
 

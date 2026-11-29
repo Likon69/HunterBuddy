@@ -131,7 +131,7 @@ final class HunterMapRender {
 
     private static String markText(HunterAtlas atlas, HunterAtlasData.Mark mark) {
         String note = atlas.note(mark.id());
-        return note.isEmpty() ? mark.marker().label : mark.marker().label + " | " + note;
+        return note.isEmpty() ? mark.label() : mark.label() + " | " + note;
     }
 
     private void shortTooltip(DrawContext context, String shown, int mouseX, int mouseY, int color) {

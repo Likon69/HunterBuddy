@@ -137,7 +137,7 @@ public final class HunterAtlasCanvas {
             return;
         }
         HunterAtlasData.Mark mark = group.marks().getFirst();
-        int color = mark.marker().color;
+        int color = mark.color();
         if (mark.marker() == HunterAtlasData.Marker.JUNCTION) { disc(x, y, 3, HunterMapTheme.JUNCTION_DOT); return; }
         if (mark.marker().portal()) drawPortal(x, y, mark.marker());
         else if (mark.marker() == HunterAtlasData.Marker.FRONTIER) { disc(x, y, 4, HunterMapTheme.PLAYER_OUTLINE); disc(x, y, 3, color); }

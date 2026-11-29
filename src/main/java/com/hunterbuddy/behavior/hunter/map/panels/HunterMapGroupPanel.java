@@ -46,7 +46,7 @@ public final class HunterMapGroupPanel implements HunterMapSidePanel {
     }
 
     private static String label(HunterAtlasData.Mark mark) {
-        return CoordinateCensor.active() ? mark.marker().label : mark.marker().label + " " + HunterCell.x(mark.cell()) * BLOCKS_PER_CHUNK
+        return CoordinateCensor.active() ? mark.label() : mark.label() + " " + HunterCell.x(mark.cell()) * BLOCKS_PER_CHUNK
             + ", " + HunterCell.z(mark.cell()) * BLOCKS_PER_CHUNK;
     }
 

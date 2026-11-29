@@ -32,7 +32,10 @@ final class HunterMapLegendContent {
         rows.add(new Entry("Still to observe", HunterMapTheme.PLAN_UNREACHED, null));
         rows.add(new Entry("Selection / preview band", HunterMapTheme.SELECTED, null));
         rows.add(new Entry("MARKERS", HunterMapTheme.ACCENT, null, Symbol.SECTION));
-        for (var marker : HunterAtlasData.Marker.values()) rows.add(new Entry(marker.label + (marker.used() ? " (underlined)" : "") + (marker.refused() ? " (struck)" : ""), marker.color, marker));
+        for (var marker : HunterAtlasData.Marker.values()) {
+            rows.add(new Entry(marker.label + (marker.used() ? " (underlined)" : "") + (marker.refused() ? " (struck)" : ""), marker.color, marker));
+            if (marker == HunterAtlasData.Marker.BASE) rows.add(new Entry(HunterAtlasData.Mark.STASH_LABEL, HunterAtlasData.Mark.STASH_COLOR, marker));
+        }
         rows.add(new Entry("LINES AND SYMBOLS", HunterMapTheme.ACCENT, null, Symbol.SECTION));
         rows.add(new Entry("Projected player: ring in the other dimension", HunterMapTheme.OVERLAY, null, Symbol.RING));
         rows.add(new Entry("Highways: grey lines", HunterMapTheme.TEXT_DIM, null, Symbol.HIGHWAY));

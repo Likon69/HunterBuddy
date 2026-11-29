@@ -254,7 +254,7 @@ public final class HunterAtlasScene {
         }
         List<Group> groups = new ArrayList<>();
         for (MarkerGroup group : collected) groups.add(new Group(group.x / group.marks.size(), group.z / group.marks.size(), List.copyOf(group.marks),
-            group.marks.getFirst().marker().color));
+            group.marks.getFirst().color()));
         return List.copyOf(groups);
     }
 
