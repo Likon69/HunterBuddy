@@ -41,7 +41,7 @@ public final class HunterEndCrossing extends Action {
                     route.sessionKeeper().completeReturn(check.returnCrossing());
                     check.journey().confirmReturned();
                 }
-                if (check.skipNode() != null) {
+                if (check.skipNode() != null && (check.journey().returned() || !check.aim().transientAbort())) {
                     if (saving == null) saving = route.sessionKeeper().markSkip(check.skipNode(), check.journey().returned() ? HunterNode.Skip.EXPLORED : HunterNode.Skip.FAILED);
                     if (saving == null || !saving.isDone()) return new Running("saving returned portal candidate status");
                     saving.join();
@@ -110,9 +110,10 @@ public final class HunterEndCrossing extends Action {
                 else {
                     if (route.lineRun().planningPending()) route.runtime().log("LINE_PLAN_NOT_READY reason=the line is still being computed at the arrival");
                     route.branchControl().beginArrivalAcquisition(route.crossingRun().crossHeading());
+                    route.acquisition().noteCrossingArrival(check.skipNode().id());
                 }
                 route.crossingRun().noteCrossHeadingNode(null);
-            } else route.acquisition().noteArrival(true);
+            } else route.acquisition().noteCrossingArrival(check.skipNode().id());
         }
         route.passage().clear();
         if (!check.returning() && !check.inPlace()) route.passageZones().closePortalCorridor(check.skipNode(), check.outcome().result().toString());
@@ -143,7 +144,8 @@ public final class HunterEndCrossing extends Action {
             else route.passageZones().replaceCrossing(index, failed);
             check.outcome().noteFailedReturn();
             route.runtime().log("CROSSING_RETURN_FAILED crossing=" + crossing.id() + " reason=" + check.outcome().detail());
-            if (!check.inPlace()) route.crossingRun().crossingHold().noteReturnFailed(crossing.id());
+            if (check.inPlace()) route.crossingRun().crossingHold().noteInPlaceSites(crossing.id(), check.aim().tried());
+            else route.crossingRun().crossingHold().noteReturnFailed(crossing.id());
             route.crossingLearning().nothingFoundAfterCrossing();
             return;
         }

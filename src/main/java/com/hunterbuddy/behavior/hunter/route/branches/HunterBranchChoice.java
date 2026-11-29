@@ -342,6 +342,16 @@ public final class HunterBranchChoice {
 
     boolean unknownPath(HunterFrontier branch) { return unknownFrontiers.contains(branch.id()); }
 
+    public HunterFrontier nearestUnknownPath(Predicate<HunterFrontier> acceptable) {
+        return unknownPathBranches(runtime.regions().grid()).stream().filter(acceptable).findFirst().orElse(null);
+    }
+
+    private List<HunterFrontier> unknownPathBranches(HunterGrid grid) {
+        return grid == null ? List.of() : followableFrontiers(grid).stream()
+            .filter(branch -> unknownFrontiers.contains(branch.id()) && retryReady(branch) && !ledger.ended(session.dimension(), branch.id()))
+            .sorted(Comparator.comparingDouble((HunterFrontier branch) -> navigation.distance(branch.target())).thenComparing(HunterFrontier::id)).toList();
+    }
+
     public boolean inaccessibleBranchRemains() {
         HunterGrid grid = runtime.regions().grid();
         if (grid == null) return false;
@@ -362,9 +372,7 @@ public final class HunterBranchChoice {
     private HunterFrontier lineReachBranch() {
         HunterGrid grid = runtime.regions().grid();
         if (grid == null || unknownFrontiers.isEmpty()) return null;
-        List<HunterFrontier> unknown = followableFrontiers(grid).stream()
-            .filter(branch -> unknownFrontiers.contains(branch.id()) && retryReady(branch) && !ledger.ended(session.dimension(), branch.id()))
-            .sorted(Comparator.comparingDouble((HunterFrontier branch) -> navigation.distance(branch.target())).thenComparing(HunterFrontier::id)).toList();
+        List<HunterFrontier> unknown = unknownPathBranches(grid);
         Long2ByteOpenHashMap rays = new Long2ByteOpenHashMap();
         for (HunterFrontier branch : unknown) {
             if (ledger.failures(branch.id()) >= settings.integer("branch-failure-resumes")) {

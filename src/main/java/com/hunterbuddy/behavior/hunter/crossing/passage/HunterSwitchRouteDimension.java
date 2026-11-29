@@ -23,7 +23,7 @@ public final class HunterSwitchRouteDimension extends Action {
             if (current != check.route().session().dimension()) check.route().sessionKeeper().switchDimension(current);
             check.route().branchControl().clearBranch();
             check.route().acquisition().deferAcquisition();
-            check.route().acquisition().noteArrival(true);
+            check.route().acquisition().noteCrossingArrival(check.node());
             check.route().runtime().log("SKIP_CROSSED from=" + check.originDimension() + " to=" + current + " node=" + check.node()
                 + " result=" + (check.outcome().result() == HunterCheckRecord.Result.LINKED_EXISTING_PORTAL ? "LINKED" : "CREATED"));
             ctx.progress("hunter skip crossed=" + check.node());

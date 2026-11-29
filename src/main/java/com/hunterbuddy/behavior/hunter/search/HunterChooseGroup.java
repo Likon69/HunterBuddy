@@ -32,6 +32,11 @@ public final class HunterChooseGroup extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
+            HunterSearchTarget branch = route.search().request().reason() == HunterSearchRequest.Reason.CROSSING_ARRIVAL ? HunterNearestBranch.find(route, ctx.sensors().feetY()) : null;
+            if (branch != null) {
+                route.search().choose(branch, branch.distance(route.player().x(), route.player().z()), "nearest-known-branch");
+                return Success.INSTANCE;
+            }
             if (!reading.isDone()) return new Running("reading saved segments and the XaeroPlus window off the game thread");
             HunterGroupCandidates read = reading.join();
             if (read.xaeroUnavailable() != null) route.runtime().log("GROUP_XAERO_UNAVAILABLE reason=" + read.xaeroUnavailable());

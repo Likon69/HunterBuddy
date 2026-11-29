@@ -20,6 +20,7 @@ public final class HunterAcquisition {
     private Long returnAnchor;
     private boolean startWindow = true;
     private boolean arrival;
+    private String arrivalNode;
     private boolean acquired;
     private boolean nothingToAcquire;
     private Double viewHeading;
@@ -42,7 +43,19 @@ public final class HunterAcquisition {
 
     public boolean arrival() { return arrival; }
 
-    public void noteArrival(boolean value) { arrival = value; }
+    public void noteArrival(boolean value) {
+        arrival = value;
+        arrivalNode = null;
+    }
+
+    public void noteCrossingArrival(String node) {
+        noteArrival(true);
+        arrivalNode = node;
+    }
+
+    public boolean crossingArrival() { return arrival && arrivalNode != null; }
+
+    public String arrivalNode() { return arrivalNode; }
 
     public boolean paletteChunksDisabled() { return !paletteChunksEnabled; }
 
