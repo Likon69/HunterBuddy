@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.map.screen;
 
+import com.hunterbuddy.behavior.hunter.route.line.HunterLineVisits;
 import com.hunterbuddy.behavior.hunter.map.scale.HunterMapFont;
 import com.hunterbuddy.HunterBuddyAddon;
 import com.hunterbuddy.behavior.bot.CoordinateCensor;
@@ -98,8 +99,7 @@ public final class HunterMapScreen extends HunterScaledScreen {
         this.server = server;
         this.dimension = dimension;
         visits = HunterMapVisits.forMap(server, () -> this.dimension);
-        pointPlacement = new HunterMapPointPlacement(() -> this.dimension, this::showsThePlayersDimension,
-            cell -> HunterAtlasMaps.atlas(server, this.dimension).inCorridor(cell), visits);
+        pointPlacement = new HunterMapPointPlacement(() -> this.dimension, this::pointsEditable, this::inCorridor, visits, line -> HunterBuddyAddon.LOG.info("HunterBot " + line));
         rendering = new HunterMapRender(new HunterMapRender.Sources(server, () -> this.dimension, () -> overlay),
             new HunterMapRender.Display(this, () -> textRenderer, this::view, () -> showsThePlayersDimension() && !menusOpen(),
                 new HunterMapFooterBar.Commands(this::orderActive, this::cancelOrder, this::openLava, () -> toggleMenu(HunterMapMenus.Kind.HELP))), selection, area);
@@ -204,7 +204,7 @@ public final class HunterMapScreen extends HunterScaledScreen {
                 new HunterMapSelectionPanel.Display(this::showsThePlayersDimension, () -> HunterLineCoverage.panel(server), () -> HunterAtlasMaps.atlas(server, dimension).plan())),
             new HunterMapActionsPanel(this::chosenTarget, target -> HunterMapActionEntries.of(target, actions, showsThePlayersDimension()), this::showsThePlayersDimension),
             new HunterMapGroupPanel(this::chosenGroup, this::chooseMark),
-            new HunterMapPointsPanel(() -> HunterMapVisitNumbers.of(HunterAtlasMaps.atlas(server, dimension).visits()), pointPlacement, () -> showsThePlayersDimension() && !selection.ids().isEmpty()),
+            new HunterMapPointsPanel(() -> HunterMapVisitNumbers.of(HunterAtlasMaps.atlas(server, dimension).visits()), pointPlacement, this::pointsEditable),
             new HunterMapFoundPanel(() -> HunterAtlasMaps.atlas(server, dimension), () -> dimension, layers, this::zoneBranches, this::goTo)));
     }
 
@@ -315,8 +315,8 @@ public final class HunterMapScreen extends HunterScaledScreen {
         HunterMapFont.draw(context, textRenderer, Text.literal(HunterMapFont.trim(textRenderer, "HUNTERBOT", Math.max(0, controlsLeft - MARGIN * 2))).formatted(Formatting.BOLD), MARGIN * 2,
             (HunterMapButtonMetrics.BAR - HunterMapFont.height(textRenderer)) / 2 + 1, HunterMapTheme.TITLE);
         drawState(context, controlsLeft);
-        String contextLabel = !showsThePlayersDimension() ? "READ ONLY - view the bot dimension to issue orders"
-            : pointPlacement.active() ? "PLACING LOOK POINTS - click the band | Esc: done" : "";
+        String contextLabel = pointPlacement.active() ? pointPlacement.message()
+            : !showsThePlayersDimension() ? "READ ONLY - view the bot dimension to issue orders" : "";
         if (!contextLabel.isEmpty()) HunterMapFont.draw(context, textRenderer, HunterMapFont.trim(textRenderer, contextLabel, width - MARGIN * 2), MARGIN,
             mapTop() - HunterMapLayout.CONTEXT_STATUS_HEIGHT, HunterMapTheme.HIGHLIGHT);
     }
@@ -363,12 +363,23 @@ public final class HunterMapScreen extends HunterScaledScreen {
 
     private boolean showsThePlayersDimension() { return dimensionView().editable(); }
 
+    private boolean pointsEditable() {
+        var atlas = HunterAtlasMaps.atlas(server, dimension);
+        return HunterMapPointsAccess.editable(showsThePlayersDimension(), !selection.ids().isEmpty(), atlas.lineHere(), atlas.lineThere());
+    }
+
+    private boolean inCorridor(long cell) {
+        var atlas = HunterAtlasMaps.atlas(server, dimension);
+        if (atlas.lineHere() || !atlas.lineThere()) return atlas.inCorridor(cell);
+        return HunterAtlasMaps.atlas(server, dimension.opposite()).inCorridor(HunterLineVisits.projected(cell, dimension.project(1)));
+    }
+
     private void viewBotDimension() { if (playersDimension() != null && !showsThePlayersDimension()) flipDimension(); }
 
     private void select(Click click) {
-        if (!showsThePlayersDimension()) return;
         HunterAtlasCanvas probe = new HunterAtlasCanvas(null, view(), new HunterGroundPoint(click.x(), click.y()), Set.of());
         if (pointPlacement.active()) { pointPlacement.place(probe.cellAt(new HunterGroundPoint(click.x(), click.y()))); return; }
+        if (!showsThePlayersDimension()) return;
         confirmations.reset();
         targetSelection.choose(dimension, probe.target(HunterAtlasMaps.atlas(server, dimension)));
         panels.revealTop();
@@ -432,15 +443,22 @@ public final class HunterMapScreen extends HunterScaledScreen {
     protected boolean clicked(Click click, boolean doubled) {
         prepareLayout();
         boolean menuWasOpen = menusOpen();
-        if (rendering.clickStatus(click)) return true;
-        if (clickControls(click)) return true;
-        if (clickMenus(click)) return true;
-        if (menuWasOpen) return true;
-        if (panels.click(click, width)) return true;
-        if (trailLegend.contains(click.x(), click.y())) return true;
+        if (rendering.clickStatus(click)) return swallowed("bar");
+        if (clickControls(click)) return swallowed("bar");
+        if (clickMenus(click)) return swallowed("menu");
+        if (menuWasOpen) return swallowed("menu");
+        if (panels.click(click, width)) return swallowed("panel");
+        if (trailLegend.contains(click.x(), click.y())) return swallowed("widget");
         if (chooseGroupAt(click)) return true;
-        if (click.button() != HunterMapPointer.RIGHT_BUTTON && widgetsClicked(click, doubled)) return true;
+        if (click.button() != HunterMapPointer.RIGHT_BUTTON && widgetsClicked(click, doubled)) return swallowed("widget");
         return pointer.begin(click);
+    }
+
+    private boolean swallowed(String by) {
+        if (pointsEditable() || pointPlacement.status() != HunterMapPointPlacement.Status.IDLE) {
+            HunterBuddyAddon.LOG.info("HunterBot MAP_POINT_CLICK result=swallowed by=" + by + " placing=" + (pointPlacement.status() != HunterMapPointPlacement.Status.IDLE) + " dim=" + dimension);
+        }
+        return true;
     }
 
     private boolean clickMenus(Click click) { return menus.click(click, textRenderer); }

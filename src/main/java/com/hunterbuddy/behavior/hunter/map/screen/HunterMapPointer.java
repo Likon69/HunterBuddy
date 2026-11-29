@@ -27,10 +27,7 @@ final class HunterMapPointer {
     private final Supplier<HunterMapPanels> panels;
     private final IntSupplier bottom;
     private final Targets targets;
-    private HunterGroundPoint drag;
-    private HunterGroundPoint press;
-    private boolean moved;
-    private int dragButton;
+    private final HunterMapPress state = new HunterMapPress();
 
     HunterMapPointer(Host host, HunterMapViewport viewport, HunterMapAreaSelection area) {
         screen = host.screen();
@@ -47,33 +44,32 @@ final class HunterMapPointer {
 
     boolean begin(Click click) {
         if (!pressesMap(click)) return false;
-        drag = new HunterGroundPoint(click.x(), click.y());
-        press = drag;
-        dragButton = click.button();
-        moved = false;
+        state.begin(click.x(), click.y(), click.button());
         if (click.button() == RIGHT_BUTTON) area.begin(click.x(), click.y());
         return true;
     }
 
-    boolean tracks(Click click) { return drag != null && click.button() == dragButton; }
+    boolean tracks(Click click) { return state.tracks(click.button()); }
 
     void dragged(Click click, double dx, double dy) {
-        moved |= pressDistance(click) >= SELECT_PIXELS;
+        state.markMoved(click.x(), click.y(), SELECT_PIXELS);
         if (area.active()) {
             area.update(click.x(), click.y());
             return;
         }
-        if (moved) targets.stopFollowing();
+        if (state.moved()) targets.stopFollowing();
         viewport.pan(dx, dy);
     }
 
     void released(Click click) {
-        if (area.active() && moved) targets.selectArea(click);
-        else if (clicked(click)) targets.select(click);
-        area.end();
-        press = null;
-        moved = false;
-        drag = null;
+        state.release(() -> {
+            try {
+                if (area.active() && state.moved()) targets.selectArea(click);
+                else if (state.clickedWith(click.button())) targets.select(click);
+            } finally {
+                area.end();
+            }
+        });
     }
 
     boolean scrolled(double x, double y, double vertical) {
@@ -85,11 +81,5 @@ final class HunterMapPointer {
     private boolean pressesMap(Click click) {
         return (click.button() == 0 || click.button() == RIGHT_BUTTON || click.button() == MIDDLE_BUTTON) && inMapArea(click);
     }
-
-    private double pressDistance(Click click) {
-        return press == null ? 0 : Math.hypot(click.x() - press.x(), click.y() - press.z());
-    }
-
-    private boolean clicked(Click click) { return press != null && !moved && click.button() == 0; }
 
 }

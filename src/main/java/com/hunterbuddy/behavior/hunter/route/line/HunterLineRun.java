@@ -436,6 +436,7 @@ public final class HunterLineRun {
         if (!lineActive() || runtime.world().dimension() != session.dimension()) return;
         position.refreshGrid();
         if (position.grid() == null || lineCells().size() < 2) return;
+        end.observePortals(position.grid(), runState.clockTick());
         long started = System.nanoTime();
         try {
             lineTrails.observe(position.grid(), session.dimension(), lineCells(),

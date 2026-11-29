@@ -27,6 +27,7 @@ final class HunterLineEnd {
     private final HunterCrossingHold hold;
     private final Runnable flownLineNeedsNoAcquisition;
     private final HunterLineUnseen unseen = new HunterLineUnseen();
+    private final HunterLinePortalZones portalZones = new HunterLinePortalZones();
     private HunterDimension unseenDimension;
 
     HunterLineEnd(HunterLineMeasure measure, HunterLineCoverage coverage, HunterPassageZones passageZones, HunterRouteSession session,
@@ -55,6 +56,17 @@ final class HunterLineEnd {
         coverage.report(runtime.world().server(), runtime::log);
         unseenDimension = closing.lineDimension();
         unseen.atEnd(coverage, cellStates(), flight(), runtime::log);
+        HunterGrid grid = runtime.regions().grid(unseenDimension);
+        if (grid != null) portalZones.atEnd(coverage, probe(grid), runtime::log);
+    }
+
+    void observePortals(HunterGrid grid, long tick) {
+        portalZones.observe(grid.portals().values(), coverage, probe(grid), HunterCell.key(player.feet().getX() >> 4, player.feet().getZ() >> 4), tick, runtime::log);
+    }
+
+    private HunterLinePortalZones.Probe probe(HunterGrid grid) {
+        return new HunterLinePortalZones.Probe(cell -> HunterLineUnseen.cellOf(grid.cell(HunterCell.x(cell), HunterCell.z(cell))), grid::wasReceived,
+            cell -> player.loaded(new net.minecraft.util.math.BlockPos(HunterCell.x(cell) * 16 + 8, player.feet().getY(), HunterCell.z(cell) * 16 + 8)));
     }
 
     private HunterLineUnseen.Flight flight() {

@@ -57,7 +57,7 @@ public final class HunterLineVisits {
         return back;
     }
 
-    static long original(long cell, double factor) {
+    public static long original(long cell, double factor) {
         return HunterCell.key((int) Math.floor(HunterCell.x(cell) / factor), (int) Math.floor(HunterCell.z(cell) / factor));
     }
 
