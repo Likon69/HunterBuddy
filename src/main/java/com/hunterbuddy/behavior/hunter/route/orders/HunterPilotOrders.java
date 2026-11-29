@@ -97,7 +97,7 @@ public final class HunterPilotOrders {
                 noteHeld(order, "selection active");
                 continue;
             }
-            if ((order.kind() == HunterMapOrders.Kind.CROSS_CELL || order.kind() == HunterMapOrders.Kind.CROSS_LOOK) && regionWaiting(order)) {
+            if (order.kind() == HunterMapOrders.Kind.CROSS_LOOK && regionWaiting(order)) {
                 held.add(order);
                 noteHeld(order, "region of the cell not loaded");
                 continue;
@@ -115,10 +115,6 @@ public final class HunterPilotOrders {
                 case GO_CELL -> {
                     if (directAllowed() || resumedForOrder(order.dimension() + ":cell:" + HunterExitRegistry.text(order.cell()))) goCell(order.dimension(), order.cell(),
                         order.exits().isEmpty() ? null : order.exits().getFirst());
-                }
-                case CROSS_PORTAL -> crossingOrders.crossOrder(order);
-                case CROSS_CELL -> {
-                    if (resumedForOrder(order.dimension() + ":cross-cell:" + HunterExitRegistry.text(order.cell()), true)) crossingOrders.crossCellOrder(order);
                 }
                 case CROSS_LOOK -> {
                     if (resumedForOrder(order.dimension() + ":cross-look:" + HunterExitRegistry.text(order.cell()), true)) crossingOrders.crossLookOrder(order);
@@ -162,19 +158,9 @@ public final class HunterPilotOrders {
     private void noteWaiting(String server, HunterMapOrders.Order order) {
         if (!waitingNoted.add(order)) return;
         String label;
-        if (order.kind() == HunterMapOrders.Kind.CROSS_PORTAL) {
-            label = "cross portal";
-        } else {
-            if (order.kind() == HunterMapOrders.Kind.CROSS_CELL || order.kind() == HunterMapOrders.Kind.CROSS_LOOK) {
-                label = order.kind() == HunterMapOrders.Kind.CROSS_LOOK ? "cross here and look" : "cross here";
-            } else {
-                if (order.kind() == HunterMapOrders.Kind.GO_POINT || order.kind() == HunterMapOrders.Kind.GO_CELL) {
-                    label = "go to point";
-                } else {
-                    label = null;
-                }
-            }
-        }
+        if (order.kind() == HunterMapOrders.Kind.CROSS_LOOK) label = "cross here and look";
+        else if (order.kind() == HunterMapOrders.Kind.GO_POINT || order.kind() == HunterMapOrders.Kind.GO_CELL) label = "go to point";
+        else label = null;
         if (label == null) return;
         runtime.log("MAP_ORDER kind=" + order.kind().label + " state=waiting reason=not following a trail yet");
         HunterMapOrders.running(server, label + ": waiting: not following a trail yet");
