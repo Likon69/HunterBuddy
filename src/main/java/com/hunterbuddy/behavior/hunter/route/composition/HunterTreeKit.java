@@ -2,6 +2,8 @@ package com.hunterbuddy.behavior.hunter.route.composition;
 
 import com.hunterbuddy.behavior.core.result.FailureCode;
 import com.hunterbuddy.behavior.core.runtime.Node;
+import com.hunterbuddy.behavior.hunter.journal.alerts.HunterNoteLeafRefusal;
+import com.hunterbuddy.behavior.hunter.journal.alerts.HunterNoteStageRecovery;
 import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckContext;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirAnchorTree;
@@ -48,7 +50,7 @@ public final class HunterTreeKit {
     }
 
     public static Node fallback(String label, Node branch, Node leaf) {
-        return new Selector("fallback(" + label + ")", new RecordFailure(HunterRunState.failureKey(), branch), leaf);
+        return new Selector("fallback(" + label + ")", new RecordFailure(HunterRunState.failureKey(), new HunterNoteStageRecovery(label, branch)), new HunterNoteLeafRefusal(label, leaf));
     }
 
     public static Node service(String name, Guard work) {

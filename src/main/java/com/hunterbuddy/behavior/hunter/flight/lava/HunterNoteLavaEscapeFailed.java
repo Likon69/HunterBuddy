@@ -19,7 +19,7 @@ public final class HunterNoteLavaEscapeFailed extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            route.runState().noteFailure(ctx, "LAVA_ESCAPE");
+            route.runState().noteFailure(ctx, this, "LAVA_ESCAPE");
             route.lava().noteEscapeFailed();
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }

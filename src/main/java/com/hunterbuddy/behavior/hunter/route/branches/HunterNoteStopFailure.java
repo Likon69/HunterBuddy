@@ -19,7 +19,7 @@ public final class HunterNoteStopFailure extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            route.runState().noteFailure(ctx, "INSPECT");
+            route.runState().noteFailure(ctx, this, "INSPECT");
             route.trailObservation().markStopInspected(ctx, false);
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }

@@ -19,7 +19,7 @@ public final class HunterNoteApproachFailure extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            route.runState().noteFailure(ctx, "APPROACH");
+            route.runState().noteFailure(ctx, this, "APPROACH");
             if (route.crossingApproach().approachKey() != null) route.skipMemory().noteApproachFailure(route.crossingApproach().approachKey(), 1, Integer::sum);
             route.crossingApproach().finishApproach();
             route.movement().clearTarget();

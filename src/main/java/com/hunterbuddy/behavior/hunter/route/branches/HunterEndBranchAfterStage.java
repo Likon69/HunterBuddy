@@ -22,7 +22,7 @@ public final class HunterEndBranchAfterStage extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             String failure = route.runState().failure(ctx);
-            route.runState().noteFailure(ctx, stage);
+            route.runState().noteFailure(ctx, this, stage);
             int colon = failure.indexOf(": ");
             route.branchControl().endBranch("stage " + stage + ": " + (colon < 0 ? failure : failure.substring(colon + 2)), false, HunterEndPlace.NONE, ctx);
             return Success.INSTANCE;

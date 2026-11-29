@@ -248,6 +248,7 @@ public final class HunterMcpBridge {
         result.add("goal", target(activity.goal(), dimension, coords));
         result.add("next", target(activity.next(), dimension, coords));
         result.add("engine", coords.sanitize(GSON.toJsonTree(module.snapshot()), dimension));
+        result.add("anomalies", HunterAnomalyView.read());
         return result;
     }
 

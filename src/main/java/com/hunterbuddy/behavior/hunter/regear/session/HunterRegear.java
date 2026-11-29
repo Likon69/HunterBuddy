@@ -16,6 +16,7 @@ import com.hunterbuddy.behavior.hunter.flight.recovery.HunterFlightRecovery;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterMovement;
 import com.hunterbuddy.behavior.core.result.FailureCode;
 import com.hunterbuddy.behavior.core.runtime.Sensors;
+import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalMaterials;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterDropFlight;
@@ -259,14 +260,14 @@ public final class HunterRegear {
         save(ctx, "done");
     }
 
-    public void stepFailed(TickContext ctx, String label) {
+    public void stepFailed(TickContext ctx, Node step, String label) {
         String reason = runState.failure(ctx);
         int attempt = stepFailures.merge(label, 1, Integer::sum);
         if (boxBuilt() && attempt < STEP_ATTEMPTS) {
             runtime.log("REGEAR_STEP_RETRY step=" + label + " attempt=" + attempt + "/" + STEP_ATTEMPTS + " reason=" + reason);
             return;
         }
-        runState.noteFailure(ctx, "REGEAR_STEP");
+        runState.noteFailure(ctx, step, "REGEAR_STEP");
         if (boxBuilt() && label.equals("SPARE")) {
             spareConversionClosed = true;
             spare.endConversion();

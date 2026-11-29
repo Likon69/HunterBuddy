@@ -1,8 +1,12 @@
 package com.hunterbuddy.behavior.hunter.route.composition;
 
 import com.hunterbuddy.behavior.core.runtime.Key;
+import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.core.runtime.Scope;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
+import com.hunterbuddy.behavior.hunter.journal.alerts.HunterAlerts;
+import com.hunterbuddy.behavior.hunter.journal.alerts.HunterAnomalies;
+import com.hunterbuddy.behavior.hunter.journal.alerts.HunterStageId;
 import com.hunterbuddy.behavior.hunter.journal.trace.HunterMeasurements;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import com.hunterbuddy.behavior.hunter.perception.found.HunterFoundSite;
@@ -22,6 +26,7 @@ public final class HunterRunState {
     private String waiting;
     private long waitingTick;
     private long routeTick;
+    private final long run = HunterAnomalies.newRun();
 
 
     public long clockTick() { return clockTick; }
@@ -51,15 +56,18 @@ public final class HunterRunState {
 
     public String failure(TickContext ctx) { return ctx.bb().get(ctx.owner(), FAILURE).orElse("UNKNOWN: no recorded failure"); }
 
-    public void noteFailure(TickContext ctx, String label) {
+    public void noteFailure(TickContext ctx, Node node, String label) {
         String failure = failure(ctx);
         int colon = failure.indexOf(": ");
         String code = colon < 0 ? "UNKNOWN" : failure.substring(0, colon);
         String reason = colon < 0 ? failure : failure.substring(colon + 2);
         runtime.log("STAGE_FAILED stage=" + label + " code=" + code + " reason=" + reason);
+        HunterAlerts.stageFailed(settings, run, HunterStageId.tag(HunterStageId.ofLeaf(node, label)), label, code, reason);
     }
 
     public long routeTick() { return routeTick; }
+
+    public long run() { return run; }
 
     public static Key<String> failureKey() { return FAILURE; }
 
@@ -88,6 +96,7 @@ public final class HunterRunState {
     HunterRunState(HunterSettings settings, HunterRouteRuntime runtime) {
         this.settings = settings;
         this.runtime = runtime;
+        HunterAlerts.beginRun(settings, run);
     }
 
 }

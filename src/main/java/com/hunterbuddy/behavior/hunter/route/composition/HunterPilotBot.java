@@ -5,6 +5,7 @@ import com.hunterbuddy.behavior.bot.LiveWorldBot;
 import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.core.result.StopReport;
+import com.hunterbuddy.behavior.hunter.journal.alerts.HunterAlerts;
 import com.hunterbuddy.behavior.hooks.Contributor;
 import com.hunterbuddy.behavior.hooks.Hook;
 import com.hunterbuddy.behavior.hooks.HookEntry;
@@ -96,6 +97,7 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
 
     @Override
     public void onStop(StopReport report) {
+        HunterAlerts.endRun();
         if (runtime != null) runtime.world().ignoreArrivalsWhile(() -> false);
         outputs.mining().breakRule(null);
         outputs.mining().protectFromBaritone(List.of());

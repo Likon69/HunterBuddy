@@ -21,7 +21,7 @@ public final class HunterNoteRegearFailure extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            route.runState().noteFailure(ctx, label);
+            route.runState().noteFailure(ctx, this, label);
             route.regear().fail(ctx, route.runState().failure(ctx));
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }

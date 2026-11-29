@@ -51,6 +51,7 @@ public final class HunterSettings {
     private Setting<HunterTrailKind> trailKind;
     private Supplier<String> squareSides;
     private Supplier<String> passageSides;
+    private Supplier<String> alertWebhook;
     private Runnable modeChanged = () -> {};
     private Consumer<Runnable> actionRunner = Runnable::run;
 
@@ -214,6 +215,8 @@ public final class HunterSettings {
         integer(group, "stop-approach", 16, 1, 64, "M: distance in chunks at which an uninspected stop point is approached.");
         squareSides = text(group, "hunter-portal-sides", "13,15,17",
             "Candidate historical portal square sides, comma separated values from 3 to 31, odd or even; an even side can also come from an odd square whose fringe is still old, which biases the radius estimate; M1 is measured per dimension.");
+        alertWebhook = text(group, "hunter-alert-webhook", "",
+            "Discord webhook URL for HunterBot alerts: stuck stage, discovery, session end. Empty disables them. Positions are always hidden.");
         passageSides = text(group, "hunter-passage-sides", "7-41",
             "M: side range in chunks, written min-max, of reloaded old chunk blocks read as modern portal passages; the exact preload sides are 21 in the Overworld and 7 in the Nether.");
         decimal(group, "passage-reloaded", 0.9, 0.5, 1, "M: minimum reloaded share of the known old cells inside a passage block.");
@@ -348,6 +351,8 @@ public final class HunterSettings {
         Setting<String> setting = group.add(new StringSetting.Builder().name(name).description(description).defaultValue(value).build());
         return setting::get;
     }
+
+    public String alertWebhook() { return alertWebhook == null ? "" : alertWebhook.get(); }
 
     public int integer(String name) {
         return integers.get(name).getAsInt();

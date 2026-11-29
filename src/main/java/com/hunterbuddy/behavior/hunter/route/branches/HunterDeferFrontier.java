@@ -23,7 +23,7 @@ public final class HunterDeferFrontier extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             Failure failure = RecordFailure.recorded(ctx, HunterRunState.failureKey());
-            route.runState().noteFailure(ctx, "TRANSIT");
+            route.runState().noteFailure(ctx, this, "TRANSIT");
             boolean line = route.branch().lineReachActive();
             route.branch().endLineReach();
             if (route.branch().frontier() != null && (failure == null || failure.code() != FailureCode.BUDGET)) {
