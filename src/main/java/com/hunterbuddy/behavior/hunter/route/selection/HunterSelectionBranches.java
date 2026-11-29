@@ -11,17 +11,23 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.IntConsumer;
 
 public final class HunterSelectionBranches {
     private HunterSelectionBranches() {}
 
     public static Map<String, HunterTrailMap.Branch> read(Path directory, Set<String> ids, Gson gson, Consumer<String> log) {
+        return read(directory, ids, gson, log, ignored -> {});
+    }
+
+    public static Map<String, HunterTrailMap.Branch> read(Path directory, Set<String> ids, Gson gson, Consumer<String> log, IntConsumer fileRead) {
         Map<String, HunterTrailMap.Branch> found = new HashMap<>();
         if (!Files.isDirectory(directory)) return Map.of();
         try (var files = Files.list(directory)) {
             var iterator = files.filter(path -> path.getFileName().toString().endsWith(".json")).iterator();
             while (iterator.hasNext() && found.size() < ids.size()) {
                 Path file = iterator.next();
+                fileRead.accept(1);
                 try (JsonReader reader = new JsonReader(Files.newBufferedReader(file))) {
                     reader.beginObject();
                     while (reader.hasNext()) {

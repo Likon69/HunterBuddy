@@ -13,17 +13,23 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.IntConsumer;
 
 public final class HunterSelectionBits {
     private HunterSelectionBits() {}
 
     public static Map<String, List<HunterLineBit>> read(Path directory, Set<String> ids, Gson gson, Consumer<String> log) {
+        return read(directory, ids, gson, log, ignored -> {});
+    }
+
+    public static Map<String, List<HunterLineBit>> read(Path directory, Set<String> ids, Gson gson, Consumer<String> log, IntConsumer fileRead) {
         Map<String, List<HunterLineBit>> found = new HashMap<>();
         if (!Files.isDirectory(directory)) return Map.of();
         try (var files = Files.list(directory)) {
             var iterator = files.filter(path -> path.getFileName().toString().endsWith(".json")).iterator();
             while (iterator.hasNext()) {
                 Path file = iterator.next();
+                fileRead.accept(1);
                 try (JsonReader reader = new JsonReader(Files.newBufferedReader(file))) {
                     reader.beginObject();
                     while (reader.hasNext()) {

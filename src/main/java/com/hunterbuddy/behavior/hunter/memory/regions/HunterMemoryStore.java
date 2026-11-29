@@ -34,13 +34,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import meteordevelopment.meteorclient.MeteorClient;
 
 public final class HunterMemoryStore {
-    private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(task -> {
+    private static final ThreadPoolExecutor WORKER = new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, new LinkedBlockingQueue<>(), task -> {
         Thread thread = new Thread(task, "hunter-memory");
         thread.setDaemon(true);
         return thread;
@@ -74,11 +75,13 @@ public final class HunterMemoryStore {
     }
 
     public CompletableFuture<Map<String, HunterTrailMap.Branch>> selectionBranches(String server, HunterDimension dimension, Set<String> ids) {
-        return CompletableFuture.supplyAsync(() -> HunterSelectionBranches.read(directory(server, dimension), ids, gson, log), WORKER);
+        HunterSelectionReadProbe probe = new HunterSelectionReadProbe("branches", ids.size(), WORKER.getQueue().size(), WORKER.getActiveCount(), log);
+        return CompletableFuture.supplyAsync(() -> probe.measure(Map::size, () -> HunterSelectionBranches.read(directory(server, dimension), ids, gson, log, probe.fileRead())), WORKER);
     }
 
     public CompletableFuture<Map<String, List<HunterLineBit>>> selectionBits(String server, HunterDimension dimension, Set<String> ids) {
-        return CompletableFuture.supplyAsync(() -> HunterSelectionBits.read(directory(server, dimension), ids, gson, log), WORKER);
+        HunterSelectionReadProbe probe = new HunterSelectionReadProbe("bits", ids.size(), WORKER.getQueue().size(), WORKER.getActiveCount(), log);
+        return CompletableFuture.supplyAsync(() -> probe.measure(Map::size, () -> HunterSelectionBits.read(directory(server, dimension), ids, gson, log, probe.fileRead())), WORKER);
     }
 
     public CompletableFuture<Void> save(String server, HunterDimension dimension, long key, HunterRegionSnapshot snapshot) {
