@@ -2,6 +2,7 @@ package com.hunterbuddy.behavior.hunter.journal.activity;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.OptionalLong;
 
 public final class HunterJournal {
     public static final int CAPACITY = 500;
@@ -9,7 +10,11 @@ public final class HunterJournal {
 
     private final Ring[] rings = new Ring[HunterJournalTab.values().length];
     private volatile boolean running;
+    private static final long NANOS_PER_MILLI = 1_000_000;
+    private static final long NO_STAMP = Long.MIN_VALUE;
+
     private volatile HunterActivity activity = HunterActivity.WAITING;
+    private volatile long activityStamp = NO_STAMP;
     private final HunterTally tally = new HunterTally();
     private volatile HunterActivity stopped;
     private volatile List<HunterInfoRow> info = List.of();
@@ -25,7 +30,15 @@ public final class HunterJournal {
     HunterActivity activity() { return activity; }
     HunterActivity stopped() { return stopped; }
     public void stopped(HunterActivity next) { stopped = next; }
-    public void activity(HunterActivity next) { activity = next; }
+    public void activity(HunterActivity next) {
+        activity = next;
+        activityStamp = next == HunterActivity.WAITING ? NO_STAMP : System.nanoTime();
+    }
+
+    public OptionalLong activityAgeMs() {
+        long stamp = activityStamp;
+        return stamp == NO_STAMP ? OptionalLong.empty() : OptionalLong.of(Math.max(0, (System.nanoTime() - stamp) / NANOS_PER_MILLI));
+    }
     public List<HunterInfoRow> info() { return info; }
     public void info(List<HunterInfoRow> rows) { info = List.copyOf(rows); }
 
@@ -33,12 +46,13 @@ public final class HunterJournal {
         for (Ring ring : rings) ring.clear();
         info = List.of();
         activity = HunterActivity.WAITING;
+        activityStamp = NO_STAMP;
         stopped = null;
         tally.start();
         running = true;
     }
 
-    public void end() { tally.stop(); running = false; activity = HunterActivity.WAITING; }
+    public void end() { tally.stop(); running = false; activity = HunterActivity.WAITING; activityStamp = NO_STAMP; }
 
     public synchronized void add(String line) {
         HunterJournalEntry entry = HunterJournalEntry.of(line);
