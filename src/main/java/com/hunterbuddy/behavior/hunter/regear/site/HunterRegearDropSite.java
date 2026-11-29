@@ -7,6 +7,8 @@ import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAwaitDropSupport;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterDropPhysics;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterDropSite;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterGroundBelow;
+import com.hunterbuddy.behavior.hunter.flight.anchor.HunterRescuedCut;
+import com.hunterbuddy.behavior.hunter.flight.recovery.HunterAirborneDanger;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.nodes.flow.Sequence;
 import com.hunterbuddy.behavior.nodes.recovery.Succeed;
@@ -26,7 +28,8 @@ public final class HunterRegearDropSite implements HunterDropSite {
 
     @Override
     public boolean cutReady(Sensors sensors) {
-        return sensors.gliding() && dropColumnAllowed(sensors) && HunterGroundBelow.cutForRegear(route.world(), sensors, route.settings().integer("lava-anchor-margin"));
+        return sensors.gliding() && dropColumnAllowed(sensors) && HunterGroundBelow.cutForRegear(route.world(), sensors, route.settings().integer("lava-anchor-margin"))
+            && HunterRescuedCut.allowed(route.regear().drop().rescues(route.regear().recovery().platformFailures()), sensors, HunterAirborneDanger.groundDistance(route.world(), sensors));
     }
 
     @Override
