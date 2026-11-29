@@ -33,4 +33,8 @@ public final class HunterLogBuffer {
     }
 
     public synchronized long next() { return number; }
+
+    public synchronized long first() { return entries.isEmpty() ? number + 1 : entries.getFirst().number(); }
+
+    public synchronized long dropped(long since) { return Math.max(0, first() - since - 1); }
 }

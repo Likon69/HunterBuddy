@@ -3,7 +3,9 @@ package com.hunterbuddy.behavior.hunter.mcp;
 import com.google.gson.Gson;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
+import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckContext;
 import com.hunterbuddy.behavior.hunter.journal.activity.HunterActivity;
+import com.hunterbuddy.behavior.hunter.journal.activity.HunterJournal;
 import com.hunterbuddy.behavior.hunter.journal.trace.HunterLogBuffer;
 import com.hunterbuddy.behavior.hunter.map.screen.HunterMapForgetting;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGridBits;
@@ -27,6 +29,8 @@ import com.hunterbuddy.behavior.hunter.trail.map.HunterTrailMap;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterPolyline;
 import com.hunterbuddy.mcp.game.McpCoords;
 import com.hunterbuddy.mcp.game.McpDimension;
+import com.hunterbuddy.mcp.hunter.McpCrossingView;
+import com.hunterbuddy.mcp.hunter.McpOrderLedger;
 import com.hunterbuddy.modules.TreeJava;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 
@@ -34,6 +38,8 @@ public final class HunterMcpBridge {
     static final String HIGHWAY_CORRIDOR_SETTING = HunterSettings.meteorName("modern-highway-corridor");
     private static final double BLOCKS_PER_CHUNK = 16;
     private static final Gson GSON = new Gson();
+    private static final java.util.Set<String> UNTRACKED_ORDERS = java.util.Set.of("forget_selected", "forget_visible", "forget_explored", "add_visit", "remove_visit");
+    private static final McpOrderLedger ORDERS = new McpOrderLedger();
     private static HunterRuntime runtime;
     private static java.util.function.BooleanSupplier controlled = () -> false;
     public static void control(java.util.function.BooleanSupplier value) { controlled = value; }
@@ -98,12 +104,35 @@ public final class HunterMcpBridge {
             lengths.put(id, summary.blocks() / BLOCKS_PER_CHUNK);
         }
         HunterMapScreen.mcpSelection(server, dimension, selection, lengths);
+        testMark("MCP_SELECT ids=" + selection.size() + " dimension=" + dimension);
         JsonObject result = new JsonObject();
         result.addProperty("selected", selection.size());
         return result;
     }
 
     public static JsonObject order(McpCoords coords, com.hunterbuddy.mcp.hunter.McpIds ids, String key, String kind, long x, long z, String token, long radius) {
+        String server = HunterWorldSession.serverOf(net.minecraft.client.MinecraftClient.getInstance());
+        long cursor = HunterLogBuffer.get().next();
+        HunterMapOrders.Note baseline = HunterMapOrders.lastNote(server);
+        String baselineText = HunterMapOrders.last(server);
+        JsonObject result = placeOrder(coords, ids, key, kind, x, z, token, radius);
+        result.addProperty("orderId", ORDERS.record(kind, cursor, !UNTRACKED_ORDERS.contains(kind), baseline == null ? null : baseline.state().label(),
+            baseline == null ? null : baseline.reason(), baselineText, System.currentTimeMillis()));
+        result.addProperty("cursor", cursor);
+        return result;
+    }
+
+    public static void sampleOrders() {
+        var client = net.minecraft.client.MinecraftClient.getInstance();
+        if (client.world == null) return;
+        String server = HunterWorldSession.serverOf(client);
+        HunterMapOrders.Note note = HunterMapOrders.lastNote(server);
+        ORDERS.observe(note == null ? null : note.state().label(), note == null ? null : note.reason(), HunterMapOrders.last(server), System.currentTimeMillis());
+    }
+
+    public static void clearOrders() { ORDERS.clear(); }
+
+    private static JsonObject placeOrder(McpCoords coords, com.hunterbuddy.mcp.hunter.McpIds ids, String key, String kind, long x, long z, String token, long radius) {
         HunterDimension dimension = dimension(key);
         String server = HunterWorldSession.serverOf(net.minecraft.client.MinecraftClient.getInstance());
         if (kind.equals("forget_selected") || kind.equals("forget_visible") || kind.equals("forget_explored")) return forget(coords, kind, dimension, server, x, z, radius);
@@ -113,12 +142,10 @@ public final class HunterMcpBridge {
             case "follow_selection" -> HunterMapOrders.Kind.FOLLOW_SELECTION;
             case "cross_selection" -> HunterMapOrders.Kind.CROSS_SELECTION;
             case "go_cell" -> HunterMapOrders.Kind.GO_CELL;
-            case "cross_here" -> HunterMapOrders.Kind.CROSS_CELL;
             case "cross_look" -> HunterMapOrders.Kind.CROSS_LOOK;
             case "cancel" -> HunterMapOrders.Kind.CANCEL;
             case "forget_point" -> HunterMapOrders.Kind.FORGET_POINT;
             case "go_point" -> HunterMapOrders.Kind.GO_POINT;
-            case "cross_portal" -> HunterMapOrders.Kind.CROSS_PORTAL;
             case "land" -> HunterMapOrders.Kind.LAND;
             default -> throw new IllegalArgumentException("unknown map order");
         };
@@ -126,7 +153,7 @@ public final class HunterMcpBridge {
         if (selectionMissing) throw new IllegalArgumentException("selection is empty");
         long cell = 0;
         java.util.List<String> targets = java.util.List.of();
-        if (action == HunterMapOrders.Kind.GO_CELL || action == HunterMapOrders.Kind.CROSS_CELL || action == HunterMapOrders.Kind.CROSS_LOOK) {
+        if (action == HunterMapOrders.Kind.GO_CELL || action == HunterMapOrders.Kind.CROSS_LOOK) {
             long absoluteX = coords.absoluteChunk(dimension.key(), x, true);
             long absoluteZ = coords.absoluteChunk(dimension.key(), z, false);
             boolean cellOutOfRange = absoluteX < Integer.MIN_VALUE || absoluteX > Integer.MAX_VALUE || absoluteZ < Integer.MIN_VALUE || absoluteZ > Integer.MAX_VALUE;
@@ -135,7 +162,7 @@ public final class HunterMcpBridge {
             HunterGrid grid = runtime == null ? null : runtime.regions().grid(dimension);
             String branch = grid == null ? null : grid.trailMap().owner(cell);
             if (branch != null) targets = java.util.List.of(branch);
-        } else if (action == HunterMapOrders.Kind.FORGET_POINT || action == HunterMapOrders.Kind.CROSS_PORTAL) {
+        } else if (action == HunterMapOrders.Kind.FORGET_POINT) {
             targets = java.util.List.of(ids.decode(server + "|" + dimension, token));
         } else if (action == HunterMapOrders.Kind.GO_POINT) {
             String point = ids.decode(server + "|" + dimension, token);
@@ -248,9 +275,24 @@ public final class HunterMcpBridge {
         result.add("goal", target(activity.goal(), dimension, coords));
         result.add("next", target(activity.next(), dimension, coords));
         result.add("engine", coords.sanitize(GSON.toJsonTree(module.snapshot()), dimension));
+        result.add("activity", HunterActivityAgeView.read(activity.tick(), module.isActive(), HunterJournal.get().running(), HunterJournal.get().activityAgeMs()));
+        result.add("order", coords.sanitize(ORDERS.latest(), dimension));
+        result.add("crossing", crossing(module, coords, dimension));
         result.add("anomalies", HunterAnomalyView.read());
         result.add("preflight", HunterPreflightView.read());
         return result;
+    }
+
+    private static JsonObject crossing(TreeJava module, McpCoords coords, String dimension) {
+        if (!module.isActive()) return McpCrossingView.unavailable("bot is off");
+        HunterRoute route = runtime == null ? null : runtime.display().route();
+        if (route == null) return McpCrossingView.unavailable("no route");
+        HunterCheckContext check = route.crossingRun().skip();
+        Boolean ordered = check == null || check.skipNode() == null ? null : route.pilot().crossingOrdered(check.skipNode());
+        JsonObject view = McpCrossingView.read(check, ordered, coords, dimension);
+        if (check != null) view.addProperty("orderedLimit", HunterReturnCrossingView.ORDERED_LIMIT);
+        view.add("return", HunterReturnCrossingView.read(check, route.passageZones().openCrossing(), coords));
+        return view;
     }
 
     private static com.google.gson.JsonElement target(HunterActivity.Target target, String dimension, McpCoords coords) {
@@ -266,6 +308,8 @@ public final class HunterMcpBridge {
     public static JsonObject toggle(boolean on, McpCoords coords) {
         if (on && controlled.getAsBoolean()) throw new IllegalArgumentException("control is taken");
         TreeJava module = module();
+        net.minecraft.client.network.ClientPlayerEntity player = net.minecraft.client.MinecraftClient.getInstance().player;
+        if (!on && module.isActive() && player != null && player.isGliding()) throw new IllegalArgumentException("off refused: player is gliding, place map_order land and wait for the landing");
         if (module.isActive() != on) module.toggle();
         return status(coords);
     }

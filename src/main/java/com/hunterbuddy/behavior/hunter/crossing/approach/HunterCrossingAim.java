@@ -14,6 +14,7 @@ public final class HunterCrossingAim {
 
     static final int ATTEMPTS = 3;
     private final List<BlockPos> tried = new ArrayList<>();
+    private final List<BlockPos> earlier = new ArrayList<>();
     private BlockPos target;
     private int flightY;
     private double arrivalHeading;
@@ -21,6 +22,7 @@ public final class HunterCrossingAim {
     private long lastShiftAt;
     private boolean unloadedChoice;
     private boolean airPassFailed;
+    private boolean cutCaughtByLava;
     private boolean takeoffFailed;
     private int shifts;
     private int failedTakeoffs;
@@ -28,7 +30,13 @@ public final class HunterCrossingAim {
     public BlockPos target() { return target; }
     int flightY() { return flightY; }
     double arrivalHeading() { return arrivalHeading; }
-    List<BlockPos> tried() { return List.copyOf(tried); }
+    public List<BlockPos> tried() {
+        List<BlockPos> all = new ArrayList<>(earlier);
+        for (BlockPos point : tried) if (!all.contains(point)) all.add(point);
+        return List.copyOf(all);
+    }
+
+    public void excludeEarlier(List<BlockPos> sites) { earlier.addAll(sites); }
     public int attemptNumber() { return attempt + 1; }
 
     public int shiftNumber() { return shifts; }
@@ -36,6 +44,8 @@ public final class HunterCrossingAim {
     boolean untried() { return tried.isEmpty(); }
     public void noteAirPassFailed() { airPassFailed = true; }
     public boolean airPassFailed() { return airPassFailed; }
+    public void noteCutCaughtByLava() { cutCaughtByLava = true; }
+    public boolean cutCaughtByLava() { return cutCaughtByLava; }
     public boolean first() { return attempt == 0; }
     public boolean attemptsLeft() { return attempt + 1 < ATTEMPTS; }
     public boolean lastAttemptUsed() { return attempt + 1 >= ATTEMPTS; }
@@ -55,7 +65,7 @@ public final class HunterCrossingAim {
         if (!tried.contains(point)) tried.add(point);
     }
 
-    void adjustAltitude(BlockPos point) { target = point; }
+    public void adjustAltitude(BlockPos point) { target = point; }
 
     void noteChoiceUnloaded(boolean unloaded) { unloadedChoice = unloaded; }
 
@@ -77,6 +87,7 @@ public final class HunterCrossingAim {
         failedTakeoffs = 0;
         attempt++;
         target = null;
+        cutCaughtByLava = false;
     }
 
     public void noteTakeoffFailed() { takeoffFailed = true; }

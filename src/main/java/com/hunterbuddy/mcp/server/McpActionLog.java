@@ -22,12 +22,10 @@ public final class McpActionLog {
         String reason = failure == null ? "ok" : "refused:" + coords.relativeCopy().text(String.valueOf(root(failure).getMessage()), world);
         if (failure == null && response != null) {
             var parsed = com.google.gson.JsonParser.parseString(response);
-            boolean unconfirmedAction = (parsed.isJsonObject() && parsed.getAsJsonObject().has("state")
-                && parsed.getAsJsonObject().get("state").getAsString().equals("unconfirmed"));
-            if (unconfirmedAction) reason = "refused:unconfirmed";
-            boolean refusedOrder = (parsed.isJsonObject() && parsed.getAsJsonObject().has("order") && !parsed.getAsJsonObject().get("order").isJsonNull()
-                && parsed.getAsJsonObject().get("order").getAsString().contains("refused"));
-            if (refusedOrder) reason = "refused:" + coords.relativeCopy().text(parsed.getAsJsonObject().get("order").getAsString(), world);
+            String state = text(parsed, "state");
+            if ("unconfirmed".equals(state)) reason = "refused:unconfirmed";
+            String order = text(parsed, "order");
+            if (order != null && order.contains("refused")) reason = "refused:" + coords.relativeCopy().text(order, world);
         }
         JsonObject parameters = args.deepCopy();
         if (coords.raw() && tool.equals("map_order") && args.has("x") && args.has("z")) {
@@ -35,6 +33,11 @@ public final class McpActionLog {
             parameters.add("x", point.get("x")); parameters.add("z", point.get("z"));
         }
         sink.accept(filter.apply("MCP_ACTION tool=" + tool + " paramsRelative=" + parameters + " result=" + reason.replaceAll("[\\r\\n]+", " ")));
+    }
+    private static String text(com.google.gson.JsonElement parsed, String field) {
+        if (!parsed.isJsonObject() || !parsed.getAsJsonObject().has(field)) return null;
+        com.google.gson.JsonElement value = parsed.getAsJsonObject().get(field);
+        return value.isJsonPrimitive() ? value.getAsString() : null;
     }
     private static Throwable root(Throwable failure) { while (failure.getCause() != null) failure = failure.getCause(); return failure; }
 }

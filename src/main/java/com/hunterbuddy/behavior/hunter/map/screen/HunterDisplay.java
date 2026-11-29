@@ -61,6 +61,8 @@ public final class HunterDisplay {
         info = new HunterInfo(settings, world, regions, evaluation);
     }
 
+    public HunterRoute route() { return route; }
+
     public void route(HunterRoute route) {
         this.route = route;
         HunterJournal.get().activity(HunterActivity.WAITING);

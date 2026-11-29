@@ -36,6 +36,8 @@ public final class LogTailTool implements McpTool {
             JsonObject result = new JsonObject();
             result.add("lines", entries);
             result.addProperty("next", buffer.next());
+            result.addProperty("first", buffer.first());
+            result.addProperty("dropped", buffer.dropped(since));
             return result.toString();
         }
     }

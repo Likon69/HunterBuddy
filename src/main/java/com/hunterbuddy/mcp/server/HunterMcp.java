@@ -88,14 +88,16 @@ public final class HunterMcp extends Module {
         McpIds ids = new McpIds();
         String secret = token.get();
         String version = FabricLoader.getInstance().getModContainer("hunterbuddy").orElseThrow().getMetadata().getVersion().getFriendlyString();
-        McpBuild build = new McpBuild(version);
+        java.nio.file.Path jar = FabricLoader.getInstance().getModContainer("hunterbuddy").orElseThrow().getOrigin().getPaths().stream()
+            .filter(path -> path.toString().endsWith(".jar")).findFirst().orElse(null);
+        McpBuild build = new McpBuild(version, jar);
         McpTests tests = new McpTests(mc.runDirectory.toPath(), build, coords);
         game = new McpGame(coords, tests, text -> text.replace(secret, "[token hidden]"), connectPolicy, allowedServers::get);
         List<McpTool> tools = new java.util.ArrayList<>(List.of(new HunterStatusTool(client, coords), new PlayerStateTool(client, coords), new LogTailTool(coords),
             new HunterToggleTool(client, coords), new HunterPauseTool(client, coords), new HunterResumeTool(client, coords), new HunterResetTool(client),
             new BootStatusTool(client, build, coords), new MapDataTool(client, coords, ids), new MapOverviewTool(client), new MapSelectTool(client, ids), new MapOrderTool(client, coords, ids),
             new WaitStartTool(client, waits), new WaitResultTool(waits), new WaitCancelTool(waits),
-            new TestBeginTool(client, tests), new TestEndTool(client, tests), new TestListTool(tests)));
+            new TestBeginTool(client, tests, game.settings::values), new TestEndTool(client, tests), new TestListTool(tests)));
         tools.addAll(McpGameTools.create(client, game));
         tools = tools.stream().map(tool -> (McpTool) new McpObservedTool(tool, game, client)).toList();
         McpFailures failures = new McpFailures(text -> coords.relativeCopy().text(text.replace(secret, "[token hidden]"), "unknown"), HunterBuddyAddon.LOG::warn);
@@ -112,6 +114,7 @@ public final class HunterMcp extends Module {
         if (game != null) tickGuard.run(game::disconnected);
         if (waits != null) waits.close();
         com.hunterbuddy.behavior.hunter.mcp.HunterMcpBridge.releaseAtlas();
+        com.hunterbuddy.behavior.hunter.mcp.HunterMcpBridge.clearOrders();
     }
 
     @EventHandler
@@ -121,6 +124,7 @@ public final class HunterMcp extends Module {
             captureOrigin();
             if (game != null) game.tick();
             com.hunterbuddy.behavior.hunter.mcp.HunterMcpBridge.pumpAtlas();
+            com.hunterbuddy.behavior.hunter.mcp.HunterMcpBridge.sampleOrders();
             if (waits != null && waits.pending()) waits.tick(com.hunterbuddy.behavior.hunter.mcp.HunterMcpBridge.waitSample(coords), coords);
         });
     }
@@ -138,6 +142,7 @@ public final class HunterMcp extends Module {
     private void stop() {
         if (game != null) { try { tickGuard.run(game::close); } finally { game = null; } }
         com.hunterbuddy.behavior.hunter.mcp.HunterMcpBridge.releaseAtlas();
+        com.hunterbuddy.behavior.hunter.mcp.HunterMcpBridge.clearOrders();
         if (waits != null) waits.close();
         if (client != null) client.close();
         if (server != null) server.close();
