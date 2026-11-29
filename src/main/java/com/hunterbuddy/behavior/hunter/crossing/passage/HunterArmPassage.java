@@ -47,7 +47,8 @@ public final class HunterArmPassage extends Action {
             if (!route.passage().armed() && check.portalContact() && route.passage().arm(target)
                 && target == check.targetDimension()) {
                 check.journey().armPassage(route);
-                HunterPortalFrames.rememberOwn(route, check.originDimension(), portal);
+                if (check.outcome().flags().contains("REUSED_SOURCE")) HunterPortalFrames.rememberBorrowed(route, check.originDimension(), portal, HunterPortalFrames.ARM, check.id());
+                else HunterPortalFrames.rememberOwn(route, check.originDimension(), portal, HunterPortalFrames.ARM, check.id());
             }
             noteInside(check.portalContact());
             return new Running("waiting inside portal for dimension change");

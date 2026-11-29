@@ -43,8 +43,14 @@ public final class HunterClassifyArrival extends Action {
                 route.settings().signalPolicy())) {
                 if (signal.seenAt() >= check.journey().departedAt()) check.outcome().noteSignals(signal.kind(), signal.count(), Long::sum);
             }
-            if (check.outcome().result() == HunterCheckRecord.Result.CREATED_NEW_PORTAL) HunterPortalFrames.rememberOwn(route, check.targetDimension(), portal);
-            else HunterPortalFrames.rememberBorrowed(route, check.targetDimension(), portal);
+            if (check.outcome().result() == HunterCheckRecord.Result.CREATED_NEW_PORTAL) HunterPortalFrames.rememberOwn(route, check.targetDimension(), portal, HunterPortalFrames.ARRIVAL, check.id());
+            else HunterPortalFrames.rememberBorrowed(route, check.targetDimension(), portal, HunterPortalFrames.ARRIVAL, check.id());
+            HunterPortalShape departure = check.portalState().sourcePortal();
+            var originGrid = route.runtime().regions().grid(check.originDimension());
+            if (departure != null && originGrid != null && !originGrid.portals().values().stream().anyMatch(known -> known.treatedAsOwn()
+                && departure.contains(HunterPortalGeometry.portalPoint(known)))) {
+                HunterPortalFrames.rememberBorrowed(route, check.originDimension(), departure, HunterPortalFrames.DEPARTURE, check.id());
+            }
             route.runtime().log("PORTAL_CLASSIFIED check=" + check.id() + " result=" + check.outcome().result() + " flags=" + check.outcome().flags() + " "
                 + check.outcome().detail() + " floating=" + HunterPortalGeometry.floating(route.world(), portal));
             return Success.INSTANCE;

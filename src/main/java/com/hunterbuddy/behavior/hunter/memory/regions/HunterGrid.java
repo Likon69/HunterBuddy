@@ -201,6 +201,8 @@ public final class HunterGrid {
 
     public void putPortal(HunterPortal portal) {
         HunterPortal previous = portals.get(portal.id());
+        if (previous != null && previous.treatedAsOwn() && portal.source() == HunterPortal.Source.OBSERVED) portal = portal.withProvenance(previous.source(), previous.pair());
+        else if (previous != null && portal.pair() == null && previous.pair() != null) portal = portal.withProvenance(portal.source(), previous.pair());
         if (previous == null || !sameExclusionFields(previous, portal)) portalEpoch++;
         dropPortal(portal.id());
         portals.put(portal.id(), portal);

@@ -31,6 +31,7 @@ public final class HunterCheckRegistry {
             return;
         }
         HunterPortal known = regions.grid(dim).portals().get(portal.id());
+        if (known != null && portal.pair() == null && known.pair() != null) portal = portal.withProvenance(portal.source(), known.pair());
         if (known != null && portal.marker() == HunterPortal.Marker.UNREAD && known.marker() != HunterPortal.Marker.UNREAD) {
             portal = portal.withVerdict(known.marker(), known.origin());
         }

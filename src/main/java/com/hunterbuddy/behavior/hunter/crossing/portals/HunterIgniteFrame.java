@@ -43,7 +43,7 @@ public final class HunterIgniteFrame extends Action {
             HunterPortalShape shape = HunterPortalShape.read(check.route().world(), check.portalState().site().origin().up());
             if (shape != null) {
                 check.portalState().noteSourcePortal(shape);
-                HunterPortalFrames.rememberOwn(check.route(), check.originDimension(), shape);
+                HunterPortalFrames.rememberOwn(check.route(), check.originDimension(), shape, HunterPortalFrames.IGNITE, check.id());
                 return Success.INSTANCE;
             }
             if (ctx.tick() - lit >= CONFIRM_TICKS) return fail(FailureCode.CONDITION_FALSE, "portal not lit after the fire");

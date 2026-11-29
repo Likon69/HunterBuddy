@@ -33,7 +33,7 @@ public final class HunterCompleteReturn extends Action {
             if (!route.player().loadedRadiusOne()) return new Running("waiting for the return arrival to load");
             check.locateReturn(route);
             HunterPortalShape exit = HunterPortalShape.nearby(route.world(), route.world().feet());
-            HunterPortalFrames.rememberReturn(route, check.returnCrossing().from(), check.portalState().destinationPortal(), exit, exit == null ? null : check.classifyReturn(exit));
+            HunterPortalFrames.rememberReturn(route, check.returnCrossing().from(), check.portalState().destinationPortal(), exit, exit == null ? null : check.classifyReturn(exit), check.returnCrossing().id());
             route.sessionKeeper().completeReturn(check.returnCrossing());
             if (check.skipNode() != null) {
                 if (saving == null) saving = route.sessionKeeper().markSkip(check.skipNode(), HunterNode.Skip.EXPLORED);

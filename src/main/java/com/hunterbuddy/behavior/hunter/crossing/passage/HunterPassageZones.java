@@ -103,8 +103,11 @@ public final class HunterPassageZones {
     public void openPortalCorridor(HunterNode node) {
         if (node.square() != HunterNode.Square.SEEN_PORTAL) return;
         if (open(node, runtime.regions().grid(), navigation.vd() + HunterTrailChunks.ALLOWED_REACH)) {
+            var grid = runtime.regions().grid(node.dimension());
+            HunterPortal seen = grid == null || node.portalFrame() == null ? null : grid.portals().get(node.portalFrame());
             runtime.log("OFF_TRAIL_EXCEPTION_ENTERED reason=SEEN_PORTAL portal=" + node.id() + " dim=" + node.dimension() + " chunk=" + node.chunkX()
-                + "," + node.chunkZ());
+                + "," + node.chunkZ() + " source=" + (seen == null ? "unknown" : seen.source()) + " ageMs=" + (seen == null ? -1 : System.currentTimeMillis() - seen.seenAt())
+                + " pair=" + (seen == null ? null : seen.pair()));
         }
     }
 
