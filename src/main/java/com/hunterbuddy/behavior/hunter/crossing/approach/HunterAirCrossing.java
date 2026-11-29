@@ -35,6 +35,9 @@ import com.hunterbuddy.behavior.nodes.timing.WaitUntil;
 import com.hunterbuddy.behavior.trees.inventory.EquipmentTree;
 import com.hunterbuddy.util.GliderSwap;
 import net.minecraft.util.math.BlockPos;
+import com.hunterbuddy.behavior.hunter.flight.anchor.HunterRescuedCut;
+import com.hunterbuddy.behavior.core.result.FailureCode;
+import com.hunterbuddy.behavior.nodes.recovery.Fail;
 import static com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossingFailures.shiftOrAbort;
 import static com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit.checkFallback;
 import static com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit.guard;
@@ -45,6 +48,7 @@ public final class HunterAirCrossing {
     public static final int STAGE_REPEATS = 64;
     private static final int CHEST_SLOT = 7;
     private static final int PENDING_WAIT_TICKS = HunterPendingCells.PENDING_TICKS;
+    private static final int CENTRE_WAIT_TICKS = 100;
 
     private HunterAirCrossing() {}
 
@@ -70,7 +74,7 @@ public final class HunterAirCrossing {
     }
 
     private static Node awaitOnSupport(HunterCheckContext check) {
-        return new WaitUntil(new Condition("feet-on-the-support", sensors -> HunterHoldOnSupport.onSupport(check)), PENDING_WAIT_TICKS);
+        return new WaitUntil(new Condition("feet-centred-on-the-support", sensors -> HunterHoldOnSupport.centred(check, sensors)), CENTRE_WAIT_TICKS);
     }
 
     private static Node awaitPlacedCells(HunterCheckContext check) {
@@ -86,7 +90,7 @@ public final class HunterAirCrossing {
         Key<BlockPos> ground = new Key<>("hunter-ground-platform", BlockPos.class, Scope.OWNER, false);
         return new Guard(new Condition("standing-on-dry-ground-at-new-site", check::groundedAtNewSite),
             checkFallback("PLATFORM", new Sequence("note-ground-as-platform",
-                new HunterBeginStage(check, "PLATFORM"), new HunterNoteGroundSite(check), new SetValue<>(ground, ctx -> check.route().world().feet().down()), site.noteAnchor().apply(ground)),
+                new HunterBeginStage(check, "PLATFORM"), new HunterAwaitBaritoneRelease(), new HunterNoteGroundSite(check), new SetValue<>(ground, ctx -> check.route().world().feet().down()), site.noteAnchor().apply(ground)),
                 shiftOrAbort(check, "PLATFORM", failure)));
     }
 
@@ -120,6 +124,9 @@ public final class HunterAirCrossing {
             new HunterAimAirApproach(leg.approach()),
             HunterTreeKit.steadyFlight(check.route(), holdChestPiece(check)),
             new ReactiveSelector("fly-to-air-point",
+                new Guard(new Condition("rescue-limit-reached", sensors -> check.drop().rescues(check.aim().attemptNumber()) >= HunterRescuedCut.MAX_RESCUES),
+                    checkFallback("NAVIGATE", new Sequence("give-up-after-repeated-rescues", new HunterNoteAirPassFailed(check),
+                        new Fail(FailureCode.REFUSED, "the fall rescue took over twice on this attempt")), shiftOrAbort(check, "NAVIGATE", failure))),
                 anchorAtCrossingPoint(check, site, failure),
                 new Guard(new Condition("crossing-flight-ended", sensors -> flightEnded(check, leg, sensors)),
                     abandonPassedTarget(check, leg, failure)),

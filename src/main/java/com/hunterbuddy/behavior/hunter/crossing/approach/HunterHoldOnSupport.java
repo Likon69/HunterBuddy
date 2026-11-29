@@ -39,6 +39,15 @@ public final class HunterHoldOnSupport extends Action {
         return onSupport(check.route().world().feet(), check.platform().cell());
     }
 
+    public static boolean centred(HunterCheckContext check, Sensors sensors) {
+        BlockPos cell = check.platform().cell();
+        return onSupport(check) && !offset(sensors.x(), sensors.z(), cell).off();
+    }
+
+    private static HunterCentring.Offset offset(double x, double z, BlockPos support) {
+        return new HunterCentring.Offset(support.getX() + 0.5 - x, support.getZ() + 0.5 - z);
+    }
+
     public static Node during(HunterCheckContext check, Node main) {
         return during(check.route(), () -> check.platform().cell(), main);
     }
@@ -50,8 +59,7 @@ public final class HunterHoldOnSupport extends Action {
 
     static MovementIntent intent(double x, double z, BlockPos support, double yaw) {
         if (support == null) return sneak(false, false, false, false);
-        HunterCentring.Offset offset = new HunterCentring.Offset(support.getX() + 0.5 - x, support.getZ() + 0.5 - z);
-        MovementIntent walk = HunterCentring.toward(offset, yaw, false);
+        MovementIntent walk = HunterCentring.toward(offset(x, z, support), yaw, false);
         return sneak(walk.forward(), walk.back(), walk.left(), walk.right());
     }
 
