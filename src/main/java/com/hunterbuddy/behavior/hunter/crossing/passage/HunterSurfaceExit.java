@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.crossing.passage;
 
+import com.hunterbuddy.behavior.hunter.journal.trace.HunterTraceResult;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
@@ -33,8 +34,9 @@ public final class HunterSurfaceExit {
                 new Condition("already-at-surface", sensors -> atSurface(route)),
                 new Sequence("rocket-ascent-to-surface", HunterRocketAscent.of(route),
                     new Condition("surface-reached", sensors -> atSurface(route)), done(route, "rocket")),
-                new Sequence("walk-to-surface-without-breaking", new Condition("not-underground", sensors -> !underground(route)),
-                    new Deferred("walk-to-loaded-surface", () -> GroundTravel.withoutBreaking(surfaceGoals(route), route.baritone(), route.outputs())),
+                new Sequence("walk-to-surface-without-breaking",
+                    new HunterTraceResult("SURFACE_WALK", () -> "goals=" + surfaceGoals(route).size(),
+                        new Deferred("walk-to-loaded-surface", () -> GroundTravel.withoutBreaking(surfaceGoals(route), route.baritone(), route.outputs())), route.runtime()::log),
                     new Condition("surface-reached", sensors -> atSurface(route)), done(route, "walk")),
                 new Sequence("dig-to-surface-only-in-the-open", new Condition("not-underground", sensors -> !underground(route)),
                     HunterTreeKit.fallback("SURFACE_DIG", new Sequence("dig-then-note", digToSurface(route), done(route, "dig")), noteFailure(route))),
