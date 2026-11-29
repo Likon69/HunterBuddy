@@ -311,13 +311,19 @@ public final class HunterAtlas {
 
     void mark(HunterAtlasData.Mark mark) {
         if (forgotten.hides(mark)) return;
-        marksRevision++;
         long tile = HunterAtlasData.tile(mark.cell());
         String key = HunterAtlasMarks.key(mark);
         Set<String> gone = queuedRemovals.get(tile);
-        if (gone != null) gone.remove(key);
-        queuedMarks.computeIfAbsent(tile, ignored -> new HashMap<>()).put(key, mark);
+        boolean restored = gone != null && gone.remove(key);
+        HunterAtlasData.Mark queued = queuedMarks.computeIfAbsent(tile, ignored -> new HashMap<>()).put(key, mark);
+        if (restored || !mark.equals(shown(tile, key, queued))) marksRevision++;
         request(tile);
+    }
+
+    private HunterAtlasData.Mark shown(long tile, String key, HunterAtlasData.Mark queued) {
+        if (queued != null) return queued;
+        HunterAtlasData.Tile loaded = tiles.get(tile);
+        return loaded == null ? null : loaded.marks().get(key);
     }
 
     void forget(Collection<Long> cells) {

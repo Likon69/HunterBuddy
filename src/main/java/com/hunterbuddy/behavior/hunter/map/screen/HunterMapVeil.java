@@ -137,10 +137,17 @@ public final class HunterMapVeil {
     }
 
     private void fromFiles(HunterDimension dimension, List<String> ids) {
+        long started = System.nanoTime();
+        readFiles(dimension, ids);
+        HunterMapSlow.note("fromFiles ids=" + ids.size(), started);
+    }
+
+    private void readFiles(HunterDimension dimension, List<String> ids) {
         HunterAtlas atlas = HunterAtlasMaps.atlas(server, dimension);
-        Set<Long> keys = atlas.lineRegions(ids);
         Signature signature = new Signature(ids, atlas.loaded(), 0);
-        if (keys.isEmpty() || signature.equals(computed.get(dimension))) return;
+        if (signature.equals(computed.get(dimension))) return;
+        Set<Long> keys = atlas.lineRegions(ids);
+        if (keys.isEmpty()) return;
         computed.put(dimension, signature);
         cancel(dimension);
         Set<Long> around = new HashSet<>();

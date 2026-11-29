@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.map.controls;
 
+import com.hunterbuddy.behavior.hunter.map.scale.HunterMapFont;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasCellKind;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapRound;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapTheme;
@@ -37,17 +38,18 @@ public final class HunterMapTrailLegend {
     public void draw(DrawContext context, TextRenderer text, Bounds bounds) {
         var view = dimension.get();
         int rows = overlay.getAsBoolean() ? 3 : 2;
-        int height = rows * ROW + PADDING * 2, top = bounds.bottom() - height - PADDING;
-        int widest = Math.max(text.getWidth(MODERN), Math.max(text.getWidth(OLD), overlay.getAsBoolean() ? text.getWidth(view.overlayLabel()) : 0));
+        int row = ROW + HunterMapFont.extra(text);
+        int height = rows * row + PADDING * 2, top = bounds.bottom() - height - PADDING;
+        int widest = Math.max(HunterMapFont.width(text, MODERN), Math.max(HunterMapFont.width(text, OLD), overlay.getAsBoolean() ? HunterMapFont.width(text, view.overlayLabel()) : 0));
         int width = Math.min(bounds.width() - PADDING * 2, widest + SWATCH + PADDING * 3);
         footprint = place(bounds, width, height);
         if (footprint == null) return;
         HunterMapRound.fill(context, footprint.left(), footprint.top(), footprint.right(), footprint.bottom(), HunterMapTheme.PANEL, 5);
         int at = footprint.top() + PADDING;
         band(context, text, at, width, MODERN, HunterAtlasCellKind.MODERN_TRAIL);
-        at += ROW;
+        at += row;
         band(context, text, at, width, OLD, HunterAtlasCellKind.OLD_TRAIL);
-        at += ROW;
+        at += row;
         if (overlay.getAsBoolean()) {
             row(context, text, at, width, view.overlayLabel(), HunterMapTheme.OVERLAY, LINE);
         }
@@ -55,13 +57,13 @@ public final class HunterMapTrailLegend {
 
     private void band(DrawContext context, TextRenderer text, int top, int width, String label, HunterAtlasCellKind kind) {
         int left = footprint.left() + PADDING + 2;
-        context.fill(left, top, left + SWATCH, top + text.fontHeight, kind.color());
-        context.drawText(text, text.trimToWidth(label, Math.max(0, width - SWATCH - PADDING * 3)), left + SWATCH + PADDING, top, LEGEND_TEXT, true);
+        context.fill(left, top, left + SWATCH, top + HunterMapFont.height(text), kind.color());
+        HunterMapFont.draw(context, text, HunterMapFont.trim(text, label, Math.max(0, width - SWATCH - PADDING * 3)), left + SWATCH + PADDING, top, LEGEND_TEXT);
     }
 
     private void row(DrawContext context, TextRenderer text, int top, int width, String label, int color, int thickness) {
-        int left = footprint.left() + PADDING + 2, middle = top + text.fontHeight / 2;
+        int left = footprint.left() + PADDING + 2, middle = top + HunterMapFont.height(text) / 2;
         for (int dash = 0; dash < SWATCH; dash += DASH * 2) context.fill(left + dash, middle, left + dash + DASH, middle + thickness, color);
-        context.drawText(text, text.trimToWidth(label, Math.max(0, width - SWATCH - PADDING * 3)), left + SWATCH + PADDING, top, LEGEND_TEXT, true);
+        HunterMapFont.draw(context, text, HunterMapFont.trim(text, label, Math.max(0, width - SWATCH - PADDING * 3)), left + SWATCH + PADDING, top, LEGEND_TEXT);
     }
 }

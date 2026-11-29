@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.map.screen;
 
+import com.hunterbuddy.behavior.hunter.map.scale.HunterMapFont;
 import com.hunterbuddy.behavior.bot.CoordinateCensor;
 import com.hunterbuddy.behavior.hunter.journal.activity.HunterActivity;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlas;
@@ -68,7 +69,7 @@ final class HunterMapRender {
 
     private int top() { return (int) view.get().screen().minZ(); }
 
-    int bottom() { return HunterMapLayout.bottom(text.get().fontHeight); }
+    int bottom() { return HunterMapLayout.bottom(HunterMapFont.height(text.get())); }
 
     void drawStatusTooltip(DrawContext context, int mouseX, int mouseY) {
         statusBar.tooltip(context, new HunterMapMouse(mouseX, mouseY));
@@ -112,7 +113,7 @@ final class HunterMapRender {
         canvas.drawTerrain(atlas, 1);
         if (overlay.getAsBoolean()) canvas.overlayBands(HunterAtlasMaps.atlas(server, shown.opposite()), shown.opposite().project(1));
         canvas.drawLines(atlas, 1, layer);
-        if (targetShown.getAsBoolean() && mouse.z() >= top() && mouse.z() < screen.height - bottom()) canvas.highlight(atlas, canvas.target(atlas), HunterMapTheme.ACCENT);
+        if (targetShown.getAsBoolean() && mouse.z() >= top() && mouse.z() < screen.height - bottom()) canvas.highlight(atlas, canvas.target(atlas), HunterMapTheme.HOVER_OUTLINE);
         canvas.selectionPlan(HunterSelectionView.shown(server), shown);
         canvas.glyphs().activity(HunterActivity.current(server), shown, 1);
         drawPlayer(canvas);
@@ -137,11 +138,11 @@ final class HunterMapRender {
     private void shortTooltip(DrawContext context, String shown, int mouseX, int mouseY, int color) {
         TextRenderer textRenderer = text.get();
         String label = CoordinateCensor.apply(shown);
-        int x = Math.clamp(mouseX + 12, MARGIN, Math.max(MARGIN, screen.width - textRenderer.getWidth(label) - MARGIN - TOOLTIP_SWATCH));
-        int y = Math.clamp(mouseY + 12, top(), Math.max(top(), screen.height - bottom() - textRenderer.fontHeight - MARGIN));
-        context.fill(x - TOOLTIP_PADDING, y - TOOLTIP_PADDING, x + TOOLTIP_SWATCH + textRenderer.getWidth(label) + TOOLTIP_PADDING,
-            y + textRenderer.fontHeight + TOOLTIP_PADDING, HunterMapTheme.TOOLTIP_BACKGROUND);
-        context.fill(x, y + 1, x + TOOLTIP_SWATCH - TOOLTIP_PADDING, y + textRenderer.fontHeight - 1, color);
-        context.drawTextWithShadow(textRenderer, label, x + TOOLTIP_SWATCH, y, TEXT_COLOR);
+        int x = Math.clamp(mouseX + 12, MARGIN, Math.max(MARGIN, screen.width - HunterMapFont.width(textRenderer, label) - MARGIN - TOOLTIP_SWATCH));
+        int y = Math.clamp(mouseY + 12, top(), Math.max(top(), screen.height - bottom() - HunterMapFont.height(textRenderer) - MARGIN));
+        context.fill(x - TOOLTIP_PADDING, y - TOOLTIP_PADDING, x + TOOLTIP_SWATCH + HunterMapFont.width(textRenderer, label) + TOOLTIP_PADDING,
+            y + HunterMapFont.height(textRenderer) + TOOLTIP_PADDING, HunterMapTheme.TOOLTIP_BACKGROUND);
+        context.fill(x, y + 1, x + TOOLTIP_SWATCH - TOOLTIP_PADDING, y + HunterMapFont.height(textRenderer) - 1, color);
+        HunterMapFont.draw(context, textRenderer, label, x + TOOLTIP_SWATCH, y, TEXT_COLOR);
     }
 }

@@ -6,7 +6,6 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.Collections;
 import java.util.HashSet;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchControl;
-import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionChains;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterSettings;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterPlayerView;
@@ -34,7 +33,6 @@ import com.hunterbuddy.behavior.hunter.crossing.passage.HunterPassageZones;
 import java.util.ArrayList;
 import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionPlanner;
 import java.util.List;
-import java.util.function.LongPredicate;
 import java.util.Objects;
 import java.util.Set;
 import net.minecraft.util.math.BlockPos;
@@ -96,13 +94,6 @@ public final class HunterLineRun {
     public boolean planningPending() { return planning != null && !planning.done(); }
 
     public boolean lineToFly() { return lineActive() || linePlanned(); }
-
-    public void planLine(HunterSelectionChains.Axis half, HunterDimension from, double heading, LongPredicate trail) {
-        cancelPlanning();
-        HunterLineTracks.Projection projection = HunterLineTracks.projection(from, settings, player.viewDistance());
-        planningHeading = heading;
-        planning = HunterSelectionPlanner.submit(HunterSelectionPlanner.Lane.FLIGHT, () -> HunterLineTracks.ordered(List.of(HunterSelectionChains.single(half, trail, projection.viewCells())), projection, runtime::log));
-    }
 
     private void cancelPlanning() {
         if (planning != null) planning.cancel();

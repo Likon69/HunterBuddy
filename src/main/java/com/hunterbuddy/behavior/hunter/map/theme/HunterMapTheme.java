@@ -59,6 +59,8 @@ public final class HunterMapTheme {
     public static final int SCREEN_BACKGROUND = 0xff0d131e;
     public static final int TOOLTIP_BACKGROUND = 0xee172437;
     public static final int SELECTED = 0xffd98bbd;
+    public static final int TARGET_RING = 0xffe2e8f0;
+    public static final int HOVER_OUTLINE = 0x99b4c2d4;
     public static final int PLAN_REACHED = 0xff4fd1a5;
     public static final int PLAN_UNREACHED = 0xffe0a040;
     public static final int PORTAL_BOT = 0xff9a6bff;

@@ -72,17 +72,15 @@ public final class HunterAtlasStatus {
         for (HunterAtlasData.Mark mark : map.marks(HunterAtlasData.Marker.FRONTIER)) {
             if (!mark.id().startsWith(HunterAtlas.EXIT_PREFIX)) continue;
             HunterExit exit = registered.get(mark.id());
-            boolean settled = exit == null ? grid.trailMap().followed(mark.cell(), grid.trailMap().width()) : !exit.open() || exit.entry() != mark.cell() || received(exit, grid);
+            boolean settled = exit == null ? grid.trailMap().followed(mark.cell(), grid.trailMap().width()) : !exit.open() || exit.entry() != mark.cell();
             if (settled) map.unmark(mark);
         }
         for (var entry : registered.entrySet()) {
-            if (entry.getValue().open() && !received(entry.getValue(), grid)) map.mark(new HunterAtlasData.Mark(entry.getKey(), HunterAtlasData.Marker.FRONTIER, entry.getValue().entry()));
+            if (entry.getValue().open()) map.mark(new HunterAtlasData.Mark(entry.getKey(), HunterAtlasData.Marker.FRONTIER, entry.getValue().entry()));
         }
         List<String> listed = map.marks(HunterAtlasData.Marker.FRONTIER).stream().map(mark -> (mark.id().startsWith(HunterAtlas.EXIT_PREFIX) ? "exit:" : "legacy:") + mark.id()).sorted().toList();
         if (map.frontierMarksChanged(listed.toString())) route.runtime().log("ATLAS_FRONTIER_MARKS dim=" + dimension + " count=" + listed.size() + " marks=" + listed);
     }
-
-    private static boolean received(HunterExit exit, HunterGrid grid) { return !exit.cells().isEmpty() && exit.cells().stream().allMatch(grid::wasReceived); }
 
     private void publishEnd(HunterAtlas map) {
         MinecraftClient client = MinecraftClient.getInstance();

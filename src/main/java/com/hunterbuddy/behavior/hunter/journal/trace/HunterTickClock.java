@@ -10,14 +10,23 @@ public final class HunterTickClock {
     private static final Map<String, Long> STAGES = new LinkedHashMap<>();
     private static long started;
     private static long marked;
+    private static volatile long beganAt = System.nanoTime();
+    private static volatile boolean expected;
 
     private HunterTickClock() {}
 
     public static void begin() {
         STAGES.clear();
         started = System.nanoTime();
+        beganAt = started;
         marked = started;
     }
+
+    public static void expect(boolean value) { expected = value; }
+
+    public static boolean expected() { return expected; }
+
+    public static long millisSinceTick() { return (System.nanoTime() - beganAt) / NANOS_PER_MILLI; }
 
     public static void stage(String name) {
         long now = System.nanoTime();

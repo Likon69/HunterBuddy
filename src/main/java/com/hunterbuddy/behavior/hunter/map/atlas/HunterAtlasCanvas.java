@@ -21,18 +21,17 @@ public final class HunterAtlasCanvas {
     private static final int PORTAL_HALF_HEIGHT = 6;
     private static final int PORTAL_LETTER_OFFSET_X = 2;
     private static final int PORTAL_LETTER_OFFSET_Y = 3;
-    private static final int HOVER_CELL_ALPHA = 0x40000000;
     private static final int VISIT_HALF = 4;
     private static final int VISIT_LABEL_GAP = 2;
     private static final int VISIT_LABEL_CHARACTER_PIXELS = 6;
     private static final int VISIT_LABEL_HEIGHT = 9;
     private static final long NO_VISIT = Long.MIN_VALUE;
     private static final int HIGHWAY_COLOR = 0x66a0a0a0;
-    private static final int SELECTED_COLOR = HunterMapTheme.SELECTED;
-    private static final int PLAN_REACHED_COLOR = HunterMapTheme.PLAN_REACHED & 0xffffff | 0x4d000000;
-    private static final int PLAN_UNREACHED_COLOR = HunterMapTheme.PLAN_UNREACHED & 0xffffff | 0x4d000000;
+    private static final int PLAN_ALPHA = 0x26000000;
+    private static final int PLAN_REACHED_COLOR = HunterMapTheme.PLAN_REACHED & 0xffffff | PLAN_ALPHA;
+    private static final int PLAN_UNREACHED_COLOR = HunterMapTheme.PLAN_UNREACHED & 0xffffff | PLAN_ALPHA;
     private static final int RETURN_POINT_COLOR = 0xff4de1ff;
-    private static final int VEIL_COLOR = HunterMapTheme.SELECTED & 0xffffff | 0x59000000;
+    private static final int VEIL_COLOR = HunterMapTheme.SELECTED & 0xffffff | PLAN_ALPHA;
     private static final int STEP_RADIUS = 8;
     private static final int STEP_FILL = HunterMapTheme.STEP_FILL;
     private static final HunterGroundPoint NOWHERE = new HunterGroundPoint(-1e9, -1e9);
@@ -255,13 +254,17 @@ public final class HunterAtlasCanvas {
     }
 
     public void selected(HunterAtlasTarget target) {
-        if (target != null) glyphs.ring(point(HunterCell.x(target.cell()) + .5, HunterCell.z(target.cell()) + .5), SELECTED_COLOR);
+        if (target != null) glyphs.selectedTarget(point(HunterCell.x(target.cell()) + .5, HunterCell.z(target.cell()) + .5));
     }
 
     void highlightTrailCell(HunterAtlasScene.Frame frame, long cell, int color) {
         int x = HunterCell.x(cell), z = HunterCell.z(cell);
         if (!frame.trailAt(x, z)) return;
-        area(new HunterAtlasTerrainTile.Rect(x, z, 1, 1, color, HunterAtlasCellKind.DECORATION), 1, color & 0xffffff | HOVER_CELL_ALPHA);
+        HunterGroundPoint[] corners = {point(x, z), point(x + 1, z), point(x + 1, z + 1), point(x, z + 1)};
+        for (int edge = 0; edge < corners.length; edge++) {
+            HunterGroundPoint a = corners[edge], b = corners[(edge + 1) % corners.length];
+            surface.line(new Segment(a.x(), a.z(), b.x(), b.z()), color, 1, 0, false);
+        }
     }
 
     private long visitAt(HunterAtlas atlas) {
