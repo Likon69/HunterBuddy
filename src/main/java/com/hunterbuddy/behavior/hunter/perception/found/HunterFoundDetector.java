@@ -15,6 +15,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.IntConsumer;
 import java.util.function.Predicate;
 
 public final class HunterFoundDetector {
@@ -22,11 +23,17 @@ public final class HunterFoundDetector {
 
     public HunterFoundSite detect(HunterDimension dimension, HunterGrid grid, double x, double z, long now,
                                   HunterSegment trail, HunterSettings settings, Predicate<HunterSignal> ignored) {
+        return detect(dimension, grid, x, z, now, trail, settings, ignored, chunks -> {});
+    }
+
+    public HunterFoundSite detect(HunterDimension dimension, HunterGrid grid, double x, double z, long now,
+                                  HunterSegment trail, HunterSettings settings, Predicate<HunterSignal> ignored, IntConsumer constructionChunks) {
         HunterTuning tuning = settings.tuning();
+        HunterFoundThresholds limits = HunterFoundThresholds.of(settings);
         List<HunterSignal> selected = new ArrayList<>();
         List<HunterSignal> construction = new ArrayList<>();
         Set<Long> chunks = new HashSet<>();
-        for (HunterSignal signal : grid.signals(x, z, settings.integer("found-radius"), now, settings.signalPolicy())) {
+        for (HunterSignal signal : grid.signals(x, z, limits.radius(), now, settings.signalPolicy())) {
             if (ignored.test(signal) || highways.distance(dimension, signal.x(), signal.z()) <= tuning.highwayTolerance() || nearHub(grid, signal, tuning)) continue;
             switch (signal.kind()) {
                 case SHULKER, CHEST, CONTAINER_OPEN, BED, TAMED, FRAME, ARMOR_STAND, SIGN, ROOF_BLOCK, ROOF_HOLE -> selected.add(signal);
@@ -39,28 +46,21 @@ public final class HunterFoundDetector {
                 default -> {}
             }
         }
-        if (chunks.size() >= settings.integer("found-construction-chunks")) selected.addAll(construction);
+        constructionChunks.accept(chunks.size());
+        if (chunks.size() >= limits.constructionChunks()) selected.addAll(construction);
         Map<HunterSignal.Kind, Long> counts = new EnumMap<>(HunterSignal.Kind.class);
         for (HunterSignal signal : selected) counts.merge(signal.kind(), signal.count(), Long::sum);
-        long storage = count(counts, HunterSignal.Kind.SHULKER, HunterSignal.Kind.CHEST, HunterSignal.Kind.CONTAINER_OPEN);
-        long life = count(counts, HunterSignal.Kind.BED, HunterSignal.Kind.TAMED, HunterSignal.Kind.FRAME, HunterSignal.Kind.ARMOR_STAND, HunterSignal.Kind.SIGN);
-        long support = storage + count(counts, HunterSignal.Kind.PLAYER_BLOCK, HunterSignal.Kind.ROOF_BLOCK, HunterSignal.Kind.ROOF_HOLE);
+        HunterFoundCounts totals = HunterFoundCounts.of(counts);
         HunterFoundSite.Kind kind;
-        if (storage >= settings.integer("found-stash-storage") && count(counts, HunterSignal.Kind.SHULKER) >= settings.integer("found-stash-shulkers")) {
+        if (totals.storage() >= limits.stashStorage() && totals.shulkers() >= limits.stashShulkers()) {
             kind = HunterFoundSite.Kind.STASH;
-        } else if (life >= settings.integer("found-base-life") && support >= settings.integer("found-base-support")) {
+        } else if (totals.life() >= limits.baseLife() && totals.support() >= limits.baseSupport()) {
             kind = HunterFoundSite.Kind.BASE;
         } else return null;
         double total = selected.stream().mapToDouble(HunterSignal::count).sum();
         double centerX = selected.stream().mapToDouble(signal -> signal.x() * (double) signal.count()).sum() / total;
         double centerZ = selected.stream().mapToDouble(signal -> signal.z() * (double) signal.count()).sum() / total;
         return new HunterFoundSite(kind, dimension, centerX, centerZ, counts);
-    }
-
-    private long count(Map<HunterSignal.Kind, Long> counts, HunterSignal.Kind... kinds) {
-        long total = 0;
-        for (HunterSignal.Kind kind : kinds) total += counts.getOrDefault(kind, 0L);
-        return total;
     }
 
     private boolean nearHub(HunterGrid grid, HunterSignal signal, HunterTuning tuning) {

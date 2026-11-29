@@ -40,6 +40,8 @@ public final class HunterFoundWatch {
     private HunterPilotState attempted;
     private HunterFoundSite latest;
     private long lastTick = -20;
+    private final HunterFoundMeasures measures = new HunterFoundMeasures();
+    private final HunterFoundDistances distances = new HunterFoundDistances();
     private final Queue<HunterSignal> fresh = new ConcurrentLinkedQueue<>();
     private final java.util.Map<String, String> seeds = new java.util.concurrent.ConcurrentHashMap<>();
     private double playerX;
@@ -64,11 +66,20 @@ public final class HunterFoundWatch {
     public HunterFoundSite latest() { return latest; }
     public List<HunterFoundSite> reported() { return List.copyOf(reported); }
 
+    public HunterFoundMeasure measure(HunterFoundSite site, HunterGrid grid) {
+        return measures.of(site).orElseGet(() -> HunterFoundMeasure.recalculated(site, settings, grid, distances));
+    }
+
+    public void endRun() { measures.clear(); }
+
+    void keepMeasure(HunterFoundSite site, HunterFoundMeasure measure) { measures.keep(site, measure); }
+
     public CompletableFuture<HunterPilotState> loading() {
         if (!server.equals(world.server()) || loading == null) {
             flush();
             server = world.server();
             reported.clear();
+            measures.clear();
             latest = null;
             restored = null;
             attempted = null;
@@ -103,8 +114,10 @@ public final class HunterFoundWatch {
 
     private void judge(HunterGrid grid, double centerX, double centerZ, String seed, long tick) {
         HunterSegment segment = trail.get();
+        int[] constructionChunks = {HunterFoundMeasure.UNMEASURED};
         HunterFoundSite found = detector.detect(world.dimension(), grid, centerX, centerZ, System.currentTimeMillis(), segment, settings,
-            signal -> ignored.test(signal) || passages.near(world.dimension(), signal, regions.memory().server(world.server()), restored.crossings()));
+            signal -> ignored.test(signal) || passages.near(world.dimension(), signal, regions.memory().server(world.server()), restored.crossings()),
+            chunks -> constructionChunks[0] = chunks);
         if (found == null || known(found)) return;
         seeds.put(found.waypoint(), seed);
         String message = "FOUND kind=" + found.kind() + " dim=" + found.dimension() + " center=" + found.center()
@@ -112,6 +125,9 @@ public final class HunterFoundWatch {
             + " seed=" + seed + " distance=" + Math.round(Math.hypot(found.x() - playerX, found.z() - playerZ));
         log.accept(message);
         announce.accept("HunterBot " + message);
+        HunterFoundMeasure measure = HunterFoundMeasure.detected(found, settings, grid, constructionChunks[0], distances);
+        keepMeasure(found, measure);
+        log.accept(measure.line(found));
         pin.accept(found);
         reported.add(found);
         latest = found;

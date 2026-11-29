@@ -2,7 +2,6 @@ package com.hunterbuddy.behavior.hunter.map.atlas;
 
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterRegionMemory;
-import com.hunterbuddy.behavior.hunter.perception.found.HunterFoundSite;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterWorldSession;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
@@ -49,20 +48,13 @@ public final class HunterAtlasStatus {
         map.fates(fates(grid, dimension));
         map.activity(botHere ? activity() : HunterAtlasData.Activity.elsewhere(world.dimension().name()));
         publishExits(map, grid, dimension);
-        publishFound(map, dimension);
+        publishFound(map, grid, dimension);
         publishNodes(map, grid, dimension);
         if (botHere) publishEnd(map);
     }
 
-    private void publishFound(HunterAtlas map, HunterDimension dimension) {
-        for (HunterFoundSite site : route.runtime().found().reported()) {
-            if (site.dimension() != dimension) continue;
-            String id = "found:" + site.waypoint();
-            String seed = route.runtime().found().seed(site);
-            map.mark(new HunterAtlasData.Mark(id, HunterAtlasData.Marker.BASE, HunterCell.key(Math.floorDiv((int) Math.round(site.x()), 16),
-                Math.floorDiv((int) Math.round(site.z()), 16))));
-            map.note(id, site.kind() + " | " + site.evidenceText() + (seed.isEmpty() ? "" : " | seed=" + seed));
-        }
+    private void publishFound(HunterAtlas map, HunterGrid grid, HunterDimension dimension) {
+        HunterFoundMarks.publish(map, dimension, route.runtime().found(), grid);
     }
 
     private void publishNodes(HunterAtlas map, HunterGrid grid, HunterDimension dimension) {
