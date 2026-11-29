@@ -6,7 +6,7 @@ import java.util.Set;
 import java.util.function.Predicate;
 
 final class HunterAtlasOverlay {
-    private static final int LINE_ALPHA = 0xcc000000;
+    private static final int LINE_ALPHA = 0x80000000;
     private static final int LINE = HunterMapTheme.OVERLAY & 0xffffff | LINE_ALPHA;
     private final HunterAtlasCanvas.Surface surface;
     private final HunterAtlasCanvas.View view;
