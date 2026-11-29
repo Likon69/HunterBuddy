@@ -15,6 +15,7 @@ final class HunterExitArrival {
     private final HunterRunState runState;
     private final HunterCurrentReturn currentReturn;
     private final HunterExitPeeks peeks;
+    private final java.util.Map<String, String> keptNotes = new java.util.HashMap<>();
     private final HunterNewExits newExits;
     private final HunterFrontDeparture frontDeparture;
 
@@ -50,9 +51,20 @@ final class HunterExitArrival {
     }
 
     void closeReceived() {
-        exits.open(session.dimension()).stream().filter(exit -> !peeks.reserves(exit)
-            && !HunterExitRegistry.user(exit)).filter(exit -> exit.cells().stream().noneMatch(position::touchesUnreceived))
-            .map(HunterExit::id).forEach(id -> exits.close(id, "received"));
+        for (HunterExit exit : exits.open(session.dimension())) {
+            boolean reserved = peeks.reserves(exit);
+            boolean user = HunterExitRegistry.user(exit);
+            long unreceived = exit.cells().stream().filter(position::touchesUnreceived).count();
+            if (!reserved && !user && unreceived == 0) exits.close(exit.id(), "received");
+            else noteKept(exit, reserved, user, unreceived);
+        }
+    }
+
+    private void noteKept(HunterExit exit, boolean reserved, boolean user, long unreceived) {
+        String signature = exit.status() + "/" + reserved + "/" + user + "/" + exit.cells().size() + "/" + unreceived;
+        if (signature.equals(keptNotes.put(exit.id(), signature))) return;
+        runtime.log("EXIT_OPEN_KEPT exit=" + Integer.toHexString(exit.id().hashCode()) + " status=" + exit.status() + " reservedByPeek=" + reserved
+            + " user=" + user + " cells=" + exit.cells().size() + " cellsWithUnreceivedNeighbour=" + unreceived);
     }
 
     HunterExitArrival(HunterExitRegistry exits, HunterRouteSession session, HunterPilotPosition position, HunterRouteRuntime runtime, HunterRunState runState, HunterCurrentReturn currentReturn, HunterExitPeeks peeks, HunterNewExits newExits, HunterFrontDeparture frontDeparture) {

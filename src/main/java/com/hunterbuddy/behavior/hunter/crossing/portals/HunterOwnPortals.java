@@ -25,6 +25,7 @@ public final class HunterOwnPortals {
     private final HunterRunState runState;
     private final HunterRouteRuntime runtime;
     private final HunterUserPortals userPortals;
+    private final HunterPortalPlatforms platforms = new HunterPortalPlatforms();
 
 
 
@@ -101,6 +102,8 @@ public final class HunterOwnPortals {
     private record Reach(HunterPortal portal, double length) {}
 
     public HunterUserPortals userPortals() { return userPortals; }
+
+    public HunterPortalPlatforms platforms() { return platforms; }
 
 
     public HunterOwnPortals(HunterBranchChoice choice, HunterSkipMemory skipMemory, HunterRouteSession session, HunterNavigation navigation, HunterPlayerView player, HunterRunState runState, HunterRouteRuntime runtime, HunterUserPortals userPortals) {

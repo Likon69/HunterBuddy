@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.flight.following;
 
+import com.hunterbuddy.behavior.hunter.flight.travel.HunterTravelTree;
 import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
@@ -33,7 +34,8 @@ public final class HunterTrailCourse extends HunterNativeCourse {
 
     HunterTrailCourse(HunterRoute route, FlightPlan plan, Supplier<BlockPos> destination) {
         super(plan, route.settings(), destination, route.runtime()::log, route.flightDistance(),
-            () -> route.crossingRun().flightHeld(route.session().dimension()), route.crossingRun().ascentShaft()::contains, route.lava()::onEscapePlatform);
+            () -> route.crossingRun().flightHeld(route.session().dimension()), route.crossingRun().ascentShaft()::contains, route.lava()::onEscapePlatform,
+            HunterTravelTree.portalTakeoff(route, plan));
         this.route = route;
     }
 

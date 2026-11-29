@@ -24,12 +24,17 @@ public final class HunterStepOnto extends Action {
     public static final double FINAL_REACH = 0.25;
     private final double reach;
     private final boolean running;
+    private final boolean stoppedByServerRollback;
     private int ticks;
+    private boolean rollbackNoted;
 
     public HunterStepOnto(HunterCheckContext check, Supplier<BlockPos> target) { this(check, target, false, FINAL_REACH); }
 
-    public HunterStepOnto(HunterCheckContext check, Supplier<BlockPos> target, boolean running, double reach) {
+    public HunterStepOnto(HunterCheckContext check, Supplier<BlockPos> target, boolean running, double reach) { this(check, target, running, reach, false); }
+
+    public HunterStepOnto(HunterCheckContext check, Supplier<BlockPos> target, boolean running, double reach, boolean stoppedByServerRollback) {
         super("walk-onto-aerial-cell");
+        this.stoppedByServerRollback = stoppedByServerRollback;
         this.check = check;
         this.target = target;
         this.running = running;
@@ -37,7 +42,7 @@ public final class HunterStepOnto extends Action {
     }
 
     @Override
-    protected void onActionStart(TickContext ctx) { ticks = 0; }
+    protected void onActionStart(TickContext ctx) { ticks = 0; rollbackNoted = false; }
 
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
@@ -47,6 +52,11 @@ public final class HunterStepOnto extends Action {
             BlockPos cell = target.get();
             var world = check.route().world();
             if (cell == null || !world.loaded(cell) || !world.inBounds(cell.up())) return fail(FailureCode.UNREACHABLE, "aerial walk target is unavailable");
+            if (stoppedByServerRollback && check.platformWalk().rolledBack(check.platform().cell(), sensors.setbacks())) {
+                if (!rollbackNoted) check.route().runtime().log("STEP_ONTO_STOPPED reason=server-rollback setbacks=" + check.platformWalk().setbacksSince(sensors.setbacks()) + " air=" + check.platformWalk().airPlatform());
+                rollbackNoted = true;
+                return fail(FailureCode.REFUSED, "the server rolled the walk back");
+            }
             if (!HunterPortalGeometry.supported(world, cell)) return fail(FailureCode.REFUSED, "aerial walk target has no solid support");
             double dx = cell.getX() + 0.5 - sensors.x();
             double dz = cell.getZ() + 0.5 - sensors.z();

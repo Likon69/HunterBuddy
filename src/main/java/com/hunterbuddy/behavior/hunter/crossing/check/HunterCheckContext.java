@@ -14,6 +14,7 @@ import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalShape;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirAnchorTree;
 import net.minecraft.block.Blocks;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterReusedPortal;
+import com.hunterbuddy.behavior.hunter.crossing.approach.HunterPlatformWalk;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirPlatform;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterDropFlight;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterGroundBelow;
@@ -46,6 +47,7 @@ public final class HunterCheckContext {
     private final HunterCrossingAim aim = new HunterCrossingAim();
     private final HunterReusedPortal reused = new HunterReusedPortal();
     private final HunterAirPlatform platform = new HunterAirPlatform();
+    private final HunterPlatformWalk platformWalk = new HunterPlatformWalk(() -> drop().cut() != null);
     private final HunterDropFlight drop = new HunterDropFlight();
 
     public HunterCheckContext(HunterRoute route, HunterNode node, HunterCheckPoint point) {
@@ -231,6 +233,7 @@ public final class HunterCheckContext {
     public HunterReusedPortal reused() { return reused; }
 
     public HunterAirPlatform platform() { return platform; }
+    public HunterPlatformWalk platformWalk() { return platformWalk; }
 
     public String placementState() {
         var world = route.world();

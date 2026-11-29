@@ -8,6 +8,7 @@ import com.hunterbuddy.behavior.hunter.crossing.approach.HunterHandOffToAirAppro
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckContext;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirApproach;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirLeg;
+import com.hunterbuddy.behavior.hunter.flight.takeoff.HunterPortalPlatformTakeoff;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
@@ -76,7 +77,12 @@ public final class HunterTravelTree {
 
     private static HunterNativeCourse course(HunterRoute route, FlightPlan plan) {
         return new HunterNativeCourse(plan, route.settings(), () -> plan.course().destination(), route.runtime()::log, route.flightDistance(),
-            () -> route.crossingRun().flightHeld(route.session().dimension()), route.crossingRun().ascentShaft()::contains, route.lava()::onEscapePlatform);
+            () -> route.crossingRun().flightHeld(route.session().dimension()), route.crossingRun().ascentShaft()::contains,
+            route.lava()::onEscapePlatform, portalTakeoff(route, plan));
+    }
+
+    public static HunterPortalPlatformTakeoff portalTakeoff(HunterRoute route, FlightPlan plan) {
+        return new HunterPortalPlatformTakeoff(plan, () -> HunterDimension.from(route.player().dimensionKey()), route.ownPortals().platforms(), route.runtime()::log);
     }
 
     public static Node portalLanding(HunterCheckContext check, Supplier<BlockPos> target) {

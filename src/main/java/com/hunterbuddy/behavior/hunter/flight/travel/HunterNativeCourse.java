@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.flight.travel;
 
+import com.hunterbuddy.behavior.hunter.flight.takeoff.HunterPortalPlatformTakeoff;
 import com.hunterbuddy.behavior.core.result.FailureCode;
 import com.hunterbuddy.behavior.core.runtime.Key;
 import com.hunterbuddy.behavior.core.runtime.Node;
@@ -35,16 +36,18 @@ public class HunterNativeCourse {
 
     private final java.util.function.Predicate<BlockPos> ownShaft;
     private final java.util.function.Predicate<Sensors> ownPlatform;
+    private final HunterPortalPlatformTakeoff portalTakeoff;
     private static final int MAX_TAKEOFF_RETRIES = 3;
     private static final int TAKEOFF_PILLAR_BLOCKS = 3;
 
     public HunterNativeCourse(FlightPlan plan, HunterSettings settings, Supplier<BlockPos> destination,
                               Consumer<String> log, HunterFlightDistance flightDistance, java.util.function.BooleanSupplier flightHeld,
-                              java.util.function.Predicate<BlockPos> ownShaft, java.util.function.Predicate<Sensors> ownPlatform) {
+                              java.util.function.Predicate<BlockPos> ownShaft, java.util.function.Predicate<Sensors> ownPlatform, HunterPortalPlatformTakeoff portalTakeoff) {
+        this.portalTakeoff = portalTakeoff;
         this.plan = plan;
         this.flightHeld = flightHeld;
         this.ownShaft = ownShaft;
-        this.ownPlatform = ownPlatform;
+        this.ownPlatform = sensors -> ownPlatform.test(sensors) || portalTakeoff.standingOnPlatform(sensors);
         this.settings = settings;
         this.destination = destination;
         this.log = log;
@@ -57,6 +60,8 @@ public class HunterNativeCourse {
     java.util.function.Predicate<BlockPos> ownShaft() { return ownShaft; }
 
     java.util.function.Predicate<Sensors> ownPlatform() { return ownPlatform; }
+
+    HunterPortalPlatformTakeoff portalTakeoff() { return portalTakeoff; }
 
     public Node flight() {
         return new BaritoneElytraTo(DESTINATION, plan.baritone(), plan.outputs(), this::noteAirborne).limit(Integer.MAX_VALUE);
@@ -97,6 +102,7 @@ public class HunterNativeCourse {
     String stuckReason() { return "takeoff failed after " + MAX_TAKEOFF_RETRIES + " retries"; }
     public void noteAirborne() {
         takeoffState.noteAirborne();
+        portalTakeoff.noteFlew();
         relaunchState.noteAirborne();
     }
     boolean pillarDry(Sensors sensors) {

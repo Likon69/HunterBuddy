@@ -86,11 +86,20 @@ public final class HunterChooseCrossingTarget extends Action {
 
     private void beginFlight(Sensors sensors) {
         int margin = check.route().settings().integer("lava-anchor-margin");
-        int altitude = startingAltitude(check.originDimension(), sensors.feetY(), HunterGroundBelow.lavaSurface(check.route().world(), check.journey().source().block()), margin);
+        OptionalInt lavaY = HunterGroundBelow.lavaSurface(check.route().world(), check.journey().source().block());
+        int altitude = startingAltitude(check.originDimension(), sensors.feetY(), lavaY, margin);
         if (check.inPlace()) altitude = HunterGroundBelow.raisedAltitude(altitude, HunterGroundBelow.waterSurface(check.route().world(), check.journey().source().block()), margin, HunterDropPhysics.predict(sensors).fall());
         double heading = Math.hypot(sensors.velocityX(), sensors.velocityZ()) > MIN_ARRIVAL_SPEED
             ? Math.atan2(sensors.velocityZ(), sensors.velocityX()) : check.route().branch().heading();
         check.aim().beginFlight(altitude, heading);
+        check.route().runtime().log(startAltitudeLine(check.originDimension(), sensors.feetY(), lavaY, margin, altitude, sensors.onGround()));
+    }
+
+    static String startAltitudeLine(HunterDimension origin, int feetY, OptionalInt lavaY, int margin, int flightY, boolean onGround) {
+        int targetY = origin == HunterDimension.NETHER ? Math.max(NETHER_MIN_BUILD_Y, flightY) : flightY;
+        return "CROSSING_START_ALTITUDE dim=" + origin + " onGround=" + onGround + " feetY=" + feetY + " lavaSurfaceY=" + (lavaY.isPresent() ? String.valueOf(lavaY.getAsInt()) : "none")
+            + " lavaClearanceY=" + (lavaY.isPresent() ? String.valueOf(HunterGroundBelow.lavaClearance(lavaY.getAsInt(), margin)) : "none") + " flightY=" + flightY + " targetY=" + targetY
+            + " margin=" + margin;
     }
 
     private void chooseReusedPortal(HunterGrid grid, HunterTrailChunks trail) {

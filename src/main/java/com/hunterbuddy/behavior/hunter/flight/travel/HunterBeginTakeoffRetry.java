@@ -17,6 +17,7 @@ public final class HunterBeginTakeoffRetry extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         course.takeoffState().beginRetry(ctx);
+        course.portalTakeoff().noteHandoffFailed(ctx.sensors());
         course.log().accept("FLIGHT_RETRY reason=takeoff-failed attempt=" + course.takeoffState().takeoffAttempts());
         return Success.INSTANCE;
     }

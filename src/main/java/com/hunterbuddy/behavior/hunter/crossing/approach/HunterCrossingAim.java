@@ -14,6 +14,9 @@ public final class HunterCrossingAim {
 
     static final int ATTEMPTS = 3;
     private final List<BlockPos> tried = new ArrayList<>();
+    private static final int MAX_CLIMB_RETRIES = 2;
+    private BlockPos climbFor;
+    private int climbRetries;
     private final List<BlockPos> earlier = new ArrayList<>();
     private BlockPos target;
     private int flightY;
@@ -43,6 +46,15 @@ public final class HunterCrossingAim {
     public boolean chosen() { return target != null; }
     boolean untried() { return tried.isEmpty(); }
     public void noteAirPassFailed() { airPassFailed = true; }
+
+    public int takeClimbRetry() {
+        if (target == null) return 0;
+        if (!target.equals(climbFor)) {
+            climbFor = target;
+            climbRetries = 0;
+        }
+        return climbRetries >= MAX_CLIMB_RETRIES ? 0 : ++climbRetries;
+    }
     public boolean airPassFailed() { return airPassFailed; }
     public void noteCutCaughtByLava() { cutCaughtByLava = true; }
     public boolean cutCaughtByLava() { return cutCaughtByLava; }

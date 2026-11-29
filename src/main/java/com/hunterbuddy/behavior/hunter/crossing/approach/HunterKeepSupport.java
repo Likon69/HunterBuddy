@@ -19,16 +19,18 @@ import net.minecraft.util.math.BlockPos;
 public final class HunterKeepSupport extends Decorator {
     private final Function<Sensors, BlockPos> support;
     private final Consumer<String> log;
+    private final HunterPlatformWalk walk;
     private Lease movement;
     private String lastState = "";
 
-    HunterKeepSupport(Function<Sensors, BlockPos> support, Consumer<String> log, Node main) {
+    HunterKeepSupport(Function<Sensors, BlockPos> support, Consumer<String> log, HunterPlatformWalk walk, Node main) {
         super("keep-support-between-crossing-steps", main);
+        this.walk = walk;
         this.support = support;
         this.log = log;
     }
 
-    public static Node during(HunterCheckContext check, Node main) { return new HunterKeepSupport(sensors -> support(check, sensors), check.route().runtime()::log, main); }
+    public static Node during(HunterCheckContext check, Node main) { return new HunterKeepSupport(sensors -> support(check, sensors), check.route().runtime()::log, check.platformWalk(), main); }
 
     private static BlockPos support(HunterCheckContext check, Sensors sensors) {
         if (check.failed() || check.finished() || check.sourcePortalLit() || sensors.gliding()
@@ -49,7 +51,8 @@ public final class HunterKeepSupport extends Decorator {
         if (refusal == null) {
             movement = ctx.leases().request(ctx.owner(), Set.of(Resource.MOVEMENT)).orElse(null);
             if (movement == null) refusal = "movement-held";
-            else ctx.outputs().movement(ctx.owner(), HunterHoldOnSupport.intent(ctx.sensors().x(), ctx.sensors().z(), cell, ctx.sensors().yaw()));
+            else ctx.outputs().movement(ctx.owner(), HunterHoldOnSupport.intent(ctx.sensors().x(), ctx.sensors().z(), cell, ctx.sensors().yaw(),
+                walk.allowed(cell, ctx.sensors().setbacks())));
         }
         note(refusal, cell);
         return result;

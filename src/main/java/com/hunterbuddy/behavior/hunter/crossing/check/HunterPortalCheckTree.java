@@ -93,7 +93,7 @@ public final class HunterPortalCheckTree {
                 new InventoryMilestone("note-recentring", ctx -> check.route().runtime().log("FRAME_BODY_RECENTRE check=" + check.id()
                     + " from=" + check.route().world().feet().toShortString() + " to=" + target.toShortString())),
                 new Timeout(PLACE_TICKS, new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK), LeasePolicy.WAIT,
-                    new HunterStepOnto(check, () -> target, false, HunterPortalSite.CENTRING_REACH))));
+                    new HunterStepOnto(check, () -> target, false, HunterPortalSite.CENTRING_REACH, true))));
         });
     }
 

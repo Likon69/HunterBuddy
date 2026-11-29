@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.crossing.approach;
 
+import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.core.runtime.Action;
 import com.hunterbuddy.behavior.core.result.FailureCode;
 import com.hunterbuddy.behavior.core.runtime.Key;
@@ -41,6 +42,7 @@ public final class HunterNoteStanding extends Action {
                 return fail(FailureCode.UNREACHABLE, "touched down without safe support near the crossing anchor");
             }
             check.platform().standOn(support.toImmutable());
+            check.route().ownPortals().platforms().note(HunterDimension.from(check.route().player().dimensionKey()), support);
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }

@@ -5,7 +5,6 @@ import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.search.HunterSearchTree;
 import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
 import java.util.List;
-import java.util.Objects;
 import java.util.function.Supplier;
 import net.minecraft.util.math.BlockPos;
 
@@ -18,10 +17,20 @@ public final class HunterAirApproach {
     private final boolean searchTarget;
     private final HunterApproachDirection direction = new HunterApproachDirection();
     private BlockPos destination;
+    private final HunterClimbRule climbRule;
 
     public HunterAirApproach(HunterRoute route, Supplier<BlockPos> target) { this(route, target, false); }
 
     public HunterAirApproach(HunterRoute route, Supplier<BlockPos> target, boolean searchTarget) {
+        this(route, target, searchTarget, null);
+    }
+
+    public HunterAirApproach(HunterRoute route, Supplier<BlockPos> target, HunterClimbRule climbRule) {
+        this(route, target, false, climbRule);
+    }
+
+    private HunterAirApproach(HunterRoute route, Supplier<BlockPos> target, boolean searchTarget, HunterClimbRule climbRule) {
+        this.climbRule = climbRule;
         this.route = route;
         this.target = target;
         this.searchTarget = searchTarget;
@@ -45,12 +54,25 @@ public final class HunterAirApproach {
         double distance = horizontalDistance(sensors, point);
         if (HunterApproachDirection.due(direction.aimed(), direction.refined(), distance <= route.settings().decimal("native-arrival-distance"), passed(sensors))) fixDirection(sensors, point, distance);
         BlockPos carrot = carrotBeyond(point, sensors);
-        if (destination == null || movedEnough(carrot)) destination = carrot;
+        BlockPos next = climbRule == null ? carrot : climbRule.goal(sensors, point, carrot, destination);
+        if (destination == null || movedEnough(next)) destination = next;
+    }
+
+    public boolean climbs() { return climbRule != null; }
+
+    public boolean climbBlocked() { return climbRule != null && climbRule.blocked(); }
+
+    public boolean climbRoom(Sensors sensors) { return climbRule != null && climbRule.room(sensors, target.get()); }
+
+    public void restartAim(Sensors sensors) {
+        if (climbRule != null) climbRule.restart();
+        reset();
+        aim(sensors);
     }
 
     public double heading() { return direction.aimed() ? Math.atan2(direction.z(), direction.x()) : Double.NaN; }
 
-    public BlockPos destination() { return Objects.requireNonNull(destination, "air approach is not aimed"); }
+    public BlockPos destination() { return commanded(); }
 
     public BlockPos point() { return target.get(); }
 

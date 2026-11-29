@@ -4,6 +4,7 @@ import com.hunterbuddy.behavior.core.runtime.Action;
 import com.hunterbuddy.behavior.core.result.FailureCode;
 import com.hunterbuddy.behavior.core.result.NodeResult;
 import com.hunterbuddy.behavior.core.result.OperationFailure;
+import com.hunterbuddy.behavior.core.result.Running;
 import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckContext;
@@ -30,6 +31,14 @@ public final class HunterPassedWithoutCut extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
+            int retry = leg.approach().climbs() && lavaFloorPass(ctx.sensors()) && !leg.approach().climbBlocked() && leg.approach().climbRoom(ctx.sensors())
+                ? check.aim().takeClimbRetry() : 0;
+            if (retry > 0) {
+                check.route().runtime().log("CLIMB_RETRY check=" + check.id() + " retry=" + retry + " feetY=" + ctx.sensors().feetY() + " " + figures(check, ctx.sensors()));
+                leg.approach().restartAim(ctx.sensors());
+                leg.watch().handOff();
+                return new Running("climbing, then approaching the same target again after a pass over lava");
+            }
             check.aim().noteAirPassFailed();
             if (failedTakeoff(leg.approach().passed(ctx.sensors()), leg.approach().distance(ctx.sensors()), HunterCrossingSiteRule.bound(check))) check.aim().noteTakeoffFailed();
             check.route().runtime().log(report(ctx));
@@ -40,6 +49,11 @@ public final class HunterPassedWithoutCut extends Action {
             return fail(FailureCode.UNREACHABLE, reason);
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
+    }
+
+    private boolean lavaFloorPass(Sensors sensors) {
+        HunterGroundBelow.Floor under = HunterGroundBelow.scan(check.route().world(), HunterDropPhysics.Motion.of(sensors).feet());
+        return under != null && under.lava() && !HunterGroundBelow.cutForCrossing(check.route().world(), sensors, check.route().settings().integer("lava-anchor-margin"), check.overWater());
     }
 
     static boolean failedTakeoff(boolean passed, double distance, double bound) { return !passed && distance > bound; }

@@ -7,6 +7,7 @@ import net.minecraft.util.math.Vec3d;
 import com.hunterbuddy.behavior.mc.runtime.Conditions;
 import java.util.Locale;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import net.minecraft.util.math.BlockPos;
 
@@ -17,13 +18,15 @@ public final class HunterTakeoffOwner {
     private final Consumer<String> log;
     private final Predicate<BlockPos> ownShaft;
     private final Predicate<Sensors> ownPlatform;
+    private final Function<Sensors, String> handoffFacts;
     private HunterTakeoffMode mode = HunterTakeoffMode.BARITONE;
     private int attempts;
     private boolean handoffLogged;
     private String aim = "";
 
-    public HunterTakeoffOwner(FlightPlan plan, Consumer<String> log, Predicate<BlockPos> ownShaft, Predicate<Sensors> ownPlatform) {
+    public HunterTakeoffOwner(FlightPlan plan, Consumer<String> log, Predicate<BlockPos> ownShaft, Predicate<Sensors> ownPlatform, Function<Sensors, String> handoffFacts) {
         this.plan = plan;
+        this.handoffFacts = handoffFacts;
         this.log = log;
         this.ownShaft = ownShaft;
         this.ownPlatform = ownPlatform;
@@ -39,7 +42,8 @@ public final class HunterTakeoffOwner {
         if (mode == HunterTakeoffMode.IN_PLACE) aim = aim(sensors);
         if (mode == HunterTakeoffMode.BARITONE && !handoffLogged) {
             handoffLogged = true;
-            log.accept("TAKEOFF_MODE mode=baritone result=handoff");
+            log.accept("TAKEOFF_MODE mode=baritone result=handoff" + handoffFacts.apply(sensors) + " ownShaft=" + HunterVoidAhead.inOwnShaft(plan.world(), plan.world().feet(), ownShaft)
+                + " ownPlatform=" + ownPlatform.test(sensors));
         }
         return mode != HunterTakeoffMode.BARITONE;
     }

@@ -14,6 +14,7 @@ import com.hunterbuddy.behavior.hunter.crossing.portals.HunterSeenPortalBudget;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAimAirApproach;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirAnchorTree;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirApproach;
+import com.hunterbuddy.behavior.hunter.flight.anchor.HunterClimbRule;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirDropTree;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirLeg;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterWatchAirFlight;
@@ -74,7 +75,9 @@ public final class HunterAirCrossing {
     }
 
     private static Node awaitOnSupport(HunterCheckContext check) {
-        return new WaitUntil(new Condition("feet-centred-on-the-support", sensors -> HunterHoldOnSupport.centred(check, sensors)), CENTRE_WAIT_TICKS);
+        return new WaitUntil(new Condition("feet-on-the-support-centred-on-ground", sensors -> HunterHoldOnSupport.mayContinue(
+            HunterHoldOnSupport.onSupport(check), HunterHoldOnSupport.centred(check, sensors), check.platformWalk().airPlatform(),
+            check.platformWalk().rolledBack(check.platform().cell(), sensors.setbacks()))), CENTRE_WAIT_TICKS);
     }
 
     private static Node awaitPlacedCells(HunterCheckContext check) {
@@ -119,7 +122,7 @@ public final class HunterAirCrossing {
     }
 
     private static Node reachAirPoint(HunterCheckContext check, HunterCrossingDropSite site, HunterCheckRecord.Result failure) {
-        HunterAirLeg leg = new HunterAirLeg(new HunterAirApproach(check.route(), check.aim()::target), new HunterWatchAirFlight(check.route(), check.aim()::shiftNumber), site::cutReady);
+        HunterAirLeg leg = new HunterAirLeg(new HunterAirApproach(check.route(), check.aim()::target, new HunterClimbRule(check.route(), HunterChooseCrossingTarget.NETHER_MAX_Y)), new HunterWatchAirFlight(check.route(), check.aim()::shiftNumber), site::cutReady);
         return new Sequence("reach-air-crossing-point",
             new HunterAimAirApproach(leg.approach()),
             HunterTreeKit.steadyFlight(check.route(), holdChestPiece(check)),
