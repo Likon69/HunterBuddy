@@ -68,268 +68,268 @@ public final class HunterSettings {
 
     public void register(SettingGroup group) {
         if (waypoints != null) return;
-        waypoints = group.add(new BoolSetting.Builder().name("hunter-waypoints").description("Publish only confirmed topology nodes to Xaero.").defaultValue(true).build());
-        announcements = group.add(new BoolSetting.Builder().name("hunter-announcements").description("Announce new nodes and changed shadow decisions in chat.")
+        waypoints = group.add(new BoolSetting.Builder().name("hunter-waypoints").description("Publish only confirmed trail nodes as Xaero waypoints; off publishes none.").defaultValue(true).build());
+        announcements = group.add(new BoolSetting.Builder().name("hunter-announcements").description("Announce new trail nodes and changed decisions in the game chat; off keeps the chat quiet.")
             .defaultValue(true).build());
         autopilot = group.add(new BoolSetting.Builder().name("hunter-autopilot")
-            .description("Follow old trails with the behavior flight stack. Changing mode restarts HunterBot and releases its previous controls.")
+            .description("Follow old trails with the flight system; changing it restarts HunterBot and releases its previous controls.")
             .defaultValue(false).onChanged(value -> modeChanged.run()).build());
         exitsAtOnce = group.add(new BoolSetting.Builder().name("exits-at-once")
-            .description("M: test only: inspect a new open exit once, then return to the left branch front")
+            .description("Testing aid: look at each new open exit once, then return to the front of the left branch; leave off for normal runs.")
             .defaultValue(false).build());
         lavaFlowCounted = group.add(new BoolSetting.Builder().name("lava-flow-counted")
-            .description("M: lava flow votes in the motif cumulation (the map button Lava flow switches it).")
+            .description("Count lava flows as signals when grouping clues; the Lava flow button on the map switches the same option.")
             .defaultValue(true).build());
         lavaFallLog = group.add(new BoolSetting.Builder().name("lava-fall-log")
-            .description("M: measurement only: log the lava columns falling from the Nether roof of every received chunk (reads 8192 blocks per chunk on the client thread).")
+            .description("Measurement aid: write to the log the lava columns falling from the Nether roof of every received chunk; it reads 8192 blocks per chunk, so leave it off.")
             .defaultValue(false).build());
         crossingMeasureLog = group.add(new BoolSetting.Builder().name("crossing-measure-log")
-            .description("M: measurement only: log the cut flips and the descents of more than 10 blocks of an air crossing flight (chatty, off by default).")
+            .description("Measurement aid: write to the log the cut flips and the descents of more than 10 blocks during an air crossing; it writes a lot, so leave it off.")
             .defaultValue(false).build());
         group.add(new ButtonSetting("hunter-reset-route",
-            "Forget the current and recent trail routes, saved frontiers, the branch map, the bot routes, saved regear and visited trace in every saved region of this server while HunterBot is stopped.",
+            "Forget the current and recent routes, saved frontiers, branch map, saved refills and visited trace in every saved region of this server; only works while HunterBot is stopped.",
             "Reset route", this::resetRoute));
         endAction = group.add(new EnumSetting.Builder<HunterEndAction>().name("hunter-end-action")
-            .description("Disconnect or stay connected after an explained HunterBot end.").defaultValue(HunterEndAction.DISCONNECT).build());
+            .description("What to do after HunterBot ends a run with an explained reason: disconnect or stay connected.").defaultValue(HunterEndAction.DISCONNECT).build());
         resumeAfterDisconnect = group.add(new BoolSetting.Builder().name("hunter-resume-after-disconnect")
-            .description("After a disconnection, resume the run when the game is back instead of stopping. Off by default.").defaultValue(false).build());
+            .description("After a disconnection, resume the run when the game is back instead of stopping; off by default, bounded by the resume limits below.").defaultValue(false).build());
         trailKind = group.add(new EnumSetting.Builder<HunterTrailKind>().name("hunter-trail-kind")
-            .description("Which trails to follow: both, only 1.12 old trails, or only modern stored trails.").defaultValue(HunterTrailKind.BOTH).build());
+            .description("Which trails to follow: both kinds, only old 1.12 trails, or only modern stored trails.").defaultValue(HunterTrailKind.BOTH).build());
         mapKey = group.add(new KeybindSetting.Builder().name("hunter-open-map").description(
-            "Open the global trail atlas, even while the module is off. Drag to pan and scroll to zoom.").defaultValue(Keybind.none()).build());
+            "Key that opens the global trail map, even while the module is off; drag to move and scroll to zoom.").defaultValue(Keybind.none()).build());
         mapUiScale = group.add(new DoubleSetting.Builder().name("hunter-map-scale")
-            .description("Map UI scale: size of the whole map screen, whatever the game interface scale (from 1 to 3, in steps of 0.25).")
+            .description("Size of the whole map screen from 1 to 3 in steps of 0.25, whatever the game interface scale; higher makes everything bigger.")
             .defaultValue(HunterMapUiScale.MIN).min(HunterMapUiScale.MIN).max(HunterMapUiScale.MAX).sliderRange(HunterMapUiScale.MIN, HunterMapUiScale.MAX).build());
         HunterMapUiScale.bind(mapUiScale::get, mapUiScale::set);
-        group.add(new ButtonSetting("hunter-map-screen", "Open the global trail atlas.", "Open map", HunterMapScreen::open));
-        group.add(new ButtonSetting("hunter-reset-map", "Clear only this server's global map atlas. Route reset keeps the atlas.", "Reset map", this::resetMap));
-        legacyMapRadius = group.add(new IntSetting.Builder().name("hunter-map-zoom").description("Previous minimap radius, used when creating its HUD element.")
+        group.add(new ButtonSetting("hunter-map-screen", "Open the global trail map.", "Open map", HunterMapScreen::open));
+        group.add(new ButtonSetting("hunter-reset-map", "Clear only this server's global map; resetting the route keeps the map.", "Reset map", this::resetMap));
+        legacyMapRadius = group.add(new IntSetting.Builder().name("hunter-map-zoom").description("Radius in blocks of the previous minimap, used when its overlay element is created; higher shows a wider area.")
             .defaultValue(32).min(4).max(256).visible(() -> false).build());
-        legacyMapSize = group.add(new IntSetting.Builder().name("hunter-map-size").description("Previous minimap size, used when creating its HUD element.")
+        legacyMapSize = group.add(new IntSetting.Builder().name("hunter-map-size").description("Size in pixels of the previous minimap, used when its overlay element is created; higher draws a larger minimap.")
             .defaultValue(192).min(96).max(512).visible(() -> false).build());
-        legacyMapRotate = group.add(new BoolSetting.Builder().name("hunter-map-rotate").description("Previous minimap rotation, used when creating its HUD element.")
+        legacyMapRotate = group.add(new BoolSetting.Builder().name("hunter-map-rotate").description("Whether the previous minimap rotates with the player, used when its overlay element is created.")
             .defaultValue(false).visible(() -> false).build());
-        group.add(new KeybindSetting.Builder().name("hunter-map-zoom-in").description("Zoom in on the minimap.")
+        group.add(new KeybindSetting.Builder().name("hunter-map-zoom-in").description("Key that zooms the minimap in.")
             .defaultValue(Keybind.none()).action(() -> HunterMinimapHud.zoom(-4)).build());
-        group.add(new KeybindSetting.Builder().name("hunter-map-zoom-out").description("Zoom out on the minimap.")
+        group.add(new KeybindSetting.Builder().name("hunter-map-zoom-out").description("Key that zooms the minimap out.")
             .defaultValue(Keybind.none()).action(() -> HunterMinimapHud.zoom(4)).build());
         declare(group);
     }
 
     public void registerRegear(SettingGroup group) {
-        integer(group, "regear-rockets-min", 128, 0, 4096, "Start regear below this many plain rockets and fill the inventory space allowed by the reserve.");
-        integer(group, "regear-elytras-min", 2, 0, 36, "Start regear below this many usable elytras, capped at the elytra goal.");
-        integer(group, "regear-elytras-goal", 2, 0, 36, "Refill usable elytras up to this amount.");
-        integer(group, "regear-gaps-min", 4, 0, 2304, "Start regear below this many enchanted golden apples, capped at the gaps goal.");
-        integer(group, "regear-gaps-goal", 16, 0, 2304, "Refill enchanted golden apples up to this amount.");
-        integer(group, "regear-totems-min", 0, 0, 36, "Start regear below this many totems of undying, capped at the totem goal.");
-        integer(group, "regear-totems-goal", 0, 0, 36, "Refill totems of undying up to this amount.");
-        integer(group, "regear-obsidian-min", 40, 0, 270, "Start regear below this many obsidian blocks, capped at the obsidian goal.");
-        integer(group, "regear-obsidian-goal", 128, 0, 270, "Refill obsidian to this amount without going below the portal budget and reserve.");
-        integer(group, "regear-ender-chests", 2, 2, 27, "Keep this many ender chests instead of consuming them during regear.");
-        integer(group, "regear-max-shulkers", 8, 1, 8, "Use at most this many supply shulkers in one regear.");
-        integer(group, "regear-rocket-shulkers", 3, 0, 8, "Use at most this many rocket supply shulkers in one regear.");
-        integer(group, "regear-seconds", 600, 60, 3600, "Allow this many seconds for one regear unit.");
-        integer(group, "regear-retry-seconds", 30, 1, 3600, "Wait this many seconds before retrying a failed regear when no equipment is left standing.");
-        integer(group, "regear-place-delay", 8, 0, 40, "Wait this many ticks between regear block placements.");
-        integer(group, "regear-open-delay", 10, 0, 40, "Wait this many ticks before opening a placed shulker or using an opened container.");
-        integer(group, "regear-return-attempts", 2, 1, 5, "Allow this many failed landings when flying back to the regear site.");
-        integer(group, "regear-return-max-drop", 6, 0, 24, "Allow a drop of at most this many blocks onto the box floor instead of placing an air anchor.");
+        integer(group, "regear-rockets-min", 128, 0, 4096, "Number of plain rockets below which HunterBot goes to refill its supplies; a higher value refills earlier.");
+        integer(group, "regear-elytras-min", 2, 0, 36, "Number of usable elytras below which HunterBot refills (never above the elytra target); a higher value refills earlier.");
+        integer(group, "regear-elytras-goal", 2, 0, 36, "Number of usable elytras HunterBot tries to carry after a refill.");
+        integer(group, "regear-gaps-min", 4, 0, 2304, "Number of enchanted golden apples below which HunterBot refills (never above the golden apple target); a higher value refills earlier.");
+        integer(group, "regear-gaps-goal", 16, 0, 2304, "Number of enchanted golden apples HunterBot tries to carry after a refill.");
+        integer(group, "regear-totems-min", 0, 0, 36, "Number of totems of undying below which HunterBot refills (never above the totem target); 0 ignores totems.");
+        integer(group, "regear-totems-goal", 0, 0, 36, "Number of totems of undying HunterBot tries to carry after a refill; 0 ignores totems.");
+        integer(group, "regear-obsidian-min", 40, 0, 270, "Number of obsidian blocks below which HunterBot refills (never above the obsidian target); a higher value refills earlier.");
+        integer(group, "regear-obsidian-goal", 128, 0, 270, "Number of obsidian blocks HunterBot tries to carry after a refill, always keeping what portals and the reserve need.");
+        integer(group, "regear-ender-chests", 2, 2, 27, "Number of ender chests HunterBot keeps untouched during a refill instead of using them.");
+        integer(group, "regear-max-shulkers", 8, 1, 8, "Largest number of supply shulker boxes HunterBot uses in one refill; a lower value makes refills shorter but smaller.");
+        integer(group, "regear-rocket-shulkers", 3, 0, 8, "Largest number of rocket shulker boxes HunterBot uses in one refill; 0 uses none.");
+        integer(group, "regear-seconds", 600, 60, 3600, "Seconds allowed for one refill before it counts as failed; a higher value is more patient with slow servers.");
+        integer(group, "regear-retry-seconds", 30, 1, 3600, "Seconds HunterBot waits before trying a failed refill again when it has no equipment left standing.");
+        integer(group, "regear-place-delay", 8, 0, 40, "Game ticks (20 per second) between two blocks placed during a refill; a higher value is slower but safer on a laggy server.");
+        integer(group, "regear-open-delay", 10, 0, 40, "Game ticks HunterBot waits before opening a placed shulker box or using an open container; a higher value is slower but safer on a laggy server.");
+        integer(group, "regear-return-attempts", 2, 1, 5, "Number of failed landings tolerated when flying back to the refill spot before giving up.");
+        integer(group, "regear-return-max-drop", 6, 0, 24, "Largest drop in blocks HunterBot accepts onto the refill floor instead of building a platform in the air; a higher value saves obsidian but lands harder.");
     }
 
     private void declare(SettingGroup group) {
-        integer(group, BUDGET_KM, 500, 1, 100000, "Stop and land after this many kilometres flown in one HunterBot run. Counted per run, not saved.");
-        integer(group, BUDGET_HOURS, 8, 1, 1000, "Stop and land after this many real hours in one HunterBot run. Counted per run, not saved.");
-        integer(group, "resume-max-offline-minutes", 15, 1, 60, "After a disconnection, resume only if the interruption was at most this many minutes; otherwise land and stop. Only used when the resume option is on.");
-        integer(group, "resume-max-per-hour", 2, 1, 6, "Resume after a disconnection at most this many times in one hour; otherwise land and stop. Only used when the resume option is on.");
-        decimal(group, "native-path-distance", 400, 100, 2000, "M: projected native elytra target distance along the trail heading.");
-        decimal(group, "modern-heading-turn-limit", 45, 1, 180, "M: maximum modern trail heading change in degrees per second.");
-        integer(group, "modern-probe-chunks", 32, 1, 256, "M: distance in chunks from a spent escape point beyond which the point is forgotten.");
-        integer(group, "modern-approach-chunks", 32, 1, 256, "M: regular approach distance toward the highway before returning to the approach start.");
-        integer(group, "modern-visited-chunks", 3, 1, 8, "M: Chebyshev radius in chunks treated as visited while following a modern trail.");
-        integer(group, "modern-corridor-reach", 8, 1, 32, "M: maximum chunk radius around the flown trace treated as visited when the trail corridor is wide.");
-        integer(group, "modern-highway-corridor", 192, 16, 1024, "M: modern trail cells within this block distance of a highway are excluded.");
-        decimal(group, "crossing-min-angle", 30, 5, 90, "M: minimum angle in degrees between two border groups for the view to count a crossing.");
-        integer(group, "crossing-hold-ticks", 40, 1, 400, "M: ticks a changed crossing state must be seen without interruption before the stable crossing state changes.");
+        integer(group, BUDGET_KM, 500, 1, 100000, "Kilometres flown in one run after which HunterBot lands and stops; counted for the current run only and not saved.");
+        integer(group, BUDGET_HOURS, 8, 1, 1000, "Real hours in one run after which HunterBot lands and stops; counted for the current run only and not saved.");
+        integer(group, "resume-max-offline-minutes", 15, 1, 60, "Longest disconnection in minutes after which HunterBot still resumes; a longer one makes it land and stop. Used only when resume after disconnection is on.");
+        integer(group, "resume-max-per-hour", 2, 1, 6, "Largest number of resumes allowed in one hour; beyond it HunterBot lands and stops. Used only when resume after disconnection is on.");
+        decimal(group, "native-path-distance", 400, 100, 2000, "Distance in blocks ahead along the trail direction at which the native elytra flight aims; higher flies longer legs, lower corrects the course more often.");
+        decimal(group, "modern-heading-turn-limit", 45, 1, 180, "Largest turn in degrees per second the bot may make while following a modern trail; lower is smoother, higher reacts faster to bends.");
+        integer(group, "modern-probe-chunks", 32, 1, 256, "Distance in chunks from a used escape point beyond which that point is forgotten; higher remembers escape points longer.");
+        integer(group, "modern-approach-chunks", 32, 1, 256, "Distance in chunks the bot flies toward a highway before returning to where it started the approach; higher probes farther.");
+        integer(group, "modern-visited-chunks", 3, 1, 8, "Radius in chunks around the bot counted as already visited while following a modern trail; higher skips more nearby ground.");
+        integer(group, "modern-corridor-reach", 8, 1, 32, "Largest radius in chunks around the flown path counted as visited when the trail is wide; higher covers wide trails with fewer passes.");
+        integer(group, "modern-highway-corridor", 192, 16, 1024, "Distance in blocks from a highway within which modern trail cells are ignored as public traffic; higher ignores more.");
+        decimal(group, "crossing-min-angle", 30, 5, 90, "Smallest angle in degrees between two border groups for the view to count as a dimension crossing; higher accepts only clear crossings.");
+        integer(group, "crossing-hold-ticks", 40, 1, 400, "Game ticks (20 per second) a new crossing state must stay visible before it replaces the stable one; higher is steadier but slower to react.");
         decimal(group, "highway-relevance-blocks", 10000, 200, 30000000,
-            "M: block distance from the nearest highway beyond which no highway rule applies: no approach count, no escape, no highway branch and no highway end.");
-        integer(group, "modern-end-min-chunks", 16, 1, 256, "M: minimum followed distance in chunks for a first-rank modern trail end.");
-        decimal(group, "modern-heading-smoothing", 0.5, 0.05, 1, "M: fraction of the angular difference toward the modern trail average applied at each view.");
-        decimal(group, "modern-path-distance", 400, 100, 2000, "M: projected modern trail flight target distance in blocks.");
-        integer(group, "modern-follow-chunks", 6, 2, 32, "M: target distance in neighbor steps along the visible trail.");
-        integer(group, "modern-memory-chunks", 64, 2, 256, "M: maximum distance in chunks to a forward trail continuation reachable through known terrain.");
-        integer(group, "overworld-cruise-y", 150, 64, 300, "M: Overworld cruise height: the height of every native flight goal and the minimum classic cruise height.");
-        decimal(group, "native-advance-distance", 160, 64, 350, "M: remaining target distance that advances a continuous native trail flight before landing.");
-        decimal(group, "native-turn-angle", 20, 1, 90, "M: heading change in degrees that permits a new native flight target.");
-        decimal(group, "native-arrival-distance", 96, 64, 160, "M: finite flight handoff distance before Baritone selects an internal landing destination.");
+            "Distance in blocks from the nearest highway beyond which no highway rule applies; lower makes highway rules local.");
+        integer(group, "modern-end-min-chunks", 16, 1, 256, "Shortest followed distance in chunks for a modern trail end to rank first; higher ignores short trail stubs.");
+        decimal(group, "modern-heading-smoothing", 0.5, 0.05, 1, "Share (0 to 1) of the difference to the average trail heading corrected at each view; higher turns faster, lower is smoother.");
+        decimal(group, "modern-path-distance", 400, 100, 2000, "Distance in blocks ahead at which a modern trail flight aims; higher flies longer legs, lower corrects more often.");
+        integer(group, "modern-follow-chunks", 6, 2, 32, "Number of visible trail steps ahead the bot aims for while following a modern trail; higher looks farther ahead.");
+        integer(group, "modern-memory-chunks", 64, 2, 256, "Largest distance in chunks to a trail continuation that can be reached through known terrain; higher accepts farther continuations.");
+        integer(group, "overworld-cruise-y", 150, 64, 300, "Height in blocks at which HunterBot cruises in the Overworld and the lowest height it accepts for classic flight; higher flies above more terrain.");
+        decimal(group, "native-advance-distance", 160, 64, 350, "Remaining distance in blocks to the flight target at which a continuous native trail flight moves on before landing; higher moves on later.");
+        decimal(group, "native-turn-angle", 20, 1, 90, "Heading change in degrees that allows a new native flight target; lower retargets on small bends, higher only on clear turns.");
+        decimal(group, "native-arrival-distance", 96, 64, 160, "Distance in blocks from the target at which the native flight hands over to a landing; higher starts landing earlier.");
         decimal(group, "native-min-carrot", 208, 64, 2000,
-            "M: shortest distance in blocks from the bot to a native flight goal; 208 is the 160 blocks that advance a flight plus the 48 blocks over which Baritone lands.");
-        decimal(group, "native-retarget-min-blocks", 32, 1, 400, "M: blocks the wanted native flight goal must differ from the goal Baritone holds before the goal is sent again.");
-        integer(group, "native-retarget-min-ticks", 10, 1, 200, "M: minimum ticks between two native flight goals sent to Baritone.");
-        decimal(group, "air-arrival-blocks", 24, 4, 96, "M: horizontal distance in blocks at which a bot flying toward a point counts as arrived.");
-        integer(group, "portal-passage-seconds", 30, 5, 120, "M: maximum armed dimension passage duration.");
-        integer(group, "portal-stage-seconds", 120, 10, 600, "M: timeout for each portal check stage.");
-        integer(group, "portal-obsidian-reserve", 25, 25, 256, "Keep this many obsidian blocks beyond the fourteen-block portal budget.");
-        integer(group, "portal-scan-budget", 4096, 256, 16384, "M: world blocks inspected per portal search tick.");
-        integer(group, "fallback-reads", 2, 1, 16, "M: seen portals read per tick for the fallback platform signature.");
-        integer(group, "fallback-retry-seconds", 30, 1, 600, "M: seconds a seen portal waits for its neighbouring chunks and classification before the fallback read is dropped.");
-        integer(group, "fallback-pending", 64, 8, 1024, "Maximum seen portals waiting for the fallback platform read.");
+            "Shortest distance in blocks between the bot and a native flight target; higher keeps the target farther away.");
+        decimal(group, "native-retarget-min-blocks", 32, 1, 400, "Blocks the wanted flight target must move before a new target is sent to the flight controller; higher sends fewer updates.");
+        integer(group, "native-retarget-min-ticks", 10, 1, 200, "Game ticks (20 per second) between two flight targets sent to the flight controller; higher sends fewer updates.");
+        decimal(group, "air-arrival-blocks", 24, 4, 96, "Horizontal distance in blocks at which a bot flying toward a point counts as arrived; higher is more forgiving.");
+        integer(group, "portal-passage-seconds", 30, 5, 120, "Longest time in seconds a dimension passage may stay armed; higher waits longer for a slow portal.");
+        integer(group, "portal-stage-seconds", 120, 10, 600, "Seconds allowed for each step of a portal crossing before it fails; higher is more patient.");
+        integer(group, "portal-obsidian-reserve", 25, 25, 256, "Obsidian blocks kept in reserve on top of the fourteen needed for a portal; higher keeps more spare.");
+        integer(group, "portal-scan-budget", 4096, 256, 16384, "World blocks inspected per tick while searching for a portal; higher finds portals faster but costs more performance.");
+        integer(group, "fallback-reads", 2, 1, 16, "Seen portals read per tick by the fallback platform check; higher is faster but costs more performance.");
+        integer(group, "fallback-retry-seconds", 30, 1, 600, "Seconds a seen portal waits for its neighbouring chunks before the fallback read is dropped; higher waits longer for chunks to load.");
+        integer(group, "fallback-pending", 64, 8, 1024, "Largest number of seen portals waiting for the fallback platform check; higher remembers more, lower saves memory.");
         integer(group, "lava-glide-min-height", 6, 1, 64,
-            "M: blocks above the lava surface under which a falling bot stops trying to redeploy its elytra and places an obsidian block instead.");
+            "Height in blocks above lava under which a falling bot stops trying to open its elytra and places an obsidian block instead; higher switches to obsidian earlier.");
         decimal(group, "lava-fall-min-speed", 0.5, 0.1, 4,
-            "M: downward speed in blocks per tick above which a fall over lava counts as a real fall and takes the bot over from the route.");
-        integer(group, "lava-fall-min-gap", 3, 1, 64, "M: blocks above the lava surface above which a fast fall over lava takes the bot over from the route.");
+            "Downward speed in blocks per tick above which a fall over lava counts as a real fall and takes over from the route; lower reacts to slower falls.");
+        integer(group, "lava-fall-min-gap", 3, 1, 64, "Height in blocks above lava beyond which a fast fall over lava takes over from the route; higher reacts only to higher falls.");
         integer(group, "lava-cushion-health-margin", 4, 0, 20,
-            "M: with fire resistance, the lava cushions the fall instead of an obsidian block when the damage of landing on the block reaches the remaining health minus this margin.");
-        integer(group, "ascent-handoff-height", 40, 10, 100, "M: height above the ground at which the rocket ascent hands the flight to Baritone.");
-        integer(group, "lava-low-flight-blocks", 9, 1, 64, "M: height above a lava column under which a gliding bot logs LAVA_LOW_FLIGHT.");
-        integer(group, "lava-low-flight-log-seconds", 5, 1, 600, "M: minimum seconds between two LAVA_LOW_FLIGHT lines.");
+            "Health points kept in reserve when deciding whether fire resistance lets lava cushion the fall instead of an obsidian block; higher uses obsidian more often.");
+        integer(group, "ascent-handoff-height", 40, 10, 100, "Height in blocks above the ground at which the rocket ascent hands the flight to the flight controller; higher climbs longer by rocket.");
+        integer(group, "lava-low-flight-blocks", 9, 1, 64, "Height in blocks above a lava column under which low flight is written to the log; higher warns more often.");
+        integer(group, "lava-low-flight-log-seconds", 5, 1, 600, "Shortest time in seconds between two low flight over lava log lines; higher writes fewer lines.");
         integer(group, "lava-glide-escape-ticks", 10, 1, 200,
-            "M: consecutive ticks a gliding bot stays in lava before LAVA_ESCAPE_WHILE_GLIDING is logged; the flight keeps control while gliding.");
+            "Game ticks (20 per second) a gliding bot may stay in lava before it is written to the log; the flight keeps control while gliding.");
         integer(group, "lava-anchor-margin", 8, 0, 64,
-            "M: blocks above the lava surface at which the predicted anchor cell must lie for the chestplate cut over lava to be allowed.");
+            "Height in blocks above lava at which the predicted landing cell must lie for the chestplate cut over lava to be allowed; higher is safer but allows fewer cuts.");
         integer(group, "steady-flight-max-ticks", 40, 1, 400,
-            "M: ticks a step outside every flight may hold a steady glide before the bot anchors in the air and the step resumes standing.");
-        integer(group, "branch-request-ticks", 1200, 20, 72000, "M: ticks a placed branch request waits before it expires.");
-        integer(group, "branch-failure-resumes", 3, 1, 20, "M: times the same branch may fail or stay unreachable before it ends as unreachable.");
-        integer(group, "nether-lava-clearance", 24, 0, 96, "M: blocks above the lava surface under which a flight goal in the Nether is never placed.");
-        integer(group, "trail-end-confirm-ticks", 10, 1, 200, "M: ticks a seen off-trail cell must block the trail carrot ahead before the branch ends at the visible trail end.");
+            "Game ticks (20 per second) a step outside normal flight may hold a steady glide before the bot anchors in the air; higher glides longer.");
+        integer(group, "branch-request-ticks", 1200, 20, 72000, "Game ticks (20 per second) a placed branch request waits before it expires; higher keeps requests longer.");
+        integer(group, "branch-failure-resumes", 3, 1, 20, "Number of times the same branch may fail or stay unreachable before it ends as unreachable; higher retries more.");
+        integer(group, "nether-lava-clearance", 24, 0, 96, "Height in blocks above lava under which no Nether flight goal is ever placed; higher keeps goals farther from lava.");
+        integer(group, "trail-end-confirm-ticks", 10, 1, 200, "Game ticks (20 per second) an off-trail cell must block the way ahead before the branch ends at the visible trail end; higher is slower but surer.");
         integer(group, "crossing-now-chunks", 12, 1, 64,
-            "M: chunks around the bot inside which a seen portal or a crossing decided on signs is crossed at once, the current branch being parked.");
+            "Radius in chunks around the bot inside which a seen portal is crossed at once and the current branch is parked; higher crosses sooner.");
         integer(group, "return-arrival-chunks", 8, 1, 64,
-            "M: chunks around the return crossing source beyond which a returned arrival flies back toward the source before the return completes.");
-        integer(group, "motif-enderman-carry-min-total", 4, 1, 1000, "M: endermen carrying a natural block required in a motif window for a concentrated carry signal.");
-        integer(group, "user-portal-start-radius", 512, 16, 4096, "M: blocks around the pilot start inside which an active portal counts as the user's and is never crossed.");
+            "Radius in chunks around the return portal beyond which the bot flies back toward it before the return counts as done; higher accepts a looser return.");
+        integer(group, "motif-enderman-carry-min-total", 4, 1, 1000, "Number of endermen carrying a natural block needed in one area to count as a signal; higher needs more endermen.");
+        integer(group, "user-portal-start-radius", 512, 16, 4096, "Radius in blocks around the start point inside which an active portal is treated as the player's own and never used; higher protects a larger area.");
         decimal(group, "user-portal-arrival-radius", 16, 1, 128,
-            "M: blocks around the spawn position after the last dimension change inside which a portal is the user's arrival portal.");
-        integer(group, "flight-retry-ticks", 40, 1, 1200, "M: ticks a bot standing after a failed flight waits before it flies the same branch again.");
+            "Radius in blocks around the arrival point after the last dimension change inside which a portal is treated as the arrival portal; higher covers more.");
+        integer(group, "flight-retry-ticks", 40, 1, 1200, "Game ticks (20 per second) the bot waits after a failed flight before flying the same branch again; higher waits longer.");
         integer(group, "stalled-wait-ticks", 1200, 60, 72000,
-            "M: ticks a bot standing on the ground at its course end waits without moving, with nothing newly received and an unchanged course before the wait fails.");
-        integer(group, "stalled-move-blocks", 4, 1, 64, "M: blocks the player may drift while the stalled wait keeps counting.");
-        integer(group, "lava-escape-retry-ticks", 20, 1, 200, "M: ticks spent swimming up and forward between two failed lava escape rounds.");
-        integer(group, "lava-shore-reach", 2, 1, 4, "M: blocks around the bot searched for a dry standing cell when it is in lava.");
-        integer(group, "lava-shore-scan", 256, 32, 4096, "M: cells inspected per tick by the dry standing cell search of a lava escape.");
-        integer(group, "found-radius", 128, 16, 512, "M: radius in blocks of the evidence considered for a base or stash.");
-        integer(group, "found-stash-storage", 20, 1, 256, "M: storage evidence required for a stash.");
-        integer(group, "found-stash-shulkers", 0, 0, 256, "M: placed shulkers required among stash storage evidence.");
-        integer(group, "found-base-life", 1, 1, 256, "M: life or decoration evidence required for a base.");
-        integer(group, "found-base-support", 10, 1, 256, "M: storage or construction evidence required alongside life or decoration.");
-        integer(group, "found-construction-chunks", 4, 1, 64, "M: chunks with player blocks outside the followed trail band required as construction evidence.");
-        integer(group, "found-retreat", 256, 128, 2048, "M: distance in blocks from a found site for retreating toward the arrival side before stopping.");
-        decimal(group, "stop-width-factor", 1.9, 1, 8, "M: width relative to the per-era median segment width required for a stop point.");
-        integer(group, "stop-max-length", 12, 1, 128, "M: maximum widened run length in chunks for a stop point.");
-        integer(group, "stop-approach", 16, 1, 64, "M: distance in chunks at which an uninspected stop point is approached.");
+            "Game ticks (20 per second) the bot may stand idle at the end of its course, with nothing new, before the wait counts as failed; higher waits longer.");
+        integer(group, "stalled-move-blocks", 4, 1, 64, "Blocks the player may drift while an idle wait keeps counting; higher tolerates more drift.");
+        integer(group, "lava-escape-retry-ticks", 20, 1, 200, "Game ticks (20 per second) spent swimming between two failed lava escape rounds; higher pauses longer between rounds.");
+        integer(group, "lava-shore-reach", 2, 1, 4, "Radius in blocks searched for a dry standing cell when the bot is in lava; higher searches farther.");
+        integer(group, "lava-shore-scan", 256, 32, 4096, "Cells inspected per tick when searching for a dry standing cell after falling in lava; higher is faster but costs more performance.");
+        integer(group, "found-radius", 128, 16, 512, "Radius in blocks around a candidate whose evidence is considered for a base or stash; higher gathers more evidence.");
+        integer(group, "found-stash-storage", 20, 1, 256, "Number of storage blocks needed as evidence to call a place a stash; higher is stricter.");
+        integer(group, "found-stash-shulkers", 0, 0, 256, "Number of placed shulker boxes among that storage evidence needed to call a place a stash; 0 does not require any.");
+        integer(group, "found-base-life", 1, 1, 256, "Number of life or decoration blocks needed as evidence to call a place a base; higher is stricter.");
+        integer(group, "found-base-support", 10, 1, 256, "Number of storage or construction blocks needed together with life or decoration blocks to call a place a base; higher is stricter.");
+        integer(group, "found-construction-chunks", 4, 1, 64, "Number of chunks with player blocks away from the followed trail needed as construction evidence; higher is stricter.");
+        integer(group, "found-retreat", 256, 128, 2048, "Distance in blocks the bot retreats from a found site toward where it arrived before stopping; higher retreats farther.");
+        decimal(group, "stop-width-factor", 1.9, 1, 8, "Width compared to the usual width of that era's trails above which a spot counts as a stop point; higher finds fewer stop points.");
+        integer(group, "stop-max-length", 12, 1, 128, "Longest widened stretch in chunks that still counts as a stop point; higher accepts longer stretches.");
+        integer(group, "stop-approach", 16, 1, 64, "Distance in chunks at which an unchecked stop point is approached; higher goes to check it from farther away.");
         squareSides = text(group, "hunter-portal-sides", "13,15,17",
-            "Candidate historical portal square sides, comma separated values from 3 to 31, odd or even; an even side can also come from an odd square whose fringe is still old, which biases the radius estimate; M1 is measured per dimension.");
+            "Comma separated square sides, from 3 to 31, tried when estimating old portal squares; each value widens the search.");
         alertWebhook = text(group, "hunter-alert-webhook", "",
-            "Discord webhook URL for HunterBot alerts: stuck stage, discovery, session end. Empty disables them. Positions are always hidden.");
+            "Discord webhook address that receives HunterBot alerts about stuck steps, discoveries, session ends and stops on a fault; leave empty to send nothing. Positions are always hidden.");
         passageSides = text(group, "hunter-passage-sides", "7-41",
-            "M: side range in chunks, written min-max, of reloaded old chunk blocks read as modern portal passages; the exact preload sides are 21 in the Overworld and 7 in the Nether.");
-        decimal(group, "passage-reloaded", 0.9, 0.5, 1, "M: minimum reloaded share of the known old cells inside a passage block.");
-        decimal(group, "passage-virgin", 0.7, 0.5, 1, "M: minimum virgin share of the known old cells on the ring around a passage block.");
-        integer(group, "passage-min-cells", 16, 1, 1024, "M: minimum known old cells inside a passage block and on its ring.");
-        integer(group, "passage-slack", 1, 0, 4, "M: chunks added around the projected source window when the block side is not the exact preload side.");
-        integer(group, "passage-weight", 0, -100, 100, "M: score weight for a modern portal passage; 0 until measured.");
-        integer(group, "radius-samples", 20, 1, 100000, "M: squares required in a side family 2k+1 and 2k+2 before the search radius remainder is estimated.");
-        integer(group, "no-trace-weight", 0, -100, 100, "M: score weight for a 1.12 square without a crossing trail, arrival bump or created frame inside; 0 until measured.");
-        integer(group, "analysis-radius", 64, 32, 128, "Local topology radius in chunks.");
-        integer(group, "analysis-ticks", 40, 10, 1200, "Ticks between topology snapshots.");
-        integer(group, "save-ticks", 200, 20, 2400, "Ticks between atomic memory saves.");
-        integer(group, "palette-sections", 3, 1, 24, "M: positive sections for fresh palettes and first-receipt virgin conversion flags.");
-        integer(group, "signals-per-region", 256, 16, 4096, "M: maximum presence signal groups per region, keyed by kind and chunk.");
-        integer(group, "pending-signals", 256, 16, 4096, "Maximum queued passive signal copies and worker results.");
-        integer(group, "live-signal-seconds", 60, 1, 3600, "M: lifetime of live container opening signals only.");
-        integer(group, "own-action-seconds", 8, 1, 120, "M: recent own action window for conservative signal exclusion.");
-        decimal(group, "own-action-radius", 8, 1, 64, "M: blocks around recent own actions excluded from signals.");
+            "Range of block sides in chunks, written min-max, read as portal passages from reloaded old chunks; a wider range finds more passages and more false ones.");
+        decimal(group, "passage-reloaded", 0.9, 0.5, 1, "Smallest share (0 to 1) of known old cells inside a passage block that must have reloaded; higher is stricter.");
+        decimal(group, "passage-virgin", 0.7, 0.5, 1, "Smallest share (0 to 1) of known old cells on the ring around a passage block that must be untouched; higher is stricter.");
+        integer(group, "passage-min-cells", 16, 1, 1024, "Fewest known old cells required inside a passage block and on its ring; higher needs more evidence.");
+        integer(group, "passage-slack", 1, 0, 4, "Chunks added around the expected source window when the block size is not the usual one; higher is more tolerant.");
+        integer(group, "passage-weight", 0, -100, 100, "Score added for a portal passage; 0 gives it no weight, negative values count against it.");
+        integer(group, "radius-samples", 20, 1, 100000, "Number of squares needed in a size family before the search radius is estimated; higher waits for more data.");
+        integer(group, "no-trace-weight", 0, -100, 100, "Score added for an old square with no crossing trail, arrival mark or built frame; 0 gives it no weight, negative values count against it.");
+        integer(group, "analysis-radius", 64, 32, 128, "Radius in chunks of the local map analysis; higher sees farther but costs more performance.");
+        integer(group, "analysis-ticks", 40, 10, 1200, "Game ticks (20 per second) between two map analyses; higher is lighter but updates less often.");
+        integer(group, "save-ticks", 200, 20, 2400, "Game ticks (20 per second) between two memory saves; higher writes less often but risks losing more on a crash.");
+        integer(group, "palette-sections", 3, 1, 24, "Number of chunk sections that must look fresh to flag a chunk as fresh; higher is stricter.");
+        integer(group, "signals-per-region", 256, 16, 4096, "Largest number of player signal groups kept per region; higher remembers more but uses more memory.");
+        integer(group, "pending-signals", 256, 16, 4096, "Largest number of signals queued for processing; higher avoids dropping signals but uses more memory.");
+        integer(group, "live-signal-seconds", 60, 1, 3600, "Seconds a live container opening signal stays valid; higher keeps it longer.");
+        integer(group, "own-action-seconds", 8, 1, 120, "Seconds after one of the bot's own actions during which nearby signals are ignored; higher ignores more.");
+        decimal(group, "own-action-radius", 8, 1, 64, "Radius in blocks around the bot's own recent actions inside which signals are ignored; higher ignores more.");
         for (HunterSignal.Kind kind : HunterSignal.Kind.values()) {
             if (kind == HunterSignal.Kind.OVERWORLD_FIRE) continue;
             integer(group, "signal-" + kind.slug() + "-weight", kind.defaultWeight,
-                0, 100, "M: passive " + kind.name() + " signal weight.");
+                0, 100, "Score weight of the " + kind.name().toLowerCase(java.util.Locale.ROOT).replace('_', ' ') + " signal; higher makes this clue count for more, 0 ignores it.");
         }
-        integer(group, "resident-regions", 32, 9, 128, "Maximum resident 32 by 32 chunk regions per dimension; remote data is saved and unloaded.");
-        integer(group, "region-loads", 4, 1, 16, "Maximum concurrent region reads.");
-        integer(group, "pending-chunks", 128, 16, 1024, "Bound on captured chunk copies waiting for background classification.");
-        integer(group, "waiting-passes", 64, 1, 1024, "M: maximum regional merge attempts before an observation is dropped and counted.");
-        integer(group, "frontier-read-seconds", 15, 1, 600, "M: minimum interval between saved frontier searches.");
-        integer(group, "transit-margin-seconds", 60, 1, 3600, "M: extra time for travel to a remote frontier.");
-        decimal(group, "transit-min-speed", 8, 0.1, 100, "M: minimum expected transit speed in blocks per second.");
-        decimal(group, "bedrock-agreement", 0.9, 0, 1, "M: agreement threshold for logging contradictory bedrock observations.");
-        integer(group, "results-per-tick", 8, 1, 64, "Maximum classified chunk results merged per tick.");
-        integer(group, "metadata-per-region", 512, 32, 4096, "Maximum retained segment observations per region.");
-        integer(group, "known-perimeter", 16, 4, 128, "M: minimum observed cells on a square perimeter before estimating isolation.");
-        integer(group, "node-budget", 64, 8, 512, "Maximum changed or nearby nodes evaluated per update.");
-        integer(group, "acquire-seconds", 60, 5, 600, "M: timeout for acquiring a private old trail or a saved frontier.");
-        integer(group, "acquire-band-chunks", 3, 1, 16, "M: chunks a trail band must continue ahead of the player in the look direction to start on it.");
-        integer(group, "transition-seconds", 180, 10, 3600, "M: maximum time for a branch transfer, continuation search or recovery.");
-        integer(group, "branch-attempts", 3, 1, 10, "M: visits to a branch that order its resumption; fewer visits resume first and no count ever excludes a branch.");
-        integer(group, "line-vertex-skips", 3, 1, 10, "M: consecutive vertices a drawn line may skip before it is abandoned.");
-        integer(group, "memory-delay-ms", 100, 0, 30000, "M: maximum arrival delay for a memory timing estimate.");
-        integer(group, "generation-delay-ms", 750, 1, 60000, "M: minimum arrival delay for a generation timing estimate.");
-        integer(group, "min-hits", 5, 3, 128, "M: minimum centerline hits per segment.");
-        integer(group, "min-span", 30, 4, 128, "M: minimum segment span in chunks.");
-        integer(group, "min-width-samples", 5, 1, 512, "M: independent complete cross sections before estimating historical view distance.");
-        integer(group, "min-gap", 3, 1, 32, "M: minimum tolerated gap length in chunks.");
-        integer(group, "hub-segments", 6, 3, 64, "M: incident segments required for a hub in at least three quadrants.");
-        integer(group, "hub-radius", 16, 2, 64, "M: radius in chunks for grouping incoming hub segments.");
-        integer(group, "fresh-max-age-seconds", 60, 1, 3600, "M: maximum observation age for a fresh presence score.");
-        integer(group, "player-radius", 48, 1, 512, "M: nearby player radius that suppresses shadow checks.");
-        integer(group, "player-cooldown-seconds", 60, 1, 3600, "M: shadow check suppression after seeing a nearby player.");
-        integer(group, "remote-blocks", 1000, 16, 100000, "M: minimum Nether distance from axes and hubs for endpoint checks.");
-        decimal(group, "max-residual", 2, 0.1, 16, "M: maximum local line fit residual in chunks.");
-        decimal(group, "gap-multiplier", 3, 1, 10, "M: tolerated gap multiplier over the measured median.");
-        decimal(group, "isolation", 0.6, 0.51, 1, "M: minimum nonmatching fraction among known square perimeter cells.");
-        decimal(group, "dense-old-ratio", 0.8, 0.1, 1, "M: old chunk density above which no trail junctions or endpoints are inferred.");
-        decimal(group, "virgin-priority", 4, 0, 100, "M: frontier priority bonus for segments dominated by first-load virgin old chunks.");
-        decimal(group, "highway-tolerance", 16, 0, 256, "M: block distance from a known highway treated as public traffic.");
-        decimal(group, "highway-follow-ratio", 0.8, 0.5, 1, "M: centerline fraction near a highway that makes an entire segment public.");
-        decimal(group, "departure-priority", 8, 0, 100, "M: frontier priority bonus for the end leading away from a highway.");
-        decimal(group, "crossing-angle", 30, 5, 90, "M: minimum distinct branch angle in degrees.");
-        decimal(group, "width-axis-angle", 1, 0, 10, "M: maximum angle from an axis for historical view distance calibration.");
-        decimal(group, "high-probability", 0.8, 0, 1, "M: prior probability of a linked-square portal class.");
-        decimal(group, "unlinked-square-probability", 0.35, 0, 1, "M: prior probability of an unlinked square portal class.");
-        decimal(group, "crossing-gain-seconds", 1000, 0, 10000, "M: value of a successful portal crossing, in seconds of trail following.");
-        decimal(group, "crossing-cost-seconds", 300, 0, 10000, "M: starting cost of a portal crossing, in seconds, until measured crossings replace it.");
-        decimal(group, "crossing-move-seconds-per-block", 0.03, 0, 1, "M: detour cost in seconds per block.");
-        decimal(group, "public-multiplier", 0.3, 0, 1, "M: score and crossing probability multiplier for axes and hubs.");
-        decimal(group, "prior-strength", 4, 1, 100, "M: pseudo-observations behind each crossing class prior.");
-        decimal(group, "learning-optimism", 1, 0, 4, "M: standard deviations added to the learned crossing class mean.");
-        integer(group, "cost-min-samples", 3, 1, 100, "M: measured crossings required before their median replaces the starting cost.");
-        integer(group, "cost-window", 15, 1, 100, "M: latest measured crossings used for the median cost.");
-        integer(group, "census-log-seconds", 300, 10, 86400, "M: seconds between two trail census log lines.");
-        integer(group, "simulation-chunks", 8, 2, 32, "M: chunk radius around the bot in which entities are simulated by the server.");
-        integer(group, "enderman-pickup-seconds", 5, 1, 600, "M: seconds near an enderman before its carried block may have been taken during our presence.");
-        integer(group, "motif-window-chunks", 1, 1, 4, "M: chunk radius of the window that groups player signals into one motif.");
-        integer(group, "motif-max-chunks", 3, 1, 9, "M: chunks of a motif window that may carry a concentrated signal.");
-        decimal(group, "motif-concentration-factor", 4, 1, 100, "M: times the trail median per chunk required for a concentrated signal.");
+        integer(group, "resident-regions", 32, 9, 128, "Largest number of 32 by 32 chunk regions kept in memory per dimension; higher uses more memory.");
+        integer(group, "region-loads", 4, 1, 16, "Largest number of regions read from disk at the same time; higher loads faster but costs more performance.");
+        integer(group, "pending-chunks", 128, 16, 1024, "Largest number of chunk copies waiting to be analysed in the background; higher uses more memory.");
+        integer(group, "waiting-passes", 64, 1, 1024, "Largest number of merge attempts before an observation is dropped; higher keeps late observations longer.");
+        integer(group, "frontier-read-seconds", 15, 1, 600, "Shortest time in seconds between two searches of saved frontiers; higher searches less often.");
+        integer(group, "transit-margin-seconds", 60, 1, 3600, "Extra seconds allowed for the trip to a distant frontier; higher is more patient.");
+        decimal(group, "transit-min-speed", 8, 0.1, 100, "Slowest expected travel speed in blocks per second toward a frontier; lower allows longer trips.");
+        decimal(group, "bedrock-agreement", 0.9, 0, 1, "Share (0 to 1) of agreeing bedrock readings below which contradictions are written to the log; higher logs more.");
+        integer(group, "results-per-tick", 8, 1, 64, "Largest number of analysed chunk results merged per tick; higher catches up faster but costs more performance.");
+        integer(group, "metadata-per-region", 512, 32, 4096, "Largest number of trail segment observations kept per region; higher remembers more but uses more memory.");
+        integer(group, "known-perimeter", 16, 4, 128, "Fewest observed cells on a square's outline needed before its isolation is estimated; higher needs more data.");
+        integer(group, "node-budget", 64, 8, 512, "Largest number of changed or nearby nodes evaluated per update; higher is more thorough but costs more performance.");
+        integer(group, "acquire-seconds", 60, 5, 600, "Seconds allowed to pick up a private old trail or a saved frontier before giving up; higher is more patient.");
+        integer(group, "acquire-band-chunks", 3, 1, 16, "Chunks a trail band must continue ahead of the player to start following it; higher needs a clearer trail.");
+        integer(group, "transition-seconds", 180, 10, 3600, "Longest time in seconds for moving to another branch, looking for a continuation or recovering; higher is more patient.");
+        integer(group, "branch-attempts", 3, 1, 10, "Number of visits to a branch that sets the order of resuming; branches visited less are resumed first and no count ever excludes a branch.");
+        integer(group, "line-vertex-skips", 3, 1, 10, "Number of consecutive corners a drawn line may skip before it is abandoned; higher tolerates rougher lines.");
+        integer(group, "memory-delay-ms", 100, 0, 30000, "Longest arrival delay in milliseconds still taken as a chunk loaded from memory; higher accepts slower loads.");
+        integer(group, "generation-delay-ms", 750, 1, 60000, "Shortest arrival delay in milliseconds taken as a freshly generated chunk; higher is stricter.");
+        integer(group, "min-hits", 5, 3, 128, "Fewest centreline hits a trail segment needs; higher keeps only well supported segments.");
+        integer(group, "min-span", 30, 4, 128, "Shortest trail segment in chunks that is kept; higher drops short segments.");
+        integer(group, "min-width-samples", 5, 1, 512, "Number of complete cross sections needed before the old view distance is estimated; higher waits for more data.");
+        integer(group, "min-gap", 3, 1, 32, "Shortest gap in chunks tolerated along a trail; higher tolerates longer gaps.");
+        integer(group, "hub-segments", 6, 3, 64, "Number of trail segments that must meet to form a hub in at least three directions; higher finds fewer hubs.");
+        integer(group, "hub-radius", 16, 2, 64, "Radius in chunks within which incoming segments are grouped into one hub; higher merges more segments.");
+        integer(group, "fresh-max-age-seconds", 60, 1, 3600, "Oldest observation in seconds that still counts for a fresh presence score; lower forgets sooner.");
+        integer(group, "player-radius", 48, 1, 512, "Radius in blocks around the bot inside which a nearby player pauses the shadow checks; higher pauses more often.");
+        integer(group, "player-cooldown-seconds", 60, 1, 3600, "Seconds the shadow checks stay paused after seeing a nearby player; higher pauses longer.");
+        integer(group, "remote-blocks", 1000, 16, 100000, "Shortest distance in blocks from Nether axes and hubs for an endpoint to be checked; higher checks only far endpoints.");
+        decimal(group, "max-residual", 2, 0.1, 16, "Largest error in chunks allowed when fitting a local line; lower is stricter.");
+        decimal(group, "gap-multiplier", 3, 1, 10, "How many times the usual gap length is tolerated; higher tolerates longer gaps.");
+        decimal(group, "isolation", 0.6, 0.51, 1, "Smallest share (0 to 1) of non matching cells on a square's outline for it to count as isolated; higher is stricter.");
+        decimal(group, "dense-old-ratio", 0.8, 0.1, 1, "Share (0 to 1) of old chunks above which no trail junctions or endpoints are inferred; lower infers fewer.");
+        decimal(group, "virgin-priority", 4, 0, 100, "Priority bonus for frontier segments made mostly of first-load old chunks; higher visits them sooner.");
+        decimal(group, "highway-tolerance", 16, 0, 256, "Distance in blocks from a known highway still treated as public traffic; higher treats more trails as public.");
+        decimal(group, "highway-follow-ratio", 0.8, 0.5, 1, "Share (0 to 1) of a segment's centreline near a highway that makes the whole segment public; lower treats more segments as public.");
+        decimal(group, "departure-priority", 8, 0, 100, "Priority bonus for the end of a segment that leads away from a highway; higher prefers those ends.");
+        decimal(group, "crossing-angle", 30, 5, 90, "Smallest angle in degrees between two branches for them to count as different; higher needs clearer forks.");
+        decimal(group, "width-axis-angle", 1, 0, 10, "Largest angle in degrees from an axis at which a segment may be used to calibrate the old view distance; higher accepts more segments.");
+        decimal(group, "high-probability", 0.8, 0, 1, "Starting chance (0 to 1) given to portals linked to a known square; higher assumes they work more often.");
+        decimal(group, "unlinked-square-probability", 0.35, 0, 1, "Starting chance (0 to 1) given to portals on a square with no known link; higher assumes they work more often.");
+        decimal(group, "crossing-gain-seconds", 1000, 0, 10000, "Value of a successful portal crossing in seconds of trail following; higher makes crossings more attractive.");
+        decimal(group, "crossing-cost-seconds", 300, 0, 10000, "Starting cost of a portal crossing in seconds, used until measured crossings replace it; higher makes crossings less attractive.");
+        decimal(group, "crossing-move-seconds-per-block", 0.03, 0, 1, "Cost in seconds of each block of detour to reach a crossing; higher discourages detours.");
+        decimal(group, "public-multiplier", 0.3, 0, 1, "Factor (0 to 1) applied to the score and crossing chance of axes and hubs; lower avoids public places more.");
+        decimal(group, "prior-strength", 4, 1, 100, "Number of imaginary observations behind each crossing class starting estimate; higher learns more slowly from real crossings.");
+        decimal(group, "learning-optimism", 1, 0, 4, "Number of standard deviations added to the learned average of a crossing class; higher tries uncertain crossings more.");
+        integer(group, "cost-min-samples", 3, 1, 100, "Number of measured crossings needed before their median replaces the starting cost; higher waits for more data.");
+        integer(group, "cost-window", 15, 1, 100, "Number of latest measured crossings used for the median cost; higher is steadier, lower follows recent changes.");
+        integer(group, "census-log-seconds", 300, 10, 86400, "Seconds between two trail census log lines; higher writes fewer lines.");
+        integer(group, "simulation-chunks", 8, 2, 32, "Radius in chunks around the bot in which the server simulates entities; match it to the server's simulation distance.");
+        integer(group, "enderman-pickup-seconds", 5, 1, 600, "Seconds near an enderman after which its carried block may have been picked up while the bot was there; higher is more cautious.");
+        integer(group, "motif-window-chunks", 1, 1, 4, "Radius in chunks of the area that groups player signals into one cluster; higher groups more signals together.");
+        integer(group, "motif-max-chunks", 3, 1, 9, "Largest number of chunks in a cluster area that may carry a concentrated signal; higher accepts more spread signals.");
+        decimal(group, "motif-concentration-factor", 4, 1, 100, "How many times the trail's usual amount per chunk a signal needs to count as concentrated; higher is stricter.");
         integer(group, "census-min-chunks", 16, 1, 10000,
-            "M: trail chunks carrying a signal kind outside the motif window required before the trail median replaces the absolute minimum.");
-        integer(group, "motif-mob-mass-min-total", 8, 1, 1000, "M: monsters required in a motif window for a concentrated mob mass.");
-        integer(group, "motif-lava-flow-min-total", 12, 1, 1000, "M: flowing lava positions required in a motif window for a concentrated lava flow.");
-        integer(group, "motif-cumul-threshold", 5, 1, 100, "M: summed signal weights required from at least two cumulated signal types.");
-        integer(group, "motif-min-separation-blocks", 32, 1, 1024, "M: Nether blocks required between a motif and an earlier crossing, scaled by eight in the Overworld.");
+            "Number of trail chunks with a signal kind needed before the trail's usual amount replaces the fixed minimum; higher waits for more data.");
+        integer(group, "motif-mob-mass-min-total", 8, 1, 1000, "Number of monsters needed in one area to count as a mob mass signal; higher is stricter.");
+        integer(group, "motif-lava-flow-min-total", 12, 1, 1000, "Number of flowing lava positions needed in one area to count as a lava flow signal; higher is stricter.");
+        integer(group, "motif-cumul-threshold", 5, 1, 100, "Total signal weight needed from at least two kinds of signals to flag an area; higher flags fewer areas.");
+        integer(group, "motif-min-separation-blocks", 32, 1, 1024, "Nether blocks needed between a signal cluster and an earlier crossing (multiplied by eight in the Overworld); higher keeps clusters farther from crossings.");
         for (Map.Entry<String, Double> prior : HunterPriors.defaultValues().entrySet()) {
-            decimal(group, "prior-" + prior.getKey(), prior.getValue(), 0, 1, "M: prior probability of the " + prior.getKey() + " crossing class.");
+            decimal(group, "prior-" + prior.getKey(), prior.getValue(), 0, 1, "Starting chance (0 to 1) that a crossing of the " + prior.getKey() + " class works; higher assumes it works more often.");
         }
-        integer(group, "fresh-weight", 5, 0, 100, "M: weight for estimated fresh chunks of another observer.");
-        integer(group, "square-weight", 4, 0, 100, "M: weight for an isolated historical portal square.");
-        integer(group, "end-weight", 3, 0, 100, "M: weight for a confirmed remote endpoint.");
-        integer(group, "geometry-weight", 1, 0, 100, "M: weight for a geometric junction.");
-        integer(group, "portal-weight", 4, 0, 100, "M: weight for an observed active portal.");
-        decimal(group, "group-heading-degrees", 20, 1, 90, "M: largest heading difference in degrees between two trails of a parallel group.");
+        integer(group, "fresh-weight", 5, 0, 100, "Score for chunks that look freshly loaded by another player; higher weighs them more.");
+        integer(group, "square-weight", 4, 0, 100, "Score for an isolated old portal square; higher weighs it more.");
+        integer(group, "end-weight", 3, 0, 100, "Score for a confirmed remote trail endpoint; higher weighs it more.");
+        integer(group, "geometry-weight", 1, 0, 100, "Score for a geometric trail junction; higher weighs it more.");
+        integer(group, "portal-weight", 4, 0, 100, "Score for an observed active portal; higher weighs it more.");
+        decimal(group, "group-heading-degrees", 20, 1, 90, "Largest heading difference in degrees between two trails of a parallel group; higher groups less similar trails.");
         decimal(group, "group-distance-blocks", 1500, 100, 100000,
-            "M: largest distance in blocks between two parallel trails, and between a convergence point and each trail of its group.");
-        integer(group, "group-min-segments", 2, 2, 64, "M: unfollowed segments required to form a group.");
-        integer(group, "group-segment-cap", 400, 10, 4000, "M: nearest unfollowed segments compared pairwise when looking for groups.");
-        integer(group, "group-separation-chunks", 4, 1, 32, "M: chunks two segments must stay apart to count as distinct trails of a group.");
-        integer(group, "group-xaero-chunks", 256, 16, 2048, "M: chunk radius around the bot of the XaeroPlus window read for groups.");
-        integer(group, "xaero-busy-millis", 200, 0, 5000, "M: milliseconds the read-only XaeroPlus database read waits for a lock before giving up.");
-        integer(group, "group-plan-seconds", 60, 5, 600, "M: timeout for reading saved segments and the XaeroPlus window and choosing a group.");
-        integer(group, "group-flight-seconds", 1800, 60, 7200, "M: timeout of the flight toward a chosen island or group.");
-        integer(group, "survey-max-blocks", 30000, 1000, 1000000, "M: length in blocks of one straight survey flight.");
-        integer(group, "survey-probe-blocks", 256, 16, 4096, "M: distance in blocks at which candidate survey headings are compared for their clearance from the highways.");
-        decimal(group, "survey-turn-degrees", 45, 0, 180, "M: heading change in degrees between two survey rounds.");
-        integer(group, "survey-scan-ticks", 20, 1, 1200, "M: ticks between two looks for groups and trails during a survey flight.");
-        integer(group, "survey-seconds", 1800, 60, 7200, "M: timeout of one survey flight.");
+            "Largest distance in blocks between two parallel trails of a group and between their meeting point and each trail; higher groups wider apart trails.");
+        integer(group, "group-min-segments", 2, 2, 64, "Number of unfollowed trail segments needed to form a group; higher forms fewer groups.");
+        integer(group, "group-segment-cap", 400, 10, 4000, "Number of nearest unfollowed segments compared with each other when looking for groups; higher is more thorough but costs more performance.");
+        integer(group, "group-separation-chunks", 4, 1, 32, "Chunks two segments must stay apart to count as different trails of a group; higher separates trails more strictly.");
+        integer(group, "group-xaero-chunks", 256, 16, 2048, "Radius in chunks around the bot of the XaeroPlus data read to find groups; higher sees farther but reads more.");
+        integer(group, "xaero-busy-millis", 200, 0, 5000, "Milliseconds the read of the XaeroPlus database waits for a lock before giving up; higher waits longer.");
+        integer(group, "group-plan-seconds", 60, 5, 600, "Seconds allowed to read saved segments and XaeroPlus data and pick a group; higher is more patient.");
+        integer(group, "group-flight-seconds", 1800, 60, 7200, "Seconds allowed for the flight toward a chosen group or island before it is abandoned; higher is more patient.");
+        integer(group, "survey-max-blocks", 30000, 1000, 1000000, "Length in blocks of one straight survey flight; higher surveys farther before turning.");
+        integer(group, "survey-probe-blocks", 256, 16, 4096, "Distance in blocks at which survey headings are compared for clearance from highways; higher looks farther ahead.");
+        decimal(group, "survey-turn-degrees", 45, 0, 180, "Heading change in degrees between two survey rounds; higher turns more sharply.");
+        integer(group, "survey-scan-ticks", 20, 1, 1200, "Game ticks (20 per second) between two looks for groups and trails during a survey flight; higher looks less often.");
+        integer(group, "survey-seconds", 1800, 60, 7200, "Seconds allowed for one survey flight before it is abandoned; higher surveys longer.");
     }
 
     private void integer(SettingGroup group, String name, int value, int min, int max, String description) {
