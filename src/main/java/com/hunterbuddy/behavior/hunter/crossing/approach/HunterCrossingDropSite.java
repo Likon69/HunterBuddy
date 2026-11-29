@@ -8,6 +8,8 @@ import com.hunterbuddy.behavior.hunter.crossing.passage.HunterNotePlacedBlock;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirAnchorTree;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterDropPhysics;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterDropSite;
+import com.hunterbuddy.behavior.hunter.flight.anchor.HunterRescuedCut;
+import com.hunterbuddy.behavior.hunter.flight.recovery.HunterAirborneDanger;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterGroundBelow;
 import com.hunterbuddy.behavior.nodes.flow.Sequence;
 import com.hunterbuddy.behavior.nodes.recovery.Succeed;
@@ -27,14 +29,18 @@ final class HunterCrossingDropSite implements HunterDropSite {
 
     @Override
     public boolean cutReady(Sensors sensors) {
-        boolean unsafeToCut = (check.reused().present() || !check.aim().chosen() || !sensors.gliding()
-            || !HunterGroundBelow.cutForCrossing(check.route().world(), sensors, check.route().settings().integer("lava-anchor-margin")));
-        if (unsafeToCut) return false;
+        boolean unsafeToCut = (check.reused().present() || !check.aim().chosen() || check.aim().cutCaughtByLava() || !sensors.gliding() || !cutSafe(sensors));
+        if (unsafeToCut || !HunterRescuedCut.allowed(check.drop().rescues(check.aim().attemptNumber()), sensors, HunterAirborneDanger.groundDistance(check.route().world(), sensors))) return false;
         return HunterCrossingSiteRule.nearTarget(check, sensors.x(), sensors.z()) && dropColumnAllowed(sensors) && HunterAirAnchorTree.noLavaBelow(check.route());
     }
 
     @Override
     public boolean crossing() { return true; }
+
+    @Override
+    public boolean cutSafe(Sensors sensors) {
+        return HunterGroundBelow.cutForCrossing(check.route().world(), sensors, check.route().settings().integer("lava-anchor-margin"), check.overWater());
+    }
 
     @Override
     public boolean existingSupport() { return false; }
