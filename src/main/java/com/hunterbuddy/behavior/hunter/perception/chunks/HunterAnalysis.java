@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.perception.chunks;
 
+import com.hunterbuddy.behavior.hunter.journal.trace.HunterDiagnostics;
 import com.hunterbuddy.behavior.hunter.perception.signals.HunterSignal;
 import com.hunterbuddy.behavior.hunter.trail.topology.HunterCellClusters;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
@@ -127,11 +128,13 @@ public final class HunterAnalysis implements AutoCloseable {
             exploration.merge(grid, ownPassages.exclude(result, regions.memory().server(analyzing.server())), settings.tuning(),
                 settings.integer("metadata-per-region"), System.currentTimeMillis(), log);
             long mergedAt = System.currentTimeMillis();
-            long created = grid.trailMap().branches().stream().filter(branch -> !known.contains(branch.id())).count();
-            log.accept("HunterBot WINDOW_DONE x=" + result.centerX() + " z=" + result.centerZ() + " radius=" + result.radius()
-                + " segments=" + result.segments().size() + " branchesCreated=" + created
-                + " nodes=" + nodeCounts(result) + " dense=" + result.dense() + " analysisMs=" + (mergedAt - analysisStartedAt)
-                + (result.noSegment().isEmpty() ? "" : " noSegment=" + result.noSegment()) + result.trace());
+            if (HunterDiagnostics.on()) {
+                long created = grid.trailMap().branches().stream().filter(branch -> !known.contains(branch.id())).count();
+                log.accept("HunterBot WINDOW_DONE x=" + result.centerX() + " z=" + result.centerZ() + " radius=" + result.radius()
+                    + " segments=" + result.segments().size() + " branchesCreated=" + created
+                    + " nodes=" + nodeCounts(result) + " dense=" + result.dense() + " analysisMs=" + (mergedAt - analysisStartedAt)
+                    + (result.noSegment().isEmpty() ? "" : " noSegment=" + result.noSegment()) + result.trace());
+            }
             if (windowReading != null) activity.note(result.dimension(), result.centerX(), result.centerZ(), new HunterActivityWatch.Reading(windowReading.activity(),
                 result.nodes().stream().anyMatch(node -> node.kind() == HunterNode.Kind.END), windowReading.complete(), windowReading.eras()), settings.decimal("motif-concentration-factor"));
             int previous = grid.measuredVd();

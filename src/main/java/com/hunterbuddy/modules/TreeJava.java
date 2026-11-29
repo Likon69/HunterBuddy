@@ -1,5 +1,6 @@
 package com.hunterbuddy.modules;
 
+import com.hunterbuddy.behavior.hunter.journal.trace.HunterBtLines;
 import com.hunterbuddy.HunterBuddyAddon;
 import com.hunterbuddy.behavior.hunter.journal.trace.HunterTickClock;
 import com.hunterbuddy.behavior.bot.CoordinateCensor;
@@ -93,7 +94,7 @@ public final class TreeJava extends Module {
     private final AlertPlugin alerts = new AlertPlugin(this::notifyBehavior, messages::stopped);
     private final JsonlSink jsonl = new JsonlSink(MeteorClient.FOLDER.toPath().resolve("hunterbuddy/bt"));
     private final BehaviorEngine engine = new BehaviorEngine(new Clock(), alerts::stopped,
-        alerts::notify, new LogSink(HunterBuddyAddon.LOG::info), jsonl);
+        alerts::notify, new LogSink(new HunterBtLines(HunterBuddyAddon.LOG::info, () -> "hunterbot".equals(this.selectedBot.get()))), jsonl);
     private final Setting<String> selectedBot = general.add(new ProvidedStringSetting.Builder()
         .name("bot").description("Registered bot started when TreeJava is activated.").defaultValue("hunterbot")
         .supplier(() -> engine.bots().names().toArray(String[]::new))

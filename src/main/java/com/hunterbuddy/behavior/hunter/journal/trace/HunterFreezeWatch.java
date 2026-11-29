@@ -3,8 +3,6 @@ package com.hunterbuddy.behavior.hunter.journal.trace;
 import java.util.function.Consumer;
 
 public final class HunterFreezeWatch {
-    private static final long STALL_MILLIS = 2000;
-    private static final long REPEAT_MILLIS = 5000;
     private static final long POLL_MILLIS = 1000;
     private static final int MAX_FRAMES = 60;
     private static final String RENDER_THREAD = "Render thread";
@@ -29,17 +27,25 @@ public final class HunterFreezeWatch {
     }
 
     private void watch() {
-        long lastReport = Long.MIN_VALUE;
+        HunterFreezeEpisode episode = new HunterFreezeEpisode();
         while (running) {
             try { Thread.sleep(POLL_MILLIS); }
             catch (InterruptedException ex) { return; }
             long stalled = HunterTickClock.expected() ? HunterTickClock.millisSinceTick() : 0;
-            if (stalled < STALL_MILLIS) { lastReport = Long.MIN_VALUE; continue; }
-            long now = System.nanoTime();
-            if (lastReport != Long.MIN_VALUE && (now - lastReport) / 1_000_000 < REPEAT_MILLIS) continue;
-            lastReport = now;
-            report(stalled);
+            switch (episode.step(stalled, System.nanoTime() / 1_000_000, this::topFrame)) {
+                case FULL_STACK -> report(stalled);
+                case CONTINUES -> log.accept("FREEZE_CONTINUES ms=" + stalled);
+                case END -> log.accept("FREEZE_END ms=" + episode.longest());
+                case NONE -> { }
+            }
         }
+    }
+
+    private String topFrame() {
+        for (var entry : Thread.getAllStackTraces().entrySet()) {
+            if (RENDER_THREAD.equals(entry.getKey().getName()) && entry.getValue().length > 0) return entry.getValue()[0].toString();
+        }
+        return "";
     }
 
     private void report(long stalled) {

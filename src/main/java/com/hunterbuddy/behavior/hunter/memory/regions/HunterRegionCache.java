@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.memory.regions;
 
+import com.hunterbuddy.behavior.hunter.journal.trace.HunterDiagnostics;
 import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteReset;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterSettings;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
@@ -96,7 +97,7 @@ public final class HunterRegionCache {
             Address address = new Address(server, dimension, entry.getKey());
             if (entry.getValue().changes().savedRevision() == entry.getValue().changes().revision() && !writes.containsKey(address)) {
                 grid.evict(entry.getKey());
-                log.accept("HunterBot REGION_EVICTED region=" + entry.getValue().x() + "," + entry.getValue().z() + " dim=" + dimension + " resident=" + grid.regions().size());
+                if (HunterDiagnostics.on()) log.accept("HunterBot REGION_EVICTED region=" + entry.getValue().x() + "," + entry.getValue().z() + " dim=" + dimension + " resident=" + grid.regions().size());
             }
             else save(server, dimension, grid, entry.getKey());
         }

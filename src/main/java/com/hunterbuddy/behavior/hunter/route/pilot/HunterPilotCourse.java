@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.route.pilot;
 
+import com.hunterbuddy.behavior.hunter.journal.trace.HunterDiagnostics;
 import com.hunterbuddy.behavior.hunter.trail.following.HunterTrailObservation;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNavigation;
@@ -138,6 +139,7 @@ public final class HunterPilotCourse {
     }
 
     private void noteAppend(HunterCourseSearch.Found found) {
+        if (!HunterDiagnostics.on()) return;
         runtime.log("COURSE_APPEND tick=" + runState.clockTick() + " size=" + course.line().size() + " " + found.choice());
     }
 

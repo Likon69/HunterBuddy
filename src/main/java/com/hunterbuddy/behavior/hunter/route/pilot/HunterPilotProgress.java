@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.route.pilot;
 
+import com.hunterbuddy.behavior.hunter.journal.trace.HunterDiagnostics;
 import com.hunterbuddy.behavior.hunter.trail.following.HunterTrailObservation;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossingRun;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchControl;
@@ -128,6 +129,7 @@ final class HunterPilotProgress {
     private final HunterPilotDiagnostics diagnostics;
 
     void diagnose() {
+        if (!HunterDiagnostics.on()) return;
         String candidates = " follow=" + HunterPilotCourse.describe(goalsRun.followCandidate()) + " observe=none near=none";
         String state = "branch=" + courseRun.branchId() + " following=" + branch.following() + " pending=" + goalsRun.waitingForPerception()
             + " end=" + trailObservation.nativeEndConfirmed() + " endMode=" + goalsRun.endMode() + candidates;
@@ -138,6 +140,7 @@ final class HunterPilotProgress {
     }
 
     void noteGoal(BlockPos actual) {
+        if (!HunterDiagnostics.on()) return;
         String goal = actual == null ? "none" : actual.toShortString();
         diagnostics.note("FOLLOW_GOAL", courseRun.branchId() + ":" + goal + ":" + goalsRun.endMode(), "branch=" + courseRun.branchId() + " destination=" + goal
             + " endMode=" + goalsRun.endMode() + " selected=" + HunterPilotCourse.describe(goalsRun.followCandidate()));

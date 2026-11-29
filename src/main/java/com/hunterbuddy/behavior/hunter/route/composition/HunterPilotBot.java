@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.route.composition;
 
+import com.hunterbuddy.behavior.hunter.journal.trace.HunterBtLines;
 import com.hunterbuddy.behavior.bot.BotContext;
 import com.hunterbuddy.behavior.bot.LiveWorldBot;
 import com.hunterbuddy.behavior.core.runtime.Node;
@@ -139,6 +140,8 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
         HunterAlerts.endRun();
         HunterResumeOutcome.clear();
         if (runtime != null) runtime.found().endRun();
+        if (runtime != null) runtime.flushRepeated();
+        HunterBtLines.flushPending();
         if (runtime != null) runtime.world().ignoreArrivalsWhile(() -> false);
         outputs.mining().breakRule(null);
         outputs.mining().protectFromBaritone(List.of());

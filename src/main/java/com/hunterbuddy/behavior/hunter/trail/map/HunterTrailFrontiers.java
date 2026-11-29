@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.trail.map;
 
+import com.hunterbuddy.behavior.hunter.journal.trace.HunterDiagnostics;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterRegion;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.trail.map.HunterTrailMap.Branch;
@@ -119,7 +120,7 @@ final class HunterTrailFrontiers {
                 default -> other++;
             }
         }
-        if (geometry.logTick() - tipFrontLoggedAt >= TIP_FRONT_LOG_TICKS) {
+        if (HunterDiagnostics.on() && geometry.logTick() - tipFrontLoggedAt >= TIP_FRONT_LOG_TICKS) {
             tipFrontLoggedAt = geometry.logTick();
             geometry.log().accept("TIP_FRONT grown=" + grown + " trailAhead=" + trail + " farthestTrail=" + farthest
                 + " pending=" + pending + " unknown=" + unknown + " other=" + other + " flown=" + flown + " counted=" + counted);

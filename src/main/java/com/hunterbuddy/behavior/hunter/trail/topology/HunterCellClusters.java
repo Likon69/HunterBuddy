@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.trail.topology;
 
+import com.hunterbuddy.behavior.hunter.journal.trace.HunterDiagnostics;
 import com.hunterbuddy.behavior.hunter.perception.signals.HunterSignal;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
@@ -26,6 +27,7 @@ public final class HunterCellClusters {
     private final HunterHighways highways = new HunterHighways();
 
     public void log(HunterDimension dimension, int centerX, int centerZ, List<HunterSignal> signals, Consumer<String> log) {
+        if (!HunterDiagnostics.on()) return;
         long started = System.nanoTime();
         Map<Long, Map<HunterSignal.Kind, Integer>> perCell = new HashMap<>();
         for (HunterSignal signal : signals) {

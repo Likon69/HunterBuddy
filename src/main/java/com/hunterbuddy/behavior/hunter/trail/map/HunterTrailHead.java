@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.trail.map;
 
+import com.hunterbuddy.behavior.hunter.journal.trace.HunterDiagnostics;
 import com.hunterbuddy.behavior.hunter.trail.exits.HunterExitRegistry;
 import com.hunterbuddy.behavior.hunter.trail.following.HunterViewEnd;
 import com.hunterbuddy.behavior.hunter.trail.map.HunterTrailMap.Branch;
@@ -86,7 +87,7 @@ final class HunterTrailHead {
             if (direction < 0) cursorState.shiftBackwardExtension(extension);
             geometry.putBranch(grown);
             branch = grown;
-            geometry.log().accept("MAP_BRANCH_EXTENDED id=" + grown.id() + " cells=" + extension.size() + " tip=" + extension.getLast());
+            if (HunterDiagnostics.on()) geometry.log().accept("MAP_BRANCH_EXTENDED id=" + grown.id() + " cells=" + extension.size() + " tip=" + extension.getLast());
             if (!search.exits().isEmpty()) context.publishSearchExits(grown, search);
             tip = read(view, grown);
         }
@@ -179,6 +180,7 @@ final class HunterTrailHead {
     }
 
     private void noteProbe(List<Long> kept, HunterTipSearch.Result found, Probe probe, boolean resident) {
+        if (!HunterDiagnostics.on()) return;
         geometry.log().accept("MAP_PROBE kept=" + HunterExitRegistry.text(kept.getLast()) + " path=" + found.path().size() + " taken=" + probe.other().size()
             + " " + probe.stop() + " admitted=" + probe.admitted() + " reason=" + probe.reason(resident));
     }

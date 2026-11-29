@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.trail.map;
 
+import com.hunterbuddy.behavior.hunter.journal.trace.HunterDiagnostics;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterAssignment;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterRegion;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
@@ -167,7 +168,7 @@ final class HunterTrailGraph {
         for (HunterLineBit bit : HunterBitAttach.of(refused, branches, index, MATCH_CHUNKS, result.centerX(), result.centerZ(), result.radius())) {
             if (!bits.put(bit)) continue;
             dirtyRegions.add(branches.get(bit.branch()).owner());
-            log.accept("MAP_BIT branch=" + bit.branch() + " cells=" + bit.path().size() + " blocks=" + Math.round(bit.blocks()) + " outside=" + bit.outside());
+            if (HunterDiagnostics.on()) log.accept("MAP_BIT branch=" + bit.branch() + " cells=" + bit.path().size() + " blocks=" + Math.round(bit.blocks()) + " outside=" + bit.outside());
         }
         int widest = 1;
         Set<String> local = index.window(result.centerX(), result.centerZ(), result.radius());

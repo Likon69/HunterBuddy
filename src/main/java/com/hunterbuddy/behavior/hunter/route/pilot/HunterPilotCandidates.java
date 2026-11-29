@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.route.pilot;
 
+import com.hunterbuddy.behavior.hunter.journal.trace.HunterDiagnostics;
 import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteSession;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchRun;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterPlayerView;
@@ -142,6 +143,7 @@ final class HunterPilotCandidates {
     }
 
     private void noteSearch(HunterFrontPath.Found raw, long nanos, int heldFronts) {
+        if (!HunterDiagnostics.on()) return;
         String key = raw.outcome() + ":" + raw.census().view() + ":" + raw.census().far() + ":" + raw.census().edges();
         if (key.equals(searchKey)) return;
         searchKey = key;
@@ -150,6 +152,7 @@ final class HunterPilotCandidates {
     }
 
     private void noteDecision() {
+        if (!HunterDiagnostics.on()) return;
         String reason;
         if (navigation.fronts().held()) {
             reason = "map-open-hold";

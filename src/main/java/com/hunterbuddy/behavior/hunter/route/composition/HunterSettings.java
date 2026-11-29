@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.route.composition;
 
+import com.hunterbuddy.behavior.hunter.journal.trace.HunterDiagnostics;
 import com.hunterbuddy.behavior.bot.ButtonSetting;
 import com.hunterbuddy.behavior.hunter.route.resume.HunterResumeDecision;
 import com.hunterbuddy.behavior.hunter.crossing.choice.HunterPriors;
@@ -46,6 +47,7 @@ public final class HunterSettings {
     private Setting<Boolean> autopilot;
     private Setting<Boolean> exitsAtOnce;
     private Setting<Boolean> lavaFallLog;
+    private Setting<Boolean> hunterDiagnostics;
     private Setting<Boolean> lavaFlowCounted;
     private Setting<Boolean> crossingMeasureLog;
     private Setting<HunterEndAction> endAction;
@@ -80,6 +82,10 @@ public final class HunterSettings {
         lavaFlowCounted = group.add(new BoolSetting.Builder().name("lava-flow-counted")
             .description("Count lava flows as signals when grouping clues; the Lava flow button on the map switches the same option.")
             .defaultValue(true).build());
+        hunterDiagnostics = group.add(new BoolSetting.Builder().name("hunter-diagnostics")
+            .description("Development traces (goals, clusters, windows, signals, timings); off by default. When on they are also written to bounded trace files; lava-fall-log only writes when this is on too.")
+            .defaultValue(false).build());
+        HunterDiagnostics.source(() -> hunterDiagnostics.get());
         lavaFallLog = group.add(new BoolSetting.Builder().name("lava-fall-log")
             .description("Measurement aid: write to the log the lava columns falling from the Nether roof of every received chunk; it reads 8192 blocks per chunk, so leave it off.")
             .defaultValue(false).build());
@@ -390,7 +396,7 @@ public final class HunterSettings {
 
     public void switchLavaFlow() { if (lavaFlowCounted != null) lavaFlowCounted.set(!lavaFlowCounted.get()); }
 
-    public boolean lavaFallLog() { return lavaFallLog != null && lavaFallLog.get(); }
+    public boolean lavaFallLog() { return HunterDiagnostics.on() && lavaFallLog != null && lavaFallLog.get(); }
 
     public boolean crossingMeasureLog() { return crossingMeasureLog != null && crossingMeasureLog.get(); }
 

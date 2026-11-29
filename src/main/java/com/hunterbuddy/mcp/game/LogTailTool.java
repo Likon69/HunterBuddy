@@ -10,7 +10,7 @@ public final class LogTailTool implements McpTool {
     private final McpCoords coords;
     public LogTailTool(McpCoords coords) { this.coords = coords; }
     public String name() { return "log_tail"; }
-    public String description() { return "Read recent HunterBot log entries. Pass next as since on the next call."; }
+    public String description() { return "Read recent HunterBot log entries. Pass next as since on the next call. Development traces (goal, cluster, window, signal and timing lines) exist only while the hunter-diagnostics setting is on."; }
     public JsonObject inputSchema() {
         return McpInputs.schema(
             "{\"lines\":{\"type\":\"integer\",\"default\":100,\"minimum\":1,\"maximum\":1000},\"contains\":{\"type\":\"string\"},\"since\":{\"type\":\"integer\",\"minimum\":0}}");

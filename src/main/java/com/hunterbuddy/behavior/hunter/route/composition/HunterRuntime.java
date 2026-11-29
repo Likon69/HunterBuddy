@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.route.composition;
 
+import java.util.List;
 import com.hunterbuddy.behavior.hunter.map.screen.HunterMapVeil;
 import com.hunterbuddy.behavior.hunter.flight.following.HunterPathBlockage;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckRegistry;
@@ -8,6 +9,10 @@ import com.hunterbuddy.behavior.hunter.crossing.choice.HunterFallbackReader;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterPresence;
 import com.hunterbuddy.behavior.hunter.journal.activity.HunterActivity;
 import com.hunterbuddy.behavior.hunter.journal.activity.HunterJournal;
+import com.hunterbuddy.behavior.hunter.journal.trace.HunterLogRouter;
+import com.hunterbuddy.behavior.hunter.journal.trace.HunterDiagnostics;
+import com.hunterbuddy.behavior.hunter.journal.trace.HunterRepeatedLines;
+import com.hunterbuddy.behavior.hunter.journal.trace.HunterTraceFiles;
 import com.hunterbuddy.behavior.hunter.journal.trace.HunterLogBuffer;
 import com.hunterbuddy.behavior.hunter.journal.trace.HunterTickClock;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasMaps;
@@ -43,14 +48,19 @@ public final class HunterRuntime implements AutoCloseable, HunterRouteRuntime {
     private final HunterCheckRegistry checks;
     private final HunterFallbackReader fallbacks;
     private final HunterFoundWatch found;
+    private final HunterRepeatedLines repeated = new HunterRepeatedLines(System::currentTimeMillis);
+    private final HunterLogRouter router;
     private boolean closed;
     private boolean mapShown;
 
     public HunterRuntime(HunterSettings settings, Consumer<String> sink, Consumer<String> announce) {
         this.settings = settings;
         traceSink = sink;
+        router = new HunterLogRouter(sink, line -> HunterTraceFiles.shared().offer(line), HunterDiagnostics::on);
         this.log = line -> {
-            sink.accept(line);
+            HunterRepeatedLines.Verdict verdict = repeated.admit(line);
+            summaries(verdict.summaries());
+            if (verdict.write()) router.write(line);
             HunterJournal.get().add(line);
             HunterLogBuffer.get().add(line, this::mcpDimension);
         };
@@ -183,7 +193,17 @@ public final class HunterRuntime implements AutoCloseable, HunterRouteRuntime {
 
     public String status() { return (settings.autopilot() ? "pilot: " : "shadow: ") + evaluation.latest(); }
     public void log(String message) { log.accept("HunterBot " + message); }
-    public void trace(String message) { traceSink.accept("HunterBot " + message); }
+    public void trace(String message) { router.write("HunterBot " + message); }
+
+    public void flushRepeated() { summaries(repeated.flush()); }
+
+    private void summaries(List<String> lines) {
+        for (String summary : lines) {
+            router.write(summary);
+            HunterJournal.get().add(summary);
+            HunterLogBuffer.get().add(summary, this::mcpDimension);
+        }
+    }
     public HunterWorldSession world() { return world; }
     private String mcpDimension() { return com.hunterbuddy.mcp.game.McpDimension.key(world == null || world.dimension() == null ? null : world.dimension().key()); }
     @Override public com.hunterbuddy.behavior.hunter.perception.signals.HunterLavaColumns lavaColumns() { return chunks.lavaColumns(); }
@@ -200,6 +220,7 @@ public final class HunterRuntime implements AutoCloseable, HunterRouteRuntime {
 
     @Override
     public void close() {
+        flushRepeated();
         HunterMcpBridge.release(this);
         if (closed) return;
         closed = true;

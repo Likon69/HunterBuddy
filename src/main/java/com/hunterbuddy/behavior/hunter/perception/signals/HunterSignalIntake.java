@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.perception.signals;
 
+import com.hunterbuddy.behavior.hunter.journal.trace.HunterDiagnostics;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterRegionMemory;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterSettings;
@@ -68,7 +69,7 @@ public final class HunterSignalIntake implements AutoCloseable {
             HunterSignal current = signal.era() == ChunkEra.UNSEEN && cell != null ? signal.withEra(cell.era()) : signal;
             if (ownChunks.excludes(current, world.dimension(), grid)) continue;
             if (grid.putSignal(current, policy.regionLimit())) {
-                log.accept(newSignalLine(current, policy));
+                if (HunterDiagnostics.on()) log.accept(newSignalLine(current, policy));
                 if (current.kind().lasting()) fresh.accept(current);
             }
         }

@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.map.screen;
 
+import com.hunterbuddy.behavior.hunter.journal.trace.HunterDiagnostics;
 import com.hunterbuddy.behavior.hunter.crossing.choice.HunterEvaluation;
 import com.hunterbuddy.behavior.hunter.journal.activity.HunterActivity;
 import com.hunterbuddy.behavior.hunter.journal.activity.HunterInfo;
@@ -101,6 +102,7 @@ public final class HunterDisplay {
         censusIfDue(tick);
         if (tick - lastMetrics >= 200) {
             lastMetrics = tick;
+            if (!HunterDiagnostics.on()) return;
             log.accept("HunterBot TIMING dim=" + world.dimension() + " " + regions.grid().measurements().timing() + " dropped=" + (chunks.dropped() + signals.dropped()));
             for (ChunkEra era : ChunkEra.values()) log.accept("HunterBot SHADOW_ERA dim=" + world.dimension() + " " + regions.grid().measurements().era(era));
             log.accept("HunterBot SIGNAL_TOTALS dim=" + world.dimension() + " counts=" + regions.grid().signalCounts().snapshot()

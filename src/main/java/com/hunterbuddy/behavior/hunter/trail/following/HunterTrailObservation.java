@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.trail.following;
 
+import com.hunterbuddy.behavior.hunter.journal.trace.HunterDiagnostics;
 import com.hunterbuddy.behavior.hunter.crossing.choice.HunterCrossingState;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterSettings;
@@ -138,7 +139,7 @@ public final class HunterTrailObservation {
             HunterMapView view = modernTrail.view();
             crossingPolicy.observe(view.branches(), runState.clockTick());
             noteUnseenAhead(view);
-            if (ctx.tick() - viewLoggedAt >= VIEW_LOG_TICKS) {
+            if (HunterDiagnostics.on() && ctx.tick() - viewLoggedAt >= VIEW_LOG_TICKS) {
                 viewLoggedAt = ctx.tick();
                 runtime.trace(HunterViewTrace.format(view, modernTrail.steadyHeading(), modernTrail.approach(), modernTrail.followed()));
             }
