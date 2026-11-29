@@ -70,7 +70,7 @@ public final class HunterMeasureCrossingFlight extends Action {
     }
 
     private void measureCutFlip(Sensors sensors) {
-        boolean allowed = HunterGroundBelow.cutForCrossing(check.route().world(), sensors, check.route().settings().integer("lava-anchor-margin"));
+        boolean allowed = HunterGroundBelow.cutForCrossing(check.route().world(), sensors, check.route().settings().integer("lava-anchor-margin"), check.overWater());
         long tick = check.route().outputs().nativeTick();
         if (lastCutAllowed != null && lastCutAllowed != allowed) {
             check.route().runtime().log(String.format(Locale.ROOT, "CUT_FLIP to=%s predictedFall=%.1f lavaGapBlocks=%s ticksSincePrevious=%d",
@@ -91,7 +91,7 @@ public final class HunterMeasureCrossingFlight extends Action {
         }
         var drop = HunterDropPhysics.catchCell(sensors);
         String terms = String.format(Locale.ROOT, "bound=%.0f gliding=%s cutForCrossing=%s nearTarget=%s dropColumnAllowed=%s noLavaBelow=%s",
-            bound, sensors.gliding(), HunterGroundBelow.cutForCrossing(check.route().world(), sensors, check.route().settings().integer("lava-anchor-margin")),
+            bound, sensors.gliding(), HunterGroundBelow.cutForCrossing(check.route().world(), sensors, check.route().settings().integer("lava-anchor-margin"), check.overWater()),
             HunterCrossingSiteRule.nearTarget(check, sensors.x(), sensors.z()), HunterCrossingSiteRule.onTrail(check, drop.getX(), drop.getZ()),
             HunterAirAnchorTree.noLavaBelow(check.route()));
         if (terms.equals(lastTerms)) return;

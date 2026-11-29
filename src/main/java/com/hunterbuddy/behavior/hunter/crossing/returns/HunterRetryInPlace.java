@@ -22,8 +22,7 @@ final class HunterRetryInPlace extends Action {
         if (check.inPlace() || crossing == null || check.inDestination() || route.session().dimension() != crossing.to()
             || !crossing.returnsToOverworldFromNether()
             || !HunterReturnPlacement.groundRetryAllowed(route.crossingRun().crossingHold().groundRetried(crossing.id()), crossing.returnsExhausted())) return false;
-        HunterReturnPlan.Decision decision = HunterReturnPlan.decide(route, new HunterReturnPlan.Spot(route.session().dimension(), route.player().x(), route.player().z(),
-            HunterReturnPlan.dryHere(route)), HunterReturnPlan.target(crossing));
+        HunterReturnPlan.Decision decision = HunterReturnPlan.decide(route, new HunterReturnPlan.Spot(route.session().dimension(), route.player().x(), route.player().z()), HunterReturnPlan.target(crossing));
         return decision.way() == HunterReturnPlacement.Way.IN_PLACE;
     }
 
@@ -32,7 +31,7 @@ final class HunterRetryInPlace extends Action {
         HunterRoute route = check.route();
         HunterCrossing crossing = check.returnCrossing();
         route.crossingRun().crossingHold().noteGroundRetried(crossing.id());
-        route.runtime().log("RETURN_RETRY_IN_PLACE crossing=" + crossing.id() + " reason=solid-ground-in-view");
+        route.runtime().log("RETURN_RETRY_IN_PLACE crossing=" + crossing.id() + " reason=arrival-beyond-limit");
         route.crossingRun().selectSkip(null);
         return Success.INSTANCE;
     }

@@ -34,6 +34,8 @@ public final class HunterRunState {
 
     boolean endReached() { return end != null; }
 
+    boolean returnImpossible() { return end != null && end.kind() == HunterRouteEnd.Kind.RETURN_IMPOSSIBLE; }
+
     boolean foundEnd() { return end != null && end.kind() == HunterRouteEnd.Kind.FOUND; }
 
     boolean endActionDisconnect() { return settings.endAction() == HunterEndAction.DISCONNECT; }

@@ -16,15 +16,19 @@ import net.minecraft.util.math.BlockPos;
 public final class HunterCrossingTargets {
     static final int REUSE_CHUNKS = 4;
     private static final int SHIFT_RADIUS = 6;
-    static final int SHIFT_REACH_BLOCKS = SHIFT_RADIUS * 16;
+    public static final int SHIFT_REACH_BLOCKS = SHIFT_RADIUS * 16;
     private static final int SHIFT_SEPARATION = 2;
 
     private final HunterGrid grid;
     private final HunterDimension dimension;
     private final HunterTrailChunks trail;
     private final WorldReader world;
+    private final boolean anywhere;
 
-    public HunterCrossingTargets(HunterGrid grid, HunterDimension dimension, HunterTrailChunks trail, WorldReader world) {
+    public HunterCrossingTargets(HunterGrid grid, HunterDimension dimension, HunterTrailChunks trail, WorldReader world) { this(grid, dimension, trail, world, false); }
+
+    public HunterCrossingTargets(HunterGrid grid, HunterDimension dimension, HunterTrailChunks trail, WorldReader world, boolean anywhere) {
+        this.anywhere = anywhere;
         this.grid = grid;
         this.dimension = dimension;
         this.trail = trail;
@@ -51,6 +55,10 @@ public final class HunterCrossingTargets {
 
     static double trailDistance(HunterGrid grid, HunterDimension dimension, HunterPortal portal, HunterTrailChunks trail) {
         return trail.distance(grid, dimension, (int) Math.floor(portal.x() / 16), (int) Math.floor(portal.z() / 16), HunterTrailChunks.ALLOWED_REACH);
+    }
+
+    public boolean dryGroundWithinReach(BlockPos source, List<BlockPos> tried, int y) {
+        return shiftTarget(source, tried, 0, y, List.of(point -> HunterGroundBelow.drySolidAt(world, point))) != null;
     }
 
     public BlockPos shiftTarget(BlockPos source, List<BlockPos> tried, double heading, int y) {
@@ -92,7 +100,7 @@ public final class HunterCrossingTargets {
             if (distance > SHIFT_RADIUS * SHIFT_RADIUS) continue;
             int x = (source.getX() >> 4) + dx;
             int z = (source.getZ() >> 4) + dz;
-            if (!trail.era(grid, dimension, x, z).trail()
+            if (!anywhere && !trail.era(grid, dimension, x, z).trail()
                 || tried.stream().anyMatch(pos -> Math.hypot(x - (pos.getX() >> 4), z - (pos.getZ() >> 4)) < SHIFT_SEPARATION)) continue;
             eligible.add(new Candidate(new BlockPos(x * 16 + 8, y, z * 16 + 8), distance, dx * Math.cos(heading) + dz * Math.sin(heading) > 0));
         }

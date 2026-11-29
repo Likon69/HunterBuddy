@@ -19,9 +19,8 @@ public final class HunterReportEnd extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            String message = "END kind=" + route.runState().end().kind() + " reason=" + route.runState().end().reason();
-            route.runtime().log(message);
-            HunterAlerts.sessionEnd(route.settings(), route.runState().run(), route.runState().end());
+            boolean first = HunterAlerts.sessionEnd(route.settings(), route.runState().run(), route.runState().end());
+            if (first) route.runtime().log("END kind=" + route.runState().end().kind() + " reason=" + route.runState().end().reason());
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }

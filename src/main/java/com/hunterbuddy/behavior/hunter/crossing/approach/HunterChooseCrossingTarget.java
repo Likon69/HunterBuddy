@@ -30,7 +30,7 @@ import net.minecraft.util.math.BlockPos;
 public final class HunterChooseCrossingTarget extends Action {
     private static final int NETHER_MIN_BUILD_Y = 80;
     private static final int NETHER_MIN_Y = 40;
-    static final int NETHER_MAX_Y = 116;
+    public static final int NETHER_MAX_Y = 116;
     private static final double MIN_ARRIVAL_SPEED = 0.05;
     private final HunterCheckContext check;
     private BlockPos lastCandidate;
@@ -85,8 +85,9 @@ public final class HunterChooseCrossingTarget extends Action {
     }
 
     private void beginFlight(Sensors sensors) {
-        int altitude = startingAltitude(check.originDimension(), sensors.feetY(),
-            HunterGroundBelow.lavaSurface(check.route().world(), check.journey().source().block()), check.route().settings().integer("lava-anchor-margin"));
+        int margin = check.route().settings().integer("lava-anchor-margin");
+        int altitude = startingAltitude(check.originDimension(), sensors.feetY(), HunterGroundBelow.lavaSurface(check.route().world(), check.journey().source().block()), margin);
+        if (check.inPlace()) altitude = HunterGroundBelow.raisedAltitude(altitude, HunterGroundBelow.waterSurface(check.route().world(), check.journey().source().block()), margin, HunterDropPhysics.predict(sensors).fall());
         double heading = Math.hypot(sensors.velocityX(), sensors.velocityZ()) > MIN_ARRIVAL_SPEED
             ? Math.atan2(sensors.velocityZ(), sensors.velocityX()) : check.route().branch().heading();
         check.aim().beginFlight(altitude, heading);
@@ -147,12 +148,14 @@ public final class HunterChooseCrossingTarget extends Action {
         int margin = check.route().settings().integer("lava-anchor-margin");
         double fall = HunterDropPhysics.predict(sensors).fall();
         var world = check.route().world();
-        boolean sourceUsable = sourceOnTrail && HunterGroundBelow.targetCuttable(world, candidate, fall, margin);
-        if (sourceUsable && !HunterGroundBelow.lavaUnder(world, candidate)) return candidate;
-        HunterCrossingTargets targets = new HunterCrossingTargets(grid, check.originDimension(), trail, world);
-        BlockPos shifted = targets.shiftTarget(source, check.aim().tried(), check.aim().arrivalHeading(), y,
-            List.of(point -> HunterGroundBelow.targetAllowed(world, point) && HunterGroundBelow.targetCuttable(world, point, fall, margin),
-                point -> HunterGroundBelow.targetCuttable(world, point, fall, margin)));
+        boolean overWater = check.overWater();
+        boolean sourceUsable = sourceOnTrail && HunterGroundBelow.targetCuttable(world, candidate, fall, margin, overWater);
+        if (sourceUsable && !HunterGroundBelow.lavaUnder(world, candidate) && (!overWater || HunterGroundBelow.drySolidAt(world, candidate))) return candidate;
+        HunterCrossingTargets targets = new HunterCrossingTargets(grid, check.originDimension(), trail, world, check.inPlace());
+        List<java.util.function.Predicate<BlockPos>> passes = check.groundOnly() ? List.of(point -> HunterGroundBelow.drySolidAt(world, point))
+            : List.of(point -> HunterGroundBelow.targetAllowed(world, point) && HunterGroundBelow.targetCuttable(world, point, fall, margin, overWater),
+                point -> HunterGroundBelow.targetCuttable(world, point, fall, margin, overWater));
+        BlockPos shifted = targets.shiftTarget(source, check.aim().tried(), check.aim().arrivalHeading(), y, passes);
         examined = targets.examined();
         dry = targets.dry();
         BlockPos chosen = sourceUsable && (shifted == null || !HunterGroundBelow.drySolidAt(world, shifted)) ? candidate : shifted;

@@ -47,7 +47,7 @@ public final class HunterNoteTargetRecheck extends Action {
             return;
         }
         var grid = check.route().runtime().regions().grid(check.originDimension());
-        var targets = new HunterCrossingTargets(grid, check.originDimension(), check.route().navigation().trailChunks(), world);
+        var targets = new HunterCrossingTargets(grid, check.originDimension(), check.route().navigation().trailChunks(), world, check.inPlace());
         BlockPos dry = targets.shiftTarget(check.journey().source().block(), check.aim().tried(), check.aim().arrivalHeading(), check.aim().flightY(),
             List.of(point -> HunterGroundBelow.drySolidAt(world, point)));
         if (dry == null) {

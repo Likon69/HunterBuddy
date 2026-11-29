@@ -8,13 +8,16 @@ import com.hunterbuddy.behavior.core.result.OperationFailure;
 import com.hunterbuddy.behavior.core.result.Running;
 import com.hunterbuddy.behavior.core.result.Success;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
+import com.hunterbuddy.behavior.hunter.crossing.approach.HunterCrossingTargets;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckContext;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCheckPoint;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossing;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossingZone;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortal;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalMaterials;
+import com.hunterbuddy.behavior.hunter.route.composition.HunterFinishRun;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
+import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteEnd;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 
 public final class HunterChooseReturn extends Action {
@@ -34,6 +37,32 @@ public final class HunterChooseReturn extends Action {
         return Success.INSTANCE;
     }
 
+    private boolean dryGroundNear(HunterCrossing crossing) {
+        HunterCrossingTargets targets = new HunterCrossingTargets(route.runtime().regions().grid(route.session().dimension()), route.session().dimension(),
+            route.navigation().trailChunks(), route.world(), true);
+        return targets.dryGroundWithinReach(route.player().feet(), route.crossingRun().crossingHold().inPlaceSites(crossing.id()), route.player().feet().getY());
+    }
+
+    private NodeResult lastAttempt(HunterCrossing crossing, HunterReturnPlan.Decision decision) {
+        route.crossingRun().crossingHold().noteLastAttempt(crossing.id());
+        route.crossingRun().selectSkip(HunterCheckContext.inPlaceOnGround(route, crossing));
+        route.runtime().log("CROSSING_RETURN_LAST_ATTEMPT crossing=" + crossing.id() + " arrivalPortalChunks=" + Math.round(decision.chunksToArrival()) + " limit="
+            + route.settings().integer("return-arrival-chunks") + " obsidian=" + route.player().obsidian());
+        return Success.INSTANCE;
+    }
+
+    private NodeResult impossible(HunterCrossing crossing, HunterReturnBounds.Reason reason, String refusal) {
+        String text = switch (reason) {
+            case OBSIDIAN -> "obsidian: " + refusal + ", have " + route.player().obsidian();
+            case DEEP_NETHER -> "deep-nether: a portal here would link beyond the Nether portal limit";
+            case ATTEMPTS -> "attempts: " + crossing.returnAttempts() + " returns failed, the last one on dry ground included";
+            default -> "no-dry-ground: none within " + HunterCrossingTargets.SHIFT_REACH_BLOCKS + " blocks after " + crossing.returnAttempts() + " failed returns";
+        };
+        route.runtime().log("RETURN_IMPOSSIBLE crossing=" + crossing.id() + " reason=" + text);
+        HunterFinishRun.finish(route, new HunterRouteEnd(HunterRouteEnd.Kind.RETURN_IMPOSSIBLE, text));
+        return Success.INSTANCE;
+    }
+
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
@@ -49,6 +78,12 @@ public final class HunterChooseReturn extends Action {
             }
             String tools = HunterPortalMaterials.toolsRefusal(route.player());
             String refusal = tools == null ? HunterPortalMaterials.returnRefusal(route.player(), route.settings()) : tools;
+            HunterReturnPlan.Decision decision = HunterReturnPlan.decide(route, new HunterReturnPlan.Spot(route.session().dimension(), route.player().x(), route.player().z()),
+                HunterReturnPlan.target(crossing));
+            HunterReturnBounds.Verdict verdict = HunterReturnBounds.decide(new HunterReturnBounds.Facts(decision.way(),
+                route.crossingRun().crossingHold().lastAttemptMade(crossing.id()), decision.way() == HunterReturnPlacement.Way.EXHAUSTED_FAR && dryGroundNear(crossing), refusal == null, crossing.returnAttempts()));
+            if (verdict.step() == HunterReturnBounds.Step.IMPOSSIBLE) return impossible(crossing, verdict.reason(), refusal);
+            if (verdict.step() == HunterReturnBounds.Step.LAST_ATTEMPT_ON_GROUND) return lastAttempt(crossing, decision);
             if (refusal != null) {
                 route.crossingRun().crossingHold().noteCrossingRefused(true);
                 route.crossingRun().crossingHold().noteCrossingRefusal(refusal);
@@ -56,17 +91,11 @@ public final class HunterChooseReturn extends Action {
                 route.runtime().log("CROSSING_RETURN_REFUSED crossing=" + crossing.id() + " reason=" + refusal);
                 return Success.INSTANCE;
             }
-            HunterReturnPlan.Decision decision = HunterReturnPlan.decide(route, new HunterReturnPlan.Spot(route.session().dimension(), route.player().x(), route.player().z(),
-                HunterReturnPlan.dryHere(route)), HunterReturnPlan.target(crossing));
-            if (decision.way() == HunterReturnPlacement.Way.IN_PLACE || crossing.returnAttempts() == 0 && route.crossingRun().crossingHold().groundRetried(crossing.id())) {
+            if (verdict.step() == HunterReturnBounds.Step.IN_PLACE || crossing.returnAttempts() == 0 && route.crossingRun().crossingHold().groundRetried(crossing.id())) {
                 route.crossingRun().selectSkip(HunterCheckContext.inPlace(route, crossing));
                 route.runtime().log("CROSSING_RETURN_IN_PLACE crossing=" + crossing.id() + " arrivalPortalChunks=" + Math.round(decision.chunksToArrival())
                     + " nearestPortalChunks=" + Math.round(decision.chunksToPortal()) + " limit=" + route.settings().integer("return-arrival-chunks"));
                 return Success.INSTANCE;
-            }
-            if (crossing.returnsExhausted() && crossing.returnsToOverworldFromNether()) {
-                route.runtime().log("CROSSING_RETURN_EXHAUSTED heading=" + (HunterReturnPlacement.headingToPortal(decision.known() != null) == HunterReturnPlacement.Heading.KNOWN_PORTAL
-                    ? "known-portal" : "arrival-portal") + " distance=" + Math.round(decision.chunksToPortal()));
             }
             route.crossingRun().selectSkip(new HunterCheckContext(route, crossing));
             route.runtime().log("CROSSING_RETURN_START crossing=" + crossing.id() + " solidInView=" + HunterReturnPlan.dryHere(route) + " returnAttempts=" + crossing.returnAttempts()

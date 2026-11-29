@@ -13,6 +13,8 @@ public interface HunterDropSite {
 
     default boolean crossing() { return false; }
 
+    default boolean cutSafe(Sensors sensors) { return true; }
+
     boolean existingSupport();
 
     Node standOnExistingSupport();

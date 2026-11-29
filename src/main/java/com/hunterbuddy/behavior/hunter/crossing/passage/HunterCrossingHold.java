@@ -2,6 +2,8 @@ package com.hunterbuddy.behavior.hunter.crossing.passage;
 
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.util.math.BlockPos;
 
@@ -23,6 +25,9 @@ public final class HunterCrossingHold {
     private boolean regear;
     private BlockPos chunk;
     private long returnRetryAt;
+    private String inPlaceSitesFor;
+    private String lastAttemptFor;
+    private final List<BlockPos> inPlaceSites = new ArrayList<>();
 
     void waitForRegear(Consumer<String> log) {
         if (!regear) log.accept("CROSSING_HOLD start reason=regear");
@@ -76,6 +81,18 @@ public final class HunterCrossingHold {
     public boolean groundRetried(String crossingId) { return crossingId.equals(groundRetriedFor); }
 
     public void noteGroundRetried(String crossingId) { groundRetriedFor = crossingId; }
+
+    public boolean lastAttemptMade(String crossingId) { return crossingId.equals(lastAttemptFor); }
+
+    public void noteLastAttempt(String crossingId) { lastAttemptFor = crossingId; }
+
+    public List<BlockPos> inPlaceSites(String crossingId) { return crossingId.equals(inPlaceSitesFor) ? List.copyOf(inPlaceSites) : List.of(); }
+
+    public void noteInPlaceSites(String crossingId, List<BlockPos> sites) {
+        if (!crossingId.equals(inPlaceSitesFor)) inPlaceSites.clear();
+        inPlaceSitesFor = crossingId;
+        for (BlockPos site : sites) if (!inPlaceSites.contains(site)) inPlaceSites.add(site);
+    }
 
     public boolean returnRetryWaiting() { return System.currentTimeMillis() < returnRetryAt; }
 

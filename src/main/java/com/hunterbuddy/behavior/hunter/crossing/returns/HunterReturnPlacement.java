@@ -4,25 +4,24 @@ import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossing;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 
 final class HunterReturnPlacement {
-    enum Way { IN_PLACE, ARRIVAL_PORTAL }
+    enum Way { IN_PLACE, ARRIVAL_PORTAL, EXHAUSTED_FAR, BLOCKED_DEEP }
 
     enum Heading { KNOWN_PORTAL, ARRIVAL_PORTAL }
 
-    record Place(boolean overworldToNether, boolean solidInView, boolean deepNetherHere) {}
+    record Place(boolean overworldToNether, boolean deepNetherHere) {}
 
-    record Tries(boolean untried, boolean exhausted) {}
+    record Tries(boolean exhausted) {}
 
     record Reach(double chunksToPortal, int limit) {}
 
     record Situation(Place place, Tries tries, Reach reach) {
-        static Situation of(HunterDimension player, HunterCrossing crossing, Reach reach, boolean solidInView) {
+        static Situation of(HunterDimension player, HunterCrossing crossing, Reach reach) {
             boolean overworldToNether = crossing == null ? player == HunterDimension.OVERWORLD
                 : player == HunterDimension.OVERWORLD && crossing.returnsToOverworldFromNether();
-            return new Situation(new Place(overworldToNether, solidInView, false), new Tries(crossing == null || crossing.returnAttempts() == 0,
-                crossing != null && crossing.returnsExhausted()), reach);
+            return new Situation(new Place(overworldToNether, false), new Tries(crossing != null && crossing.returnsExhausted()), reach);
         }
 
-        Situation inDeepNether(boolean deep) { return new Situation(new Place(place.overworldToNether(), place.solidInView(), deep), tries, reach); }
+        Situation inDeepNether(boolean deep) { return new Situation(new Place(place.overworldToNether(), deep), tries, reach); }
     }
 
     private HunterReturnPlacement() {}
@@ -33,7 +32,9 @@ final class HunterReturnPlacement {
 
     static Way choose(Situation situation) {
         boolean longer = situation.reach().chunksToPortal() > situation.reach().limit();
-        boolean original = situation.tries().untried() && longer && !situation.place().deepNetherHere();
-        return situation.place().overworldToNether() && situation.place().solidInView() && (original || situation.tries().exhausted()) ? Way.IN_PLACE : Way.ARRIVAL_PORTAL;
+        boolean far = situation.place().overworldToNether() && longer;
+        if (!far) return Way.ARRIVAL_PORTAL;
+        if (situation.place().deepNetherHere()) return Way.BLOCKED_DEEP;
+        return situation.tries().exhausted() ? Way.EXHAUSTED_FAR : Way.IN_PLACE;
     }
 }

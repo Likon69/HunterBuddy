@@ -7,10 +7,10 @@ import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.resource.Outputs;
 
-final class HunterSwimUp extends Action {
+public final class HunterSwimUp extends Action {
     private final Outputs outputs;
 
-    HunterSwimUp(Outputs outputs) {
+    public HunterSwimUp(Outputs outputs) {
         super("swim-up");
         this.outputs = outputs;
         limit(Integer.MAX_VALUE);

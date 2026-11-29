@@ -14,7 +14,7 @@ public final class HunterReturnPlan {
 
     public record Point(Kind kind, long cell, double distance) {}
 
-    record Spot(HunterDimension dimension, double x, double z, boolean solid) {}
+    record Spot(HunterDimension dimension, double x, double z) {}
 
     record Target(HunterCrossing crossing, double arrivalX, double arrivalZ) {}
 
@@ -30,7 +30,7 @@ public final class HunterReturnPlan {
         boolean deepHere = HunterCrossingZone.mode(HunterDimension.NETHER, (int) Math.floor(spot.x() / 8), (int) Math.floor(spot.z() / 8)) == HunterCrossingZone.Mode.DEEP_NETHER;
         int limit = route.settings().integer("return-arrival-chunks");
         HunterReturnPlacement.Way way = HunterReturnPlacement.choose(HunterReturnPlacement.Situation.of(spot.dimension(), target.crossing(),
-            new HunterReturnPlacement.Reach(toPortal, limit), spot.solid()).inDeepNether(deepHere));
+            new HunterReturnPlacement.Reach(toPortal, limit)).inDeepNether(deepHere));
         return new Decision(way, known, toArrival, toPortal);
     }
 
@@ -42,7 +42,7 @@ public final class HunterReturnPlan {
         double endX = HunterCell.x(endCell) * 16 + 8, endZ = HunterCell.z(endCell) * 16 + 8;
         HunterCrossing crossing = route.passageZones().openCrossing();
         Target target = crossing != null ? target(crossing) : new Target(null, HunterCell.x(arrivalPortalCell) * 16 + 8, HunterCell.z(arrivalPortalCell) * 16 + 8);
-        Decision decision = decide(route, new Spot(arrival, endX, endZ, route.session().dimension() == arrival && dryAt(route, endCell)), target);
+        Decision decision = decide(route, new Spot(arrival, endX, endZ), target);
         if (decision.way() == HunterReturnPlacement.Way.IN_PLACE) return new Point(Kind.GROUND, endCell, 0);
         HunterPortal portal = decision.known();
         long cell = portal == null ? arrivalPortalCell : HunterCell.key((int) Math.floor(portal.x() / 16), (int) Math.floor(portal.z() / 16));
@@ -51,12 +51,6 @@ public final class HunterReturnPlan {
 
     public static long arrivalPortalCell(HunterCrossing crossing) {
         return HunterCell.key((int) Math.floor(crossing.destination().x() / 16), (int) Math.floor(crossing.destination().z() / 16));
-    }
-
-    private static boolean dryAt(HunterRoute route, long cell) {
-        BlockPos column = new BlockPos(HunterCell.x(cell) * 16 + 8, 0, HunterCell.z(cell) * 16 + 8);
-        if (!route.world().loaded(column)) return false;
-        return HunterGroundBelow.drySolidAt(route.world(), new BlockPos(column.getX(), route.world().terrainTopY(column) + 1, column.getZ()));
     }
 
     private static double distance(long a, long b) { return Math.hypot(HunterCell.x(a) - HunterCell.x(b), HunterCell.z(a) - HunterCell.z(b)); }
