@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.crossing.portals;
 
+import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckRecord;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
@@ -10,6 +11,10 @@ import net.minecraft.util.math.BlockPos;
 
 public final class HunterPortalFrames {
     private static final int FRAME_CORNERS = 4;
+    private static final int NO_RANK = -1;
+    private static final int OBSERVED_RANK = 0;
+    private static final int BORROWED_RANK = 1;
+    private static final int OWN_RANK = 2;
     private final WorldReader world;
     private final Consumer<String> log;
     private final HunterUserPortals users;
@@ -22,13 +27,38 @@ public final class HunterPortalFrames {
         BlockPos base = shape.base();
         route.ownPortals().userPortals().migrate(dimension, shape);
         HunterGrid grid = route.runtime().regions().grid(dimension);
-        if (grid != null) {
-            for (HunterPortal portal : List.copyOf(grid.portals().values())) {
-                if (portal.source() == HunterPortal.Source.OBSERVED && shape.contains(HunterPortalGeometry.portalPoint(portal))) grid.removePortal(portal.id());
-            }
-        }
+        if (grid != null) replaceWithin(route, dimension, grid, shape, OWN_RANK);
         route.runtime().checks().rememberPortal(dimension, new HunterPortal(HunterPortalGeometry.frameId(shape),
             base.getX(), base.getY(), base.getZ(), HunterPortal.Source.OWN, System.currentTimeMillis()));
+    }
+
+    private static int rank(HunterPortal portal) {
+        return switch (portal.source()) {
+            case OWN -> OWN_RANK;
+            case BORROWED -> BORROWED_RANK;
+            case OBSERVED -> OBSERVED_RANK;
+            case INFERRED -> NO_RANK;
+        };
+    }
+
+    private static void replaceWithin(HunterRoute route, HunterDimension dimension, HunterGrid grid, HunterPortalShape shape, int rank) {
+        String id = HunterPortalGeometry.frameId(shape);
+        if (!route.runtime().regions().regionReady(dimension, shape.base().getX(), shape.base().getZ())) return;
+        for (HunterPortal portal : List.copyOf(grid.portals().values())) {
+            if (portal.id().equals(id)) continue;
+            if (rank(portal) >= OBSERVED_RANK && rank(portal) <= rank && shape.contains(HunterPortalGeometry.portalPoint(portal))) grid.replacePortal(portal.id(), id);
+        }
+    }
+
+    public static void rememberReturn(HunterRoute route, HunterDimension dimension, HunterPortalShape departure, HunterPortalShape exit, HunterCheckRecord.Result result) {
+        if (exit == null) {
+            if (departure != null) rememberOwn(route, dimension, departure);
+            return;
+        }
+        if (departure != null && !HunterPortalGeometry.frameId(departure).equals(HunterPortalGeometry.frameId(exit))) rememberOwn(route, dimension, departure);
+        if (result == HunterCheckRecord.Result.CREATED_NEW_PORTAL) rememberOwn(route, dimension, exit);
+        else rememberBorrowed(route, dimension, exit);
+        route.runtime().log("PORTAL_EXIT id=" + HunterPortalGeometry.frameId(exit) + " dim=" + dimension + " result=" + result);
     }
 
     public static void rememberBorrowed(HunterRoute route, HunterDimension dimension, HunterPortalShape shape) {
@@ -36,10 +66,8 @@ public final class HunterPortalFrames {
         HunterGrid grid = route.runtime().regions().grid(dimension);
         String id = HunterPortalGeometry.frameId(shape);
         if (grid != null) {
-            if (grid.portals().get(id) != null && grid.portals().get(id).source() == HunterPortal.Source.OWN) return;
-            for (HunterPortal portal : List.copyOf(grid.portals().values())) {
-                if (portal.source() == HunterPortal.Source.OBSERVED && shape.contains(HunterPortalGeometry.portalPoint(portal))) grid.removePortal(portal.id());
-            }
+            if (grid.portals().values().stream().anyMatch(portal -> rank(portal) > BORROWED_RANK && shape.contains(HunterPortalGeometry.portalPoint(portal)))) return;
+            replaceWithin(route, dimension, grid, shape, BORROWED_RANK);
         }
         BlockPos base = shape.base();
         route.runtime().checks().rememberPortal(dimension, new HunterPortal(id, base.getX(), base.getY(), base.getZ(), HunterPortal.Source.BORROWED, System.currentTimeMillis()));
@@ -102,7 +130,7 @@ public final class HunterPortalFrames {
             BlockPos point = HunterPortalGeometry.portalPoint(portal);
             if (portal.source() != HunterPortal.Source.OBSERVED || !world.loaded(point)) continue;
             HunterPortal frame = observe(grid, point, portal.seenAt());
-            if (!frame.id().equals(portal.id())) grid.removePortal(portal.id());
+            if (!frame.id().equals(portal.id())) grid.replacePortal(portal.id(), frame.id());
         }
     }
 

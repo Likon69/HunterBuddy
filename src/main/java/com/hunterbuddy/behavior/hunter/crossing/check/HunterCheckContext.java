@@ -34,6 +34,7 @@ public final class HunterCheckContext {
     private final HunterDimension targetDimension;
     private final HunterNode skipNode;
     private final HunterCrossing inPlaceFor;
+    private boolean groundOnly;
     private final HunterCrossing returnCrossing;
     private final String id = UUID.randomUUID().toString();
     private final long startedAt = System.currentTimeMillis();
@@ -51,8 +52,16 @@ public final class HunterCheckContext {
         this(route, node, point, null, null);
     }
 
+    public static HunterCheckContext inPlaceOnGround(HunterRoute route, HunterCrossing arrival) {
+        HunterCheckContext check = inPlace(route, arrival);
+        check.groundOnly = true;
+        return check;
+    }
+
     public static HunterCheckContext inPlace(HunterRoute route, HunterCrossing arrival) {
-        return new HunterCheckContext(route, null, HunterCheckPoint.at(route.player().feet()), null, arrival);
+        HunterCheckContext check = new HunterCheckContext(route, null, HunterCheckPoint.at(route.player().feet()), null, arrival);
+        check.aim.excludeEarlier(route.crossingRun().crossingHold().inPlaceSites(arrival.id()));
+        return check;
     }
 
     public HunterCheckContext(HunterRoute route, HunterCrossing crossing) {
@@ -119,6 +128,8 @@ public final class HunterCheckContext {
     public boolean readyToPersist() { return journey.returned(); }
     public boolean returning() { return returnCrossing != null; }
     public boolean inPlace() { return inPlaceFor != null; }
+    public boolean groundOnly() { return groundOnly; }
+    public boolean overWater() { return inPlace() && !groundOnly; }
     public boolean inDestination() { return journey.arrivedAt() > 0; }
     public boolean returnOffset() {
         return returning() && !journey.returned() && inDestination() && HunterDimension.from(route.player().dimensionKey()) == returnCrossing.from()

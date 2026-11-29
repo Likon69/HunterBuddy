@@ -9,6 +9,7 @@ import com.hunterbuddy.behavior.core.result.Success;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckContext;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalFrames;
+import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalShape;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNode;
@@ -31,7 +32,8 @@ public final class HunterCompleteReturn extends Action {
                 return fail(FailureCode.NOT_CONFIRMED, "return crossing reached an unexpected dimension");
             if (!route.player().loadedRadiusOne()) return new Running("waiting for the return arrival to load");
             check.locateReturn(route);
-            if (check.portalState().destinationPortal() != null) HunterPortalFrames.rememberOwn(route, check.returnCrossing().from(), check.portalState().destinationPortal());
+            HunterPortalShape exit = HunterPortalShape.nearby(route.world(), route.world().feet());
+            HunterPortalFrames.rememberReturn(route, check.returnCrossing().from(), check.portalState().destinationPortal(), exit, exit == null ? null : check.classifyReturn(exit));
             route.sessionKeeper().completeReturn(check.returnCrossing());
             if (check.skipNode() != null) {
                 if (saving == null) saving = route.sessionKeeper().markSkip(check.skipNode(), HunterNode.Skip.EXPLORED);
