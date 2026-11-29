@@ -4,6 +4,7 @@ import com.hunterbuddy.behavior.core.result.FailureCode;
 import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.core.result.OperationFailure;
 import com.hunterbuddy.behavior.mc.flight.FlightPlan;
+import com.hunterbuddy.behavior.mc.flight.GliderChoice;
 import com.hunterbuddy.behavior.mc.inventory.InventoryLayout;
 import com.hunterbuddy.behavior.nodes.inventory.AfterEating;
 import com.hunterbuddy.behavior.nodes.flow.Deferred;
@@ -31,15 +32,18 @@ public final class FlightEquipmentTree {
             () -> glider ? !plan.renewalNeeded()
                 : GliderSwap.isChestPiece(plan.world().client().player.getEquippedStack(EquipmentSlot.CHEST)),
             new Deferred(glider ? "choose-replacement-elytra" : "hold-chestplate", () -> {
-                ItemStack chosen = glider ? plan.bestGlider() : chestplate(plan);
+                GliderChoice choice = glider && plan.hotbarFirst() ? plan.gliderChoice() : null;
+                ItemStack chosen = choice != null ? choice.slot() < 0 ? ItemStack.EMPTY : plan.world().client().player.getInventory().getStack(choice.slot()).copy()
+                    : glider ? plan.bestGlider() : chestplate(plan);
                 if (chosen.isEmpty()) {
                     throw new OperationFailure(glider && plan.world().countMatching(GliderSwap::isGlider) > 0
                         ? FailureCode.BUDGET : FailureCode.MISSING_ITEM, "usable wearable missing for flight or landing");
                 }
+                if (choice != null && !choice.fromHotbar()) ElytraChoiceLine.write(choice, plan.flightItemSlot());
                 ItemStack expected = chosen.copy();
                 Node exchange = new Timeout(600, new Sequence("prepare-and-equip-flight-item",
                     EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(plan.world()), stack -> ItemStack.areEqual(stack, expected),
-                        8, plan.outputs(), plan.pilot().equipmentJournal()),
+                        plan.flightItemSlot(), plan.outputs(), plan.pilot().equipmentJournal()),
                     new WithLease(Set.of(Resource.SLOT, Resource.INTERACT), LeasePolicy.WAIT,
                         new FlightEquipmentSwap(expected, plan.world(), plan.outputs(), by))));
                 return steady(plan, exchange);

@@ -13,6 +13,7 @@ import com.hunterbuddy.behavior.resource.Lease;
 import com.hunterbuddy.behavior.resource.Resource;
 import java.util.Objects;
 import java.util.function.Predicate;
+import com.hunterbuddy.behavior.mc.inventory.HotbarSwapLine;
 import net.minecraft.item.ItemStack;
 
 public final class PrepareInventory extends Action {
@@ -59,6 +60,7 @@ public final class PrepareInventory extends Action {
         if (!inventory.readyForClick(lease)) return new Running("settling player inventory");
         if (++attempts > 18) return fail(FailureCode.BUDGET, "layout click budget exhausted");
         String owner = ctx.owner();
+        HotbarSwapLine.write(from, to, layout.stack(from), layout.stack(to), owner);
         ticket = inventory.click(inventory.playerSwap(from, to), lease, ctx.nowMs() - ctx.clock().frozenMs(),
             detail -> journal.milestone(ctx, owner, "transferred player layout " + detail));
         return new Running("organizing hotbar");

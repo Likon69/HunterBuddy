@@ -7,6 +7,7 @@ import com.hunterbuddy.behavior.hunter.journal.alerts.HunterNoteStageRecovery;
 import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckContext;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirAnchorTree;
+import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirEquipment;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirStopSite;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterDropFlight;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterNoteSteadyAnchor;
@@ -66,6 +67,7 @@ public final class HunterTreeKit {
         FlightPlan plan = new FlightPlan(destination, route.player()::feet, false, route.world(), route.baritone(), route.outputs());
         plan.pilot().retainPilotClaim();
         plan.pilot().forbidLaunchPillar();
+        plan.flightItemSlot(HunterAirEquipment.CHESTPLATE.slot());
         return plan;
     }
 

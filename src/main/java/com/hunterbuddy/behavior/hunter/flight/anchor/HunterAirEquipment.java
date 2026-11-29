@@ -6,8 +6,12 @@ import com.hunterbuddy.util.GliderSwap;
 import net.minecraft.item.ItemStack;
 
 public enum HunterAirEquipment {
-    ELYTRA("equip-elytra-for-redeployment", "restore-air-drop-elytra", 8),
-    CHESTPLATE("equip-chestplate-for-drop", "cut-air-drop-with-chestplate", 7);
+    ELYTRA("equip-elytra-for-redeployment", "restore-air-drop-elytra", Exchange.SLOT),
+    CHESTPLATE("equip-chestplate-for-drop", "cut-air-drop-with-chestplate", Exchange.SLOT);
+
+    private static final class Exchange {
+        static final int SLOT = 7;
+    }
 
     private static final int MIN_ELYTRA_DURABILITY = 16;
     final String treeName;
@@ -19,6 +23,8 @@ public enum HunterAirEquipment {
         this.leafName = leafName;
         this.slot = slot;
     }
+
+    public int slot() { return slot; }
 
     boolean glider() { return this == ELYTRA; }
 
