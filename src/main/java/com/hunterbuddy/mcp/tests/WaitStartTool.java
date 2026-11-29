@@ -11,7 +11,7 @@ public final class WaitStartTool implements McpTool {
     private final McpWaits waits;
     public WaitStartTool(McpClientThread client, McpWaits waits) { this.client = client; this.waits = waits; }
     public String name() { return "wait_start"; }
-    public String description() { return "Register one condition after the required log cursor. Conditions are checked at game ticks."; }
+    public String description() { return "Register one condition after the required log cursor. Conditions (checked at game ticks): log_contains (text), log_contains_any (one to eight texts, the result names the one that matched), action_is, reason_contains, goal_within_chunks, order_state."; }
     public JsonObject inputSchema() { return McpInputs.schema(
         "{\"condition\":{\"type\":\"object\",\"minProperties\":1,\"maxProperties\":1},\"from\":{\"type\":\"integer\",\"minimum\":0},\"expires_s\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":600,\"default\":60}}"
         ); }

@@ -11,7 +11,7 @@ import java.util.concurrent.TimeUnit;
 import com.hunterbuddy.mcp.game.McpCoords;
 
 public final class McpWaits implements AutoCloseable {
-    private static final List<String> CONDITIONS = List.of("log_contains", "action_is", "reason_contains", "goal_within_chunks", "order_state");
+    private static final List<String> CONDITIONS = List.of("log_contains", "log_contains_any", "action_is", "reason_contains", "goal_within_chunks", "order_state");
     private static final class Wait {
         final JsonObject condition;
         final long from;
@@ -30,6 +30,11 @@ public final class McpWaits implements AutoCloseable {
         if (name.equals("goal_within_chunks")) {
             if (!condition.get(name).isJsonPrimitive() || !condition.getAsJsonPrimitive(name).isNumber()
                 || !Double.isFinite(condition.get(name).getAsDouble()) || condition.get(name).getAsDouble() < 0) throw new IllegalArgumentException("invalid goal distance");
+        } else if (name.equals("log_contains_any")) {
+            if (!condition.get(name).isJsonArray() || condition.getAsJsonArray(name).isEmpty() || condition.getAsJsonArray(name).size() > 8) throw new IllegalArgumentException("one to eight patterns required");
+            for (var pattern : condition.getAsJsonArray(name)) {
+                if (!pattern.isJsonPrimitive() || !pattern.getAsJsonPrimitive().isString() || pattern.getAsString().isBlank()) throw new IllegalArgumentException("pattern text required");
+            }
         } else {
             boolean invalidConditionText = (!condition.get(name).isJsonPrimitive() || !condition.getAsJsonPrimitive(name).isString()
                 || condition.get(name).getAsString().isBlank());
@@ -71,7 +76,7 @@ public final class McpWaits implements AutoCloseable {
         for (Wait wait : waits.values()) {
             if (!pending(wait)) continue;
             if (System.nanoTime() >= wait.expires) { finish(wait, state("expired")); continue; }
-            if (!wait.condition.has("log_contains")) {
+            if (!wait.condition.has("log_contains") && !wait.condition.has("log_contains_any")) {
                 if (matches(wait.condition, sample)) {
                     JsonObject result = state("met");
                     result.addProperty("number", HunterLogBuffer.get().next());
@@ -89,17 +94,18 @@ public final class McpWaits implements AutoCloseable {
                 continue;
             }
             if (!lines.isEmpty()) wait.cursor = lines.getLast().number();
-            if (wait.condition.has("log_contains")) {
-                String contains = wait.condition.get("log_contains").getAsString();
-                for (HunterLogBuffer.Entry entry : lines) {
-                    String text = coords.text(entry.text(), entry.dimension());
-                    if (text.contains(contains)) {
-                        JsonObject result = state("met");
-                        result.addProperty("number", entry.number());
-                        result.addProperty("event", text);
-                        finish(wait, result);
-                        break;
-                    }
+            List<String> patterns = wait.condition.has("log_contains") ? List.of(wait.condition.get("log_contains").getAsString())
+                : wait.condition.getAsJsonArray("log_contains_any").asList().stream().map(pattern -> pattern.getAsString()).toList();
+            for (HunterLogBuffer.Entry entry : lines) {
+                String text = coords.text(entry.text(), entry.dimension());
+                String matched = patterns.stream().filter(text::contains).findFirst().orElse(null);
+                if (matched != null) {
+                    JsonObject result = state("met");
+                    result.addProperty("number", entry.number());
+                    result.addProperty("event", text);
+                    result.addProperty("matched", matched);
+                    finish(wait, result);
+                    break;
                 }
             }
         }

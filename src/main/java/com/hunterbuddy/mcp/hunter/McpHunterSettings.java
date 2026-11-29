@@ -32,14 +32,25 @@ public final class McpHunterSettings {
             if (!setting.name.startsWith("hunter-") && !group.name.equals("Bot: hunterbot") && !group.name.equals("Regear")) continue;
             JsonObject result = new JsonObject(); result.addProperty("name", setting.name); result.addProperty("description",
                 coords.relativeCopy().text(setting.description, "unknown"));
-            boolean readable = allowedType(setting) && (!(setting instanceof StringSetting) || McpSideSettings.valid(setting.name, setting.get().toString()));
-            result.add("value", readable ? gson.toJsonTree(setting.get()) : new com.google.gson.JsonPrimitive("unavailable: unsupported or position setting"));
+            result.add("value", valueOf(setting));
             result.add("default", allowedType(setting) ? gson.toJsonTree(setting.getDefaultValue()) : com.google.gson.JsonNull.INSTANCE);
             if (setting instanceof IntSetting number) { result.addProperty("min", number.min); result.addProperty("max", number.max); }
             if (setting instanceof DoubleSetting number) { result.addProperty("min", number.min); result.addProperty("max", number.max); }
             settings.add(result);
         }
         JsonObject result = new JsonObject(); result.add("settings", settings); return result;
+    }
+    private JsonElement valueOf(Setting<?> setting) {
+        boolean readable = allowedType(setting) && (!(setting instanceof StringSetting) || McpSideSettings.valid(setting.name, setting.get().toString()));
+        return readable ? gson.toJsonTree(setting.get()) : new com.google.gson.JsonPrimitive("unavailable: unsupported or position setting");
+    }
+    public JsonObject values(java.util.List<String> names) {
+        JsonObject result = new JsonObject();
+        for (String name : names) {
+            Setting<?> setting = HunterMcpBridge.settings().get(name);
+            result.add(name, setting == null || !name.startsWith("hunter-") ? new com.google.gson.JsonPrimitive("unavailable: unknown setting") : valueOf(setting));
+        }
+        return result;
     }
     @SuppressWarnings({"rawtypes", "unchecked"})
     public JsonObject set(JsonObject args) {

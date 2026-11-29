@@ -29,7 +29,7 @@ public final class McpTests {
         this.coords = coords;
     }
 
-    public synchronized JsonObject begin(String scenario, Consumer<String> mark) {
+    public synchronized JsonObject begin(String scenario, JsonObject settings, Consumer<String> mark) {
         shortText(scenario, 256, "scenario");
         if (active != null) throw new IllegalArgumentException("a test is already active");
         JsonObject record = new JsonObject();
@@ -38,13 +38,14 @@ public final class McpTests {
         record.add("build", build.json());
         record.addProperty("startedAt", Instant.now().toString());
         record.addProperty("from", HunterLogBuffer.get().next());
+        record.add("settings", settings);
         record.add("settingsChanged", new JsonArray());
         mark.accept("TEST_BEGIN " + record.get("id").getAsString() + " " + scenario);
         active = record;
         return active.deepCopy();
     }
 
-    public synchronized JsonObject finish(String result, String reason, Consumer<String> mark) {
+    public synchronized JsonObject finish(String result, String reason, JsonArray checks, Consumer<String> mark) {
         if (!List.of("passed", "failed", "inconclusive").contains(result)) throw new IllegalArgumentException("invalid test result");
         shortText(reason, 512, "reason");
         if (active == null) throw new IllegalArgumentException("no active test");
@@ -71,9 +72,11 @@ public final class McpTests {
             line.addProperty("text", safe.text(entry.text(), entry.dimension()));
             lines.add(line);
         }
+        boolean truncated = !entries.isEmpty() && entries.getFirst().number() > from + 1;
         record.add("lines", lines);
         record.addProperty("to", to);
-        record.addProperty("truncated", !entries.isEmpty() && entries.getFirst().number() > from + 1);
+        record.addProperty("truncated", truncated);
+        record.add("checks", McpChecks.evaluate(checks, lines, truncated));
         finished = record;
         return record.deepCopy();
     }
