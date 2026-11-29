@@ -2,6 +2,7 @@ package com.hunterbuddy.behavior.hunter.route.composition;
 
 import com.hunterbuddy.behavior.core.result.ExitReason;
 import com.hunterbuddy.behavior.core.runtime.Node;
+import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hunter.route.acquisition.HunterEnterViewBranch;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckContext;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossingFailures;
@@ -10,6 +11,8 @@ import com.hunterbuddy.behavior.hunter.crossing.passage.HunterSurfaceExit;
 import com.hunterbuddy.behavior.hunter.crossing.returns.HunterArrivalObsidian;
 import com.hunterbuddy.behavior.hunter.crossing.returns.HunterAwaitArrivalObsidian;
 import com.hunterbuddy.behavior.hunter.crossing.returns.HunterReturnCrossingTree;
+import com.hunterbuddy.behavior.hunter.journal.trace.HunterTraceBranch;
+import com.hunterbuddy.behavior.hunter.journal.trace.HunterTraceSkipEligibility;
 import com.hunterbuddy.behavior.hunter.journal.trace.HunterTimedBranch;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAimAirApproach;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirApproach;
@@ -42,9 +45,10 @@ import com.hunterbuddy.behavior.hunter.route.branches.HunterResumeBranch;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterAwaitLandingFloor;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterFinishDirectLanding;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterLandingFloorSearch;
+import com.hunterbuddy.behavior.hunter.route.orders.HunterAutoReconnect;
+import com.hunterbuddy.behavior.hunter.route.orders.HunterLandThenStop;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterLandingSite;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterLandingTree;
-import com.hunterbuddy.behavior.hunter.route.orders.HunterLandThenStop;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterOrderedBranchEntry;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
@@ -66,6 +70,7 @@ import com.hunterbuddy.behavior.nodes.flow.ReactiveSelector;
 import com.hunterbuddy.behavior.nodes.recovery.RestartPolicy;
 import com.hunterbuddy.behavior.nodes.flow.Selector;
 import com.hunterbuddy.behavior.nodes.flow.Sequence;
+import com.hunterbuddy.behavior.nodes.lifecycle.InventoryMilestone;
 import com.hunterbuddy.behavior.nodes.recovery.StopBot;
 import com.hunterbuddy.behavior.nodes.recovery.Succeed;
 import com.hunterbuddy.behavior.nodes.timing.Timeout;
@@ -93,6 +98,7 @@ public final class HunterPilotTree {
 
     private static Node decide(HunterRoute route) {
         return new ReactiveSelector("hunter-pilot-decision",
+            HunterFallRescue.guard(route),
             fallingTowardLava(route),
             escapeLava(route),
             landOnOrder(route),
@@ -136,10 +142,14 @@ public final class HunterPilotTree {
     }
 
     private static Node fallingTowardLava(HunterRoute route) {
-        return new Guard(new Condition("falling-toward-lava", sensors -> route.lava().fallingTowardLava(sensors) && !route.crossingRun().plannedFallInProgress(sensors)),
+        return new Guard(new Condition("falling-toward-lava", sensors -> lavaFallDue(route.lava().fallingTowardLava(sensors), route, sensors, System.currentTimeMillis())),
             HunterTreeKit.fallback("LAVA_FALL", new Sequence("note-cut-then-catch", new HunterNoteLavaCaughtCut(route), HunterLavaFallTree.build(route)),
                 new HunterNoteRouteFailure(route, "LAVA_FALL")))
             .stayWhile(new Condition("until-lava-catch-finished", route.lava()::outOfLava));
+    }
+
+    static boolean lavaFallDue(boolean fallingTowardLava, HunterRoute route, Sensors sensors, long nowMs) {
+        return fallingTowardLava && !route.crossingRun().plannedFallInProgress(sensors, nowMs);
     }
 
     private static Node escapeLava(HunterRoute route) {
@@ -244,6 +254,19 @@ public final class HunterPilotTree {
     }
 
     private static Node finishEndAction(HunterRoute route) {
+        return new Selector("end-landing",
+            guard("return-impossible-end", route.runState()::returnImpossible, HunterLandThenStop.buildForImpossibleReturn(route, endAction(route), disconnectAfloat(route))),
+            guard("other-end", () -> !route.runState().returnImpossible(), HunterLandThenStop.build(route, endAction(route))));
+    }
+
+    private static Node disconnectAfloat(HunterRoute route) {
+        return new Sequence("forced-disconnect-afloat",
+            new InventoryMilestone("log-forced-disconnect", ctx -> route.runtime().log("END_ACTION forced=disconnect reason=afloat")),
+            new InventoryMilestone("forget-auto-reconnect-server", ctx -> HunterAutoReconnect.forget(route)),
+            StopBot.disconnecting(ExitReason.COMPLETED, ctx -> route.runState().end().reason()));
+    }
+
+    private static Node endAction(HunterRoute route) {
         return new Selector("end-action", new Sequence("disconnect-at-end",
             new Condition("end-action-disconnect", sensors -> route.runState().endActionDisconnect()),
             StopBot.disconnecting(ExitReason.COMPLETED, ctx -> route.runState().end().reason())),
@@ -302,8 +325,11 @@ public final class HunterPilotTree {
     }
 
     private static Node pilotTasks(HunterRoute route) {
+        Node decision = decide(route);
         return new Parallel("hunter-pilot", ParallelPolicy.MAIN, RestartPolicy.restart(Integer.MAX_VALUE),
-            decide(route),
+            decision,
+            HunterTreeKit.fallback("TRACE_BRANCH", new HunterTraceBranch(decision, route.runtime()::log), new HunterNoteRouteFailure(route, "TRACE_BRANCH")),
+            HunterTreeKit.fallback("TRACE_SKIP", new HunterTraceSkipEligibility(route), new HunterNoteRouteFailure(route, "TRACE_SKIP")),
             HunterTreeKit.fallback("PERCEIVE", new HunterPerceive(route), new HunterNoteRouteFailure(route, "PERCEIVE")),
             HunterTreeKit.fallback("FOUND", new HunterNoteFound(route), new HunterNoteRouteFailure(route, "FOUND")),
             HunterTreeKit.fallback("BUDGET", new HunterNoteBudgetSpent(route), new HunterNoteRouteFailure(route, "BUDGET")),
@@ -320,7 +346,7 @@ public final class HunterPilotTree {
     private static Node refuseAndStop(HunterRoute route, Refusal refusal) {
         return new Sequence(refusal.stopName(),
             reportRefusal(route, refusal),
-            HunterTreeKit.anchorIfGliding(route), StopBot.withReason(ExitReason.STOPPED, ctx -> route.runState().result()));
+            HunterTreeKit.anchorIfGliding(route), HunterLandThenStop.build(route, StopBot.withReason(ExitReason.STOPPED, ctx -> route.runState().result())));
     }
 
     private static Node reportRefusal(HunterRoute route, Refusal refusal) {
