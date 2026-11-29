@@ -37,10 +37,21 @@ public final class HunterSpatialIndex<T> {
 
     public List<T> query(int minX, int minZ, int maxX, int maxZ) {
         Map<String, T> selected = new HashMap<>();
-        for (int x = Math.floorDiv(minX, 32); x <= Math.floorDiv(maxX, 32); x++) {
-            for (int z = Math.floorDiv(minZ, 32); z <= Math.floorDiv(maxZ, 32); z++) {
-                Map<String, T> bucket = buckets.get(HunterCell.key(x, z));
-                if (bucket != null) selected.putAll(bucket);
+        int fromX = Math.floorDiv(minX, 32), toX = Math.floorDiv(maxX, 32);
+        int fromZ = Math.floorDiv(minZ, 32), toZ = Math.floorDiv(maxZ, 32);
+        if (toX < fromX || toZ < fromZ) return new ArrayList<>();
+        long cells = ((long) toX - fromX + 1) * ((long) toZ - fromZ + 1);
+        if (cells > buckets.size()) {
+            for (Map.Entry<Long, Map<String, T>> entry : buckets.entrySet()) {
+                int x = HunterCell.x(entry.getKey()), z = HunterCell.z(entry.getKey());
+                if (x >= fromX && x <= toX && z >= fromZ && z <= toZ) selected.putAll(entry.getValue());
+            }
+        } else {
+            for (int x = fromX; x <= toX; x++) {
+                for (int z = fromZ; z <= toZ; z++) {
+                    Map<String, T> bucket = buckets.get(HunterCell.key(x, z));
+                    if (bucket != null) selected.putAll(bucket);
+                }
             }
         }
         return new ArrayList<>(selected.values());

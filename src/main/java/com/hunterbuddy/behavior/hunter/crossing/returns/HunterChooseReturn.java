@@ -22,6 +22,7 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 
 public final class HunterChooseReturn extends Action {
     private final HunterRoute route;
+    private long settleSince = -1;
 
     public HunterChooseReturn(HunterRoute route) { super("choose-return-crossing"); this.route = route; }
 
@@ -64,6 +65,29 @@ public final class HunterChooseReturn extends Action {
     }
 
     @Override
+    protected void onActionStart(TickContext ctx) { settleSince = -1; }
+
+    private NodeResult awaitTransfer(TickContext ctx) {
+        HunterDimension session = route.session().dimension();
+        HunterDimension real = HunterDimension.from(route.player().dimensionKey());
+        boolean loaded = route.player().loadedRadiusOne();
+        if (settleSince < 0) settleSince = ctx.tick();
+        long waited = ctx.tick() - settleSince;
+        HunterTransferWait.Verdict verdict = HunterTransferWait.verdict(session, real, loaded, waited);
+        if (verdict == HunterTransferWait.Verdict.SETTLED) {
+            settleSince = -1;
+            return null;
+        }
+        if (verdict == HunterTransferWait.Verdict.WAIT) return new Running("waiting for the dimension transfer to settle");
+        route.runtime().log("RETURN_TRANSFER_UNSETTLED session=" + session + " real=" + real + " loaded=" + loaded + " ticks=" + waited
+            + " action=" + (verdict == HunterTransferWait.Verdict.RESYNC ? "resync-session" : "fail-step"));
+        if (verdict == HunterTransferWait.Verdict.FAIL) return fail(FailureCode.NOT_CONFIRMED, "dimension transfer never settled");
+        route.sessionKeeper().switchDimension(real);
+        settleSince = -1;
+        return new Running("session resynchronized to the real dimension");
+    }
+
+    @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             HunterCrossing crossing = route.passageZones().openCrossing();
@@ -76,6 +100,8 @@ public final class HunterChooseReturn extends Action {
                 route.runtime().log("CROSSING_RETURN_START crossing=" + crossing.id() + " source=arrival-portal");
                 return Success.INSTANCE;
             }
+            NodeResult unsettled = awaitTransfer(ctx);
+            if (unsettled != null) return unsettled;
             String tools = HunterPortalMaterials.toolsRefusal(route.player());
             String refusal = tools == null ? HunterPortalMaterials.returnRefusal(route.player(), route.settings()) : tools;
             HunterReturnPlan.Decision decision = HunterReturnPlan.decide(route, new HunterReturnPlan.Spot(route.session().dimension(), route.player().x(), route.player().z()),

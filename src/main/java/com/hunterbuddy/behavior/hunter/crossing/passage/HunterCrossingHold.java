@@ -77,10 +77,17 @@ public final class HunterCrossingHold {
     }
 
     private String groundRetriedFor;
+    private String absurdArrivalFor;
 
     public boolean groundRetried(String crossingId) { return crossingId.equals(groundRetriedFor); }
 
     public void noteGroundRetried(String crossingId) { groundRetriedFor = crossingId; }
+
+    public boolean firstAbsurdArrival(String crossingId) {
+        if (crossingId.equals(absurdArrivalFor)) return false;
+        absurdArrivalFor = crossingId;
+        return true;
+    }
 
     public boolean lastAttemptMade(String crossingId) { return crossingId.equals(lastAttemptFor); }
 

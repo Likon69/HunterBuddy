@@ -20,10 +20,29 @@ public final class HunterReturnPlan {
 
     record Decision(HunterReturnPlacement.Way way, HunterPortal known, double chunksToArrival, double chunksToPortal) {}
 
+    static final double ABSURD_ARRIVAL_CHUNKS = 4000;
+
     private HunterReturnPlan() {}
+
+    static boolean transferSettled(HunterRoute route, HunterDimension expected) {
+        HunterDimension real = HunterDimension.from(route.player().dimensionKey());
+        return settled(route.session().dimension(), real, expected, route.player().loadedRadiusOne());
+    }
+
+    static boolean settled(HunterDimension session, HunterDimension real, HunterDimension expected, boolean loaded) {
+        return session == real && real == expected && loaded;
+    }
+
+    private static void noteAbsurdArrival(HunterRoute route, Spot spot, Target target, double toArrival) {
+        if (toArrival <= ABSURD_ARRIVAL_CHUNKS || target.crossing() == null
+            || !route.crossingRun().crossingHold().firstAbsurdArrival(target.crossing().id())) return;
+        route.runtime().log("RETURN_ARRIVAL_DISTANCE_ABSURD crossing=" + target.crossing().id() + " session=" + spot.dimension()
+            + " real=" + HunterDimension.from(route.player().dimensionKey()) + " target=" + target.crossing().to() + " chunks=" + Math.round(toArrival));
+    }
 
     static Decision decide(HunterRoute route, Spot spot, Target target) {
         double toArrival = Math.hypot(spot.x() - target.arrivalX(), spot.z() - target.arrivalZ()) / 16;
+        noteAbsurdArrival(route, spot, target, toArrival);
         HunterPortal known = spot.dimension() == HunterDimension.OVERWORLD
             ? HunterReturnPortals.nearestTo(route, spot.dimension(), spot.x() / 16, spot.z() / 16, toArrival) : null;
         double toPortal = known == null ? toArrival : Math.hypot(known.x() - spot.x(), known.z() - spot.z()) / 16;
