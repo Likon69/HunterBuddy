@@ -15,10 +15,10 @@ final class HunterMapLegendContent {
     private record Terrain(HunterAtlasCellKind state, String label) {}
     private static final List<Terrain> TERRAIN = List.of(new Terrain(HunterAtlasCellKind.OLD_TRAIL, "Old trail (1.12)"), new Terrain(HunterAtlasCellKind.MODERN_TRAIL, "Modern trail"),
         new Terrain(HunterAtlasCellKind.MODERN_FLOWN, "Flown"), new Terrain(HunterAtlasCellKind.MODERN_RECEIVED, "Received"), new Terrain(HunterAtlasCellKind.FRESH_OTHER, "Fresh (other)"));
-    private static final List<String> CONTROLS = List.of("Click: select a trail or marker", "Ctrl+click: add/remove a branch",
+    private static final List<String> CONTROLS = List.of("Click: select a trail or a non-portal marker", "Hover portals: details only; portals cannot be selected", "Ctrl+click: add/remove a branch",
         "Drag: move the map", "Right-drag: select an area", "Wheel: zoom map / scroll panels", "Esc: finish placement, close menus, clear, close map");
     private static final List<String> SHAPES = List.of("Square: marker group (with its count)", "Circle: step of the plan",
-        "Arrow: the player (looking direction)", "Yellow dot: frontier", "Rose ring: selected target", "Number: point to look at");
+        "Arrow: the player (looking direction)", "Yellow dot: frontier", "Light ring: selected target", "Cell outline: trail under the pointer", "Number: point to look at");
 
     private HunterMapLegendContent() {}
 

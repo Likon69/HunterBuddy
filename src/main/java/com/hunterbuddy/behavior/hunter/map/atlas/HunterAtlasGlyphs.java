@@ -38,6 +38,19 @@ public final class HunterAtlasGlyphs {
         }
     }
 
+    public void selectedTarget(HunterGroundPoint centre) {
+        targetRing(centre, HunterMapTheme.PLAYER_OUTLINE, 1);
+        targetRing(centre, HunterMapTheme.TARGET_RING, 0);
+    }
+
+    private void targetRing(HunterGroundPoint centre, int color, int padding) {
+        for (int step = 0; step < RING_STEPS * 2; step++) {
+            double angle = Math.PI * step / RING_STEPS;
+            int x = (int) Math.round(centre.x() + Math.cos(angle) * RING_RADIUS), y = (int) Math.round(centre.z() + Math.sin(angle) * RING_RADIUS);
+            if (inside(x, y)) surface.box(x - padding, y - padding, x + padding + 1, y + padding + 1, color);
+        }
+    }
+
     private void arrow(int x, int y, int color) {
         double dx = x - middleX(), dz = y - middleZ();
         double reach = Math.min(view.screen().maxX() - view.screen().minX(), view.screen().maxZ() - view.screen().minZ()) / 2 - ARROW_MARGIN;
