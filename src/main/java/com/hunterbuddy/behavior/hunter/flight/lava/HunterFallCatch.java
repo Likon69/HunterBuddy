@@ -2,8 +2,8 @@ package com.hunterbuddy.behavior.hunter.flight.lava;
 
 import java.util.OptionalDouble;
 
-final class HunterFallCatch {
-    static final double SAFE_FALL_DISTANCE = 3.0;
+public final class HunterFallCatch {
+    public static final double SAFE_FALL_DISTANCE = 3.0;
 
     private HunterFallCatch() {}
 

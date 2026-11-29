@@ -61,10 +61,20 @@ public final class HunterLavaFallTree {
 
     private static Node blockCatch(HunterRoute route) {
         Key<BlockPos> block = new Key<>("hunter-lava-catch-block", BlockPos.class, Scope.OWNER, false);
-        return new Sequence("catch-fall-with-obsidian-block", HunterBoxTree.obsidianReady(route),
-            new WithLease(Set.of(Resource.SLOT, Resource.LOOK, Resource.INTERACT), LeasePolicy.WAIT,
-                new Retry(PLACE_ATTEMPTS, 0, placeUnderFall(route, block))),
+        Node[] placement = placement(route, block);
+        return new Sequence("catch-fall-with-obsidian-block", placement[0], placement[1],
             new HunterNoteLavaCaught(route, HunterCatchMethod.BLOCK), startAirBoxWithoutElytra(route, block));
+    }
+
+    public static Node blockUnderFall(HunterRoute route) {
+        Key<BlockPos> block = new Key<>("hunter-air-rescue-block", BlockPos.class, Scope.OWNER, false);
+        Node[] placement = placement(route, block);
+        return new Sequence("rescue-block-under-the-fall", placement[0], placement[1]);
+    }
+
+    private static Node[] placement(HunterRoute route, Key<BlockPos> block) {
+        return new Node[] {HunterBoxTree.obsidianReady(route),
+            new WithLease(Set.of(Resource.SLOT, Resource.LOOK, Resource.INTERACT), LeasePolicy.WAIT, new Retry(PLACE_ATTEMPTS, 0, placeUnderFall(route, block)))};
     }
 
     private static Node placeUnderFall(HunterRoute route, Key<BlockPos> block) {
