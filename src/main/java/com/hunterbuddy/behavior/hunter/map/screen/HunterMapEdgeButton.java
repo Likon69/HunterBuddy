@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.map.screen;
 
+import com.hunterbuddy.behavior.hunter.map.scale.HunterMapFont;
 import com.hunterbuddy.behavior.hunter.map.scale.HunterMapTooltip;
 import com.hunterbuddy.behavior.hunter.map.controls.HunterMapMouse;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapButtonMetrics;
@@ -45,7 +46,7 @@ final class HunterMapEdgeButton {
 
     private int iconSpan() { return icon.get().drawn() ? HunterMapIcons.SIZE + ICON_GAP : 0; }
 
-    int width(TextRenderer text) { return Math.max(minWidth, iconSpan() + text.getWidth(label.get()) + PADDING * 2); }
+    int width(TextRenderer text) { return Math.max(minWidth, iconSpan() + HunterMapFont.width(text, label.get()) + PADDING * 2); }
 
     int left(TextRenderer text, int rightEdge) { return rightEdge - width(text); }
 
@@ -57,12 +58,12 @@ final class HunterMapEdgeButton {
         HunterMapButtonStyle colors = style.get();
         HunterMapButtonSurface.draw(context, new HunterMapButtonSurface.Bounds(left, TOP, left + width, TOP + HEIGHT), colors,
             hovered ? HunterMapButtonSurface.Interaction.HOVERED : HunterMapButtonSurface.Interaction.IDLE);
-        int at = left + (width - iconSpan() - text.getWidth(label.get())) / 2;
+        int at = left + (width - iconSpan() - HunterMapFont.width(text, label.get())) / 2;
         if (icon.get().drawn()) {
             icon.get().draw(context, at + HunterMapIcons.SIZE / 2, TOP + HEIGHT / 2, colors.text());
             at += iconSpan();
         }
-        context.drawText(text, label.get(), at, TOP + (HEIGHT - text.fontHeight) / 2 + 1, colors.text(), true);
+        HunterMapFont.draw(context, text, label.get(), at, TOP + (HEIGHT - HunterMapFont.height(text)) / 2 + 1, colors.text());
         if (hovered && !tooltip.isEmpty()) HunterMapTooltip.show(text, Text.literal(tooltip), mouse.x(), mouse.y());
     }
 

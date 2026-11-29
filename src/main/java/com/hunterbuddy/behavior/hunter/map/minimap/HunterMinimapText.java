@@ -57,13 +57,15 @@ final class HunterMinimapText implements Runnable, HunterAtlasMeteor.Text {
         fitted = view;
         fittedWidth = layout.outer().width();
         var badge = HunterMinimapFrame.badge(layout, view);
-        double scale = layout.scale(), fontScale = HunterMinimapFontGrid.scale(scale), padding = PADDING * scale;
+        double scale = layout.scale(), fontScale = fontScale(), padding = PADDING * scale;
         status = fit(view.status().label(), badge.x() - layout.header().x() - padding * 4, HEADER_SCALE * fontScale);
         dimension = fit(view.dimensionLabel(), badge.width() - (HunterMinimapFrame.ICON + PADDING * 2) * scale, SMALL_SCALE * fontScale);
         session = fit(view.session(), layout.footer().width() - padding * 2, SMALL_SCALE * fontScale);
         percent = view.showsCoverage() ? view.coverage() + "%" : "";
         distanceWidth = measure(view.distance(), SMALL_SCALE * fontScale);
     }
+
+    private double fontScale() { return HunterMinimapFontGrid.scale(layout.scale(), Math.min(layout.header().height(), layout.footer().height())); }
 
     private String fit(String text, double width, double scale) {
         if (measure(text, scale) <= width) return text;
@@ -137,7 +139,7 @@ final class HunterMinimapText implements Runnable, HunterAtlasMeteor.Text {
     private void readout(Consumer<Label> draw) {
         var header = layout.header();
         var badge = HunterMinimapFrame.badge(layout, fitted);
-        double scale = layout.scale(), fontScale = HunterMinimapFontGrid.scale(scale), padding = PADDING * scale;
+        double scale = layout.scale(), fontScale = fontScale(), padding = PADDING * scale;
         draw.accept(new Label(status, header.x() + (PADDING * 2 + HunterMinimapFrame.DOT) * scale, header.y() + padding, HEADER_SCALE * fontScale, HunterMinimapFrame.TITLE.getPacked()));
         if (layout.outer().width() >= HunterMinimapFrame.COMPACT_WIDTH) draw.accept(
             new Label(dimension, badge.x() + (PADDING + HunterMinimapFrame.ICON) * scale, badge.y() + padding / 2, SMALL_SCALE * fontScale, HunterMinimapFrame.TITLE.getPacked()));

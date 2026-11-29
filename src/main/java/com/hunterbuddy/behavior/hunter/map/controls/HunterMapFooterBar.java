@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.map.controls;
 
+import com.hunterbuddy.behavior.hunter.map.scale.HunterMapFont;
 import com.hunterbuddy.behavior.bot.CoordinateCensor;
 import com.hunterbuddy.behavior.hunter.journal.activity.HunterTally;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasPlan;
@@ -39,7 +40,7 @@ public final class HunterMapFooterBar {
 
     public void draw(DrawContext context, TextRenderer text, int width, int screenHeight, HunterTally.Report session, HunterAtlasPlan plan, String lava, HunterMapMouse mouse) {
         hits.clear();
-        int top = screenHeight - HEIGHT, middle = top + HEIGHT / 2, textTop = middle - text.fontHeight / 2 + 1;
+        int top = screenHeight - HEIGHT, middle = top + HEIGHT / 2, textTop = middle - HunterMapFont.height(text) / 2 + 1;
         context.fill(0, top, width, screenHeight, HunterMapTheme.BAR);
         int x = MARGIN;
         HunterMapIcons.DOT.draw(context, x, middle, HunterMapTheme.STATE_RUNNING);
@@ -48,27 +49,27 @@ public final class HunterMapFooterBar {
         if (session.started()) x = label(context, text, distance(session), x, textTop, LABEL) + GAP;
         if (!plan.blocks().isEmpty()) x = label(context, text, "Planned: " + plan.plannedPercent() + "%", x, textTop, PLAN) + GAP;
         int lavaLeft = x;
-        int lavaText = label(context, text, lava, x, textTop, hovered(mouse, x, text.getWidth(lava) + CHEVRON_SPAN, top) ? HunterMapTheme.TEXT : LABEL);
+        int lavaText = label(context, text, lava, x, textTop, hovered(mouse, x, HunterMapFont.width(text, lava) + CHEVRON_SPAN, top) ? HunterMapTheme.TEXT : LABEL);
         HunterMapIcons.CHEVRON.draw(context, lavaText + CHEVRON_SPAN / 2 + 1, middle + 1, LABEL);
         int lavaRight = lavaText + CHEVRON_SPAN;
         hits.add(new Hit(lavaLeft, lavaRight, () -> commands.lava().accept(lavaLeft)));
         int right = width - MARGIN;
-        int helpWidth = text.getWidth("[?]");
+        int helpWidth = HunterMapFont.width(text, "[?]");
         int helpLeft = right - helpWidth;
         label(context, text, "[?]", helpLeft, textTop, HELP);
         hits.add(new Hit(helpLeft, right, commands.help()));
         if (commands.orderActive().getAsBoolean()) {
-            int cancelLeft = helpLeft - GAP - text.getWidth("Cancel order");
+            int cancelLeft = helpLeft - GAP - HunterMapFont.width(text, "Cancel order");
             label(context, text, "Cancel order", cancelLeft, textTop, WARN);
-            hits.add(new Hit(cancelLeft, cancelLeft + text.getWidth("Cancel order"), commands.cancel()));
+            hits.add(new Hit(cancelLeft, cancelLeft + HunterMapFont.width(text, "Cancel order"), commands.cancel()));
         }
     }
 
     private static boolean hovered(HunterMapMouse mouse, int left, int width, int barTop) { return mouse.x() >= left && mouse.x() < left + width && mouse.y() >= barTop; }
 
     private static int label(DrawContext context, TextRenderer text, String label, int x, int y, int color) {
-        context.drawText(text, label, x, y, color, true);
-        return x + text.getWidth(label);
+        HunterMapFont.draw(context, text, label, x, y, color);
+        return x + HunterMapFont.width(text, label);
     }
 
     public boolean click(Click click, int screenHeight) {

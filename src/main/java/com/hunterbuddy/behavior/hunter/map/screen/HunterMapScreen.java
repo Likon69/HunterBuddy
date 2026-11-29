@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.map.screen;
 
+import com.hunterbuddy.behavior.hunter.map.scale.HunterMapFont;
 import com.hunterbuddy.HunterBuddyAddon;
 import com.hunterbuddy.behavior.bot.CoordinateCensor;
 import com.hunterbuddy.behavior.hunter.map.scale.HunterMapUiScale;
@@ -57,7 +58,7 @@ import net.minecraft.util.Formatting;
 import org.lwjgl.glfw.GLFW;
 
 public final class HunterMapScreen extends HunterScaledScreen {
-    private static final int LAVA_MENU_HEIGHT = 56;
+    private static final int LAVA_MENU_GAP = 4;
     private static final int STOP_WIDTH = 76;
     private static final int MARGIN = HunterMapLayout.MARGIN;
     private static final int TITLE_GAP = 2 * HunterMapButtonMetrics.ACTION_PADDING;
@@ -178,7 +179,7 @@ public final class HunterMapScreen extends HunterScaledScreen {
 
     private void cancelOrder() { actions.cancel(); }
 
-    private void openLava(int left) { menus.toggle(HunterMapMenus.Kind.LAVA_FLOW, new HunterMapMenu.Anchor(left, height - HunterMapFooterBar.HEIGHT - LAVA_MENU_HEIGHT, width), textRenderer); }
+    private void openLava(int left) { menus.toggle(HunterMapMenus.Kind.LAVA_FLOW, new HunterMapMenu.Anchor(left, height - HunterMapFooterBar.HEIGHT - HunterMapPopup.height(textRenderer, 1) - LAVA_MENU_GAP, width), textRenderer); }
 
     private void toggleMenu(HunterMapMenus.Kind kind) { menus.toggle(kind, toolbar.anchor(kind.tool(), width), textRenderer); }
 
@@ -188,7 +189,7 @@ public final class HunterMapScreen extends HunterScaledScreen {
         rendering.prepare();
         int globalLeft = pauseButton.visible() ? pauseButton.left(textRenderer, pauseRight())
             : botControls.left(textRenderer, powerButton.left(textRenderer, powerRight()) - HunterMapEdgeButton.GAP);
-        toolbar.prepare(width - MARGIN, MARGIN * 2 + textRenderer.getWidth("HUNTERBOT") + TITLE_GAP, globalLeft - HunterMapEdgeButton.GAP - stateWidth());
+        toolbar.prepare(width - MARGIN, MARGIN * 2 + HunterMapFont.width(textRenderer, "HUNTERBOT") + TITLE_GAP, globalLeft - HunterMapEdgeButton.GAP - stateWidth());
         mapTop = barBottom() + (!showsThePlayersDimension() || pointPlacement.active() ? HunterMapLayout.CONTEXT_STATUS_HEIGHT : 0);
     }
 
@@ -311,13 +312,13 @@ public final class HunterMapScreen extends HunterScaledScreen {
         context.fill(0, 0, width, mapTop(), HunterMapTheme.SCREEN_BACKGROUND);
         context.fill(0, 0, width, barBottom(), HunterMapTheme.BAR);
         int controlsLeft = pauseButton.visible() ? pauseButton.left(textRenderer, pauseRight()) : powerButton.left(textRenderer, powerRight());
-        context.drawText(textRenderer, Text.literal(textRenderer.trimToWidth("HUNTERBOT", Math.max(0, controlsLeft - MARGIN * 2))).formatted(Formatting.BOLD), MARGIN * 2,
-            (HunterMapButtonMetrics.BAR - textRenderer.fontHeight) / 2 + 1, HunterMapTheme.TITLE, true);
+        HunterMapFont.draw(context, textRenderer, Text.literal(HunterMapFont.trim(textRenderer, "HUNTERBOT", Math.max(0, controlsLeft - MARGIN * 2))).formatted(Formatting.BOLD), MARGIN * 2,
+            (HunterMapButtonMetrics.BAR - HunterMapFont.height(textRenderer)) / 2 + 1, HunterMapTheme.TITLE);
         drawState(context, controlsLeft);
         String contextLabel = !showsThePlayersDimension() ? "READ ONLY - view the bot dimension to issue orders"
             : pointPlacement.active() ? "PLACING LOOK POINTS - click the band | Esc: done" : "";
-        if (!contextLabel.isEmpty()) context.drawText(textRenderer, textRenderer.trimToWidth(contextLabel, width - MARGIN * 2), MARGIN,
-            mapTop() - HunterMapLayout.CONTEXT_STATUS_HEIGHT, HunterMapTheme.HIGHLIGHT, true);
+        if (!contextLabel.isEmpty()) HunterMapFont.draw(context, textRenderer, HunterMapFont.trim(textRenderer, contextLabel, width - MARGIN * 2), MARGIN,
+            mapTop() - HunterMapLayout.CONTEXT_STATUS_HEIGHT, HunterMapTheme.HIGHLIGHT);
     }
 
     private void drawState(DrawContext context, int controlsLeft) {
@@ -327,13 +328,13 @@ public final class HunterMapScreen extends HunterScaledScreen {
             case PAUSED, LANDING -> HunterMapTheme.HIGHLIGHT;
             case STOPPED -> HunterMapTheme.TEXT_DIM;
         };
-        int textLeft = controlsLeft - HunterMapEdgeButton.GAP - textRenderer.getWidth(state.label());
+        int textLeft = controlsLeft - HunterMapEdgeButton.GAP - HunterMapFont.width(textRenderer, state.label());
         int middle = HunterMapButtonMetrics.BAR / 2;
-        context.drawText(textRenderer, state.label(), textLeft, middle - textRenderer.fontHeight / 2 + 1, color, true);
+        HunterMapFont.draw(context, textRenderer, state.label(), textLeft, middle - HunterMapFont.height(textRenderer) / 2 + 1, color);
         HunterMapIcons.DOT.draw(context, textLeft - HunterMapIcons.SIZE / 2 - 2, middle, color);
     }
 
-    private int stateWidth() { return textRenderer.getWidth(controlsState().label()) + HunterMapIcons.SIZE + HunterMapEdgeButton.GAP; }
+    private int stateWidth() { return HunterMapFont.width(textRenderer, controlsState().label()) + HunterMapIcons.SIZE + HunterMapEdgeButton.GAP; }
 
     public static Set<String> selected(HunterDimension dimension) {
         MinecraftClient client = MinecraftClient.getInstance();

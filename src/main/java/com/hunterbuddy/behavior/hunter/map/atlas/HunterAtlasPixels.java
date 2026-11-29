@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.map.atlas;
 
+import com.hunterbuddy.behavior.hunter.map.scale.HunterMapFont;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterHighways;
 import java.util.ArrayList;
 import java.util.List;
@@ -46,7 +47,7 @@ final class HunterAtlasPixels implements HunterAtlasCanvas.Surface {
 
     @Override
     public void text(int x, int y, String text, int color) {
-        if (context != null) context.drawText(this.text, text, x, y, color, true);
+        if (context != null) HunterMapFont.draw(context, this.text, text, x, y, color);
     }
 
     @Override

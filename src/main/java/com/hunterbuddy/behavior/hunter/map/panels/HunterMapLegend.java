@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.map.panels;
 
+import com.hunterbuddy.behavior.hunter.map.scale.HunterMapFont;
 import com.hunterbuddy.behavior.hunter.map.scale.HunterMapTooltip;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapRound;
 import com.hunterbuddy.behavior.hunter.map.menus.HunterMapMenu;
@@ -32,13 +33,14 @@ public final class HunterMapLegend implements HunterMapMenu {
     public void scroll(double vertical) { offset = Math.clamp(offset - (int) Math.round(vertical * WHEEL_ROWS), 0, maximum); }
 
     private void layout(TextRenderer text, Display viewport, List<HunterMapLegendContent.Entry> rows) {
-        int widest = text.getWidth("CONTROLS / LEGEND");
-        for (var row : rows) widest = Math.max(widest, text.getWidth(row.label()) + SWATCH + PADDING);
+        int widest = HunterMapFont.width(text, "CONTROLS / LEGEND");
+        for (var row : rows) widest = Math.max(widest, HunterMapFont.width(text, row.label()) + SWATCH + PADDING);
         width = Math.max(1, Math.min(widest + PADDING * 2, viewport.width() - PADDING * 2));
-        height = Math.max(HEADER, Math.min(HEADER + rows.size() * (text.fontHeight + ROW_GAP) + PADDING, viewport.height() - PADDING * 2));
+        int header = HEADER + HunterMapFont.extra(text);
+        height = Math.max(header, Math.min(header + rows.size() * (HunterMapFont.height(text) + ROW_GAP) + PADDING, viewport.height() - PADDING * 2));
         x = Math.clamp(x, PADDING, Math.max(PADDING, viewport.width() - width - PADDING));
         y = Math.clamp(y, PADDING, Math.max(PADDING, viewport.height() - height - PADDING));
-        int visible = Math.max(1, (height - HEADER - PADDING) / (text.fontHeight + ROW_GAP));
+        int visible = Math.max(1, (height - header - PADDING) / (HunterMapFont.height(text) + ROW_GAP));
         maximum = Math.max(0, rows.size() - visible);
         offset = Math.clamp(offset, 0, maximum);
     }
@@ -46,11 +48,12 @@ public final class HunterMapLegend implements HunterMapMenu {
     @Override public void draw(Display viewport) {
         DrawContext context = viewport.context();
         TextRenderer text = viewport.text();
+        int header = HEADER + HunterMapFont.extra(text);
         var rows = HunterMapLegendContent.rows();
         layout(text, viewport, rows);
         HunterMapRound.fill(context, x, y, x + width, y + height, HunterMapTheme.PANEL, 5);
-        context.drawText(text, "CONTROLS / LEGEND", x + PADDING, y + PADDING, HunterMapTheme.ACCENT, true);
-        context.enableScissor(x, y + HEADER, x + width, y + height - PADDING);
+        HunterMapFont.draw(context, text, "CONTROLS / LEGEND", x + PADDING, y + PADDING, HunterMapTheme.ACCENT);
+        context.enableScissor(x, y + header, x + width, y + height - PADDING);
         String tooltip = drawRows(context, text, viewport, rows);
         context.disableScissor();
         if (tooltip != null) HunterMapTooltip.show(text, Text.literal(tooltip), viewport.mouse().x(), viewport.mouse().y());
@@ -58,16 +61,17 @@ public final class HunterMapLegend implements HunterMapMenu {
 
     private String drawRows(DrawContext context, TextRenderer text, Display viewport, List<HunterMapLegendContent.Entry> rows) {
         String tooltip = null;
-        int rowHeight = text.fontHeight + ROW_GAP;
+        int header = HEADER + HunterMapFont.extra(text);
+        int rowHeight = HunterMapFont.height(text) + ROW_GAP;
         for (int index = offset; index < rows.size(); index++) {
-            int top = y + HEADER + (index - offset) * rowHeight;
+            int top = y + header + (index - offset) * rowHeight;
             if (top + rowHeight > y + height - PADDING) break;
             var row = rows.get(index);
             int left = x + PADDING + SWATCH + PADDING;
             drawSymbol(context, row, x + PADDING, top);
             if (row.symbol() == HunterMapLegendContent.Symbol.SECTION) left = x + PADDING;
             String label = row.marker() == null ? row.label() : row.marker().letter + "  " + row.label();
-            context.drawText(text, text.trimToWidth(label, Math.max(0, x + width - PADDING - left)), left, top, row.color(), true);
+            HunterMapFont.draw(context, text, HunterMapFont.trim(text, label, Math.max(0, x + width - PADDING - left)), left, top, row.color());
             if (viewport.mouse().x() >= x && viewport.mouse().x() < x + width && viewport.mouse().y() >= top && viewport.mouse().y() < top + rowHeight) tooltip = label;
         }
         return tooltip;

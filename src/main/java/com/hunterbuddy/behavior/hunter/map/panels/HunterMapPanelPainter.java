@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.map.panels;
 
+import com.hunterbuddy.behavior.hunter.map.scale.HunterMapFont;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapButtonStyle;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapIcons;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapRound;
@@ -17,6 +18,7 @@ final class HunterMapPanelPainter {
     private static final int SECONDARY_BUTTON = 25;
     private static final int DETAIL_GAP = 7;
     private static final int HEADING_HEIGHT = 26;
+    private static final int HEADING_BOTTOM = 8;
     private static final int PROGRESS_HEIGHT = 30;
     private static final int METRICS_HEIGHT = 46;
     private static final int VALUE_OFFSET = 22;
@@ -40,12 +42,13 @@ final class HunterMapPanelPainter {
     record Canvas(DrawContext context, TextRenderer text, int mouseX, int mouseY) {}
 
     static int height(HunterMapPanelRow row, int fontHeight) {
+        int extra = fontHeight - HunterMapFont.BASE_HEIGHT;
         return switch (row) {
-            case HunterMapPanelRow.Button button -> (button.style() == HunterMapButtonStyle.PRIMARY ? PRIMARY_BUTTON : SECONDARY_BUTTON) + BUTTON_GAP;
-            case HunterMapPanelRow.Controls controls -> SECONDARY_BUTTON + BUTTON_GAP;
-            case HunterMapPanelRow.Heading heading -> HEADING_HEIGHT;
-            case HunterMapPanelRow.Progress progress -> PROGRESS_HEIGHT;
-            case HunterMapPanelRow.Metrics metrics -> METRICS_HEIGHT;
+            case HunterMapPanelRow.Button button -> (button.style() == HunterMapButtonStyle.PRIMARY ? PRIMARY_BUTTON : SECONDARY_BUTTON) + BUTTON_GAP + extra;
+            case HunterMapPanelRow.Controls controls -> SECONDARY_BUTTON + BUTTON_GAP + extra;
+            case HunterMapPanelRow.Heading heading -> Math.max(HEADING_HEIGHT, TEXT_TOP + (int) Math.ceil(fontHeight * HunterMapFont.effectiveAtLeast(HEADING_SCALE)) + HEADING_BOTTOM);
+            case HunterMapPanelRow.Progress progress -> PROGRESS_HEIGHT + extra;
+            case HunterMapPanelRow.Metrics metrics -> METRICS_HEIGHT + extra * (1 + (int) VALUE_SCALE);
             case HunterMapPanelRow.Text text -> fontHeight + DETAIL_GAP;
             case HunterMapPanelRow.Pair pair -> fontHeight + DETAIL_GAP;
             case HunterMapPanelRow.Separator separator -> SEPARATOR_HEIGHT;
@@ -75,7 +78,7 @@ final class HunterMapPanelPainter {
         var bounds = card.bounds();
         var panel = card.panel();
         if (card.presentation() == HunterMapPanelCard.Presentation.ICON) {
-            canvas.context().drawText(canvas.text(), panel.icon(), bounds.x() + PADDING, bounds.y() + PADDING, HunterMapTheme.ACCENT, true);
+            HunterMapFont.draw(canvas.context(), canvas.text(), panel.icon(), bounds.x() + PADDING, bounds.y() + PADDING, HunterMapTheme.ACCENT);
             return;
         }
         int right = bounds.x() + bounds.width() - PADDING;
@@ -89,14 +92,14 @@ final class HunterMapPanelPainter {
         net.minecraft.text.Text title = net.minecraft.text.Text.literal(CoordinateCensor.apply(panel.title()));
         if (panel.look() == HunterMapSidePanel.Look.HEADLINE) title = title.copy().formatted(net.minecraft.util.Formatting.BOLD);
         int reserved = panel.look() == HunterMapSidePanel.Look.HEADLINE ? (panel.closable() ? CLOSE_ZONE : 0) : HunterMapIcons.SIZE + (panel.addable() ? ADD_ZONE : 0);
-        canvas.context().drawText(canvas.text(), net.minecraft.text.Text.literal(canvas.text().trimToWidth(title.getString(), Math.max(0, bounds.width() - INSET - PADDING - reserved))).setStyle(title.getStyle()),
-            bounds.x() + INSET, middle - canvas.text().fontHeight / 2 + 1, color, true);
+        HunterMapFont.draw(canvas.context(), canvas.text(), net.minecraft.text.Text.literal(HunterMapFont.trim(canvas.text(), title.getString(), Math.max(0, bounds.width() - INSET - PADDING - reserved))).setStyle(title.getStyle()),
+            bounds.x() + INSET, middle - HunterMapFont.height(canvas.text()) / 2 + 1, color);
         if (panel.look() == HunterMapSidePanel.Look.HEADLINE) {
-            if (panel.closable()) canvas.context().drawText(canvas.text(), "\u00d7", right - canvas.text().getWidth("\u00d7"), middle - canvas.text().fontHeight / 2 + 1, HunterMapTheme.CLOSE, true);
+            if (panel.closable()) HunterMapFont.draw(canvas.context(), canvas.text(), "\u00d7", right - HunterMapFont.width(canvas.text(), "\u00d7"), middle - HunterMapFont.height(canvas.text()) / 2 + 1, HunterMapTheme.CLOSE);
             return;
         }
         (open ? HunterMapIcons.CHEVRON_UP : HunterMapIcons.CHEVRON).draw(canvas.context(), right - HunterMapIcons.SIZE / 2, middle + 1, HunterMapTheme.CLOSE);
-        if (panel.addable()) canvas.context().drawText(canvas.text(), "+", right - HunterMapIcons.SIZE - ADD_ZONE / 2 - canvas.text().getWidth("+") / 2, middle - canvas.text().fontHeight / 2 + 1, HunterMapTheme.TOOL_ICON_ACTIVE, true);
+        if (panel.addable()) HunterMapFont.draw(canvas.context(), canvas.text(), "+", right - HunterMapIcons.SIZE - ADD_ZONE / 2 - HunterMapFont.width(canvas.text(), "+") / 2, middle - HunterMapFont.height(canvas.text()) / 2 + 1, HunterMapTheme.TOOL_ICON_ACTIVE);
     }
 
     private static String drawRow(Canvas canvas, HunterMapPanelCard.Row row) {
@@ -125,27 +128,27 @@ final class HunterMapPanelPainter {
             drawPercent(canvas, row);
             drawProgress(canvas.context(), row);
         }
-        return hovered && canvas.text().getWidth(label) * scale > bounds.width() - textOffset(row) * 2 ? label : null;
+        return hovered && HunterMapFont.width(canvas.text(), label) * (scale == 1 ? 1 : HunterMapFont.effectiveAtLeast(scale)) > bounds.width() - textOffset(row) * 2 ? label : null;
     }
 
     private static String drawIconButton(Canvas canvas, HunterMapPanelCard.Row row, HunterMapPanelRow.Button button, boolean hovered) {
         var bounds = row.bounds();
         String label = CoordinateCensor.apply(button.text());
-        int content = HunterMapIcons.SIZE + ICON_GAP + canvas.text().getWidth(label);
+        int content = HunterMapIcons.SIZE + ICON_GAP + HunterMapFont.width(canvas.text(), label);
         int at = bounds.x() + (bounds.width() - content) / 2;
         int middle = bounds.y() + (bounds.height() - BUTTON_GAP) / 2;
         button.icon().draw(canvas.context(), at + HunterMapIcons.SIZE / 2, middle, button.style().text());
-        canvas.context().drawText(canvas.text(), label, at + HunterMapIcons.SIZE + ICON_GAP, middle - canvas.text().fontHeight / 2 + 1, button.style().text(), true);
+        HunterMapFont.draw(canvas.context(), canvas.text(), label, at + HunterMapIcons.SIZE + ICON_GAP, middle - HunterMapFont.height(canvas.text()) / 2 + 1, button.style().text());
         return null;
     }
 
     private static String drawPair(Canvas canvas, HunterMapPanelCard.Row row, HunterMapPanelRow.Pair pair) {
         var bounds = row.bounds();
         String value = CoordinateCensor.apply(pair.value());
-        int valueWidth = canvas.text().getWidth(value);
-        canvas.context().drawText(canvas.text(), canvas.text().trimToWidth(CoordinateCensor.apply(pair.label()), Math.max(0, bounds.width() - PADDING - valueWidth)),
-            bounds.x(), bounds.y() + TEXT_TOP, HunterMapTheme.TEXT_DIM, true);
-        canvas.context().drawText(canvas.text(), value, bounds.x() + bounds.width() - valueWidth, bounds.y() + TEXT_TOP, pair.valueColor(), true);
+        int valueWidth = HunterMapFont.width(canvas.text(), value);
+        HunterMapFont.draw(canvas.context(), canvas.text(), HunterMapFont.trim(canvas.text(), CoordinateCensor.apply(pair.label()), Math.max(0, bounds.width() - PADDING - valueWidth)),
+            bounds.x(), bounds.y() + TEXT_TOP, HunterMapTheme.TEXT_DIM);
+        HunterMapFont.draw(canvas.context(), canvas.text(), value, bounds.x() + bounds.width() - valueWidth, bounds.y() + TEXT_TOP, pair.valueColor());
         return null;
     }
 
@@ -153,8 +156,8 @@ final class HunterMapPanelPainter {
         var buttons = HunterMapPanelInline.place(controls, row.bounds(), canvas.text()::getWidth);
         int right = buttons.isEmpty() ? row.bounds().x() + row.bounds().width() : buttons.getFirst().bounds().x();
         String label = CoordinateCensor.apply(controls.text());
-        canvas.context().drawText(canvas.text(), canvas.text().trimToWidth(label, Math.max(0, right - row.bounds().x() - PADDING)),
-            row.bounds().x(), row.bounds().y() + TEXT_TOP, HunterMapTheme.TEXT, true);
+        HunterMapFont.draw(canvas.context(), canvas.text(), HunterMapFont.trim(canvas.text(), label, Math.max(0, right - row.bounds().x() - PADDING)),
+            row.bounds().x(), row.bounds().y() + TEXT_TOP, HunterMapTheme.TEXT);
         String tooltip = null;
         for (var button : buttons) {
             String next = drawRow(canvas, button);
@@ -167,18 +170,15 @@ final class HunterMapPanelPainter {
 
     private static void drawText(Canvas canvas, HunterMapPanelCard.Row row, String label, float scale) {
         var bounds = row.bounds();
-        var matrices = canvas.context().getMatrices();
-        matrices.pushMatrix();
-        matrices.translate(bounds.x() + textOffset(row), bounds.y() + TEXT_TOP);
-        matrices.scale(scale, scale);
-        canvas.context().drawText(canvas.text(), canvas.text().trimToWidth(label, Math.max(0, (int) ((bounds.width() - textOffset(row) * 2) / scale))), 0, 0, row.content().color(), true);
-        matrices.popMatrix();
+        double effective = scale == 1 ? 1 : HunterMapFont.effectiveAtLeast(scale);
+        HunterMapFont.drawAtLeast(canvas.context(), canvas.text(), HunterMapFont.trim(canvas.text(), label, Math.max(0, (int) ((bounds.width() - textOffset(row) * 2) / effective))),
+            bounds.x() + textOffset(row), bounds.y() + TEXT_TOP, row.content().color(), scale);
     }
 
     private static void drawPercent(Canvas canvas, HunterMapPanelCard.Row row) {
         var bounds = row.bounds();
         String percent = ((HunterMapPanelRow.Progress) row.content()).percent() + "%";
-        canvas.context().drawText(canvas.text(), percent, bounds.x() + bounds.width() - canvas.text().getWidth(percent), bounds.y() + TEXT_TOP, HunterMapTheme.TOOL_ICON_ACTIVE, true);
+        HunterMapFont.draw(canvas.context(), canvas.text(), percent, bounds.x() + bounds.width() - HunterMapFont.width(canvas.text(), percent), bounds.y() + TEXT_TOP, HunterMapTheme.TOOL_ICON_ACTIVE);
     }
 
     private static void drawProgress(DrawContext context, HunterMapPanelCard.Row row) {
@@ -201,21 +201,18 @@ final class HunterMapPanelPainter {
 
     private static String drawMetric(Canvas canvas, HunterMapPanelCard.Bounds bounds, String label, String value, String unit) {
         int width = Math.max(0, bounds.width() - PADDING);
-        canvas.context().drawText(canvas.text(), canvas.text().trimToWidth(label.toUpperCase(java.util.Locale.ROOT), width), bounds.x(), bounds.y() + TEXT_TOP, HunterMapTheme.TEXT_DIM, true);
-        int valueWidth = Math.max(1, canvas.text().getWidth(value));
-        int unitWidth = unit.isEmpty() ? 0 : canvas.text().getWidth(unit) + UNIT_GAP;
+        HunterMapFont.draw(canvas.context(), canvas.text(), HunterMapFont.trim(canvas.text(), label.toUpperCase(java.util.Locale.ROOT), width), bounds.x(), bounds.y() + TEXT_TOP, HunterMapTheme.TEXT_DIM);
+        int valueWidth = Math.max(1, HunterMapFont.width(canvas.text(), value));
+        int unitWidth = unit.isEmpty() ? 0 : HunterMapFont.width(canvas.text(), unit) + UNIT_GAP;
         String shownUnit = valueWidth + unitWidth <= width ? unit : "";
         int reserved = shownUnit.isEmpty() ? 0 : unitWidth;
-        float scale = Math.max(1f, Math.min(VALUE_SCALE, (float) (width - reserved) / valueWidth));
-        var matrices = canvas.context().getMatrices();
-        matrices.pushMatrix();
-        matrices.translate(bounds.x(), bounds.y() + VALUE_OFFSET);
-        matrices.scale(scale, scale);
-        canvas.context().drawText(canvas.text(), value, 0, 0, HunterMapTheme.TEXT, true);
-        matrices.popMatrix();
+        float wanted = Math.max(1f, Math.min(VALUE_SCALE, (float) (width - reserved) / valueWidth));
+        float scale = (float) HunterMapFont.effective(wanted);
+        int valueTop = bounds.y() + VALUE_OFFSET + HunterMapFont.extra(canvas.text());
+        HunterMapFont.draw(canvas.context(), canvas.text(), value, bounds.x(), valueTop, HunterMapTheme.TEXT, wanted);
         if (!shownUnit.isEmpty()) {
-            int baseline = bounds.y() + VALUE_OFFSET + (int) (canvas.text().fontHeight * scale) - canvas.text().fontHeight;
-            canvas.context().drawText(canvas.text(), shownUnit, bounds.x() + (int) (valueWidth * scale) + UNIT_GAP, baseline, HunterMapTheme.TEXT_DIM, true);
+            int baseline = valueTop + (int) (HunterMapFont.height(canvas.text()) * scale) - HunterMapFont.height(canvas.text());
+            HunterMapFont.draw(canvas.context(), canvas.text(), shownUnit, bounds.x() + (int) (valueWidth * scale) + UNIT_GAP, baseline, HunterMapTheme.TEXT_DIM);
         }
         boolean reduced = scale < VALUE_SCALE || shownUnit.length() < unit.length();
         return reduced && bounds.contains(canvas.mouseX(), canvas.mouseY()) ? value + (unit.isEmpty() ? "" : " " + unit) : null;

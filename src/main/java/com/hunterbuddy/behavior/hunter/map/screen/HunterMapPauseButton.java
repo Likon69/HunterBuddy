@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.map.screen;
 
+import com.hunterbuddy.behavior.hunter.map.scale.HunterMapFont;
 import com.hunterbuddy.behavior.hunter.map.scale.HunterMapTooltip;
 import com.hunterbuddy.behavior.hunter.map.controls.HunterMapMouse;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapButtonMetrics;
@@ -26,7 +27,7 @@ final class HunterMapPauseButton {
 
     static boolean enabled(boolean available, HunterBotStatus status) { return available; }
 
-    private int width(TextRenderer text) { return Math.max(MIN_WIDTH, iconSpan() + Math.min(MAX_LABEL_WIDTH, text.getWidth(HunterBotPause.label())) + PADDING * 2); }
+    private int width(TextRenderer text) { return Math.max(MIN_WIDTH, iconSpan() + Math.min(MAX_LABEL_WIDTH, HunterMapFont.width(text, HunterBotPause.label())) + PADDING * 2); }
 
     private int iconSpan() { return HunterBotStatus.current() == HunterBotStatus.PAUSED ? 0 : HunterMapIcons.SIZE + ICON_GAP; }
 
@@ -44,13 +45,13 @@ final class HunterMapPauseButton {
         int left = left(text, screenWidth);
         HunterMapButtonSurface.draw(context, new HunterMapButtonSurface.Bounds(left, TOP, left + width(text), TOP + HEIGHT), style,
             hovered ? HunterMapButtonSurface.Interaction.HOVERED : HunterMapButtonSurface.Interaction.IDLE);
-        int at = left + (width(text) - iconSpan() - Math.min(MAX_LABEL_WIDTH, text.getWidth(HunterBotPause.label()))) / 2;
+        int at = left + (width(text) - iconSpan() - Math.min(MAX_LABEL_WIDTH, HunterMapFont.width(text, HunterBotPause.label()))) / 2;
         if (!paused) {
             HunterMapIcons.PAUSE.draw(context, at + HunterMapIcons.SIZE / 2, TOP + HEIGHT / 2, style.text());
             at += iconSpan();
         }
-        context.drawText(text, text.trimToWidth(HunterBotPause.label(), MAX_LABEL_WIDTH), at, TOP + (HEIGHT - text.fontHeight) / 2 + 1, style.text(), true);
-        if (hovered && text.getWidth(HunterBotPause.label()) > MAX_LABEL_WIDTH) HunterMapTooltip.show(text, Text.literal(HunterBotPause.label()), mouse.x(), mouse.y());
+        HunterMapFont.draw(context, text, HunterMapFont.trim(text, HunterBotPause.label(), MAX_LABEL_WIDTH), at, TOP + (HEIGHT - HunterMapFont.height(text)) / 2 + 1, style.text());
+        if (hovered && HunterMapFont.width(text, HunterBotPause.label()) > MAX_LABEL_WIDTH) HunterMapTooltip.show(text, Text.literal(HunterBotPause.label()), mouse.x(), mouse.y());
     }
 
     boolean click(Click click, TextRenderer text, int screenWidth) {

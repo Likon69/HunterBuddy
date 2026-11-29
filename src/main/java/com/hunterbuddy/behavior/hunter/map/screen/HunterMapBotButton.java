@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.map.screen;
 
+import com.hunterbuddy.behavior.hunter.map.scale.HunterMapFont;
 import com.hunterbuddy.behavior.hunter.map.scale.HunterMapTooltip;
 import com.hunterbuddy.behavior.hunter.map.controls.HunterMapMouse;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapButtonMetrics;
@@ -29,7 +30,7 @@ final class HunterMapBotButton {
 
     boolean visible() { return visible.getAsBoolean(); }
 
-    int width(TextRenderer text) { return Math.max(MIN_WIDTH, text.getWidth(label.get()) + PADDING * 2); }
+    int width(TextRenderer text) { return Math.max(MIN_WIDTH, HunterMapFont.width(text, label.get()) + PADDING * 2); }
 
     boolean hit(int left, TextRenderer text, double x, double y) { return x >= left && x < left + width(text) && y >= TOP && y < TOP + HEIGHT; }
 
@@ -37,7 +38,7 @@ final class HunterMapBotButton {
         boolean hovered = hit(left, text, mouse.x(), mouse.y());
         HunterMapButtonSurface.draw(context, new HunterMapButtonSurface.Bounds(left, TOP, left + width(text), TOP + HEIGHT), HunterMapButtonStyle.SECONDARY,
             hovered ? HunterMapButtonSurface.Interaction.HOVERED : HunterMapButtonSurface.Interaction.IDLE);
-        context.drawText(text, label.get(), left + (width(text) - text.getWidth(label.get())) / 2, TOP + (HEIGHT - text.fontHeight) / 2 + 1, HunterMapButtonStyle.SECONDARY.text(), true);
+        HunterMapFont.draw(context, text, label.get(), left + (width(text) - HunterMapFont.width(text, label.get())) / 2, TOP + (HEIGHT - HunterMapFont.height(text)) / 2 + 1, HunterMapButtonStyle.SECONDARY.text());
         if (hovered) HunterMapTooltip.show(text, Text.literal("Land and stop the bot"), mouse.x(), mouse.y());
     }
 

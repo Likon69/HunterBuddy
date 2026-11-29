@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.map.panels;
 
+import com.hunterbuddy.behavior.hunter.map.scale.HunterMapFont;
 import com.hunterbuddy.behavior.hunter.map.scale.HunterMapTooltip;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapIcons;
 import com.hunterbuddy.behavior.bot.CoordinateCensor;
@@ -83,7 +84,7 @@ public final class HunterMapPanels {
             placed.add(card);
             y += card.bounds().height() + PANEL_GAP;
         }
-        scrolling.layout(y - PANEL_GAP, limit, text.fontHeight + GAP);
+        scrolling.layout(y - PANEL_GAP, limit, HunterMapFont.height(text) + GAP);
         if (scrolling.offset() > 0) placed.replaceAll(card -> card.shifted(-scrolling.offset()));
     }
 
@@ -104,7 +105,7 @@ public final class HunterMapPanels {
         List<HunterMapPanelCard.Row> rows = new ArrayList<>();
         int y = bounds.y() + HunterMapPanelPainter.HEADER;
         for (var content : snapshot.rows()) {
-            int height = HunterMapPanelPainter.height(content, text.fontHeight);
+            int height = HunterMapPanelPainter.height(content, HunterMapFont.height(text));
             rows.add(new HunterMapPanelCard.Row(content, new HunterMapPanelCard.Bounds(bounds.x() + HunterMapPanelPainter.INSET, y, bounds.width() - HunterMapPanelPainter.INSET * 2, height)));
             y += height;
         }

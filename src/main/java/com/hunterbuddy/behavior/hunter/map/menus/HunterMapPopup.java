@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.map.menus;
 
+import com.hunterbuddy.behavior.hunter.map.scale.HunterMapFont;
 import com.hunterbuddy.behavior.hunter.map.scale.HunterMapTooltip;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapRound;
 import com.hunterbuddy.behavior.bot.CoordinateCensor;
@@ -35,9 +36,13 @@ public final class HunterMapPopup implements HunterMapMenu {
 
     @Override public void open(Anchor anchor, TextRenderer text) { this.anchor = anchor; }
 
+    public static int height(TextRenderer text, int items) { return rowHeight(text) * (items + 1) + PADDING; }
+
+    private static int rowHeight(TextRenderer text) { return ROW + HunterMapFont.extra(text); }
+
     private int width(TextRenderer text, List<Item> rows) {
-        int widest = text.getWidth(title);
-        for (Item row : rows) widest = Math.max(widest, row.indent() + text.getWidth(CoordinateCensor.apply(row.label())));
+        int widest = HunterMapFont.width(text, title);
+        for (Item row : rows) widest = Math.max(widest, row.indent() + HunterMapFont.width(text, CoordinateCensor.apply(row.label())));
         return Math.min(anchor.width(), widest + PADDING * 2);
     }
 
@@ -48,35 +53,35 @@ public final class HunterMapPopup implements HunterMapMenu {
         TextRenderer text = display.text();
         var pointer = display.mouse();
         List<Item> rows = items.get();
-        int width = width(text, rows), x = left(width), y = anchor.top();
-        HunterMapRound.fill(context, x, y, x + width, y + ROW * (rows.size() + 1) + PADDING, HunterMapTheme.PANEL, 5);
-        context.drawText(text, title, x + PADDING, y + PADDING, HunterMapTheme.ACCENT, true);
+        int width = width(text, rows), x = left(width), y = anchor.top(), row = rowHeight(text);
+        HunterMapRound.fill(context, x, y, x + width, y + height(text, rows.size()), HunterMapTheme.PANEL, 5);
+        HunterMapFont.draw(context, text, title, x + PADDING, y + PADDING, HunterMapTheme.ACCENT);
         for (int index = 0; index < rows.size(); index++) drawItem(context, text, rows.get(index),
-            new Row(x, y + ROW * (index + 1), width, pointer));
+            new Row(x, y + row * (index + 1), width, row, pointer));
     }
 
-    private record Row(int x, int y, int width, HunterMapMouse pointer) {
-        boolean hovered() { return pointer.x() >= x && pointer.x() < x + width && pointer.y() >= y && pointer.y() < y + ROW; }
+    private record Row(int x, int y, int width, int height, HunterMapMouse pointer) {
+        boolean hovered() { return pointer.x() >= x && pointer.x() < x + width && pointer.y() >= y && pointer.y() < y + height; }
     }
 
     private void drawItem(DrawContext context, TextRenderer text, Item item, Row row) {
         boolean hovered = row.hovered() && item.action() != null;
-        HunterMapRound.fill(context, row.x() + PADDING, row.y(), row.x() + row.width() - PADDING, row.y() + ROW,
+        HunterMapRound.fill(context, row.x() + PADDING, row.y(), row.x() + row.width() - PADDING, row.y() + row.height(),
             hovered ? item.style().hover() : item.style().background());
         String label = CoordinateCensor.apply(item.label());
-        if (item.box() != Box.NONE) HunterMapCheckBox.draw(context, row.x() + PADDING + 2, row.y() + (ROW - HunterMapCheckBox.SIZE) / 2, item.box() == Box.CHECKED);
+        if (item.box() != Box.NONE) HunterMapCheckBox.draw(context, row.x() + PADDING + 2, row.y() + (row.height() - HunterMapCheckBox.SIZE) / 2, item.box() == Box.CHECKED);
         int room = Math.max(0, row.width() - PADDING * 2 - item.indent());
-        context.drawText(text, text.trimToWidth(label, room), row.x() + PADDING + item.indent(), row.y() + PADDING, item.style().text(), true);
-        if (row.hovered() && text.getWidth(label) > room) HunterMapTooltip.show(text, Text.literal(label), row.pointer().x(), row.pointer().y());
+        HunterMapFont.draw(context, text, HunterMapFont.trim(text, label, room), row.x() + PADDING + item.indent(), row.y() + PADDING, item.style().text());
+        if (row.hovered() && HunterMapFont.width(text, label) > room) HunterMapTooltip.show(text, Text.literal(label), row.pointer().x(), row.pointer().y());
     }
 
     public boolean click(Click click, TextRenderer text) {
         List<Item> rows = items.get();
         int width = width(text, rows), x = left(width);
         boolean inside = click.x() >= x && click.x() < x + width && click.y() >= anchor.top()
-            && click.y() < anchor.top() + ROW * (rows.size() + 1) + PADDING;
+            && click.y() < anchor.top() + height(text, rows.size());
         if (!inside) return false;
-        int index = (int) (click.y() - anchor.top()) / ROW - 1;
+        int index = (int) (click.y() - anchor.top()) / rowHeight(text) - 1;
         if (click.button() == 0 && index >= 0 && index < rows.size() && rows.get(index).action() != null) rows.get(index).action().run();
         return true;
     }
