@@ -18,10 +18,12 @@ import com.hunterbuddy.behavior.core.result.FailureCode;
 import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
+import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalMaterials;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterDropFlight;
 import com.hunterbuddy.behavior.hunter.regear.inventory.HunterRegearChest;
 import com.hunterbuddy.behavior.hunter.regear.inventory.HunterRegearNeeds;
+import com.hunterbuddy.behavior.hunter.journal.trace.HunterChestplateMissing;
 import com.hunterbuddy.behavior.hunter.regear.inventory.HunterSupplyKind;
 import com.hunterbuddy.behavior.hunter.regear.inventory.HunterSupplyNeed;
 import com.hunterbuddy.behavior.hunter.regear.site.HunterRegearBox;
@@ -218,6 +220,7 @@ public final class HunterRegear {
         started = true;
         runtime.log("REGEAR_START needs=" + needs.triggerSummary() + " requested=" + (regearRequested ? Objects.toString(requestReason,
             "unknown") : "none") + branch.operationPosition());
+        if (needs.triggers().stream().anyMatch(need -> need.kind() == HunterSupplyKind.CHESTPLATE)) HunterChestplateMissing.note(world.client().player, runtime::log);
     }
 
     public void tick(long tick, Sensors sensors) {
@@ -311,6 +314,7 @@ public final class HunterRegear {
     }
 
     public void refreshSupplies(TickContext ctx) {
+        hold.arrivalObsidianChanged(world.count(Items.OBSIDIAN), HunterDimension.from(ctx.sensors().dimensionKey()));
         if (obsidianExhausted && world.count(Items.OBSIDIAN) >= needs.obsidianTarget()) {
             noteObsidianExhausted(false);
             save(ctx, "obsidian-restored");

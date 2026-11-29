@@ -14,9 +14,23 @@ public final class HunterLandThenStop {
     private HunterLandThenStop() {}
 
     public static Node build(HunterRoute route, Node stop) {
+        return build(route, stop, "land-then-stop", new HunterRequireLandedDry(route));
+    }
+
+    public static Node buildForImpossibleReturn(HunterRoute route, Node dryStop, Node afloatStop) {
+        Node settled = new Selector("dry-or-afloat", new Sequence("dry-landing", new HunterRequireLandedDry(route), dryStop),
+            new Sequence("afloat-landing", new Condition("in-water-out-of-lava", HunterAfloat::inWaterOutOfLava), HunterAfloat.holdSurface(route), afloatStop));
+        return build(route, settled, "land-then-stop-impossible-return", null);
+    }
+
+    private static Node build(HunterRoute route, Node stop, String name, Node landed) {
         HunterLandingSite site = new HunterLandingSite(route, () -> true);
-        return new Sequence("land-then-stop", regainGlideIfFalling(route), new Condition("landing-floor-search", sensors -> site.ready(sensors) || sensors.gliding()),
-            new HunterAwaitLandingFloor(site), HunterLandingTree.flyDownIfGliding(route, site), landFreelyIfStillGliding(route), new HunterRequireLandedDry(route), stop);
+        Node[] steps = landed == null
+            ? new Node[] {regainGlideIfFalling(route), new Condition("landing-floor-search", sensors -> site.ready(sensors) || sensors.gliding()),
+                new HunterAwaitLandingFloor(site), HunterLandingTree.flyDownIfGliding(route, site), landFreelyIfStillGliding(route), stop}
+            : new Node[] {regainGlideIfFalling(route), new Condition("landing-floor-search", sensors -> site.ready(sensors) || sensors.gliding()),
+                new HunterAwaitLandingFloor(site), HunterLandingTree.flyDownIfGliding(route, site), landFreelyIfStillGliding(route), landed, stop};
+        return new Sequence(name, steps);
     }
 
     private static Node regainGlideIfFalling(HunterRoute route) {
