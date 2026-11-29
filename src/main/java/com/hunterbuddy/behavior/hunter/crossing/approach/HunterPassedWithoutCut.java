@@ -31,7 +31,7 @@ public final class HunterPassedWithoutCut extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             check.aim().noteAirPassFailed();
-            if (failedTakeoff(leg.approach().passed(ctx.sensors()), leg.approach().distance(ctx.sensors()), HunterCrossingSiteRule.takeoffBound(check))) check.aim().noteTakeoffFailed();
+            if (failedTakeoff(leg.approach().passed(ctx.sensors()), leg.approach().distance(ctx.sensors()), HunterCrossingSiteRule.bound(check))) check.aim().noteTakeoffFailed();
             check.route().runtime().log(report(ctx));
             String figures = cutFigures(ctx.sensors());
             check.route().runtime().log("PASSED_WITHOUT_CUT_FIGURES check=" + check.id() + " " + figures);
@@ -55,7 +55,7 @@ public final class HunterPassedWithoutCut extends Action {
     private String report(TickContext ctx) {
         Sensors sensors = ctx.sensors();
         HunterAirApproach approach = leg.approach();
-        boolean safeToCut = HunterGroundBelow.cutForCrossing(check.route().world(), sensors, check.route().settings().integer("lava-anchor-margin"));
+        boolean safeToCut = HunterGroundBelow.cutForCrossing(check.route().world(), sensors, check.route().settings().integer("lava-anchor-margin"), check.overWater());
         BlockPos predicted = HunterDropPhysics.predict(sensors).cell();
         HunterGroundBelow.Floor under = HunterGroundBelow.scan(check.route().world(), HunterDropPhysics.Motion.of(sensors).feet());
         HunterGroundBelow.Floor ahead = HunterGroundBelow.scan(check.route().world(), new BlockPos(predicted.getX(), sensors.feetY(), predicted.getZ()));

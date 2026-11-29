@@ -18,14 +18,10 @@ public final class HunterCrossingSiteRule {
     }
 
     public static double bound(HunterCheckContext check) {
-        return bound(ordered(check), HunterCrossingTargets.SHIFT_REACH_BLOCKS, check.route().settings().decimal("native-arrival-distance"));
-    }
-
-    public static double takeoffBound(HunterCheckContext check) {
         return bound(ordered(check), check.route().settings().decimal("air-arrival-blocks"), check.route().settings().decimal("native-arrival-distance"));
     }
 
-    static double bound(boolean ordered, double orderedReach, double nativeArrival) { return ordered ? orderedReach : nativeArrival; }
+    static double bound(boolean ordered, double airArrival, double nativeArrival) { return ordered ? airArrival : nativeArrival; }
 
     static boolean beyond(boolean passed, double distance, double bound) { return passed && distance > bound; }
 
