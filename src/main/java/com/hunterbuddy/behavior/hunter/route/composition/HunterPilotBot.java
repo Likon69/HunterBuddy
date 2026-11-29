@@ -135,6 +135,7 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
 
     @Override
     public void onStop(StopReport report) {
+        HunterAlerts.stopOnFault(settings, report.reason(), report.detail());
         HunterAlerts.endRun();
         HunterResumeOutcome.clear();
         if (runtime != null) runtime.found().endRun();
@@ -171,7 +172,7 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
 
     @Override
     public WorldIdentity identity() {
-        boolean entering = route != null && route.crossingRun().skip() != null && "ENTER".equals(route.crossingRun().skip().stages().current());
+        boolean entering = route != null && route.crossingRun().enteringThePortal();
         identity = passage.follow(identity, entering);
         return identity;
     }
