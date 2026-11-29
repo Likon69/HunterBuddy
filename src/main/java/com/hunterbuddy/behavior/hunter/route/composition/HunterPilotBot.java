@@ -5,7 +5,13 @@ import com.hunterbuddy.behavior.bot.LiveWorldBot;
 import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.core.result.StopReport;
+import com.hunterbuddy.behavior.hunter.journal.activity.HunterJournal;
 import com.hunterbuddy.behavior.hunter.journal.alerts.HunterAlerts;
+import com.hunterbuddy.behavior.hunter.journal.run.HunterPreflight;
+import com.hunterbuddy.behavior.hunter.journal.run.HunterPreflightLast;
+import com.hunterbuddy.behavior.hunter.journal.run.HunterPreflightRead;
+import com.hunterbuddy.behavior.hunter.journal.run.HunterRunSummary;
+import com.hunterbuddy.behavior.hunter.journal.run.HunterRunTime;
 import com.hunterbuddy.behavior.hooks.Contributor;
 import com.hunterbuddy.behavior.hooks.Hook;
 import com.hunterbuddy.behavior.hooks.HookEntry;
@@ -72,6 +78,28 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
         outputs.placement().airWaits(text -> runtime.log("FRAME_WAIT " + text + placementFacts(text)));
         runtime.display().route(route);
         outputs.flight().claim(context.owner(), () -> outputs.flight().minimumRockets());
+        HunterRunTime.begin(context.ticks().clock());
+        logPreflight();
+    }
+
+    private void logPreflight() {
+        try {
+            HunterPreflight preflight = HunterPreflightRead.of(route);
+            HunterPreflightLast.keep(preflight);
+            runtime.log(preflight.line());
+        } catch (RuntimeException ex) {
+            HunterPreflightLast.keep(null);
+            runtime.log("PREFLIGHT unavailable reason=" + ex.getClass().getSimpleName());
+        }
+    }
+
+    private void logRunSummary(StopReport report) {
+        try {
+            HunterRouteEnd end = route == null ? null : route.runState().end();
+            runtime.log(new HunterRunSummary(report.reason(), end == null ? "none" : end.kind().name(), HunterRunTime.finish(), HunterJournal.get().tally().report()).line());
+        } catch (RuntimeException ex) {
+            runtime.log("RUN_SUMMARY unavailable reason=" + ex.getClass().getSimpleName());
+        }
     }
 
     private String placementFacts(String text) {
@@ -113,6 +141,7 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
             } catch (RuntimeException ex) { runtime.log("PILOT_STATE_SAVE_FAILED reason=" + ex.getMessage()); }
         }
         if (route != null) route.lineRun().logMeasureAtStop();
+        if (runtime != null) logRunSummary(report);
         if (runtime != null) runtime.log("PILOT_TREE_STOP reason=" + report.reason() + " detail=" + report.detail());
         try {
             if (route != null) route.regear().releaseTool();
