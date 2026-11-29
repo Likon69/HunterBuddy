@@ -11,11 +11,19 @@ import com.hunterbuddy.behavior.hunter.route.line.HunterLineRun;
 import com.hunterbuddy.behavior.hunter.regear.session.HunterRegear;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterOwnPortals;
 import com.hunterbuddy.behavior.hunter.crossing.approach.HunterCrossingApproach;
+import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
+import com.hunterbuddy.behavior.hunter.flight.anchor.HunterDropPhysics;
+import com.hunterbuddy.behavior.hunter.flight.anchor.HunterGroundBelow;
+import com.hunterbuddy.behavior.hunter.flight.anchor.HunterRescuedCut;
+import com.hunterbuddy.behavior.hunter.crossing.approach.HunterChooseCrossingTarget;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckContext;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNode;
+import java.util.OptionalDouble;
+import java.util.OptionalInt;
+import net.minecraft.util.math.BlockPos;
 
 public final class HunterCrossingRun {
     private final HunterCrossingApproach crossingApproach;
@@ -39,6 +47,8 @@ public final class HunterCrossingRun {
     private double crossHeading;
     private boolean surfaceExitPending;
     private HunterCheckContext skip;
+    private java.util.function.Function<Sensors, java.util.OptionalDouble> lavaGap;
+    private java.util.function.Predicate<HunterCheckContext> portalContact;
 
 
     public boolean botCrossing() { return skip != null || passage.armed(); }
@@ -100,8 +110,49 @@ public final class HunterCrossingRun {
 
     public HunterCheckContext skip() { return skip; }
 
-    public boolean plannedFallInProgress(com.hunterbuddy.behavior.core.runtime.Sensors sensors) {
-        return skip != null && skip.drop().plannedFallInProgress(sensors);
+    public boolean plannedFallInProgress(Sensors sensors, long nowMs) {
+        int attempt = skip == null ? -1 : skip.aim().attemptNumber();
+        return skip != null && skip.drop().withinExpectedDuration(nowMs, attempt) && (skip.drop().plannedFallInProgress(sensors, attempt) || anchorAwaitedAboveLava(sensors));
+    }
+
+    public boolean noteRescued() {
+        if (!platformOrNavigate()) return false;
+        skip.drop().noteRescued(skip.aim().attemptNumber());
+        return true;
+    }
+
+    public void raiseAfterRescue(Sensors sensors, OptionalDouble ground) {
+        if (!platformOrNavigate() || skip.aim().target() == null || ground.isEmpty()) return;
+        BlockPos target = skip.aim().target();
+        int floorY = (int) Math.floor(sensors.y() - ground.getAsDouble()) - 1;
+        int raised = HunterGroundBelow.raisedAltitude(target.getY(), OptionalInt.of(floorY), (int) Math.ceil(HunterRescuedCut.safeHeight()), HunterDropPhysics.predict(sensors).fall());
+        if (skip.originDimension() == HunterDimension.NETHER) raised = Math.min(raised, Math.max(target.getY(), HunterChooseCrossingTarget.NETHER_MAX_Y));
+        if (raised <= target.getY()) return;
+        skip.aim().adjustAltitude(new BlockPos(target.getX(), raised, target.getZ()));
+        runtime.log("CUT_ALTITUDE_RAISED check=" + skip.id() + " attempt=" + skip.aim().attemptNumber() + " from=" + target.getY() + " to=" + raised + " safeHeight=" + Math.round(HunterRescuedCut.safeHeight()));
+    }
+
+    private boolean platformOrNavigate() {
+        if (skip == null) return false;
+        String stage = skip.stages().current();
+        return "PLATFORM".equals(stage) || "NAVIGATE".equals(stage);
+    }
+
+    public OptionalDouble fallenSinceCut(Sensors sensors) {
+        if (skip == null || skip.drop().cut() == null || !skip.drop().cutAfterLastRescue()) return OptionalDouble.empty();
+        double fallen = skip.drop().cut().y() - sensors.y();
+        return fallen >= 0 ? OptionalDouble.of(fallen) : OptionalDouble.empty();
+    }
+
+    public boolean awaitingItsAnchor() { return skip != null && "PLATFORM".equals(skip.stages().current()) && skip.recoveryAnchor() == null; }
+
+    public boolean enteringThePortal() { return skip != null && "ENTER".equals(skip.stages().current()); }
+
+    public boolean waitingInThePortal() { return enteringThePortal() && (passage.armed() || portalContact.test(skip)); }
+
+    private boolean anchorAwaitedAboveLava(Sensors sensors) {
+        return "PLATFORM".equals(skip.stages().current()) && skip.drop().cut() != null && skip.drop().anchor() == null
+            && lavaGap.apply(sensors).orElse(Double.MAX_VALUE) > skip.route().settings().integer("lava-anchor-margin");
     }
 
 
@@ -211,6 +262,8 @@ public final class HunterCrossingRun {
         this.navigation = navigation;
         this.player = player;
         this.world = world;
+        this.lavaGap = sensors -> HunterGroundBelow.lavaGap(this.world, sensors);
+        this.portalContact = HunterCheckContext::portalContact;
         this.runtime = runtime;
     }
 
