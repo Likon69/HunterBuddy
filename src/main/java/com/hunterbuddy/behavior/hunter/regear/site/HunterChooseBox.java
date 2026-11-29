@@ -7,9 +7,14 @@ import com.hunterbuddy.behavior.core.result.OperationFailure;
 import com.hunterbuddy.behavior.core.result.Success;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
+import java.util.function.Predicate;
+import com.hunterbuddy.behavior.mc.world.WorldReader;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterChooseBox extends Action {
+    public static final int PORTAL_CLEARANCE = 2;
+
+    public static boolean nearPortal(WorldReader world, BlockPos center) { return HunterRegearBox.portalNear(world, center, PORTAL_CLEARANCE); }
     private final HunterRoute route;
 
     public HunterChooseBox(HunterRoute route) {
@@ -17,19 +22,38 @@ public final class HunterChooseBox extends Action {
         this.route = route;
     }
 
+    public static BlockPos firstClear(BlockPos ground, Predicate<BlockPos> rejected, Predicate<BlockPos> nearPortal, Predicate<BlockPos> fits, Runnable noteRefused) {
+        for (int dx = 0; dx <= 1; dx++) {
+            for (int dz = 0; dz <= 1; dz++) {
+                BlockPos candidate = ground.add(-dx, 0, -dz);
+                if (rejected.test(candidate)) continue;
+                if (nearPortal.test(candidate)) {
+                    noteRefused.run();
+                    continue;
+                }
+                if (fits.test(candidate)) return candidate;
+            }
+        }
+        return null;
+    }
+
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             BlockPos ground = route.world().feet().down();
-            for (int dx = 0; dx <= 1; dx++) {
-                for (int dz = 0; dz <= 1; dz++) {
-                    BlockPos candidate = ground.add(-dx, 0, -dz);
-                    if (route.regear().rejectedBoxes().contains(candidate) || !HunterRegearBox.fits(route.world(), candidate)) continue;
-                    route.regear().box().locate(candidate.toImmutable());
-                    route.runtime().log("REGEAR_BOX_SITE center=" + candidate.toShortString());
-                    route.regear().save(ctx, "box-site");
-                    return Success.INSTANCE;
-                }
+            int[] refusals = new int[1];
+            BlockPos candidate = firstClear(ground, route.regear().rejectedBoxes()::contains,
+                pos -> nearPortal(route.world(), pos), pos -> HunterRegearBox.fits(route.world(), pos),
+                () -> {
+                    refusals[0]++;
+                    route.runtime().log("REGEAR_BOX_REFUSED reason=portal-near radius=" + PORTAL_CLEARANCE);
+                });
+            route.regear().portalExit().noteBoxRefusal(candidate == null && refusals[0] > 0);
+            if (candidate != null) {
+                route.regear().box().locate(candidate.toImmutable());
+                route.runtime().log("REGEAR_BOX_SITE center=" + candidate.toShortString());
+                route.regear().save(ctx, "box-site");
+                return Success.INSTANCE;
             }
             return fail(FailureCode.UNREACHABLE, "no 2x2 box placement holds around " + ground.toShortString());
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }

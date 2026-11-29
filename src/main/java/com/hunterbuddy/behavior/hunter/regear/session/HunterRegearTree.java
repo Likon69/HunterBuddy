@@ -18,6 +18,7 @@ import com.hunterbuddy.behavior.hunter.regear.recovery.HunterRecoverItemsTree;
 import com.hunterbuddy.behavior.hunter.regear.site.HunterBoxTree;
 import com.hunterbuddy.behavior.hunter.regear.site.HunterCenterOnBox;
 import com.hunterbuddy.behavior.hunter.regear.site.HunterChooseRegearSite;
+import com.hunterbuddy.behavior.hunter.regear.site.HunterPortalExitTree;
 import com.hunterbuddy.behavior.hunter.regear.site.HunterNextRegearRound;
 import com.hunterbuddy.behavior.hunter.regear.site.HunterNoteRegearPlacementFailure;
 import com.hunterbuddy.behavior.hunter.regear.site.HunterNoteRegearStepFailure;
@@ -63,6 +64,9 @@ public final class HunterRegearTree {
         HunterRegear regear = route.regear();
         regear.begin();
         Node decision = new ReactiveSelector("regear",
+            HunterPortalExitTree.contactGate(regear.portalExit(), regear::touchingPortal, step(route, "PORTAL_EXIT", HunterPortalExitTree.build(route))),
+            HunterPortalExitTree.knownBoxGate(() -> HunterPortalExitTree.knownBoxNearPortal(route), () -> regear.boxKnown() && !regear.done(), step(route, "BOX_NEAR_PORTAL",
+                new Sequence("refuse-and-dismantle-known-box", HunterPortalExitTree.refuseKnownBox(route), HunterBoxTree.forgetFromSafeSpot(route)))),
             returnToSite(route),
             guard("recover-before-exit", regear::recoverDue, step(route, "RECOVER_ITEMS", new Deferred("recover-items", () -> HunterRecoverItemsTree.build(route)))),
             guard("exit-due", regear::exitDue, step(route, "EXIT", HunterBoxTree.exit(route))),

@@ -27,6 +27,7 @@ import com.hunterbuddy.behavior.hunter.journal.trace.HunterChestplateMissing;
 import com.hunterbuddy.behavior.hunter.regear.inventory.HunterSupplyKind;
 import com.hunterbuddy.behavior.hunter.regear.inventory.HunterSupplyNeed;
 import com.hunterbuddy.behavior.hunter.regear.site.HunterRegearBox;
+import com.hunterbuddy.behavior.hunter.regear.site.HunterRegearPortalExit;
 import com.hunterbuddy.behavior.mc.inventory.InventoryLayout;
 import com.hunterbuddy.behavior.mc.inventory.InventoryTransaction;
 import com.hunterbuddy.behavior.mc.inventory.TemporaryEquipment;
@@ -89,6 +90,7 @@ public final class HunterRegear {
     private final HunterRegearRecovery recovery = new HunterRegearRecovery();
 
     private final Set<BlockPos> rejectedBoxes = new HashSet<>();
+    private final HunterRegearPortalExit portalExit = new HunterRegearPortalExit();
 
     private final Map<String, Integer> stepFailures = new HashMap<>();
     private final Map<String, Integer> placementFailures = new HashMap<>();
@@ -111,7 +113,7 @@ public final class HunterRegear {
     }
 
     public boolean wanted() { return regearRequested || needs.triggered() || readiness.flightReserveReached(); }
-    public boolean needed() { return box.known() || (paused() ? standing() : wanted() || cleanupNeeded()); }
+    public boolean needed() { return !portalExit.gaveUp() && (box.known() || (paused() ? standing() : wanted() || cleanupNeeded())); }
     boolean paused() { return now < retryAt; }
     boolean standing() { return started && !done && (service.placed() || spare.placed()) || spareConversionClosed && spare.placed() || supply.standing(); }
     public boolean finished() { return (done || failure != null) && !box.known(); }
@@ -208,6 +210,7 @@ public final class HunterRegear {
         stepFailures.clear();
         placementFailures.clear();
         spareConversionClosed = false;
+        portalExit.endWalk();
         dimension = world.identity().dimensionKey();
         done = false;
         failure = null;
@@ -225,6 +228,7 @@ public final class HunterRegear {
 
     public void tick(long tick, Sensors sensors) {
         now = tick;
+        if (world.available()) portalExit.observe(touchingPortal());
         chooseBoxShape();
         recovery.observeFloor(box, sensors);
     }
@@ -429,6 +433,7 @@ public final class HunterRegear {
         recovery.noteBoxEstablished();
         supply.clear();
         rejectedBoxes.clear();
+        portalExit.reset();
         started = false;
     }
 
@@ -455,6 +460,8 @@ public final class HunterRegear {
     public HunterRegearChest spare() { return spare; }
     public HunterRegearChest service() { return service; }
     public HunterRegearNeeds needs() { return needs; }
+    public HunterRegearPortalExit portalExit() { return portalExit; }
+    public boolean touchingPortal() { return HunterRegearPortalExit.contact(world.feet(), pos -> HunterRegearBox.portalAt(world, pos)); }
     public Set<BlockPos> rejectedBoxes() { return java.util.Collections.unmodifiableSet(rejectedBoxes); }
     public BlockPos airTarget() { return approach.target(); }
     public HunterDropFlight drop() { return approach.drop(); }

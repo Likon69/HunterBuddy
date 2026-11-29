@@ -16,6 +16,7 @@ import com.hunterbuddy.behavior.mc.flight.FlightPlan;
 import com.hunterbuddy.behavior.mc.inventory.InventoryLayout;
 import com.hunterbuddy.behavior.nodes.world.BreakBlock;
 import com.hunterbuddy.behavior.nodes.flow.Condition;
+import java.util.function.BooleanSupplier;
 import com.hunterbuddy.behavior.nodes.flow.Deferred;
 import com.hunterbuddy.behavior.nodes.timing.Delay;
 import com.hunterbuddy.behavior.nodes.recovery.Fail;
@@ -27,6 +28,7 @@ import com.hunterbuddy.behavior.nodes.recovery.Retry;
 import com.hunterbuddy.behavior.nodes.flow.Selector;
 import com.hunterbuddy.behavior.nodes.flow.Sequence;
 import com.hunterbuddy.behavior.nodes.lifecycle.SetValue;
+import com.hunterbuddy.behavior.nodes.lifecycle.InventoryMilestone;
 import com.hunterbuddy.behavior.nodes.recovery.Succeed;
 import com.hunterbuddy.behavior.nodes.timing.Timeout;
 import com.hunterbuddy.behavior.nodes.timing.WaitUntil;
@@ -66,7 +68,12 @@ public final class HunterBoxTree {
     private HunterBoxTree() {}
 
     public static Node onGround(HunterRoute route) {
-        return new Selector("box-site-or-takeoff", new HunterChooseBox(route), gatedTakeoff(route));
+        return siteOrTakeoff(new HunterChooseBox(route), () -> route.regear().portalExit().boxRefused(), gatedTakeoff(route));
+    }
+
+    static Node siteOrTakeoff(Node choose, BooleanSupplier refusedForPortal, Node takeoff) {
+        return new Selector("box-site-or-takeoff", choose,
+            new Sequence("takeoff-unless-a-portal-refused-every-site", new Condition("no-portal-refusal", sensors -> !refusedForPortal.getAsBoolean()), takeoff));
     }
 
     public static Node gatedTakeoff(HunterRoute route) {
@@ -125,6 +132,30 @@ public final class HunterBoxTree {
             for (BlockPos pos : box.exitOrder()) breaks.add(breakCell(route, pos, key));
             return new Timeout(ticks, exitBox(box, breaks, route));
         });
+    }
+
+    public static Node forgetFromSafeSpot(HunterRoute route) {
+        return new Deferred("dismantle-within-reach-or-forget-in-place", () -> {
+            HunterRegearBox box = route.regear().box();
+            HunterRegearPortalExit exit = route.regear().portalExit();
+            int cuts = exit.cutsFor(box.center());
+            double farthest = box.placed().stream().mapToDouble(pos -> eyeDistance(route, pos)).max().orElse(0);
+            String reason = inPlaceReason(cuts, farthest);
+            if (reason == null) return new HunterCutScope(exit, box.center(), route.regear()::touchingPortal, forget(route));
+            return forgetInPlace(route, reason, "cuts=" + cuts + " reach=" + WALL_REACH + " farthest=" + Math.round(farthest * 10) / 10.0);
+        });
+    }
+
+    static String inPlaceReason(int cuts, double farthest) {
+        if (cuts >= HunterRegearPortalExit.CUT_LIMIT) return "portal-contact";
+        return farthest > WALL_REACH ? "out-of-reach" : null;
+    }
+
+    public static Node forgetInPlace(HunterRoute route, String reason, String detail) {
+        return new Sequence("forget-box-in-place", new InventoryMilestone("note-box-forgotten-in-place", ctx -> {
+            route.runtime().log("REGEAR_BOX_FORGOTTEN_IN_PLACE reason=" + reason + " " + detail);
+            route.regear().box().requestForget(reason);
+        }), new HunterForgetMissedBox(route));
     }
 
     public static Node forget(HunterRoute route) {

@@ -210,7 +210,24 @@ public final class HunterRegearBox {
             && (world.state(pos).isAir() || world.state(pos).isReplaceable() && world.state(pos).getFluidState().isEmpty());
     }
 
-    static boolean fits(WorldReader world, BlockPos center) {
+    public static boolean portalAt(WorldReader world, BlockPos pos) {
+        return world.inBounds(pos) && world.loaded(pos) && world.state(pos).isOf(net.minecraft.block.Blocks.NETHER_PORTAL);
+    }
+
+    public static boolean portalNear(WorldReader world, BlockPos center, int radius) {
+        return portalNear(pos -> portalAt(world, pos), center, radius);
+    }
+
+    static boolean portalNear(java.util.function.Predicate<BlockPos> portal, BlockPos center, int radius) {
+        for (int dx = -radius; dx <= 1 + radius; dx++) {
+            for (int dz = -radius; dz <= 1 + radius; dz++) {
+                for (int dy = -1; dy <= 4; dy++) if (portal.test(center.add(dx, dy, dz))) return true;
+            }
+        }
+        return false;
+    }
+
+    public static boolean fits(WorldReader world, BlockPos center) {
         HunterRegearBox probe = new HunterRegearBox();
         probe.center = center;
         for (BlockPos pos : probe.cells()) if (!world.inBounds(pos) || !world.loaded(pos)) return false;
