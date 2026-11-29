@@ -70,7 +70,7 @@ public class HunterBot implements Bot {
 
     @Override
     public BotConfig config() {
-        return new BotConfig(DeathPolicy.STOP, false,
+        return new BotConfig(DeathPolicy.STOP, settings.resumeAfterDisconnect(),
             new ProgressPolicy(EnumSet.allOf(EvidenceKind.class), Long.MAX_VALUE), 1200, RestartLimit.WAIT);
     }
 

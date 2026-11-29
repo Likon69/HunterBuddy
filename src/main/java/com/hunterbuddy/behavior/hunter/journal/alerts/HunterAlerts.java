@@ -56,11 +56,19 @@ public final class HunterAlerts {
 
     public static void stageRecovered(String tag) { HunterAnomalies.recovered(TAG_MARK + tag, clock.getAsLong()); }
 
-    public static void sessionEnd(HunterSettings settings, long run, HunterRouteEnd end) {
-        boolean found = end.kind() == HunterRouteEnd.Kind.FOUND;
-        announce(sink(settings), "END:" + end.kind(), run, found ? HunterAnomaly.Level.NOTICE : HunterAnomaly.Level.STOP,
-            found ? "Discovery confirmed" : "Session ended", found ? "Site found" : "Run ended: " + end.kind(), end.reason(), HunterAlerts::state, clock.getAsLong());
+    public static void resumeCleanupSkipped(HunterSettings settings, long run, String reason) {
+        announce(sink(settings), "RESUME_CLEANUP:" + reason, run, HunterAnomaly.Level.WARNING, "Regear box not stored", "Resume cleanup skipped", reason, HunterAlerts::state, clock.getAsLong());
     }
+
+    public static void sessionEnd(HunterSettings settings, long run, HunterRouteEnd end) {
+        boolean found = isDiscovery(end);
+        announce(sink(settings), "END:" + end.kind(), run, endLevel(end), found ? "Discovery confirmed" : "Session ended", found ? "Site found" : "Run ended: " + end.kind(),
+            end.reason(), HunterAlerts::state, clock.getAsLong());
+    }
+
+    static boolean isDiscovery(HunterRouteEnd end) { return end.kind() == HunterRouteEnd.Kind.FOUND; }
+
+    static HunterAnomaly.Level endLevel(HunterRouteEnd end) { return isDiscovery(end) ? HunterAnomaly.Level.NOTICE : HunterAnomaly.Level.STOP; }
 
     static void report(HunterAlertSink sink, String code, long run, HunterAnomaly.Level level, String title, String event, String reason, Supplier<String> state, int threshold, long nowMs) {
         deliver(sink, HunterAnomalies.note(code, run, level, event + ": " + reason, nowMs, threshold), title, event, reason, state);

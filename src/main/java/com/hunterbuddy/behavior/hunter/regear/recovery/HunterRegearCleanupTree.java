@@ -48,6 +48,30 @@ public final class HunterRegearCleanupTree {
             attempt(route, "SAVE", new HunterFinishRegearCleanup(route)));
     }
 
+    public static Node inPlace(HunterRoute route) {
+        HunterRegear regear = route.regear();
+        HunterRegearChest chest = regear.spare().running() && regear.spare().pos() != null ? regear.spare() : regear.service();
+        String[] blocked = new String[1];
+        return new Selector("resume-regear-cleanup-in-place",
+            new Condition("no-regear-to-store", sensors -> !regear.cleanupNeeded()),
+            new Sequence("store-regear-in-place", new Condition("regear-reachable-on-site", sensors -> (blocked[0] = HunterResumeCleanupSite.blocked(route)) == null),
+                inPlaceAttempt(route, "CLOSE", ContainerTree.close(route.outputs())),
+                inPlaceAttempt(route, "SHULKER", new Deferred("resume-recover-shulker", () -> recoverShulker(route))),
+                inPlaceAttempt(route, "BREAK_SERVICE", new Selector("resume-break-service-chest",
+                    new Condition("service-chest-absent", sensors -> !chest.present(route.world())), cleanupBreakChest(route, chest)).propagateFailures()),
+                inPlaceAttempt(route, "COLLECT_SERVICE", new Selector("resume-collect-service-obsidian",
+                    new Condition("no-broken-service-chest", sensors -> !chest.broken(route.world())), cleanupCollectObsidian(route, chest)).propagateFailures()),
+                inPlaceAttempt(route, "SAVE", new HunterFinishRegearCleanup(route))),
+            new HunterNoteResumeCleanupSkipped(route, () -> blocked[0] == null ? "unknown" : blocked[0]));
+    }
+
+    private static Node inPlaceAttempt(HunterRoute route, String stage, Node child) {
+        int ticks = Math.max(1, route.settings().integer("regear-seconds") * 20 / 6 - 1);
+        return new Selector("best-effort-in-place(" + stage + ")", new RecordFailure(HunterRunState.failureKey(), new Timeout(ticks, child)),
+            new Sequence("note-in-place-failure(" + stage + ")", new HunterNoteCleanupFailure(route, stage),
+                new HunterNoteResumeCleanupSkipped(route, () -> "failed-" + stage.toLowerCase())), new Succeed());
+    }
+
     private static Node recoverShulker(HunterRoute route) {
         if (!route.regear().supply().standing()) return new Succeed();
         return new Sequence("confirm-and-recover-shulker", new Timeout(240, new HunterConfirmShulkerPlacement(route)), HunterRecoverShulkerTree.build(route));

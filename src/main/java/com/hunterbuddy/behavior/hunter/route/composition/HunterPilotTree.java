@@ -44,10 +44,12 @@ import com.hunterbuddy.behavior.hunter.route.orders.HunterFinishDirectLanding;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterLandingFloorSearch;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterLandingSite;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterLandingTree;
+import com.hunterbuddy.behavior.hunter.route.orders.HunterLandThenStop;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterOrderedBranchEntry;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterReachOrderPoint;
+import com.hunterbuddy.behavior.hunter.route.resume.HunterResumeOutcome;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterRefuseOrderFlight;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterRequireLandedDry;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterTakeLandOrder;
@@ -67,6 +69,8 @@ import com.hunterbuddy.behavior.nodes.flow.Sequence;
 import com.hunterbuddy.behavior.nodes.recovery.StopBot;
 import com.hunterbuddy.behavior.nodes.recovery.Succeed;
 import com.hunterbuddy.behavior.nodes.timing.Timeout;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.BooleanSupplier;
 import static com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit.guard;
 
@@ -92,6 +96,9 @@ public final class HunterPilotTree {
             fallingTowardLava(route),
             escapeLava(route),
             landOnOrder(route),
+            resumeLandThenContinue(route),
+            resumeLandThenStop(route),
+            resumeStopWithoutLanding(route),
             forgetMissedBox(route),
             refuseWhen("palette-new-chunks-disabled", route.acquisition()::paletteChunksDisabled, route, new Refusal("REFUSE_XAERO",
                 "refuse-xaero-and-stop", "finish-xaero-refusal-report", "REFUSE_XAERO_REPORT", XAERO_MESSAGE)),
@@ -141,6 +148,42 @@ public final class HunterPilotTree {
             .stayWhile(new Condition("until-standing-dry", sensors -> !route.lava().standingDry(sensors)));
     }
 
+    private static Node resumeLandThenContinue(HunterRoute route) {
+        return resumeGuard("resume-land-then-continue", HunterResumeOutcome.Mode.RECOVER, "RESUME_RECOVER", landingThen(route, new HunterFinishResumeRecovery(route)), route);
+    }
+
+    private static Node resumeLandThenStop(HunterRoute route) {
+        return resumeGuard("resume-land-then-stop", HunterResumeOutcome.Mode.STOP, "RESUME_LAND", landingThen(route, resumeEndRun(route, false)), route);
+    }
+
+    private static Node resumeStopWithoutLanding(HunterRoute route) {
+        return resumeGuard("resume-stop-without-landing", HunterResumeOutcome.Mode.ABANDONED, "RESUME_STOP", resumeEndRun(route, true), route);
+    }
+
+    private static Node resumeGuard(String name, HunterResumeOutcome.Mode mode, String label, Node branch, HunterRoute route) {
+        return new Guard(new Condition(name, sensors -> HunterResumeOutcome.is(mode)), HunterTreeKit.fallback(label, branch, new HunterNoteRouteFailure(route, label)));
+    }
+
+    private static Node landingThen(HunterRoute route, Node next) {
+        return new Selector("resume-landing-attempt", HunterLandThenStop.build(route, next), new HunterNoteResumeLandingFailure(route));
+    }
+
+    private static Node resumeEndRun(HunterRoute route, boolean supportRequired) {
+        List<Node> steps = new ArrayList<>();
+        steps.addAll(List.of(resumeCleanup(route), writeUnexplored(route)));
+        if (supportRequired) steps.add(new HunterRequireSupportBeforeStop(route));
+        steps.addAll(List.of(new HunterNoteResumeEnd(route), reportEnd(route)));
+        if (supportRequired) steps.add(new HunterRequireSupportBeforeStop(route));
+        steps.add(StopBot.withReason(ExitReason.STOPPED, ctx -> "Resumed after disconnection: " + HunterResumeOutcome.reason()));
+        return new Sequence("resume-end-run", steps.toArray(Node[]::new));
+    }
+
+    private static Node resumeCleanup(HunterRoute route) {
+        return HunterTreeKit.fallback("RESUME_CLEANUP", new Deferred("resume-cleanup", () ->
+                new Timeout(HunterTreeKit.regearTicks(route), HunterRegearCleanupTree.inPlace(route))),
+            new HunterNoteCleanupFailure(route, "RESUME"));
+    }
+
     private static Node landOnOrder(HunterRoute route) {
         HunterLandingSite site = new HunterLandingSite(route, () -> HunterMapOrders.landPending(route.runtime().world().server()) || route.pilot().directOrderLanding(),
             () -> route.pilot().directOrderLanding() ? route.navigation().point(route.pilot().directOrderCell(), route.player().feet().getY()) : route.player().feet(),
@@ -174,7 +217,7 @@ public final class HunterPilotTree {
     }
 
     private static Node endRun(HunterRoute route) {
-        return guard("end-reached", route.runState()::endReached, new HunterTimedBranch("endRun", HunterTreeKit.fallback("END_ACTION", reportEndAndStop(route),
+        return guard("end-reached", () -> route.runState().endReached() && !HunterResumeOutcome.active(), new HunterTimedBranch("endRun", HunterTreeKit.fallback("END_ACTION", reportEndAndStop(route),
             new HunterNoteRouteFailure(route, "END_ACTION"))));
     }
 

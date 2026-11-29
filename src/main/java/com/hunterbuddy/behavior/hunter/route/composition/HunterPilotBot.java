@@ -12,6 +12,10 @@ import com.hunterbuddy.behavior.hunter.journal.run.HunterPreflightLast;
 import com.hunterbuddy.behavior.hunter.journal.run.HunterPreflightRead;
 import com.hunterbuddy.behavior.hunter.journal.run.HunterRunSummary;
 import com.hunterbuddy.behavior.hunter.journal.run.HunterRunTime;
+import com.hunterbuddy.behavior.hunter.route.resume.HunterResumeDecision;
+import com.hunterbuddy.behavior.hunter.route.resume.HunterResumeOutcome;
+import com.hunterbuddy.behavior.hunter.route.resume.HunterResumeStep;
+import com.hunterbuddy.behavior.hunter.route.resume.HunterResumeWatch;
 import com.hunterbuddy.behavior.hooks.Contributor;
 import com.hunterbuddy.behavior.hooks.Hook;
 import com.hunterbuddy.behavior.hooks.HookEntry;
@@ -79,6 +83,9 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
         runtime.display().route(route);
         outputs.flight().claim(context.owner(), () -> outputs.flight().minimumRockets());
         HunterRunTime.begin(context.ticks().clock());
+        HunterResumeOutcome.clear();
+        HunterResumeWatch.forget();
+        HunterResumeWatch.alive();
         logPreflight();
     }
 
@@ -121,11 +128,15 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
         identity = world.identity();
         outputs.mining().breakRule(new HunterMiningRule(route)::allows);
         outputs.mining().protectFromBaritone(List.of(Blocks.OBSIDIAN));
+        var sensors = context.ticks().sensors();
+        HunterResumeStep.apply(settings.resumeLimits(), HunterResumeDecision.posture(sensors.onGround(), sensors.gliding(), sensors.inWater() || sensors.submerged()),
+            outputs.flight()::claimed, () -> outputs.flight().claim(context.owner(), () -> outputs.flight().minimumRockets()), runtime::log);
     }
 
     @Override
     public void onStop(StopReport report) {
         HunterAlerts.endRun();
+        HunterResumeOutcome.clear();
         if (runtime != null) runtime.found().endRun();
         if (runtime != null) runtime.world().ignoreArrivalsWhile(() -> false);
         outputs.mining().breakRule(null);

@@ -7,6 +7,7 @@ import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.journal.alerts.HunterAlerts;
 import com.hunterbuddy.behavior.hunter.journal.alerts.HunterAnomalies;
 import com.hunterbuddy.behavior.hunter.journal.alerts.HunterStageId;
+import com.hunterbuddy.behavior.hunter.route.resume.HunterResumeWatch;
 import com.hunterbuddy.behavior.hunter.journal.trace.HunterMeasurements;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import com.hunterbuddy.behavior.hunter.perception.found.HunterFoundSite;
@@ -81,9 +82,14 @@ public final class HunterRunState {
 
     public String result() { return result; }
 
-    void noteClockTick(long value) { clockTick = value; }
+    void noteClockTick(long value) {
+        clockTick = value;
+        HunterResumeWatch.alive();
+    }
 
     void finishRun(HunterRouteEnd value) { end = value; }
+
+    void withdrawResumeEnd() { if (end != null && end.kind() == HunterRouteEnd.Kind.RESUMED) end = null; }
 
     public void noteEndCandidate(String value) { endCandidate = value; }
 

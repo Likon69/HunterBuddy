@@ -1,6 +1,7 @@
 package com.hunterbuddy.behavior.hunter.route.composition;
 
 import com.hunterbuddy.behavior.bot.ButtonSetting;
+import com.hunterbuddy.behavior.hunter.route.resume.HunterResumeDecision;
 import com.hunterbuddy.behavior.hunter.crossing.choice.HunterPriors;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasMaps;
 import com.hunterbuddy.behavior.hunter.map.minimap.HunterMinimapHud;
@@ -48,6 +49,7 @@ public final class HunterSettings {
     private Setting<Boolean> lavaFlowCounted;
     private Setting<Boolean> crossingMeasureLog;
     private Setting<HunterEndAction> endAction;
+    private Setting<Boolean> resumeAfterDisconnect;
     private Setting<HunterTrailKind> trailKind;
     private Supplier<String> squareSides;
     private Supplier<String> passageSides;
@@ -89,6 +91,8 @@ public final class HunterSettings {
             "Reset route", this::resetRoute));
         endAction = group.add(new EnumSetting.Builder<HunterEndAction>().name("hunter-end-action")
             .description("Disconnect or stay connected after an explained HunterBot end.").defaultValue(HunterEndAction.DISCONNECT).build());
+        resumeAfterDisconnect = group.add(new BoolSetting.Builder().name("hunter-resume-after-disconnect")
+            .description("After a disconnection, resume the run when the game is back instead of stopping. Off by default.").defaultValue(false).build());
         trailKind = group.add(new EnumSetting.Builder<HunterTrailKind>().name("hunter-trail-kind")
             .description("Which trails to follow: both, only 1.12 old trails, or only modern stored trails.").defaultValue(HunterTrailKind.BOTH).build());
         mapKey = group.add(new KeybindSetting.Builder().name("hunter-open-map").description(
@@ -136,6 +140,8 @@ public final class HunterSettings {
     private void declare(SettingGroup group) {
         integer(group, BUDGET_KM, 500, 1, 100000, "Stop and land after this many kilometres flown in one HunterBot run. Counted per run, not saved.");
         integer(group, BUDGET_HOURS, 8, 1, 1000, "Stop and land after this many real hours in one HunterBot run. Counted per run, not saved.");
+        integer(group, "resume-max-offline-minutes", 15, 1, 60, "After a disconnection, resume only if the interruption was at most this many minutes; otherwise land and stop. Only used when the resume option is on.");
+        integer(group, "resume-max-per-hour", 2, 1, 6, "Resume after a disconnection at most this many times in one hour; otherwise land and stop. Only used when the resume option is on.");
         decimal(group, "native-path-distance", 400, 100, 2000, "M: projected native elytra target distance along the trail heading.");
         decimal(group, "modern-heading-turn-limit", 45, 1, 180, "M: maximum modern trail heading change in degrees per second.");
         integer(group, "modern-probe-chunks", 32, 1, 256, "M: distance in chunks from a spent escape point beyond which the point is forgotten.");
@@ -391,6 +397,8 @@ public final class HunterSettings {
     public boolean exitsAtOnce() { return exitsAtOnce != null && exitsAtOnce.get(); }
 
     public HunterEndAction endAction() { return endAction.get(); }
+    public boolean resumeAfterDisconnect() { return resumeAfterDisconnect != null && resumeAfterDisconnect.get(); }
+    public HunterResumeDecision.Limits resumeLimits() { return new HunterResumeDecision.Limits(integer("resume-max-offline-minutes"), integer("resume-max-per-hour")); }
     public HunterTrailKind trailKind() { return trailKind.get(); }
 
     public void actionRunner(Consumer<Runnable> runner) { actionRunner = runner; }

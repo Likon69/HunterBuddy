@@ -24,7 +24,7 @@ public final class HunterRequireLandedDry extends Action {
 
     @Override protected NodeResult onActionTick(TickContext ctx) {
         Sensors sensors = ctx.sensors();
-        String reason = sensors.gliding() ? "gliding" : sensors.inLava() ? "in lava" : !sensors.onGround() ? "not on the ground" : !solidDryFloor() ? "no solid dry floor" : harmfulBlock() ? "harmful block" : null;
+        String reason = notLanded(route, sensors);
         if (reason != null) {
             route.runtime().log("LAND_ORDER state=retry reason=" + reason);
             route.runtime().log("LAND_GUARD landPending=" + HunterMapOrders.landPending(route.runtime().world().server()) + " directOrder=" + route.pilot().directOrderLanding()
@@ -35,21 +35,25 @@ public final class HunterRequireLandedDry extends Action {
         return Success.INSTANCE;
     }
 
-    private boolean harmfulBlock() {
+    public static String notLanded(HunterRoute route, Sensors sensors) {
+        return sensors.gliding() ? "gliding" : sensors.inLava() ? "in lava" : !sensors.onGround() ? "not on the ground" : !solidDryFloor(route) ? "no solid dry floor" : harmfulBlock(route) ? "harmful block" : null;
+    }
+
+    private static boolean harmfulBlock(HunterRoute route) {
         BlockPos feet = route.world().feet();
         if (HunterHarmfulBlock.harms(route.world().state(feet))) return true;
-        for (BlockPos floor : supportFootprint()) if (HunterHarmfulBlock.harms(route.world().state(floor))) return true;
+        for (BlockPos floor : supportFootprint(route)) if (HunterHarmfulBlock.harms(route.world().state(floor))) return true;
         return false;
     }
 
-    private boolean solidDryFloor() {
-        for (BlockPos floor : supportFootprint()) {
+    private static boolean solidDryFloor(HunterRoute route) {
+        for (BlockPos floor : supportFootprint(route)) {
             if (HunterRegearBox.floorFilled(route.world(), floor) && route.world().state(floor).getFluidState().isEmpty()) return true;
         }
         return false;
     }
 
-    private List<BlockPos> supportFootprint() {
+    private static List<BlockPos> supportFootprint(HunterRoute route) {
         Box box = route.world().client().player.getBoundingBox();
         BlockPos below = route.world().feet().down();
         List<BlockPos> floor = new ArrayList<>();
