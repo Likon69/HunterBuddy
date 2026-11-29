@@ -45,7 +45,7 @@ public final class HunterSignalLearning {
         return switch (crossingClass) {
             case HunterPriors.SQUARE_LINKED -> settings.decimal("high-probability");
             case HunterPriors.SQUARE_112, HunterPriors.SQUARE_MODERN, HunterPriors.SQUARE_PASSAGE -> settings.decimal("unlinked-square-probability");
-            default -> settings.decimal("prior-" + HunterPriors.slug(crossingClass));
+            default -> HunterPriors.known(crossingClass) ? settings.decimal("prior-" + HunterPriors.slug(crossingClass)) : settings.decimal("unlinked-square-probability");
         };
     }
 }

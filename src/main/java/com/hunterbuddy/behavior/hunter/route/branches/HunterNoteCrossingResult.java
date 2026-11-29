@@ -23,9 +23,9 @@ public final class HunterNoteCrossingResult extends Action {
             else route.crossingLearning().knowledge().learning().failed(pending.crossedClasses());
             route.runtime().log("SIGNAL_LEARNED node=" + pending.crossedNode() + " classes=" + pending.crossedClasses()
                 + " result=" + (succeeded ? "SUCCESS" : "FAILURE"));
-            pending.clear();
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
+        finally { route.crossingLearning().pending().clear(); }
     }
 }

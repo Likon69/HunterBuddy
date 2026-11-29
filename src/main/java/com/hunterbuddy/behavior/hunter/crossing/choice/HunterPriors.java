@@ -18,6 +18,8 @@ public final class HunterPriors {
 
     static String slug(String crossingClass) { return crossingClass.toLowerCase(Locale.ROOT).replace('_', '-'); }
 
+    static boolean known(String crossingClass) { return DEFAULTS.containsKey(slug(crossingClass)); }
+
     private static Map<String, Double> defaults() {
         Map<String, Double> priors = new LinkedHashMap<>();
         priors.put(slug(HunterSignal.Kind.MOB_GEAR.name()), 0.30);
