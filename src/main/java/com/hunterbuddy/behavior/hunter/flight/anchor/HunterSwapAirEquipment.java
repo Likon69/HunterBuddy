@@ -1,6 +1,8 @@
 package com.hunterbuddy.behavior.hunter.flight.anchor;
 
 import com.hunterbuddy.behavior.core.runtime.Action;
+import com.hunterbuddy.behavior.core.result.ExitReason;
+import com.hunterbuddy.behavior.core.result.Failure;
 import com.hunterbuddy.behavior.core.result.FailureCode;
 import com.hunterbuddy.behavior.core.result.NodeResult;
 import com.hunterbuddy.behavior.core.result.OperationFailure;
@@ -8,6 +10,7 @@ import com.hunterbuddy.behavior.core.result.Running;
 import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.core.result.Success;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
+import com.hunterbuddy.behavior.hunter.journal.trace.HunterEquipmentWatch;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.resource.MovementIntent;
 import com.hunterbuddy.behavior.resource.SlotIntent;
@@ -26,26 +29,40 @@ public final class HunterSwapAirEquipment extends Action {
     private final HunterDropFlight drop;
     private final HunterAirEquipment equipment;
     private final Predicate<Sensors> ready;
+    private final Predicate<Sensors> safe;
     private final boolean crossing;
     private ItemStack expected;
     private long version;
+    private int usedSlot;
+    private String lastResult;
 
-    HunterSwapAirEquipment(HunterRoute route, HunterDropFlight drop, HunterAirEquipment equipment, Predicate<Sensors> ready, boolean crossing, String by) {
+    HunterSwapAirEquipment(HunterRoute route, HunterDropFlight drop, HunterAirEquipment equipment, Predicate<Sensors> ready, boolean crossing, Predicate<Sensors> safe, String by) {
         super(equipment.leafName);
         this.by = by;
-        this.route = route; this.drop = drop; this.equipment = equipment; this.ready = ready; this.crossing = crossing;
+        this.route = route; this.drop = drop; this.equipment = equipment; this.ready = ready; this.crossing = crossing; this.safe = safe;
     }
 
     private boolean cutAllowed(Sensors sensors) {
         int margin = route.settings().integer("lava-anchor-margin");
-        return crossing ? HunterGroundBelow.cutForCrossing(route.world(), sensors, margin) : HunterGroundBelow.cutForRegear(route.world(), sensors, margin);
+        return crossing ? safe.test(sensors) : HunterGroundBelow.cutForRegear(route.world(), sensors, margin);
     }
 
     @Override
-    protected void onActionStart(TickContext ctx) { expected = null; }
+    protected void onActionStart(TickContext ctx) { expected = null; usedSlot = -1; lastResult = "none"; }
+
+    @Override
+    protected void onActionStop(TickContext ctx, ExitReason reason) {
+        if (expected != null) HunterEquipmentWatch.ended(route.runtime()::log, ctx.tick(), reason, lastResult, usedSlot, route.world().client(), route.outputs().inventory());
+    }
 
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
+        NodeResult result = step(ctx);
+        lastResult = result instanceof Failure failure ? "Failure(" + failure.code() + ": " + failure.reason() + ")" : result.getClass().getSimpleName();
+        return result;
+    }
+
+    private NodeResult step(TickContext ctx) {
         try {
             route.outputs().movement(ctx.owner(), new MovementIntent(false, false, false, false, false, false, false));
             var player = route.world().client().player;
@@ -74,7 +91,9 @@ public final class HunterSwapAirEquipment extends Action {
             if (ctx.sensors().selectedSlot() != slot || ctx.sensors().serverSlot() != slot || !route.outputs().slotSettled(slot)
                 || ctx.sensors().usingItem()) return new Running("settling wearable before the air exchange");
             if (!glider) drop.begin(ctx.sensors());
+            usedSlot = slot;
             expected = player.getInventory().getStack(slot).copy();
+            HunterEquipmentWatch.clicked(route.runtime()::log, ctx.tick(), ctx.sensors(), route.world().client(), route.outputs().inventory(), by);
             route.outputs().inventory().observePlayer();
             version = route.outputs().inventory().playerVersion();
             EquipmentSwapLine.write(by, worn, expected);
