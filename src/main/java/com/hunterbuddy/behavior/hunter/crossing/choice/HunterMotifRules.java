@@ -23,13 +23,11 @@ public final class HunterMotifRules {
 
     private final HunterSettings settings;
     private final HunterMotifVotes votes;
-    private final HunterParallelSignals parallel;
     private final HunterLavaTrails lava;
 
-    public HunterMotifRules(HunterSettings settings, Consumer<String> log, Supplier<List<HunterSearchTarget>> targets, Supplier<HunterLavaColumns> columns) {
+    public HunterMotifRules(HunterSettings settings, Consumer<String> log, Supplier<HunterLavaColumns> columns) {
         this.settings = settings;
         votes = new HunterMotifVotes(settings, log);
-        parallel = new HunterParallelSignals(settings, targets);
         lava = new HunterLavaTrails(settings, columns, log);
     }
 
@@ -44,15 +42,9 @@ public final class HunterMotifRules {
                 votes.note(signal, dimension);
             }
         }
-        parallelSignals(dimension, chunkX, chunkZ, now).forEach(signal -> {
-            window.add(signal);
-            votes.note(signal, dimension);
-        });
         if (settings.lavaFlowCounted()) lava.addTo(window, grid, chunkX, chunkZ, now);
         return window;
     }
-
-    public List<HunterSignal> parallelSignals(HunterDimension dimension, int chunkX, int chunkZ, long now) { return parallel.of(dimension, chunkX, chunkZ, now); }
 
     public int windowChunks() { return settings.integer("motif-window-chunks"); }
 

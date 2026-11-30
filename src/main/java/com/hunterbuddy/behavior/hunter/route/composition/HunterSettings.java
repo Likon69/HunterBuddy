@@ -321,21 +321,8 @@ public final class HunterSettings {
         integer(group, "end-weight", 3, 0, 100, "Score for a confirmed remote trail endpoint; higher weighs it more.");
         integer(group, "geometry-weight", 1, 0, 100, "Score for a geometric trail junction; higher weighs it more.");
         integer(group, "portal-weight", 4, 0, 100, "Score for an observed active portal; higher weighs it more.");
-        decimal(group, "group-heading-degrees", 20, 1, 90, "Largest heading difference in degrees between two trails of a parallel group; higher groups less similar trails.");
-        decimal(group, "group-distance-blocks", 1500, 100, 100000,
-            "Largest distance in blocks between two parallel trails of a group and between their meeting point and each trail; higher groups wider apart trails.");
-        integer(group, "group-min-segments", 2, 2, 64, "Number of unfollowed trail segments needed to form a group; higher forms fewer groups.");
-        integer(group, "group-segment-cap", 400, 10, 4000, "Number of nearest unfollowed segments compared with each other when looking for groups; higher is more thorough but costs more performance.");
-        integer(group, "group-separation-chunks", 4, 1, 32, "Chunks two segments must stay apart to count as different trails of a group; higher separates trails more strictly.");
-        integer(group, "group-xaero-chunks", 256, 16, 2048, "Radius in chunks around the bot of the XaeroPlus data read to find groups; higher sees farther but reads more.");
-        integer(group, "xaero-busy-millis", 200, 0, 5000, "Milliseconds the read of the XaeroPlus database waits for a lock before giving up; higher waits longer.");
         integer(group, "group-plan-seconds", 60, 5, 600, "Seconds allowed to read saved segments and XaeroPlus data and pick a group; higher is more patient.");
         integer(group, "group-flight-seconds", 1800, 60, 7200, "Seconds allowed for the flight toward a chosen group or island before it is abandoned; higher is more patient.");
-        integer(group, "survey-max-blocks", 30000, 1000, 1000000, "Length in blocks of one straight survey flight; higher surveys farther before turning.");
-        integer(group, "survey-probe-blocks", 256, 16, 4096, "Distance in blocks at which survey headings are compared for clearance from highways; higher looks farther ahead.");
-        decimal(group, "survey-turn-degrees", 45, 0, 180, "Heading change in degrees between two survey rounds; higher turns more sharply.");
-        integer(group, "survey-scan-ticks", 20, 1, 1200, "Game ticks (20 per second) between two looks for groups and trails during a survey flight; higher looks less often.");
-        integer(group, "survey-seconds", 1800, 60, 7200, "Seconds allowed for one survey flight before it is abandoned; higher surveys longer.");
     }
 
     private void integer(SettingGroup group, String name, int value, int min, int max, String description) {

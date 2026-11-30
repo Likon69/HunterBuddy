@@ -35,12 +35,10 @@ public final class HunterSearchTree {
 
     public static Node build(HunterRoute route) {
         HunterAirApproach toTarget = new HunterAirApproach(route, () -> targetPoint(route), true);
-        HunterAirApproach alongSurvey = new HunterAirApproach(route, () -> route.search().survey().end(flightHeight(route)));
         HunterSearchView view = new HunterSearchView(route, toTarget);
         return new Timeout(UNBOUNDED, new ReactiveSelector("group-search",
             staleSearch(route), lineVertex(route, view), reachedTarget(route, view), passedTarget(route, view), flyToTarget(route, toTarget),
-            sightedGroup(route), crossedTrail(route), surveyLengthReached(route, view), surveyFlight(route, alongSurvey),
-            knownIsland(route), planGroups(route)));
+            knownIsland(route), planTarget(route)));
     }
 
     private static Node staleSearch(HunterRoute route) {
@@ -76,47 +74,14 @@ public final class HunterSearchTree {
         return target == null ? null : target.id();
     }
 
-    private static Node sightedGroup(HunterRoute route) {
-        return guard("survey-sighted-group", route.search()::sightedGroup,
-            fallback("SURVEY_GROUP", new HunterAdoptSightedGroup(route), noteFailure(route, "SURVEY_GROUP")));
-    }
-
-    private static Node crossedTrail(HunterRoute route) {
-        return guard("survey-crossed-trail", route.search()::sightedTrail,
-            fallback("SURVEY_TRAIL", new HunterNoteSurveyEnded(route, HunterNoteSurveyEnded.End.TRAIL), noteFailure(route, "SURVEY_TRAIL")));
-    }
-
-    private static Node surveyLengthReached(HunterRoute route, HunterSearchView view) {
-        return guard("survey-length-reached", view::surveyLengthReached,
-            fallback("SURVEY_LENGTH", new HunterNoteSurveyEnded(route, HunterNoteSurveyEnded.End.LENGTH), noteFailure(route, "SURVEY_LENGTH")));
-    }
-
-    private static Node surveyFlight(HunterRoute route, HunterAirApproach alongSurvey) {
-        Node flightAndWatch = new Parallel("fly-and-watch-survey", ParallelPolicy.MAIN, RestartPolicy.restart(UNBOUNDED),
-            HunterTravelTree.airborne(route, alongSurvey),
-            fallback("WATCH_SURVEY", new Timeout(UNBOUNDED, new HunterWatchSurvey(route)), noteFailure(route, "WATCH_SURVEY")));
-        Node flight = new Timeout(HunterTreeKit.ticks(route.settings().integer("survey-seconds")),
-            new Sequence("aim-then-fly-the-survey-line", new HunterAimAirApproach(alongSurvey), flightAndWatch));
-        return guard("surveying", route.search()::surveying, fallback("SURVEY_FLIGHT", flight,
-            HunterTrailFlightTree.failureReaction(route, surveyFailure(route))));
-    }
-
-    private static Node surveyFailure(HunterRoute route) {
-        return new Selector("survey-failure", new Sequence("survey-needs-rockets",
-            new Condition("flight-budget-short", sensors -> route.regear().triggers().flightBudgetShort() && route.regear().needs().triggered()), new HunterRequestRegear(route)),
-            new HunterNoteSurveyEnded(route, HunterNoteSurveyEnded.End.FAILED));
-    }
-
     private static Node knownIsland(HunterRoute route) {
         return guard("trail-island-known", () -> route.search().islandKnown(route.session().dimension()),
             fallback("ISLAND", new HunterChooseIsland(route), noteFailure(route, "ISLAND")));
     }
 
-    private static Node planGroups(HunterRoute route) {
-        int planTicks = HunterTreeKit.ticks(route.settings().integer("group-plan-seconds"));
-        Node plan = new Selector("groups-else-survey", new Timeout(planTicks, HunterTreeKit.steadyFlight(route, new HunterChooseGroup(route))),
-            guard("survey-allowed", () -> !route.search().dataUnavailable(), new HunterBeginSurvey(route)),
-            guard("data-search-without-group", route.search()::dataUnavailable, new HunterEndDataSearch(route)));
+    private static Node planTarget(HunterRoute route) {
+        Node plan = new Selector("nearest-branch-else-end", new Timeout(HunterTreeKit.ticks(route.settings().integer("group-plan-seconds")),
+            HunterTreeKit.steadyFlight(route, new HunterChooseNearestBranch(route))), new HunterEndDataSearch(route));
         return guard("search-without-target", route.search()::unplanned, fallback("PLAN", plan, noteFailure(route, "PLAN")));
     }
 

@@ -2,8 +2,6 @@ package com.hunterbuddy.behavior.hunter.memory.regions;
 
 import java.util.function.LongPredicate;
 import com.hunterbuddy.behavior.hunter.memory.session.HunterPilotState;
-import com.hunterbuddy.behavior.hunter.search.HunterGroupCandidates;
-import com.hunterbuddy.behavior.hunter.search.HunterGroupQuery;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.trail.map.HunterLineBit;
 import com.hunterbuddy.behavior.hunter.trail.map.HunterTrailMap;
@@ -46,7 +44,6 @@ public interface HunterRouteRegions {
     default void unpinRegions() {}
     boolean loadAt(int x, int z);
     CompletableFuture<HunterFrontier> savedFrontier(double x, double z, Set<String> excluded);
-    default CompletableFuture<HunterGroupCandidates> groupCandidates(HunterGroupQuery query) { return CompletableFuture.completedFuture(HunterGroupCandidates.EMPTY); }
     default CompletableFuture<HunterGridBits> loadBits(HunterDimension dimension) { return CompletableFuture.completedFuture(HunterGridBits.EMPTY); }
     void complete(HunterSegment segment);
 }

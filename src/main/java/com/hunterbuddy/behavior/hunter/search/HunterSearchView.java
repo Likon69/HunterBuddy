@@ -28,9 +28,4 @@ final class HunterSearchView {
         return route.lineRun().lineActive() && route.search().targetPresent() && !sensors.gliding() && !HunterSearchTree.overworldLine(route)
             && (targetApproach.distance(sensors) <= route.settings().decimal("air-arrival-blocks") || targetApproach.passedOnItsOwnDirection(sensors));
     }
-
-    boolean surveyLengthReached() {
-        HunterSurveyRun run = route.search().survey();
-        return run != null && run.exhausted(route.player().x(), route.player().z());
-    }
 }

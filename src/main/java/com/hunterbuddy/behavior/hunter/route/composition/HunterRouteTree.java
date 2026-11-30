@@ -252,7 +252,8 @@ public final class HunterRouteTree {
             guard("other-dimension-branches-open", route.crossingRun()::otherDimensionBranchesOpen, fallback("CROSSING", new HunterQueueOwnPortal(route),
                 noteRouteFailure(route, "CROSSING"))),
             guard("user-crossing-awaiting", route.pilot()::userCrossingAwaiting, fallback("ROUTE", new HunterAwaitUserCrossing(), noteRouteFailure(route, "ROUTE"))),
-            guard("frontiers-exhausted", () -> route.branch().frontiersExhausted() && !route.choice().inaccessibleBranchRemains(), fallback("ROUTE",
+            guard("frontiers-exhausted-island-known", () -> route.branch().frontiersExhausted() && !route.choice().inaccessibleBranchRemains()
+                && route.search().islandKnown(route.session().dimension()), fallback("ROUTE",
                 new HunterBeginGroupSearch(route, HunterSearchRequest.Reason.EXHAUSTED), noteRouteFailure(route, "ROUTE"))),
             guard("no-branch", route.branch()::noBranch, fallback("SELECT", new Timeout(route.settings().integer("acquire-seconds") * 20,
                 new HunterChooseFrontier(route)), noteRouteFailure(route, "SELECT"))));

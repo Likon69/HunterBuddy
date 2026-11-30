@@ -402,7 +402,7 @@ public final class HunterLineRun {
         lineSnapshot = null;
         search.end(why);
         boolean otherDimension = saved.request() != null && saved.request().dimension() != session.dimension();
-        search.restore(otherDimension ? new HunterSearchState(null, null, null, saved.islands()) : saved);
+        search.restore(otherDimension ? new HunterSearchState(null, null, saved.islands()) : saved);
         clearPlannedLine();
     }
 

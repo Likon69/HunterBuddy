@@ -12,7 +12,6 @@ import com.hunterbuddy.behavior.hunter.perception.chunks.PaletteState;
 import com.hunterbuddy.behavior.hunter.perception.signals.HunterSignal;
 import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionBits;
 import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionBranches;
-import com.hunterbuddy.behavior.hunter.search.HunterGroupCandidates;
 import com.hunterbuddy.behavior.hunter.spatial.ChunkEra;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
@@ -307,42 +306,6 @@ public final class HunterMemoryStore {
     }
 
 
-
-    public CompletableFuture<HunterGroupCandidates> savedGroupCandidates(String server, HunterDimension dimension) {
-        return CompletableFuture.supplyAsync(() -> savedSegments(server, dimension), WORKER);
-    }
-
-    private HunterGroupCandidates savedSegments(String server, HunterDimension dimension) {
-        Path directory = directory(server, dimension);
-        if (!Files.isDirectory(directory)) return HunterGroupCandidates.EMPTY;
-        java.util.List<HunterSegment> segments = new java.util.ArrayList<>();
-        Set<String> traversed = new java.util.HashSet<>();
-        Set<String> hubs = new java.util.HashSet<>();
-        try (var paths = Files.list(directory)) {
-            var iterator = paths.filter(file -> file.getFileName().toString().endsWith(".json")).iterator();
-            while (iterator.hasNext()) readSegments(iterator.next(), segments, traversed, hubs);
-        } catch (IOException ex) { throw new IllegalStateException("Cannot inspect saved hunter segments", ex); }
-        return new HunterGroupCandidates(segments, traversed, hubs, null, null);
-    }
-
-    private void readSegments(Path file, java.util.List<HunterSegment> segments, Set<String> traversed, Set<String> hubs) {
-        try (var reader = new com.google.gson.stream.JsonReader(Files.newBufferedReader(file))) {
-            reader.beginObject();
-            while (reader.hasNext()) {
-                switch (reader.nextName()) {
-                    case "segments" -> { reader.beginArray(); while (reader.hasNext()) segments.add(gson.fromJson(reader, HunterSegment.class)); reader.endArray(); }
-                    case "traversed" -> { reader.beginArray(); while (reader.hasNext()) traversed.add(reader.nextString()); reader.endArray(); }
-                    case "nodes" -> { reader.beginArray(); while (reader.hasNext()) noteHub(JsonParser.parseReader(reader).getAsJsonObject(), hubs); reader.endArray(); }
-                    default -> reader.skipValue();
-                }
-            }
-        } catch (IOException | RuntimeException ex) { quarantine(file, ex); }
-    }
-
-    private void noteHub(JsonObject node, Set<String> hubs) {
-        if (!HunterNode.Kind.HUB.name().equals(node.get("kind").getAsString())) return;
-        node.getAsJsonArray("segments").forEach(id -> hubs.add(id.getAsString()));
-    }
 
     HunterRegionSnapshot read(Path file) {
         if (!Files.exists(file)) return null;

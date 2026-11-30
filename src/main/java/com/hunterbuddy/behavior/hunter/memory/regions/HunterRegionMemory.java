@@ -3,11 +3,8 @@ package com.hunterbuddy.behavior.hunter.memory.regions;
 import java.util.function.LongPredicate;
 import com.hunterbuddy.behavior.hunter.memory.session.HunterPilotState;
 import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteReset;
-import com.hunterbuddy.behavior.hunter.perception.chunks.HunterXaeroTrailWindow;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterSettings;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterWorldSession;
-import com.hunterbuddy.behavior.hunter.search.HunterGroupCandidates;
-import com.hunterbuddy.behavior.hunter.search.HunterGroupQuery;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasMaps;
 import com.hunterbuddy.behavior.hunter.trail.map.HunterLineBit;
@@ -174,11 +171,6 @@ public final class HunterRegionMemory implements AutoCloseable, HunterRouteRegio
 
     public CompletableFuture<HunterFrontier> savedFrontier(double x, double z, Set<String> excluded) {
         return store.frontier(world.server(), world.dimension(), x, z, Set.copyOf(excluded));
-    }
-
-    @Override
-    public CompletableFuture<HunterGroupCandidates> groupCandidates(HunterGroupQuery query) {
-        return store.savedGroupCandidates(world.server(), query.dimension()).thenCombine(HunterXaeroTrailWindow.fromGameMap(query), HunterGroupCandidates::merge);
     }
 
     public void complete(HunterSegment segment) {
