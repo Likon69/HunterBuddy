@@ -27,6 +27,7 @@ public final class HunterTrailCarrot {
     private static final int CELL_BLOCKS = 16;
     private static final int MAX_POINT_ADVANCE_BLOCKS = 4 * CELL_BLOCKS;
     private static final double GOAL_ROUNDING_MARGIN = 2;
+    private static final double GOAL_CELL_REACH = 12;
     private final Terrain terrain;
     private final DoubleSupplier minimum;
     private List<HunterGroundPoint> lastValid = List.of();
@@ -111,7 +112,12 @@ public final class HunterTrailCarrot {
     }
 
     public List<HunterGroundPoint> extendedToMinimumUnlessGoalNear(List<HunterGroundPoint> path, HunterGroundPoint from, HunterGroundPoint goal) {
-        return from.distanceTo(goal) < minimum.getAsDouble() + GOAL_ROUNDING_MARGIN ? path : extendedToMinimum(path, from);
+        if (from.distanceTo(goal) >= minimum.getAsDouble() + GOAL_ROUNDING_MARGIN) return extendedToMinimum(path, from);
+        return endsAtGoal(path, goal) ? path : joined(path, List.of(goal));
+    }
+
+    public static boolean endsAtGoal(List<HunterGroundPoint> path, HunterGroundPoint goal) {
+        return path.getLast().distanceTo(goal) <= GOAL_CELL_REACH;
     }
 
     public List<HunterGroundPoint> extendedToMinimum(List<HunterGroundPoint> path, HunterGroundPoint from) {
