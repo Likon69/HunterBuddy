@@ -32,11 +32,22 @@ final class HunterAscentCheck {
     }
 
     static String refusal(HunterRoute route, Sensors sensors, HunterAscentColumn.Reading column, int handoffBlocks) {
+        String unusable = unusable(route.world(), sensors);
+        if (unusable != null) return unusable;
+        if (!sensors.onGround() && !sensors.inWater() && !sensors.submerged()) return "not-on-ground";
+        return columnRefusal(route, sensors, column, handoffBlocks);
+    }
+
+    private static String unusable(WorldReader world, Sensors sensors) {
+        if (!world.available()) return "world-unavailable";
+        return sensors.inLava() ? "in-lava" : null;
+    }
+
+    static String columnRefusal(HunterRoute route, Sensors sensors, HunterAscentColumn.Reading column, int handoffBlocks) {
         WorldReader world = route.world();
         Outputs outputs = route.outputs();
-        if (!world.available()) return "world-unavailable";
-        if (sensors.inLava()) return "in-lava";
-        if (!sensors.onGround() && !sensors.inWater() && !sensors.submerged()) return "not-on-ground";
+        String unusable = unusable(world, sensors);
+        if (unusable != null) return unusable;
         if (!world.elytraEquipped()) return "no-elytra";
         if (column.skyBlocks() == HunterAscentColumn.UNKNOWN_BLOCKS) return "column-unloaded";
         if (column.lava()) return "lava-in-column";
