@@ -49,7 +49,7 @@ public final class HunterRegearAirTree {
                 new Deferred("land-for-ground-regear", () -> landOnDryFloor(route))));
     }
 
-    private static Node landOnDryFloor(HunterRoute route) {
+    public static Node landOnDryFloor(HunterRoute route) {
         HunterLandingSite site = new HunterLandingSite(route, () -> true);
         return new Timeout(HunterTreeKit.regearTicks(route), new Sequence("land-on-a-dry-floor",
             new Condition("landing-floor-search", sensors -> site.ready(sensors) || sensors.gliding()),

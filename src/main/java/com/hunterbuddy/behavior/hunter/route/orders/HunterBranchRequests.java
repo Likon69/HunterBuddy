@@ -21,6 +21,7 @@ public final class HunterBranchRequests {
     private final HunterRouteSession session;
     private final HunterSearchSlots search;
     private final HunterRouteRuntime runtime;
+    private final HunterObsidianHold obsidianHold;
 
 
 
@@ -127,6 +128,9 @@ public final class HunterBranchRequests {
         this.session = session;
         this.search = search;
         this.runtime = runtime;
+        this.obsidianHold = new HunterObsidianHold(regear);
     }
+
+    public HunterObsidianHold obsidianHold() { return obsidianHold; }
 
 }

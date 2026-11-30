@@ -118,6 +118,7 @@ public final class HunterPilotTree {
             endRun(route),
             crossAndEnd(route),
             HunterSurfaceExit.build(route),
+            HunterSelectionTree.holdCrossOrderForRegear(route),
             regear(route),
             awaitArrivalObsidian(route),
             HunterSelectionTree.build(route),

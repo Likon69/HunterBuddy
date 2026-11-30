@@ -79,7 +79,14 @@ public final class HunterPilotCrossingOrders {
     private String cellRefusal(HunterMapOrders.Order order, HunterDimension dimension) {
         long cell = order.cell();
         return order.dimension() != dimension ? "other-dimension" : !navigation.trailCell(cell) ? "not-trail"
-            : navigation.trailExclusions().forbidden(cell) ? "toward-highway" : HunterPortalMaterials.refusal(player, settings);
+            : navigation.trailExclusions().forbidden(cell) ? "toward-highway" : materialsRefusal();
+    }
+
+    private String materialsRefusal() {
+        String refusal = HunterPortalMaterials.refusal(player, settings);
+        if (refusal == null || HunterPortalMaterials.obsidianRefusal(player, settings) == null) return refusal;
+        HunterObsidianHold.Verdict verdict = requests.obsidianHold().current();
+        return verdict.kind() == HunterObsidianHold.Kind.REFUSE ? verdict.reason() : refusal;
     }
 
     private HunterNode cellNode(HunterDimension dimension, long cell, HunterGrid currentGrid) {
@@ -109,6 +116,7 @@ public final class HunterPilotCrossingOrders {
             refusal = skipMemory.refusal(node);
         }
         if (refusal != null) {
+            if (refusal.equals(requests.obsidianHold().current().reason())) requests.obsidianHold().consumed();
             crossText = lookOrder ? "cross here and look" : "cross and follow selection";
             look = lookOrder;
             noteCrossing(id, HunterOrderState.REFUSED, refusal);

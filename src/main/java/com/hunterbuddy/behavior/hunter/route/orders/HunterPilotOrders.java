@@ -97,6 +97,11 @@ public final class HunterPilotOrders {
                 noteHeld(order, "selection active");
                 continue;
             }
+            if (order.kind() == HunterMapOrders.Kind.CROSS_LOOK && requests.obsidianHold().current().kind() == HunterObsidianHold.Kind.HOLD) {
+                held.add(order);
+                noteHeld(order, "regear-for-obsidian");
+                continue;
+            }
             if (order.kind() == HunterMapOrders.Kind.CROSS_LOOK && regionWaiting(order)) {
                 held.add(order);
                 noteHeld(order, "region of the cell not loaded");

@@ -54,6 +54,7 @@ public final class HunterPerceive extends Action {
             route.regear().refreshSupplies(ctx);
             HunterTickClock.stage("regear-supplies");
             route.flightDistance().observe(route.runtime().world().dimension(), ctx.sensors().x(), ctx.sensors().z());
+            route.requests().obsidianHold().observe(route.player(), route.settings(), route.runtime().world().server(), route.runtime()::log);
             route.pilot().applyMapOrders(ctx.sensors());
             HunterTickClock.stage("map-orders");
             ctx.bb().set(ctx.owner(), ROUTE, route);

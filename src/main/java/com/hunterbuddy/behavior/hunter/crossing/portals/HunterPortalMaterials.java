@@ -9,8 +9,12 @@ public final class HunterPortalMaterials {
     private HunterPortalMaterials() {}
 
     public static String refusal(HunterPlayerView player, HunterSettings settings) {
-        if (obsidianShort(player.obsidian(), PORTAL_OBSIDIAN + settings.integer("portal-obsidian-reserve"))) return "fourteen obsidian plus reserve required";
-        return toolsRefusal(player);
+        String obsidian = obsidianRefusal(player, settings);
+        return obsidian != null ? obsidian : toolsRefusal(player);
+    }
+
+    public static String obsidianRefusal(HunterPlayerView player, HunterSettings settings) {
+        return obsidianShort(player.obsidian(), PORTAL_OBSIDIAN + settings.integer("portal-obsidian-reserve")) ? "fourteen obsidian plus reserve required" : null;
     }
 
     public static String returnRefusal(HunterPlayerView player, HunterSettings settings) {

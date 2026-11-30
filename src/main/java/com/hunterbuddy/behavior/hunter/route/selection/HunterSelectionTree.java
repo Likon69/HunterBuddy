@@ -1,6 +1,7 @@
 package com.hunterbuddy.behavior.hunter.route.selection;
 
 import com.hunterbuddy.behavior.core.runtime.Node;
+import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hunter.flight.following.HunterTrailFlightTree;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit;
@@ -14,7 +15,14 @@ import com.hunterbuddy.behavior.nodes.flow.ReactiveSelector;
 import com.hunterbuddy.behavior.nodes.recovery.RestartPolicy;
 import com.hunterbuddy.behavior.nodes.flow.Selector;
 import com.hunterbuddy.behavior.nodes.flow.Sequence;
+import com.hunterbuddy.behavior.nodes.lifecycle.InventoryMilestone;
+import com.hunterbuddy.behavior.nodes.timing.Delay;
 import com.hunterbuddy.behavior.nodes.timing.Timeout;
+import com.hunterbuddy.behavior.hunter.regear.site.HunterRegearAirTree;
+import com.hunterbuddy.behavior.hunter.route.orders.HunterObsidianHold;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 public final class HunterSelectionTree {
     private HunterSelectionTree() {}
@@ -35,8 +43,34 @@ public final class HunterSelectionTree {
             HunterTreeKit.heldGlide(route, new HunterAwaitCrossPath(route, request)),
             HunterTreeKit.steadyFlight(route, new HunterAcceptCrossSelection(route, request)));
         return HunterTreeKit.guard("cross-selection-order-pending", () -> HunterMapOrders.crossSelectionPending(route.runtime().world().server())
-            && route.crossingRun().skip() == null && !route.crossingApproach().crossingApproachActive() && !route.regear().needed(),
+            && route.crossingRun().skip() == null && !route.crossingApproach().crossingApproachActive() && !route.regear().needed() && !holdingForObsidian(route),
             HunterTreeKit.fallback("CROSS_SELECTION_ORDER", prepare, new HunterRejectSelection(route, request)));
+    }
+
+    public static Node holdCrossOrderForRegear(HunterRoute route) {
+        return holdGuard(() -> HunterMapOrders.crossingOrderPending(route.runtime().world().server())
+            && route.crossingRun().skip() == null && !route.crossingApproach().crossingApproachActive() && !route.regear().needed() && holdingForObsidian(route),
+            waitOnTheGround(HunterRegearAirTree.landOnDryFloor(route), sensors -> HunterWaitFloor.safe(route.world(), sensors), route.requests().obsidianHold()::refuse));
+    }
+
+    public static Node holdGuard(BooleanSupplier holding, Node wait) {
+        return HunterTreeKit.guard("cross-selection-held-for-regear", holding, wait);
+    }
+
+    public static Node waitOnTheGround(Node land, Predicate<Sensors> safeFloor, Consumer<String> refuse) {
+        return new Selector("land-then-wait-or-refuse",
+            new Sequence("land-then-wait-still", land, new Selector("wait-only-on-a-safe-floor",
+                new Sequence("safe-floor-wait", new Condition("safe-floor", safeFloor::test), new Delay(Integer.MAX_VALUE)),
+                refusalNode(refuse, "nowhere to wait for the regear: no safe floor"))),
+            refusalNode(refuse, "nowhere to wait for the regear: no dry floor"));
+    }
+
+    private static Node refusalNode(Consumer<String> refuse, String reason) {
+        return new InventoryMilestone("refuse-the-order-explicitly", ctx -> refuse.accept(reason));
+    }
+
+    private static boolean holdingForObsidian(HunterRoute route) {
+        return route.requests().obsidianHold().current().kind() == HunterObsidianHold.Kind.HOLD;
     }
 
     public static Node build(HunterRoute route) {
