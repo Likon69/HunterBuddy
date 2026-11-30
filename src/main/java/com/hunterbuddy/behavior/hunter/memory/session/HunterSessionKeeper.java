@@ -54,7 +54,7 @@ public final class HunterSessionKeeper {
         HunterDimension previous = session.dimension();
         crossingRun.noteSurfaceExitPending(false);
         acquisition.clearViewStart();
-        if (previous != null) session.rememberBranch(branch.branchState(crossingRun.skipSelected()));
+        if (previous != null && !branch.holdsNothing()) session.rememberBranch(branch.branchState(crossingRun.skipSelected()));
         branchControl.clearBranch();
         flightRecovery.resetFlightAnchor();
         pendingCells.clear();

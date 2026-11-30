@@ -196,6 +196,7 @@ public final class HunterBranchControl {
 
     public void parkForCrossing(HunterNode node) {
         postpone(HunterBranchLedger.CROSSING_NOW, " node=" + node.id());
+        session.rememberBranch(branch.branchState(false));
         clearBranch();
     }
 
