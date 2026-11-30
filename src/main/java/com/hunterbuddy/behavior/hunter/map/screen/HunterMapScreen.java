@@ -275,7 +275,8 @@ public final class HunterMapScreen extends HunterScaledScreen {
         var mouse = new HunterMapMouse(mouseX, mouseY);
         HunterAtlasCanvas canvas = rendering.drawMap(context, mouseX, mouseY,
             showsThePlayersDimension() ? HunterAtlasCanvas.Layer.PRIMARY : HunterAtlasCanvas.Layer.READ_ONLY);
-        canvas.selected(chosenTarget());
+        canvas.selected(pointPlacement.active() ? null : chosenTarget());
+        if (pointPlacement.hasClickedCell()) canvas.selectedCell(pointPlacement.clickedCell());
         if (pointPlacement.refusalVisible(System.currentTimeMillis())) canvas.refusal(pointPlacement.refusedCell(), HunterMapTheme.DESTRUCTIVE_TEXT);
         var botRefusal = HunterLineVisitRefusals.recent(server, System.currentTimeMillis(), BOT_REFUSAL_MS);
         if (botRefusal != null) canvas.refusal(botRefusal.cell(), HunterMapTheme.DESTRUCTIVE_TEXT);

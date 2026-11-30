@@ -28,6 +28,7 @@ public final class HunterMapPointPlacement {
     private final Consumer<String> log;
     private Status status = Status.IDLE;
     private HunterDimension placingIn;
+    private long clickedCell = NONE;
     private long refusedCell = NONE;
     private long refusedAtMs;
 
@@ -58,6 +59,7 @@ public final class HunterMapPointPlacement {
         if (status != Status.IDLE) log.accept("MAP_POINT_MODE state=" + reason + " dim=" + placingIn);
         status = Status.IDLE;
         placingIn = null;
+        clickedCell = NONE;
     }
 
     public void refresh() { if (!active()) cancel("expired"); }
@@ -70,12 +72,17 @@ public final class HunterMapPointPlacement {
 
     public long refusedCell() { return refusedCell; }
 
+    public boolean hasClickedCell() { return active() && clickedCell != NONE; }
+
+    public long clickedCell() { return clickedCell; }
+
     public Result place(long cell) {
         if (!active()) {
             log.accept("MAP_POINT_CLICK mode=idle result=refused reason=inactive dim=" + dimension.get() + " cell=" + HunterCell.x(cell) + "," + HunterCell.z(cell));
             cancel("expired");
             return Result.INACTIVE;
         }
+        clickedCell = cell;
         if (!corridor.contains(cell)) {
             status = Status.OUTSIDE_CORRIDOR;
             refusedCell = cell;

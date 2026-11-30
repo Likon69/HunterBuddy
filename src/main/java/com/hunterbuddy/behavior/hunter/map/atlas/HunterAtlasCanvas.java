@@ -256,8 +256,10 @@ public final class HunterAtlasCanvas {
     }
 
     public void selected(HunterAtlasTarget target) {
-        if (target != null) glyphs.selectedTarget(point(HunterCell.x(target.cell()) + .5, HunterCell.z(target.cell()) + .5));
+        if (target != null) selectedCell(target.cell());
     }
+
+    public void selectedCell(long cell) { glyphs.selectedTarget(point(HunterCell.x(cell) + .5, HunterCell.z(cell) + .5)); }
 
     void highlightTrailCell(HunterAtlasScene.Frame frame, long cell, int color) {
         int x = HunterCell.x(cell), z = HunterCell.z(cell);
