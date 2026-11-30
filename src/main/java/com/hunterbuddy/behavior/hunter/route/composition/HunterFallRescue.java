@@ -82,7 +82,7 @@ public final class HunterFallRescue {
         return switch (exemption) {
             case CROSSING_DROP -> route.crossingRun().skip() == null ? "owner-gone" : !route.crossingRun().skip().drop().withinExpectedDuration(now, route.crossingRun().skip().aim().attemptNumber()) ? "duration" : "depth";
             case REGEAR_DROP -> !route.regear().started() || route.regear().done() || route.runState().endReached() ? "owner-gone"
-                : !route.regear().drop().withinExpectedDuration(now, route.regear().recovery().platformFailures()) ? "duration" : "depth";
+                : !route.regear().drop().withinExpectedDuration(now, HunterDropFlight.NEED) ? "duration" : "depth";
             case ARRIVAL_UNLOADED -> "ground-or-speed-changed";
             case ANCHOR_AWAITED -> !route.crossingRun().awaitingItsAnchor() ? "owner-gone" : "depth-and-reserve";
             case PORTAL_WAIT -> !route.crossingRun().waitingInThePortal() ? "owner-gone" : sensors.velocityY() < -fallSpeed() ? "fast-fall" : "ground-known";
@@ -146,7 +146,7 @@ public final class HunterFallRescue {
 
     private void noteRescued() {
         if (route.crossingRun().noteRescued()) return;
-        if (route.regear().started() && !route.regear().done()) route.regear().drop().noteRescued(route.regear().recovery().platformFailures());
+        if (route.regear().started() && !route.regear().done()) route.regear().drop().noteRescued(HunterDropFlight.NEED);
     }
 
     private String groundReason() {
@@ -165,7 +165,7 @@ public final class HunterFallRescue {
 
     private boolean regearDrop(Sensors sensors) {
         HunterDropFlight drop = route.regear().drop();
-        int attempt = route.regear().recovery().platformFailures();
+        int attempt = HunterDropFlight.NEED;
         return route.regear().started() && !route.regear().done() && !route.runState().endReached()
             && drop.plannedFallInProgress(sensors, attempt) && drop.withinExpectedDuration(clock.getAsLong(), attempt);
     }

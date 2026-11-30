@@ -20,6 +20,7 @@ public final class HunterMarkRegearDone extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             route.regear().complete(ctx);
+            route.regear().drop().forgetRescues();
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }

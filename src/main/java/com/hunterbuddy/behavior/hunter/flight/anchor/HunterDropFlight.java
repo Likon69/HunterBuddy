@@ -6,6 +6,7 @@ import java.util.Locale;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterDropFlight {
+    public static final int NEED = 0;
     private static final int EXPECTED_DURATION_FACTOR = 2;
     private static final long MILLIS_PER_TICK = 50;
     private static final int MIN_PLANNED_TICKS = 8;
@@ -71,6 +72,12 @@ public final class HunterDropFlight {
     }
 
     public boolean cutAfterLastRescue() { return cut != null && cutAtMs > lastRescueAtMs; }
+
+    public void forgetRescues() {
+        rescuedAttempt = -1;
+        rescued = 0;
+        rescuedCutAt = -1;
+    }
 
     public int rescues(int attempt) { return attempt >= 0 && attempt == rescuedAttempt ? rescued : 0; }
 
