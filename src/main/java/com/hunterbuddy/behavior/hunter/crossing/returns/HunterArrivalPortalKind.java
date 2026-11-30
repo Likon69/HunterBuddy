@@ -9,16 +9,29 @@ import net.minecraft.util.math.Direction;
 
 public enum HunterArrivalPortalKind {
     SHAPE, DROWNED;
-    private static final double ARRIVAL_RADIUS_BLOCKS = 8;
+    static final double ARRIVAL_RADIUS_BLOCKS = 8;
     private static final int FRAME_CORNERS = 4;
 
     public static HunterArrivalPortalKind of(HunterRoute route) {
-        HunterCrossing crossing = route.passageZones().openCrossing();
-        if (!arrivesHere(route.session().dimension(), crossing) || !route.world().loadedRadiusOne()) return null;
-        if (Math.hypot(route.player().x() - crossing.destination().x(), route.player().z() - crossing.destination().z()) > ARRIVAL_RADIUS_BLOCKS) return null;
+        HunterCrossing crossing = arrivalCrossingInReach(route);
+        if (crossing == null) return null;
         HunterPortalShape shape = HunterPortalShape.nearby(route.world(), route.world().feet());
         if (shape == null) return null;
         return classify(shape.corners(), waterBeside(route, shape));
+    }
+
+    public static boolean present(HunterRoute route) { return portalInReach(route) != null; }
+
+    static HunterPortalShape portalInReach(HunterRoute route) {
+        HunterCrossing crossing = arrivalCrossingInReach(route);
+        return crossing == null ? null : HunterPortalShape.nearby(route.world(), crossing.destination().block());
+    }
+
+    private static HunterCrossing arrivalCrossingInReach(HunterRoute route) {
+        HunterCrossing crossing = route.passageZones().openCrossing();
+        if (!arrivesHere(route.session().dimension(), crossing) || !route.world().loadedRadiusOne()) return null;
+        boolean near = Math.hypot(route.player().x() - crossing.destination().x(), route.player().z() - crossing.destination().z()) <= ARRIVAL_RADIUS_BLOCKS;
+        return near ? crossing : null;
     }
 
     static boolean arrivesHere(HunterDimension dimension, HunterCrossing crossing) {

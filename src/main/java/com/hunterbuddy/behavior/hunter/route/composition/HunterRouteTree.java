@@ -46,6 +46,7 @@ import com.hunterbuddy.behavior.nodes.flow.Deferred;
 import com.hunterbuddy.behavior.nodes.recovery.Fail;
 import com.hunterbuddy.behavior.nodes.flow.Guard;
 import com.hunterbuddy.behavior.nodes.flow.ReactiveSelector;
+import com.hunterbuddy.behavior.hunter.crossing.passage.HunterSurfaceExit;
 import com.hunterbuddy.behavior.nodes.flow.Sequence;
 import com.hunterbuddy.behavior.nodes.lifecycle.InventoryMilestone;
 import com.hunterbuddy.behavior.nodes.timing.Timeout;
@@ -58,6 +59,7 @@ import static com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit.gu
 
 public final class HunterRouteTree {
     private static final int UNBOUNDED = Integer.MAX_VALUE;
+    private static final int NO_TRACE_RETURN_ATTEMPTS = 3;
     private static final int ANCHOR_CONFIRM_TICKS = 100;
     private static final int BLOCKED_ANCHOR_TICKS = 4000;
     private static final int ANCHOR_ROUTE_TICKS = 20;
@@ -67,6 +69,8 @@ public final class HunterRouteTree {
     public static Node build(HunterRoute route) {
         List<Node> decision = new ArrayList<>();
         decision.add(flightPathBlocked(route));
+        decision.add(noTraceReturnLost(route));
+        decision.add(noTraceReturnDue(route));
         decision.add(learningTheCrossing(route));
         decision.add(lookReturn(route));
         decision.addAll(refusedOrMissing(route));
@@ -192,6 +196,36 @@ public final class HunterRouteTree {
         return guard("look-return-due", route.crossingRun()::lookReturnDue, fallback("RETURN_CROSSING", new Sequence("look-return-start",
             new InventoryMilestone("note-look-return", ctx -> route.runtime().log("LOOK_RETURN crossing=" + route.passageZones().openCrossing().id())),
             new HunterChooseReturn(route)), noteRouteFailure(route, "RETURN_CROSSING")));
+    }
+
+    private static boolean noTraceReturnWaits(HunterRoute route) {
+        return route.acquisition().noTraceReturnPending() && !route.crossingRun().skipSelected() && route.passageZones().openCrossing() != null;
+    }
+
+    private static Node noTraceReturnDue(HunterRoute route) {
+        return guard("no-trace-return-due", () -> noTraceReturnWaits(route) && !route.crossingRun().crossingHold().held()
+            && !route.crossingRun().crossingHold().crossingRefused() && HunterArrivalPortalKind.present(route),
+            fallback("RETURN_CROSSING", new Sequence("no-trace-return-start",
+                new InventoryMilestone("note-no-trace-return", ctx -> route.runtime().log("NO_TRACE_RETURN crossing=" + route.passageZones().openCrossing().id())),
+                new HunterChooseReturn(route)), noteRouteFailure(route, "RETURN_CROSSING")));
+    }
+
+    private static String noTraceReturnLostReason(HunterRoute route) {
+        if (!noTraceReturnWaits(route)) return null;
+        if (route.crossingRun().crossingHold().crossingRefused()) return "return-refused";
+        if (route.passageZones().openCrossing().returnAttempts() >= NO_TRACE_RETURN_ATTEMPTS) return "returns-failed";
+        return route.world().loadedRadiusOne() && !HunterArrivalPortalKind.present(route) ? "portal-lost" : null;
+    }
+
+    private static Node noTraceReturnLost(HunterRoute route) {
+        return guard("no-trace-return-lost", () -> noTraceReturnLostReason(route) != null,
+            new InventoryMilestone("no-trace-return-lost", ctx -> {
+                route.runtime().log("ARRIVAL_NO_TRACE_RETURN_UNAVAILABLE reason=" + noTraceReturnLostReason(route) + " crossing=" + route.passageZones().openCrossing().id()
+                    + " returnAttempts=" + route.passageZones().openCrossing().returnAttempts() + " action=surface-exit-as-before");
+                route.acquisition().clearNoTraceReturn();
+                var hold = route.crossingRun().crossingHold();
+                HunterSurfaceExit.decide(route, HunterSurfaceExit.chosen(hold.lookOnly(), false, hold.stayAfterUserCrossing(), HunterSurfaceExit.Target.BRANCHES), "no-trace-return-lost");
+            }));
     }
 
     private static Node returnAfterLine(HunterRoute route) {

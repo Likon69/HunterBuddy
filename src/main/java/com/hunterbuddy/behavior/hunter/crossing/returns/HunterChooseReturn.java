@@ -7,6 +7,7 @@ import com.hunterbuddy.behavior.core.result.NodeResult;
 import com.hunterbuddy.behavior.core.result.OperationFailure;
 import com.hunterbuddy.behavior.core.result.Running;
 import com.hunterbuddy.behavior.core.result.Success;
+import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.crossing.approach.HunterCrossingTargets;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckContext;
@@ -42,6 +43,12 @@ public final class HunterChooseReturn extends Action {
         HunterCrossingTargets targets = new HunterCrossingTargets(route.runtime().regions().grid(route.session().dimension()), route.session().dimension(),
             route.navigation().trailChunks(), route.world(), true);
         return targets.dryGroundWithinReach(route.player().feet(), route.crossingRun().crossingHold().inPlaceSites(crossing.id()), route.player().feet().getY());
+    }
+
+    private boolean entersTheLitPortal(HunterReturnBounds.Verdict verdict, HunterCrossing crossing, Sensors sensors) {
+        boolean onFoot = route.acquisition().noTraceReturnPending() || HunterFindReturnPortal.standsAtSource(sensors, crossing.destination());
+        return verdict.step() == HunterReturnBounds.Step.ARRIVAL_PORTAL && HunterArrivalPortalKind.present(route) && onFoot
+            && !(crossing.returnAttempts() == 0 && route.crossingRun().crossingHold().groundRetried(crossing.id()));
     }
 
     private NodeResult lastAttempt(HunterCrossing crossing, HunterReturnPlan.Decision decision) {
@@ -110,7 +117,7 @@ public final class HunterChooseReturn extends Action {
                 route.crossingRun().crossingHold().lastAttemptMade(crossing.id()), decision.way() == HunterReturnPlacement.Way.EXHAUSTED_FAR && dryGroundNear(crossing), refusal == null, crossing.returnAttempts()));
             if (verdict.step() == HunterReturnBounds.Step.IMPOSSIBLE) return impossible(crossing, verdict.reason(), refusal);
             if (verdict.step() == HunterReturnBounds.Step.LAST_ATTEMPT_ON_GROUND) return lastAttempt(crossing, decision);
-            if (refusal != null) {
+            if (refusal != null && !entersTheLitPortal(verdict, crossing, ctx.sensors())) {
                 route.crossingRun().crossingHold().noteCrossingRefused(true);
                 route.crossingRun().crossingHold().noteCrossingRefusal(refusal);
                 if (tools == null && !route.regear().obsidianExhausted()) route.regear().request(ctx, refusal);

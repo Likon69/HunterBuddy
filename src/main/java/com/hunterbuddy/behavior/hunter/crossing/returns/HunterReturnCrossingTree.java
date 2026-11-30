@@ -134,7 +134,7 @@ public final class HunterReturnCrossingTree {
     }
 
     private static Node approachByAir(HunterCheckContext check, int step) {
-        return timedGuard("return:approachByAir", "air-return-needed", () -> true, checkFallback("APPROACH",
+        return timedGuard("return:approachByAir", "air-return-needed", () -> !check.route().acquisition().noTraceReturnPending(), checkFallback("APPROACH",
             HunterAirCrossing.build(check, step, FAILURE),
             HunterCrossingFailures.fail(check, "APPROACH", FAILURE)));
     }

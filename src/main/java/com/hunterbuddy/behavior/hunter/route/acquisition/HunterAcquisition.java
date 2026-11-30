@@ -4,6 +4,7 @@ import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNavigation;
 import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteSession;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
+import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
@@ -20,6 +21,7 @@ public final class HunterAcquisition {
     private Long returnAnchor;
     private boolean startWindow = true;
     private boolean arrival;
+    private HunterDimension noTraceReturnIn;
     private String arrivalNode;
     private boolean acquired;
     private boolean nothingToAcquire;
@@ -46,12 +48,19 @@ public final class HunterAcquisition {
     public void noteArrival(boolean value) {
         arrival = value;
         arrivalNode = null;
+        noTraceReturnIn = null;
     }
 
     public void noteCrossingArrival(String node) {
         noteArrival(true);
         arrivalNode = node;
     }
+
+    public void requestNoTraceReturn() { noTraceReturnIn = session.dimension(); }
+
+    public boolean noTraceReturnPending() { return noTraceReturnIn != null && noTraceReturnIn == session.dimension(); }
+
+    public void clearNoTraceReturn() { noTraceReturnIn = null; }
 
     public boolean crossingArrival() { return arrival && arrivalNode != null; }
 

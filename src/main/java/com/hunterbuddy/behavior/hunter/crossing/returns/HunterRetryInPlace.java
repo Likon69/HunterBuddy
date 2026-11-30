@@ -19,7 +19,7 @@ final class HunterRetryInPlace extends Action {
     static boolean due(HunterCheckContext check) {
         HunterRoute route = check.route();
         HunterCrossing crossing = check.returnCrossing();
-        if (check.inPlace() || crossing == null || check.inDestination() || route.session().dimension() != crossing.to()
+        if (route.acquisition().noTraceReturnPending() || check.inPlace() || crossing == null || check.inDestination() || route.session().dimension() != crossing.to()
             || !crossing.returnsToOverworldFromNether() || !HunterReturnPlan.transferSettled(route, crossing.to())
             || !HunterReturnPlacement.groundRetryAllowed(route.crossingRun().crossingHold().groundRetried(crossing.id()), crossing.returnsExhausted())) return false;
         HunterReturnPlan.Decision decision = HunterReturnPlan.decide(route, new HunterReturnPlan.Spot(route.session().dimension(), route.player().x(), route.player().z()), HunterReturnPlan.target(crossing));

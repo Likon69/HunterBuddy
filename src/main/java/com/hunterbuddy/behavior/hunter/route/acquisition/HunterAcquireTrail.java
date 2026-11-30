@@ -2,6 +2,7 @@ package com.hunterbuddy.behavior.hunter.route.acquisition;
 
 import com.hunterbuddy.behavior.hunter.route.composition.HunterWorldSession;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterBranchRequest;
+import com.hunterbuddy.behavior.hunter.crossing.returns.HunterArrivalPortalKind;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossingHold;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterSurfaceExit;
 import com.hunterbuddy.behavior.core.runtime.Action;
@@ -40,6 +41,7 @@ public final class HunterAcquireTrail extends Action {
     private boolean surfaceDecided;
     private long arrivalWaitStarted;
     private boolean arrivalViewLogged;
+    private boolean noReturnPortalLogged;
     private final HunterRoute route;
     private final HunterSecondGate frontierWait;
 
@@ -59,6 +61,7 @@ public final class HunterAcquireTrail extends Action {
         route.acquisition().clearNoTrailResult();
         arrivalWaitStarted = ctx.tick();
         arrivalViewLogged = false;
+        noReturnPortalLogged = false;
         arrivalOldChunks = 0;
         arrivalTrails = 0;
         surfaceDecided = false;
@@ -184,6 +187,8 @@ public final class HunterAcquireTrail extends Action {
         }
         if (view != null) arrivalOldChunks = view.old();
         if (view != null) arrivalTrails = view.trails();
+        if (view != null && noTrace(view.ready(), !trailInView(grid, route.branch().acquisitionHeading()).found(), ordered(), route.crossingRun().crossingHold().lookOnly())
+            && route.acquisition().crossingArrival() && route.passageZones().openCrossing() != null && arrivalPortalPresent(view)) return returnThroughArrivalPortal(ctx, view);
         if (view != null && !route.crossingRun().crossingHold().lookOnly()) decideSurfaceExit(HunterSurfaceExit.Target.BRANCHES, "arrival-view");
         if (view != null && !arrivalViewLogged) {
             arrivalViewLogged = true;
@@ -191,6 +196,29 @@ public final class HunterAcquireTrail extends Action {
                 + " waited=" + (ctx.tick() - arrivalWaitStarted) + " ready=" + view.ready());
         }
         return null;
+    }
+
+    static boolean noTrace(boolean viewReady, boolean nothingInView, boolean lineToFly, boolean lookOnly) {
+        return viewReady && nothingInView && !lineToFly && !lookOnly;
+    }
+
+    private boolean arrivalPortalPresent(ArrivalView view) {
+        if (HunterArrivalPortalKind.present(route)) return true;
+        if (!noReturnPortalLogged) route.runtime().log("ARRIVAL_NO_TRACE_RETURN_UNAVAILABLE reason=no-arrival-portal oldChunks=" + view.old() + " action=surface-exit-as-before");
+        noReturnPortalLogged = true;
+        return false;
+    }
+
+    private NodeResult returnThroughArrivalPortal(TickContext ctx, ArrivalView view) {
+        route.runtime().log("ARRIVAL_NO_TRACE reason=" + (view.old() == 0 ? "no-old-chunks" : "no-trail") + " seen=" + view.seen() + "/" + view.total() + " oldChunks=" + view.old()
+            + " trails=" + view.trails() + " genArrivals=" + view.generated() + " waited=" + (ctx.tick() - arrivalWaitStarted) + " crossing=" + route.passageZones().openCrossing().id()
+            + " action=return-through-the-arrival-portal");
+        route.crossingLearning().nothingFoundAfterCrossing();
+        route.acquisition().markAcquired();
+        route.acquisition().requestNoTraceReturn();
+        decideSurfaceExit(HunterSurfaceExit.Target.NONE, "no-trace");
+        route.runState().waiting(null, ctx.tick());
+        return Success.INSTANCE;
     }
 
     private NodeResult finishLook(TickContext ctx, HunterGrid grid) {
