@@ -114,6 +114,7 @@ public final class HunterNativeTravelTree {
             prepareFlight(course),
             stepOutOfPortalFrame(course, gate),
             stepOutOfPortalWater(course, gate),
+            judgePortalExit(course),
             exitToPortalPlatform(course),
             takeOffFirst(course, takeoff),
             flyPreparedPath(course, flyPath));
@@ -191,6 +192,10 @@ public final class HunterNativeTravelTree {
                 (from, to) -> "TAKEOFF_STEP_OUT from=" + from.toShortString() + " to=" + to.toShortString()
                     + " medium=" + HunterAscentColumn.medium(plan.world(), to)
                     + " protectedAbove=" + HunterAscentColumn.protectedAbove(plan.world(), plan.outputs()) + " elytraDestinationSet=" + (plan.baritone().elytraDestination() != null));
+    }
+
+    private static Node judgePortalExit(HunterNativeCourse course) {
+        return held(new Condition("portal-exit-unjudged", sensors -> course.portalTakeoff().judgeDue(sensors)), new HunterJudgePortalExit(course));
     }
 
     private static Node exitToPortalPlatform(HunterNativeCourse course) {

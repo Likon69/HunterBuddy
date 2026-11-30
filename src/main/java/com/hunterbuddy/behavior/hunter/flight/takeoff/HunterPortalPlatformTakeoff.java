@@ -49,6 +49,12 @@ public final class HunterPortalPlatformTakeoff {
 
     public boolean exitDue(Sensors sensors) { return state.due(sensors.onGround(), sensors.gliding()); }
 
+    public boolean judgeDue(Sensors sensors) {
+        if (state.firstFailureHandled() || !sensors.onGround() || sensors.gliding() || !plan.world().available()) return false;
+        BlockPos feet = plan.world().feet();
+        return inPortal(feet) && platforms.nearest(dimension.get(), feet, PLATFORM_REACH).isPresent();
+    }
+
     public BlockPos beginExit() {
         BlockPos stand = state.begin();
         log.accept("TAKEOFF_PLATFORM_EXIT from=" + plan.world().feet().toShortString() + " to=" + stand.toShortString());
