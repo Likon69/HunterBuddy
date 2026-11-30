@@ -47,7 +47,7 @@ public class HunterNativeCourse {
         this.plan = plan;
         this.flightHeld = flightHeld;
         this.ownShaft = ownShaft;
-        this.ownPlatform = sensors -> ownPlatform.test(sensors) || portalTakeoff.standingOnPlatform(sensors);
+        this.ownPlatform = ownPlatform;
         this.settings = settings;
         this.destination = destination;
         this.log = log;
