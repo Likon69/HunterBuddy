@@ -16,7 +16,10 @@ import com.hunterbuddy.behavior.mc.flight.FlightPlan;
 import com.hunterbuddy.behavior.mc.inventory.InventoryLayout;
 import com.hunterbuddy.behavior.nodes.world.BreakBlock;
 import com.hunterbuddy.behavior.nodes.flow.Condition;
+import com.hunterbuddy.behavior.nodes.flow.Guard;
+import com.hunterbuddy.behavior.core.runtime.Sensors;
 import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
 import com.hunterbuddy.behavior.nodes.flow.Deferred;
 import com.hunterbuddy.behavior.nodes.timing.Delay;
 import com.hunterbuddy.behavior.nodes.recovery.Fail;
@@ -68,11 +71,23 @@ public final class HunterBoxTree {
     private HunterBoxTree() {}
 
     public static Node onGround(HunterRoute route) {
-        return siteOrTakeoff(new HunterChooseBox(route), () -> route.regear().portalExit().boxRefused(), gatedTakeoff(route));
+        HunterRegearPortalExit exit = route.regear().portalExit();
+        return siteOrTakeoff(new HunterChooseBox(route), () -> exit.boxRefused(),
+            sensors -> dryGround(sensors) && exit.siteWalkLeft(),
+            HunterPortalExitTree.build(route), new HunterChooseBox(route), gatedTakeoff(route));
     }
 
-    static Node siteOrTakeoff(Node choose, BooleanSupplier refusedForPortal, Node takeoff) {
+    public static Guard dryGroundSiteGuard(HunterRegearPortalExit exit, Node body) {
+        return new Guard(new Condition("on-dry-ground", HunterBoxTree::dryGround), body)
+            .stayWhile(new Condition("dry-ground-or-walking-away-from-the-portal", sensors -> dryGround(sensors) || exit.walking()));
+    }
+
+    private static boolean dryGround(Sensors sensors) { return sensors.onGround() && !sensors.inWater() && !sensors.submerged(); }
+
+    static Node siteOrTakeoff(Node choose, BooleanSupplier refusedForPortal, Predicate<Sensors> mayWalk, Node walk, Node chooseAgain, Node takeoff) {
         return new Selector("box-site-or-takeoff", choose,
+            new Sequence("walk-away-from-the-portal-then-choose-again",
+                new Condition("every-site-refused-for-a-portal-on-dry-ground", sensors -> refusedForPortal.getAsBoolean() && mayWalk.test(sensors)), walk, chooseAgain),
             new Sequence("takeoff-unless-a-portal-refused-every-site", new Condition("no-portal-refusal", sensors -> !refusedForPortal.getAsBoolean()), takeoff));
     }
 

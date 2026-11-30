@@ -211,6 +211,7 @@ public final class HunterRegear {
         placementFailures.clear();
         spareConversionClosed = false;
         portalExit.endWalk();
+        portalExit.clearRefusal();
         dimension = world.identity().dimensionKey();
         done = false;
         failure = null;
@@ -287,6 +288,7 @@ public final class HunterRegear {
 
     void fail(TickContext ctx, String reason) {
         releaseTool();
+        portalExit.clearRefusal();
         if (done || impossible != null || failure != null) return;
         failure = reason;
         failures++;

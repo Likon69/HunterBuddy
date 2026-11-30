@@ -56,6 +56,7 @@ public final class HunterPortalExitTree {
             Node forgetBox = route.regear().box().known() ? HunterBoxTree.forgetInPlace(route, "portal-contact", "exit-failed") : new Succeed();
             if (to == null) return failure(exit, route.runtime()::log, exit.mayTry() ? "no-tenable-cell" : "exits-exhausted", forgetBox);
             exit.noteAttempt();
+            if (!route.regear().touchingPortal()) exit.noteSiteWalk();
             exit.beginWalk();
             route.runtime().log("REGEAR_PORTAL_EXIT_WALK attempt=" + exit.attempts() + "/" + HunterRegearPortalExit.MAX_EXITS + " from=" + route.world().feet().toShortString() + " to=" + to.toShortString());
             return new HunterExitWalkScope(exit, new Selector("walk-out-or-give-up",

@@ -17,6 +17,7 @@ public final class HunterRegearPortalExit {
     private boolean boxRefused;
     private BlockPos cutBox;
     private int cuts;
+    private int siteWalks;
 
     public static boolean contact(BlockPos feet, Predicate<BlockPos> portal) {
         for (BlockPos level : new BlockPos[] {feet, feet.up()}) {
@@ -74,6 +75,12 @@ public final class HunterRegearPortalExit {
 
     public void noteBoxRefusal(boolean refused) { boxRefused = refused; }
 
+    public boolean siteWalkLeft() { return siteWalks < MAX_EXITS; }
+
+    public void clearRefusal() { boxRefused = false; }
+
+    void noteSiteWalk() { siteWalks++; }
+
     public boolean boxRefused() { return boxRefused; }
 
     public void reset() {
@@ -83,5 +90,6 @@ public final class HunterRegearPortalExit {
         boxRefused = false;
         cutBox = null;
         cuts = 0;
+        siteWalks = 0;
     }
 }
