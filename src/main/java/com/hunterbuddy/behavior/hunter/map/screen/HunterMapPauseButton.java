@@ -21,6 +21,10 @@ final class HunterMapPauseButton {
     private static final int ICON_GAP = 4;
     private static final int MIN_WIDTH = 69;
     private static final int MAX_LABEL_WIDTH = 96;
+    private final Runnable toggle;
+
+    HunterMapPauseButton(Runnable toggle) { this.toggle = toggle; }
+
     int left(TextRenderer text, int screenWidth) { return screenWidth - width(text); }
 
     boolean visible() { return HunterMapPower.on(); }
@@ -56,7 +60,7 @@ final class HunterMapPauseButton {
 
     boolean click(Click click, TextRenderer text, int screenWidth) {
         if (!visible() || click.button() != 0 || !hit(text, screenWidth, click.x(), click.y())) return false;
-        if (enabled(HunterBotPause.available(), HunterBotStatus.current())) HunterBotPause.toggle();
+        if (enabled(HunterBotPause.available(), HunterBotStatus.current())) toggle.run();
         return true;
     }
 }

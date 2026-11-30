@@ -52,6 +52,7 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import com.hunterbuddy.behavior.hunter.route.orders.HunterBotPause;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
@@ -80,7 +81,7 @@ public final class HunterMapScreen extends HunterScaledScreen {
     private final HunterMapLayers layers = new HunterMapLayers();
     private final HunterMapTrailLegend trailLegend = new HunterMapTrailLegend(this::dimensionView, () -> overlay);
     private HunterMapToolbar toolbar;
-    private final HunterMapPauseButton pauseButton = new HunterMapPauseButton();
+    private final HunterMapPauseButton pauseButton = new HunterMapPauseButton(() -> unlessPlacing("pause", HunterBotPause::toggle));
     private final HunterMapEdgeButton closeButton = new HunterMapEdgeButton(() -> "\u00d7", () -> HunterMapButtonStyle.PLAIN, this::close, "Close map");
     private HunterMapEdgeButton powerButton;
     private HunterMapBotControls botControls;
@@ -129,8 +130,8 @@ public final class HunterMapScreen extends HunterScaledScreen {
         closeMenus();
         registerMenus();
         buildToolbar();
-        powerButton = new HunterMapEdgeButton(HunterMapPower::label, HunterMapPower::style, () -> HunterMapPower.on() ? HunterMapIcons.STOP : HunterMapIcons.NONE, () -> HunterMapPower.toggle(this.server), "").minWidth(STOP_WIDTH);
-        botControls = new HunterMapBotControls(List.of(new HunterMapBotButton(() -> "Land & Stop", HunterMapPower::on, actions::land)));
+        powerButton = new HunterMapEdgeButton(HunterMapPower::label, HunterMapPower::style, () -> HunterMapPower.on() ? HunterMapIcons.STOP : HunterMapIcons.NONE, () -> unlessPlacing("power", () -> HunterMapPower.toggle(this.server)), "").minWidth(STOP_WIDTH);
+        botControls = new HunterMapBotControls(List.of(new HunterMapBotButton(() -> "Land & Stop", HunterMapPower::on, () -> unlessPlacing("land-and-stop", actions::land))));
         if (panels == null) buildPanels();
         prepareLayout();
     }
@@ -459,32 +460,40 @@ public final class HunterMapScreen extends HunterScaledScreen {
     protected boolean clicked(Click click, boolean doubled) {
         prepareLayout();
         boolean menuWasOpen = menusOpen();
-        if (rendering.clickStatus(click)) return swallowed("bar");
-        if (clickControls(click)) return swallowed("bar");
-        if (clickMenus(click)) return swallowed("menu");
-        if (menuWasOpen) return swallowed("menu");
-        if (panels.click(click, width)) return swallowed("panel");
-        if (trailLegend.contains(click.x(), click.y())) return swallowed("widget");
+        if (rendering.clickStatus(click)) return swallowed("bar:status", click);
+        String control = clickControls(click);
+        if (control != null) return swallowed("bar:" + control, click);
+        if (clickMenus(click)) return swallowed("menu", click);
+        if (menuWasOpen) return swallowed("menu", click);
+        if (panels.click(click, width)) return swallowed("panel", click);
+        if (trailLegend.contains(click.x(), click.y())) return swallowed("widget", click);
         if (chooseGroupAt(click)) return true;
-        if (click.button() != HunterMapPointer.RIGHT_BUTTON && widgetsClicked(click, doubled)) return swallowed("widget");
+        if (click.button() != HunterMapPointer.RIGHT_BUTTON && widgetsClicked(click, doubled)) return swallowed("widget", click);
         return pointer.begin(click);
     }
 
-    private boolean swallowed(String by) {
+    private void unlessPlacing(String control, Runnable action) {
+        boolean placing = pointPlacement.active();
+        HunterBuddyAddon.LOG.info("HunterBot MAP_CONTROL_CLICK control=" + control + " placing=" + placing + " result=" + (placing ? "left-placing" : "run"));
+        if (placing) pointPlacement.cancel();
+        else action.run();
+    }
+
+    private boolean swallowed(String by, Click click) {
         if (pointsEditable() || pointPlacement.status() != HunterMapPointPlacement.Status.IDLE) {
-            HunterBuddyAddon.LOG.info("HunterBot MAP_POINT_CLICK result=swallowed by=" + by + " placing=" + (pointPlacement.status() != HunterMapPointPlacement.Status.IDLE) + " dim=" + dimension);
+            HunterBuddyAddon.LOG.info("HunterBot MAP_POINT_CLICK result=swallowed by=" + by + " placing=" + (pointPlacement.status() != HunterMapPointPlacement.Status.IDLE) + " dim=" + dimension + " at=" + Math.round(click.x()) + "," + Math.round(click.y()) + " mapTop=" + mapTop);
         }
         return true;
     }
 
     private boolean clickMenus(Click click) { return menus.click(click, textRenderer); }
 
-    private boolean clickControls(Click click) {
-        boolean global = closeButton.click(click, textRenderer, closeRight()) || powerButton.click(click, textRenderer, powerRight())
-            || pauseButton.click(click, textRenderer, pauseRight())
-            || botControls.click(click, textRenderer, powerButton.left(textRenderer, powerRight()) - HunterMapEdgeButton.GAP);
-        if (global) { menus.close(); return true; }
-        return toolbar.click(click);
+    private String clickControls(Click click) {
+        int botRight = powerButton.left(textRenderer, powerRight()) - HunterMapEdgeButton.GAP;
+        String global = closeButton.click(click, textRenderer, closeRight()) ? "close" : powerButton.click(click, textRenderer, powerRight()) ? "power"
+            : pauseButton.click(click, textRenderer, pauseRight()) ? "pause" : botControls.click(click, textRenderer, botRight) ? "bot-controls" : null;
+        if (global != null) { menus.close(); return global; }
+        return toolbar.click(click) ? "toolbar" : null;
     }
 
     private boolean chooseGroupAt(Click click) {
