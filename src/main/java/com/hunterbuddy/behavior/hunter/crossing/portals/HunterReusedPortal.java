@@ -5,6 +5,8 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 
 public final class HunterReusedPortal {
+    public static final int FLOOR_WAIT_TICKS = 100;
+    private static final long NOT_WAITING = Long.MIN_VALUE;
     private HunterPortal portal;
     private HunterPortal retry;
     private HunterPortalShape shape;
@@ -13,6 +15,7 @@ public final class HunterReusedPortal {
     private long approachTick;
     private boolean inside;
     private long insideSince;
+    private long floorWaitSince = NOT_WAITING;
 
     public HunterPortal portal() { return portal; }
     public HunterPortalShape shape() { return shape; }
@@ -30,7 +33,13 @@ public final class HunterReusedPortal {
 
     public void reuse(HunterPortal seen) { portal = seen; }
 
-    void lose() { portal = null; shape = null; stand = null; normal = null; retry = null; inside = false; }
+    public boolean floorReady(boolean chunksLoaded, long tick) {
+        if (chunksLoaded) return true;
+        if (floorWaitSince == NOT_WAITING) floorWaitSince = tick;
+        return tick - floorWaitSince >= FLOOR_WAIT_TICKS;
+    }
+
+    void lose() { portal = null; shape = null; stand = null; normal = null; retry = null; inside = false; floorWaitSince = NOT_WAITING; }
 
     void read(HunterPortalShape readShape, BlockPos standCell, Direction facing) {
         shape = readShape;
@@ -45,6 +54,7 @@ public final class HunterReusedPortal {
         stand = null;
         normal = null;
         inside = false;
+        floorWaitSince = NOT_WAITING;
     }
 
     public void observe(boolean insideNow, long tick, String checkId, Consumer<String> log) {

@@ -50,6 +50,10 @@ public final class HunterFindNativeLandingFloor extends Action {
                 .sorted(Comparator.comparingDouble(pos -> pos.getSquaredDistance(stand)))).distinct().toList();
     }
 
+    public static boolean areaLoaded(WorldReader world, BlockPos center) {
+        return world.loaded(center) && world.loaded(center.add(-8, 0, -8)) && world.loaded(center.add(8, 0, -8)) && world.loaded(center.add(-8, 0, 8)) && world.loaded(center.add(8, 0, 8));
+    }
+
     public static boolean landableNear(WorldReader world, BlockPos stand, Direction normal) {
         return portalFloors(stand, normal).stream().anyMatch(pos -> HunterPortalLandingFloor.allowed(world, pos));
     }

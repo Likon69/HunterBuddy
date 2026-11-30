@@ -9,6 +9,7 @@ import com.hunterbuddy.behavior.hunter.crossing.approach.HunterCrossingSiteRule;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCheckPoint;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossing;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossingOrigin;
+import com.hunterbuddy.behavior.hunter.crossing.approach.HunterFindNativeLandingFloor;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalGeometry;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalShape;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirAnchorTree;
@@ -155,7 +156,10 @@ public final class HunterCheckContext {
         HunterPortalShape shape = reused.shape();
         return shape != null && shape.contains(route.world().feet()) && HunterPortalShape.portal(route.world(), route.world().feet());
     }
-    public boolean seenPortalReadable() { return reused.unread() && route.world().loaded(HunterPortalGeometry.portalPoint(reused.portal())); }
+    public boolean seenPortalReadable() {
+        if (!reused.unread() || !route.world().loaded(HunterPortalGeometry.portalPoint(reused.portal()))) return false;
+        return reused.floorReady(HunterFindNativeLandingFloor.areaLoaded(route.world(), HunterPortalGeometry.portalPoint(reused.portal())), route.runState().clockTick());
+    }
     boolean readyToAnchor() { return journey.atArea() && !platform.standing() && !reused.present(); }
     public boolean targetUnchosen() { return !aim.chosen(); }
     public boolean airApproachFinished() { return failed() || sourcePortalLit() || frameSiteReached(); }
