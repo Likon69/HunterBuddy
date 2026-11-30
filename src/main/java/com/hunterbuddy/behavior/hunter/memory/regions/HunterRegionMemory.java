@@ -9,6 +9,7 @@ import com.hunterbuddy.behavior.hunter.route.composition.HunterWorldSession;
 import com.hunterbuddy.behavior.hunter.search.HunterGroupCandidates;
 import com.hunterbuddy.behavior.hunter.search.HunterGroupQuery;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
+import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasMaps;
 import com.hunterbuddy.behavior.hunter.trail.map.HunterLineBit;
 import com.hunterbuddy.behavior.hunter.trail.map.HunterTrailMap;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterFrontier;
@@ -131,7 +132,8 @@ public final class HunterRegionMemory implements AutoCloseable, HunterRouteRegio
         Set<String> missing = new HashSet<>(ids);
         missing.removeAll(resident.keySet());
         if (missing.isEmpty()) return CompletableFuture.completedFuture(resident);
-        return store.selectionBranches(world.server(), world.dimension(), Set.copyOf(missing)).thenApply(saved -> {
+        return savedSelection(missing).thenCompose(branches -> branches != null ? CompletableFuture.completedFuture(branches)
+            : store.selectionBranches(world.server(), world.dimension(), Set.copyOf(missing))).thenApply(saved -> {
             Map<String, HunterTrailMap.Branch> merged = new HashMap<>(saved);
             merged.putAll(resident);
             return Map.copyOf(merged);
@@ -148,6 +150,25 @@ public final class HunterRegionMemory implements AutoCloseable, HunterRouteRegio
             Map<String, List<HunterLineBit>> merged = new HashMap<>(saved);
             resident.forEach((id, found) -> { if (!found.isEmpty()) merged.put(id, found); });
             return Map.copyOf(merged);
+        });
+    }
+
+    private CompletableFuture<Map<String, HunterTrailMap.Branch>> savedSelection(Set<String> ids) {
+        String server = world.server();
+        HunterDimension dimension = world.dimension();
+        long started = System.nanoTime();
+        var held = HunterSelectionCache.branches(server, dimension, ids, System.currentTimeMillis());
+        if (held != null) {
+            log.accept("HunterBot SELECTION_READ_CACHED ids=" + ids.size());
+            return CompletableFuture.completedFuture(held);
+        }
+        Set<Long> regions = HunterAtlasMaps.atlas(server, dimension).lineRegions(ids);
+        if (regions.isEmpty()) return CompletableFuture.completedFuture(null);
+        return HunterSelectionRegions.read(store, server, dimension, regions, ids).thenApply(data -> {
+            log.accept("HunterBot SELECTION_READ_REGIONS ids=" + ids.size() + " regions=" + regions.size() + " found=" + data.branches().size() + " readMs=" + (System.nanoTime() - started) / 1_000_000);
+            if (!data.branches().keySet().containsAll(ids)) return null;
+            HunterSelectionCache.put(server, dimension, data.branches(), System.currentTimeMillis());
+            return data.branches();
         });
     }
 

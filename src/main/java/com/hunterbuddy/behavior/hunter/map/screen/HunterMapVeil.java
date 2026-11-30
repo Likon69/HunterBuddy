@@ -7,6 +7,7 @@ import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasPlan;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterMemoryStore;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterRegionMemory;
+import com.hunterbuddy.behavior.hunter.memory.regions.HunterSelectionCache;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterSelectionRegions;
 import com.hunterbuddy.behavior.hunter.route.line.HunterLineOrder;
 import com.hunterbuddy.behavior.hunter.route.line.HunterLineTrack;
@@ -154,7 +155,10 @@ public final class HunterMapVeil {
         for (long key : keys) for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) around.add(HunterCell.key(HunterCell.x(key) + dx, HunterCell.z(key) + dz));
         Start start = Start.of(dimension);
         HunterLineTracks.Projection projection = projection(dimension);
-        pending.put(dimension, HunterSelectionPlanner.then(HunterSelectionRegions.read(store, server, dimension, around, new HashSet<>(ids)), HunterSelectionPlanner.Lane.VEIL,
+        pending.put(dimension, HunterSelectionPlanner.then(HunterSelectionRegions.read(store, server, dimension, around, new HashSet<>(ids)).thenApply(data -> {
+            HunterSelectionCache.put(server, dimension, data.branches(), System.currentTimeMillis());
+            return data;
+        }), HunterSelectionPlanner.Lane.VEIL,
             data -> preview(new HunterSelectionPlanner.Selection(dimension, ids, data.branches(), data.junctions()), ground(start, data.trail(), projection), start, projection)));
     }
 
