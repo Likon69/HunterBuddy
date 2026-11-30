@@ -3,7 +3,6 @@ package com.hunterbuddy.behavior.hunter.crossing.passage;
 import com.hunterbuddy.behavior.core.result.FailureCode;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
-import com.hunterbuddy.behavior.mc.world.WorldReader;
 
 final class HunterSlotBorrow {
     enum Outcome { FIRED, NOT_ACCEPTED, REFUSED }
@@ -15,8 +14,6 @@ final class HunterSlotBorrow {
     HunterSlotBorrow(HunterRoute route) { this.route = route; }
 
     static boolean mayFire(boolean gliding, boolean due, boolean stopDue, boolean lookingStraightUp) { return gliding && due && !stopDue && lookingStraightUp; }
-
-    static int nextDuration(WorldReader world) { return HunterRocketPush.duration(world); }
 
     String refusal() { return refusal; }
 

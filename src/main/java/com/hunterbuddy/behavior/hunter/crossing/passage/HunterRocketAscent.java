@@ -32,25 +32,15 @@ final class HunterRocketAscent {
     static Node of(HunterRoute route) {
         HunterAscentRun run = new HunterAscentRun(route.runtime()::log, () -> route.settings().integer("ascent-handoff-height"));
         WorldReader world = route.world();
-        var shaft = route.crossingRun().ascentShaft();
-        Node resumed = new Sequence("rocket-ascent-resume-in-the-air", new Condition("resumable-in-the-air", sensors -> HunterAscentResume.resumable(route, sensors, run)), headroom(route, run),
-            new InventoryMilestone("note-climb-resume", ctx -> {
-                run.startClimb(ctx.sensors().y(), route.outputs().nativeTick());
-                run.note("resume", world.feet().getY(), "gliding=" + ctx.sensors().gliding() + " vy=" + String.format(java.util.Locale.ROOT, "%.2f", ctx.sensors().velocityY()));
-            }),
-            new HunterClimbScope(shaft, world::feet, true, HunterAscentClimb.build(route, run)),
-            new InventoryMilestone("note-handoff", ctx -> run.noteHandoff(world)),
-            levelOff(route));
-        Node started = new Sequence("rocket-ascent-steps", HunterSkipCrossingTree.equipSpareElytra(route), stepOut(route, run),
+        Node ascent = new Sequence("rocket-ascent-steps", HunterSkipCrossingTree.equipSpareElytra(route), stepOut(route, run),
             new HunterAscentCheckStep(route, run), headroom(route, run),
             new InventoryMilestone("note-climb-start", ctx -> {
                 run.startClimb(ctx.sensors().y(), route.outputs().nativeTick());
                 run.note("climb", world.feet().getY(), "falling=" + run.falling());
             }),
-            new HunterClimbScope(shaft, world::feet, false, HunterAscentClimb.build(route, run)),
+            HunterAscentClimb.build(route, run),
             new InventoryMilestone("note-handoff", ctx -> run.noteHandoff(world)),
             levelOff(route));
-        Node ascent = new Selector("rocket-ascent-resume-or-start", resumed, started);
         return new Selector("rocket-ascent-or-abort", new RecordFailure(HunterRunState.failureKey(), ascent),
             new HunterAscentAbort(route, run));
     }

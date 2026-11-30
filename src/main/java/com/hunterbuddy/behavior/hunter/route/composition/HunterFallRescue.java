@@ -25,12 +25,11 @@ public final class HunterFallRescue {
     static final String LABEL = "FALL_RESCUE";
     static final String CROSSING_DROP = "crossing-drop";
     static final String REGEAR_DROP = "regear-drop";
-    static final String ROCKET_ASCENT = "rocket-ascent";
     static final String TAKEOFF = "takeoff";
     static final String PORTAL_WAIT = "portal-wait";
     static final String ANCHOR_AWAITED = "anchor-awaited";
     static final String ARRIVAL_UNLOADED = "arrival-not-loaded";
-    static final List<String> EXEMPTIONS = List.of(ANCHOR_AWAITED, CROSSING_DROP, REGEAR_DROP, ROCKET_ASCENT, TAKEOFF, PORTAL_WAIT, ARRIVAL_UNLOADED);
+    static final List<String> EXEMPTIONS = List.of(ANCHOR_AWAITED, CROSSING_DROP, REGEAR_DROP, TAKEOFF, PORTAL_WAIT, ARRIVAL_UNLOADED);
     private final HunterRoute route;
     private final Function<Sensors, OptionalDouble> ground;
     private final LongSupplier clock;
@@ -84,7 +83,6 @@ public final class HunterFallRescue {
             case CROSSING_DROP -> route.crossingRun().skip() == null ? "owner-gone" : !route.crossingRun().skip().drop().withinExpectedDuration(now, route.crossingRun().skip().aim().attemptNumber()) ? "duration" : "depth";
             case REGEAR_DROP -> !route.regear().started() || route.regear().done() || route.runState().endReached() ? "owner-gone"
                 : !route.regear().drop().withinExpectedDuration(now, HunterDropFlight.NEED) ? "duration" : "depth";
-            case ROCKET_ASCENT -> !route.crossingRun().ascentShaft().climbing() ? "owner-gone" : "stopped-rising";
             case ARRIVAL_UNLOADED -> "ground-or-speed-changed";
             case ANCHOR_AWAITED -> !route.crossingRun().awaitingItsAnchor() ? "owner-gone" : "depth-and-reserve";
             case PORTAL_WAIT -> !route.crossingRun().waitingInThePortal() ? "owner-gone" : sensors.velocityY() < -fallSpeed() ? "fast-fall" : "ground-known";
@@ -102,7 +100,6 @@ public final class HunterFallRescue {
         if (anchorAwaited(sensors, distance)) return ANCHOR_AWAITED;
         if (crossingDrop(sensors)) return CROSSING_DROP;
         if (regearDrop(sensors)) return REGEAR_DROP;
-        if (rocketAscent(route.crossingRun().ascentShaft().climbing(), sensors.velocityY())) return ROCKET_ASCENT;
         if (takeoff(sensors)) return TAKEOFF;
         if (arrivalUnloaded(sensors, distance)) return ARRIVAL_UNLOADED;
         return portalWait(sensors, distance) ? PORTAL_WAIT : null;
@@ -172,8 +169,6 @@ public final class HunterFallRescue {
         return route.regear().started() && !route.regear().done() && !route.runState().endReached()
             && drop.plannedFallInProgress(sensors, attempt) && drop.withinExpectedDuration(clock.getAsLong(), attempt);
     }
-
-    static boolean rocketAscent(boolean climbing, double verticalSpeed) { return climbing && verticalSpeed > 0; }
 
     private boolean takeoff(Sensors sensors) {
         return (route.outputs().flight().running() || sensors.baritoneInControl()) && sensors.velocityY() >= -route.settings().decimal("lava-fall-min-speed");
