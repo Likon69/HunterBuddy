@@ -13,7 +13,7 @@ public final class HunterMiningRule {
 
     public boolean allows(BlockPos pos) {
         if (pos == null || !route.world().available()) return false;
-        if (supportsPlayer(route.world(), pos)) return false;
+        if (supportsPlayer(route.world(), pos) && !takeoffWalk()) return false;
         if (route.world().state(pos).isOf(Blocks.OBSIDIAN) || route.world().state(pos).isOf(Blocks.NETHER_PORTAL)) return false;
         HunterRegear regear = route.regear();
         if (!regear.inCurrentDimension()) return true;
@@ -21,6 +21,11 @@ public final class HunterMiningRule {
         if (regear.service().placed() && pos.equals(regear.service().pos()) && regear.service().present(route.world())) return false;
         if (regear.spare().placed() && pos.equals(regear.spare().pos()) && regear.spare().present(route.world())) return false;
         return regear.supply().shulker() == null || !pos.equals(regear.supply().shulker().pos()) || !regear.supply().standing();
+    }
+
+    private boolean takeoffWalk() {
+        var player = route.world().client().player;
+        return route.baritone().elytraActive() && player != null && player.isOnGround() && !player.isGliding();
     }
 
     static boolean supportsPlayer(WorldReader world, BlockPos pos) {
