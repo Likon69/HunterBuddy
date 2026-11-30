@@ -261,9 +261,9 @@ public final class HunterLineRun {
 
     public HunterLineState lineState(boolean selectionCrossing, long crossCell) {
         if (lineActive()) return new HunterLineState(session.dimension(), lineTracks, coverage.snapshot(), lineTrack, Math.max(0, lineIndex),
-            lineHeading, lineText, false, 0);
+            lineHeading, lineText, false, 0, lineOrigin == HunterLineOrigin.SELECTION);
         return selectionCrossing && linePlanned() ? new HunterLineState(session.dimension(), lineTracks, List.of(), 0, 0, lineHeading,
-            lineText, true, crossCell) : null;
+            lineText, true, crossCell, true) : null;
     }
 
     public void restoreLine(HunterLineState saved, CrossOrder crossOrder) {
@@ -286,6 +286,7 @@ public final class HunterLineRun {
         lineCells = lineTracks.get(lineTrack).vertices();
         lineHeading = saved.heading();
         lineText = saved.text();
+        lineOrigin = saved.selection() ? HunterLineOrigin.SELECTION : HunterLineOrigin.SINGLE;
         coverage.restore(lineTracks, saved.covered());
         measure.follow(lineTracks);
         lineSnapshot = search.state();

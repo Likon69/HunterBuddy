@@ -4,7 +4,7 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import java.util.List;
 
 public record HunterLineState(HunterDimension dimension, List<HunterLineTrack> tracks, List<List<Long>> covered, int track, int vertex, double heading, String text,
-                              boolean pending, long cell) {
+                              boolean pending, long cell, boolean selection) {
     public HunterLineState {
         tracks = tracks == null ? List.of() : List.copyOf(tracks);
         covered = covered == null ? List.of() : List.copyOf(covered);
@@ -12,7 +12,7 @@ public record HunterLineState(HunterDimension dimension, List<HunterLineTrack> t
     }
 
     public HunterLineState(HunterDimension dimension, List<HunterLineTrack> tracks, List<List<Long>> covered, int track, int vertex, double heading, String text) {
-        this(dimension, tracks, covered, track, vertex, heading, text, false, 0);
+        this(dimension, tracks, covered, track, vertex, heading, text, false, 0, false);
     }
 
     String invalid() {
