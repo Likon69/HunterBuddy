@@ -141,6 +141,7 @@ public final class FlightBridge {
     }
 
     public void cancel() {
+        FlightEvents.note("flight-bridge-cancel");
         if (takeoff.isActive()) takeoff.cancel();
         if (waterJump) Utils.releaseJump(world.client());
         waterJump = false;

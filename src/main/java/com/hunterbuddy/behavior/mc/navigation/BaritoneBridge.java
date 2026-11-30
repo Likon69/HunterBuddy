@@ -73,7 +73,7 @@ public final class BaritoneBridge {
 
     public void start(Goal goal) {
         IBaritone current = requireInstance();
-        if (current.getElytraProcess().isActive()) current.getPathingBehavior().forceCancel();
+        if (current.getElytraProcess().isActive()) { com.hunterbuddy.behavior.mc.flight.FlightEvents.note("baritone-forceCancel-before-ground-goal"); current.getPathingBehavior().forceCancel(); }
         current.getCustomGoalProcess().setGoalAndPath(goal);
     }
 
@@ -127,6 +127,7 @@ public final class BaritoneBridge {
         lastSentDistance = player == null ? Double.NaN : Math.sqrt(player.getBlockPos().getSquaredDistance(destination));
         com.hunterbuddy.HunterBuddyAddon.LOG.info("HunterBot ELYTRA_GOAL_SENT pos=" + destination.getX() + "," + destination.getY() + "," + destination.getZ()
             + " dist=" + Math.round(lastSentDistance));
+        com.hunterbuddy.behavior.mc.flight.FlightEvents.note("elytra-pathTo");
         requireInstance().getElytraProcess().pathTo(destination);
     }
 
@@ -152,6 +153,7 @@ public final class BaritoneBridge {
     }
 
     public boolean cancel() {
+        com.hunterbuddy.behavior.mc.flight.FlightEvents.note("baritone-cancelEverything");
         return requireInstance().getPathingBehavior().cancelEverything();
     }
 

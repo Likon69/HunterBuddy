@@ -8,6 +8,7 @@ public final class EquipmentSwapLine {
     private EquipmentSwapLine() {}
 
     public static void write(String by, ItemStack from, ItemStack to) {
+        com.hunterbuddy.behavior.mc.flight.FlightEvents.note("swap-" + by);
         HunterBuddyAddon.LOG.info("HunterBot EQUIPMENT_SWAP from=" + name(from) + " to=" + name(to) + " by=" + by);
     }
 
