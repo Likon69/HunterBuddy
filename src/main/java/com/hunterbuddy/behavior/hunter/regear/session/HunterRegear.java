@@ -216,7 +216,7 @@ public final class HunterRegear {
         done = false;
         failure = null;
         impossible = null;
-        recovery.resetApproach();
+        recovery.resetReturns();
         approach.clear();
         recovery.noteBoxEstablished();
         supply.resetReturns();
@@ -416,7 +416,7 @@ public final class HunterRegear {
 
     private void forgetSite() {
         if (!box.built() && box.known()) box.requestForget("regear failed: " + failure);
-        recovery.resetApproach();
+        recovery.resetReturns();
         approach.clear();
         if (!service.placed()) service.clearPosition();
         supply.forgetPositionWithoutShulker();
@@ -430,7 +430,8 @@ public final class HunterRegear {
         service.clear();
         spare.clear();
         box.clear();
-        recovery.resetApproach();
+        recovery.resetNeed();
+        drop().forgetRescues();
         approach.clear();
         recovery.noteBoxEstablished();
         supply.clear();

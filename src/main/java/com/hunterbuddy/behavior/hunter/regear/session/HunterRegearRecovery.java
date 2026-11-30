@@ -13,7 +13,8 @@ public final class HunterRegearRecovery {
     private PlatformCause platformCause = PlatformCause.NONE;
     private boolean landingRefused;
 
-    void resetApproach() { platformFailures = 0; returnFailures = 0; }
+    void resetReturns() { returnFailures = 0; }
+    void resetNeed() { platformFailures = 0; returnFailures = 0; }
     public void noteBoxEstablished() { forgottenBoxes = 0; }
     void noteBoxForgotten() { forgottenBoxes++; }
     public void notePlatformFailure() { platformFailures++; }
