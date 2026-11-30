@@ -68,6 +68,7 @@ public final class HunterRegear {
     private static final int STEP_ATTEMPTS = 3;
     private static final int MAX_FORGOTTEN_BOXES = 3;
     public static final int MAX_SHULKER_RETURNS = 3;
+    public static final String BOX_SITE_STEP = "BOX_SITE";
     private static final int BOX_MISSED_TICKS = 100;
     private static final String BOX_SHORTAGE = "not enough obsidian for the box";
     private static final String JOURNAL = "regear";
@@ -84,7 +85,7 @@ public final class HunterRegear {
     private String dimension;
     private long now;
     private long retryAt;
-    private int failures;
+    private final HunterRegearFailureFacts failures = new HunterRegearFailureFacts();
 
 
     private final HunterRegearRecovery recovery = new HunterRegearRecovery();
@@ -182,7 +183,7 @@ public final class HunterRegear {
     }
 
     public String step() {
-        if (failure != null) return "failed " + failures + ": " + failure;
+        if (failure != null) return "failed " + failures.count() + ": " + failure;
         if (!started) return regearRequested ? "requested" : "idle";
         if (done) return "done";
         if (awayFromSite()) return "RETURN_SITE";
@@ -254,7 +255,7 @@ public final class HunterRegear {
     public void complete(TickContext ctx) {
         HunterJournal.get().tally().regear();
         done = true;
-        failures = 0;
+        failures.clear();
         regearRequested = false;
         hold.regearDone();
         noteObsidianExhausted(world.count(Items.OBSIDIAN) < needs.obsidianTarget());
@@ -281,19 +282,21 @@ public final class HunterRegear {
             spare.endConversion();
             return;
         }
-        fail(ctx, reason);
+        fail(ctx, reason, label);
     }
 
     public int placementFailed(String item) { return placementFailures.merge(item, 1, Integer::sum); }
 
-    void fail(TickContext ctx, String reason) {
+    void fail(TickContext ctx, String reason) { fail(ctx, reason, null); }
+
+    private void fail(TickContext ctx, String reason, String step) {
         releaseTool();
         portalExit.clearRefusal();
         if (done || impossible != null || failure != null) return;
         failure = reason;
-        failures++;
+        failures.note(step);
         retryAt = ctx.tick() + settings.integer("regear-retry-seconds") * 20L;
-        runtime.log("REGEAR_FAILED count=" + failures + " reason=" + reason);
+        runtime.log("REGEAR_FAILED count=" + failures.count() + " reason=" + reason);
         if (!standing()) forgetSite();
         save(ctx, "failed");
     }
@@ -391,7 +394,7 @@ public final class HunterRegear {
                 save(ctx, "reset");
                 return;
             }
-            runtime.log("REGEAR_STATE_RESTORED started=" + started + " done=" + done + " failures=" + failures
+            runtime.log("REGEAR_STATE_RESTORED started=" + started + " done=" + done + " failures=" + failures.count()
                 + " service=" + (service.pos() == null ? "none" : service.pos().toShortString()) + " shulker=" + supply.chosen());
         } catch (RuntimeException ex) {
             runtime.log("REGEAR_STATE_UNREADABLE reason=" + ex.getMessage());
@@ -443,7 +446,7 @@ public final class HunterRegear {
     private void reset() {
         clearProgress();
         done = false;
-        failures = 0;
+        failures.clear();
         failure = null;
         impossible = null;
         requestReason = null;
@@ -478,6 +481,8 @@ public final class HunterRegear {
     public boolean elytrasExhausted() { return elytrasExhausted; }
     public boolean started() { return started; }
     public String failure() { return failure; }
+    public int failureCount() { return failures.count(); }
+    public String lastFailedStep() { return failures.lastStep(); }
     public HunterRegearRecovery recovery() { return recovery; }
 
     public void finishCleanup() { done = true; started = false; }
