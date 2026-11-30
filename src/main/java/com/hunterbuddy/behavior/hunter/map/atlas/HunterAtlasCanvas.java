@@ -117,7 +117,7 @@ public final class HunterAtlasCanvas {
             if (projectedPlanPath(origin, path)) continue;
             HunterAtlasScene.Hit hit = path.hit();
             HunterGroundPoint a = point(hit.x1() * factor, hit.z1() * factor), b = point(hit.x2() * factor, hit.z2() * factor);
-            surface.line(new Segment(a.x(), a.z(), b.x(), b.z()), path.role().color, path.role() == HunterAtlasData.Role.ROUTE ? 2 : 1, 0, path.role() == HunterAtlasData.Role.CROSSING);
+            surface.line(new Segment(a.x(), a.z(), b.x(), b.z()), path.role().color, path.role() == HunterAtlasData.Role.RETURN || path.role() == HunterAtlasData.Role.ROUTE ? 2 : 1, 0, path.role() == HunterAtlasData.Role.CROSSING);
         }
         for (HunterAtlasScene.Group group : frame.groups()) drawGroup(group, factor);
         if (layer == Layer.PRIMARY) drawVisits(atlas);

@@ -35,7 +35,7 @@ public final class HunterAtlasScene {
     private volatile Frame recentOverlay = Frame.EMPTY;
 
     record Source(long revision, Map<Long, HunterAtlasTerrainTile> terrain, List<HunterAtlasData.Tile> tiles,
-                  String followed, HunterAtlasData.Fates fates, Set<Long> veil, HunterAtlasPlan plan, Map<String, Double> widths) {}
+                  String followed, HunterAtlasData.Fates fates, List<Long> returnPath, Set<Long> veil, HunterAtlasPlan plan, Map<String, Double> widths) {}
     record Hit(HunterAtlasData.Line line, HunterAtlasData.Role role, double x1, double z1, double x2, double z2, double halfWidth) {}
     record Path(Hit hit, HunterAtlasData.Role role) {}
     public record Group(double x, double z, List<HunterAtlasData.Mark> marks, HunterAtlasData.Marker principal, boolean uniform) {
@@ -145,6 +145,12 @@ public final class HunterAtlasScene {
                     else if (intersects(bounds, hit)) paths.add(new Path(hit, role));
                 }
             }
+        }
+        List<Long> returning = key.overlay() ? List.of() : source.returnPath();
+        for (int at = 1; at < returning.size(); at++) {
+            long from = returning.get(at - 1), to = returning.get(at);
+            Hit hit = new Hit(null, HunterAtlasData.Role.RETURN, HunterCell.x(from) + .5, HunterCell.z(from) + .5, HunterCell.x(to) + .5, HunterCell.z(to) + .5, 0);
+            if (intersects(bounds, hit)) paths.add(new Path(hit, HunterAtlasData.Role.RETURN));
         }
         if (!key.overlay()) addLegs(paths, source.plan().route(), bounds);
         Map<Long, List<Hit>> immutable = new HashMap<>();

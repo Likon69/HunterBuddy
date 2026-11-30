@@ -65,6 +65,7 @@ public final class HunterPilot {
         return goal == null ? null : goal.cell();
     }
     public String returningExit() { return exitsRun.returning(); }
+    public List<Long> returnPath() { return exitsRun.returnPath(); }
     public String activityReason() { return goalsRun.activityReason(exitsRun.returning(), exitsRun.returnReason()); }
 
     public boolean endMode() { return goalsRun.endMode(); }

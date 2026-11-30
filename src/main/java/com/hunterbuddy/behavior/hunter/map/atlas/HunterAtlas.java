@@ -64,6 +64,7 @@ public final class HunterAtlas {
     private HunterAtlasData.Mark publishedEnd;
     private volatile HunterAtlasData.Activity activity = HunterAtlasData.Activity.IDLE;
     private volatile HunterAtlasData.Fates fates = HunterAtlasData.Fates.NONE;
+    private volatile List<Long> returnPath = List.of();
     private volatile Set<Long> veil = Set.of();
     private String frontierLogged = "";
     private volatile Set<Long> visits = Set.of();
@@ -105,7 +106,7 @@ public final class HunterAtlas {
             publishedRevision = sceneRevision;
             terrainRevision = terrain.revision();
             long revision = sceneSource == null ? 0 : sceneSource.revision() + 1;
-            sceneSource = new HunterAtlasScene.Source(revision, terrain.tiles(), List.copyOf(tiles.values()), followed, fates, veil, plan(), Map.copyOf(branchWidths));
+            sceneSource = new HunterAtlasScene.Source(revision, terrain.tiles(), List.copyOf(tiles.values()), followed, fates, returnPath, veil, plan(), Map.copyOf(branchWidths));
         }
         scenes.update(sceneSource);
     }
@@ -167,6 +168,7 @@ public final class HunterAtlas {
     }
 
     static Set<Long> frozen(Set<Long> cells) { return LongSets.unmodifiable(new LongOpenHashSet(cells)); }
+    void returnPath(List<Long> next) { if (!returnPath.equals(next)) sceneRevision++; returnPath = List.copyOf(next); }
 
     void observe(HunterGrid grid) {
         if (!resetting.isDone()) return;
@@ -337,6 +339,7 @@ public final class HunterAtlas {
 
     void dropRouteMarks() {
         forgotten.clear();
+        returnPath(List.of());
         routeDrop = true;
         for (long key : keys()) {
             request(key);
@@ -425,6 +428,7 @@ public final class HunterAtlas {
         fileKeysKnown = -1;
         activity = HunterAtlasData.Activity.IDLE;
         fates = HunterAtlasData.Fates.NONE;
+        returnPath = List.of();
         veil = Set.of();
         visits = Set.of();
         plan = HunterAtlasPlan.NONE;
