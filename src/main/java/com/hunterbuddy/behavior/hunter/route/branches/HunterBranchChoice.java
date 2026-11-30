@@ -49,6 +49,10 @@ public final class HunterBranchChoice {
     private HunterFrontier next;
     private boolean resuming;
     private boolean fieldPending;
+    private String fieldPendingWhy = "";
+    private static final int WAIT_DEFER_TICKS = 200;
+    private final Set<String> waitingIds = new HashSet<>();
+    private final Map<String, Long> deferredUntil = new HashMap<>();
     private final HunterBranchLedger ledger = new HunterBranchLedger();
     private double transitBestDistance;
     private static final int UNKNOWN_TRANSIT_BUDGET_TICKS = 1200;
@@ -188,9 +192,10 @@ public final class HunterBranchChoice {
 
     public boolean frontierReady(boolean crossingSelected) {
         fieldPending = false;
+        waitingIds.clear();
         next = best(crossingSelected);
-        if (fieldPending) { next = null; return false; }
         if (next != null) return true;
+        if (fieldPending) return false;
         if (saved == null) return requestSavedFrontier();
         if (!saved.isDone()) return false;
         try { next = saved.join(); }
@@ -205,6 +210,38 @@ public final class HunterBranchChoice {
             return !fieldPending;
         }
         return savedFrontierUsable();
+    }
+
+    private boolean deferred(String id) {
+        Long until = deferredUntil.get(id);
+        if (until == null) return false;
+        if (runState.clockTick() < until) return true;
+        deferredUntil.remove(id);
+        return false;
+    }
+
+    public void deferWaiting() {
+        deferSavedRead();
+        if (waitingIds.isEmpty()) return;
+        long until = runState.clockTick() + WAIT_DEFER_TICKS;
+        waitingIds.forEach(id -> deferredUntil.put(id, until));
+        runtime.log("FRONTIER_WAIT_EXPIRED deferred=" + waitingIds.size() + " ticks=" + WAIT_DEFER_TICKS + " ids=" + waitingIds);
+        waitingIds.clear();
+    }
+
+    private void deferSavedRead() {
+        if (saved == null || saved.isDone()) return;
+        saved.cancel(false);
+        saved = null;
+        savedReadAt = player.nowMs();
+        runtime.log("FRONTIER_WAIT_EXPIRED reason=saved-read id=unresolved(read-not-finished) x=" + Math.round(player.x()) + " z=" + Math.round(player.z()) + " retryInMs=" + frontierReadMillis());
+    }
+
+    public String waitReason() {
+        if (fieldPending) return fieldPendingWhy;
+        if (saved == null) return "saved-throttled sinceMs=" + (player.nowMs() - savedReadAt);
+        if (!saved.isDone()) return "saved-read-running ageMs=" + (player.nowMs() - savedReadAt);
+        return "saved-resuming resuming=" + resuming;
     }
 
     public void retryFrontierRead() {
@@ -348,7 +385,8 @@ public final class HunterBranchChoice {
     }
 
     private boolean knownFrontierPath(HunterGrid grid, HunterFrontier branch, double length) {
-        if (Double.isNaN(length)) { fieldPending = true; return false; }
+        if (deferred(branch.id())) { fieldPending = true; fieldPendingWhy = "deferred-after-wait id=" + branch.id(); return false; }
+        if (Double.isNaN(length)) { waitingIds.add(branch.id()); fieldPending = true; fieldPendingWhy = "path-computation-running id=" + branch.id(); return false; }
         if (Double.isFinite(length)) { unknownFrontiers.remove(branch.id()); return true; }
         if (unknownFrontiers.add(branch.id())) {
             runtime.log("FRONTIER_SKIPPED_UNKNOWN_PATH id=" + branch.id() + " distance=" + navigation.distance(branch.target())
@@ -391,6 +429,8 @@ public final class HunterBranchChoice {
         if (grid == null || unknownFrontiers.isEmpty()) return null;
         List<HunterFrontier> unknown = unknownPathBranches(grid);
         Long2ByteOpenHashMap rays = new Long2ByteOpenHashMap();
+        boolean loading = false;
+        String loadingWhy = "";
         for (HunterFrontier branch : unknown) {
             if (ledger.failures(branch.id()) >= settings.integer("branch-failure-resumes")) {
                 settleUnreachable(branch);
@@ -398,11 +438,14 @@ public final class HunterBranchChoice {
             }
             if (!lineReachable(grid, branch, rays)) continue;
             if (!runtime.regions().loadAt(HunterCell.x(branch.target()), HunterCell.z(branch.target()))) {
-                fieldPending = true;
-                return null;
+                loading = true;
+                waitingIds.add(branch.id());
+                loadingWhy = "region-not-loaded id=" + branch.id() + " target=" + HunterCell.x(branch.target()) + "," + HunterCell.z(branch.target());
+                continue;
             }
             return branch;
         }
+        if (loading) { fieldPending = true; fieldPendingWhy = loadingWhy; }
         return null;
     }
 
