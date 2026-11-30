@@ -331,7 +331,7 @@ final class HunterReturnDecision {
     private List<HunterExit> openExits() {
         if (orders.forcedActive()) return exits.open(session.dimension()).stream().filter(exit -> exit.id().equals(orders.requestedExit())
             && !pass.skipped(exit.id())).toList();
-        return restoredExits.withoutRestored(exits.open(session.dimension()), branch.followedInSession(), session.stateRestored()).stream().filter(exit -> !pass.skipped(exit.id()) && !HunterExitRegistry.user(exit))
+        return restoredExits.withoutRestored(exits.open(session.dimension()), branch.followedInSession() || known.hasFollowed(), session.stateRestored()).stream().filter(exit -> !pass.skipped(exit.id()) && !HunterExitRegistry.user(exit))
             .filter(exit -> !arrivedThisPass(exit))
             .filter(exit -> peeks.current() != null ? exit.id().equals(peeks.current().target()) : !frontDeparture.active() || earlyExit(exit)).toList();
     }

@@ -29,6 +29,8 @@ public final class HunterKnownFollow {
 
     public String stopped() { return stopped; }
 
+    public boolean hasFollowed() { return !followed.isEmpty(); }
+
     public void clearStopped() { stopped = ""; }
 
     public void clear() {
