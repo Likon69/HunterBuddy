@@ -70,7 +70,7 @@ public final class HunterAirCrossing {
     private static Node findFrameSite(HunterCheckContext check, int step, HunterCheckRecord.Result failure) {
         return guard("platform-standing", check::freePlatformStanding,
             checkFallback("SITE_CHECK", new Sequence("find-aerial-frame-site",
-                new HunterBeginStage(check, "SITE_CHECK"), awaitPlacedCells(check), HunterHoldOnSupport.during(check, awaitOnSupport(check)),
+                new HunterBeginStage(check, "SITE_CHECK"), awaitPlacedCells(check), HunterHoldOnSupport.during(check, awaitOnSupportAdoptingTheGround(check)),
                 new Timeout(step, new HunterFindAerialSite(check)), new HunterNoteSiteReached(check)), shiftOrAbort(check, "SITE_CHECK", failure)));
     }
 
@@ -78,6 +78,10 @@ public final class HunterAirCrossing {
         return new WaitUntil(new Condition("feet-on-the-support-centred-on-ground", sensors -> HunterHoldOnSupport.mayContinue(
             HunterHoldOnSupport.onSupport(check), HunterHoldOnSupport.centred(check, sensors), check.platformWalk().airPlatform(),
             check.platformWalk().rolledBack(check.platform().cell(), sensors.setbacks()))), CENTRE_WAIT_TICKS);
+    }
+
+    private static Node awaitOnSupportAdoptingTheGround(HunterCheckContext check) {
+        return new Parallel("await-support-adopting-the-ground", ParallelPolicy.MAIN, RestartPolicy.ONCE, awaitOnSupport(check), new HunterAdoptGroundSupport(check));
     }
 
     private static Node awaitPlacedCells(HunterCheckContext check) {
