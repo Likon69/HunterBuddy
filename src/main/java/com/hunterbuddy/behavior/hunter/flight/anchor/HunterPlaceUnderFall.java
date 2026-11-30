@@ -19,6 +19,7 @@ import com.hunterbuddy.util.ServerSlot;
 import java.util.ArrayList;
 import java.util.List;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
+import meteordevelopment.meteorclient.utils.player.Rotations;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.item.Items;
 import net.minecraft.util.Hand;
@@ -28,7 +29,7 @@ import net.minecraft.util.math.BlockPos;
 public final class HunterPlaceUnderFall extends Action {
     private static final float STRAIGHT_DOWN = 90f;
     private static final float MAX_PLACEMENT_PITCH = 80f;
-    private static final int CADENCE = 2;
+    private static final int CADENCE = HunterDropPhysics.AIM_AHEAD_TICKS;
     private final HunterRoute route;
     private final Key<BlockPos> block;
     private static final int FALLBACK_TICKS = 120;
@@ -36,17 +37,34 @@ public final class HunterPlaceUnderFall extends Action {
     private long sentAt;
     private BlockPos sentCell;
     private boolean confirmedNoted;
+    private boolean sentOnce;
+    private final boolean aimAhead;
 
     public HunterPlaceUnderFall(HunterRoute route, Key<BlockPos> block) {
+        this(route, block, false);
+    }
+
+    public HunterPlaceUnderFall(HunterRoute route, Key<BlockPos> block, boolean aimAhead) {
         super("place-obsidian-in-the-fall");
         this.route = route;
         this.block = block;
+        this.aimAhead = aimAhead;
+    }
+
+    static long initialSentAt(long tick, boolean aimAheadFirst) { return aimAheadFirst ? tick : tick - CADENCE; }
+
+    static boolean waiting(long tick, long sentAt) { return tick - sentAt < CADENCE; }
+
+    private boolean deepEnough(Sensors sensors) {
+        var floor = HunterGroundBelow.scan(route.world(), route.world().feet());
+        return floor == null || HunterDropPhysics.aimAheadApplies(sensors.feetY() - floor.cell().getY(), sensors.velocityY());
     }
 
     @Override
     protected void onActionStart(TickContext ctx) {
         startedAt = ctx.tick();
-        sentAt = ctx.tick() - CADENCE;
+        sentAt = initialSentAt(ctx.tick(), aimAhead && deepEnough(ctx.sensors()));
+        sentOnce = false;
         sentCell = null;
         confirmedNoted = false;
         route.pendingCells().resetCount();
@@ -76,20 +94,41 @@ public final class HunterPlaceUnderFall extends Action {
                 lost(ctx, feetAbove ? "rejected" : "passed");
             }
             holdReady(route, ctx);
-            if (ctx.tick() - sentAt < CADENCE) return new Running("obsidian sent, waiting to stand on a block");
+            if (waiting(ctx.tick(), sentAt)) {
+                if (!sentOnce) aimAhead(ctx);
+                return new Running(sentOnce ? "obsidian sent, waiting to stand on a block" : "aiming before the first obsidian");
+            }
             return send(ctx);
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
     }
 
-    private NodeResult send(TickContext ctx) {
-        ClientPlayerEntity player = route.world().client().player;
+    private List<BlockPos> candidateCells(TickContext ctx, ClientPlayerEntity player, BlockPos fallback) {
         List<BlockPos> cells = new ArrayList<>();
-        BlockPos fallback = HunterDropPhysics.driftCompensatedLandingPos(HunterDropPhysics.Motion.of(ctx.sensors()));
         if (catchable(fallback, ctx.tick()) && PlacementUtils.canPlace(fallback, false)) cells.add(fallback);
         for (BlockPos cell : AirCatch.cells(player.getEntityPos(), player.getVelocity(), player.getEyePos(), cell -> catchable(cell, ctx.tick()))) {
             if (!cells.contains(cell)) cells.add(cell);
         }
+        return cells;
+    }
+
+    private void aimAhead(TickContext ctx) {
+        ClientPlayerEntity player = route.world().client().player;
+        int slot = route.world().findSlot(stack -> stack.isOf(Items.OBSIDIAN));
+        if (slot < 0) return;
+        BlockPos fallback = HunterDropPhysics.driftCompensatedLandingPos(HunterDropPhysics.Motion.of(ctx.sensors()));
+        for (BlockPos cell : candidateCells(ctx, player, fallback)) {
+            BlockHitResult hit = AirCatch.hit(cell, player.getEyePos(), this::supporting);
+            if (hit == null) continue;
+            aimAt(ctx, player, hit, slot);
+            return;
+        }
+    }
+
+    private NodeResult send(TickContext ctx) {
+        ClientPlayerEntity player = route.world().client().player;
+        BlockPos fallback = HunterDropPhysics.driftCompensatedLandingPos(HunterDropPhysics.Motion.of(ctx.sensors()));
+        List<BlockPos> cells = candidateCells(ctx, player, fallback);
         int slot = route.world().findSlot(stack -> stack.isOf(Items.OBSIDIAN));
         if (cells.isEmpty() || slot < 0) return new Running("no catch cell within reach");
         int budget = AirCatch.blocksPerTick(player.getVelocity().y) + 1;
@@ -108,6 +147,7 @@ public final class HunterPlaceUnderFall extends Action {
         }
         if (!sent) return new Running("no catch cell within reach");
         sentAt = ctx.tick();
+        sentOnce = true;
         route.lava().noteSent(ctx.tick());
         return new Running("obsidian sent, waiting to stand on a block");
     }
@@ -123,7 +163,7 @@ public final class HunterPlaceUnderFall extends Action {
             + " against=" + HunterCellText.of(hit.getBlockPos()) + " face=" + hit.getSide()
             + " obsidian=" + route.world().count(Items.OBSIDIAN) + " pos=" + String.format(java.util.Locale.ROOT, "%.2f,%.2f,%.2f", player.getX(), player.getY(), player.getZ())
             + " v=" + String.format(java.util.Locale.ROOT, "%.3f,%.3f,%.3f", player.getVelocity().x, player.getVelocity().y, player.getVelocity().z)
-            + " airPlace=" + hit.getBlockPos().equals(cell) + " fallback=" + HunterCellText.of(fallback));
+            + " airPlace=" + hit.getBlockPos().equals(cell) + " fallback=" + HunterCellText.of(fallback) + lookNote(ctx, player));
     }
 
     enum Move { SEND, WAIT }
@@ -140,8 +180,18 @@ public final class HunterPlaceUnderFall extends Action {
     }
 
     private void lost(TickContext ctx, String reason) {
-        route.runtime().log("AIR_CATCH_LOST cell=" + HunterCellText.of(sentCell) + " tick=" + ctx.tick() + " reason=" + reason + " obsidian=" + route.world().count(Items.OBSIDIAN));
+        route.runtime().log("AIR_CATCH_LOST cell=" + HunterCellText.of(sentCell) + " tick=" + ctx.tick() + " reason=" + reason + " obsidian=" + route.world().count(Items.OBSIDIAN)
+            + lookNote(ctx, route.world().client().player));
         sentCell = null;
+    }
+
+    static String lookNote(float yaw, float pitch, float serverYaw, float serverPitch, int clientSlot, int serverSlot, long sinceStart) {
+        return String.format(java.util.Locale.ROOT, " look=%.1f,%.1f serverLook=%.1f,%.1f slot=%d/%d sinceStart=%d", yaw, pitch, serverYaw, serverPitch, clientSlot, serverSlot, sinceStart);
+    }
+
+    private String lookNote(TickContext ctx, ClientPlayerEntity player) {
+        return lookNote(player.getYaw(), player.getPitch(), Rotations.serverYaw, Rotations.serverPitch,
+            player.getInventory().getSelectedSlot(), ServerSlot.get().slot(), ctx.tick() - startedAt);
     }
 
     private void aimAt(TickContext ctx, ClientPlayerEntity player, BlockHitResult hit, int slot) {

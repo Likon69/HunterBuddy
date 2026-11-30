@@ -87,7 +87,7 @@ public final class HunterAirAnchorTree {
 
     private static Node leasedPlacement(HunterRoute route, Key<BlockPos> anchor, boolean crossing) {
         Node placement = new Timeout(PLACE_TICKS, new WithLease(Set.of(Resource.SLOT, Resource.LOOK, Resource.INTERACT), LeasePolicy.WAIT,
-            new HunterPlaceUnderFall(route, anchor)));
+            new HunterPlaceUnderFall(route, anchor, true)));
         if (!crossing) return placement;
         return HunterHoldOnSupport.during(route, () -> null, placement);
     }

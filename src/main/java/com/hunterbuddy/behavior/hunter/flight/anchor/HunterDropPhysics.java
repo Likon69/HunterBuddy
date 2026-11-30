@@ -13,6 +13,9 @@ public final class HunterDropPhysics {
     private static final double DROP_MAX_DRIFT_PER_BLOCK = 0.45;
     private static final double MAXIMUM_RISING_SPEED = 0.02;
     private static final double MINIMUM_FALL_SPEED = -0.1;
+    private static final double AIM_AHEAD_MIN_SPEED = 1.0;
+    private static final double AIM_AHEAD_MARGIN = 1.5;
+    public static final int AIM_AHEAD_TICKS = 2;
 
     private HunterDropPhysics() {}
 
@@ -57,14 +60,28 @@ public final class HunterDropPhysics {
         return null;
     }
 
-    public static Prediction predict(Sensors sensors) { return predict(Motion.of(sensors)); }
+    public static boolean aimAheadApplies(double depth, double verticalSpeed) {
+        return depth >= (2 * AIM_AHEAD_TICKS + 1) * Math.max(Math.abs(verticalSpeed), AIM_AHEAD_MIN_SPEED) + AIM_AHEAD_MARGIN;
+    }
 
-    private static Prediction predict(Motion initial) {
+    public static Prediction predict(Sensors sensors) { return predict(Motion.of(sensors), false); }
+
+    public static Prediction predict(Sensors sensors, boolean aimAhead) { return predict(Motion.of(sensors), aimAhead); }
+
+    private static Prediction predict(Motion initial) { return predict(initial, false); }
+
+    static Prediction predict(Motion initial, boolean aimAhead) {
         Motion motion = initial;
         int tick = 0;
         while (tick < MAX_ANCHOR_TICKS && !anchorMoment(motion)) {
             motion = motion.next();
             tick++;
+        }
+        if (aimAhead) {
+            for (int wait = 0; wait < AIM_AHEAD_TICKS; wait++) {
+                motion = motion.next();
+                tick++;
+            }
         }
         BlockPos cell = driftCompensatedLandingPos(motion);
         return new Prediction(cell, initial.y() - cell.getY(), initial.y() - motion.y(), tick,

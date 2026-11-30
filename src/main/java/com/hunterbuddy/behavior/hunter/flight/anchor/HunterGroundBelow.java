@@ -54,9 +54,14 @@ public final class HunterGroundBelow {
             && !hasLavaNearPlatform(world, floor);
     }
 
+    static HunterDropPhysics.Prediction predictedDrop(Sensors sensors, Floor floor) {
+        double depth = floor == null ? Double.MAX_VALUE : sensors.feetY() - floor.cell().getY();
+        return HunterDropPhysics.predict(sensors, HunterDropPhysics.aimAheadApplies(depth, sensors.velocityY()));
+    }
+
     public static boolean cutForRegear(WorldReader world, Sensors sensors, int lavaMargin) {
         Floor floor = scan(world, HunterDropPhysics.Motion.of(sensors).feet());
-        BlockPos cell = HunterDropPhysics.predict(sensors).cell();
+        BlockPos cell = predictedDrop(sensors, floor).cell();
         Floor predicted = scan(world, new BlockPos(cell.getX(), sensors.feetY(), cell.getZ()));
         return !sensors.inLava() && regearCuttable(floor, predicted);
     }
@@ -71,7 +76,7 @@ public final class HunterGroundBelow {
 
     public static boolean cutForCrossing(WorldReader world, Sensors sensors, int lavaMargin, boolean overWater) {
         Floor floor = scan(world, HunterDropPhysics.Motion.of(sensors).feet());
-        BlockPos cell = HunterDropPhysics.predict(sensors).cell();
+        BlockPos cell = predictedDrop(sensors, floor).cell();
         Floor predicted = scan(world, new BlockPos(cell.getX(), sensors.feetY(), cell.getZ()));
         return !sensors.inLava() && cuttable(floor, cell.getY(), lavaMargin, overWater) && cuttable(predicted, cell.getY(), lavaMargin, overWater);
     }
@@ -157,7 +162,7 @@ public final class HunterGroundBelow {
 
     private static boolean clearOfLava(Sensors sensors, Floor floor, int lavaMargin) {
         if (sensors.inLava() || floor == null) return false;
-        return !floor.lava() || clearsLava(HunterDropPhysics.predict(sensors).cell().getY(), floor.cell().getY(), lavaMargin);
+        return !floor.lava() || clearsLava(predictedDrop(sensors, floor).cell().getY(), floor.cell().getY(), lavaMargin);
     }
 
     public static OptionalDouble lavaGap(WorldReader world, Sensors sensors) {
