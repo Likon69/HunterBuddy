@@ -28,7 +28,7 @@ final class HunterAscentCheckStep extends Action {
         }
         run.begin(route.world(), column, route.outputs().nativeTick());
         run.noteCheck("sky=" + column.skyBlocks() + " solid=" + column.solidBlocks() + " rockets=" + route.world().countMatching(Rockets::isPlain)
-            + " needed=" + HunterAscentCheck.rocketsNeeded(column, HunterAscentCheck.PICKAXE_STONE_BREAK_TICKS, run.handoffBlocks()) + " falling=" + column.falling()
+            + " needed=" + HunterAscentCheck.rocketsNeeded(column, HunterAscentCheck.PICKAXE_STONE_BREAK_TICKS, run.handoffBlocks(), HunterRocketPush.expectedTicks(HunterRocketPush.duration(route.world()))) + " falling=" + column.falling()
             + " water=" + column.water());
         return Success.INSTANCE;
     }

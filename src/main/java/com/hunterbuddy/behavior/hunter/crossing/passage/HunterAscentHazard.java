@@ -35,7 +35,7 @@ final class HunterAscentHazard {
         if (run.miningFailed()) return "mining-above-failed";
         BlockPos target = run.target();
         if (target != null && run.solidAge(target, tick) > HunterAscentCheck.breakBudgetTicks(world, target)) return "block-stays-above";
-        int needed = HunterAscentCheck.rocketsNeeded(reading, run.ticksPerBlock(), run.handoffBlocks());
+        int needed = HunterAscentCheck.rocketsNeeded(reading, run.ticksPerBlock(), run.handoffBlocks(), HunterRocketPush.expectedTicks(HunterRocketPush.duration(world)));
         int have = world.countMatching(Rockets::isPlain);
         if (have < needed) return "rockets-short have=" + have + " needed=" + needed;
         return null;

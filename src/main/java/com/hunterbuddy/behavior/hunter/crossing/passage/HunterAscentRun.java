@@ -18,6 +18,8 @@ final class HunterAscentRun {
     private int rockets;
     private int blocks;
     private long lastRocketTick;
+    private int boostTicks;
+    private int gapTicks;
     private long miningStartTick;
     private long lastClimbLogTick = Long.MIN_VALUE / 2;
     private BlockPos miningBlock;
@@ -76,6 +78,11 @@ final class HunterAscentRun {
         if (hazards.reading() == null) return;
         BlockPos feet = world.feet();
         pinned.note(tick, hazards.reading().ceiling(), feet.getX(), feet.getY(), feet.getZ());
+    }
+
+    void notePush(int boost, int gap) {
+        boostTicks = boost;
+        gapTicks = gap;
     }
 
     void noteRocket(long tick) { rockets++; lastRocketTick = tick; }
@@ -172,12 +179,12 @@ final class HunterAscentRun {
         BlockPos solid = column == null ? null : column.solid();
         String reach = solid == null ? "none" : String.format(java.util.Locale.ROOT, "%.1f", solid.getY() + BLOCK_CENTRE_OFFSET - world.eyes().y());
         log.accept("ROCKET_ASCENT stage=climb y=" + world.feet().getY() + " rockets=" + rockets + " mined=" + blocks + " solid=" + (solid == null ? "none" : solid.toShortString())
-            + " reach=" + reach + " pitch=" + String.format(java.util.Locale.ROOT, "%.0f", world.client().player.getPitch()) + " water=" + (column != null && column.water()));
+            + " boostTicks=" + boostTicks + " gapTicks=" + gapTicks + " reach=" + reach + " pitch=" + String.format(java.util.Locale.ROOT, "%.0f", world.client().player.getPitch()) + " water=" + (column != null && column.water()));
     }
 
     int falling() { return hazards.reading() == null ? 0 : hazards.reading().falling(); }
 
     void note(String stage, int y, String extra) {
-        log.accept("ROCKET_ASCENT stage=" + stage + " rise=" + (y - startY) + " rockets=" + rockets + " blocks=" + blocks + " water=" + (hazards.reading() != null && hazards.reading().water()) + (extra.isEmpty() ? "" : " " + extra));
+        log.accept("ROCKET_ASCENT stage=" + stage + " rise=" + (y - startY) + " rockets=" + rockets + " boostTicks=" + boostTicks + " gapTicks=" + gapTicks + " blocks=" + blocks + " water=" + (hazards.reading() != null && hazards.reading().water()) + (extra.isEmpty() ? "" : " " + extra));
     }
 }
