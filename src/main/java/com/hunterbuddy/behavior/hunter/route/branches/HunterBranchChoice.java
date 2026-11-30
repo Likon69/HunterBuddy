@@ -143,7 +143,8 @@ public final class HunterBranchChoice {
         if (grid == null || crossingSelected) return null;
         Set<String> waiting = ledger.parkedFor(session.dimension(), HunterBranchLedger.CROSSING_NOW);
         return followableFrontiers(grid).stream().filter(branch -> waiting.contains(branch.id()) && !ledger.ended(session.dimension(), branch.id()))
-            .filter(this::retryReady).filter(branch -> knownFrontierPath(grid, branch)).min(Comparator.comparing(HunterFrontier::id)).orElse(null);
+            .filter(this::retryReady).filter(branch -> knownFrontierPath(grid, branch))
+            .min(Comparator.comparingDouble((HunterFrontier branch) -> navigation.distance(branch.target())).thenComparing(HunterFrontier::id)).orElse(null);
     }
 
     public int selectNext() {
