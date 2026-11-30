@@ -76,8 +76,6 @@ public final class HunterBranchRun {
 
     public boolean noCurrentBranch() { return lastKnown == null && !frontierChosen(); }
 
-    public boolean holdsNothing() { return lastKnown == null && frontier == null; }
-
     public HunterBranchState branchState(boolean crossingSelected) {
         return new HunterBranchState(acquisition.acquired(), segment, heading, lastKnown, frontier, modernTrail == null ? 0 : modernTrail.followed(),
             modernTrail == null ? null : modernTrail.snapshot(runState.clockTick()), savedAt(crossingSelected), trailProgressTracker.trailProgress());
