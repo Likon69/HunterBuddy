@@ -31,8 +31,10 @@ final class HunterCrossingDropSite implements HunterDropSite {
     public boolean cutReady(Sensors sensors) {
         boolean unsafeToCut = (check.reused().present() || !check.aim().chosen() || check.aim().cutCaughtByLava() || !sensors.gliding() || !cutSafe(sensors));
         if (unsafeToCut || !HunterRescuedCut.allowed(check.drop().rescues(check.aim().attemptNumber()), sensors, HunterAirborneDanger.groundDistance(check.route().world(), sensors))) return false;
-        return HunterCrossingSiteRule.nearTarget(check, sensors.x(), sensors.z()) && dropColumnAllowed(sensors) && HunterAirAnchorTree.noLavaBelow(check.route());
+        return ready(HunterCrossingSiteRule.flightRule(check, sensors.x(), sensors.z()) != HunterCrossingSiteRule.CutRule.NONE, dropColumnAllowed(sensors), HunterAirAnchorTree.noLavaBelow(check.route()));
     }
+
+    static boolean ready(boolean cutSite, boolean onTrail, boolean noLavaBelow) { return cutSite && onTrail && noLavaBelow; }
 
     @Override
     public boolean crossing() { return true; }

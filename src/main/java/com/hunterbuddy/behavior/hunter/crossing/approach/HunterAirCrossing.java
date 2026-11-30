@@ -100,7 +100,7 @@ public final class HunterAirCrossing {
     private static Node anchorAtCrossingPoint(HunterCheckContext check, HunterCrossingDropSite site, HunterCheckRecord.Result failure) {
         return new Guard(new Condition("predicted-anchor-ready", site::cutReady),
             checkFallback("PLATFORM", new Sequence("anchor-crossing-in-air",
-                new HunterNoteCheckArea(check), new HunterBeginStage(check, "PLATFORM"),
+                new HunterNoteCheckArea(check), new HunterNoteCutRule(check), new HunterBeginStage(check, "PLATFORM"),
                 HunterAirAnchorTree.build(check.route(), check.drop(), site)),
                 new Sequence("note-air-pass-failed-then-shift", new HunterNoteAirPassFailed(check), shiftOrAbort(check, "PLATFORM", failure))))
             .stayWhile(new Condition("cut-committed-or-ready", sensors -> check.drop().cut() != null || site.cutReady(sensors)));

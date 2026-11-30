@@ -13,6 +13,24 @@ public final class HunterCrossingSiteRule {
         return target != null && Math.hypot(target.getX() + 0.5 - x, target.getZ() + 0.5 - z) <= bound(check) && withinOrder(check, x, z);
     }
 
+    public enum CutRule {
+        NEAR("near"), ORDER_96("order-96"), NONE("none");
+
+        private final String label;
+
+        CutRule(String label) { this.label = label; }
+
+        public String label() { return label; }
+    }
+
+    public static CutRule flightRule(HunterCheckContext check, double x, double z) {
+        return flightRule(nearTarget(check, x, z), check.airAttemptFailed(), ordered(check), withinOrder(check, x, z));
+    }
+
+    static CutRule flightRule(boolean near, boolean airAttemptFailed, boolean ordered, boolean withinOrder) {
+        return near ? CutRule.NEAR : airAttemptFailed && ordered && withinOrder ? CutRule.ORDER_96 : CutRule.NONE;
+    }
+
     public static boolean withinOrder(HunterCheckContext check, double x, double z) {
         return !ordered(check) || Math.hypot(check.journey().source().x() - x, check.journey().source().z() - z) <= HunterCrossingTargets.SHIFT_REACH_BLOCKS;
     }
