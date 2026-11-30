@@ -26,7 +26,9 @@ public final class HunterStepOnto extends Action {
     private final boolean running;
     private final boolean stoppedByServerRollback;
     private int ticks;
+    private long setbacksAtStart;
     private boolean rollbackNoted;
+    private boolean stepUpNoted;
 
     public HunterStepOnto(HunterCheckContext check, Supplier<BlockPos> target) { this(check, target, false, FINAL_REACH); }
 
@@ -42,7 +44,7 @@ public final class HunterStepOnto extends Action {
     }
 
     @Override
-    protected void onActionStart(TickContext ctx) { ticks = 0; rollbackNoted = false; }
+    protected void onActionStart(TickContext ctx) { ticks = 0; rollbackNoted = false; stepUpNoted = false; setbacksAtStart = ctx.sensors().setbacks(); }
 
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
@@ -62,6 +64,13 @@ public final class HunterStepOnto extends Action {
             double dz = cell.getZ() + 0.5 - sensors.z();
             if (sensors.onGround() && sensors.feetY() == cell.getY() && Math.hypot(dx, dz) <= reach) return Success.INSTANCE;
             if (sensors.y() < cell.getY() - 1.1 || sensors.y() > cell.getY() + 2) return fail(FailureCode.UNREACHABLE, "aerial walk exceeds one block of height");
+            boolean stepUp = cell.getY() > sensors.feetY();
+            if (stepUp && !stepUpNoted && sensors.setbacks() > setbacksAtStart) {
+                stepUpNoted = true;
+                check.route().runtime().log("STEP_UP_REFUSED_BLOCKS feet=" + world.feet().toShortString() + " target=" + cell.toShortString() + " column=" + column(world, world.feet(), 0, 0)
+                    + " ahead=" + column(world, world.feet(), Integer.signum((int) Math.round(dx)), Integer.signum((int) Math.round(dz))) + " targetColumn=" + column(world, cell.down(), 0, 0)
+                    + " pending=" + check.route().pendingCells().anyPending(check.route().runState().clockTick()) + " setbacks=" + (sensors.setbacks() - setbacksAtStart));
+            }
             if (running) HunterManualWalk.run(check.route().outputs(), ctx.owner(), sensors, dx, dz, edgeAhead(world, sensors, dx, dz));
             else {
                 ticks++;
@@ -74,6 +83,15 @@ public final class HunterStepOnto extends Action {
             return new Running("walking on the aerial portal structure");
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
+    }
+
+    private static String column(WorldReader world, BlockPos feet, int dx, int dz) {
+        StringBuilder text = new StringBuilder();
+        for (int dy = -1; dy <= 3; dy++) {
+            BlockPos pos = feet.add(dx, dy, dz);
+            text.append(dy).append(':').append(world.loaded(pos) ? net.minecraft.registry.Registries.BLOCK.getId(world.state(pos).getBlock()).getPath() : "unloaded").append(dy < 3 ? "," : "");
+        }
+        return "[" + text + "]";
     }
 
     private static boolean edgeAhead(WorldReader world, Sensors sensors, double dx, double dz) {

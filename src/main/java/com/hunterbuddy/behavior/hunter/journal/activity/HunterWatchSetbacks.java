@@ -21,6 +21,19 @@ public final class HunterWatchSetbacks extends Action {
     private long seen = -1;
     private long contextAt = -CONTEXT_GAP_TICKS;
     private boolean wasGliding;
+    private static final int ENTRY_FIRST_TICKS = 30;
+    private static final int ENTRY_AROUND_TICKS = 10;
+    private static final int ENTRY_LAST_TICKS = 10;
+    private final java.util.List<String> entryFirst = new java.util.ArrayList<>();
+    private final Deque<String> entryRecent = new ArrayDeque<>();
+    private final Deque<String> entryLast = new ArrayDeque<>();
+    private final java.util.List<String> entryBeforeBurst = new java.util.ArrayList<>();
+    private final java.util.List<String> entryAfterBurst = new java.util.ArrayList<>();
+    private boolean entryActive;
+    private boolean entryBurstSeen;
+    private int entryAfterLeft;
+    private long entrySetbacksAtStart;
+    private long entryLastTotal;
 
     public HunterWatchSetbacks(HunterRoute route) {
         super("watch-server-setbacks");
@@ -38,7 +51,9 @@ public final class HunterWatchSetbacks extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             long total = ctx.sensors().setbacks();
+            trackEntry(total);
             noteTick(ctx);
+            noteEntryBurst(total);
             if (seen >= 0 && total > seen) {
                 route.runtime().log(HunterSetbackLine.of(total - seen, total, route.branch().stage(), HunterActivity.current().action(),
                     ctx.sensors().movementHolder(), route.world().client().player != null && route.world().client().player.isSneaking(),
@@ -59,14 +74,79 @@ public final class HunterWatchSetbacks extends Action {
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
     }
 
+    private boolean enterStageActive() {
+        var check = route.crossingRun().skip();
+        return check != null && "ENTER".equals(check.stages().current());
+    }
+
+    private void trackEntry(long total) {
+        boolean entering = enterStageActive();
+        if (entering && !entryActive) {
+            entryActive = true;
+            entryBurstSeen = false;
+            entryAfterLeft = 0;
+            entrySetbacksAtStart = total;
+            entryLastTotal = total;
+            entryFirst.clear();
+            entryRecent.clear();
+            entryLast.clear();
+            entryBeforeBurst.clear();
+            entryAfterBurst.clear();
+        }
+        if (!entering && entryActive) {
+            entryActive = false;
+            long during = total - entrySetbacksAtStart;
+            route.runtime().log("PORTAL_ENTRY_TRACE result=" + (during > 0 ? "setback" : "ok") + " setbacks=" + during + " first=[" + String.join(" | ", entryFirst)
+                + "] beforeFirstBurst=[" + String.join(" | ", entryBeforeBurst) + "] afterFirstBurst=[" + String.join(" | ", entryAfterBurst) + "] last=[" + String.join(" | ", entryLast) + "]");
+        }
+    }
+
+    private void noteEntryBurst(long total) {
+        if (!entryActive) return;
+        if (!entryBurstSeen && total > entryLastTotal) {
+            entryBurstSeen = true;
+            entryBeforeBurst.addAll(entryRecent);
+            entryAfterLeft = ENTRY_AROUND_TICKS;
+        }
+        entryLastTotal = total;
+    }
+
     private void noteTick(TickContext ctx) {
         var player = route.world().client().player;
         if (player == null) return;
         var keys = player.input.playerInput;
+        String sentNow = String.valueOf(sentMovement.take());
         if (ticks.size() == TICKS_KEPT) ticks.removeFirst();
         ticks.addLast(String.format(Locale.ROOT, "t%d %s%s%s%s%s%s%s g=%s sn=%s pos=%.2f,%.2f,%.2f v=%.3f,%.3f,%.3f yaw=%.0f", ctx.tick(),
             keys.forward() ? "W" : "", keys.backward() ? "S" : "", keys.left() ? "A" : "", keys.right() ? "D" : "", keys.jump() ? "J" : "", keys.sneak() ? "C" : "",
             keys.sprint() ? "R" : "", player.isOnGround() ? 1 : 0, player.isSneaking() ? 1 : 0, player.getX(), player.getY(), player.getZ(),
-            player.getVelocity().x, player.getVelocity().y, player.getVelocity().z, player.getYaw()) + " sent=" + sentMovement.take());
+            player.getVelocity().x, player.getVelocity().y, player.getVelocity().z, player.getYaw()) + " sent=" + sentNow);
+        if (entryActive) addEntryTick(ctx, player, keys, sentNow);
+    }
+
+    private void addEntryTick(TickContext ctx, net.minecraft.client.network.ClientPlayerEntity player, net.minecraft.util.PlayerInput keys, String sentNow) {
+        var feet = route.world().feet();
+        var check = route.crossingRun().skip();
+        net.minecraft.util.math.BlockPos base = null;
+        if (check != null) {
+            var site = check.portalState().site();
+            var shape = check.portal(check.targetDimension());
+            base = site != null ? site.origin() : shape != null ? shape.base() : null;
+        }
+        String line = "t" + ctx.tick() + " " + (keys.forward() ? "W" : "") + (keys.backward() ? "S" : "") + (keys.left() ? "A" : "") + (keys.right() ? "D" : "")
+            + (keys.jump() ? "J" : "") + (keys.sneak() ? "C" : "") + (keys.sprint() ? "R" : "") + " pos=" + player.getX() + "," + player.getY() + "," + player.getZ()
+            + " g=" + (player.isOnGround() ? 1 : 0) + " hc=" + (player.horizontalCollision ? 1 : 0) + " vc=" + (player.verticalCollision ? 1 : 0)
+            + " under=" + blockName(feet.down()) + " feetBlock=" + blockName(feet) + " base=" + (base == null ? "none" : base.toShortString() + ":" + blockName(base) + "/" + blockName(base.up()))
+            + " sent=" + sentNow;
+        if (entryFirst.size() < ENTRY_FIRST_TICKS) entryFirst.add(line);
+        if (entryRecent.size() == ENTRY_AROUND_TICKS) entryRecent.removeFirst();
+        entryRecent.addLast(line);
+        if (entryBurstSeen && entryAfterLeft > 0) { entryAfterBurst.add(line); entryAfterLeft--; }
+        if (entryLast.size() == ENTRY_LAST_TICKS) entryLast.removeFirst();
+        entryLast.addLast(line);
+    }
+
+    private String blockName(net.minecraft.util.math.BlockPos pos) {
+        return route.world().loaded(pos) ? net.minecraft.registry.Registries.BLOCK.getId(route.world().state(pos).getBlock()).getPath() : "unloaded";
     }
 }

@@ -398,11 +398,13 @@ public final class HunterMapScreen extends HunterScaledScreen {
         if (pointPlacement.active()) { pointPlacement.place(probe.cellAt(new HunterGroundPoint(click.x(), click.y()))); return; }
         if (!showsThePlayersDimension()) return;
         confirmations.reset();
-        targetSelection.choose(dimension, probe.target(HunterAtlasMaps.atlas(server, dimension)));
+        HunterAtlasTarget picked = probe.target(HunterAtlasMaps.atlas(server, dimension));
+        targetSelection.choose(dimension, picked);
         panels.revealTop();
         HunterAtlasCanvas.Hover hit = probe.hit(HunterAtlasMaps.atlas(server, dimension));
         selection.chooseLine(hit == null ? null : hit.line(), (click.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0, server, dimension);
-        noteSelection(click, "reason=" + (hit == null ? "empty" : "branch") + " " + probe.hitReport());
+        noteSelection(click, "reason=" + (hit == null ? "empty" : "branch") + " target=" + picked.kind()
+            + (picked.kind() == HunterAtlasTarget.Kind.MARK ? " mark=" + picked.mark().id() + " marker=" + picked.mark().marker() : "") + " " + probe.hitReport());
     }
 
     public static void mcpSelection(String server, HunterDimension dimension, List<String> ids, Map<String, Double> lengths) {
