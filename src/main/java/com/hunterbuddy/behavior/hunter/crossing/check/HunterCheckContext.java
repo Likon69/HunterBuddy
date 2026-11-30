@@ -196,6 +196,14 @@ public final class HunterCheckContext {
         }
         return false;
     }
+
+    public boolean feetInsideOwnPortal(HunterDimension target) {
+        HunterPortalShape own = portal(target);
+        if (own == null) return false;
+        var player = route.world().client().player;
+        BlockPos feet = BlockPos.ofFloored(player.getX(), Math.floor(player.getBoundingBox().minY), player.getZ());
+        return HunterPortalShape.portal(route.world(), feet) && own.contains(feet);
+    }
     public boolean cooldownInsidePortal() { return !route.passage().armed() && route.world().client().player.hasPortalCooldown(); }
     public boolean portalCooldownOver() { return !route.world().client().player.hasPortalCooldown(); }
 

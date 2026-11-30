@@ -44,7 +44,7 @@ public final class HunterArmPassage extends Action {
         try {
             var route = check.route();
             HunterPortalShape portal = check.portal(target);
-            if (!route.passage().armed() && check.portalContact() && route.passage().arm(target)
+            if (!route.passage().armed() && check.feetInsideOwnPortal(target) && route.passage().arm(target)
                 && target == check.targetDimension()) {
                 check.journey().armPassage(route);
                 if (check.outcome().flags().contains("REUSED_SOURCE")) HunterPortalFrames.rememberBorrowed(route, check.originDimension(), portal, HunterPortalFrames.ARM, check.id());

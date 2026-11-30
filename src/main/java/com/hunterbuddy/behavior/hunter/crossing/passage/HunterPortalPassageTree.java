@@ -107,7 +107,7 @@ public final class HunterPortalPassageTree {
                 new Condition("already-inside-opening", sensors -> check.portal(passage.target()).contains(check.route().world().feet())
                     && HunterPortalShape.portal(check.route().world(), check.route().world().feet())),
                 new ReactiveSelector("inside-portal-or-walk",
-                    guard("inside-portal-block", check::portalContact, new Succeed()),
+                    guard("inside-portal-block", () -> check.feetInsideOwnPortal(passage.target()), new Succeed()),
                     guard("outside-portal-block", () -> true, walkToOpening(passage))))
                 .propagateFailures()));
     }
@@ -121,11 +121,19 @@ public final class HunterPortalPassageTree {
 
     private static Node manualAerialEntry(Passage passage) {
         HunterCheckContext check = passage.check();
+        Supplier<BlockPos> opening = () -> check.reused().stand() != null ? check.reused().stand().offset(check.reused().normal().getOpposite())
+            : check.portalState().site().origin().up();
         return new Sequence("manual-aerial-entry",
             walk(passage, "approach-opening", () -> check.reused().stand() != null ? check.reused().stand()
                 : check.portalState().site().stand().offset(check.portalState().site().front().getOpposite()), true, HunterManualWalk.RUN_DISTANCE),
-            walk(passage, "step-inside-opening", () -> check.reused().stand() != null ? check.reused().stand().offset(check.reused().normal().getOpposite())
-                : check.portalState().site().origin().up(), true, HunterStepOnto.FINAL_REACH));
+            groundIntoOpening(passage, opening));
+    }
+
+    private static Node groundIntoOpening(Passage passage, Supplier<BlockPos> opening) {
+        HunterCheckContext check = passage.check();
+        return new Deferred("step-inside-opening", () -> new Timeout(passage.stepTicks(), HunterPortalWalkTrace.build(check, "step-inside-opening", opening,
+            new Selector("ground-entry-or-note", new Timeout(WALK_TICKS, GroundTravel.withoutBreaking(opening.get(), check.route().baritone(), check.route().outputs())),
+                new HunterNoteGroundEntryFailure(check, opening)))));
     }
 
     private static Node walk(Passage passage, String name, Supplier<BlockPos> point) {
