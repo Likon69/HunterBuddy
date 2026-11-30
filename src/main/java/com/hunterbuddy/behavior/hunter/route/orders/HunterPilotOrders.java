@@ -299,7 +299,7 @@ public final class HunterPilotOrders {
         else {
             replaceOrder(id);
             crossingOrders.cancelCrossing();
-            if (branch.following()) forced = id;
+            if (branch.following() && position.grid() != null && position.grid().trailMap().engaged() != null) forced = id;
             else beginDirect(id, exit.attach(), null);
         }
     }
