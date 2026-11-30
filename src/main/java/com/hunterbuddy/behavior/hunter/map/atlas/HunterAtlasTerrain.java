@@ -79,12 +79,13 @@ public final class HunterAtlasTerrain {
     boolean failed() { return failed; }
     HunterAtlasData.Bounds bounds() { return bounds; }
     Map<Long, HunterAtlasTerrainTile> tiles() { return published; }
+    public int tileCount() { return published.size(); }
     public boolean loading() { return !ready || revision == 0 && busy.get(); }
     public boolean importing() { return !ready || !imports.isEmpty(); }
 
     public boolean trailAt(long cell) {
         HunterAtlasTerrainTile tile = published.get(HunterRegion.key(HunterCell.x(cell), HunterCell.z(cell)));
-        return tile != null && tile.cell(HunterRegion.indexOf(HunterCell.x(cell), HunterCell.z(cell))) >= HunterAtlasTerrainTile.TRAIL;
+        return tile != null && HunterAtlasTerrainTile.isTrail(tile.cell(HunterRegion.indexOf(HunterCell.x(cell), HunterCell.z(cell))));
     }
 
     public Set<Long> flownChunks(int minX, int minZ, int maxX, int maxZ) {

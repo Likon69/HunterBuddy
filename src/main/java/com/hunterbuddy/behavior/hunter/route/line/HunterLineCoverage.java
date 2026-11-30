@@ -41,7 +41,10 @@ public final class HunterLineCoverage {
         }
     }
 
-    void follow(List<HunterLineTrack> edited) { tracks = edited; }
+    void follow(List<HunterLineTrack> edited) {
+        tracks = edited;
+        for (int at = 0; at < edited.size() && at < distinct.size(); at++) distinct.get(at).addAll(edited.get(at).cells());
+    }
 
     List<List<Long>> snapshot() { return covered.stream().map(set -> (List<Long>) new ArrayList<>(set)).toList(); }
 

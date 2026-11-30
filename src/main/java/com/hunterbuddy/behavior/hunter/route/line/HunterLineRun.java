@@ -9,6 +9,7 @@ import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchControl;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterSettings;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterPlayerView;
+import com.hunterbuddy.behavior.hunter.map.atlas.HunterLineZone;
 import com.hunterbuddy.behavior.hunter.search.HunterSearchSlots;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRunState;
 import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteSession;
@@ -128,7 +129,9 @@ public final class HunterLineRun {
         skipped.clear();
         lineDimension = session.dimension().opposite();
         double toArrival = session.dimension().project(1);
-        lineTracks = HunterLineVisits.launched(origin, tracks, toArrival, player, runtime, session, text);
+        HunterDimension planned = lineDimension;
+        lineTracks = HunterLineVisits.launched(origin, tracks, toArrival, player, runtime, session, text,
+            cell -> HunterLineZone.contains(runtime.world().server(), planned, cell));
         if (lineTracks.isEmpty()) {
             clearPlannedLine();
             return;
@@ -345,7 +348,7 @@ public final class HunterLineRun {
             HunterLineTrack planned = lineTracks.get(track);
             Integer cut = skipped.get(track);
             if (cut == null) drawn.add(planned);
-            else if (cut > 0) drawn.add(new HunterLineTrack(planned.id(), planned.cells(), planned.vertices().subList(0, cut), planned.reachable(), planned.kinds().subList(0, cut)));
+            else if (cut > 0) drawn.add(new HunterLineTrack(planned.id(), planned.cells(), planned.vertices().subList(0, cut), planned.reachable(), planned.kinds().subList(0, cut), planned.detour()));
         }
         return drawn;
     }

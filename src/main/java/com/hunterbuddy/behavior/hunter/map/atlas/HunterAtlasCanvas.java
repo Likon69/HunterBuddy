@@ -80,6 +80,8 @@ public final class HunterAtlasCanvas {
 
     public static HunterAtlasCanvas drawingOn(Surface surface, View view, Set<String> selected) { return new HunterAtlasCanvas(surface, view, NOWHERE, selected); }
     public HunterAtlasGlyphs glyphs() { return glyphs; }
+
+    public void refusal(long cell, int color) { glyphs.cross(point(HunterCell.x(cell) + .5, HunterCell.z(cell) + .5), color); }
     public Hover hover() { return hover; }
     public String terrainLabel(HunterAtlas atlas) { HunterGroundPoint world = worldAt(mouse); return frame(atlas, 1).terrainAt(world.x(), world.z()); }
 

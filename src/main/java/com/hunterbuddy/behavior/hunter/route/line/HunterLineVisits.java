@@ -9,7 +9,10 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.function.Consumer;
+import java.util.function.LongPredicate;
 
 public final class HunterLineVisits {
     private static final int NOTHING_FLOWN = -1;
@@ -28,10 +31,10 @@ public final class HunterLineVisits {
     }
 
     static List<HunterLineTrack> launched(HunterLineOrigin origin, List<HunterLineTrack> tracks, double toArrival, HunterPlayerView player, HunterRouteRuntime runtime,
-                                          HunterRouteSession session, String text) {
+                                          HunterRouteSession session, String text, LongPredicate zone) {
         if (origin != HunterLineOrigin.SELECTION) return List.copyOf(tracks);
         List<HunterLineTrack> ordered = HunterLineOrder.of(tracks, player.x() / 16 * toArrival, player.z() / 16 * toArrival);
-        return launch(ordered, HunterLineVisitStore.take(runtime.world().server(), session.dimension()), toArrival, player.viewDistance(), runtime::log, text);
+        return launch(ordered, HunterLineVisitStore.take(runtime.world().server(), session.dimension()), toArrival, player.viewDistance(), runtime::log, text, zone);
     }
 
     static int advance(List<HunterLineTrack> tracks, int track, int index, Consumer<String> log) {
@@ -39,12 +42,12 @@ public final class HunterLineVisits {
         return index + 1;
     }
 
-    static List<HunterLineTrack> launch(List<HunterLineTrack> tracks, List<Long> placed, double factor, int view, Consumer<String> log, String order) {
+    static List<HunterLineTrack> launch(List<HunterLineTrack> tracks, List<Long> placed, double factor, int view, Consumer<String> log, String order, LongPredicate zone) {
         List<HunterLineTrack> result = tracks;
         for (long cell : placed) {
             long projected = projected(cell, factor);
-            List<HunterLineTrack> next = add(result, 0, NOTHING_FLOWN, projected, view);
-            log.accept(next == result ? "LINE_VISIT_REFUSED cell=" + HunterCell.x(projected) + "," + HunterCell.z(projected) + " reason=outside the corridor of the line"
+            List<HunterLineTrack> next = add(result, 0, NOTHING_FLOWN, projected, view, zone);
+            log.accept(next == result ? "LINE_VISIT_REFUSED cell=" + HunterCell.x(projected) + "," + HunterCell.z(projected) + " reason=outside the drawn zone of the line"
                 : "LINE_VISIT_ADDED cell=" + HunterCell.x(projected) + "," + HunterCell.z(projected) + " at=before order=" + order);
             result = next;
         }
@@ -65,8 +68,8 @@ public final class HunterLineVisits {
         return HunterCell.key((int) Math.floor((HunterCell.x(cell) + 0.5) * factor), (int) Math.floor((HunterCell.z(cell) + 0.5) * factor));
     }
 
-    public static List<HunterLineTrack> add(List<HunterLineTrack> tracks, int current, int index, long cell, int view) {
-        int owner = ownerOf(tracks, cell);
+    public static List<HunterLineTrack> add(List<HunterLineTrack> tracks, int current, int index, long cell, int view, LongPredicate zone) {
+        int owner = ownerOf(tracks, cell, zone);
         if (owner < 0 || contains(tracks, cell)) return tracks;
         HunterLineTrack track = tracks.get(owner);
         HunterPolyline.Projection near = HunterPolyline.project(track.vertices(), HunterPolyline.point(cell));
@@ -87,7 +90,7 @@ public final class HunterLineVisits {
             vertices.add(position + 1, foot(track.vertices(), near.cursor()));
             kinds.add(position + 1, HunterRouteKind.VISIT_RETURN);
         }
-        return replaced(tracks, target, edited, vertices, kinds, view);
+        return replaced(tracks, target, edited, vertices, kinds, view, addedAround(edited, cell, view, zone));
     }
 
     public static List<HunterLineTrack> remove(List<HunterLineTrack> tracks, int current, int index, long cell, int view) {
@@ -108,7 +111,7 @@ public final class HunterLineVisits {
                 if (dropReturn) { vertices.remove(at + 1); kinds.remove(at + 1); }
                 if (dropPoint) { vertices.remove(at); kinds.remove(at); }
                 else kinds.set(at, HunterRouteKind.TRUNK);
-                return replaced(tracks, owner, track, vertices, kinds, view);
+                return replaced(tracks, owner, track, vertices, kinds, view, withoutVisit(track, vertices, kinds, cell, view));
             }
         }
         return tracks;
@@ -125,9 +128,51 @@ public final class HunterLineVisits {
 
     private static boolean contains(List<HunterLineTrack> tracks, long cell) { return cells(tracks).contains(cell); }
 
-    private static int ownerOf(List<HunterLineTrack> tracks, long cell) {
+    private static int ownerOf(List<HunterLineTrack> tracks, long cell, LongPredicate zone) {
         for (int at = 0; at < tracks.size(); at++) if (tracks.get(at).cells().contains(cell)) return at;
-        return -1;
+        if (!zone.test(cell)) return -1;
+        int nearest = -1;
+        double best = Double.POSITIVE_INFINITY;
+        for (int at = 0; at < tracks.size(); at++) {
+            if (tracks.get(at).vertices().size() < 2) continue;
+            double distance = HunterPolyline.project(tracks.get(at).vertices(), HunterPolyline.point(cell)).distance();
+            if (distance < best) {
+                best = distance;
+                nearest = at;
+            }
+        }
+        return nearest;
+    }
+
+    private record Footprint(List<Long> cells, List<Long> detour) {}
+
+    private static boolean near(long visit, long cell, int view) {
+        long dx = HunterCell.x(cell) - HunterCell.x(visit), dz = HunterCell.z(cell) - HunterCell.z(visit);
+        return dx * dx + dz * dz <= (long) view * view;
+    }
+
+    private static Footprint addedAround(HunterLineTrack track, long visit, int view, LongPredicate zone) {
+        LongSet known = new LongOpenHashSet(track.cells());
+        List<Long> cells = new ArrayList<>(track.cells());
+        List<Long> detour = new ArrayList<>(track.detour());
+        for (int dx = -view; dx <= view; dx++) for (int dz = -view; dz <= view; dz++) {
+            long cell = HunterCell.key(HunterCell.x(visit) + dx, HunterCell.z(visit) + dz);
+            if (near(visit, cell, view) && zone.test(cell) && known.add(cell)) {
+                cells.add(cell);
+                detour.add(cell);
+            }
+        }
+        return new Footprint(cells, detour);
+    }
+
+    private static Footprint withoutVisit(HunterLineTrack track, List<Long> vertices, List<HunterRouteKind> kinds, long removed, int view) {
+        List<Long> stillVisited = new ArrayList<>();
+        for (int at = 0; at < vertices.size(); at++) if (kinds.get(at) == HunterRouteKind.VISIT) stillVisited.add(vertices.get(at));
+        LongSet gone = new LongOpenHashSet();
+        for (long cell : track.detour()) if (near(removed, cell, view) && stillVisited.stream().noneMatch(visit -> near(visit, cell, view))) gone.add(cell);
+        if (gone.isEmpty()) return new Footprint(track.cells(), track.detour());
+        return new Footprint(track.cells().stream().filter(cell -> !gone.contains(cell.longValue())).toList(),
+            track.detour().stream().filter(cell -> !gone.contains(cell.longValue())).toList());
     }
 
     private static long foot(List<Long> vertices, double cursor) {
@@ -139,9 +184,10 @@ public final class HunterLineVisits {
             (int) Math.round(HunterCell.z(from) + (HunterCell.z(to) - HunterCell.z(from)) * t));
     }
 
-    private static List<HunterLineTrack> replaced(List<HunterLineTrack> tracks, int at, HunterLineTrack old, List<Long> vertices, List<HunterRouteKind> kinds, int view) {
+    private static List<HunterLineTrack> replaced(List<HunterLineTrack> tracks, int at, HunterLineTrack old, List<Long> vertices, List<HunterRouteKind> kinds, int view,
+                                                  Footprint footprint) {
         List<HunterLineTrack> result = new ArrayList<>(tracks);
-        result.set(at, new HunterLineTrack(old.id(), old.cells(), vertices, HunterLineTracks.reach(vertices, old.cells(), view), kinds));
+        result.set(at, new HunterLineTrack(old.id(), footprint.cells(), vertices, HunterLineTracks.reach(vertices, footprint.cells(), view), kinds, footprint.detour()));
         return List.copyOf(result);
     }
 }

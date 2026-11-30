@@ -147,6 +147,9 @@ public final class HunterAtlas {
 
     public boolean inCorridor(long cell) { return veil.contains(cell); }
 
+    public int veilSize() { return veil.size(); }
+
+
     public Set<Long> visits() { return visits; }
 
     public void visits(Set<Long> next) { visits = frozen(next); }

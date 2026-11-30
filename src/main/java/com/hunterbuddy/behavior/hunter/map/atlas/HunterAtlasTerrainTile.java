@@ -13,6 +13,7 @@ public final class HunterAtlasTerrainTile {
     static final byte UNKNOWN = 0;
     static final byte OUTSIDE = 1;
     static final byte TRAIL = 2;
+    static boolean isTrail(byte state) { return state >= TRAIL; }
     static final byte COVERED = 3;
     static final byte FLOWN = 4;
     static final byte AGE_NONE = 0;

@@ -125,7 +125,7 @@ public final class HunterLineOrder {
     }
 
     private static HunterLineTrack reversed(HunterLineTrack track) { return new HunterLineTrack(track.id(), track.cells(), track.vertices().reversed(), track.reachable(),
-        HunterRouteKind.reversedPath(track.kinds())); }
+        HunterRouteKind.reversedPath(track.kinds()), track.detour()); }
 
     static String describe(List<HunterLineTrack> ordered, List<HunterLineTrack> planned, HunterGroundPoint entry, long millis) {
         double x = entry.x(), z = entry.z();

@@ -10,6 +10,8 @@ import com.hunterbuddy.behavior.hunter.journal.activity.HunterActivity;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasCanvas;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasData;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasMaps;
+import com.hunterbuddy.behavior.hunter.map.atlas.HunterLineZone;
+import com.hunterbuddy.behavior.hunter.route.line.HunterLineVisitRefusals;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasPlan;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasScene;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasTarget;
@@ -60,6 +62,7 @@ import org.lwjgl.glfw.GLFW;
 
 public final class HunterMapScreen extends HunterScaledScreen {
     private static final int LAVA_MENU_GAP = 4;
+    private static final long BOT_REFUSAL_MS = 4000;
     private static final int STOP_WIDTH = 76;
     private static final int MARGIN = HunterMapLayout.MARGIN;
     private static final int TITLE_GAP = 2 * HunterMapButtonMetrics.ACTION_PADDING;
@@ -99,7 +102,7 @@ public final class HunterMapScreen extends HunterScaledScreen {
         this.server = server;
         this.dimension = dimension;
         visits = HunterMapVisits.forMap(server, () -> this.dimension);
-        pointPlacement = new HunterMapPointPlacement(() -> this.dimension, this::pointsEditable, this::inCorridor, visits, line -> HunterBuddyAddon.LOG.info("HunterBot " + line));
+        pointPlacement = new HunterMapPointPlacement(() -> this.dimension, this::pointsEditable, new PlacementCorridor(), visits, line -> HunterBuddyAddon.LOG.info("HunterBot " + line));
         rendering = new HunterMapRender(new HunterMapRender.Sources(server, () -> this.dimension, () -> overlay),
             new HunterMapRender.Display(this, () -> textRenderer, this::view, () -> showsThePlayersDimension() && !menusOpen(),
                 new HunterMapFooterBar.Commands(this::orderActive, this::cancelOrder, this::openLava, () -> toggleMenu(HunterMapMenus.Kind.HELP))), selection, area);
@@ -273,6 +276,9 @@ public final class HunterMapScreen extends HunterScaledScreen {
         HunterAtlasCanvas canvas = rendering.drawMap(context, mouseX, mouseY,
             showsThePlayersDimension() ? HunterAtlasCanvas.Layer.PRIMARY : HunterAtlasCanvas.Layer.READ_ONLY);
         canvas.selected(chosenTarget());
+        if (pointPlacement.refusalVisible(System.currentTimeMillis())) canvas.refusal(pointPlacement.refusedCell(), HunterMapTheme.DESTRUCTIVE_TEXT);
+        var botRefusal = HunterLineVisitRefusals.recent(server, System.currentTimeMillis(), BOT_REFUSAL_MS);
+        if (botRefusal != null) canvas.refusal(botRefusal.cell(), HunterMapTheme.DESTRUCTIVE_TEXT);
         drawPanels(context, mouse);
         renderWidgets(context, mouseX, mouseY, delta);
         drawControls(context, mouse);
@@ -315,10 +321,12 @@ public final class HunterMapScreen extends HunterScaledScreen {
         HunterMapFont.draw(context, textRenderer, Text.literal(HunterMapFont.trim(textRenderer, "HUNTERBOT", Math.max(0, controlsLeft - MARGIN * 2))).formatted(Formatting.BOLD), MARGIN * 2,
             (HunterMapButtonMetrics.BAR - HunterMapFont.height(textRenderer)) / 2 + 1, HunterMapTheme.TITLE);
         drawState(context, controlsLeft);
-        String contextLabel = pointPlacement.active() ? pointPlacement.message()
+        var botRefusal = HunterLineVisitRefusals.recent(server, System.currentTimeMillis(), BOT_REFUSAL_MS);
+        String contextLabel = pointPlacement.active() ? botRefusal != null ? "POINT REFUSED BY THE LINE: " + botRefusal.reason() + " | Esc: done" : pointPlacement.message()
             : !showsThePlayersDimension() ? "READ ONLY - view the bot dimension to issue orders" : "";
         if (!contextLabel.isEmpty()) HunterMapFont.draw(context, textRenderer, HunterMapFont.trim(textRenderer, contextLabel, width - MARGIN * 2), MARGIN,
-            mapTop() - HunterMapLayout.CONTEXT_STATUS_HEIGHT, HunterMapTheme.HIGHLIGHT);
+            mapTop() - HunterMapLayout.CONTEXT_STATUS_HEIGHT, pointPlacement.active() && (botRefusal != null || pointPlacement.status() == HunterMapPointPlacement.Status.OUTSIDE_CORRIDOR)
+                ? HunterMapTheme.DESTRUCTIVE_TEXT : HunterMapTheme.HIGHLIGHT);
     }
 
     private void drawState(DrawContext context, int controlsLeft) {
@@ -368,9 +376,16 @@ public final class HunterMapScreen extends HunterScaledScreen {
         return HunterMapPointsAccess.editable(showsThePlayersDimension(), !selection.ids().isEmpty(), atlas.lineHere(), atlas.lineThere());
     }
 
+    private final class PlacementCorridor implements HunterMapPointPlacement.Corridor {
+        @Override public boolean contains(long cell) { return inCorridor(cell); }
+
+        @Override public String describe(long cell) { return HunterLineZone.describe(server, dimension, cell); }
+    }
+
     private boolean inCorridor(long cell) {
         var atlas = HunterAtlasMaps.atlas(server, dimension);
-        if (atlas.lineHere() || !atlas.lineThere()) return atlas.inCorridor(cell);
+        if (atlas.lineHere()) return HunterLineZone.contains(server, dimension, cell);
+        if (!atlas.lineThere()) return atlas.inCorridor(cell);
         return HunterAtlasMaps.atlas(server, dimension.opposite()).inCorridor(HunterLineVisits.projected(cell, dimension.project(1)));
     }
 

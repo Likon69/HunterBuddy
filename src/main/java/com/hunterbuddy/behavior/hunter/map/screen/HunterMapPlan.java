@@ -38,6 +38,7 @@ public final class HunterMapPlan {
         Key key = new Key(route.lineRun().plannedTracks(), route.lineRun().skippedCount(), route.lineRun().seenCount(), point);
         long keyDone = System.nanoTime();
         if (key.equals(published)) {
+            restoreVeil(server, dimension, key.tracks());
             noteSlow(route, "same-key", started, returnPointDone, keyDone, keyDone, keyDone, keyDone);
             return;
         }
@@ -63,6 +64,12 @@ public final class HunterMapPlan {
             + "ms key=" + (compared - returnPointDone) / NANOS_PER_MILLI + "ms corridor=" + (corridorDone - compared) / NANOS_PER_MILLI
             + "ms plan=" + (planDone - corridorDone) / NANOS_PER_MILLI + "ms atlas=" + (finished - planDone) / NANOS_PER_MILLI
             + "ms total=" + (finished - started) / NANOS_PER_MILLI + "ms");
+    }
+
+    private void restoreVeil(String server, HunterDimension dimension, List<HunterLineTrack> tracks) {
+        if (HunterAtlasMaps.atlas(server, dimension).veilSize() > 0) return;
+        corridorOf = null;
+        publishCorridor(server, dimension, tracks);
     }
 
     private void retire(String server, HunterDimension line) {

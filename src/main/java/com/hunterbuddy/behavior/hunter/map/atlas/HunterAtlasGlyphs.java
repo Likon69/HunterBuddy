@@ -18,6 +18,7 @@ public final class HunterAtlasGlyphs {
     private static final int GOAL_DOT_RADIUS = 5;
     private static final int GOAL_DOT_MIN_RADIUS = 2;
     private static final int GOAL_DASH = 3;
+    private static final int CROSS_ARM = 5;
     private static final double ARROW_TIP = 10.5;
     private static final double ARROW_TAIL = 10.5;
     private static final double ARROW_NOTCH = 6.5;
@@ -35,6 +36,14 @@ public final class HunterAtlasGlyphs {
             double angle = 2 * Math.PI * step / RING_STEPS;
             int x = (int) Math.round(centre.x() + Math.cos(angle) * RING_RADIUS), y = (int) Math.round(centre.z() + Math.sin(angle) * RING_RADIUS);
             if (inside(x, y)) surface.box(x, y, x + 1, y + 1, color);
+        }
+    }
+
+    public void cross(HunterGroundPoint centre, int color) {
+        for (int step = -CROSS_ARM; step <= CROSS_ARM; step++) {
+            int x = (int) Math.round(centre.x()) + step, up = (int) Math.round(centre.z()) + step, down = (int) Math.round(centre.z()) - step;
+            if (inside(x, up)) surface.box(x, up, x + 1, up + 1, color);
+            if (inside(x, down)) surface.box(x, down, x + 1, down + 1, color);
         }
     }
 

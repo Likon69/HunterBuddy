@@ -46,7 +46,7 @@ public final class HunterAtlasScene {
         boolean trailAt(double x, double z) {
             int cx = (int) Math.floor(x), cz = (int) Math.floor(z);
             HunterAtlasTerrainTile tile = tiles.get(HunterRegion.key(cx, cz));
-            return tile != null && tile.cell(Math.floorMod(cz, 32) * 32 + Math.floorMod(cx, 32)) >= HunterAtlasTerrainTile.TRAIL;
+            return tile != null && HunterAtlasTerrainTile.isTrail(tile.cell(Math.floorMod(cz, 32) * 32 + Math.floorMod(cx, 32)));
         }
         String terrainAt(double x, double z) {
             int cx = (int) Math.floor(x), cz = (int) Math.floor(z);
@@ -186,7 +186,7 @@ public final class HunterAtlasScene {
                 Math.floorDiv(z * HunterRegion.CHUNKS, step)), tile.strongestPalette(), HunterAtlasTerrainTile::stronger);
             else for (int index = 0; index < HunterRegion.CHUNKS * HunterRegion.CHUNKS; index++) {
                 byte state = tile.cell(index);
-                if (state < HunterAtlasTerrainTile.TRAIL) continue;
+                if (!HunterAtlasTerrainTile.isTrail(state)) continue;
                 long bucket = HunterCell.key(Math.floorDiv(x * HunterRegion.CHUNKS + index % HunterRegion.CHUNKS, step),
                     Math.floorDiv(z * HunterRegion.CHUNKS + index / HunterRegion.CHUNKS, step));
                 strongest.merge(bucket, HunterAtlasTerrainTile.palette(state, tile.age(index)), HunterAtlasTerrainTile::stronger);

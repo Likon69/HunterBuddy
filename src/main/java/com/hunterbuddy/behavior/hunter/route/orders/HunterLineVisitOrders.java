@@ -1,12 +1,15 @@
 package com.hunterbuddy.behavior.hunter.route.orders;
 
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterPlayerView;
+import com.hunterbuddy.behavior.hunter.map.atlas.HunterLineZone;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
 import com.hunterbuddy.behavior.hunter.route.line.HunterLineRun;
 import com.hunterbuddy.behavior.hunter.route.line.HunterLineTrack;
+import com.hunterbuddy.behavior.hunter.route.line.HunterLineVisitRefusals;
 import com.hunterbuddy.behavior.hunter.route.line.HunterLineVisits;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import java.util.List;
+import java.util.function.LongPredicate;
 
 final class HunterLineVisitOrders {
     private final HunterLineRun lineRun;
@@ -26,11 +29,16 @@ final class HunterLineVisitOrders {
             runtime.log("LINE_VISIT_REFUSED cell=" + cell + " reason=no line in that dimension");
             return;
         }
+        LongPredicate zone = point -> HunterLineZone.contains(runtime.world().server(), lineRun.lineDimension(), point);
         List<HunterLineTrack> before = lineRun.plannedTracks();
-        lineRun.retrack((tracks, track, index) -> add ? HunterLineVisits.add(tracks, track, index, order.cell(), player.viewDistance())
+        lineRun.retrack((tracks, track, index) -> add ? HunterLineVisits.add(tracks, track, index, order.cell(), player.viewDistance(), zone)
             : HunterLineVisits.remove(tracks, track, index, order.cell(), player.viewDistance()));
         boolean changed = before != lineRun.plannedTracks();
-        if (!changed) runtime.log("LINE_VISIT_REFUSED cell=" + cell + " reason=" + (add ? "outside the corridor or already a point" : "not a point of the line"));
+        if (!changed) {
+            String why = add ? "outside the drawn zone or already a point" : "not a point of the line";
+            runtime.log("LINE_VISIT_REFUSED cell=" + cell + " reason=" + why);
+            HunterLineVisitRefusals.refuse(runtime.world().server(), order.cell(), why, System.currentTimeMillis());
+        }
         else if (add) runtime.log("LINE_VISIT_ADDED cell=" + cell + " at=during order=" + lineRun.lineText());
         else runtime.log("LINE_VISIT_REMOVED cell=" + cell);
     }
