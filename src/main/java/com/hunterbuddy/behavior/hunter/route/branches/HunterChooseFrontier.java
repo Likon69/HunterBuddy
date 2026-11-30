@@ -23,7 +23,11 @@ public final class HunterChooseFrontier extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             if (!route.choice().frontierReady(route.crossingRun().skipSelected())) return new Running("reading saved frontier without loading remote cells");
-            if (route.choice().next() == null) { route.branch().exhaustFrontiers(); return Success.INSTANCE; }
+            if (route.choice().next() == null) {
+                route.runtime().log("FRONTIER_NONE " + route.choice().discardSummary());
+                route.branch().exhaustFrontiers();
+                return Success.INSTANCE;
+            }
             int count = route.choice().selectNext();
             route.branch().chooseFrontier(route.choice().next());
             if (route.choice().unknownPath(route.branch().frontier())) route.branch().beginLineReach(route.branch().frontier());

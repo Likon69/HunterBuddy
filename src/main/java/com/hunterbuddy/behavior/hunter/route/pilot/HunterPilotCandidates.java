@@ -54,6 +54,7 @@ final class HunterPilotCandidates {
     private String decided = "";
 
     private String refusals = "";
+    private Boolean frontGoalPresent;
 
     private String searchKey = "";
 
@@ -103,6 +104,12 @@ final class HunterPilotCandidates {
         long refusing = System.nanoTime();
         refusals = goalsRun.frontGoal() == null ? goalsRun.refusals(terrain, goalsRun::unavailable) : "";
         runState.noteTiming(HunterMeasurements::refusals, System.nanoTime() - refusing);
+        boolean present = goalsRun.frontGoal() != null;
+        if (frontGoalPresent != null && frontGoalPresent != present) {
+            runtime.log("GOAL_SOURCE_FLIP to=" + (present ? "AHEAD" : "BRANCH") + " refusals=[" + goalsRun.refusals(terrain, goalsRun::unavailable) + "] outcome="
+                + goalsRun.frontPlan().outcome() + " pathLen=" + goalsRun.frontPlan().path().size() + " endMode=" + goalsRun.endMode());
+        }
+        frontGoalPresent = present;
         runState.noteTiming(HunterMeasurements::searches, searchRuns);
         searchRuns = 0;
         position.grid().measurements().fronts(System.nanoTime() - started);

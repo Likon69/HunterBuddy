@@ -21,6 +21,7 @@ public final class HunterKnownFollow {
     private String logged = "";
     private boolean active;
     private String stopped = "";
+    private String sizes = "";
 
     public HunterKnownFollow(Consumer<String> log) { this.log = log; }
 
@@ -57,6 +58,7 @@ public final class HunterKnownFollow {
     }
 
     public Optional<HunterFrontPath.Found> plan(HunterTrailMap map, HunterFrontTerrain terrain, long here, int radius, Predicate<HunterFrontPath.Found> usable) {
+        sizes = "";
         String id = map.engaged();
         if (id == null) return stop("no-branch", 0);
         if (map.offBranch()) return stop("off-branch", 0);
@@ -64,8 +66,10 @@ public final class HunterKnownFollow {
         if (onward.size() < 2 && hop(map, id, onward)) onward = map.onward(2 * radius);
         List<Long> ahead = new ArrayList<>();
         for (int at = 1; at < onward.size() && terrain.trail(onward.get(at)); at++) ahead.add(onward.get(at));
+        sizes = " onward=" + onward.size() + " known=" + ahead.size() + " followed=" + followed.size();
         if (ahead.isEmpty()) return stop("gap", 0);
         List<Long> fresh = ahead.stream().takeWhile(cell -> !followed.contains(cell)).toList();
+        sizes += " fresh=" + fresh.size() + " radius=" + radius;
         if (fresh.isEmpty() || fresh.size() < ahead.stream().filter(cell -> !followed.contains(cell)).count()) return stop("already-followed", ahead.size());
         return path(id, onward.getFirst(), fresh, terrain, here, usable);
     }
@@ -134,7 +138,8 @@ public final class HunterKnownFollow {
     private Optional<HunterFrontPath.Found> stop(String reason, int ahead) {
         active = false;
         stopped = reason;
-        note("stop:" + reason, () -> "KNOWN_STOP reason=" + reason + " ahead=" + ahead);
+        String detail = sizes;
+        note("stop:" + reason, () -> "KNOWN_STOP reason=" + reason + " ahead=" + ahead + detail);
         return Optional.empty();
     }
 

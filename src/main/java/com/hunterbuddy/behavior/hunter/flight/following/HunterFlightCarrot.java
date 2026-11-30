@@ -181,6 +181,7 @@ final class HunterFlightCarrot {
                 List<HunterGroundPoint> along = trail.extendedToMinimumUnlessGoalNear(followed, here,
                     new HunterGroundPoint(goal.getX() + 0.5, goal.getZ() + 0.5));
                 logCarrotReturn(followed, ahead, goal, here);
+                logCarrotGoal(followed, along, goal);
                 return aimed(new HunterPathResult.Ready<>(along), sensors, distance);
             }
         }
@@ -231,6 +232,20 @@ final class HunterFlightCarrot {
         long end = ahead.getLast();
         route.runtime().log("CARROT_RETURN points=" + followed.size() + " lastDistance=" + Math.round(here.distanceTo(followed.getLast()))
             + " pathEndToGoal=" + Math.round(Math.hypot(HunterCell.x(end) * 16.0 + 8 - goal.getX() - 0.5, HunterCell.z(end) * 16.0 + 8 - goal.getZ() - 0.5)));
+    }
+
+    private void logCarrotGoal(List<HunterGroundPoint> followed, List<HunterGroundPoint> along, BlockPos goal) {
+        if (!second.open()) return;
+        HunterGroundPoint target = new HunterGroundPoint(goal.getX() + 0.5, goal.getZ() + 0.5);
+        route.runtime().log("CARROT_GOAL carrot=" + Math.round(along.getLast().x()) + "," + Math.round(along.getLast().z()) + " goal=" + goal.getX() + "," + goal.getZ()
+            + " followedToGoal=" + Math.round(followed.getLast().distanceTo(target)) + " carrotToGoal=" + Math.round(along.getLast().distanceTo(target))
+            + " decision=" + carrotDecision(followed, along, target));
+    }
+
+    private static String carrotDecision(List<HunterGroundPoint> followed, List<HunterGroundPoint> along, HunterGroundPoint target) {
+        if (along.size() > followed.size() && along.getLast().distanceTo(target) < 0.01) return "goal-added-as-last-point";
+        if (along.size() != followed.size()) return "extended-to-minimum";
+        return HunterTrailCarrot.endsAtGoal(followed, target) ? "path-ends-at-goal" : "unchanged";
     }
 
     private String returnPathReason(Sensors sensors, long to) {

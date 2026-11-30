@@ -87,6 +87,22 @@ public final class HunterBranchChoice {
         observations.clearEnds();
     }
 
+    public String discardSummary() {
+        HunterGrid grid = runtime.regions().grid();
+        if (grid == null) return "grid=none";
+        Long2ByteOpenHashMap cells = new Long2ByteOpenHashMap();
+        int notFollowable = 0, ended = 0, notEligible = 0, noKnownPath = 0, usable = 0;
+        for (HunterFrontier branch : grid.frontier().values()) {
+            if (!followable(grid, branch)) notFollowable++;
+            else if (ledger.ended(session.dimension(), branch.id())) ended++;
+            else if (!(resuming ? retryReady(branch) : openOrWoken(branch))) notEligible++;
+            else if (!knownFrontierPath(grid, branch, navigation.travelDistance(grid, player.x() / 16, player.z() / 16, branch.target(), cells))) noKnownPath++;
+            else usable++;
+        }
+        return "frontiers=" + grid.frontier().size() + " notFollowable=" + notFollowable + " ended=" + ended + " notEligible=" + notEligible
+            + " noKnownPath=" + noKnownPath + " usableAfterRules=" + usable + " resuming=" + resuming;
+    }
+
     public HunterFrontier best(boolean crossingSelected) {
         linkUnseenFrontiers();
         HunterFrontier waiting = branchParkedForCrossing(crossingSelected);
