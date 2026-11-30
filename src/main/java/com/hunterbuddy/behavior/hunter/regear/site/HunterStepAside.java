@@ -37,7 +37,7 @@ public final class HunterStepAside extends Action {
             if (!box.known() || !HunterRegearBox.occupies(route.world(), cell) || ++ticks > LIMIT) return Success.INSTANCE;
             BlockPos target = box.farthestFloor(cell);
             Sensors sensors = ctx.sensors();
-            HunterManualWalk.toward(route.outputs(), ctx.owner(), sensors, target.getX() + 0.5 - sensors.x(), target.getZ() + 0.5 - sensors.z(), ticks);
+            HunterManualWalk.toward(route.outputs(), ctx.owner(), sensors, target.getX() + 0.5 - sensors.x(), target.getZ() + 0.5 - sensors.z());
             return new Running("stepping away from the box cell " + cell.toShortString());
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }

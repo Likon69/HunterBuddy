@@ -59,6 +59,7 @@ public final class HunterCenterOnBox extends Action {
             double distance = Math.hypot(dx, dz);
             boolean atLevel = sensors.feetY() == center.getY() + 1;
             ticks++;
+            if (atLevel && sensors.onGround() && route.world().feet().getX() == center.getX() && route.world().feet().getZ() == center.getZ()) return centered(box);
             if (atLevel && distance < (ticks == 1 ? startWithin : DONE_DISTANCE)) return centered(box);
             boolean inAir = !sensors.onGround() && !sensors.gliding();
             if (!inAir && (goalTick < 0 || ticks - goalTick <= GOAL_TICKS)) {
@@ -71,7 +72,7 @@ public final class HunterCenterOnBox extends Action {
                 box.requestForget("the box cannot be reached on foot");
                 return new Running("forgetting the box that cannot be reached on foot");
             }
-            if (!inAir && !baritoneActive && ticks > STALL_TICKS) HunterManualWalk.toward(route.outputs(), ctx.owner(), sensors, dx, dz, ticks);
+            if (!inAir && !baritoneActive && ticks > STALL_TICKS) HunterManualWalk.toward(route.outputs(), ctx.owner(), sensors, dx, dz);
             if (ticks > (initial ? INITIAL_TICKS : RECENTER_TICKS)) return initial ? settle(ctx, box, sensors, atLevel) : Success.INSTANCE;
             return new Running("centering distance=" + distance);
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }

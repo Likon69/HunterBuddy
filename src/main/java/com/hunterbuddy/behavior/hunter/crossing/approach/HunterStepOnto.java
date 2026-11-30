@@ -63,7 +63,10 @@ public final class HunterStepOnto extends Action {
             if (sensors.onGround() && sensors.feetY() == cell.getY() && Math.hypot(dx, dz) <= reach) return Success.INSTANCE;
             if (sensors.y() < cell.getY() - 1.1 || sensors.y() > cell.getY() + 2) return fail(FailureCode.UNREACHABLE, "aerial walk exceeds one block of height");
             if (running) HunterManualWalk.run(check.route().outputs(), ctx.owner(), sensors, dx, dz, edgeAhead(world, sensors, dx, dz));
-            else HunterManualWalk.toward(check.route().outputs(), ctx.owner(), sensors, dx, dz, ++ticks);
+            else {
+                ticks++;
+                HunterManualWalk.toward(check.route().outputs(), ctx.owner(), sensors, dx, dz);
+            }
             float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
             if (cell.getY() > sensors.feetY() && Math.abs(Conditions.wrap(yaw - sensors.yaw())) < 30) {
                 check.route().outputs().movement(ctx.owner(), new MovementIntent(true, false, false, false, sensors.onGround(), true, false));

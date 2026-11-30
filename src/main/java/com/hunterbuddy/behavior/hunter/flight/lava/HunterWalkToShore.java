@@ -38,7 +38,8 @@ public final class HunterWalkToShore extends Action {
             if (!HunterLavaShore.standable(route.world(), cell)) return fail(FailureCode.NOT_CONFIRMED, "shore cell is no longer a dry standing cell");
             Sensors sensors = ctx.sensors();
             if (sensors.onGround() && !sensors.inLava() && HunterLavaTerrain.feet(sensors).equals(cell)) return Success.INSTANCE;
-            HunterManualWalk.toward(route.outputs(), ctx.owner(), sensors, cell.getX() + 0.5 - sensors.x(), cell.getZ() + 0.5 - sensors.z(), ++ticks);
+            ticks++;
+            HunterManualWalk.toward(route.outputs(), ctx.owner(), sensors, cell.getX() + 0.5 - sensors.x(), cell.getZ() + 0.5 - sensors.z());
             route.outputs().movement(ctx.owner(), new MovementIntent(true, false, false, false, sensors.inLava() || sensors.onGround(), false, false));
             return new Running("moving to the dry cell " + cell.toShortString());
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }

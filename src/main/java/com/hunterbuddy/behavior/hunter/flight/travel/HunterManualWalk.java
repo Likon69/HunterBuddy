@@ -15,11 +15,11 @@ public final class HunterManualWalk {
 
     private HunterManualWalk() {}
 
-    public static void toward(Outputs outputs, String owner, Sensors sensors, double dx, double dz, int tick) {
+    public static void toward(Outputs outputs, String owner, Sensors sensors, double dx, double dz) {
         double distance = Math.hypot(dx, dz);
         float yawDiff = yawDifference(sensors, dx, dz);
         turn(outputs, owner, sensors, yawDiff);
-        MovementIntent intent = crawlIntent(distance, yawDiff, tick);
+        MovementIntent intent = crawlIntent(distance, yawDiff);
         if (intent != null) outputs.movement(owner, intent);
     }
 
@@ -30,10 +30,10 @@ public final class HunterManualWalk {
         if (intent != null) outputs.movement(owner, intent);
     }
 
-    static MovementIntent crawlIntent(double distance, float yawDiff, int tick) {
+    static MovementIntent crawlIntent(double distance, float yawDiff) {
+        if (distance <= PULSE_DISTANCE) return new MovementIntent(false, false, false, false, false, false, false);
         if (Math.abs(yawDiff) >= ALIGNED_DEGREES) return null;
-        boolean forward = distance > RUN_DISTANCE || distance > PULSE_DISTANCE && tick % 3 == 0;
-        return new MovementIntent(forward, false, false, false, false, distance < SNEAK_DISTANCE, false);
+        return new MovementIntent(true, false, false, false, false, distance < SNEAK_DISTANCE, false);
     }
 
     static MovementIntent runIntent(float yawDiff, boolean sneak) {

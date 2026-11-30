@@ -41,7 +41,8 @@ public final class HunterClimbOntoBlock extends Action {
             if (sensors.onGround() && !sensors.inLava() && HunterLavaTerrain.feet(sensors).equals(cell.up())) return Success.INSTANCE;
             if (ticks % CLIMB_LOG_TICKS == 0) route.runtime().log("LAVA_CLIMB feet=" + sensors.feetX() + "," + sensors.feetY() + "," + sensors.feetZ()
                 + " block=" + cell.toShortString() + " onGround=" + sensors.onGround() + " inLava=" + sensors.inLava() + " ticks=" + ticks);
-            HunterManualWalk.toward(route.outputs(), ctx.owner(), sensors, cell.getX() + 0.5 - sensors.x(), cell.getZ() + 0.5 - sensors.z(), ++ticks);
+            ticks++;
+            HunterManualWalk.toward(route.outputs(), ctx.owner(), sensors, cell.getX() + 0.5 - sensors.x(), cell.getZ() + 0.5 - sensors.z());
             route.outputs().movement(ctx.owner(), new MovementIntent(true, false, false, false, true, false, false));
             return new Running("swimming and jumping onto the placed block " + cell.toShortString());
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
