@@ -70,7 +70,7 @@ public final class HunterMapLegend implements HunterMapMenu {
             int left = x + PADDING + SWATCH + PADDING;
             drawSymbol(context, row, x + PADDING, top);
             if (row.symbol() == HunterMapLegendContent.Symbol.SECTION) left = x + PADDING;
-            String label = row.marker() == null ? row.label() : row.marker().letter + "  " + row.label();
+            String label = row.marker() == null ? row.label() : row.marker().tag + "  " + row.label();
             HunterMapFont.draw(context, text, HunterMapFont.trim(text, label, Math.max(0, x + width - PADDING - left)), left, top, row.color());
             if (viewport.mouse().x() >= x && viewport.mouse().x() < x + width && viewport.mouse().y() >= top && viewport.mouse().y() < top + rowHeight) tooltip = label;
         }

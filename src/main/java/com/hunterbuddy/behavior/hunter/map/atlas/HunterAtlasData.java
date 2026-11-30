@@ -17,16 +17,17 @@ public final class HunterAtlasData {
     public enum Marker {
         BOT_PORTAL(HunterMapTheme.PORTAL_BOT, "Bot portal (built)", "H"), USER_PORTAL(HunterMapTheme.PORTAL_USER, "User portal", "U"),
         PORTAL(HunterMapTheme.PORTAL_SEEN, "Seen portal", "P"), USED_PORTAL(HunterMapTheme.PORTAL_USED, "Bot portal (borrowed)", "P"),
-        CANDIDATE(0xff42ded1, "Interest point"), CLOSED(0xffff4545, "Closed end"),
-        FRONTIER(0xffffdf45, "Frontier"), JUNCTION(0xffc0c9d2, "Junction"), BASE(0xffff2a2a, "Found base"),
+        CANDIDATE(0xff42ded1, "Interest point", "", "I"), CLOSED(0xffff4545, "Closed end", "", "C"),
+        FRONTIER(0xffffdf45, "Frontier", "", "F"), JUNCTION(0xffc0c9d2, "Junction", "", "J"), BASE(0xffff2a2a, "Found base", "", "B"),
         REFUSED_BOT_PORTAL(HunterMapTheme.PORTAL_REFUSED, "Refused bot portal (built)", "H"), REFUSED_USER_PORTAL(HunterMapTheme.PORTAL_REFUSED, "Refused user portal", "U"),
         REFUSED_PORTAL(HunterMapTheme.PORTAL_REFUSED, "Refused seen portal", "P"), REFUSED_USED_PORTAL(HunterMapTheme.PORTAL_REFUSED, "Refused bot portal (borrowed)", "P");
 
         public final int color;
         public final String label;
         public final String letter;
-        Marker(int color, String label) { this(color, label, ""); }
-        Marker(int color, String label, String letter) { this.color = color; this.label = label; this.letter = letter; }
+        public final String tag;
+        Marker(int color, String label, String letter) { this(color, label, letter, letter); }
+        Marker(int color, String label, String letter, String tag) { this.color = color; this.label = label; this.letter = letter; this.tag = tag; }
 
         public boolean portal() { return !letter.isEmpty(); }
 

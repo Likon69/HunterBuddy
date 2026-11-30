@@ -96,7 +96,7 @@ final class HunterMapRender {
         HunterAtlas atlas = HunterAtlasMaps.atlas(server, dimension.get());
         HunterAtlasScene.Group group = canvas.group(atlas);
         if (group != null) shortTooltip(context, group.marks().size() == 1 ? markText(atlas,
-            group.marks().getFirst()) : HunterAtlasGroupLabel.of(group) + (targetShown.getAsBoolean() ? " | Click to select" : " | Click to zoom"), mouseX, mouseY, group.color());
+            group.marks().getFirst()) : HunterAtlasGroupLabel.of(group) + (targetShown.getAsBoolean() ? " | Click to select" : " | Click to zoom"), mouseX, mouseY, group.principal().color);
         else {
             HunterAtlasTarget target = canvas.target(atlas);
             String terrain = canvas.terrainLabel(atlas);

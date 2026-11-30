@@ -38,7 +38,15 @@ public final class HunterAtlasScene {
                   String followed, HunterAtlasData.Fates fates, Set<Long> veil, HunterAtlasPlan plan, Map<String, Double> widths) {}
     record Hit(HunterAtlasData.Line line, HunterAtlasData.Role role, double x1, double z1, double x2, double z2, double halfWidth) {}
     record Path(Hit hit, HunterAtlasData.Role role) {}
-    public record Group(double x, double z, List<HunterAtlasData.Mark> marks, int color) {}
+    public record Group(double x, double z, List<HunterAtlasData.Mark> marks, HunterAtlasData.Marker principal, boolean uniform) {
+        public static Group of(double x, double z, List<HunterAtlasData.Mark> marks) {
+            Map<HunterAtlasData.Marker, Integer> counts = new java.util.EnumMap<>(HunterAtlasData.Marker.class);
+            for (HunterAtlasData.Mark mark : marks) counts.merge(mark.marker(), 1, Integer::sum);
+            HunterAtlasData.Marker principal = counts.entrySet().stream()
+                .max(Map.Entry.<HunterAtlasData.Marker, Integer>comparingByValue().thenComparing(entry -> -entry.getKey().ordinal())).orElseThrow().getKey();
+            return new Group(x, z, marks, principal, counts.size() == 1);
+        }
+    }
     record Frame(long revision, List<HunterAtlasTerrainTile.Rect> terrain, List<Path> paths, List<Group> groups,
                  Map<Long, List<Hit>> hits, double hitStep, Map<Long, HunterAtlasTerrainTile> tiles, List<HunterAtlasTerrainTile.Rect> trails,
                  List<HunterAtlasTerrainTile.Rect> veil, List<HunterAtlasTerrainTile.Rect> planReached, List<HunterAtlasTerrainTile.Rect> planUnreached, List<HunterAtlasTerrainTile.Rect> planReturn) {
@@ -253,8 +261,7 @@ public final class HunterAtlasScene {
             nearest.add(mark, x, z);
         }
         List<Group> groups = new ArrayList<>();
-        for (MarkerGroup group : collected) groups.add(new Group(group.x / group.marks.size(), group.z / group.marks.size(), List.copyOf(group.marks),
-            group.marks.getFirst().color()));
+        for (MarkerGroup group : collected) groups.add(Group.of(group.x / group.marks.size(), group.z / group.marks.size(), List.copyOf(group.marks)));
         return List.copyOf(groups);
     }
 

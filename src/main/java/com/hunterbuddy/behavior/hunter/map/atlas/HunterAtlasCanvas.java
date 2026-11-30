@@ -128,13 +128,19 @@ public final class HunterAtlasCanvas {
         return origin == PlanOrigin.PROJECTED && path.hit().line() == null && path.role() == HunterAtlasData.Role.ROUTE;
     }
 
+    private static final int GROUP_CHAR_WIDTH = 6;
+
     void drawGroup(HunterAtlasScene.Group group, double factor) {
         HunterGroundPoint p = point(group.x() * factor, group.z() * factor);
         int x = (int) Math.round(p.x()), y = (int) Math.round(p.z());
         if (!inside(x, y)) return;
         if (group.marks().size() > 1) {
-            surface.box(x - 6, y - 5, x + 8, y + 6, 0xee18222e);
-            surface.text(x - 4, y - 4, group.marks().size() > 99 ? "99+" : Integer.toString(group.marks().size()), group.color());
+            HunterAtlasData.Marker principal = group.principal();
+            String count = group.marks().size() > 99 ? "99+" : Integer.toString(group.marks().size());
+            String label = group.uniform() ? principal.tag + count : count;
+            int half = label.length() * GROUP_CHAR_WIDTH / 2 + 2;
+            surface.box(x - half, y - 5, x + half + 1, y + 6, 0xee18222e);
+            surface.text(x - half + 2, y - 4, label, principal.color);
             return;
         }
         HunterAtlasData.Mark mark = group.marks().getFirst();
@@ -227,7 +233,7 @@ public final class HunterAtlasCanvas {
             List<HunterAtlasData.Mark> marks = group.marks().stream().filter(mark -> !mark.marker().portal()).toList();
             if (marks.isEmpty()) continue;
             double next = point(group.x(), group.z()).distanceTo(mouse);
-            if (next < distance) { distance = next; closest = new HunterAtlasScene.Group(group.x(), group.z(), marks, group.color()); }
+            if (next < distance) { distance = next; closest = HunterAtlasScene.Group.of(group.x(), group.z(), marks); }
         }
         return closest;
     }
