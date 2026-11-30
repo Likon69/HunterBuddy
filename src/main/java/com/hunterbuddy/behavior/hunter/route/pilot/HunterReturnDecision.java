@@ -264,7 +264,7 @@ final class HunterReturnDecision {
     private List<HunterExit> continuation(HunterFrontPath.Found closed, long here) {
         if (current.active() || peeks.current() != null || orders.forcedActive()) return List.of();
         return beyond.narrow(forks.groups(closed), openExits().stream().filter(exit -> !exit.id().equals(orders.departedFront())).toList(), here,
-            headings.branchTangent(), position.grid().trailMap().followedHeading(), branch.acquisitionHeading(), headings.midView());
+            headings.branchTangent(), position.grid().trailMap().followedHeading(), branch.acquisitionHeading(), headings.midView(), position.grid()::wasFlown);
     }
 
     private boolean returnsWhileTrailContinues(String cause) {
