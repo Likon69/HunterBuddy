@@ -20,8 +20,9 @@ import com.hunterbuddy.behavior.nodes.timing.Delay;
 import com.hunterbuddy.behavior.nodes.timing.Timeout;
 import com.hunterbuddy.behavior.hunter.regear.site.HunterRegearAirTree;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterObsidianHold;
+import com.hunterbuddy.behavior.hunter.route.relocation.HunterRelocationTree;
 import java.util.function.BooleanSupplier;
-import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 public final class HunterSelectionTree {
@@ -50,23 +51,19 @@ public final class HunterSelectionTree {
     public static Node holdCrossOrderForRegear(HunterRoute route) {
         return holdGuard(() -> HunterMapOrders.crossingOrderPending(route.runtime().world().server())
             && route.crossingRun().skip() == null && !route.crossingApproach().crossingApproachActive() && !route.regear().needed() && holdingForObsidian(route),
-            waitOnTheGround(HunterRegearAirTree.landOnDryFloor(route), sensors -> HunterWaitFloor.safe(route.world(), sensors), route.requests().obsidianHold()::refuse));
+            waitOnTheGround(HunterRegearAirTree.landOnDryFloor(route), sensors -> HunterWaitFloor.safe(route.world(), sensors), reason -> HunterRelocationTree.build(route, reason)));
     }
 
     public static Node holdGuard(BooleanSupplier holding, Node wait) {
         return HunterTreeKit.guard("cross-selection-held-for-regear", holding, wait);
     }
 
-    public static Node waitOnTheGround(Node land, Predicate<Sensors> safeFloor, Consumer<String> refuse) {
+    public static Node waitOnTheGround(Node land, Predicate<Sensors> safeFloor, Function<String, Node> relocate) {
         return new Selector("land-then-wait-or-refuse",
             new Sequence("land-then-wait-still", land, new Selector("wait-only-on-a-safe-floor",
                 new Sequence("safe-floor-wait", new Condition("safe-floor", safeFloor::test), new Delay(Integer.MAX_VALUE)),
-                refusalNode(refuse, "nowhere to wait for the regear: no safe floor"))),
-            refusalNode(refuse, "nowhere to wait for the regear: no dry floor"));
-    }
-
-    private static Node refusalNode(Consumer<String> refuse, String reason) {
-        return new InventoryMilestone("refuse-the-order-explicitly", ctx -> refuse.accept(reason));
+                relocate.apply("no-safe-floor"))),
+            relocate.apply("no-dry-floor"));
     }
 
     private static boolean holdingForObsidian(HunterRoute route) {

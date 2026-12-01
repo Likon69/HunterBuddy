@@ -13,6 +13,7 @@ import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCheckPoint;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossing;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossingOrigin;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
+import com.hunterbuddy.behavior.hunter.route.relocation.HunterUserOrder;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNode;
 import java.util.List;
@@ -51,6 +52,7 @@ public final class HunterEndCrossing extends Action {
                 route.crossingRun().deferCrossing(ctx, check);
                 route.runtime().log("PORTAL_ABORT_DEFERRED check=" + check.id() + " reason=" + check.outcome().detail() + " kept=pending");
             } else if (!check.outcome().persisted()) {
+                if (!check.finished() && !check.failed() && !check.returning() && !check.inPlace() && HunterUserOrder.pending(route)) route.crossingRun().noteExpiredForUserOrder(true);
                 if (!check.finished() && !check.failed()) check.abort("crossing interrupted: " + route.runState().failure(ctx),
                     check.returning() && !check.journey().returned() ? HunterCheckRecord.Result.FAILED_RETURN : HunterCheckRecord.Result.ABORTED);
                 if (saving == null && check.skipNode() != null) saving = route.sessionKeeper().markSkip(check.skipNode(),

@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.crossing.passage;
 
+import com.hunterbuddy.behavior.core.result.ExitReason;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterPlayerView;
@@ -44,6 +45,8 @@ public final class HunterCrossingRun {
 
     private String crossHeadingNode;
     private String crossingFailure;
+    private ExitReason interruption;
+    private boolean expiredForUserOrder;
     private double crossHeading;
     private boolean surfaceExitPending;
     private HunterCheckContext skip;
@@ -172,6 +175,14 @@ public final class HunterCrossingRun {
     public void noteCrossHeadingNode(String value) { crossHeadingNode = value; }
 
     public void noteCrossingFailure(String value) { crossingFailure = value; }
+
+    public void noteInterruption(ExitReason value) { interruption = value; }
+
+    public ExitReason interruption() { return interruption; }
+
+    public void noteExpiredForUserOrder(boolean value) { expiredForUserOrder = value; }
+
+    public boolean expiredForUserOrder() { return expiredForUserOrder; }
 
 
 

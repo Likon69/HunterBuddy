@@ -28,6 +28,8 @@ public final class HunterObsidianHold {
     private Verdict refusal;
     private long heldSince = -1;
     private boolean noted;
+    private String waiting;
+    private String waitingNoted;
 
     public HunterObsidianHold(HunterRegear regear) {
         this(() -> HunterRegearFeasibility.blocker(regear), regear::failureCount, regear::lastFailedStep);
@@ -49,6 +51,10 @@ public final class HunterObsidianHold {
 
     public void logHeld(boolean selectionPending, Consumer<String> log) {
         if (current.kind() == Kind.HOLD && selectionPending && noteHeldOnce()) log.accept("MAP_ORDER kind=cross-selection state=held reason=regear-for-obsidian");
+        if (waiting != null && !waiting.equals(waitingNoted)) {
+            waitingNoted = waiting;
+            log.accept("MAP_ORDER state=waiting reason=" + waiting + " action=obsidian-regear-again");
+        }
     }
 
     public void observe(boolean crossingOrderPending, boolean obsidianShort, long nowMs, long limitMs) {
@@ -68,8 +74,8 @@ public final class HunterObsidianHold {
         String blocker = regearBlocker.get();
         if (blocker == null && siteFailedSinceArrival()) blocker = HunterRegearFeasibility.NO_SITE;
         Verdict verdict = decide(true, blocker, nowMs - heldSince, limitMs);
-        if (verdict.kind() == Kind.REFUSE && verdict.reason().startsWith(TIMEOUT)) refusal = verdict;
-        current = verdict;
+        waiting = verdict.kind() == Kind.REFUSE ? verdict.reason() : null;
+        current = waiting == null ? verdict : HOLD;
     }
 
     public void refuse(String reason) {
@@ -94,6 +100,8 @@ public final class HunterObsidianHold {
 
     private void clear() {
         refusal = null;
+        waiting = null;
+        waitingNoted = null;
         heldSince = -1;
         noted = false;
     }

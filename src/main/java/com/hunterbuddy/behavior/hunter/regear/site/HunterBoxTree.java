@@ -15,6 +15,8 @@ import com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit;
 import com.hunterbuddy.behavior.mc.flight.FlightPlan;
 import com.hunterbuddy.behavior.mc.inventory.InventoryLayout;
 import com.hunterbuddy.behavior.nodes.world.BreakBlock;
+import com.hunterbuddy.behavior.hunter.route.relocation.HunterUserOrder;
+import com.hunterbuddy.behavior.hunter.route.relocation.HunterRelocationTree;
 import com.hunterbuddy.behavior.nodes.flow.Condition;
 import com.hunterbuddy.behavior.nodes.flow.Guard;
 import com.hunterbuddy.behavior.core.runtime.Sensors;
@@ -94,7 +96,10 @@ public final class HunterBoxTree {
     public static Node gatedTakeoff(HunterRoute route) {
         return new Selector("takeoff-while-platform-attempts-left",
             new Sequence("takeoff-for-platform", new Condition("platform-attempts-left", sensors -> route.regear().platformAttemptsLeft()), takeoff(route)),
+            new Sequence("relocate-while-a-user-order-waits", new Condition("user-order-pending", sensors -> HunterUserOrder.pending(route)),
+                HunterRelocationTree.build(route, "no-box-placement")),
             new Fail(FailureCode.UNREACHABLE, "no 2x2 box placement holds here and the platform in the air failed"));
+
     }
 
     public static Node center(HunterRoute route) {

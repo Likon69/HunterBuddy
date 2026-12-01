@@ -95,6 +95,7 @@ public final class HunterCheckContext {
 
     public void saveInterrupted(ExitReason reason) {
         if (outcome.persisted() || outcome.interruptedSaved()) return;
+        route.crossingRun().noteInterruption(reason);
         if (started()) {
             if (!portalState.placed().isEmpty()) outcome.addFlag("SOURCE_FRAME_REMAINS");
             if (!outcome.flags().contains("PERSIST_FAILED")) abort("check interrupted: " + reason,

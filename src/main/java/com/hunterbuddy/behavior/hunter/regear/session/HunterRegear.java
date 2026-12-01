@@ -3,6 +3,7 @@ package com.hunterbuddy.behavior.hunter.regear.session;
 import com.hunterbuddy.behavior.hunter.journal.activity.HunterJournal;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterSettings;
+import com.hunterbuddy.behavior.hunter.route.relocation.HunterRelocation;
 import com.hunterbuddy.behavior.mc.inventory.EquipmentJournal;
 import com.hunterbuddy.behavior.resource.Outputs;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
@@ -89,6 +90,7 @@ public final class HunterRegear {
 
 
     private final HunterRegearRecovery recovery = new HunterRegearRecovery();
+    private final HunterRelocation relocation = new HunterRelocation();
 
     private final Set<BlockPos> rejectedBoxes = new HashSet<>();
     private final HunterRegearPortalExit portalExit = new HunterRegearPortalExit();
@@ -235,6 +237,15 @@ public final class HunterRegear {
         recovery.observeFloor(box, sensors);
     }
 
+    public HunterRelocation relocation() { return relocation; }
+
+    public void restartAfterRelocation() {
+        recovery.resetNeed();
+        box.release(outputs.mining());
+        box.clear();
+        recovery.noteFloorReset();
+    }
+
     public void forgetMissedBox(TickContext ctx) {
         String reason = box.forgetReason();
         if (reason == null) {
@@ -265,6 +276,7 @@ public final class HunterRegear {
             hold.noteCrossingRefused(refusal != null);
             hold.noteCrossingRefusal(refusal);
         }
+        relocation.reset();
         runtime.log("REGEAR_DONE obsidian=" + world.count(Items.OBSIDIAN) + " enderChests=" + needs.enderChests());
         save(ctx, "done");
     }

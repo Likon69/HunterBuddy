@@ -121,6 +121,10 @@ public final class HunterPilot {
 
     public void cancelMapOrder() { orders.cancelMapOrder(); }
 
+    public void waitOrderForRelocation(String reason) { crossingOrders.waitForRelocation(reason); }
+
+    public void orderRelocated() { crossingOrders.relocationResumed(); }
+
     public void enterSelectedBranch(String id) { courseRun.enterSelectedBranch(id, goalsRun, exitsRun); }
 
     public int exitsCreated() { return exitsRun.exitsCreated(); }

@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.route.orders;
 
+import com.hunterbuddy.behavior.core.result.ExitReason;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterSettings;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterPassageZones;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterPlayerView;
@@ -23,6 +24,8 @@ import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNavigation;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNode;
 import java.util.List;
 import java.util.function.Supplier;
+import java.util.EnumSet;
+import java.util.Set;
 
 public final class HunterPilotCrossingOrders {
     private final HunterSkipMemory skipMemory;
@@ -40,8 +43,10 @@ public final class HunterPilotCrossingOrders {
     private String crossNode;
     private boolean crossActive;
     private boolean crossSelected;
+    private static final Set<ExitReason> TECHNICAL_INTERRUPTIONS = EnumSet.of(ExitReason.PREEMPTED, ExitReason.PAUSED, ExitReason.GUARD_LOST, ExitReason.WORLD_CHANGED);
     private HunterNode crossUserNode;
     private HunterDimension crossFrom;
+    private String relocationWait;
     private String crossText = "";
     private List<HunterLineTrack> selectionTracks;
     private boolean crossSelection;
@@ -178,9 +183,25 @@ public final class HunterPilotCrossingOrders {
         boolean selected = context != null && context.skipNode() != null && context.skipNode().id().equals(crossNode);
         String lineText = lineRun.lineText();
         if (selected) {
-            if (!crossSelected) crossingRun.noteCrossingFailure(null);
+            if (!crossSelected) {
+                crossingRun.noteCrossingFailure(null);
+                crossingRun.noteInterruption(null);
+                crossingRun.noteExpiredForUserOrder(false);
+            }
             crossSelected = true;
-            noteCrossing(crossing, HunterOrderState.ACCEPTED, lineText.isEmpty() ? "crossing in progress" : "crossing in progress (" + lineText + ")");
+            if (relocationWait != null) noteCrossing(crossing, HunterOrderState.WAITING, relocationWait);
+            else noteCrossing(crossing, HunterOrderState.ACCEPTED, lineText.isEmpty() ? "crossing in progress" : "crossing in progress (" + lineText + ")");
+        } else if (crossSelected && (technicalInterruption() || crossingRun.expiredForUserOrder())) {
+            String reason = crossingRun.expiredForUserOrder() ? "check expired: the order retries" : "check interrupted: the order resumes";
+            crossSelected = false;
+            crossActive = false;
+            crossingRun.noteCrossingFailure(null);
+            crossingRun.noteInterruption(null);
+            crossingRun.noteExpiredForUserOrder(false);
+            skipMemory.removeSkips(known -> known.user());
+            crossUserNode = cellNode(dimension, crossCell, grid.get());
+            crossNode = crossUserNode.id();
+            noteCrossing(crossing, HunterOrderState.WAITING, reason);
         } else if (crossSelected) finishCrossing(dimension != crossFrom ? HunterOrderState.DONE : HunterOrderState.REFUSED, dimension != crossFrom ? "crossed" : crossFailureText("crossing failed"));
         else if (crossActive && crossingRun.crossingHold().crossingRefused()) finishCrossing(HunterOrderState.REFUSED, String.valueOf(crossingRun.crossingHold().crossingRefusal()));
         else if (!crossActive && dimension != crossFrom) noteCrossing(crossing, HunterOrderState.WAITING, "other-dimension");
@@ -199,6 +220,14 @@ public final class HunterPilotCrossingOrders {
             noteCrossing(crossing, HunterOrderState.ACCEPTED, lineText);
         }
     }
+
+    private boolean technicalInterruption() {
+        return TECHNICAL_INTERRUPTIONS.contains(crossingRun.interruption());
+    }
+
+    public void waitForRelocation(String reason) { relocationWait = reason; }
+
+    public void relocationResumed() { relocationWait = null; }
 
     private String crossFailureText(String fallback) {
         return crossingRun.crossingFailure() != null ? "crossing failed: " + crossingRun.crossingFailure() : fallback;
