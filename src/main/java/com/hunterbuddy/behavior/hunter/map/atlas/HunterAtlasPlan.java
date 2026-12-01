@@ -8,8 +8,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
-public record HunterAtlasPlan(List<Block> blocks, List<List<Long>> route, int percent, int plannedPercent, Long returnCell, int frameChunks) {
-    public static final HunterAtlasPlan NONE = new HunterAtlasPlan(List.of(), List.of(), 0, 0, null, 0);
+public record HunterAtlasPlan(List<Block> blocks, List<List<Long>> route, List<List<Long>> transit, int percent, int plannedPercent, Long returnCell, int frameChunks) {
+    public static final HunterAtlasPlan NONE = new HunterAtlasPlan(List.of(), List.of(), List.of(), 0, 0, null, 0);
     public enum Observation { PREVIEW, OBSERVED, REMAINING }
 
     public record Block(int x, int z, int size, Observation observation) {
@@ -23,11 +23,21 @@ public record HunterAtlasPlan(List<Block> blocks, List<List<Long>> route, int pe
     public HunterAtlasPlan {
         blocks = List.copyOf(blocks);
         route = List.copyOf(route);
+        transit = List.copyOf(transit);
     }
 
     public HunterAtlasPlan scaled(double toOther) {
         List<Block> scaled = blocks.stream().map(block -> block.scaled(toOther)).toList();
-        return new HunterAtlasPlan(scaled, route.stream().map(leg -> scaleLeg(leg, toOther)).toList(), percent, plannedPercent, returnCell == null ? null : scaleCell(returnCell, toOther), (int) Math.ceil(frameChunks * toOther));
+        return new HunterAtlasPlan(scaled, route.stream().map(leg -> scaleLeg(leg, toOther)).toList(), transit.stream().map(leg -> scaleLeg(leg, toOther)).toList(), percent, plannedPercent, returnCell == null ? null : scaleCell(returnCell, toOther), (int) Math.ceil(frameChunks * toOther));
+    }
+
+    public static List<List<Long>> transitBetween(List<HunterLineTrack> tracks) {
+        List<List<Long>> legs = new ArrayList<>();
+        for (int at = 1; at < tracks.size(); at++) {
+            if (tracks.get(at - 1).vertices().isEmpty() || tracks.get(at).vertices().isEmpty()) continue;
+            legs.add(List.of(tracks.get(at - 1).vertices().getLast(), tracks.get(at).vertices().getFirst()));
+        }
+        return legs;
     }
 
     private static List<Long> scaleLeg(List<Long> leg, double toOther) { return leg.stream().map(cell -> scaleCell(cell, toOther)).toList(); }
@@ -55,9 +65,9 @@ public record HunterAtlasPlan(List<Block> blocks, List<List<Long>> route, int pe
         return legs;
     }
 
-    public static HunterAtlasPlan of(List<HunterLineTrack> tracks, Set<Long> seen, Long returnCell) {
+    public static HunterAtlasPlan of(List<HunterLineTrack> tracks, List<List<Long>> transit, Set<Long> seen, Long returnCell) {
         HunterAtlasCoverage.View coverage = HunterAtlasCoverage.of(tracks, seen);
-        return new HunterAtlasPlan(coverage.blocks(), legs(tracks), coverage.percent(), coverage.plannedPercent(), returnCell, HunterLineFrame.radius(tracks));
+        return new HunterAtlasPlan(coverage.blocks(), legs(tracks), transit, coverage.percent(), coverage.plannedPercent(), returnCell, HunterLineFrame.radius(tracks));
     }
 
     public String coverageLabel() {

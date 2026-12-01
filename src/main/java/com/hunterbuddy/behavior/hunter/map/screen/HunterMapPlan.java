@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Set;
 
 public final class HunterMapPlan {
-    private record Key(List<HunterLineTrack> tracks, int skipped, long seen, HunterReturnPlan.Point point) {}
+    private record Key(List<HunterLineTrack> tracks, int skipped, long seen, HunterReturnPlan.Point point, int transit) {}
 
     private HunterDimension shown;
     private Key published;
@@ -35,7 +35,7 @@ public final class HunterMapPlan {
         }
         HunterReturnPlan.Point point = returnPoint(route, dimension);
         long returnPointDone = System.nanoTime();
-        Key key = new Key(route.lineRun().plannedTracks(), route.lineRun().skippedCount(), route.lineRun().seenCount(), point);
+        Key key = new Key(route.lineRun().plannedTracks(), route.lineRun().skippedCount(), route.lineRun().seenCount(), point, route.lineRun().transitLegs().size());
         long keyDone = System.nanoTime();
         if (key.equals(published)) {
             restoreVeil(server, dimension, key.tracks());
@@ -50,7 +50,7 @@ public final class HunterMapPlan {
         long compared = System.nanoTime();
         publishCorridor(server, dimension, key.tracks());
         long corridorDone = System.nanoTime();
-        HunterAtlasPlan plan = HunterAtlasPlan.of(route.lineRun().drawnTracks(), route.lineRun().seenCells(),
+        HunterAtlasPlan plan = HunterAtlasPlan.of(route.lineRun().drawnTracks(), route.lineRun().transitLegs(), route.lineRun().seenCells(),
             point == null ? null : point.cell());
         long planDone = System.nanoTime();
         HunterAtlasMaps.atlas(server, dimension).plan(plan);

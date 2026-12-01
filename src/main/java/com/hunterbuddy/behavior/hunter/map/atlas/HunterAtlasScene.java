@@ -152,7 +152,10 @@ public final class HunterAtlasScene {
             Hit hit = new Hit(null, HunterAtlasData.Role.RETURN, HunterCell.x(from) + .5, HunterCell.z(from) + .5, HunterCell.x(to) + .5, HunterCell.z(to) + .5, 0);
             if (intersects(bounds, hit)) paths.add(new Path(hit, HunterAtlasData.Role.RETURN));
         }
-        if (!key.overlay()) addLegs(paths, source.plan().route(), bounds);
+        if (!key.overlay()) {
+            addLegs(paths, source.plan().route(), HunterAtlasData.Role.ROUTE, bounds);
+            addLegs(paths, source.plan().transit(), HunterAtlasData.Role.TRANSIT, bounds);
+        }
         Map<Long, List<Hit>> immutable = new HashMap<>();
         hits.forEach((bucket, list) -> immutable.put(bucket, List.copyOf(list)));
         return new Frame(source.revision(), List.copyOf(terrain), List.copyOf(paths), groups(marks.values(), Math.scalb(1.0, key.markers())),
@@ -163,11 +166,11 @@ public final class HunterAtlasScene {
                     2 * RETURN_MARKER_RADIUS + 1, 2 * RETURN_MARKER_RADIUS + 1, 0, HunterAtlasCellKind.DECORATION)));
     }
 
-    private static void addLegs(List<Path> paths, List<List<Long>> legs, HunterAtlasData.Bounds bounds) {
+    private static void addLegs(List<Path> paths, List<List<Long>> legs, HunterAtlasData.Role role, HunterAtlasData.Bounds bounds) {
         for (List<Long> leg : legs) for (int at = 1; at < leg.size(); at++) {
             long from = leg.get(at - 1), to = leg.get(at);
-            Hit hit = new Hit(null, HunterAtlasData.Role.ROUTE, HunterCell.x(from) + .5, HunterCell.z(from) + .5, HunterCell.x(to) + .5, HunterCell.z(to) + .5, 0);
-            if (intersects(bounds, hit)) paths.add(new Path(hit, HunterAtlasData.Role.ROUTE));
+            Hit hit = new Hit(null, role, HunterCell.x(from) + .5, HunterCell.z(from) + .5, HunterCell.x(to) + .5, HunterCell.z(to) + .5, 0);
+            if (intersects(bounds, hit)) paths.add(new Path(hit, role));
         }
     }
 

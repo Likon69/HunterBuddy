@@ -183,6 +183,6 @@ public final class HunterMapVeil {
         List<HunterLineTrack> ordered = HunterLineOrder.of(planned.tracks(), start.arrivalX(), start.arrivalZ());
         HunterBuddyAddon.LOG.debug("HunterBot MAP_VEIL ids=" + selection.ids().size() + " cells=" + planned.band().size() + " ms="
             + String.format(Locale.ROOT, "%.2f", (System.nanoTime() - started) / 1e6));
-        return new Preview(planned.band(), HunterAtlasPlan.of(ordered, null, null));
+        return new Preview(planned.band(), HunterAtlasPlan.of(ordered, HunterAtlasPlan.transitBetween(ordered), null, null));
     }
 }
