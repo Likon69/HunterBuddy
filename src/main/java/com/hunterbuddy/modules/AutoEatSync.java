@@ -9,6 +9,7 @@ import meteordevelopment.meteorclient.settings.SettingGroup;
 import com.hunterbuddy.HunterBuddyAddon;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.systems.modules.Modules;
+import meteordevelopment.meteorclient.systems.modules.player.AutoEat;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
 import meteordevelopment.meteorclient.utils.player.SlotUtils;
 import meteordevelopment.orbit.EventHandler;
@@ -72,6 +73,14 @@ public class AutoEatSync extends Module {
         .name("gaps-only")
         .description("Only eat golden apples and enchanted golden apples. Off, any food counts.")
         .defaultValue(true)
+        .build()
+    );
+
+    private final Setting<Boolean> respectAutoEatBlacklist = sgGeneral.add(new BoolSetting.Builder()
+        .name("respect-autoeat-blacklist")
+        .description("Skip food items blacklisted in Meteor's AutoEat module.")
+        .defaultValue(true)
+        .visible(() -> !gapsOnly.get())
         .build()
     );
 
@@ -399,7 +408,12 @@ public class AutoEatSync extends Module {
             return item == Items.GOLDEN_APPLE || item == Items.ENCHANTED_GOLDEN_APPLE;
         }
 
-        return stack.get(DataComponentTypes.FOOD) != null;
+        if (stack.get(DataComponentTypes.FOOD) == null) return false;
+        if (respectAutoEatBlacklist.get()) {
+            AutoEat autoEat = Modules.get().get(AutoEat.class);
+            if (autoEat != null && autoEat.blacklist.get().contains(stack.getItem())) return false;
+        }
+        return true;
     }
 
     private int findSlot() {
