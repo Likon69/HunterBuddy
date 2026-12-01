@@ -12,9 +12,11 @@ import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
 
 public final class HunterRegearNeeds {
     private static final int MAIN_INVENTORY_SLOTS = 36;
+    private static final int OBSIDIAN_PER_ENDER_CHEST = 8;
     private final HunterRegear regear;
     private final HunterSettings settings;
     private final WorldReader world;
@@ -35,7 +37,7 @@ public final class HunterRegearNeeds {
         needs.add(need(HunterSupplyKind.CHESTPLATE, 1, 1));
         if (check) needs.add(need(HunterSupplyKind.LIGHTER, 1, 1));
         if (check) needs.add(need(HunterSupplyKind.OBSIDIAN, Math.min(settings.integer("regear-obsidian-min"), obsidianTarget()), obsidianTarget()));
-        if (withEnderChests) needs.add(need(HunterSupplyKind.ENDER_CHESTS, enderChestFloor() + 1, enderChestFloor() + 1));
+        if (withEnderChests) needs.add(need(HunterSupplyKind.ENDER_CHESTS, enderChestFloor() + 1, enderChestFloor() + 1 + chestsForMissingObsidian()));
         return needs;
     }
 
@@ -56,6 +58,10 @@ public final class HunterRegearNeeds {
 
     List<HunterSupplyNeed> unmet() {
         return all(true).stream().filter(HunterSupplyNeed::unmet).toList();
+    }
+
+    private int chestsForMissingObsidian() {
+        return (Math.max(0, obsidianTarget() - world.count(Items.OBSIDIAN)) + OBSIDIAN_PER_ENDER_CHEST - 1) / OBSIDIAN_PER_ENDER_CHEST;
     }
 
     public int enderChests() {

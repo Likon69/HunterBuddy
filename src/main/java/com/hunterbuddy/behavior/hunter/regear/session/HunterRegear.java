@@ -26,6 +26,7 @@ import com.hunterbuddy.behavior.hunter.regear.inventory.HunterRegearChest;
 import com.hunterbuddy.behavior.hunter.regear.inventory.HunterRegearNeeds;
 import com.hunterbuddy.behavior.hunter.journal.trace.HunterChestplateMissing;
 import com.hunterbuddy.behavior.hunter.regear.inventory.HunterSupplyKind;
+import com.hunterbuddy.behavior.mc.inventory.ShulkerSignature;
 import com.hunterbuddy.behavior.hunter.regear.inventory.HunterSupplyNeed;
 import com.hunterbuddy.behavior.hunter.regear.site.HunterRegearBox;
 import com.hunterbuddy.behavior.hunter.regear.site.HunterRegearPortalExit;
@@ -163,8 +164,21 @@ public final class HunterRegear {
                 && needs.enderChests() > needs.enderChestFloor() + 1 && breakPickaxeAvailable());
     }
 
+    private boolean enderChestsInShulker() {
+        var inventory = world.client().player.getInventory();
+        for (int slot = 0; slot < inventory.size(); slot++) {
+            ItemStack stack = inventory.getStack(slot);
+            if (ShulkerSignature.isShulker(stack) && ShulkerSignature.of(stack, world).contents().stream().anyMatch(HunterSupplyKind.ENDER_CHESTS.filter)) return true;
+        }
+        return false;
+    }
+
+    public boolean obsidianNeeded() {
+        return needs.triggers().stream().anyMatch(need -> need.kind() == HunterSupplyKind.OBSIDIAN);
+    }
+
     boolean spareConversionDue() {
-        return !spareConversionClosed && !supply.hasShortage() && (spare.running() || (service.confirmed() && settings.autopilot()
+        return !spareConversionClosed && !supply.hasShortage() && (spare.running() || ((service.confirmed() || obsidianNeeded() && !supply.chosen()) && settings.autopilot()
             && world.count(Items.OBSIDIAN) < needs.obsidianTarget()
             && needs.enderChests() > needs.enderChestFloor() + 1 && breakPickaxeAvailable()));
     }
@@ -174,7 +188,7 @@ public final class HunterRegear {
         if (boxShort()) return BOX_SHORTAGE;
         if (boxBuilt() && box.low()) return null;
         if (service.placed() || service.present(world)) return null;
-        if (!spareChestAvailable()) return "no spare ender chest";
+        if (needs.enderChests() < 1) return "no ender chest to place the service chest";
         if (!breakPickaxeAvailable()) return "no pickaxe without silk touch";
         if (world.client().player.isGliding() && readiness.noChestplate()) return "no chestplate";
         int free = needs.freeSlots();
@@ -226,7 +240,7 @@ public final class HunterRegear {
         rejectedBoxes.clear();
         started = true;
         runtime.log("REGEAR_START needs=" + needs.triggerSummary() + " requested=" + (regearRequested ? Objects.toString(requestReason,
-            "unknown") : "none") + branch.operationPosition());
+            "unknown") : "none") + " enderChests=" + needs.enderChests() + " inShulker=" + enderChestsInShulker() + branch.operationPosition());
         if (needs.triggers().stream().anyMatch(need -> need.kind() == HunterSupplyKind.CHESTPLATE)) HunterChestplateMissing.note(world.client().player, runtime::log);
     }
 

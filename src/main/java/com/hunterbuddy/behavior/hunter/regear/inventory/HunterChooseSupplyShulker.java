@@ -38,6 +38,10 @@ public final class HunterChooseSupplyShulker extends Action {
             if (regear.supply().rounds().rounds() >= route.settings().integer("regear-max-shulkers")) {
                 return finishRounds(ctx, contents, free, "maximum shulker rounds reached");
             }
+            boolean obsidianFirst = regear.obsidianNeeded();
+            if (obsidianFirst && regear.supply().rounds().rounds() >= 1) {
+                return finishRounds(ctx, contents, free, "obsidian first: the ender chest round is done, the conversion comes next");
+            }
             Map<Integer, ShulkerSignature> shulkers = new LinkedHashMap<>();
             for (int slot = 0; slot < contents.size(); slot++) {
                 if (ShulkerSignature.isShulker(contents.get(slot))) shulkers.put(slot, ShulkerSignature.of(contents.get(slot), route.world()));
@@ -45,16 +49,18 @@ public final class HunterChooseSupplyShulker extends Action {
             HunterSupplyKind kind = null;
             int best = -1;
             for (HunterSupplyNeed need : HunterRegearNeeds.nonRocketTargets(regear.needs().all(true))) {
+                if (obsidianFirst && need.kind() != HunterSupplyKind.ENDER_CHESTS) continue;
                 best = bestSlot(shulkers, need.kind());
                 if (best >= 0) {
                     kind = need.kind();
                     break;
                 }
             }
-            if (kind == null && regear.supply().rounds().rocketRounds() < route.settings().integer("regear-rocket-shulkers")) {
+            if (kind == null && !obsidianFirst && regear.supply().rounds().rocketRounds() < route.settings().integer("regear-rocket-shulkers")) {
                 best = bestSlot(shulkers, HunterSupplyKind.ROCKETS);
                 if (best >= 0) kind = HunterSupplyKind.ROCKETS;
             }
+            if (kind == null && obsidianFirst) route.runtime().log("REGEAR_STOCK_EMPTY kind=ENDER_CHESTS stock=" + shulkers.size() + " shulkers read");
             if (kind == null) return finishRounds(ctx, contents, free, "no remaining supply type");
             TemporaryEquipment chosen = new TemporaryEquipment("regear-shulker", regear.supply().position(), false, route.world(), route.journal());
             chosen.signature(shulkers.get(best));

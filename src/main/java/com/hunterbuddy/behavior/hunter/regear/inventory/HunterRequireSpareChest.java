@@ -23,9 +23,8 @@ public final class HunterRequireSpareChest extends Action {
         try {
             if (chest.present(route.world())) return Success.INSTANCE;
             int carried = route.regear().needs().enderChests();
-            int floor = route.regear().needs().enderChestFloor();
-            if (chest == route.regear().spare()) floor++;
-            if (carried <= floor) return fail(FailureCode.REFUSED, "no spare ender chest: " + carried + " carried, more than " + floor + " required before placing");
+            int required = chest == route.regear().spare() ? route.regear().needs().enderChestFloor() + 1 : 0;
+            if (carried <= required) return fail(FailureCode.REFUSED, "no spare ender chest: " + carried + " carried, more than " + required + " required before placing");
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
