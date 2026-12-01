@@ -84,6 +84,8 @@ public final class HunterRouteTree {
 
     public static Node end(HunterRoute route) {
         List<Node> decision = new ArrayList<>();
+        decision.add(noTraceReturnLost(route));
+        decision.add(noTraceReturnDue(route));
         decision.add(learningTheCrossing(route));
         decision.add(lookReturn(route));
         decision.addAll(refusedOrMissing(route));
