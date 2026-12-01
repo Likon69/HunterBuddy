@@ -219,6 +219,13 @@ public class KillAuraPlus extends Module {
         .build()
     );
 
+    private final Setting<Boolean> pauseInMenus = sgGeneral.add(new BoolSetting.Builder()
+        .name("pause-in-menus")
+        .description("Stop while a container or inventory screen is open.")
+        .defaultValue(true)
+        .build()
+    );
+
     private final Setting<Boolean> pauseGliding = sgGeneral.add(new BoolSetting.Builder()
         .name("pause-while-gliding")
         .description("Stop while you are gliding on an elytra. Whatever put you in the air -- Baritone, WaypointFollower, or your own hand -- a swing turn takes the rotation away from the heading and a hit costs the speed.")
@@ -777,7 +784,7 @@ public class KillAuraPlus extends Module {
     private String runningReason() {
         if (!mc.player.isAlive() || mc.player.isSpectator()) return "dead";
         if (minHealth.get() > 0 && mc.player.getHealth() <= minHealth.get()) return "health";
-        if (mc.player.currentScreenHandler != mc.player.playerScreenHandler || mc.currentScreen instanceof InventoryScreen) return "screen";
+        if (pauseInMenus.get() && (mc.player.currentScreenHandler != mc.player.playerScreenHandler || mc.currentScreen instanceof InventoryScreen)) return "screen";
         if (pauseGliding.get() && mc.player.isGliding()) return "gliding";
         if (onlyOnClick.get() && !mc.options.attackKey.isPressed()) return "onlyOnClick";
         if (pauseMining.get() && mc.interactionManager != null && mc.interactionManager.isBreakingBlock()) return "mining";
