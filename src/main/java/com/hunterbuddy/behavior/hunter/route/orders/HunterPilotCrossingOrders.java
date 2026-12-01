@@ -183,6 +183,7 @@ public final class HunterPilotCrossingOrders {
             noteCrossing(crossing, HunterOrderState.ACCEPTED, lineText.isEmpty() ? "crossing in progress" : "crossing in progress (" + lineText + ")");
         } else if (crossSelected) finishCrossing(dimension != crossFrom ? HunterOrderState.DONE : HunterOrderState.REFUSED, dimension != crossFrom ? "crossed" : crossFailureText("crossing failed"));
         else if (crossActive && crossingRun.crossingHold().crossingRefused()) finishCrossing(HunterOrderState.REFUSED, String.valueOf(crossingRun.crossingHold().crossingRefusal()));
+        else if (!crossActive && dimension != crossFrom) noteCrossing(crossing, HunterOrderState.WAITING, "other-dimension");
         else if (crossCurrent() == null || crossCurrent().skip() != null) finishCrossing(HunterOrderState.REFUSED, crossFailureText("node-gone"));
         else if (!crossActive) {
             String busy = requests.orderBusyForUserCrossing();
