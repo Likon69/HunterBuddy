@@ -2,6 +2,7 @@ package com.hunterbuddy.behavior.hunter.regear.site;
 
 import baritone.api.pathing.goals.GoalBlock;
 import com.hunterbuddy.behavior.core.runtime.Action;
+import com.hunterbuddy.behavior.core.result.ExitReason;
 import com.hunterbuddy.behavior.core.result.FailureCode;
 import com.hunterbuddy.behavior.core.result.NodeResult;
 import com.hunterbuddy.behavior.core.result.OperationFailure;
@@ -9,7 +10,7 @@ import com.hunterbuddy.behavior.core.result.Running;
 import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.core.result.Success;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
-import com.hunterbuddy.behavior.hunter.flight.travel.HunterManualWalk;
+import com.hunterbuddy.behavior.hunter.flight.travel.HunterKeyWalk;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.resource.BaritoneIntent;
 import net.minecraft.util.math.BlockPos;
@@ -48,6 +49,9 @@ public final class HunterCenterOnBox extends Action {
     }
 
     @Override
+    protected void onActionStop(TickContext ctx, ExitReason reason) { HunterKeyWalk.release(); }
+
+    @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             HunterRegearBox box = route.regear().box();
@@ -59,7 +63,6 @@ public final class HunterCenterOnBox extends Action {
             double distance = Math.hypot(dx, dz);
             boolean atLevel = sensors.feetY() == center.getY() + 1;
             ticks++;
-            if (atLevel && sensors.onGround() && route.world().feet().getX() == center.getX() && route.world().feet().getZ() == center.getZ()) return centered(box);
             if (atLevel && distance < (ticks == 1 ? startWithin : DONE_DISTANCE)) return centered(box);
             boolean inAir = !sensors.onGround() && !sensors.gliding();
             if (!inAir && (goalTick < 0 || ticks - goalTick <= GOAL_TICKS)) {
@@ -72,7 +75,7 @@ public final class HunterCenterOnBox extends Action {
                 box.requestForget("the box cannot be reached on foot");
                 return new Running("forgetting the box that cannot be reached on foot");
             }
-            if (!inAir && !baritoneActive && ticks > STALL_TICKS) HunterManualWalk.toward(route.outputs(), ctx.owner(), sensors, dx, dz);
+            if (!inAir && !baritoneActive && ticks > STALL_TICKS) HunterKeyWalk.toward(sensors, dx, dz);
             if (ticks > (initial ? INITIAL_TICKS : RECENTER_TICKS)) return initial ? settle(ctx, box, sensors, atLevel) : Success.INSTANCE;
             return new Running("centering distance=" + distance);
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
