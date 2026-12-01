@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.route.composition;
 
+import com.hunterbuddy.behavior.core.result.ExitReason;
 import com.hunterbuddy.behavior.hunter.journal.trace.HunterBtLines;
 import com.hunterbuddy.behavior.bot.BotContext;
 import com.hunterbuddy.behavior.bot.LiveWorldBot;
@@ -13,6 +14,7 @@ import com.hunterbuddy.behavior.hunter.journal.run.HunterPreflightLast;
 import com.hunterbuddy.behavior.hunter.journal.run.HunterPreflightRead;
 import com.hunterbuddy.behavior.hunter.journal.run.HunterRunSummary;
 import com.hunterbuddy.behavior.hunter.journal.run.HunterRunTime;
+import com.hunterbuddy.behavior.hunter.map.screen.HunterMapSelection;
 import com.hunterbuddy.behavior.hunter.route.resume.HunterResumeDecision;
 import com.hunterbuddy.behavior.hunter.route.resume.HunterResumeOutcome;
 import com.hunterbuddy.behavior.hunter.route.resume.HunterResumeStep;
@@ -147,6 +149,13 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
         outputs.mining().protectFromBaritone(List.of());
         outputs.placement().airClicks(null);
         outputs.placement().airWaits(null);
+        if (route != null && userEnded(report.reason())) {
+            boolean crossingReleased = route.pilot().releaseSelectionCrossing();
+            if (route.selection().active()) {
+                route.selection().releaseAfterStop();
+                route.pilot().cancelMapOrder();
+            } else if (crossingReleased) HunterMapSelection.clear(runtime.world().server());
+        }
         if (route != null && route.session().stateRestored()) {
             try {
                 runtime.regions().savePilotState(route.sessionKeeper().pilotState()).exceptionally(ex -> {
@@ -184,4 +193,6 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
     public Set<Resource> resources() {
         return Set.of(Resource.MOVEMENT, Resource.LOOK, Resource.SLOT, Resource.BARITONE, Resource.ROCKETS, Resource.INVENTORY, Resource.INTERACT, Resource.MINING);
     }
+
+    private static boolean userEnded(ExitReason reason) { return reason == ExitReason.STOPPED || reason == ExitReason.COMPLETED; }
 }

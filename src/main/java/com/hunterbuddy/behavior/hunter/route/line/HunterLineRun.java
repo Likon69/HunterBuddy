@@ -87,6 +87,8 @@ public final class HunterLineRun {
 
     public boolean lineActive() { return lineSnapshot != null; }
 
+    public boolean selectionLine() { return lineOrigin == HunterLineOrigin.SELECTION; }
+
     public boolean linePlanned() {
         settlePlanning();
         return !lineCells.isEmpty();

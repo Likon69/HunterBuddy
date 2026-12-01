@@ -121,6 +121,8 @@ public final class HunterPilot {
 
     public void cancelMapOrder() { orders.cancelMapOrder(); }
 
+    public boolean releaseSelectionCrossing() { return crossingOrders.releaseSelectionOrder(); }
+
     public void waitOrderForRelocation(String reason) { crossingOrders.waitForRelocation(reason); }
 
     public void orderRelocated() { crossingOrders.relocationResumed(); }

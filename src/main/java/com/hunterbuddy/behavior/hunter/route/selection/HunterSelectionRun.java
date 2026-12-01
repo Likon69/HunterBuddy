@@ -1,6 +1,7 @@
 package com.hunterbuddy.behavior.hunter.route.selection;
 
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterPlayerView;
+import com.hunterbuddy.behavior.hunter.map.screen.HunterMapSelection;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
 import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteSession;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchChoice;
@@ -144,6 +145,12 @@ public final class HunterSelectionRun {
         goal = null;
         showRunning(reason == null ? "selection " + Math.min(plan.index() + 1, plan.steps().size()) + "/" + plan.steps().size()
             : "skipped " + number + ": " + reason);
+    }
+
+    public void releaseAfterStop() {
+        if (!active()) return;
+        cancel("stopped");
+        HunterMapSelection.clear(runtime.world().server());
     }
 
     void cancel(String reason) {

@@ -233,6 +233,16 @@ public final class HunterPilotCrossingOrders {
         return crossingRun.crossingFailure() != null ? "crossing failed: " + crossingRun.crossingFailure() : fallback;
     }
 
+    public boolean releaseSelectionOrder() {
+        boolean ordered = crossing != null && crossSelection;
+        boolean flying = lineRun.selectionLine() && lineRun.lineActive();
+        if (!ordered && !flying) return false;
+        if (flying) lineRun.cancelLine();
+        if (ordered) cancelCrossing();
+        HunterMapOrders.ended(runtime.world().server(), "stopped");
+        return true;
+    }
+
     public boolean userCrossingAwaiting() { return crossing != null && crossingRun.skip() == null; }
 
     public boolean selectionCrossing() { return crossing != null && crossSelection; }
