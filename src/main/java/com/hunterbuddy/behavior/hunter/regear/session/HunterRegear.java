@@ -22,6 +22,8 @@ import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalMaterials;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterDropFlight;
+import com.hunterbuddy.behavior.hunter.regear.inventory.HunterConversionSite;
+import com.hunterbuddy.behavior.hunter.regear.inventory.HunterLowBoxRule;
 import com.hunterbuddy.behavior.hunter.regear.inventory.HunterRegearChest;
 import com.hunterbuddy.behavior.hunter.regear.inventory.HunterRegearNeeds;
 import com.hunterbuddy.behavior.hunter.journal.trace.HunterChestplateMissing;
@@ -102,7 +104,7 @@ public final class HunterRegear {
     private boolean started;
     private boolean done;
     private boolean toolHeld;
-    private boolean obsidianExhausted;
+    private final HunterObsidianBlock obsidianBlock = new HunterObsidianBlock();
     private boolean elytrasExhausted;
 
 
@@ -151,7 +153,8 @@ public final class HunterRegear {
     private boolean lowBoxCase() {
         if (needs.enderChests() <= needs.enderChestFloor() + 1 || !breakPickaxeAvailable()) return false;
         List<HunterSupplyNeed> triggers = needs.triggers();
-        return boxShort() || !readiness.flightReserveReached() && triggers.size() == 1 && triggers.getFirst().kind() == HunterSupplyKind.OBSIDIAN;
+        return boxShort() || !readiness.flightReserveReached() && triggers.size() == 1 && triggers.getFirst().kind() == HunterSupplyKind.OBSIDIAN
+            && HunterLowBoxRule.covers(world.count(Items.OBSIDIAN), box.lowMissing(world), needs.enderChests(), needs.enderChestFloor(), needs.obsidianTarget());
     }
 
     private void chooseBoxShape() {
@@ -178,7 +181,7 @@ public final class HunterRegear {
     }
 
     boolean spareConversionDue() {
-        return !spareConversionClosed && !supply.hasShortage() && (spare.running() || ((service.confirmed() || obsidianNeeded() && !supply.chosen()) && settings.autopilot()
+        return !spareConversionClosed && !supply.hasShortage() && (spare.running() || (HunterConversionSite.of(box) != null && (service.confirmed() || obsidianNeeded() && !supply.chosen()) && settings.autopilot()
             && world.count(Items.OBSIDIAN) < needs.obsidianTarget()
             && needs.enderChests() > needs.enderChestFloor() + 1 && breakPickaxeAvailable()));
     }
@@ -239,8 +242,11 @@ public final class HunterRegear {
         supply.resetReturns();
         rejectedBoxes.clear();
         started = true;
+        String again = obsidianBlock.continueReason();
         runtime.log("REGEAR_START needs=" + needs.triggerSummary() + " requested=" + (regearRequested ? Objects.toString(requestReason,
-            "unknown") : "none") + " enderChests=" + needs.enderChests() + " inShulker=" + enderChestsInShulker() + branch.operationPosition());
+            "unknown") : "none") + " enderChests=" + needs.enderChests() + " inShulker=" + enderChestsInShulker()
+            + (again == null ? "" : " again=" + again) + branch.operationPosition());
+        obsidianBlock.beginPass(stock(), obsidianNeeded() || regearRequested && HunterPortalMaterials.obsidianRefusal(player, settings) != null);
         if (needs.triggers().stream().anyMatch(need -> need.kind() == HunterSupplyKind.CHESTPLATE)) HunterChestplateMissing.note(world.client().player, runtime::log);
     }
 
@@ -257,7 +263,12 @@ public final class HunterRegear {
         recovery.resetNeed();
         box.release(outputs.mining());
         box.clear();
+        endUnplacedConversion();
         recovery.noteFloorReset();
+    }
+
+    private void endUnplacedConversion() {
+        if (spare.running() && !spare.placed()) spare.clear();
     }
 
     public void forgetMissedBox(TickContext ctx) {
@@ -272,6 +283,7 @@ public final class HunterRegear {
         if (box.known()) rejectedBoxes.add(box.center());
         box.release(outputs.mining());
         box.clear();
+        endUnplacedConversion();
         recovery.noteFloorReset();
         save(ctx, "box-missed");
         if (recovery.forgottenBoxes() >= MAX_FORGOTTEN_BOXES) fail(ctx, "box forgotten " + recovery.forgottenBoxes() + " times in a row, last: " + reason);
@@ -283,7 +295,8 @@ public final class HunterRegear {
         failures.clear();
         regearRequested = false;
         hold.regearDone();
-        noteObsidianExhausted(world.count(Items.OBSIDIAN) < needs.obsidianTarget());
+        HunterObsidianOutcome.Verdict outcome = obsidianBlock.conclude(new HunterObsidianOutcome.Stock(world.count(Items.OBSIDIAN) + box.recoverable(), needs.enderChests(), needs.shulkerCount()),
+            needs.obsidianTarget(), needs.enderChestFloor(), breakPickaxeAvailable(), runtime::log);
         elytrasExhausted = needs.elytraCount() < needs.elytraTarget();
         if (hold.crossingRefused()) {
             String refusal = HunterPortalMaterials.refusal(player, settings);
@@ -291,7 +304,13 @@ public final class HunterRegear {
             hold.noteCrossingRefusal(refusal);
         }
         relocation.reset();
-        runtime.log("REGEAR_DONE obsidian=" + world.count(Items.OBSIDIAN) + " enderChests=" + needs.enderChests());
+        String report = " obsidian=" + world.count(Items.OBSIDIAN) + " recoverable=" + box.recoverable() + " target=" + needs.obsidianTarget() + " enderChests=" + needs.enderChests();
+        runtime.log(switch (outcome.kind()) {
+            case REACHED -> "REGEAR_DONE" + report;
+            case SKIPPED -> "REGEAR_DONE" + report + " note=" + outcome.reason();
+            case AGAIN -> "REGEAR_PARTIAL" + report + " again=" + outcome.reason();
+            case BLOCKED -> "REGEAR_DONE" + report + " impossible=" + outcome.reason();
+        });
         save(ctx, "done");
     }
 
@@ -320,6 +339,7 @@ public final class HunterRegear {
         portalExit.clearRefusal();
         if (done || impossible != null || failure != null) return;
         failure = reason;
+        obsidianBlock.dropContinuation("pass-failed: " + reason, runtime::log);
         failures.note(step);
         retryAt = ctx.tick() + settings.integer("regear-retry-seconds") * 20L;
         runtime.log("REGEAR_FAILED count=" + failures.count() + " reason=" + reason);
@@ -338,6 +358,7 @@ public final class HunterRegear {
         releaseTool();
         box.release(outputs.mining());
         box.clear();
+        endUnplacedConversion();
         save(ctx, "box-released");
     }
 
@@ -350,9 +371,8 @@ public final class HunterRegear {
 
     public void refreshSupplies(TickContext ctx) {
         hold.arrivalObsidianChanged(world.count(Items.OBSIDIAN), HunterDimension.from(ctx.sensors().dimensionKey()));
-        if (obsidianExhausted && world.count(Items.OBSIDIAN) >= needs.obsidianTarget()) {
-            noteObsidianExhausted(false);
-            save(ctx, "obsidian-restored");
+        if (obsidianBlock.blocked() || obsidianBlock.continues()) {
+            obsidianBlock.observe(stock(), needs.obsidianTarget(), HunterRegearBox.FULL_BOX_CELLS, box.known(), needs::freeSlots, runtime::log);
         }
         if (elytrasExhausted && needs.elytraCount() >= needs.elytraTarget()) {
             elytrasExhausted = false;
@@ -478,7 +498,7 @@ public final class HunterRegear {
         requestReason = null;
         hold.regearDone();
         regearRequested = false;
-        obsidianExhausted = false;
+        obsidianBlock.reset();
         elytrasExhausted = false;
     }
 
@@ -497,13 +517,28 @@ public final class HunterRegear {
     public Set<BlockPos> rejectedBoxes() { return java.util.Collections.unmodifiableSet(rejectedBoxes); }
     public BlockPos airTarget() { return approach.target(); }
     public HunterDropFlight drop() { return approach.drop(); }
-    public boolean obsidianExhausted() { return obsidianExhausted; }
+    public boolean obsidianExhausted() { return obsidianBlock.blocked(); }
+    public boolean obsidianContinues() { return obsidianBlock.continues(); }
+    boolean continuationImpossible() { return obsidianBlock.continues() && impossibleReason() != null; }
+    void dropContinuation() { obsidianBlock.dropContinuation("pass-impossible: " + impossibleReason(), runtime::log); }
+    public String obsidianBlocker() { return obsidianBlock.blocker(); }
+    public HunterObsidianBlock obsidianBlock() { return obsidianBlock; }
 
-    private void noteObsidianExhausted(boolean exhausted) {
-        if (exhausted == obsidianExhausted) return;
-        obsidianExhausted = exhausted;
-        runtime.log("OBSIDIAN_EXHAUSTED " + (exhausted ? "set" : "cleared") + " count=" + world.count(Items.OBSIDIAN));
+    private HunterObsidianOutcome.Stock stock() {
+        return new HunterObsidianOutcome.Stock(world.count(Items.OBSIDIAN), needs.enderChests(), needs.shulkerCount());
     }
+
+    public boolean lowBoxCanBecomeNormal() {
+        return boxBuilt() && box.low() && HunterObsidianOutcome.raiseLowBox(world.count(Items.OBSIDIAN), needs.obsidianTarget(), box.fullMissing(world));
+    }
+
+    public void raiseBox(TickContext ctx) {
+        runtime.log("REGEAR_BOX_RAISED reason=the low box conversions left enough obsidian for the normal box obsidian=" + world.count(Items.OBSIDIAN)
+            + " target=" + needs.obsidianTarget() + " missing=" + box.fullMissing(world));
+        box.raiseRoof();
+        save(ctx, "box-raised");
+    }
+
     public boolean elytrasExhausted() { return elytrasExhausted; }
     public boolean started() { return started; }
     public String failure() { return failure; }

@@ -2,8 +2,10 @@ package com.hunterbuddy.behavior.hunter.regear.inventory;
 
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterSettings;
+import com.hunterbuddy.behavior.hunter.regear.session.HunterObsidianOutcome;
 import com.hunterbuddy.behavior.hunter.regear.session.HunterRegear;
 import com.hunterbuddy.behavior.mc.inventory.InventoryLayout;
+import com.hunterbuddy.behavior.mc.inventory.ShulkerSignature;
 import com.hunterbuddy.behavior.resource.ConsumablePolicy;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -16,7 +18,7 @@ import net.minecraft.item.Items;
 
 public final class HunterRegearNeeds {
     private static final int MAIN_INVENTORY_SLOTS = 36;
-    private static final int OBSIDIAN_PER_ENDER_CHEST = 8;
+    static final int OBSIDIAN_PER_ENDER_CHEST = 8;
     private final HunterRegear regear;
     private final HunterSettings settings;
     private final WorldReader world;
@@ -36,7 +38,7 @@ public final class HunterRegearNeeds {
         needs.add(need(HunterSupplyKind.TOTEMS, Math.min(settings.integer("regear-totems-min"), totems), totems));
         needs.add(need(HunterSupplyKind.CHESTPLATE, 1, 1));
         if (check) needs.add(need(HunterSupplyKind.LIGHTER, 1, 1));
-        if (check) needs.add(need(HunterSupplyKind.OBSIDIAN, Math.min(settings.integer("regear-obsidian-min"), obsidianTarget()), obsidianTarget()));
+        if (check) needs.add(need(HunterSupplyKind.OBSIDIAN, HunterObsidianOutcome.triggerMinimum(settings.integer("regear-obsidian-min"), obsidianTarget(), regear.obsidianContinues()), obsidianTarget()));
         if (withEnderChests) needs.add(need(HunterSupplyKind.ENDER_CHESTS, enderChestFloor() + 1, enderChestFloor() + 1 + chestsForMissingObsidian()));
         return needs;
     }
@@ -72,6 +74,10 @@ public final class HunterRegearNeeds {
         return Math.max(ConsumablePolicy.ENDER_CHESTS_MIN, settings.integer("regear-ender-chests"));
     }
 
+    public int shulkerCount() {
+        return (int) carried().stream().filter(ShulkerSignature::isShulker).count();
+    }
+
     public int elytraCount() {
         return world.countMatching(HunterSupplyKind.ELYTRAS.filter);
     }
@@ -87,6 +93,10 @@ public final class HunterRegearNeeds {
     public int freeSlots() {
         InventoryLayout layout = new InventoryLayout(world);
         return (int) IntStream.range(0, MAIN_INVENTORY_SLOTS).filter(slot -> layout.stack(slot).isEmpty()).count();
+    }
+
+    public static boolean roomLeft(int free, int obsidian) {
+        return free > reservedSlots(obsidian);
     }
 
     public static int reservedSlots(int obsidian) {

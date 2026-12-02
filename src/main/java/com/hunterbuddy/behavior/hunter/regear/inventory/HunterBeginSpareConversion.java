@@ -23,7 +23,7 @@ public final class HunterBeginSpareConversion extends Action {
             HunterRegear regear = route.regear();
             if (!regear.spare().running()) {
                 regear.spare().clear();
-                regear.spare().beginConversion(regear.service().pos() != null ? regear.service().pos() : regear.box().serviceCell());
+                regear.spare().beginConversion(HunterConversionSite.of(regear.box()));
                 route.runtime().log("REGEAR_SPARE_CONVERSION at=" + regear.spare().pos().toShortString() + " enderChests=" + regear.needs().enderChests());
                 regear.save(ctx, "spare-conversion-begun");
             }

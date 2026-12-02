@@ -15,6 +15,7 @@ public final class HunterObsidianHold {
     public record Verdict(Kind kind, String reason) {}
 
     private static final String TIMEOUT = "regear-timeout";
+    private static final String IMPOSSIBLE = "regear-impossible";
     private static final int RETRIES_ALLOWED = 3;
     private static final long MILLIS_PER_SECOND = 1000;
     private static final Verdict PROCEED = new Verdict(Kind.PROCEED, null);
@@ -53,7 +54,7 @@ public final class HunterObsidianHold {
         if (current.kind() == Kind.HOLD && selectionPending && noteHeldOnce()) log.accept("MAP_ORDER kind=cross-selection state=held reason=regear-for-obsidian");
         if (waiting != null && !waiting.equals(waitingNoted)) {
             waitingNoted = waiting;
-            log.accept("MAP_ORDER state=waiting reason=" + waiting + " action=obsidian-regear-again");
+            log.accept("MAP_ORDER state=waiting reason=" + waiting + " action=" + (waiting.startsWith(IMPOSSIBLE) ? "wait-without-regear" : "obsidian-regear-again"));
         }
     }
 
@@ -110,7 +111,7 @@ public final class HunterObsidianHold {
 
     public static Verdict decide(boolean obsidianShort, String regearBlocker, long heldMs, long limitMs) {
         if (!obsidianShort) return PROCEED;
-        if (regearBlocker != null) return new Verdict(Kind.REFUSE, "regear-impossible: " + regearBlocker);
+        if (regearBlocker != null) return new Verdict(Kind.REFUSE, IMPOSSIBLE + ": " + regearBlocker);
         if (heldMs > limitMs) return new Verdict(Kind.REFUSE, TIMEOUT + ": the regear did not bring the obsidian back in time");
         return HOLD;
     }

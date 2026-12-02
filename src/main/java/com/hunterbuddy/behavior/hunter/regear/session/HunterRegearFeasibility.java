@@ -6,12 +6,12 @@ public final class HunterRegearFeasibility {
     private HunterRegearFeasibility() {}
 
     public static String blocker(HunterRegear regear) {
-        return blocker(regear.impossibleReason(), regear.obsidianExhausted(), regear.wanted());
+        return blocker(regear.impossibleReason(), regear.obsidianBlocker(), regear.wanted());
     }
 
-    public static String blocker(String impossible, boolean obsidianExhausted, boolean regearWanted) {
+    public static String blocker(String impossible, String obsidianBlocker, boolean regearWanted) {
         if (impossible != null) return impossible;
-        if (obsidianExhausted) return "obsidian still short after the regear";
+        if (obsidianBlocker != null) return obsidianBlocker;
         if (!regearWanted) return "the regear is not triggered at this obsidian count";
         return null;
     }

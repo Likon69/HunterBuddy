@@ -22,6 +22,7 @@ import net.minecraft.util.math.Box;
 
 public final class HunterRegearBox {
     private static final int[][] RING = {{0, 2}, {1, 2}, {-1, 0}, {-1, 1}, {0, -1}, {1, -1}, {2, 0}, {2, 1}};
+    public static final int FULL_BOX_CELLS = 4 + 2 * RING.length + 4;
     private static final int LAVA_RADIUS = 5;
     private final Set<BlockPos> placed = new LinkedHashSet<>();
     private BlockPos center;
@@ -50,7 +51,11 @@ public final class HunterRegearBox {
     }
 
     List<BlockPos> roof() {
-        return known() && !low ? List.of(center.add(0, 3, 0), center.add(1, 3, 0), center.add(0, 3, 1), center.add(1, 3, 1)) : List.of();
+        return known() && !low ? roofCells() : List.of();
+    }
+
+    private List<BlockPos> roofCells() {
+        return List.of(center.add(0, 3, 0), center.add(1, 3, 0), center.add(0, 3, 1), center.add(1, 3, 1));
     }
 
     List<BlockPos> walls() {
@@ -122,6 +127,20 @@ public final class HunterRegearBox {
         for (BlockPos pos : floor()) if (!floorFilled(world, pos)) count++;
         for (BlockPos pos : walls()) if (!closed(world, pos)) count++;
         for (BlockPos pos : roof()) if (!closed(world, pos)) count++;
+        return count;
+    }
+
+    public int lowMissing(WorldReader world) {
+        int count = 0;
+        for (BlockPos pos : floor()) if (!floorFilled(world, pos)) count++;
+        for (BlockPos pos : ring(1)) if (!closed(world, pos)) count++;
+        return count;
+    }
+
+    public int fullMissing(WorldReader world) {
+        int count = lowMissing(world);
+        for (BlockPos pos : ring(2)) if (!closed(world, pos)) count++;
+        for (BlockPos pos : roofCells()) if (!closed(world, pos)) count++;
         return count;
     }
 
@@ -263,6 +282,8 @@ public final class HunterRegearBox {
     void noteCentered() { centered = true; }
     void markBuilt() { built = true; }
     public void lowerRoof() { low = true; }
+    public void raiseRoof() { low = false; built = false; }
+    public int recoverable() { return (int) exitOrder().stream().filter(placed::contains).count(); }
     void noteBuildProgress(int missing) { lastMissing = missing; stalledRounds = 0; }
     int advanceStalledRound() { return ++stalledRounds; }
     boolean notePlaced(BlockPos point) { return placed.add(point); }

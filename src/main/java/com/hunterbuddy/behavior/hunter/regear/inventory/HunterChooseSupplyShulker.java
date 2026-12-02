@@ -30,9 +30,11 @@ public final class HunterChooseSupplyShulker extends Action {
             HunterRegear regear = route.regear();
             if (regear.supply().shulker() != null) return Success.INSTANCE;
             List<ItemStack> contents = route.outputs().inventory().containerContents();
+            regear.obsidianBlock().stockRead(stockHoldsEnderChests(contents));
             int free = regear.needs().freeSlots();
             int obsidian = route.world().count(Items.OBSIDIAN);
-            if (free <= HunterRegearNeeds.reservedSlots(obsidian)) {
+            if (!HunterRegearNeeds.roomLeft(free, obsidian)) {
+                regear.obsidianBlock().inventoryFull(HunterRegearNeeds.inventoryFull(free, obsidian));
                 return finishRounds(ctx, contents, free, "inventory reserve reached", HunterRegearNeeds.inventoryFull(free, obsidian));
             }
             if (regear.supply().rounds().rounds() >= route.settings().integer("regear-max-shulkers")) {
@@ -75,6 +77,11 @@ public final class HunterChooseSupplyShulker extends Action {
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
+    }
+
+    private boolean stockHoldsEnderChests(List<ItemStack> contents) {
+        return contents.stream().anyMatch(stack -> ShulkerSignature.isShulker(stack)
+            && ShulkerSignature.of(stack, route.world()).contents().stream().anyMatch(HunterSupplyKind.ENDER_CHESTS.filter));
     }
 
     private static long shulkersLeftForKind(Map<Integer, ShulkerSignature> shulkers, int chosen, HunterSupplyKind kind) {
