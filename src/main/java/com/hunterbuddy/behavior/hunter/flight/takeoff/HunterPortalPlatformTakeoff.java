@@ -105,7 +105,7 @@ public final class HunterPortalPlatformTakeoff {
         };
     }
 
-    private boolean inPortal(BlockPos feet) {
+    public boolean inPortal(BlockPos feet) {
         for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
             if (plan.world().state(feet.add(dx, 0, dz)).isOf(Blocks.NETHER_PORTAL) || plan.world().state(feet.add(dx, 1, dz)).isOf(Blocks.NETHER_PORTAL)) return true;
         }
