@@ -54,6 +54,17 @@ public final class HunterLineVisits {
         return result;
     }
 
+    static Set<Long> ahead(List<HunterLineTrack> tracks, int track, int vertex) {
+        Set<Long> visits = new LinkedHashSet<>();
+        for (int at = Math.max(0, track); at < tracks.size(); at++) {
+            HunterLineTrack candidate = tracks.get(at);
+            for (int index = at == track ? Math.max(0, vertex) : 0; index < candidate.vertices().size(); index++) {
+                if (candidate.kinds().get(index) == HunterRouteKind.VISIT) visits.add(candidate.vertices().get(index));
+            }
+        }
+        return visits;
+    }
+
     public static Set<Long> inOtherDimension(List<Long> visits, double factor) {
         Set<Long> back = new LinkedHashSet<>();
         for (long cell : visits) back.add(original(cell, factor));
@@ -66,6 +77,15 @@ public final class HunterLineVisits {
 
     public static long projected(long cell, double factor) {
         return HunterCell.key((int) Math.floor((HunterCell.x(cell) + 0.5) * factor), (int) Math.floor((HunterCell.z(cell) + 0.5) * factor));
+    }
+
+    public enum Placement { OUTSIDE, BEHIND, AHEAD }
+
+    public static Placement placement(List<HunterLineTrack> tracks, int current, int index, long cell, LongPredicate zone) {
+        int owner = ownerOf(tracks, cell, zone);
+        if (owner < 0) return Placement.OUTSIDE;
+        HunterPolyline.Projection near = HunterPolyline.project(tracks.get(owner).vertices(), HunterPolyline.point(cell));
+        return owner < current || owner == current && near.cursor() < index ? Placement.BEHIND : Placement.AHEAD;
     }
 
     public static List<HunterLineTrack> add(List<HunterLineTrack> tracks, int current, int index, long cell, int view, LongPredicate zone) {

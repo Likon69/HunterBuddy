@@ -115,20 +115,26 @@ public final class HunterPilotOrders {
             if (order.kind() != HunterMapOrders.Kind.CANCEL) acquisition.clearViewStart();
             switch (order.kind()) {
                 case GO_POINT -> {
-                    if (directAllowed() || resumedForOrder(order.exits().getFirst())) goOrder(order.exits().getFirst());
+                    if (directAllowed() || resumedForOrder(order.exits().getFirst())) {
+                        goOrder(order.exits().getFirst());
+                    }
                 }
                 case GO_CELL -> {
-                    if (directAllowed() || resumedForOrder(order.dimension() + ":cell:" + HunterExitRegistry.text(order.cell()))) goCell(order.dimension(), order.cell(),
-                        order.exits().isEmpty() ? null : order.exits().getFirst());
+                    if (directAllowed() || resumedForOrder(order.dimension() + ":cell:" + HunterExitRegistry.text(order.cell()))) {
+                        goCell(order.dimension(), order.cell(), order.exits().isEmpty() ? null : order.exits().getFirst());
+                    }
                 }
                 case CROSS_LOOK -> {
-                    if (resumedForOrder(order.dimension() + ":cross-look:" + HunterExitRegistry.text(order.cell()), true)) crossingOrders.crossLookOrder(order);
+                    if (resumedForOrder(order.dimension() + ":cross-look:" + HunterExitRegistry.text(order.cell()), true)) {
+                        crossingOrders.crossLookOrder(order);
+                    }
                 }
                 case CANCEL -> {
                     if (held.removeIf(landOrder -> landOrder.kind() == HunterMapOrders.Kind.LAND)) {
                         runtime.log("LAND_ORDER state=cancelled");
                         HunterMapOrders.ended(server, "land: cancelled");
                     }
+                    lineRun.detour().release("cancelled");
                     lineRun.cancelLine();
                     cancelOrder();
                     crossingOrders.cancelCrossingByUser();
@@ -219,6 +225,7 @@ public final class HunterPilotOrders {
     }
 
     private void flyDirect(String id, long cell, String branch) {
+        lineRun.detour().yieldToOrder();
         cancelOrder();
         crossingOrders.cancelCrossing();
         beginDirect(id, cell, branch);
@@ -305,6 +312,7 @@ public final class HunterPilotOrders {
     }
 
     private void replaceOrder(String next) {
+        lineRun.detour().yieldToOrder();
         if (direct.active() && direct.id().equals(next)) direct.clear();
         else if (direct.active()) finishDirect(HunterOrderState.CANCELLED, "replaced");
         if (forced == null || forced.equals(next)) return;

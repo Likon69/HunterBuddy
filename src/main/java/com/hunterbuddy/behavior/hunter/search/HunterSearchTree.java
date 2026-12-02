@@ -8,8 +8,10 @@ import com.hunterbuddy.behavior.hunter.flight.travel.HunterTravelTree;
 import com.hunterbuddy.behavior.hunter.regear.session.HunterRequestRegear;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterNoteRouteFailure;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
+import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteTree;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit;
 import com.hunterbuddy.behavior.hunter.route.line.HunterAdvanceLine;
+import com.hunterbuddy.behavior.hunter.route.line.HunterBeginLead;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.nodes.flow.Condition;
 import com.hunterbuddy.behavior.nodes.flow.Guard;
@@ -37,8 +39,12 @@ public final class HunterSearchTree {
         HunterAirApproach toTarget = new HunterAirApproach(route, () -> targetPoint(route), true);
         HunterSearchView view = new HunterSearchView(route, toTarget);
         return new Timeout(UNBOUNDED, new ReactiveSelector("group-search",
-            staleSearch(route), lineVertex(route, view), reachedTarget(route, view), passedTarget(route, view), flyToTarget(route, toTarget),
+            leadBegin(route), HunterRouteTree.leadOverResumeLine(route), staleSearch(route), lineVertex(route, view), reachedTarget(route, view), passedTarget(route, view), flyToTarget(route, toTarget),
             knownIsland(route), planTarget(route)));
+    }
+
+    private static Node leadBegin(HunterRoute route) {
+        return guard("lead-requested", route.lineRun().detour()::requested, fallback("LEAD_BEGIN", new HunterBeginLead(route), noteFailure(route, "LEAD_BEGIN")));
     }
 
     private static Node staleSearch(HunterRoute route) {

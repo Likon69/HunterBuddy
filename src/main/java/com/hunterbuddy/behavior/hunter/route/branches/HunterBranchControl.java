@@ -41,6 +41,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiPredicate;
+import java.util.function.Consumer;
 import java.util.function.LongPredicate;
 import java.util.stream.Collectors;
 
@@ -62,6 +63,7 @@ public final class HunterBranchControl {
     private final WorldReader world;
     private final HunterSettings settings;
     private final HunterRouteRuntime runtime;
+    private final Consumer<HunterBranchEnd> endListener;
 
 
 
@@ -319,6 +321,8 @@ public final class HunterBranchControl {
         runtime.log("BRANCH_FINISHED confirmedEnd=" + confirmed + " reason=" + reason + " end=" + (retained ? spot.reason() : "none")
             + " cap=" + (cap == null ? "none" : HunterCell.x(cap) + "," + HunterCell.z(cap)) + " portal=" + (portal == null ? "none" : portal.id())
             + endDiagnostics(view));
+        endListener.accept(new HunterBranchEnd(grid == null ? null : grid.trailMap().engaged(), cap, portal == null ? null : portal.id(),
+            endPlace, grid == null ? id -> null : grid.trailMap()::continuedFrom));
         clearBranch();
         if (hadBranch) ctx.progress("hunter branch finished: " + reason);
     }
@@ -442,7 +446,7 @@ public final class HunterBranchControl {
                                HunterTrailProgressTracker trailProgressTracker, HunterFlightRecovery flightRecovery,
                                HunterNavigation navigation, HunterRouteSession session, HunterRunState runState, HunterSearchSlots search,
                                HunterCrossingState crossingPolicy, HunterPlayerView player, WorldReader world, HunterSettings settings,
-                               HunterRouteRuntime runtime) {
+                               HunterRouteRuntime runtime, Consumer<HunterBranchEnd> endListener) {
         this.trailObservation = trailObservation;
         this.movement = movement;
         this.skipMemory = skipMemory;
@@ -460,6 +464,7 @@ public final class HunterBranchControl {
         this.world = world;
         this.settings = settings;
         this.runtime = runtime;
+        this.endListener = endListener;
     }
 
 }

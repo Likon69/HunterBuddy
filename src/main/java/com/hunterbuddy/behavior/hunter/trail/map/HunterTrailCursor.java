@@ -40,6 +40,7 @@ final class HunterTrailCursor {
     private String refusedPair = "";
 
     private String engaged;
+    private final Map<String, String> continuedFrom = new HashMap<>();
 
     void crossingAngle(double degrees) { crossingAngle = Math.toRadians(degrees); }
 
@@ -119,7 +120,7 @@ final class HunterTrailCursor {
 
     private Branch nearest(HunterGroundPoint player) {
         return geometry.index().window((int) player.x(), (int) player.z(), LOCAL_WINDOW).stream()
-            .map(geometry.branchTable()::get).filter(java.util.Objects::nonNull)
+            .map(geometry.branchTable()::get).filter(Objects::nonNull)
             .filter(candidate -> candidate.line().stream().anyMatch(cell -> distance(player, cell) <= LOCAL_WINDOW))
             .min(Comparator.comparingDouble(candidate -> candidate.line().stream().mapToDouble(cell -> distance(player, cell)).min().orElseThrow())).orElse(null);
     }
@@ -166,6 +167,8 @@ final class HunterTrailCursor {
     }
 
     String engaged() { return engaged; }
+
+    String continuedFrom(String id) { return continuedFrom.get(id); }
 
     List<Long> courseLine() {
         Branch branch = geometry.branchTable().get(engaged);
@@ -373,6 +376,7 @@ final class HunterTrailCursor {
     void enter(Branch branch, long entrance, double heading) {
         if (branch == null) return;
         if (branch.id().equals(engaged) && directions.containsKey(engaged)) return;
+        if (engaged != null) continuedFrom.put(branch.id(), engaged);
         setEngaged(branch.id());
         int at = closest(branch.line(), HunterPolyline.point(entrance));
         directions.put(engaged, Math.cos(localTangent(branch, at) - heading) >= 0 ? 1 : -1);

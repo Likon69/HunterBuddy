@@ -32,7 +32,7 @@ public final class HunterTraceSkipEligibility extends Action {
         if (!route.acquisition().trailAcquired()) return "trail-not-acquired";
         if (route.pilot().guidedFlight()) return "guided-flight";
         if (route.crossingRun().crossingHold().stayAfterUserCrossing()) return "stay-after-user-crossing";
-        if (route.lineRun().lineActive()) return "line-active";
+        if (route.lineRun().held()) return "line-active";
         if (!route.branch().noCurrentBranch()) return "current-branch";
         return "later-criterion";
     }

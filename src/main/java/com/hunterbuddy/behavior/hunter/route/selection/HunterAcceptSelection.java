@@ -20,6 +20,7 @@ final class HunterAcceptSelection extends Action {
             String server = route.runtime().world().server();
             if (HunterMapOrders.peekSelection(server) != request.order()) return fail(FailureCode.REFUSED, "selection replaced before activation");
             HunterMapOrders.takeSelection(server);
+            route.lineRun().detour().yieldToOrder();
             boolean replaced = route.selection().active();
             route.selection().cancel("replaced");
             route.pilot().cancelMapOrder();

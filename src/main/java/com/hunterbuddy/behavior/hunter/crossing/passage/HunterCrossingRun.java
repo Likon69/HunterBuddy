@@ -58,10 +58,10 @@ public final class HunterCrossingRun {
 
     public boolean skipSelected() { return skip != null; }
 
-    public boolean portalCandidateDue() { return !hold.stayAfterUserCrossing() && !hold.held() && !lineRun.lineActive() && branch.noCurrentBranch()
+    public boolean portalCandidateDue() { return !hold.stayAfterUserCrossing() && !hold.held() && !lineRun.held() && branch.noCurrentBranch()
         && !skipMemory.crossingPostponed() && skipMemory.candidateBeatsReturn(passageZones.openCrossing()); }
 
-    public boolean lateEndDue() { return !hold.stayAfterUserCrossing() && !hold.held() && !lineRun.lineActive() && !hold.crossingRefused()
+    public boolean lateEndDue() { return !hold.stayAfterUserCrossing() && !hold.held() && !lineRun.held() && !hold.crossingRefused()
         && branch.noCurrentBranch() && !skipMemory.crossingPostponed() && skipMemory.best() == null
         && branch.frontierExhausted() && skipMemory.lateEndBeatsReturn(passageZones.openCrossing()); }
 
@@ -71,20 +71,20 @@ public final class HunterCrossingRun {
     }
 
 
-    public boolean userCrossingStayOver() { return hold.stayAfterUserCrossing() && branch.frontiersExhausted() && passageZones.openCrossing() != null; }
+    public boolean userCrossingStayOver() { return hold.stayAfterUserCrossing() && !lineRun.held() && branch.frontiersExhausted() && passageZones.openCrossing() != null; }
 
-    public boolean returnCrossingDue() { return !hold.stayAfterUserCrossing() && !hold.held() && !lineRun.lineActive() && !hold.crossingRefused()
+    public boolean returnCrossingDue() { return !hold.stayAfterUserCrossing() && !hold.held() && !lineRun.held() && !hold.crossingRefused()
         && !skipMemory.crossingPostponed() && passageZones.openCrossing() != null && !skipMemory.candidateBeatsReturn(passageZones.openCrossing())
         && !(branch.frontierExhausted() && skipMemory.best() == null && skipMemory.lateEndHoldsReturn(passageZones.openCrossing()))
         && (passageZones.sideEnded() || branch.noCurrentBranch() && branch.frontierExhausted()); }
 
     public boolean crossingWaitsForPlayerToLeave() {
-        return !hold.stayAfterUserCrossing() && !lineRun.lineActive() && !hold.crossingRefused() && branch.noCurrentBranch()
+        return !hold.stayAfterUserCrossing() && !lineRun.held() && !hold.crossingRefused() && branch.noCurrentBranch()
             && branch.frontierExhausted() && skipMemory.crossingPostponed()
             && (skipMemory.best() != null || skipMemory.lateBest() != null || passageZones.openCrossing() != null);
     }
 
-    public boolean otherDimensionBranchesOpen() { return !hold.stayAfterUserCrossing() && !hold.crossingRefused() && branch.noCurrentBranch()
+    public boolean otherDimensionBranchesOpen() { return !hold.stayAfterUserCrossing() && !lineRun.held() && !hold.crossingRefused() && branch.noCurrentBranch()
         && branch.frontierExhausted() && ownPortals.nearestUnused() != null; }
 
 
@@ -167,7 +167,7 @@ public final class HunterCrossingRun {
         return lookArrived || dimension == HunterDimension.OVERWORLD && surfaceExitPending;
     }
 
-    public boolean lookReturnDue() { return hold.lookArrived() && !hold.held() && !hold.crossingRefused() && !lineRun.lineActive() && skip == null
+    public boolean lookReturnDue() { return hold.lookArrived() && !hold.held() && !hold.crossingRefused() && !lineRun.held() && skip == null
         && passageZones.openCrossing() != null; }
 
     public void noteCrossHeading(double value) { crossHeading = value; }
@@ -229,7 +229,7 @@ public final class HunterCrossingRun {
         if (hold.stayAfterUserCrossing()) {
             return "user-crossing-arrival";
         }
-        if (lineRun.lineActive()) {
+        if (lineRun.held()) {
             return "line-active";
         }
         if (!branch.following() && !skipMemory.orderedUserDueNow()) {

@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.route.composition;
 
+import com.hunterbuddy.behavior.hunter.route.line.HunterResumeLine;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterAwaitUserCrossing;
 import com.hunterbuddy.behavior.core.result.FailureCode;
 import com.hunterbuddy.behavior.core.runtime.Node;
@@ -74,6 +75,7 @@ public final class HunterRouteTree {
         decision.add(learningTheCrossing(route));
         decision.add(lookReturn(route));
         decision.addAll(refusedOrMissing(route));
+        decision.add(leadOverResumeLine(route));
         decision.addAll(relocating(route));
         decision.addAll(endingTheTrail(route));
         decision.add(returnAfterLine(route));
@@ -89,6 +91,7 @@ public final class HunterRouteTree {
         decision.add(learningTheCrossing(route));
         decision.add(lookReturn(route));
         decision.addAll(refusedOrMissing(route));
+        decision.add(leadOverResumeLine(route));
         decision.addAll(relocating(route));
         decision.addAll(endingTheTrail(route));
         decision.addAll(choosingTheNextBranch(route));
@@ -217,6 +220,10 @@ public final class HunterRouteTree {
         if (route.crossingRun().crossingHold().crossingRefused()) return "return-refused";
         if (route.passageZones().openCrossing().returnAttempts() >= NO_TRACE_RETURN_ATTEMPTS) return "returns-failed";
         return route.world().loadedRadiusOne() && !HunterArrivalPortalKind.present(route) ? "portal-lost" : null;
+    }
+
+    public static Node leadOverResumeLine(HunterRoute route) {
+        return guard("lead-over-resume-line", () -> route.lineRun().detour().resumable(), fallback("LEAD_RESUME", new HunterResumeLine(route), noteRouteFailure(route, "LEAD_RESUME")));
     }
 
     private static Node noTraceReturnLost(HunterRoute route) {

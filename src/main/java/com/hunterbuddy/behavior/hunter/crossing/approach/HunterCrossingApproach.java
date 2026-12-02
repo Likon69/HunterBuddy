@@ -41,7 +41,7 @@ public final class HunterCrossingApproach {
 
 
     public boolean crossingApproachDue() {
-        if (hold.stayAfterUserCrossing() || hold.held() || lineRun.lineActive()) return false;
+        if (hold.stayAfterUserCrossing() || hold.held() || lineRun.held()) return false;
         if (approachKey != null) return true;
         BlockPos point = crossingApproachPoint();
         if (point == null) return false;

@@ -79,7 +79,7 @@ public final class HunterSessionKeeper {
             runtime.found().reported(), skipMemory.skipsStream().filter(node -> !node.user()).map(node -> HunterSkip.at(node,
             runState.clockTick())).toList(), passageZones.savedCrossings(), false, runState.endCandidate(), choice.ledger().ends(),
             crossingLearning.learningState(), lineRun.lineSnapshot() != null ? lineRun.lineSnapshot() : search.state(),
-            userPortals.snapshot(), pilot.exitState(), selection.plan(), lineRun.lineState(pilot.selectionCrossing(), pilot.crossCell()));
+            userPortals.snapshot(), pilot.exitState(), selection.plan(), lineRun.lineState(pilot.selectionCrossing(), pilot.crossCell()), lineRun.portalExams().state(), lineRun.detour().state());
     }
 
     void restore(HunterPilotState state) {
@@ -108,6 +108,8 @@ public final class HunterSessionKeeper {
         String restored = branchControl.restoreAtStart(state.selection() != null || state.line() != null || HunterMapOrders.goPending(runtime.world().server()));
         session.markRestored();
         branchControl.logRestored(restored);
+        lineRun.portalExams().restore(state.exams());
+        lineRun.detour().restore(state.kept(), runState.clockTick());
         selection.restore(state.selection());
         lineRun.restoreLine(state.line(), pilot::crossSelectionOrder);
     }

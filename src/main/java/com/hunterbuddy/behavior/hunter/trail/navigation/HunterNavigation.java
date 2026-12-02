@@ -36,6 +36,8 @@ public final class HunterNavigation {
 
     private final HunterHighways localHighways = new HunterHighways();
     private static final int NEAREST_TRAIL_REACH = 64;
+    private static final int SEGMENT_REACH_CHUNKS = 8;
+    private static final int SEGMENT_BOX_CHUNKS = 16;
     private final HunterTrailFronts fronts;
     private final HunterKnownPaths paths;
     private final HunterHighways highways = new HunterHighways();
@@ -48,11 +50,16 @@ public final class HunterNavigation {
     }
 
     public HunterSegment nearest(HunterGrid grid, HunterDimension dimension, int x, int z, double heading, HunterTuning tuning, ChunkEra era, boolean anyHeading) {
-        return grid.segmentIndex().query(x - 16, z - 16, x + 16, z + 16).stream()
+        return nearest(grid, dimension, x, z, heading, tuning, era, anyHeading, SEGMENT_REACH_CHUNKS, SEGMENT_BOX_CHUNKS);
+    }
+
+    public HunterSegment nearest(HunterGrid grid, HunterDimension dimension, int x, int z, double heading, HunterTuning tuning, ChunkEra era, boolean anyHeading,
+                                 int reach, int box) {
+        return grid.segmentIndex().query(x - box, z - box, x + box, z + box).stream()
             .filter(segment -> segment.era() == era && !grid.traversed().contains(segment.id())
                 && !localHighways.follows(dimension, segment, tuning))
             .filter(segment -> anyHeading || Math.abs(Math.IEEEremainder(segment.heading() - heading, Math.PI)) < Math.toRadians(tuning.crossingAngle()))
-            .filter(segment -> segment.centerline().stream().anyMatch(key -> Math.hypot(HunterCell.x(key) - x, HunterCell.z(key) - z) <= 8
+            .filter(segment -> segment.centerline().stream().anyMatch(key -> Math.hypot(HunterCell.x(key) - x, HunterCell.z(key) - z) <= reach
                 && chunks.era(grid, dimension, HunterCell.x(key), HunterCell.z(key)) == era))
             .min(Comparator.comparingDouble(segment -> segment.centerline().stream()
                 .mapToDouble(key -> Math.hypot(HunterCell.x(key) - x, HunterCell.z(key) - z)).min().orElse(Double.MAX_VALUE))).orElse(null);

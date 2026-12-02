@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 
@@ -215,5 +216,22 @@ public final class HunterLineTracks {
             if (result.isEmpty() || result.getLast().longValue() != cell) result.add(cell);
         }
         return result;
+    }
+
+    public static List<HunterLineTrack> drawn(List<HunterLineTrack> tracks, Map<Integer, Integer> skipped) {
+        List<HunterLineTrack> drawn = new ArrayList<>();
+        for (int track = 0; track < tracks.size(); track++) {
+            HunterLineTrack planned = tracks.get(track);
+            Integer cut = skipped.get(track);
+            if (cut == null) drawn.add(planned);
+            else if (cut > 0) drawn.add(new HunterLineTrack(planned.id(), planned.cells(), planned.vertices().subList(0, cut), planned.reachable(), planned.kinds().subList(0, cut), planned.detour()));
+        }
+        return drawn;
+    }
+
+    public static double arrivalHeading(List<Long> cells, int index, double fallback) {
+        int to = Math.min(index, cells.size() - 1);
+        int from = Math.max(0, to - 1);
+        return to > from ? Math.atan2(HunterCell.z(cells.get(to)) - HunterCell.z(cells.get(from)), HunterCell.x(cells.get(to)) - HunterCell.x(cells.get(from))) : fallback;
     }
 }

@@ -17,6 +17,7 @@ import com.hunterbuddy.behavior.hunter.crossing.choice.HunterCrossingState;
 import com.hunterbuddy.behavior.hunter.crossing.choice.HunterCrossingValue;
 import com.hunterbuddy.behavior.hunter.crossing.choice.HunterKnowledge;
 import com.hunterbuddy.behavior.hunter.crossing.choice.HunterSignalLearning;
+import com.hunterbuddy.behavior.hunter.crossing.choice.HunterLeadCandidate;
 import com.hunterbuddy.behavior.hunter.crossing.choice.HunterSkipMemory;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossingRun;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterPassage;
@@ -34,6 +35,7 @@ import com.hunterbuddy.behavior.hunter.regear.session.HunterRegear;
 import com.hunterbuddy.behavior.hunter.route.acquisition.HunterAcquisition;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchChoice;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchControl;
+import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchEnd;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchRun;
 import com.hunterbuddy.behavior.hunter.route.line.HunterLineRun;
 import com.hunterbuddy.behavior.hunter.route.pilot.HunterPilot;
@@ -139,7 +141,7 @@ public final class HunterRoute {
         regear = new HunterRegear(movement, flightRecovery, branch, hold, session, navigation, runState, player, world, outputs, journal,
             settings, runtime);
         branchControl = new HunterBranchControl(trailObservation, movement, skipMemory, choice, branch, acquisition, trailProgressTracker,
-            flightRecovery, navigation, session, runState, search, crossingState, player, world, settings, runtime);
+            flightRecovery, navigation, session, runState, search, crossingState, player, world, settings, runtime, this::noteBranchEnd);
         lineRun = new HunterLineRun(branchControl, lineTrails, passageZones, position, navigation, session, runState, search, player, settings, runtime, hold);
         crossingApproach = new HunterCrossingApproach(lineRun, skipMemory, passageZones, choice, branch, hold, navigation, session,
             runState, player, settings, runtime);
@@ -209,6 +211,8 @@ public final class HunterRoute {
     public HunterBranchRun branch() { return branch; }
 
     public HunterBranchControl branchControl() { return branchControl; }
+
+    private void noteBranchEnd(HunterBranchEnd end) { lineRun.detour().noteBranchEnd(end, () -> new HunterLeadCandidate(skipMemory, session, passageZones, crossingRun.crossingHold(), navigation, player, settings).describe(end)); }
 
     public HunterCrossingState crossingPolicy() { return crossingState; }
 

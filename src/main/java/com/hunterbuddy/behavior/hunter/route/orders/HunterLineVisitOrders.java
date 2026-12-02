@@ -26,7 +26,11 @@ final class HunterLineVisitOrders {
         String cell = HunterCell.x(order.cell()) + "," + HunterCell.z(order.cell());
         boolean add = order.kind() == HunterMapOrders.Kind.ADD_VISIT;
         if (!lineRun.lineToFly() || order.dimension() != lineRun.lineDimension()) {
-            runtime.log("LINE_VISIT_REFUSED cell=" + cell + " reason=no line in that dimension");
+            refuse(order, cell, lineRun.detour().held() ? "line kept" : "no line in that dimension");
+            return;
+        }
+        if (!add && lineRun.portalExams().botVisit(order.cell())) {
+            refuse(order, cell, "automatic point");
             return;
         }
         LongPredicate zone = point -> HunterLineZone.contains(runtime.world().server(), lineRun.lineDimension(), point);
@@ -36,10 +40,14 @@ final class HunterLineVisitOrders {
         boolean changed = before != lineRun.plannedTracks();
         if (!changed) {
             String why = add ? "outside the drawn zone or already a point" : "not a point of the line";
-            runtime.log("LINE_VISIT_REFUSED cell=" + cell + " reason=" + why);
-            HunterLineVisitRefusals.refuse(runtime.world().server(), order.cell(), why, System.currentTimeMillis());
+            refuse(order, cell, why);
         }
         else if (add) runtime.log("LINE_VISIT_ADDED cell=" + cell + " at=during order=" + lineRun.lineText());
         else runtime.log("LINE_VISIT_REMOVED cell=" + cell);
+    }
+
+    private void refuse(HunterMapOrders.Order order, String cell, String why) {
+        runtime.log("LINE_VISIT_REFUSED cell=" + cell + " reason=" + why);
+        HunterLineVisitRefusals.refuse(runtime.world().server(), order.cell(), why, System.currentTimeMillis());
     }
 }

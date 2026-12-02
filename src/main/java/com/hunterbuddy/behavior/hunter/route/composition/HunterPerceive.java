@@ -12,6 +12,7 @@ import com.hunterbuddy.behavior.core.result.ExitReason;
 import com.hunterbuddy.behavior.hunter.journal.trace.HunterFreezeWatch;
 import com.hunterbuddy.behavior.hunter.journal.trace.HunterHealthDrop;
 import com.hunterbuddy.behavior.hunter.journal.trace.HunterTickClock;
+import com.hunterbuddy.behavior.hunter.route.line.HunterLeadWatch;
 
 public final class HunterPerceive extends Action {
     private final HunterRoute route;
@@ -46,6 +47,7 @@ public final class HunterPerceive extends Action {
             route.runState().noteClockTick(ctx.tick());
             health.observe(route.world().client().player, route.runtime()::log);
             route.lineRun().observeLineTrails();
+            HunterLeadWatch.observe(route);
             HunterTickClock.stage("line-trails");
             route.lineRun().markLineCoverage();
             HunterTickClock.stage("line-coverage");

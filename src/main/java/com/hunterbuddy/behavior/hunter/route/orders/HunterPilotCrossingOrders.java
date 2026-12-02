@@ -128,6 +128,7 @@ public final class HunterPilotCrossingOrders {
             look = false;
             return refusal;
         }
+        lineRun.detour().yieldToOrder();
         cancelOrder.run();
         cancelCrossing();
         look = lookOrder;
@@ -236,7 +237,9 @@ public final class HunterPilotCrossingOrders {
     public boolean releaseSelectionOrder() {
         boolean ordered = crossing != null && crossSelection;
         boolean flying = lineRun.selectionLine() && lineRun.lineActive();
-        if (!ordered && !flying) return false;
+        boolean detouring = lineRun.detour().heldSelection();
+        if (!ordered && !flying && !detouring) return false;
+        if (detouring) lineRun.detour().release("stopped");
         if (flying) lineRun.cancelLine();
         if (ordered) cancelCrossing();
         HunterMapOrders.ended(runtime.world().server(), "stopped");

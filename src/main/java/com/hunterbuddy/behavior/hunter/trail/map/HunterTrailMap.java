@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.LongPredicate;
+import java.util.function.UnaryOperator;
 
 public final class HunterTrailMap {
     private final HunterTrailGraph geometry = new HunterTrailGraph(this);
@@ -28,6 +29,7 @@ public final class HunterTrailMap {
     private final HunterTrailSnapshot regional = new HunterTrailSnapshot(geometry, cursorState, frontiers);
 
     public static final int REENGAGE_TICKS = 40;
+    private static final int CHAIN_LIMIT = 64;
 
     public void residentRegions(Set<Long> regions) { geometry.residentRegions(regions); }
     public long revision() { return geometry.revision(); }
@@ -84,6 +86,16 @@ public final class HunterTrailMap {
     public void select(String id, long entrance, double heading) { cursorState.select(id, entrance, heading); }
     public void release() { cursorState.release(); }
     public String engaged() { return cursorState.engaged(); }
+    public String continuedFrom(String id) { return cursorState.continuedFrom(id); }
+
+    public static boolean leadsTo(String from, String lead, UnaryOperator<String> continuedFrom) {
+        String branch = from;
+        for (int step = 0; step <= CHAIN_LIMIT && branch != null; step++) {
+            if (branch.equals(lead)) return true;
+            branch = continuedFrom.apply(branch);
+        }
+        return false;
+    }
 
     public List<Long> courseLine() { return cursorState.courseLine(); }
     public String owner(long cell) { return geometry.owner(cell); }

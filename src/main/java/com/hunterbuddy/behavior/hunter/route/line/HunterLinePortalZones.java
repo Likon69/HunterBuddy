@@ -3,6 +3,7 @@ package com.hunterbuddy.behavior.hunter.route.line;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortal;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -21,6 +22,8 @@ final class HunterLinePortalZones {
 
     record Zone(int cells, int received, int analysed, int absent, int notLoaded) {}
 
+    record Observed(String id, long cell) {}
+
     record Probe(LongFunction<HunterLineUnseen.Cell> state, LongPredicate received, LongPredicate loaded) {}
 
     private static final class Tracked {
@@ -38,6 +41,7 @@ final class HunterLinePortalZones {
     }
 
     private final Map<String, Tracked> tracked = new HashMap<>();
+    private final List<Observed> fresh = new ArrayList<>();
     private List<HunterLineTrack> corridorOf;
     private LongOpenHashSet corridor = new LongOpenHashSet();
     private boolean begun;
@@ -96,9 +100,16 @@ final class HunterLinePortalZones {
         for (Map.Entry<String, Tracked> entry : tracked.entrySet()) noteDistance(entry.getKey(), entry.getValue(), tracks, coverage, probe, playerCell, log);
     }
 
+    List<Observed> takeObserved() {
+        List<Observed> taken = List.copyOf(fresh);
+        fresh.clear();
+        return taken;
+    }
+
     void atEnd(HunterLineCoverage coverage, Probe probe, Consumer<String> log) {
         for (Map.Entry<String, Tracked> entry : tracked.entrySet()) emit("end", entry.getKey(), entry.getValue(), coverage.tracks(), coverage, probe, log);
         tracked.clear();
+        fresh.clear();
         corridorOf = null;
         begun = false;
         lastDiscovery = Long.MIN_VALUE / 2;
@@ -113,6 +124,7 @@ final class HunterLinePortalZones {
             if (!nearCorridor(cell)) continue;
             Tracked entry = new Tracked(cell, portal.source(), portal.marker());
             tracked.put(portal.id(), entry);
+            if (portal.source() == HunterPortal.Source.OBSERVED) fresh.add(new Observed(portal.id(), cell));
             emit(phase, portal.id(), entry, tracks, coverage, probe, log);
         }
     }
