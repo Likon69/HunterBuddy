@@ -16,6 +16,8 @@ import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasPlan;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasScene;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasTarget;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterMapVisitNumbers;
+import com.hunterbuddy.behavior.hunter.map.badges.HunterAtlasBadge;
+import com.hunterbuddy.behavior.hunter.map.badges.HunterGroupClickDecision;
 import com.hunterbuddy.behavior.hunter.map.controls.HunterMapControlState;
 import com.hunterbuddy.behavior.hunter.map.controls.HunterMapDimensionView;
 import com.hunterbuddy.behavior.hunter.map.controls.HunterMapEscape;
@@ -82,7 +84,7 @@ public final class HunterMapScreen extends HunterScaledScreen {
     private final HunterMapTrailLegend trailLegend = new HunterMapTrailLegend(this::dimensionView, () -> overlay);
     private HunterMapToolbar toolbar;
     private final HunterMapPauseButton pauseButton = new HunterMapPauseButton(() -> unlessPlacing("pause", HunterBotPause::toggle));
-    private final HunterMapEdgeButton closeButton = new HunterMapEdgeButton(() -> "\u00d7", () -> HunterMapButtonStyle.PLAIN, this::close, "Close map");
+    private final HunterMapEdgeButton closeButton = new HunterMapEdgeButton(() -> "\u00d7", () -> HunterMapButtonStyle.PLAIN, this::close, "");
     private HunterMapEdgeButton powerButton;
     private HunterMapBotControls botControls;
     private final HunterMapConfirmations confirmations = new HunterMapConfirmations();
@@ -104,7 +106,8 @@ public final class HunterMapScreen extends HunterScaledScreen {
         this.dimension = dimension;
         visits = HunterMapVisits.forMap(server, () -> this.dimension);
         pointPlacement = new HunterMapPointPlacement(() -> this.dimension, this::pointsEditable, new PlacementCorridor(), visits, line -> HunterBuddyAddon.LOG.info("HunterBot " + line));
-        rendering = new HunterMapRender(new HunterMapRender.Sources(server, () -> this.dimension, () -> overlay),
+        rendering = new HunterMapRender(new HunterMapRender.Sources(server, () -> this.dimension, () -> overlay,
+            () -> pointPlacement.active() ? null : chosenTarget(), () -> pointPlacement.hasClickedCell() ? pointPlacement.clickedCell() : null, badge -> viewport.separates(badge.group().marks(), frame())),
             new HunterMapRender.Display(this, () -> textRenderer, this::view, () -> showsThePlayersDimension() && !menusOpen(),
                 new HunterMapFooterBar.Commands(this::orderActive, this::cancelOrder, this::openLava, () -> toggleMenu(HunterMapMenus.Kind.HELP))), selection, area);
         pointer = new HunterMapPointer(new HunterMapPointer.Host(this, () -> panels, this::bottom, new HunterMapPointer.Targets() {
@@ -207,8 +210,9 @@ public final class HunterMapScreen extends HunterScaledScreen {
                 new HunterMapSelectionPanel.Commands(actions::followSelection, this::clearSelection, actions::crossFollowSelection, actions::crossFollowLabel),
                 new HunterMapSelectionPanel.Display(this::showsThePlayersDimension, () -> HunterLineCoverage.panel(server), () -> HunterAtlasMaps.atlas(server, dimension).plan())),
             new HunterMapActionsPanel(this::chosenTarget, target -> HunterMapActionEntries.of(target, actions, showsThePlayersDimension()), this::showsThePlayersDimension),
-            new HunterMapGroupPanel(this::chosenGroup, this::chooseMark),
-            new HunterMapPointsPanel(() -> HunterMapVisitNumbers.of(HunterAtlasMaps.atlas(server, dimension).visits()), pointPlacement, this::pointsEditable),
+            new HunterMapGroupPanel(() -> targetSelection.group(dimension), this::chooseMark, () -> HunterAtlasMaps.atlas(server, dimension), this::showsThePlayersDimension),
+            new HunterMapPointsPanel(() -> HunterMapVisitNumbers.of(HunterAtlasMaps.atlas(server, dimension).visits()), pointPlacement, this::pointsEditable,
+                cell -> HunterAtlasMaps.atlas(server, dimension).botVisitText().apply(cell) != null),
             new HunterMapFoundPanel(() -> HunterAtlasMaps.atlas(server, dimension), () -> dimension, layers, this::zoneBranches, this::goTo)));
     }
 
@@ -227,8 +231,6 @@ public final class HunterMapScreen extends HunterScaledScreen {
     private HunterAtlasTarget chosenTarget() {
         return showsThePlayersDimension() ? targetSelection.target(dimension, HunterAtlasMaps.atlas(server, dimension).visits()::contains) : null;
     }
-
-    private HunterAtlasScene.Group chosenGroup() { return showsThePlayersDimension() ? targetSelection.group(dimension) : null; }
 
     private void chooseMark(HunterAtlasData.Mark mark) {
         if (!showsThePlayersDimension()) return;
@@ -278,6 +280,7 @@ public final class HunterMapScreen extends HunterScaledScreen {
             showsThePlayersDimension() ? HunterAtlasCanvas.Layer.PRIMARY : HunterAtlasCanvas.Layer.READ_ONLY);
         canvas.selected(pointPlacement.active() ? null : chosenTarget());
         if (pointPlacement.hasClickedCell()) canvas.selectedCell(pointPlacement.clickedCell());
+        rendering.drawBadges(context, canvas, mouseX, mouseY);
         if (pointPlacement.refusalVisible(System.currentTimeMillis())) canvas.refusal(pointPlacement.refusedCell(), HunterMapTheme.DESTRUCTIVE_TEXT);
         var botRefusal = HunterLineVisitRefusals.recent(server, System.currentTimeMillis(), BOT_REFUSAL_MS);
         if (botRefusal != null) canvas.refusal(botRefusal.cell(), HunterMapTheme.DESTRUCTIVE_TEXT);
@@ -309,7 +312,7 @@ public final class HunterMapScreen extends HunterScaledScreen {
 
     private void drawTooltips(DrawContext context, HunterAtlasCanvas canvas, HunterMapMouse mouse) {
         if (!menusOpen() && !panels.contains(mouse.x(), mouse.y()) && !trailLegend.contains(mouse.x(), mouse.y()) && mouse.y() >= mapTop() && mouse.y() < height - bottom()) {
-            rendering.drawTooltip(context, canvas, mouse.x(), mouse.y());
+            rendering.drawTooltip(canvas, mouse.x(), mouse.y());
         }
         if (!menusOpen()) rendering.drawStatusTooltip(context, mouse.x(), mouse.y());
     }
@@ -394,7 +397,7 @@ public final class HunterMapScreen extends HunterScaledScreen {
     private void viewBotDimension() { if (playersDimension() != null && !showsThePlayersDimension()) flipDimension(); }
 
     private void select(Click click) {
-        HunterAtlasCanvas probe = new HunterAtlasCanvas(null, view(), new HunterGroundPoint(click.x(), click.y()), Set.of());
+        HunterAtlasCanvas probe = new HunterAtlasCanvas(null, textRenderer, view(), new HunterGroundPoint(click.x(), click.y()), Set.of(), null).groupHits(rendering.badges());
         if (pointPlacement.active()) { pointPlacement.place(probe.cellAt(new HunterGroundPoint(click.x(), click.y()))); return; }
         if (!showsThePlayersDimension()) return;
         confirmations.reset();
@@ -416,7 +419,7 @@ public final class HunterMapScreen extends HunterScaledScreen {
 
     private void selectArea(Click click) {
         if (!showsThePlayersDimension()) return;
-        HunterAtlasCanvas probe = new HunterAtlasCanvas(null, view(), new HunterGroundPoint(click.x(), click.y()), Set.of());
+        HunterAtlasCanvas probe = new HunterAtlasCanvas(null, textRenderer, view(), new HunterGroundPoint(click.x(), click.y()), Set.of(), null).groupHits(rendering.badges());
         List<HunterAtlasData.Line> branches = area.branches(HunterAtlasMaps.atlas(server, dimension), probe);
         selection.chooseLines(branches, (click.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0, server, dimension);
         confirmations.reset();
@@ -447,7 +450,7 @@ public final class HunterMapScreen extends HunterScaledScreen {
     @Override
     public boolean keyPressed(KeyInput input) {
         if (input.key() == GLFW.GLFW_KEY_ESCAPE) {
-            var state = new HunterMapEscape.State(pointPlacement.active(), menusOpen(), chosenTarget() != null || chosenGroup() != null || !selection.ids().isEmpty());
+            var state = new HunterMapEscape.State(pointPlacement.active(), menusOpen(), chosenTarget() != null || targetSelection.group(dimension) != null || !selection.ids().isEmpty());
             switch (HunterMapEscape.next(state)) {
                 case PLACEMENT -> { pointPlacement.cancel(); return true; }
                 case MENU -> { closeMenus(); return true; }
@@ -499,16 +502,14 @@ public final class HunterMapScreen extends HunterScaledScreen {
     }
 
     private boolean chooseGroupAt(Click click) {
-        if (!pointer.inMapArea(click) || click.button() != 0 || pointPlacement.active()) return false;
-        HunterAtlasCanvas probe = new HunterAtlasCanvas(null, view(), new HunterGroundPoint(click.x(), click.y()), selection.ids());
-        HunterAtlasScene.Group group = probe.selectableGroup(HunterAtlasMaps.atlas(server, dimension));
-        if (group == null || group.marks().size() <= 1) return false;
-        noteSelection(click, "reason=marker-group markers=" + group.marks().size());
-        if (showsThePlayersDimension()) {
-            confirmations.reset();
-            targetSelection.chooseGroup(dimension, group);
-            panels.revealTop();
-        } else viewport.focusMarks(group.marks(), frame());
+        if (!(pointer.inMapArea(click) || rendering.docked(click.x(), click.y())) || click.button() != 0 || pointPlacement.active()) return false;
+        HunterAtlasBadge badge = rendering.badges().badgeAt(click.x(), click.y());
+        var decision = rendering.decision(badge);
+        if (decision == HunterGroupClickDecision.NOTHING) return false;
+        long selectable = badge.group().marks().stream().filter(mark -> !mark.marker().portal()).count();
+        if (selectable > 1) noteSelection(click, "reason=marker-group markers=" + selectable);
+        if (decision == HunterGroupClickDecision.PANEL) { confirmations.reset(); targetSelection.chooseGroup(dimension, badge.group()); panels.revealTop(); }
+        else viewport.focusMarks(badge.group().marks(), frame());
         return true;
     }
 

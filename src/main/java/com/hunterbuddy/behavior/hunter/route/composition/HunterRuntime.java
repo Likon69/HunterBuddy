@@ -234,6 +234,7 @@ public final class HunterRuntime implements AutoCloseable, HunterRouteRuntime {
         chunks.close();
         analysis.close();
         found.flush();
+        display.retirePlan(world.server());
         HunterAtlasMaps.end(world.server());
         HunterMapOrders.closed(world.server());
         regions.close();

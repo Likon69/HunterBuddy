@@ -86,6 +86,7 @@ public final class HunterMapTheme {
     public static final int PLAYER_FILL = 0xfff3f6fc;
     public static final int PLAYER_OUTLINE = 0xff10151c;
     public static final int VISIT = 0xffff8ac6;
+    public static final int VISIT_AUTOMATIC = 0xff6fe0b0;
 
     private static int fade(int color, double opacity) {
         return 0xff000000 | channel(color, TERRAIN_KNOWN, opacity, 16) << 16 | channel(color, TERRAIN_KNOWN, opacity, 8) << 8 | channel(color, TERRAIN_KNOWN, opacity, 0);

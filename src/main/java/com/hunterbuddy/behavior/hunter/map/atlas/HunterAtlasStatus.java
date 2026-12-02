@@ -59,12 +59,8 @@ public final class HunterAtlasStatus {
     }
 
     private void publishNodes(HunterAtlas map, HunterGrid grid, HunterDimension dimension) {
-        for (HunterNode node : grid.nodes().values()) if (node.score() > 0) map.note(node.id(), describe(node, route.skipMemory().activityReason(node)));
-    }
-
-    private static String describe(HunterNode node, String reason) {
-        String what = node.kind() == HunterNode.Kind.SQUARE ? "Portal square " + node.side() + "x" + node.side() : node.kind().name();
-        return what + " | decision " + node.decision() + (reason == null ? "" : " | " + reason);
+        for (HunterNode node : grid.nodes().values()) if (node.score() > 0) map.note(node.id(),
+            HunterAtlasMarkText.candidate(node, route.skipMemory().activityReason(node)));
     }
 
     private void publishExits(HunterAtlas map, HunterGrid grid, HunterDimension dimension) {

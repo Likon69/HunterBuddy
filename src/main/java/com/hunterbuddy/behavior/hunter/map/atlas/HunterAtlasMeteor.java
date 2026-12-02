@@ -72,6 +72,10 @@ public final class HunterAtlasMeteor implements HunterAtlasCanvas.Surface {
             this.text.draw(x, y, text, color);
     }
 
+    @Override public int textWidth(String text) { return (int) Math.ceil(this.text.width(text)); }
+
+    @Override public int textHeight() { return LABEL_HEIGHT; }
+
     @Override
     public void line(HunterAtlasCanvas.Segment segment, int color, int width, int grow, boolean dashed) {
         double dx = segment.x2() - segment.x1(), dy = segment.y2() - segment.y1();

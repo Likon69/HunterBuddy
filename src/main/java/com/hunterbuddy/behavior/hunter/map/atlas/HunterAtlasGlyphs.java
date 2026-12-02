@@ -4,6 +4,8 @@ import com.hunterbuddy.behavior.hunter.journal.activity.HunterActivity;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapTheme;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
+import java.util.ArrayList;
+import java.util.List;
 
 public final class HunterAtlasGlyphs {
     private static final int RING_RADIUS = 8;
@@ -89,6 +91,27 @@ public final class HunterAtlasGlyphs {
         if (!inside(point.x(), point.z())) return;
         ring(point, HunterMapTheme.OVERLAY);
         surface.text((int) point.x() + PROJECTED_LABEL_OFFSET, (int) point.z(), "Projected player", HunterMapTheme.OVERLAY);
+    }
+
+    public HunterScreenBox playerBox(HunterGroundPoint position, double scale) {
+        HunterGroundPoint p = point(position.x(), position.z());
+        return HunterScreenBox.around(p.x(), p.z(), (int) Math.ceil(Math.max(ARROW_TIP, ARROW_TAIL) * scale) + 1);
+    }
+
+    public HunterScreenBox ringBox(HunterGroundPoint centre) { return HunterScreenBox.around(centre.x(), centre.z(), RING_RADIUS + 2); }
+
+    public List<HunterScreenBox> activityBoxes(HunterActivity state, HunterDimension dimension, double scale) {
+        List<HunterScreenBox> boxes = new ArrayList<>();
+        if (state.dimension() != dimension) return boxes;
+        if (state.next() != null) {
+            HunterGroundPoint at = point(state.next().x(), state.next().z());
+            boxes.add(HunterScreenBox.around(at.x(), at.z(), DIAMOND_RADIUS + 2));
+        }
+        if (state.goal() != null) {
+            HunterGroundPoint at = point(state.goal().x(), state.goal().z());
+            if (inside(at.x(), at.z())) boxes.add(HunterScreenBox.around(at.x(), at.z(), (int) Math.round(GOAL_RING_RADIUS * scale) + 2));
+        }
+        return boxes;
     }
 
     public void player(HunterGroundPoint position, double direction, double scale) {

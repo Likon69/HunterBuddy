@@ -1,15 +1,20 @@
 package com.hunterbuddy.behavior.hunter.map.screen;
 
 import com.hunterbuddy.behavior.hunter.map.scale.HunterMapFont;
-import com.hunterbuddy.behavior.bot.CoordinateCensor;
+import com.hunterbuddy.behavior.hunter.map.scale.HunterMapTooltip;
 import com.hunterbuddy.behavior.hunter.journal.activity.HunterActivity;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlas;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasCanvas;
-import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasData;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasGroupLabel;
+import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasMarkText;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasMaps;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasScene;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasTarget;
+import com.hunterbuddy.behavior.hunter.map.atlas.HunterScreenBox;
+import com.hunterbuddy.behavior.hunter.map.badges.HunterAtlasBadge;
+import com.hunterbuddy.behavior.hunter.map.badges.HunterAtlasBadges;
+import com.hunterbuddy.behavior.hunter.map.badges.HunterBadgePainter;
+import com.hunterbuddy.behavior.hunter.map.badges.HunterGroupClickDecision;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasTerrainTexture;
 import com.hunterbuddy.behavior.hunter.map.controls.HunterMapFooterBar;
 import com.hunterbuddy.behavior.hunter.map.controls.HunterMapMouse;
@@ -17,7 +22,9 @@ import com.hunterbuddy.behavior.hunter.map.theme.HunterMapTheme;
 import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionView;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
+import java.util.List;
 import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
@@ -26,19 +33,22 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 
 final class HunterMapRender {
-    record Sources(String server, Supplier<HunterDimension> dimension, BooleanSupplier overlay) {}
+    record Sources(String server, Supplier<HunterDimension> dimension, BooleanSupplier overlay, Supplier<HunterAtlasTarget> chosen, Supplier<Long> clicked, Predicate<HunterAtlasBadge> separates) {}
     record Display(Screen screen, Supplier<TextRenderer> text, Supplier<HunterAtlasCanvas.View> view, BooleanSupplier targetShown, HunterMapFooterBar.Commands footer) {}
-    private static final int MARGIN = HunterMapLayout.MARGIN;
-    private static final int TOOLTIP_PADDING = 3;
-    private static final int TOOLTIP_SWATCH = 8;
     private static final int TEXT_COLOR = HunterMapTheme.SCREEN_TEXT;
     private static final int BACKGROUND = HunterMapTheme.SCREEN_BACKGROUND;
+    private static final int MAX_SOURCES = 8;
+    private static final int DOCK_PADDING = 4;
 
     private final Screen screen;
     private final Supplier<TextRenderer> text;
     private final String server;
     private final Supplier<HunterDimension> dimension;
     private final BooleanSupplier overlay;
+    private final Supplier<HunterAtlasTarget> chosen;
+    private final Supplier<Long> clicked;
+    private final Predicate<HunterAtlasBadge> separates;
+    private final HunterAtlasBadges badges = new HunterAtlasBadges();
     private final BooleanSupplier targetShown;
     private final Supplier<HunterAtlasCanvas.View> view;
     private final HunterMapBranchSelection selection;
@@ -55,6 +65,9 @@ final class HunterMapRender {
         server = sources.server();
         dimension = sources.dimension();
         overlay = sources.overlay();
+        chosen = sources.chosen();
+        clicked = sources.clicked();
+        separates = sources.separates();
         view = display.view();
         this.selection = selection;
         this.area = area;
@@ -63,7 +76,16 @@ final class HunterMapRender {
 
     void close() { terrainTexture.close(); }
 
-    boolean clickStatus(Click click) { return statusBar.click(click); }
+    HunterAtlasBadges badges() { return badges; }
+
+    boolean clickStatus(Click click) { return !docked(click.x(), click.y()) && statusBar.click(click); }
+
+    HunterGroupClickDecision decision(HunterAtlasBadge badge) { return HunterGroupClickDecision.of(badge, badge != null && separates.test(badge)); }
+
+    boolean docked(double x, double z) {
+        HunterAtlasBadge badge = badges.badgeAt(x, z);
+        return badge != null && badge.kind() == HunterAtlasBadge.Kind.DOCK;
+    }
 
     void prepare() { statusBar.refresh(HunterAtlasMaps.atlas(server, dimension.get())); }
 
@@ -72,6 +94,11 @@ final class HunterMapRender {
     int bottom() { return HunterMapLayout.bottom(HunterMapFont.height(text.get())); }
 
     void drawStatusTooltip(DrawContext context, int mouseX, int mouseY) {
+        if (docked(mouseX, mouseY)) {
+            HunterAtlasBadge chip = badges.badgeAt(mouseX, mouseY);
+            shortTooltip(HunterAtlasGroupLabel.of(chip.group()) + sources(chip) + decision(chip).hint(), mouseX, mouseY, TEXT_COLOR);
+            return;
+        }
         statusBar.tooltip(context, new HunterMapMouse(mouseX, mouseY));
     }
 
@@ -86,23 +113,65 @@ final class HunterMapRender {
         drawGrid(context);
         HunterAtlas atlas = HunterAtlasMaps.atlas(server, dimension.get());
         HunterAtlasCanvas canvas = new HunterAtlasCanvas(context, text.get(), view.get(), new HunterGroundPoint(mouseX, mouseY), selection.ids(), terrainTexture);
+        canvas.groupHits(badges);
+        placeBadges(canvas, atlas);
         drawAtlas(context, canvas, new HunterGroundPoint(mouseX, mouseY), layer);
         if (area.active()) area.draw(context);
-        statusBar.draw(context, new HunterMapMouse(mouseX, mouseY));
+        statusBar.draw(context, new HunterMapMouse(mouseX, mouseY), badges.placed().stream().filter(badge -> badge.kind() == HunterAtlasBadge.Kind.DOCK).mapToInt(badge -> badge.box().width()).findFirst().orElse(0));
         return canvas;
     }
 
-    void drawTooltip(DrawContext context, HunterAtlasCanvas canvas, int mouseX, int mouseY) {
+    private List<Long> rings() {
+        List<Long> cells = new java.util.ArrayList<>();
+        if (chosen.get() != null) cells.add(chosen.get().cell());
+        if (clicked.get() != null) cells.add(clicked.get());
+        return cells;
+    }
+
+    private void placeBadges(HunterAtlasCanvas canvas, HunterAtlas atlas) {
+        HunterGroundPoint player = playerOnMap();
+        var obstacles = canvas.obstacles(atlas, new HunterAtlasCanvas.Obstacles(player, 1, rings(), HunterSelectionView.shown(server), HunterActivity.current(server), dimension.get()));
+        var mapArea = new HunterScreenBox(0, top(), screen.width, Math.max(top() + 1, screen.height - bottom()));
+        var groups = canvas.groups(atlas);
+        badges.place(new HunterAtlasBadges.Frame(groups, groups.stream().map(group -> canvas.toScreen(group.x(), group.z())).toList(), canvas.surface().textHeight(), mapArea, obstacles, statusBar.dock(canvas.surface().textHeight() + DOCK_PADDING)), canvas.surface()::textWidth);
+    }
+
+    void drawBadges(DrawContext context, HunterAtlasCanvas canvas, int mouseX, int mouseY) {
+        context.enableScissor(0, top(), screen.width, Math.max(top() + 1, screen.height - bottom()));
+        boolean hovering = targetShown.getAsBoolean() && mouseY >= top() && mouseY < screen.height - bottom();
+        HunterBadgePainter painter = new HunterBadgePainter(canvas.surface());
+        painter.draw(badges.placed(), hovering ? badges.badgeAt(mouseX, mouseY) : null);
+        context.disableScissor();
+        painter.drawDocked(badges.placed(), docked(mouseX, mouseY) ? badges.badgeAt(mouseX, mouseY) : null);
+    }
+
+    void drawTooltip(HunterAtlasCanvas canvas, int mouseX, int mouseY) {
         HunterAtlas atlas = HunterAtlasMaps.atlas(server, dimension.get());
         HunterAtlasScene.Group group = canvas.group(atlas);
-        if (group != null) shortTooltip(context, group.marks().size() == 1 ? markText(atlas,
-            group.marks().getFirst()) : HunterAtlasGroupLabel.of(group) + (targetShown.getAsBoolean() ? " | Click to select" : " | Click to zoom"), mouseX, mouseY, group.principal().color);
-        else {
+        if (group != null) {
+            boolean multiple = group.composition().total() > 1;
+            String label = multiple ? HunterAtlasGroupLabel.of(group) + sources(badges.badgeAt(mouseX, mouseY)) : HunterAtlasMarkText.details(atlas, group.marks().getFirst());
+            if (multiple) label += decision(badges.badgeAt(mouseX, mouseY)).hint();
+            int color = multiple ? HunterAtlasGroupLabel.badge(group).color() : group.marks().getFirst().color();
+            shortTooltip(label, mouseX, mouseY, color);
+        } else {
             HunterAtlasTarget target = canvas.target(atlas);
             String terrain = canvas.terrainLabel(atlas);
-            String label = target.kind() == HunterAtlasTarget.Kind.LOOK_POINT && !targetShown.getAsBoolean() ? terrain : target.hoverLabel(terrain);
-            shortTooltip(context, label, mouseX, mouseY, TEXT_COLOR);
+            String automatic = target.kind() == HunterAtlasTarget.Kind.LOOK_POINT ? atlas.botVisitText().apply(target.cell()) : null;
+            String label = automatic != null ? automatic : target.kind() == HunterAtlasTarget.Kind.LOOK_POINT && !targetShown.getAsBoolean() ? terrain : target.hoverLabel(terrain);
+            shortTooltip(label, mouseX, mouseY, TEXT_COLOR);
         }
+    }
+
+    private static String sources(HunterAtlasBadge badge) {
+        if (badge == null || !badge.fused()) return "";
+        StringBuilder listed = new StringBuilder(badge.kind() == HunterAtlasBadge.Kind.CHIP ? "\n+N counts markers, not groups\nGroups:" : "\nGroups:");
+        List<HunterAtlasScene.Group> parts = badge.sources();
+        for (int index = 0; index < Math.min(MAX_SOURCES, parts.size()); index++) {
+            listed.append(' ').append(HunterAtlasGroupLabel.badge(parts.get(index)).label());
+        }
+        if (parts.size() > MAX_SOURCES) listed.append(" +").append(parts.size() - MAX_SOURCES).append(" more");
+        return listed.toString();
     }
 
     private void drawAtlas(DrawContext context, HunterAtlasCanvas canvas, HunterGroundPoint mouse, HunterAtlasCanvas.Layer layer) {
@@ -120,29 +189,19 @@ final class HunterMapRender {
         context.disableScissor();
     }
 
+    private HunterGroundPoint playerOnMap() {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.player == null || client.world == null) return null;
+        return HunterPlayerProjection.onMapOf(dimension.get(), HunterDimension.from(client.world.getRegistryKey().getValue().toString()), client.player.getX(), client.player.getZ());
+    }
+
     private void drawPlayer(HunterAtlasCanvas canvas) {
         MinecraftClient client = MinecraftClient.getInstance();
-        if (client.player == null || client.world == null) return;
-        HunterGroundPoint position = HunterPlayerProjection.onMapOf(dimension.get(), HunterDimension.from(client.world.getRegistryKey().getValue().toString()),
-            client.player.getX(), client.player.getZ());
+        HunterGroundPoint position = playerOnMap();
         if (position == null) return;
         if (dimension.get() == HunterDimension.from(client.world.getRegistryKey().getValue().toString())) canvas.glyphs().player(position, Math.toRadians(client.player.getYaw() + 90), 1);
         else canvas.glyphs().projectedPlayer(position);
     }
 
-    private static String markText(HunterAtlas atlas, HunterAtlasData.Mark mark) {
-        String note = atlas.note(mark.id());
-        return note.isEmpty() ? mark.label() : mark.label() + " | " + note;
-    }
-
-    private void shortTooltip(DrawContext context, String shown, int mouseX, int mouseY, int color) {
-        TextRenderer textRenderer = text.get();
-        String label = CoordinateCensor.apply(shown);
-        int x = Math.clamp(mouseX + 12, MARGIN, Math.max(MARGIN, screen.width - HunterMapFont.width(textRenderer, label) - MARGIN - TOOLTIP_SWATCH));
-        int y = Math.clamp(mouseY + 12, top(), Math.max(top(), screen.height - bottom() - HunterMapFont.height(textRenderer) - MARGIN));
-        context.fill(x - TOOLTIP_PADDING, y - TOOLTIP_PADDING, x + TOOLTIP_SWATCH + HunterMapFont.width(textRenderer, label) + TOOLTIP_PADDING,
-            y + HunterMapFont.height(textRenderer) + TOOLTIP_PADDING, HunterMapTheme.TOOLTIP_BACKGROUND);
-        context.fill(x, y + 1, x + TOOLTIP_SWATCH - TOOLTIP_PADDING, y + HunterMapFont.height(textRenderer) - 1, color);
-        HunterMapFont.draw(context, textRenderer, label, x + TOOLTIP_SWATCH, y, TEXT_COLOR);
-    }
+    private void shortTooltip(String shown, int mouseX, int mouseY, int color) { HunterMapTooltip.showBounded(text.get(), shown, mouseX, mouseY, color); }
 }

@@ -17,8 +17,8 @@ final class HunterMapLegendContent {
         new Terrain(HunterAtlasCellKind.MODERN_FLOWN, "Flown"), new Terrain(HunterAtlasCellKind.MODERN_RECEIVED, "Received"), new Terrain(HunterAtlasCellKind.FRESH_OTHER, "Fresh (other)"));
     private static final List<String> CONTROLS = List.of("Click: select a trail or a non-portal marker", "Hover portals: details only; portals cannot be selected", "Ctrl+click: add/remove a branch",
         "Drag: move the map", "Right-drag: select an area", "Wheel: zoom map / scroll panels", "Esc: finish placement, close menus, clear, close map");
-    private static final List<String> SHAPES = List.of("Square: marker group (with its count)", "Circle: step of the plan",
-        "Arrow: the player (looking direction)", "Yellow dot: frontier", "Light ring: selected target", "Cell outline: trail under the pointer", "Number: point to look at");
+    private static final List<String> SHAPES = List.of("Badge: one spatial marker group", "Circle: step of the plan",
+        "Arrow: the player (looking direction)", "Yellow dot: frontier", "Light ring: selected target", "Cell outline: trail under the pointer", "Number: point to look at", "Green number: automatic visit (hunter portal)");
 
     private HunterMapLegendContent() {}
 
@@ -36,6 +36,15 @@ final class HunterMapLegendContent {
             rows.add(new Entry(marker.label + (marker.used() ? " (underlined)" : "") + (marker.refused() ? " (struck)" : ""), marker.color, marker));
             if (marker == HunterAtlasData.Marker.BASE) rows.add(new Entry(HunterAtlasData.Mark.STASH_LABEL, HunterAtlasData.Mark.STASH_COLOR, marker));
         }
+        rows.add(new Entry("GROUP BADGES", HunterMapTheme.ACCENT, null, Symbol.SECTION));
+        rows.add(new Entry("I3: 3 candidates", HunterAtlasData.Marker.CANDIDATE.color, null));
+        rows.add(new Entry("S3: 3 detected stashes", HunterAtlasData.Mark.STASH_COLOR, null));
+        rows.add(new Entry("B3: 3 detected bases", HunterAtlasData.Marker.BASE.color, null));
+        rows.add(new Entry("B1+: 1 base and other markers", HunterAtlasData.Marker.BASE.color, null));
+        rows.add(new Entry("S2+: 2 stashes and other markers", HunterAtlasData.Mark.STASH_COLOR, null));
+        rows.add(new Entry("Priority: bases, stashes, then majority", HunterMapTheme.TEXT, null));
+        rows.add(new Entry("Count: displayed family; +: extra members", HunterMapTheme.TEXT, null));
+        rows.add(new Entry("Above 99: 99+ with one +; hover for exact counts", HunterMapTheme.TEXT, null));
         rows.add(new Entry("LINES AND SYMBOLS", HunterMapTheme.ACCENT, null, Symbol.SECTION));
         rows.add(new Entry("Projected player: ring in the other dimension", HunterMapTheme.OVERLAY, null, Symbol.RING));
         rows.add(new Entry("Highways: grey lines", HunterMapTheme.TEXT_DIM, null, Symbol.HIGHWAY));

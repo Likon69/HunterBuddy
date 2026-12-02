@@ -1,7 +1,6 @@
 package com.hunterbuddy.behavior.hunter.map.minimap;
 
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapTheme;
-import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 
@@ -10,8 +9,6 @@ final class HunterMinimapFrame {
     static final double DOT = 6;
     static final double ICON = 12;
     static final double COMPACT_WIDTH = 160;
-    static final double BADGE_NETHER = 66;
-    static final double BADGE_OVERWORLD = 84;
     static final double BADGE_COMPACT = 22;
     static final double BAR_HEIGHT = 6;
     static final double PERCENT_RESERVE = 36;
@@ -30,12 +27,7 @@ final class HunterMinimapFrame {
 
     private HunterMinimapFrame() {}
 
-    static HunterMinimapLayout.Rect badge(HunterMinimapLayout layout, HunterMinimapReadout.View view) {
-        double width = layout.outer().width() < COMPACT_WIDTH ? BADGE_COMPACT : view.dimension() == HunterDimension.NETHER ? BADGE_NETHER : BADGE_OVERWORLD;
-        double padding = PADDING * layout.scale();
-        width *= layout.scale();
-        return new HunterMinimapLayout.Rect(layout.header().right() - width - padding / 2, layout.header().y() + padding / 2, width, layout.header().height() - padding);
-    }
+    static double chromeWidth() { return ICON + PADDING * 2; }
 
     static HunterMinimapLayout.Rect bar(HunterMinimapLayout layout) {
         double scale = layout.scale();
@@ -43,7 +35,7 @@ final class HunterMinimapFrame {
             Math.max(1, layout.progress().width() - (PADDING * 3 + ICON + PERCENT_RESERVE) * scale), BAR_HEIGHT * scale);
     }
 
-    static void draw(HudRenderer renderer, HunterMinimapLayout layout, HunterMinimapReadout.View view) {
+    static void draw(HudRenderer renderer, HunterMinimapLayout layout, HunterMinimapReadout.View view, HunterMinimapLayout.Rect badge) {
         fill(renderer, layout.outer(), BORDER);
         fill(renderer, layout.header(), PANEL);
         fill(renderer, layout.map(), FIELD);
@@ -54,8 +46,8 @@ final class HunterMinimapFrame {
         renderer.quad(layout.footer().x(), layout.footer().y(), layout.footer().width(), EDGE, BORDER);
         double dot = DOT * layout.scale();
         renderer.quad(layout.header().x() + PADDING * layout.scale(), layout.header().y() + (layout.header().height() - dot) / 2, dot, dot, statusColor(view.status()));
-        fill(renderer, badge(layout, view), BADGE);
-        HunterMinimapIcon.dimension(renderer, badge(layout, view), view.dimension(), layout.scale());
+        fill(renderer, badge, BADGE);
+        HunterMinimapIcon.dimension(renderer, badge, view.dimension(), layout.scale());
         if (view.showsCoverage()) drawProgress(renderer, layout, view);
     }
 

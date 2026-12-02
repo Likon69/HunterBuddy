@@ -50,6 +50,10 @@ final class HunterAtlasPixels implements HunterAtlasCanvas.Surface {
         if (context != null) HunterMapFont.draw(context, this.text, text, x, y, color);
     }
 
+    @Override public int textWidth(String text) { return this.text == null ? HunterAtlasCanvas.Surface.super.textWidth(text) : HunterMapFont.width(this.text, text); }
+
+    @Override public int textHeight() { return text == null ? HunterAtlasCanvas.Surface.super.textHeight() : HunterMapFont.height(text); }
+
     @Override
     public void line(HunterAtlasCanvas.Segment segment, int color, int width, int grow, boolean dashed) {
         List<double[]> visible = new ArrayList<>(1);

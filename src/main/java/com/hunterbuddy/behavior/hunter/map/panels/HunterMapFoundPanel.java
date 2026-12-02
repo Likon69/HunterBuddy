@@ -3,6 +3,7 @@ package com.hunterbuddy.behavior.hunter.map.panels;
 import com.hunterbuddy.behavior.bot.CoordinateCensor;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlas;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasData;
+import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasMarkText;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasZone;
 import com.hunterbuddy.behavior.hunter.map.screen.HunterMapLayers;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
@@ -16,9 +17,9 @@ import java.util.function.Supplier;
 import net.minecraft.client.MinecraftClient;
 
 public final class HunterMapFoundPanel implements HunterMapSidePanel {
-    private record Key(HunterAtlas atlas, long revision, int hidden, long playerCell, boolean censored, Set<String> zone) {}
+    private record Key(HunterAtlas atlas, long revision, long notes, int hidden, long playerCell, boolean censored, Set<String> zone) {}
 
-    private static final List<HunterAtlasData.Marker> MARKERS = List.of(HunterAtlasData.Marker.BASE,
+    private static final List<HunterAtlasData.Marker> MARKERS = List.of(HunterAtlasData.Marker.BASE, HunterAtlasData.Marker.CANDIDATE,
         HunterAtlasData.Marker.PORTAL, HunterAtlasData.Marker.USED_PORTAL, HunterAtlasData.Marker.USER_PORTAL, HunterAtlasData.Marker.CLOSED);
     private static final int MAX_LISTED = 8;
     private static final double BLOCKS_PER_CHUNK = 16;
@@ -40,7 +41,7 @@ public final class HunterMapFoundPanel implements HunterMapSidePanel {
         this.goTo = goTo;
     }
 
-    @Override public String title() { return "Found near trail"; }
+    @Override public String title() { return "Points near trail"; }
 
     @Override public String icon() { return "F"; }
 
@@ -55,7 +56,7 @@ public final class HunterMapFoundPanel implements HunterMapSidePanel {
         double[] player = here ? new double[] {client.player.getX(), client.player.getZ()} : null;
         long cell = here ? HunterCell.key((int) Math.floor(player[0] / BLOCKS_PER_CHUNK), (int) Math.floor(player[1] / BLOCKS_PER_CHUNK)) : Long.MIN_VALUE;
         HunterAtlas current = atlas.get();
-        Key next = new Key(current, current.marksRevision(), layers.hiddenMarkers(), cell, CoordinateCensor.active(), Set.copyOf(zone.get()));
+        Key next = new Key(current, current.marksRevision(), current.notesRevision(), layers.hiddenMarkers(), cell, CoordinateCensor.active(), Set.copyOf(zone.get()));
         if (!next.equals(key)) {
             key = next;
             rows = build(current, player, next.censored(), next.zone());
@@ -64,14 +65,22 @@ public final class HunterMapFoundPanel implements HunterMapSidePanel {
     }
 
     private List<HunterMapPanelRow> build(HunterAtlas current, double[] player, boolean censored, Set<String> branches) {
-        if (branches.isEmpty()) return List.of(HunterMapPanelRow.text("Select a trail to list what is near it", HunterMapPanelRow.DIM));
+        if (branches.isEmpty()) return List.of(HunterMapPanelRow.text("Select a trail", HunterMapPanelRow.DIM));
         List<HunterAtlasData.Mark> marks = new ArrayList<>(HunterAtlasZone.marksNear(current, branches, ZONE_REACH));
         marks.removeIf(mark -> !MARKERS.contains(mark.marker()) || !layers.shows(mark.marker()));
-        if (player != null) marks.sort(Comparator.comparingDouble(mark -> distance(mark, player)));
+        marks.sort(Comparator.comparingInt((HunterAtlasData.Mark mark) -> mark.marker() == HunterAtlasData.Marker.BASE ? 0 : 1)
+            .thenComparingDouble(mark -> player == null ? Double.POSITIVE_INFINITY : distance(mark, player))
+            .thenComparing(HunterAtlasData.Mark::id).thenComparingInt(mark -> mark.marker().ordinal()).thenComparingLong(HunterAtlasData.Mark::cell));
         List<HunterMapPanelRow> built = new ArrayList<>();
         for (HunterAtlasData.Mark mark : marks.subList(0, Math.min(MAX_LISTED, marks.size()))) {
-            String text = mark.label() + "  " + (censored ? "hidden" : coordinates(mark)) + "  " + (player == null ? "unknown" : Math.round(distance(mark, player)) + " blocks");
-            built.add(HunterMapPanelRow.link(text, mark.color(), () -> goTo.accept(mark)));
+            String position = censored ? "hidden" : coordinates(mark);
+            String range = player == null ? "unknown" : Math.round(distance(mark, player)) + " blocks";
+            String text = HunterAtlasMarkText.title(current, mark) + "  " + position + "  " + range;
+            String details = HunterAtlasMarkText.details(current, mark);
+            int newline = details.indexOf('\n');
+            String tooltip = (newline < 0 ? details : details.substring(0, newline))
+                + "\nPosition: " + position + "\nDistance: " + range + (newline < 0 ? "" : details.substring(newline));
+            built.add(HunterMapPanelRow.link(text, mark.color(), () -> goTo.accept(mark), tooltip));
         }
         if (marks.size() > MAX_LISTED) built.add(HunterMapPanelRow.text("+" + (marks.size() - MAX_LISTED) + " more", HunterMapPanelRow.DIM));
         if (marks.isEmpty()) built.add(HunterMapPanelRow.text("Nothing near this trail", HunterMapPanelRow.DIM));

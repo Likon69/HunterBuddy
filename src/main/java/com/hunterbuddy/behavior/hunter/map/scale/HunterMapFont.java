@@ -17,14 +17,7 @@ public final class HunterMapFont {
         return (relative == 1 ? physical : HunterFontGrid.fitting(physical * relative)) / screen;
     }
 
-    public static double factorAtLeast(double relative) {
-        double screen = HunterMapUiScale.chosen();
-        return HunterFontGrid.atLeast(screen * relative) / screen;
-    }
-
     public static double effective(double relative) { return relative == 1 ? 1 : factor(relative) / factor(); }
-
-    public static double effectiveAtLeast(double relative) { return factorAtLeast(relative) / factor(); }
 
     public static int extra(TextRenderer font) { return height(font) - BASE_HEIGHT; }
 
@@ -40,10 +33,6 @@ public final class HunterMapFont {
 
     public static void draw(DrawContext context, TextRenderer font, String text, int x, int y, int color, double relative) {
         place(context, x, y, factor(relative), () -> context.drawText(font, text, 0, 0, color, true));
-    }
-
-    public static void drawAtLeast(DrawContext context, TextRenderer font, String text, int x, int y, int color, double relative) {
-        place(context, x, y, factorAtLeast(relative), () -> context.drawText(font, text, 0, 0, color, true));
     }
 
     public static void draw(DrawContext context, TextRenderer font, Text text, int x, int y, int color) {

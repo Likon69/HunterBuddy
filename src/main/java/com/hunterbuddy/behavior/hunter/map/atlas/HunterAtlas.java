@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.LongFunction;
 
 public final class HunterAtlas {
     private static final int SAVE_TICKS = 100;
@@ -42,6 +43,7 @@ public final class HunterAtlas {
     private long publishedRevision = -1;
     private long terrainRevision = -1;
     private long marksRevision;
+    private long notesRevision;
     private HunterAtlasScene.Source sceneSource;
     private final Map<Long, HunterAtlasData.Tile> tiles = new HashMap<>();
     private final Map<Long, CompletableFuture<HunterAtlasData.Tile>> loading = new HashMap<>();
@@ -68,6 +70,7 @@ public final class HunterAtlas {
     private volatile Set<Long> veil = Set.of();
     private String frontierLogged = "";
     private volatile Set<Long> visits = Set.of();
+    private volatile LongFunction<String> botVisitText = cell -> null;
     private volatile HunterAtlasPlan otherLine = HunterAtlasPlan.NONE;
     private volatile HunterAtlasPlan plan = HunterAtlasPlan.NONE;
     private volatile HunterAtlasPlan ownPreview = HunterAtlasPlan.NONE;
@@ -155,6 +158,10 @@ public final class HunterAtlas {
 
     public void visits(Set<Long> next) { visits = frozen(next); }
 
+    public LongFunction<String> botVisitText() { return botVisitText; }
+
+    public void botVisitText(LongFunction<String> next) { botVisitText = next; }
+
     public void veil(Set<Long> next) {
         Set<Long> frozen = frozen(next);
         if (!veil.equals(frozen)) sceneRevision++;
@@ -196,7 +203,8 @@ public final class HunterAtlas {
         poll();
     }
 
-    void end() { publishedEnd = null; followed = null; sceneRevision++; flush(); }
+    void end() { publishedEnd = null; followed = null; releaseStatus(); sceneRevision++; flush(); }
+    private void releaseStatus() { activity = HunterAtlasData.Activity.IDLE; returnPath = List.of(); }
 
     void closedEnd(boolean confirmed, long cell) {
         if (confirmed && publishedEnd == null) {
@@ -224,9 +232,11 @@ public final class HunterAtlas {
         }
     }
 
-    void note(String id, String text) { notes.put(id, text); }
+    void note(String id, String text) { if (!text.equals(notes.put(id, text))) notesRevision++; }
 
     public String note(String id) { return notes.getOrDefault(id, ""); }
+
+    public long notesRevision() { return notesRevision; }
 
     public Set<Long> lineRegions(Collection<String> ids) {
         Set<Long> regions = new HashSet<>();
@@ -426,11 +436,11 @@ public final class HunterAtlas {
         notes.clear();
         watched.clear();
         fileKeysKnown = -1;
-        activity = HunterAtlasData.Activity.IDLE;
+        releaseStatus();
         fates = HunterAtlasData.Fates.NONE;
-        returnPath = List.of();
         veil = Set.of();
         visits = Set.of();
+        botVisitText = cell -> null;
         plan = HunterAtlasPlan.NONE;
         otherLine = HunterAtlasPlan.NONE;
         ownPreview = HunterAtlasPlan.NONE;

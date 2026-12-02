@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.map.atlas;
 
+import com.hunterbuddy.behavior.hunter.journal.activity.HunterActivity;
 import com.hunterbuddy.behavior.hunter.map.screen.HunterHighwayLines;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapTheme;
 import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionPlan;
@@ -40,6 +41,7 @@ public final class HunterAtlasCanvas {
     private final HunterAtlasOverlay overlay;
     private final View view;
     private final HunterGroundPoint mouse;
+    private HunterAtlasGroupHits hits = HunterAtlasGroupHits.NONE;
     private final Set<String> selected;
     private Hover hover;
     private double nearest = Double.POSITIVE_INFINITY;
@@ -48,11 +50,13 @@ public final class HunterAtlasCanvas {
 
     public enum Layer { PRIMARY, READ_ONLY }
     enum PlanOrigin { LOCAL, PROJECTED }
-    interface Surface {
+    public interface Surface {
         void box(int left, int top, int right, int bottom, int color);
         void line(Segment segment, int color, int width, int grow, boolean dashed);
         void area(double x, double y, double width, double height, double rotation, int color);
         void text(int x, int y, String text, int color);
+        default int textWidth(String text) { return text.length() * 6; }
+        default int textHeight() { return 9; }
         default boolean terrain(View view, HunterAtlasTerrain data) { return false; }
     }
     public record View(HunterGroundPoint center, double scale, HunterAtlasData.Bounds screen, double rotation, boolean history, int hiddenMarkers) {
@@ -80,6 +84,10 @@ public final class HunterAtlasCanvas {
 
     public static HunterAtlasCanvas drawingOn(Surface surface, View view, Set<String> selected) { return new HunterAtlasCanvas(surface, view, NOWHERE, selected); }
     public HunterAtlasGlyphs glyphs() { return glyphs; }
+    public Surface surface() { return surface; }
+    public HunterAtlasCanvas groupHits(HunterAtlasGroupHits next) { hits = next; return this; }
+    public List<HunterAtlasScene.Group> groups(HunterAtlas atlas) { return frame(atlas, 1).groups(); }
+    public HunterGroundPoint toScreen(double x, double z) { return point(x, z); }
 
     public void refusal(long cell, int color) { glyphs.cross(point(HunterCell.x(cell) + .5, HunterCell.z(cell) + .5), color); }
     public Hover hover() { return hover; }
@@ -119,7 +127,7 @@ public final class HunterAtlasCanvas {
             HunterGroundPoint a = point(hit.x1() * factor, hit.z1() * factor), b = point(hit.x2() * factor, hit.z2() * factor);
             surface.line(new Segment(a.x(), a.z(), b.x(), b.z()), path.role().color, path.role() == HunterAtlasData.Role.RETURN || path.role() == HunterAtlasData.Role.ROUTE ? 2 : 1, 0, path.role() == HunterAtlasData.Role.CROSSING || path.role() == HunterAtlasData.Role.TRANSIT);
         }
-        for (HunterAtlasScene.Group group : frame.groups()) drawGroup(group, factor);
+        for (HunterAtlasScene.Group group : frame.groups()) if (group.marks().size() == 1) drawGroup(group, factor);
         if (layer == Layer.PRIMARY) drawVisits(atlas);
         if (mouse != NOWHERE && layer == Layer.PRIMARY) hit(atlas);
     }
@@ -128,21 +136,10 @@ public final class HunterAtlasCanvas {
         return origin == PlanOrigin.PROJECTED && path.hit().line() == null && (path.role() == HunterAtlasData.Role.ROUTE || path.role() == HunterAtlasData.Role.TRANSIT);
     }
 
-    private static final int GROUP_CHAR_WIDTH = 6;
-
     void drawGroup(HunterAtlasScene.Group group, double factor) {
         HunterGroundPoint p = point(group.x() * factor, group.z() * factor);
         int x = (int) Math.round(p.x()), y = (int) Math.round(p.z());
         if (!inside(x, y)) return;
-        if (group.marks().size() > 1) {
-            HunterAtlasData.Marker principal = group.principal();
-            String count = group.marks().size() > 99 ? "99+" : Integer.toString(group.marks().size());
-            String label = group.uniform() ? principal.tag + count : count;
-            int half = label.length() * GROUP_CHAR_WIDTH / 2 + 2;
-            surface.box(x - half, y - 5, x + half + 1, y + 6, 0xee18222e);
-            surface.text(x - half + 2, y - 4, label, principal.color);
-            return;
-        }
         HunterAtlasData.Mark mark = group.marks().getFirst();
         int color = mark.color();
         if (mark.marker() == HunterAtlasData.Marker.JUNCTION) { disc(x, y, 3, HunterMapTheme.JUNCTION_DOT); return; }
@@ -163,25 +160,50 @@ public final class HunterAtlasCanvas {
         if (marker.refused()) surface.line(new Segment(x - PORTAL_HALF_WIDTH - 1, y + PORTAL_HALF_HEIGHT + 1, x + PORTAL_HALF_WIDTH + 2, y - PORTAL_HALF_HEIGHT - 1), HunterMapTheme.PORTAL_REFUSED, 2, 0, false);
     }
 
-    public void selectionPlan(HunterSelectionView.View selection, HunterDimension dimension) {
-        if (selection == null || selection.plan() == null || selection.plan().dimension() != dimension) return;
-        List<HunterSelectionPlan.Step> steps = selection.plan().steps();
+    private record Step(int x, int y, String number, String skipped) {}
+
+    private List<Step> steps(HunterSelectionView.View selection, HunterDimension dimension) {
+        List<Step> found = new java.util.ArrayList<>();
+        if (selection == null || selection.plan() == null || selection.plan().dimension() != dimension) return found;
+        List<HunterSelectionPlan.Step> planned = selection.plan().steps();
         var offsets = new Long2IntOpenHashMap();
-        for (int index = 0; index < steps.size(); index++) {
-            HunterSelectionPlan.Step step = steps.get(index);
+        for (int index = 0; index < planned.size(); index++) {
+            HunterSelectionPlan.Step step = planned.get(index);
             if (step.start() == null) continue;
             HunterGroundPoint p = point(HunterCell.x(step.start()) + .5, HunterCell.z(step.start()) + .5);
             String skipped = selection.skipped().get(step.id());
             int offset = offsets.get(step.start().longValue());
             offsets.put(step.start().longValue(), offset + (skipped == null ? 20 : 34));
             int x = (int) Math.round(p.x()) + 12, y = (int) Math.round(p.z()) - 14 - offset;
-            if (!inside(x, y)) continue;
-            String number = Integer.toString(index + 1);
-            disc(x, y, STEP_RADIUS, HunterMapTheme.STEP_RING);
-            disc(x, y, STEP_RADIUS - 1, STEP_FILL);
-            surface.text(x - number.length() * 3 + 1, y - 3, number, HunterMapTheme.STEP_TEXT);
-            if (skipped != null) surface.text(x - STEP_RADIUS, y + STEP_RADIUS + 2, skipped, 0xffff9977);
+            if (inside(x, y)) found.add(new Step(x, y, Integer.toString(index + 1), skipped));
         }
+        return found;
+    }
+
+    public void selectionPlan(HunterSelectionView.View selection, HunterDimension dimension) {
+        for (Step step : steps(selection, dimension)) {
+            disc(step.x(), step.y(), STEP_RADIUS, HunterMapTheme.STEP_RING);
+            disc(step.x(), step.y(), STEP_RADIUS - 1, STEP_FILL);
+            surface.text(step.x() - step.number().length() * 3 + 1, step.y() - 3, step.number(), HunterMapTheme.STEP_TEXT);
+            if (step.skipped() != null) surface.text(step.x() - STEP_RADIUS, step.y() + STEP_RADIUS + 2, step.skipped(), 0xffff9977);
+        }
+    }
+
+    public record Obstacles(HunterGroundPoint player, double playerScale, List<Long> cells, HunterSelectionView.View selection, HunterActivity activity, HunterDimension dimension) {}
+
+    public List<HunterScreenBox> obstacles(HunterAtlas atlas, Obstacles in) {
+        List<HunterScreenBox> boxes = new java.util.ArrayList<>();
+        if (in.player() != null) boxes.add(glyphs.playerBox(in.player(), in.playerScale()));
+        for (long cell : in.cells()) boxes.add(glyphs.ringBox(point(HunterCell.x(cell) + .5, HunterCell.z(cell) + .5)));
+        boxes.addAll(glyphs.activityBoxes(in.activity(), in.dimension(), in.playerScale()));
+        for (VisitPoint visit : visitPoints(atlas)) boxes.add(new HunterScreenBox(visit.x() - VISIT_HALF, visit.y() - VISIT_HALF,
+            visit.x() + VISIT_HALF + VISIT_LABEL_GAP + visit.number().length() * VISIT_LABEL_CHARACTER_PIXELS + 1, visit.y() + VISIT_HALF + 1));
+        for (Step step : steps(in.selection(), in.dimension())) {
+            int right = step.x() + STEP_RADIUS + 1, bottom = step.y() + STEP_RADIUS + 1;
+            if (step.skipped() != null) { right = Math.max(right, step.x() - STEP_RADIUS + surface.textWidth(step.skipped())); bottom += surface.textHeight() + 2; }
+            boxes.add(new HunterScreenBox(step.x() - STEP_RADIUS, step.y() - STEP_RADIUS, right, bottom));
+        }
+        return boxes;
     }
 
     static int lighten(int color) {
@@ -196,13 +218,7 @@ public final class HunterAtlasCanvas {
     }
 
     public HunterAtlasScene.Group group(HunterAtlas atlas) {
-        HunterAtlasScene.Group closest = null;
-        double distance = HOVER_PIXELS + 2;
-        for (HunterAtlasScene.Group group : frame(atlas, 1).groups()) {
-            double next = point(group.x(), group.z()).distanceTo(mouse);
-            if (next < distance) { distance = next; closest = group; }
-        }
-        return closest;
+        return inside(mouse.x(), mouse.z()) ? hits.at(mouse.x(), mouse.z()) : null;
     }
 
     public Hover hit(HunterAtlas atlas) {
@@ -226,21 +242,11 @@ public final class HunterAtlasCanvas {
         return hover;
     }
 
-    public HunterAtlasScene.Group selectableGroup(HunterAtlas atlas) {
-        HunterAtlasScene.Group closest = null;
-        double distance = HOVER_PIXELS + 2;
-        for (HunterAtlasScene.Group group : frame(atlas, 1).groups()) {
-            List<HunterAtlasData.Mark> marks = group.marks().stream().filter(mark -> !mark.marker().portal()).toList();
-            if (marks.isEmpty()) continue;
-            double next = point(group.x(), group.z()).distanceTo(mouse);
-            if (next < distance) { distance = next; closest = HunterAtlasScene.Group.of(group.x(), group.z(), marks); }
-        }
-        return closest;
-    }
-
     public HunterAtlasTarget target(HunterAtlas atlas) {
-        HunterAtlasScene.Group group = selectableGroup(atlas);
-        if (group != null && group.marks().size() == 1) return HunterAtlasTarget.ofMark(group.marks().getFirst());
+        HunterAtlasScene.Group displayed = group(atlas);
+        if (displayed != null && displayed.composition().selectable() == 1) {
+            for (HunterAtlasData.Mark mark : displayed.marks()) if (!mark.marker().portal()) return HunterAtlasTarget.ofMark(mark);
+        }
         long visit = visitAt(atlas);
         if (visit != NO_VISIT) return HunterAtlasTarget.lookPoint(visit);
         Hover branch = hit(atlas);
@@ -254,8 +260,8 @@ public final class HunterAtlasCanvas {
             case BRANCH, TRAIL_CELL -> highlightTrailCell(frame(atlas, 1), target.cell(), color);
             case LOOK_POINT -> glyphs.ring(point(HunterCell.x(target.cell()) + .5, HunterCell.z(target.cell()) + .5), color);
             case MARK -> {
-                HunterAtlasScene.Group group = selectableGroup(atlas);
-                if (group != null) glyphs.ring(point(group.x(), group.z()), color);
+                HunterAtlasScene.Group displayed = group(atlas);
+                if (displayed != null && displayed.marks().size() == 1 && displayed.composition().selectable() > 0) glyphs.ring(point(displayed.x(), displayed.z()), color);
             }
             case EMPTY -> {}
         }
@@ -287,19 +293,29 @@ public final class HunterAtlasCanvas {
         return closest;
     }
 
-    private void drawVisits(HunterAtlas atlas) {
+    private record VisitPoint(long cell, int x, int y, String number) {}
+
+    private List<VisitPoint> visitPoints(HunterAtlas atlas) {
+        List<VisitPoint> found = new java.util.ArrayList<>();
         for (HunterMapVisitNumbers.Point visit : HunterMapVisitNumbers.of(atlas.visits())) {
-            long cell = visit.cell();
-            HunterGroundPoint p = point(HunterCell.x(cell) + .5, HunterCell.z(cell) + .5);
+            HunterGroundPoint p = point(HunterCell.x(visit.cell()) + .5, HunterCell.z(visit.cell()) + .5);
             int x = (int) Math.round(p.x()), y = (int) Math.round(p.z());
-            if (!inside(x, y)) continue;
-            int color = HunterMapTheme.VISIT;
+            if (inside(x, y)) found.add(new VisitPoint(visit.cell(), x, y, Integer.toString(visit.number())));
+        }
+        return found;
+    }
+
+    private void drawVisits(HunterAtlas atlas) {
+        for (VisitPoint visit : visitPoints(atlas)) {
+            long cell = visit.cell();
+            int x = visit.x(), y = visit.y();
+            int color = atlas.botVisitText().apply(cell) == null ? HunterMapTheme.VISIT : HunterMapTheme.VISIT_AUTOMATIC;
             surface.box(x - VISIT_HALF, y - VISIT_HALF, x + VISIT_HALF + 1, y - VISIT_HALF + 1, color);
             surface.box(x - VISIT_HALF, y + VISIT_HALF, x + VISIT_HALF + 1, y + VISIT_HALF + 1, color);
             surface.box(x - VISIT_HALF, y - VISIT_HALF, x - VISIT_HALF + 1, y + VISIT_HALF + 1, color);
             surface.box(x + VISIT_HALF, y - VISIT_HALF, x + VISIT_HALF + 1, y + VISIT_HALF + 1, color);
             surface.box(x - 1, y - 1, x + 2, y + 2, color);
-            String number = Integer.toString(visit.number());
+            String number = visit.number();
             int left = x + VISIT_HALF + VISIT_LABEL_GAP, top = y - VISIT_HALF;
             surface.box(left - 1, top - 1, left + number.length() * VISIT_LABEL_CHARACTER_PIXELS, top + VISIT_LABEL_HEIGHT,
                 HunterMapTheme.TOOLTIP_BACKGROUND);

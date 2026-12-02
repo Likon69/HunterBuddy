@@ -7,6 +7,7 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
+import java.util.function.LongPredicate;
 import java.util.function.Supplier;
 
 public final class HunterMapPointsPanel implements HunterMapSidePanel {
@@ -14,12 +15,14 @@ public final class HunterMapPointsPanel implements HunterMapSidePanel {
     private final Supplier<List<HunterMapVisitNumbers.Point>> points;
     private final HunterMapPointPlacement placement;
     private final BooleanSupplier editable;
+    private final LongPredicate automatic;
     private int page;
 
-    public HunterMapPointsPanel(Supplier<List<HunterMapVisitNumbers.Point>> points, HunterMapPointPlacement placement, BooleanSupplier editable) {
+    public HunterMapPointsPanel(Supplier<List<HunterMapVisitNumbers.Point>> points, HunterMapPointPlacement placement, BooleanSupplier editable, LongPredicate automatic) {
         this.points = points;
         this.placement = placement;
         this.editable = editable;
+        this.automatic = automatic;
     }
 
     @Override public String title() { return "Look points (" + points.get().size() + ")"; }
@@ -56,7 +59,8 @@ public final class HunterMapPointsPanel implements HunterMapSidePanel {
             rows.add(new HunterMapPanelRow.Controls("Page " + (page + 1) + " / " + ((shown.size() + POINTS_PER_PAGE - 1) / POINTS_PER_PAGE), navigation));
         }
         for (HunterMapVisitNumbers.Point point : shown.subList(first, end)) {
-            rows.add(new HunterMapPanelRow.Controls(point.number() + ". Look point", List.of(HunterMapPanelRow.button("Remove", () -> placement.remove(owner, point.cell())))));
+            if (automatic.test(point.cell())) rows.add(HunterMapPanelRow.text(point.number() + ". Automatic visit (hunter portal)", HunterMapPanelRow.DIM));
+            else rows.add(new HunterMapPanelRow.Controls(point.number() + ". Look point", List.of(HunterMapPanelRow.button("Remove", () -> placement.remove(owner, point.cell())))));
         }
         return List.copyOf(rows);
     }

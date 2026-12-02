@@ -51,7 +51,7 @@ public final class HunterDisplay {
         this.log = log;
         this.world = world;
         this.regions = regions;
-        HunterMinimapHud.bind(settings, () -> world.dimension() == null ? null : HunterAtlasMaps.atlas(world.server(), world.dimension()), nanos -> {
+        HunterMinimapHud.timing(nanos -> {
             HunterGrid grid = regions.grid();
             if (grid != null) grid.measurements().panel(nanos);
         });
@@ -63,6 +63,8 @@ public final class HunterDisplay {
     }
 
     public HunterRoute route() { return route; }
+
+    public void retirePlan(String server) { plan.refresh(server, null); }
 
     public void route(HunterRoute route) {
         this.route = route;

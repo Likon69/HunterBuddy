@@ -11,7 +11,6 @@ import java.util.List;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.text.Text;
 
 public final class HunterMapPanels {
     public record Surface(DrawContext context, TextRenderer text, int width, int bottom) {}
@@ -72,7 +71,7 @@ public final class HunterMapPanels {
             if (next != null) tooltip = next;
         }
         surface.context().disableScissor();
-        if (tooltip != null && contains(mouse.x(), mouse.y())) HunterMapTooltip.show(surface.text(), Text.literal(tooltip), mouse.x(), mouse.y());
+        if (tooltip != null && contains(mouse.x(), mouse.y())) HunterMapTooltip.showBounded(surface.text(), tooltip, mouse.x(), mouse.y());
     }
 
     private void layout(int screenWidth, int limit, TextRenderer text) {
@@ -105,8 +104,8 @@ public final class HunterMapPanels {
         List<HunterMapPanelCard.Row> rows = new ArrayList<>();
         int y = bounds.y() + HunterMapPanelPainter.HEADER;
         for (var content : snapshot.rows()) {
-            int height = HunterMapPanelPainter.height(content, HunterMapFont.height(text));
-            rows.add(new HunterMapPanelCard.Row(content, new HunterMapPanelCard.Bounds(bounds.x() + HunterMapPanelPainter.INSET, y, bounds.width() - HunterMapPanelPainter.INSET * 2, height)));
+            int width = bounds.width() - HunterMapPanelPainter.INSET * 2, height = HunterMapPanelPainter.height(content, text, width);
+            rows.add(new HunterMapPanelCard.Row(content, new HunterMapPanelCard.Bounds(bounds.x() + HunterMapPanelPainter.INSET, y, width, height)));
             y += height;
         }
         return rows;
@@ -137,7 +136,7 @@ public final class HunterMapPanels {
         for (var row : card.rows()) {
             boolean fullyVisible = row.bounds().y() >= top && row.bounds().y() + row.bounds().height() <= visibleBottom;
             if (fullyVisible && row.content() instanceof HunterMapPanelRow.Controls controls) {
-                for (var button : HunterMapPanelInline.place(controls, row.bounds(), text::getWidth)) {
+                for (var button : HunterMapPanelPainter.children(controls, row.bounds(), text)) {
                     if (button.bounds().contains(click.x(), click.y()) && button.content().action() != null) {
                         button.content().action().run();
                         contents.invalidate();

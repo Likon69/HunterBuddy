@@ -25,7 +25,7 @@ public final class HunterMapPlan {
 
     public synchronized void refresh(String server, HunterRoute route) {
         long started = System.nanoTime();
-        HunterDimension dimension = route == null || !route.lineRun().lineToFly() ? null : route.lineRun().lineDimension();
+        HunterDimension dimension = route == null || !(route.lineRun().lineToFly() || route.lineRun().detour().held()) ? null : route.lineRun().lineDimension();
         if (shown != null && shown != dimension) retire(server, shown);
         shown = dimension;
         if (dimension == null) {
@@ -33,6 +33,9 @@ public final class HunterMapPlan {
             corridorOf = null;
             return;
         }
+        HunterAtlasMaps.atlas(server, dimension).botVisitText(route.lineRun().portalExams()::describe);
+        double toOther = dimension.opposite().project(1);
+        HunterAtlasMaps.atlas(server, dimension.opposite()).botVisitText(cell -> route.lineRun().portalExams().describeProjected(cell, toOther));
         HunterReturnPlan.Point point = returnPoint(route, dimension);
         long returnPointDone = System.nanoTime();
         Key key = new Key(route.lineRun().plannedTracks(), route.lineRun().skippedCount(), route.lineRun().seenCount(), point, route.lineRun().transitLegs().size());
@@ -76,6 +79,8 @@ public final class HunterMapPlan {
         HunterAtlasMaps.atlas(server, line).plan(HunterAtlasPlan.NONE);
         HunterAtlasMaps.atlas(server, line.opposite()).lineOfOtherDimension(HunterAtlasPlan.NONE);
         HunterAtlasMaps.atlas(server, line).veil(Set.of());
+        HunterAtlasMaps.atlas(server, line).botVisitText(cell -> null);
+        HunterAtlasMaps.atlas(server, line.opposite()).botVisitText(cell -> null);
         HunterMapVisits.showStored(server, line);
         HunterMapVisits.showStored(server, line.opposite());
     }

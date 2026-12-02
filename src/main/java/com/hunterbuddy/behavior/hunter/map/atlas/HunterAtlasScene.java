@@ -31,26 +31,42 @@ public final class HunterAtlasScene {
     private final LinkedHashMap<Key, Boolean> windows = new LinkedHashMap<>(16, .75f, true);
     private final AtomicBoolean busy = new AtomicBoolean();
     private volatile Source source;
-    private volatile Frame recent = Frame.EMPTY;
-    private volatile Frame recentOverlay = Frame.EMPTY;
+    private volatile Cached recent;
+    private volatile Cached recentOverlay;
 
     record Source(long revision, Map<Long, HunterAtlasTerrainTile> terrain, List<HunterAtlasData.Tile> tiles,
                   String followed, HunterAtlasData.Fates fates, List<Long> returnPath, Set<Long> veil, HunterAtlasPlan plan, Map<String, Double> widths) {}
     record Hit(HunterAtlasData.Line line, HunterAtlasData.Role role, double x1, double z1, double x2, double z2, double halfWidth) {}
     record Path(Hit hit, HunterAtlasData.Role role) {}
-    public record Group(double x, double z, List<HunterAtlasData.Mark> marks, HunterAtlasData.Marker principal, boolean uniform) {
+    public record Composition(Map<HunterAtlasData.Marker, Integer> markers, int stashes, int portals, int total) {
+        public Composition { markers = Map.copyOf(markers); }
+
+        public int count(HunterAtlasData.Marker marker) { return markers.getOrDefault(marker, 0); }
+        public int bases() { return count(HunterAtlasData.Marker.BASE) - stashes; }
+        public int selectable() { return total - portals; }
+    }
+
+    public record Group(double x, double z, List<HunterAtlasData.Mark> marks, HunterAtlasData.Marker principal, boolean uniform, Composition composition) {
         public static Group of(double x, double z, List<HunterAtlasData.Mark> marks) {
             Map<HunterAtlasData.Marker, Integer> counts = new java.util.EnumMap<>(HunterAtlasData.Marker.class);
-            for (HunterAtlasData.Mark mark : marks) counts.merge(mark.marker(), 1, Integer::sum);
+            int stashes = 0, portals = 0;
+            for (HunterAtlasData.Mark mark : marks) {
+                counts.merge(mark.marker(), 1, Integer::sum);
+                if (mark.stash()) stashes++;
+                if (mark.marker().portal()) portals++;
+            }
             HunterAtlasData.Marker principal = counts.entrySet().stream()
                 .max(Map.Entry.<HunterAtlasData.Marker, Integer>comparingByValue().thenComparing(entry -> -entry.getKey().ordinal())).orElseThrow().getKey();
-            return new Group(x, z, marks, principal, counts.size() == 1);
+            return new Group(x, z, marks, principal, counts.size() == 1, new Composition(counts, stashes, portals, marks.size()));
         }
     }
     record Frame(long revision, List<HunterAtlasTerrainTile.Rect> terrain, List<Path> paths, List<Group> groups,
                  Map<Long, List<Hit>> hits, double hitStep, Map<Long, HunterAtlasTerrainTile> tiles, List<HunterAtlasTerrainTile.Rect> trails,
                  List<HunterAtlasTerrainTile.Rect> veil, List<HunterAtlasTerrainTile.Rect> planReached, List<HunterAtlasTerrainTile.Rect> planUnreached, List<HunterAtlasTerrainTile.Rect> planReturn) {
         static final Frame EMPTY = new Frame(-1, List.of(), List.of(), List.of(), Map.of(), 1, Map.of(), List.of(), List.of(), List.of(), List.of(), List.of());
+        Frame withoutGroups() {
+            return new Frame(revision, terrain, paths, List.of(), Map.of(), hitStep, tiles, trails, veil, planReached, planUnreached, planReturn);
+        }
         boolean trailAt(double x, double z) {
             int cx = (int) Math.floor(x), cz = (int) Math.floor(z);
             HunterAtlasTerrainTile tile = tiles.get(HunterRegion.key(cx, cz));
@@ -67,16 +83,26 @@ public final class HunterAtlasScene {
         HunterAtlasData.Bounds bounds() { return new HunterAtlasData.Bounds(minX * 32.0, minZ * 32.0, (maxX + 1.0) * 32, (maxZ + 1.0) * 32); }
     }
 
+    private record Cached(Key key, Frame frame) {
+        Frame compatible(Key requested) {
+            return key.hidden() == requested.hidden() && key.history() == requested.history() && key.overlay() == requested.overlay()
+                ? frame : frame.withoutGroups();
+        }
+    }
+
     Frame request(HunterAtlasData.Bounds bounds, double scale, boolean history, boolean overlay, int hidden) {
         int level = Math.clamp((int) Math.ceil(Math.log(1 / scale) / Math.log(2)), 0, 24);
-        int markers = Math.clamp((int) Math.ceil(Math.log(12 / scale) / Math.log(2)), -4, 28);
+        int markers = markerLevel(scale);
         Key key = new Key((int) Math.floor(bounds.minX() / 32), (int) Math.floor(bounds.minZ() / 32),
             (int) Math.floor(bounds.maxX() / 32), (int) Math.floor(bounds.maxZ() / 32), level, markers, history, overlay, hidden);
         if (requested.add(key)) {
             pending.add(key);
             interests.add(key.bounds());
         }
-        return frames.getOrDefault(key, overlay ? recentOverlay : recent);
+        Frame exact = frames.get(key);
+        if (exact != null) return exact;
+        Cached fallback = overlay ? recentOverlay : recent;
+        return fallback == null ? Frame.EMPTY : fallback.compatible(key);
     }
 
 
@@ -111,7 +137,8 @@ public final class HunterAtlasScene {
                         try {
                             Frame built = build(snapshot, window);
                             frames.put(window, built);
-                            if (window.overlay()) recentOverlay = built; else recent = built;
+                            Cached cached = new Cached(window, built);
+                            if (window.overlay()) recentOverlay = cached; else recent = cached;
                         }
                         catch (RuntimeException ex) { frames.put(window, new Frame(snapshot.revision(), List.of(), List.of(), List.of(), Map.of(), 1, Map.of(), List.of(), List.of(), List.of(), List.of(), List.of())); }
                     }
@@ -244,6 +271,10 @@ public final class HunterAtlasScene {
         private MarkerGroup(double x, double z) { anchorX = x; anchorZ = z; }
         private void add(HunterAtlasData.Mark mark, double x, double z) { marks.add(mark); this.x += x; this.z += z; }
     }
+
+    public static int markerLevel(double scale) { return Math.clamp((int) Math.ceil(Math.log(12 / scale) / Math.log(2)), -4, 28); }
+
+    public static boolean together(java.util.Collection<HunterAtlasData.Mark> marks, double scale) { return groups(marks, Math.scalb(1.0, markerLevel(scale))).size() <= 1; }
 
     private static List<Group> groups(java.util.Collection<HunterAtlasData.Mark> marks, double step) {
         Map<Long, List<MarkerGroup>> buckets = new HashMap<>();

@@ -132,6 +132,7 @@ public final class TreeJava extends Module {
             ? new com.hunterbuddy.behavior.hunter.route.composition.HunterPilotBot(hunterSettings, world, baritone, engine.outputs())
             : new com.hunterbuddy.behavior.hunter.route.composition.HunterBot(hunterSettings));
         hunterSettings.actionRunner(this::runBotAction);
+        com.hunterbuddy.behavior.hunter.map.minimap.HunterMinimapHud.bind(hunterSettings);
         com.hunterbuddy.behavior.hunter.mcp.HunterMcpBridge.resets(hunterSettings::resetRoute, hunterSettings::resetMap);
         hunterSettings.modeChanged(() -> mc.execute(() -> {
             if (isActive() && selectedBot.get().equals("hunterbot")) switchBot("hunterbot");
@@ -155,11 +156,12 @@ public final class TreeJava extends Module {
         engine.registerRoutine(new GateSurvivalRoutine());
         engine.registerRoutine(new GateCombatRoutine(world, baritone, engine.outputs()));
         engine.registerRoutine(new GateRegearRoutine());
-        for (var routine : engine.routines()) routine.onRegister(settings.createGroup("Routine: " + routine.name()));
+        for (var routine : engine.routines()) if (routine.hasSettings()) routine.onRegister(settings.createGroup(routine.settingsGroup()));
         for (Hook slot : List.of(Hook.SURVIVAL, Hook.COMBAT, Hook.REGEAR)) {
             String name = "gate-" + slot.name().toLowerCase(Locale.ROOT);
             routineSelection.put(slot, settings.createGroup("Slot: " + slot).add(new EnumSetting.Builder<GateMode>()
-                .name("routine").description("Select the legacy gate routine for this hook.").defaultValue(GateMode.GATE)
+                .name("routine").description("Development: NONE turns off the wait for AutoEat / combat / regear; leave on GATE.").defaultValue(GateMode.GATE)
+                .visible(() -> hunterSettings.advanced() || routineSelection.get(slot).get() != GateMode.GATE)
                 .onChanged(mode -> engine.selectRoutine(slot, mode == GateMode.NONE ? "none" : name)).build()));
         }
         for (var plugin : List.of(new StatsPlugin(engine::stats), alerts)) {
@@ -168,11 +170,12 @@ public final class TreeJava extends Module {
             engine.plugins().register(plugin, group);
             engine.plugins().enable(name);
             pluginSelection.put(name, group.add(new BoolSetting.Builder().name("enabled")
-                .description("Enable this behavior plugin.").defaultValue(true).onChanged(value -> applyPlugin(name, value)).build()));
+                .description("Enable this behavior plugin.").defaultValue(true).visible(() -> hunterSettings.advanced() || !pluginSelection.get(name).get()).onChanged(value -> applyPlugin(name, value)).build()));
         }
         alerts.enabledWhen(() -> engine.plugins().enabled("alerts"));
         List<SettingGroup> farmerStepGroups = new ArrayList<>();
         for (int i = 1; i <= FarmerSettings.MAX_STEPS; i++) farmerStepGroups.add(settings.createGroup("FarmerBuddy: step " + i, false));
+        farmerSettings.visibleWhen(hunterSettings::advanced);
         farmerSettings.register(farmerStepGroups, settings.createGroup("FarmerBuddy: base", false));
         ServerSlot.get();
         MeteorClient.EVENT_BUS.subscribe(serverFacts);

@@ -71,7 +71,12 @@ final class HunterMapActions implements HunterMapActionEntries.Actions {
     @Override
     public String forgetSelectedLabel() {
         int count = visible.selectedPoints().size();
-        return confirmations.forgetSelectedPending() == count ? "Confirm: forget " + count + " selected points" : "Forget " + count + " selected points";
+        return forgetLabel(count, confirmations.forgetSelectedPending() == count);
+    }
+
+    static String forgetLabel(int count, boolean confirming) {
+        String noun = count == 1 ? " selected point" : " selected points";
+        return (confirming ? "Confirm: forget " : "Forget ") + count + noun;
     }
 
     @Override

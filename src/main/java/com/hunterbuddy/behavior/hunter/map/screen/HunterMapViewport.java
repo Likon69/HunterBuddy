@@ -2,6 +2,7 @@ package com.hunterbuddy.behavior.hunter.map.screen;
 
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasCanvas;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasData;
+import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasScene;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterWorldLimit;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
@@ -69,7 +70,19 @@ final class HunterMapViewport {
         move(new HunterGroundPoint(HunterCell.x(mark.cell()) + .5, HunterCell.z(mark.cell()) + .5), Math.max(4, scale), Cause.GESTURE);
     }
 
+    boolean separates(List<HunterAtlasData.Mark> marks, Frame frame) {
+        double target = fitted(marks, frame).scale();
+        return target > scale + 1e-9 && !HunterAtlasScene.together(marks, target);
+    }
+
     void focusMarks(List<HunterAtlasData.Mark> marks, Frame frame) {
+        Fit fit = fitted(marks, frame);
+        move(fit.center(), fit.scale(), Cause.GESTURE);
+    }
+
+    private record Fit(HunterGroundPoint center, double scale) {}
+
+    private Fit fitted(List<HunterAtlasData.Mark> marks, Frame frame) {
         double minX = Double.MAX_VALUE, minZ = Double.MAX_VALUE, maxX = -Double.MAX_VALUE, maxZ = -Double.MAX_VALUE;
         for (HunterAtlasData.Mark mark : marks) {
             double x = HunterCell.x(mark.cell()) + .5, z = HunterCell.z(mark.cell()) + .5;
@@ -80,7 +93,7 @@ final class HunterMapViewport {
         }
         HunterGroundPoint next = new HunterGroundPoint((minX + maxX) / 2, (minZ + maxZ) / 2);
         double fitted = Math.min((frame.width() - MARGIN * 2.0) / Math.max(1, maxX - minX), (frame.height() - top() - frame.bottom() - MARGIN * 2.0) / Math.max(1, maxZ - minZ));
-        move(next, Math.clamp(Math.max(scale, fitted), minScale(frame), MAX_SCALE), Cause.GESTURE);
+        return new Fit(next, Math.clamp(Math.max(scale, fitted), minScale(frame), MAX_SCALE));
     }
 
     void projectCenter(HunterDimension dimension) {
