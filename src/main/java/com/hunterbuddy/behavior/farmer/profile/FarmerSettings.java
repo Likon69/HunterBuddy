@@ -3,6 +3,7 @@ package com.hunterbuddy.behavior.farmer.profile;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import meteordevelopment.meteorclient.settings.IVisible;
 import meteordevelopment.meteorclient.settings.BlockPosSetting;
 import meteordevelopment.meteorclient.settings.BoolSetting;
 import meteordevelopment.meteorclient.settings.IntSetting;
@@ -22,6 +23,9 @@ public final class FarmerSettings {
     private Setting<Integer> flightRadius;
     private Setting<Integer> playerWaitMinutes;
     private boolean registered;
+    private IVisible visible = () -> true;
+
+    public void visibleWhen(IVisible value) { visible = Objects.requireNonNull(value); }
 
     public void register(List<SettingGroup> stepGroups, SettingGroup baseGroup) {
         Objects.requireNonNull(stepGroups);
@@ -29,25 +33,25 @@ public final class FarmerSettings {
         if (registered) throw new IllegalStateException("FarmerBuddy settings already registered");
         if (stepGroups.size() != MAX_STEPS) throw new IllegalArgumentException("expected " + MAX_STEPS + " step groups");
         registered = true;
-        for (int i = 0; i < MAX_STEPS; i++) steps.add(new StepSettings(i + 1, stepGroups.get(i)));
+        for (int i = 0; i < MAX_STEPS; i++) steps.add(new StepSettings(i + 1, stepGroups.get(i), visible));
         zone = baseGroup.add(new StringSetting.Builder()
             .name("zone").description("Common name of the four Xaero waypoints bounding the mission work zone.")
-            .defaultValue("zone").build());
+            .defaultValue("zone").visible(visible).build());
         emptyShulkersChest = baseGroup.add(new BlockPosSetting.Builder()
             .name("empty-shulkers-chest").description("Base chest holding empty shulkers FarmerBuddy picks up.")
-            .defaultValue(BlockPos.ORIGIN).build());
+            .defaultValue(BlockPos.ORIGIN).visible(visible).build());
         resupplyChest = baseGroup.add(new BlockPosSetting.Builder()
             .name("resupply-chest").description("Base chest holding the prepared reserve shulker and rockets.")
-            .defaultValue(BlockPos.ORIGIN).build());
+            .defaultValue(BlockPos.ORIGIN).visible(visible).build());
         returnChest = baseGroup.add(new BlockPosSetting.Builder()
             .name("return-chest").description("Base chest where the worn-out reserve and misc shulkers are dropped off.")
-            .defaultValue(BlockPos.ORIGIN).build());
+            .defaultValue(BlockPos.ORIGIN).visible(visible).build());
         flightRadius = baseGroup.add(new IntSetting.Builder()
             .name("flight-radius").description("Maximum distance in blocks between the base and the mission work zone.")
-            .defaultValue(3_000).min(100).max(20_000).sliderRange(500, 6_000).build());
+            .defaultValue(3_000).min(100).max(20_000).sliderRange(500, 6_000).visible(visible).build());
         playerWaitMinutes = baseGroup.add(new IntSetting.Builder()
             .name("player-wait-minutes").description("Minutes FarmerBuddy waits at base when another player occupies its zone.")
-            .defaultValue(10).min(1).max(60).build());
+            .defaultValue(10).min(1).max(60).visible(visible).build());
     }
 
     public List<FarmerStepConfig> steps() {
@@ -108,22 +112,22 @@ public final class FarmerSettings {
         private final Setting<Integer> shulkerTarget;
         private final Setting<BlockPos> deliveryChest;
 
-        private StepSettings(int index, SettingGroup group) {
+        private StepSettings(int index, SettingGroup group, IVisible visible) {
             this.index = index;
             enabled = group.add(new BoolSetting.Builder()
-                .name("enabled").description("Enable step " + index + " of the mission.").defaultValue(false).build());
+                .name("enabled").description("Enable step " + index + " of the mission.").defaultValue(false).visible(visible).build());
             hint = group.add(new StringSetting.Builder()
                 .name("hint").description("Optional Xaero waypoint name indicating where to search for this step's material inside the work zone.")
-                .defaultValue("").build());
+                .defaultValue("").visible(visible).build());
             profile = group.add(new StringSetting.Builder()
                 .name("profile").description("Catalog profile key mined for this step (see catalog.json).")
-                .defaultValue("").build());
+                .defaultValue("").visible(visible).build());
             shulkerTarget = group.add(new IntSetting.Builder()
                 .name("shulker-target").description("Full shulkers to deliver before moving to the next step.")
-                .defaultValue(1).min(1).max(64).build());
+                .defaultValue(1).min(1).max(64).visible(visible).build());
             deliveryChest = group.add(new BlockPosSetting.Builder()
                 .name("delivery-chest").description("Chest where this step's full shulkers are dropped off.")
-                .defaultValue(BlockPos.ORIGIN).build());
+                .defaultValue(BlockPos.ORIGIN).visible(visible).build());
         }
 
         private FarmerStepConfig snapshot() {

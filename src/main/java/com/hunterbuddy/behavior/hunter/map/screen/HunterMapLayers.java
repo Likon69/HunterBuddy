@@ -2,10 +2,13 @@ package com.hunterbuddy.behavior.hunter.map.screen;
 
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasData;
 import java.util.EnumSet;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import meteordevelopment.meteorclient.settings.Setting;
 
 public final class HunterMapLayers {
-    enum Layer {
+    public enum Layer {
         PORTALS("Portals (grouped)", HunterAtlasData.Marker.BOT_PORTAL, HunterAtlasData.Marker.USER_PORTAL, HunterAtlasData.Marker.PORTAL, HunterAtlasData.Marker.USED_PORTAL,
             HunterAtlasData.Marker.REFUSED_BOT_PORTAL, HunterAtlasData.Marker.REFUSED_USER_PORTAL, HunterAtlasData.Marker.REFUSED_PORTAL, HunterAtlasData.Marker.REFUSED_USED_PORTAL),
         CANDIDATES("Interest points", HunterAtlasData.Marker.CANDIDATE),
@@ -20,28 +23,36 @@ public final class HunterMapLayers {
             this.label = label;
             this.markers.addAll(java.util.List.of(markers));
         }
+
+        public String settingName() { return "hunter-map-layer-" + name().toLowerCase(Locale.ROOT); }
+
+        public boolean defaultShown() { return DEFAULTS.contains(this); }
     }
 
-    private static final Set<Layer> shown = EnumSet.of(Layer.PORTALS, Layer.FRONTIERS);
-    private int hiddenMarkers;
+    private static final Set<Layer> DEFAULTS = Set.of(Layer.PORTALS, Layer.CANDIDATES, Layer.FRONTIERS);
+    private static final Set<Layer> shown = EnumSet.copyOf(DEFAULTS);
+    private static volatile Map<Layer, Setting<Boolean>> preferences = Map.of();
 
-    HunterMapLayers() { refresh(); }
+    public static void bind(Map<Layer, Setting<Boolean>> settings) { preferences = Map.copyOf(settings); }
 
-    boolean shown(Layer layer) { return shown.contains(layer); }
+    boolean shown(Layer layer) {
+        Setting<Boolean> setting = preferences.get(layer);
+        return setting == null ? shown.contains(layer) : setting.get();
+    }
 
     void toggle(Layer layer) {
-        if (!shown.remove(layer)) shown.add(layer);
-        refresh();
+        Setting<Boolean> setting = preferences.get(layer);
+        if (setting != null) setting.set(!setting.get());
+        else if (!shown.remove(layer)) shown.add(layer);
     }
 
-    boolean history() { return shown.contains(Layer.HISTORY); }
+    boolean history() { return shown(Layer.HISTORY); }
 
-    public int hiddenMarkers() { return hiddenMarkers; }
-
-    public boolean shows(HunterAtlasData.Marker marker) { return (hiddenMarkers >> marker.ordinal() & 1) == 0; }
-
-    private void refresh() {
-        hiddenMarkers = 0;
-        for (Layer layer : Layer.values()) if (!shown.contains(layer)) for (HunterAtlasData.Marker marker : layer.markers) hiddenMarkers |= 1 << marker.ordinal();
+    public int hiddenMarkers() {
+        int hidden = 0;
+        for (Layer layer : Layer.values()) if (!shown(layer)) for (HunterAtlasData.Marker marker : layer.markers) hidden |= 1 << marker.ordinal();
+        return hidden;
     }
+
+    public boolean shows(HunterAtlasData.Marker marker) { return (hiddenMarkers() >> marker.ordinal() & 1) == 0; }
 }

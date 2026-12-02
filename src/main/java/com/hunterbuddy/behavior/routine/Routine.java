@@ -11,6 +11,8 @@ public interface Routine {
     Hook slot();
     List<HookEntry> entries(RoutineContext context);
     void onRegister(SettingGroup settings);
+    default boolean hasSettings() { return false; }
+    default String settingsGroup() { return "Routine: " + name(); }
     void onInstall(RoutineContext context);
     void onUninstall(StopReport report);
     RoutineStatus status();

@@ -7,6 +7,7 @@ import com.hunterbuddy.behavior.hunter.crossing.choice.HunterPriors;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasMaps;
 import com.hunterbuddy.behavior.hunter.map.minimap.HunterMinimapHud;
 import com.hunterbuddy.behavior.hunter.map.scale.HunterMapUiScale;
+import com.hunterbuddy.behavior.hunter.map.screen.HunterMapLayers;
 import com.hunterbuddy.behavior.hunter.map.screen.HunterMapScreen;
 import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteReset;
 import com.hunterbuddy.behavior.hunter.perception.signals.HunterSignal;
@@ -45,6 +46,7 @@ public final class HunterSettings {
     private Setting<Boolean> legacyMapRotate;
     private Setting<Boolean> announcements;
     private Setting<Boolean> autopilot;
+    private Setting<Boolean> showAdvanced;
     private Setting<Boolean> exitsAtOnce;
     private Setting<Boolean> lavaFallLog;
     private Setting<Boolean> hunterDiagnostics;
@@ -70,6 +72,9 @@ public final class HunterSettings {
 
     public void register(SettingGroup group) {
         if (waypoints != null) return;
+        showAdvanced = group.add(new BoolSetting.Builder().name("hunter-show-advanced")
+            .description("Show advanced HunterBot tuning and diagnostics, and also the gate slots, the plugins and FarmerBuddy; changes display only.")
+            .defaultValue(false).build());
         waypoints = group.add(new BoolSetting.Builder().name("hunter-waypoints").description("Publish only confirmed trail nodes as Xaero waypoints; off publishes none.").defaultValue(true).build());
         announcements = group.add(new BoolSetting.Builder().name("hunter-announcements").description("Announce new trail nodes and changed decisions in the game chat; off keeps the chat quiet.")
             .defaultValue(true).build());
@@ -77,21 +82,21 @@ public final class HunterSettings {
             .description("Follow old trails with the flight system; changing it restarts HunterBot and releases its previous controls.")
             .defaultValue(false).onChanged(value -> modeChanged.run()).build());
         exitsAtOnce = group.add(new BoolSetting.Builder().name("exits-at-once")
-            .description("Testing aid: look at each new open exit once, then return to the front of the left branch; leave off for normal runs.")
+            .description("Visit each new open exit once as soon as it appears, then go back to the front of the branch that was left; off keeps following the current branch first.")
             .defaultValue(false).build());
         lavaFlowCounted = group.add(new BoolSetting.Builder().name("lava-flow-counted")
             .description("Count lava flows as signals when grouping clues; the Lava flow button on the map switches the same option.")
             .defaultValue(true).build());
         hunterDiagnostics = group.add(new BoolSetting.Builder().name("hunter-diagnostics")
             .description("Development traces (goals, clusters, windows, signals, timings); off by default. When on they are also written to bounded trace files; lava-fall-log only writes when this is on too.")
-            .defaultValue(false).build());
+            .defaultValue(false).visible(this::showAdvanced).build());
         HunterDiagnostics.source(() -> hunterDiagnostics.get());
         lavaFallLog = group.add(new BoolSetting.Builder().name("lava-fall-log")
             .description("Measurement aid: write to the log the lava columns falling from the Nether roof of every received chunk; it reads 8192 blocks per chunk, so leave it off.")
-            .defaultValue(false).build());
+            .defaultValue(false).visible(this::showAdvanced).build());
         crossingMeasureLog = group.add(new BoolSetting.Builder().name("crossing-measure-log")
             .description("Measurement aid: write to the log the cut flips and the descents of more than 10 blocks during an air crossing; it writes a lot, so leave it off.")
-            .defaultValue(false).build());
+            .defaultValue(false).visible(this::showAdvanced).build());
         group.add(new ButtonSetting("hunter-reset-route",
             "Forget the current and recent routes, saved frontiers, branch map, saved refills and visited trace in every saved region of this server; only works while HunterBot is stopped.",
             "Reset route", this::resetRoute));
@@ -107,6 +112,7 @@ public final class HunterSettings {
             .description("Size of the whole map screen from 1 to 3 in steps of 0.25, whatever the game interface scale; higher makes everything bigger.")
             .defaultValue(HunterMapUiScale.MIN).min(HunterMapUiScale.MIN).max(HunterMapUiScale.MAX).sliderRange(HunterMapUiScale.MIN, HunterMapUiScale.MAX).build());
         HunterMapUiScale.bind(mapUiScale::get, mapUiScale::set);
+        registerMapLayers(group);
         group.add(new ButtonSetting("hunter-map-screen", "Open the global trail map.", "Open map", HunterMapScreen::open));
         group.add(new ButtonSetting("hunter-reset-map", "Clear only this server's global map; resetting the route keeps the map.", "Reset map", this::resetMap));
         legacyMapRadius = group.add(new IntSetting.Builder().name("hunter-map-zoom").description("Radius in blocks of the previous minimap, used when its overlay element is created; higher shows a wider area.")
@@ -120,6 +126,17 @@ public final class HunterSettings {
         group.add(new KeybindSetting.Builder().name("hunter-map-zoom-out").description("Key that zooms the minimap out.")
             .defaultValue(Keybind.none()).action(() -> HunterMinimapHud.zoom(4)).build());
         declare(group);
+    }
+
+    private void registerMapLayers(SettingGroup group) {
+        Map<HunterMapLayers.Layer, Setting<Boolean>> preferences = new EnumMap<>(HunterMapLayers.Layer.class);
+        for (HunterMapLayers.Layer layer : HunterMapLayers.Layer.values()) {
+            Setting<Boolean> setting = group.add(new BoolSetting.Builder().name(layer.settingName())
+                .description("Large Hunter map layer visibility; controlled by the Layers menu.")
+                .defaultValue(layer.defaultShown()).visible(() -> false).build());
+            preferences.put(layer, setting);
+        }
+        HunterMapLayers.bind(preferences);
     }
 
     public void registerRegear(SettingGroup group) {
@@ -268,6 +285,8 @@ public final class HunterSettings {
         integer(group, "acquire-band-chunks", 3, 1, 16, "Chunks a trail band must continue ahead of the player to start following it; higher needs a clearer trail.");
         integer(group, "transition-seconds", 180, 10, 3600, "Longest time in seconds for moving to another branch, looking for a continuation or recovering; higher is more patient.");
         integer(group, "branch-attempts", 3, 1, 10, "Number of visits to a branch that sets the order of resuming; branches visited less are resumed first and no count ever excludes a branch.");
+        integer(group, "lead-max-follows", 2, 0, 20, "Number of trails the bot may leave a drawn line to follow, per line; zero keeps the line and only notes the trail.");
+        integer(group, "lead-max-visits", 3, 0, 20, "Number of visit points the bot may add by itself to one drawn line to examine hunter portals; zero turns the examination off.");
         integer(group, "line-vertex-skips", 3, 1, 10, "Number of consecutive corners a drawn line may skip before it is abandoned; higher tolerates rougher lines.");
         integer(group, "memory-delay-ms", 100, 0, 30000, "Longest arrival delay in milliseconds still taken as a chunk loaded from memory; higher accepts slower loads.");
         integer(group, "generation-delay-ms", 750, 1, 60000, "Shortest arrival delay in milliseconds taken as a freshly generated chunk; higher is stricter.");
@@ -325,13 +344,32 @@ public final class HunterSettings {
         integer(group, "group-flight-seconds", 1800, 60, 7200, "Seconds allowed for the flight toward a chosen group or island before it is abandoned; higher is more patient.");
     }
 
+    public boolean advanced() { return showAdvanced(); }
+
+    private boolean showAdvanced() { return showAdvanced != null && showAdvanced.get(); }
+
+    private boolean visibleParameter(String name) {
+        return switch (name) {
+            case "hunter-budget-km", "hunter-budget-hours",
+                 "hunter-resume-max-offline-minutes", "hunter-resume-max-per-hour",
+                 "hunter-alert-webhook", "hunter-portal-obsidian-reserve",
+                 "hunter-regear-rockets-min", "hunter-regear-elytras-min", "hunter-regear-elytras-goal",
+                 "hunter-regear-gaps-min", "hunter-regear-gaps-goal",
+                 "hunter-regear-totems-min", "hunter-regear-totems-goal",
+                 "hunter-regear-obsidian-min", "hunter-regear-obsidian-goal",
+                 "hunter-regear-ender-chests", "hunter-regear-max-shulkers", "hunter-regear-rocket-shulkers" -> true;
+            default -> showAdvanced();
+        };
+    }
+
     private void integer(SettingGroup group, String name, int value, int min, int max, String description) {
         if (group == null) {
             integers.put(name, () -> value);
             return;
         }
         Setting<Integer> setting = group.add(new IntSetting.Builder().name(meteorName(name)).description(description)
-            .defaultValue(value).min(min).max(max).sliderRange(min, max).build());
+            .defaultValue(value).min(min).max(max).sliderRange(min, max)
+                .visible(() -> visibleParameter(meteorName(name))).build());
         integers.put(name, setting::get);
     }
 
@@ -341,13 +379,15 @@ public final class HunterSettings {
             return;
         }
         Setting<Double> setting = group.add(new DoubleSetting.Builder().name("hunter-" + name).description(description)
-            .defaultValue(value).min(min).max(max).sliderRange(min, max).build());
+            .defaultValue(value).min(min).max(max).sliderRange(min, max)
+                .visible(() -> visibleParameter(meteorName(name))).build());
         decimals.put(name, setting::get);
     }
 
     private Supplier<String> text(SettingGroup group, String name, String value, String description) {
         if (group == null) return () -> value;
-        Setting<String> setting = group.add(new StringSetting.Builder().name(name).description(description).defaultValue(value).build());
+        Setting<String> setting = group.add(new StringSetting.Builder().name(name).description(description).defaultValue(value)
+            .visible(() -> visibleParameter(name)).build());
         return setting::get;
     }
 

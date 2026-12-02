@@ -24,6 +24,9 @@ public final class SessionRoutine extends CoreRoutine {
     }
 
     @Override
+    public boolean hasSettings() { return true; }
+
+    @Override
     public void onRegister(SettingGroup settings) {
         pauseOnForeignScreen = RoutineSettings.session(settings);
     }
