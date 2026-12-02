@@ -124,13 +124,13 @@ public final class HunterSkipMemory {
         runtime.log("SKIP_NOT_RETAINED kind=" + node.kind() + " node=" + node.id() + " reason=" + reason
             + (reason.equals("seenAt-before-since") ? " ageMs=" + (since - node.seenAt()) : ""));
     }
+    public long playerNearMillisLeft() { return runtime.nearbyPlayerMillisLeft(player.epochMs()); }
 
     public boolean crossingPostponed() {
-        long left = runtime.nearbyPlayerMillisLeft(player.epochMs());
-        boolean now = left > 0;
-        if (now && !postponed) runtime.log("CROSSING_POSTPONED reason=PLAYER_NEAR radius=" + settings.integer("player-radius") + " ms_left=" + left);
-        postponed = now;
-        return now;
+        long left = playerNearMillisLeft();
+        if (left > 0 && !postponed) runtime.log("CROSSING_POSTPONED reason=PLAYER_NEAR radius=" + settings.integer("player-radius") + " ms_left=" + left);
+        postponed = left > 0;
+        return postponed;
     }
 
     private void refreshValuesWhenStale() {
@@ -188,7 +188,7 @@ public final class HunterSkipMemory {
         return ahead(node) ? 0 : travelDistance(node, cells);
     }
 
-    private boolean ahead(HunterNode node) {
+    boolean ahead(HunterNode node) {
         double dx = node.x() - player.x();
         double dz = node.z() - player.z();
         return dx * Math.cos(branch.heading()) + dz * Math.sin(branch.heading()) >= 0;
@@ -417,7 +417,7 @@ public final class HunterSkipMemory {
         return false;
     }
 
-    private double travelDistance(HunterNode node, Long2ByteMap cells) {
+    public double travelDistance(HunterNode node, Long2ByteMap cells) {
         return navigation.travelDistance(runtime.regions().grid(node.dimension()), player.feet().getX() / 16.0, player.feet().getZ() / 16.0,
             HunterCell.key(node.chunkX(), node.chunkZ()), cells);
     }

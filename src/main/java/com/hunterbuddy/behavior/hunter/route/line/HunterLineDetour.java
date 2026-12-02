@@ -2,16 +2,22 @@ package com.hunterbuddy.behavior.hunter.route.line;
 
 import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteSession;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchEnd;
+import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchState;
 import com.hunterbuddy.behavior.hunter.trail.map.HunterTrailMap;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
+import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.search.HunterSearchSlots;
 import com.hunterbuddy.behavior.hunter.search.HunterSearchState;
+import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNode;
 import java.util.List;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 public final class HunterLineDetour {
     public enum Phase { ACQUIRING, FOLLOWING, RESTORED }
+
+    public static final String CROSSING_RETURNED = "crossing-returned";
 
     record Request(String portal, HunterLeadTarget target, double heading) {}
 
@@ -30,6 +36,11 @@ public final class HunterLineDetour {
     private long phaseTick;
     private long noBranchSince = -1;
     private int follows;
+    private String crossingId;
+    private boolean crossed;
+    private HunterDetourPassages passages = HunterDetourPassages.NONE;
+    private HunterNode offered;
+    private String offeredLine;
 
     HunterLineDetour(HunterLineRun line, HunterSearchSlots search, HunterRouteRuntime runtime, HunterRouteSession session) {
         this.line = line;
@@ -58,16 +69,98 @@ public final class HunterLineDetour {
         return taken;
     }
 
-    public boolean resumable() { return kept != null && (otherDimension() || over || lastEnd != null); }
+    public boolean resumable(Predicate<String> crossingFinished) {
+        if (passageAtHome()) return false;
+        return kept != null && (crossingId == null ? otherDimension() || over || lastEnd != null : crossingFinished.test(crossingId));
+    }
 
-    boolean otherDimension() { return kept != null && kept.dimension() != session.dimension(); }
+    public String crossingId() { return crossingId; }
+
+    public boolean lineToResume(Predicate<String> crossingFinished) {
+        return !crossed && (passages.lost() || crossingId != null) && resumable(crossingFinished);
+    }
+
+    public HunterBranchEnd trailEnd() { return lastEnd; }
+
+    public String originPortal() { return portal; }
+
+    public HunterDetourPassages passages() { return passages; }
+
+    public boolean passageAtHome() { return kept != null && passages.active() && !otherDimension(); }
+
+    public boolean passageSearchOpen() { return kept != null && crossingId == null && lastEnd == null && phase == Phase.FOLLOWING && !passages.active(); }
+
+    public HunterNode offeredPassage() { return offered; }
+
+    public void offerPassage(HunterNode node, String line) {
+        offered = node;
+        if (line != null && !line.equals(offeredLine)) runtime.log(line);
+        offeredLine = line;
+    }
+
+    public void attempt(String node) { if (kept != null) passages = passages.attempted(node); }
+
+    public void beginPassage(HunterNode node, HunterBranchState trail) {
+        if (kept == null) return;
+        passages = passages.begun(node.id(), trail);
+        offered = null;
+        runtime.log("LEAD_PASSAGE_BEGIN node=" + node.id() + " segment=" + trail.segment().id() + " tried=" + passages.tried().size());
+    }
+
+    public void trailResumed(long tick) {
+        if (!passages.active()) return;
+        runtime.log("LEAD_PASSAGE_END reason=refollowed node=" + passages.current() + " tried=" + passages.tried().size());
+        crossingId = null;
+        crossed = false;
+        over = false;
+        lastEnd = null;
+        leadBranch = null;
+        phase = Phase.ACQUIRING;
+        phaseTick = tick;
+        noBranchSince = -1;
+        passages = passages.ended();
+    }
+
+    public void trailLost(String reason) {
+        if (!passages.active()) return;
+        runtime.log("LEAD_PASSAGE_END reason=" + reason + " node=" + passages.current() + " tried=" + passages.tried().size());
+        crossingId = null;
+        crossed = false;
+        over = true;
+        lastEnd = null;
+        leadBranch = null;
+        noBranchSince = -1;
+        passages = passages.trailLost();
+    }
+
+    public HunterDimension lineDimension() { return kept == null ? null : kept.dimension(); }
+
+    public boolean isOver() { return over; }
+
+    public void beginCrossing(String id) {
+        if (kept != null) crossingId = id;
+    }
+
+    public void arrived(String id, long tick) {
+        if (kept == null || crossingId == null || !crossingId.equals(id)) return;
+        crossed = true;
+        over = false;
+        lastEnd = null;
+        leadBranch = null;
+        phase = Phase.ACQUIRING;
+        phaseTick = tick;
+        noBranchSince = -1;
+        runtime.log("LEAD_CROSSING_ARRIVED crossing=" + id);
+    }
+
+    public boolean otherDimension() { return kept != null && kept.dimension() != session.dimension(); }
 
     void lineEnded() {
         follows = 0;
         request = null;
     }
 
-    void markOver(boolean value) { over = value; }
+    void markOver(boolean value) { over = over || value; }
 
     public void noteBranchEnd(HunterBranchEnd end, Supplier<String> candidate) {
         if (kept == null || !endsLead(end)) return;
@@ -77,7 +170,10 @@ public final class HunterLineDetour {
         runtime.log(candidate.get());
     }
 
-    String resumeReason() { return lastEnd == null ? "lead-over" : lastEnd.tipReason(); }
+    public String resumeReason() {
+        if (crossingId == null) return lastEnd == null ? "lead-over" : lastEnd.tipReason();
+        return crossed ? CROSSING_RETURNED : phase == Phase.RESTORED ? "restored" : "crossing-failed-outbound";
+    }
 
     private boolean endsLead(HunterBranchEnd end) {
         if (end.branch() == null) return phase == Phase.FOLLOWING;
@@ -131,18 +227,42 @@ public final class HunterLineDetour {
         }
     }
 
+    private record Lost(HunterLineState saved, HunterSearchState before, boolean elsewhere) {}
+
     public void release(String why) {
-        if (kept == null) return;
-        HunterLineState saved = kept;
-        HunterSearchState before = preLineSearch;
+        Lost lost = detach(why);
+        if (lost == null) return;
+        if (lost.elsewhere()) line.keptLineLostElsewhere(why);
+        else reinstall(lost);
+    }
+
+    public void lose(String why) {
+        Lost lost = detach(why);
+        if (lost == null) return;
+        if (!lost.elsewhere()) {
+            reinstall(lost);
+            return;
+        }
+        line.keptLineLostElsewhere(why);
+        line.closeLostOrder(why, lost.saved().selection());
+    }
+
+    private Lost detach(String why) {
+        if (kept == null) return null;
+        Lost lost = new Lost(kept, preLineSearch, otherDimension());
         clear();
-        runtime.log("LEAD_KEPT_LINE_LOST line=" + saved.text() + " why=" + why);
-        line.resumeKept(saved, before);
+        runtime.log("LEAD_KEPT_LINE_LOST line=" + lost.saved().text() + " why=" + why);
+        if (lost.elsewhere()) search.restore(new HunterSearchState(null, null, lost.before() == null ? java.util.Map.of() : lost.before().islands()));
+        return lost;
+    }
+
+    private void reinstall(Lost lost) {
+        line.resumeKept(lost.saved(), lost.before());
         line.cancelLine();
     }
 
     public HunterKeptLineState state() {
-        return kept == null ? null : new HunterKeptLineState(kept, preLineSearch, portal, leadBranch, phase.name());
+        return kept == null ? null : new HunterKeptLineState(kept, preLineSearch, portal, leadBranch, phase.name(), crossingId, passages);
     }
 
     public void restore(HunterKeptLineState saved, long tick) {
@@ -157,12 +277,26 @@ public final class HunterLineDetour {
         preLineSearch = saved.preLineSearch() == null ? HunterSearchState.NONE : saved.preLineSearch();
         portal = saved.portal();
         leadBranch = saved.leadBranch();
+        crossingId = saved.crossingId();
+        crossed = crossingId != null && otherDimension();
+        passages = saved.passages() == null ? HunterDetourPassages.NONE : saved.passages();
+        if (!passages.valid()) {
+            runtime.log("LEAD_PASSAGE_END reason=invalid-trail node=" + passages.current());
+            passages = passages.ended();
+        }
+        over = passages.lost();
         phase = Phase.RESTORED;
         phaseTick = tick;
+        if (passages.active() || !passages.tried().isEmpty()) runtime.log("LEAD_PASSAGE_RESTORED active=" + passages.active() + " tried=" + passages.tried().size());
         runtime.log("LEAD_LINE_KEPT restored=true vertex=" + kept.vertex() + " portal=" + portal + " session=" + session.dimension());
     }
 
     private void clear() {
+        passages = HunterDetourPassages.NONE;
+        offered = null;
+        offeredLine = null;
+        crossingId = null;
+        crossed = false;
         lastEnd = null;
         over = false;
         kept = null;

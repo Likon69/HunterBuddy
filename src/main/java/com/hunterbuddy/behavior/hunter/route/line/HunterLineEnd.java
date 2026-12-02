@@ -96,7 +96,7 @@ final class HunterLineEnd {
         return new HunterCheckPoint(HunterCell.x(cell) * 16 + CHUNK_CENTRE_BLOCKS, player.feet().getY(), HunterCell.z(cell) * 16 + CHUNK_CENTRE_BLOCKS);
     }
 
-    private void endUserCrossingStay(String why) {
+    void endUserCrossingStay(String why) {
         hold.noteStayAfterUserCrossing(false);
         runtime.log("USER_CROSSING_STAY_ENDED reason=line-end why=" + why);
     }

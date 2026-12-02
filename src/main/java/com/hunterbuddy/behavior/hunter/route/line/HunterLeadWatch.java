@@ -11,7 +11,7 @@ public final class HunterLeadWatch {
 
     public static void observe(HunterRoute route) {
         HunterLineDetour detour = route.lineRun().detour();
-        if (detour.held()) detour.markOver(over(route, detour));
+        if (detour.held() && !detour.passageAtHome() && !(detour.crossingId() != null && route.crossingRun().skipSelected())) detour.markOver(over(route, detour));
     }
 
     private static boolean over(HunterRoute route, HunterLineDetour detour) {

@@ -116,6 +116,7 @@ public final class HunterEndCrossing extends Action {
                 }
                 route.crossingRun().noteCrossHeadingNode(null);
             } else route.acquisition().noteCrossingArrival(check.skipNode().id());
+            route.lineRun().detour().arrived(check.id(), route.runState().clockTick());
         }
         route.passage().clear();
         if (!check.returning() && !check.inPlace()) route.passageZones().closePortalCorridor(check.skipNode(), check.outcome().result().toString());

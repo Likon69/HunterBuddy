@@ -77,6 +77,9 @@ import com.hunterbuddy.behavior.nodes.timing.Timeout;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
+import com.hunterbuddy.behavior.hunter.route.lead.HunterLeadCrossFinished;
+import com.hunterbuddy.behavior.hunter.route.lead.HunterRefollowLead;
+import com.hunterbuddy.behavior.hunter.route.line.HunterResumeLine;
 import static com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit.guard;
 
 public final class HunterPilotTree {
@@ -124,6 +127,8 @@ public final class HunterPilotTree {
             HunterSelectionTree.build(route),
             flyToOrderPoint(route),
             resumeSuspended(route),
+            refollowLead(route),
+            leadLineToResume(route),
             searchForGroups(route),
             relaunchWhenStalled(route),
             enterViewBranch(route),
@@ -299,6 +304,16 @@ public final class HunterPilotTree {
     private static Node resumeSuspended(HunterRoute route) {
         return guard("branch-suspended-and-resumable", route.branchControl()::resumableAfterMissingData,
             HunterTreeKit.fallback("RESUME", new HunterResumeBranch(route), new HunterNoteRouteFailure(route, "RESUME")));
+    }
+
+    private static Node refollowLead(HunterRoute route) {
+        return guard("lead-refollow", () -> HunterRefollowLead.due(route),
+            HunterTreeKit.fallback("LEAD_REFOLLOW", new HunterRefollowLead(route), new HunterNoteRouteFailure(route, "LEAD_REFOLLOW")));
+    }
+
+    private static Node leadLineToResume(HunterRoute route) {
+        return guard("lead-line-to-resume", () -> HunterLeadCrossFinished.lineToResume(route),
+            HunterTreeKit.fallback("LEAD_RESUME", new HunterResumeLine(route), new HunterNoteRouteFailure(route, "LEAD_RESUME")));
     }
 
     private static Node searchForGroups(HunterRoute route) {

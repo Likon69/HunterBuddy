@@ -7,6 +7,7 @@ import com.hunterbuddy.behavior.core.result.OperationFailure;
 import com.hunterbuddy.behavior.core.result.Running;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
+import com.hunterbuddy.behavior.hunter.route.lead.HunterPassageLink;
 
 public final class HunterRetainSkipSquares extends Action {
     private final HunterRoute route;
@@ -25,6 +26,7 @@ public final class HunterRetainSkipSquares extends Action {
         try {
             if (ctx.tick() - lastTick >= 20) {
                 route.skipMemory().retain(since);
+                HunterPassageLink.refresh(route);
                 since = route.player().epochMs();
                 lastTick = ctx.tick();
             }

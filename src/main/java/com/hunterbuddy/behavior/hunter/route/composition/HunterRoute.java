@@ -212,7 +212,7 @@ public final class HunterRoute {
 
     public HunterBranchControl branchControl() { return branchControl; }
 
-    private void noteBranchEnd(HunterBranchEnd end) { lineRun.detour().noteBranchEnd(end, () -> new HunterLeadCandidate(skipMemory, session, passageZones, crossingRun.crossingHold(), navigation, player, settings).describe(end)); }
+    private void noteBranchEnd(HunterBranchEnd end) { lineRun.detour().noteBranchEnd(end, () -> HunterLeadCandidate.of(this).describe(end)); }
 
     public HunterCrossingState crossingPolicy() { return crossingState; }
 

@@ -39,7 +39,7 @@ public enum HunterArrivalPortalKind {
     }
 
     public static boolean returnDue(HunterRoute route) {
-        return route.crossingRun().crossingNotSelected() && !route.crossingRun().crossingHold().held() && of(route) == SHAPE;
+        return route.crossingRun().crossingNotSelected() && !route.crossingRun().crossingHold().held() && !route.lineRun().held() && of(route) == SHAPE;
     }
 
     private static boolean waterBeside(HunterRoute route, HunterPortalShape shape) {

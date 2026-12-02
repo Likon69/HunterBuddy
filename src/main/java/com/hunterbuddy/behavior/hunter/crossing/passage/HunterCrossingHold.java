@@ -71,7 +71,12 @@ public final class HunterCrossingHold {
 
     public void arrivalObsidianChanged(int available, HunterDimension dimension) { if (available > 0 || dimension != arrivalSupplyIn) arrivalSupplyIn = null; }
 
+    private String returnFailedFor;
+
+    public boolean returnFailedFor(String crossingId) { return crossingId != null && crossingId.equals(returnFailedFor); }
+
     public void noteReturnFailed(String crossingId) {
+        returnFailedFor = crossingId;
         returnRetryAt = System.currentTimeMillis() + RETURN_RETRY_MILLIS;
         log.accept("CROSSING_RETURN_WAIT crossing=" + crossingId + " seconds=" + RETURN_RETRY_MILLIS / 1000);
     }

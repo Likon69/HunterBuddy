@@ -1,5 +1,10 @@
 package com.hunterbuddy.behavior.hunter.route.composition;
 
+import com.hunterbuddy.behavior.hunter.route.lead.HunterLeadCross;
+import com.hunterbuddy.behavior.hunter.route.lead.HunterLeadCrossFinished;
+import com.hunterbuddy.behavior.hunter.route.lead.HunterLeadCrossGuard;
+import com.hunterbuddy.behavior.hunter.route.lead.HunterLeadReturn;
+import com.hunterbuddy.behavior.hunter.route.lead.HunterReleaseLead;
 import com.hunterbuddy.behavior.hunter.route.line.HunterResumeLine;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterAwaitUserCrossing;
 import com.hunterbuddy.behavior.core.result.FailureCode;
@@ -75,6 +80,7 @@ public final class HunterRouteTree {
         decision.add(learningTheCrossing(route));
         decision.add(lookReturn(route));
         decision.addAll(refusedOrMissing(route));
+        decision.addAll(leadCrossing(route));
         decision.add(leadOverResumeLine(route));
         decision.addAll(relocating(route));
         decision.addAll(endingTheTrail(route));
@@ -91,6 +97,7 @@ public final class HunterRouteTree {
         decision.add(learningTheCrossing(route));
         decision.add(lookReturn(route));
         decision.addAll(refusedOrMissing(route));
+        decision.addAll(leadCrossing(route));
         decision.add(leadOverResumeLine(route));
         decision.addAll(relocating(route));
         decision.addAll(endingTheTrail(route));
@@ -222,8 +229,15 @@ public final class HunterRouteTree {
         return route.world().loadedRadiusOne() && !HunterArrivalPortalKind.present(route) ? "portal-lost" : null;
     }
 
+    private static List<Node> leadCrossing(HunterRoute route) {
+        return List.of(
+            guard("lead-cross", () -> HunterLeadCrossGuard.due(route), fallback("LEAD_CROSS", new HunterLeadCross(route), noteRouteFailure(route, "LEAD_CROSS"))),
+            guard("lead-return", () -> HunterLeadReturn.due(route), fallback("RETURN_CROSSING", new HunterChooseReturn(route), noteRouteFailure(route, "RETURN_CROSSING"))),
+            guard("lead-return-exhausted", () -> HunterLeadReturn.exhaustedReason(route) != null, fallback("LEAD_RELEASE", new HunterReleaseLead(route), noteRouteFailure(route, "LEAD_RELEASE"))));
+    }
+
     public static Node leadOverResumeLine(HunterRoute route) {
-        return guard("lead-over-resume-line", () -> route.lineRun().detour().resumable(), fallback("LEAD_RESUME", new HunterResumeLine(route), noteRouteFailure(route, "LEAD_RESUME")));
+        return guard("lead-over-resume-line", () -> HunterLeadCrossFinished.ofDetour(route), fallback("LEAD_RESUME", new HunterResumeLine(route), noteRouteFailure(route, "LEAD_RESUME")));
     }
 
     private static Node noTraceReturnLost(HunterRoute route) {

@@ -20,6 +20,7 @@ import com.hunterbuddy.behavior.hunter.route.pilot.HunterPilotPosition;
 import com.hunterbuddy.behavior.hunter.trail.exits.HunterLineTrails;
 import com.hunterbuddy.behavior.hunter.route.pilot.HunterPilotCourse;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
+import com.hunterbuddy.behavior.hunter.route.orders.HunterLineOrderEnd;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
 import com.hunterbuddy.behavior.hunter.search.HunterSearchRequest;
 import com.hunterbuddy.behavior.hunter.search.HunterSearchState;
@@ -29,7 +30,6 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterPolyline;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossingHold;
-import com.hunterbuddy.behavior.hunter.map.screen.HunterMapSelection;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterPassageZones;
 import java.util.ArrayList;
 import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionPlanner;
@@ -81,6 +81,7 @@ public final class HunterLineRun {
     private int skipsInRow;
     private final HunterLineMeasure measure = new HunterLineMeasure();
     private final HunterLineEnd end;
+    private final HunterLineOrderEnd orderEnd;
     private final HunterPortalExams exams = new HunterPortalExams();
     private final HunterPortalExaminer examiner;
     private final HunterLineDetour detour;
@@ -405,18 +406,8 @@ public final class HunterLineRun {
 
     private void endLine(String why, HunterSideEnd sideEnd) {
         dropLine(why, sideEnd);
-        orderDone(why, "cross here: line ended: " + why);
-        if (sideEnd == HunterSideEnd.END_AND_RETURN) clearMapSelection("line-gave-up");
-    }
-
-    private void clearMapSelection(String reason) {
-        HunterMapSelection.clear(runtime.world().server());
-        runtime.log("MAP_SELECTION_CLEARED reason=" + reason);
-    }
-
-    private void orderDone(String reason, String shown) {
-        runtime.log("MAP_ORDER kind=cross-cell state=done reason=line ended: " + reason);
-        HunterMapOrders.ended(runtime.world().server(), shown);
+        orderEnd.done(why, "cross here: line ended: " + why);
+        if (sideEnd == HunterSideEnd.END_AND_RETURN) orderEnd.clearSelection("line-gave-up");
     }
 
     void dropLine(String why, HunterSideEnd sideEnd) {
@@ -436,8 +427,8 @@ public final class HunterLineRun {
         double cap = HunterLineTracks.arrivalHeading(lineCells, lineIndex, lineHeading);
         dropLine(finish.reason, finish == Finish.FLOWN ? sideEndWhenFlown() : sideEnd());
         if (!selection && finish != Finish.FLOWN) branchControl.beginArrivalAcquisition(cap);
-        orderDone(finish.text, "cross here: " + finish.text);
-        if (finish == Finish.FLOWN && selection) clearMapSelection("line-flown");
+        orderEnd.done(finish.text, "cross here: " + finish.text);
+        if (finish == Finish.FLOWN && selection) orderEnd.clearSelection("line-flown");
     }
 
     public List<Long> lineCells() { return lineCells; }
@@ -445,6 +436,12 @@ public final class HunterLineRun {
     public int lineIndex() { return lineIndex; }
 
     public HunterLineDetour detour() { return detour; }
+    void keptLineLostElsewhere(String why) { end.endUserCrossingStay(why); examiner.lineEnded(); }
+
+    void closeLostOrder(String why, boolean selection) {
+        orderEnd.done(why, "cross here: kept line lost: " + why);
+        if (selection) orderEnd.clearSelection("kept-line-lost");
+    }
     public boolean held() { return lineActive() || detour.held(); }
     double heading() { return lineHeading; }
 
@@ -491,6 +488,7 @@ public final class HunterLineRun {
         this.settings = settings;
         this.runtime = runtime;
         this.end = new HunterLineEnd(measure, coverage, passageZones, session, player, runtime, hold, branchControl::flownLineNeedsNoAcquisition);
+        this.orderEnd = new HunterLineOrderEnd(runtime);
         this.detour = new HunterLineDetour(this, search, runtime, session);
         this.examiner = new HunterPortalExaminer(this, end, exams, new HunterPortalJudge(navigation, settings), detour, runtime, settings, player, cell -> navigation.trailExclusions().forbidden(cell));
     }
