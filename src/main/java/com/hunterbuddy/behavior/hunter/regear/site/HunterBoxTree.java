@@ -94,12 +94,17 @@ public final class HunterBoxTree {
     }
 
     public static Node gatedTakeoff(HunterRoute route) {
-        return new Selector("takeoff-while-platform-attempts-left",
-            new Sequence("takeoff-for-platform", new Condition("platform-attempts-left", sensors -> route.regear().platformAttemptsLeft()), takeoff(route)),
-            new Sequence("relocate-while-a-user-order-waits", new Condition("user-order-pending", sensors -> HunterUserOrder.pending(route)),
-                HunterRelocationTree.build(route, "no-box-placement")),
-            new Fail(FailureCode.UNREACHABLE, "no 2x2 box placement holds here and the platform in the air failed"));
+        return gatedTakeoff(() -> platformPossible(route.regear().platformAttemptsLeft(), HunterTravelTree.nativeMode(route)), takeoff(route),
+            () -> HunterUserOrder.pending(route), HunterRelocationTree.build(route, "no-box-placement"));
+    }
 
+    static boolean platformPossible(boolean attemptsLeft, boolean nativeMode) { return attemptsLeft && !nativeMode; }
+
+    static Node gatedTakeoff(BooleanSupplier platformPossible, Node takeoff, BooleanSupplier userOrderPending, Node relocate) {
+        return new Selector("takeoff-while-platform-attempts-left",
+            new Sequence("takeoff-for-platform", new Condition("platform-possible", sensors -> platformPossible.getAsBoolean()), takeoff),
+            new Sequence("relocate-while-a-user-order-waits", new Condition("user-order-pending", sensors -> userOrderPending.getAsBoolean()), relocate),
+            new Fail(FailureCode.UNREACHABLE, "no 2x2 box placement holds here and no platform in the air is possible"));
     }
 
     public static Node center(HunterRoute route) {
@@ -201,7 +206,6 @@ public final class HunterBoxTree {
 
     private static Node takeoff(HunterRoute route) {
         return new Deferred("takeoff-for-platform", () -> {
-            if (HunterTravelTree.nativeMode(route)) return new Succeed();
             FlightPlan plan = HunterTreeKit.flightPlan(route, route.world()::feet);
             plan.pilot().useEquipmentJournal(route.journal());
             return FlightScope.unmeasured(plan, new Timeout(1800, new Sequence("wear-arm-and-take-off",

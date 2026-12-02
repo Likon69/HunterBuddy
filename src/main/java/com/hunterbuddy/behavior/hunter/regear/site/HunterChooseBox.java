@@ -16,6 +16,7 @@ public final class HunterChooseBox extends Action {
 
     public static boolean nearPortal(WorldReader world, BlockPos center) { return HunterRegearBox.portalNear(world, center, PORTAL_CLEARANCE); }
     private final HunterRoute route;
+    private final HunterBoxSiteReport report = new HunterBoxSiteReport();
 
     public HunterChooseBox(HunterRoute route) {
         super("choose-box-here");
@@ -42,19 +43,31 @@ public final class HunterChooseBox extends Action {
         try {
             BlockPos ground = route.world().feet().down();
             int[] refusals = new int[1];
-            BlockPos candidate = firstClear(ground, route.regear().rejectedBoxes()::contains,
-                pos -> nearPortal(route.world(), pos), pos -> HunterRegearBox.fits(route.world(), pos),
+            int[] rejected = new int[1], doesNotFit = new int[1];
+            BlockPos candidate = firstClear(ground, pos -> {
+                    boolean known = route.regear().rejectedBoxes().contains(pos);
+                    if (known) rejected[0]++;
+                    return known;
+                },
+                pos -> nearPortal(route.world(), pos), pos -> {
+                    boolean fits = HunterRegearBox.fits(route.world(), pos);
+                    if (!fits) doesNotFit[0]++;
+                    return fits;
+                },
                 () -> {
                     refusals[0]++;
                     route.runtime().log("REGEAR_BOX_REFUSED reason=portal-near radius=" + PORTAL_CLEARANCE);
                 });
             route.regear().portalExit().noteBoxRefusal(candidate == null && refusals[0] > 0);
             if (candidate != null) {
+                report.found();
                 route.regear().box().locate(candidate.toImmutable());
                 route.runtime().log("REGEAR_BOX_SITE center=" + candidate.toShortString());
                 route.regear().save(ctx, "box-site");
                 return Success.INSTANCE;
             }
+            String line = report.failed(ground.toShortString(), rejected[0], refusals[0], doesNotFit[0]);
+            if (line != null) route.runtime().log(line);
             return fail(FailureCode.UNREACHABLE, "no 2x2 box placement holds around " + ground.toShortString());
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
