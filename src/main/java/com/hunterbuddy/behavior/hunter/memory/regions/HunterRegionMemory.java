@@ -130,7 +130,7 @@ public final class HunterRegionMemory implements AutoCloseable, HunterRouteRegio
         missing.removeAll(resident.keySet());
         if (missing.isEmpty()) return CompletableFuture.completedFuture(resident);
         return savedSelection(missing).thenCompose(branches -> branches != null ? CompletableFuture.completedFuture(branches)
-            : store.selectionBranches(world.server(), world.dimension(), Set.copyOf(missing))).thenApply(saved -> {
+            : HunterSelectionCache.remember(world.server(), world.dimension(), store.selectionBranches(world.server(), world.dimension(), Set.copyOf(missing)))).thenApply(saved -> {
             Map<String, HunterTrailMap.Branch> merged = new HashMap<>(saved);
             merged.putAll(resident);
             return Map.copyOf(merged);

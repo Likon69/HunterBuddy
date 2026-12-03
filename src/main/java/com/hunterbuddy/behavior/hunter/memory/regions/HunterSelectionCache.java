@@ -5,6 +5,7 @@ import com.hunterbuddy.behavior.hunter.trail.map.HunterTrailMap;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class HunterSelectionCache {
@@ -19,6 +20,13 @@ public final class HunterSelectionCache {
     public static void put(String server, HunterDimension dimension, Map<String, HunterTrailMap.Branch> branches, long nowMs) {
         HELD.values().removeIf(held -> nowMs - held.atMs() > LIFETIME_MS);
         branches.forEach((id, branch) -> HELD.put(key(server, dimension, id), new Held(branch, nowMs)));
+    }
+
+    public static CompletableFuture<Map<String, HunterTrailMap.Branch>> remember(String server, HunterDimension dimension, CompletableFuture<Map<String, HunterTrailMap.Branch>> reading) {
+        return reading.thenApply(found -> {
+            put(server, dimension, found, System.currentTimeMillis());
+            return found;
+        });
     }
 
     public static Map<String, HunterTrailMap.Branch> branches(String server, HunterDimension dimension, Collection<String> ids, long nowMs) {
