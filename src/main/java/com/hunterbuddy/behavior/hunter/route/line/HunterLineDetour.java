@@ -32,6 +32,7 @@ public final class HunterLineDetour {
     private String leadBranch;
     private boolean over;
     private HunterBranchEnd lastEnd;
+    private final HunterTrailEndRestore endRestore = new HunterTrailEndRestore();
     private Phase phase = Phase.ACQUIRING;
     private long phaseTick;
     private long noBranchSince = -1;
@@ -165,9 +166,36 @@ public final class HunterLineDetour {
     public void noteBranchEnd(HunterBranchEnd end, Supplier<String> candidate) {
         if (kept == null || !endsLead(end)) return;
         lastEnd = end;
-        runtime.log("LEAD_TRAIL_END branch=" + end.branch() + " cap=" + (end.cap() == null ? "none" : HunterCell.x(end.cap()) + "," + HunterCell.z(end.cap()))
-            + " portal=" + (end.portal() == null ? "none" : end.portal()) + " endPlace=" + end.place());
+        runtime.log("LEAD_TRAIL_END " + endText(end));
         runtime.log(candidate.get());
+    }
+
+    private static String endText(HunterBranchEnd end) {
+        return "branch=" + end.branch() + " cap=" + (end.cap() == null ? "none" : HunterCell.x(end.cap()) + "," + HunterCell.z(end.cap()))
+            + " portal=" + (end.portal() == null ? "none" : end.portal()) + " endPlace=" + end.place();
+    }
+
+    HunterTrailEndRestore endRestore() { return endRestore; }
+
+    boolean endPending() { return endRestore.pending(); }
+
+    void restoredEndReady(HunterBranchEnd end, String candidate) {
+        endRestore.clear();
+        lastEnd = end;
+        runtime.log("LEAD_TRAIL_END_RESTORED " + endText(end));
+        runtime.log(candidate);
+    }
+
+    void restoredEndDropped(String reason) {
+        HunterTrailEndRestore.Saved saved = endRestore.saved();
+        endRestore.clear();
+        over = true;
+        runtime.log("LEAD_TRAIL_END_RESTORED dropped reason=" + reason + " portal=" + (saved == null || saved.portal() == null ? "none" : saved.portal()));
+    }
+
+    private HunterTrailEndRestore.Saved savedEnd() {
+        if (crossingId != null) return null;
+        return lastEnd != null ? HunterTrailEndRestore.Saved.of(lastEnd) : endRestore.saved();
     }
 
     public String resumeReason() {
@@ -262,7 +290,7 @@ public final class HunterLineDetour {
     }
 
     public HunterKeptLineState state() {
-        return kept == null ? null : new HunterKeptLineState(kept, preLineSearch, portal, leadBranch, phase.name(), crossingId, passages);
+        return kept == null ? null : new HunterKeptLineState(kept, preLineSearch, portal, leadBranch, phase.name(), crossingId, passages, savedEnd());
     }
 
     public void restore(HunterKeptLineState saved, long tick) {
@@ -285,6 +313,7 @@ public final class HunterLineDetour {
             passages = passages.ended();
         }
         over = passages.lost();
+        if (crossingId == null && saved.trailEnd() != null) endRestore.hold(saved.trailEnd());
         phase = Phase.RESTORED;
         phaseTick = tick;
         if (passages.active() || !passages.tried().isEmpty()) runtime.log("LEAD_PASSAGE_RESTORED active=" + passages.active() + " tried=" + passages.tried().size());
@@ -292,6 +321,7 @@ public final class HunterLineDetour {
     }
 
     private void clear() {
+        endRestore.clear();
         passages = HunterDetourPassages.NONE;
         offered = null;
         offeredLine = null;
