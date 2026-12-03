@@ -37,7 +37,7 @@ public final class ElytraOutput {
         if (!flying && (bridge.capture().inControl() || bridge.capture().pathing() || bridge.capture().calcInProgress())) {
             return "another Baritone process still owns control";
         }
-        boolean adopt = flying && redirected();
+        boolean adopt = adopts(flying && redirected(), bridge.elytraDestination(), launched, destination);
         this.lease = lease;
         this.rockets = rockets;
         this.takeoff = takeoff;
@@ -54,6 +54,10 @@ public final class ElytraOutput {
         launched = this.destination;
         flight = Flight.STARTING;
         starting = 0;
+    }
+
+    static boolean adopts(boolean redirected, BlockPos current, BlockPos launched, BlockPos requested) {
+        return redirected && (requested.equals(current) || requested.equals(launched));
     }
 
     private boolean redirected() {
