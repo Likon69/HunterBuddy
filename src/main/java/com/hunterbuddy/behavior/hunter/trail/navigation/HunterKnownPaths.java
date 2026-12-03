@@ -45,6 +45,8 @@ public final class HunterKnownPaths {
     private final Long2ByteOpenHashMap kinds = new Long2ByteOpenHashMap();
     private final LongOpenHashSet settled = new LongOpenHashSet();
     private final HunterCostHeap open = new HunterCostHeap();
+    private String heldReason;
+    private int heldIndex = -1;
     private HunterGrid grid;
     private HunterDimension dimension;
     private long start;
@@ -187,9 +189,25 @@ public final class HunterKnownPaths {
         Travel current = travel;
         boolean clear = applies(grid, current, x, z) && clear(grid, current, x, z);
         Long2ByteOpenHashMap cells = new Long2ByteOpenHashMap();
-        while (current.index() + 1 < current.cells().size() && (clear || navigation.knownLine(grid, current.dimension(), x, z, current.cells().get(current.index() + 1), cells))
-            && !navigation.publicLeg(current.dimension(), feet, navigation.point(current.cells().get(current.index() + 1), feet.getY()), tuning)) current.advanceWaypoint();
+        while (current.index() + 1 < current.cells().size()) {
+            long next = current.cells().get(current.index() + 1);
+            boolean known = clear || navigation.knownLine(grid, current.dimension(), x, z, next, cells);
+            boolean publicLeg = known && navigation.publicLeg(current.dimension(), feet, navigation.point(next, feet.getY()), tuning);
+            if (!known || publicLeg) {
+                noteHeld(known ? "public-leg" : "line-not-known", current.index());
+                return current.cells().get(current.index());
+            }
+            current.advanceWaypoint();
+        }
+        heldReason = null;
         return current.cells().get(current.index());
+    }
+
+    private void noteHeld(String reason, int index) {
+        if (reason.equals(heldReason) && index == heldIndex) return;
+        heldReason = reason;
+        heldIndex = index;
+        log.accept("WAYPOINT_HELD reason=" + reason + " index=" + index);
     }
 
     private static boolean applies(HunterGrid grid, Travel current, double x, double z) {
