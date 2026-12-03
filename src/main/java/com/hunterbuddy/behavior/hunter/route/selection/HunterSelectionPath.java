@@ -8,6 +8,8 @@ import java.util.List;
 final class HunterSelectionPath {
     record Flight(int vertex, double heading, List<HunterGroundPoint> path, boolean finished, HunterGroundPoint start) {}
 
+    static final int WINDOW = 5;
+
     private HunterSelectionPath() {}
 
     static Flight ahead(List<Long> line, int vertex, HunterGroundPoint player, double distance) {
@@ -15,7 +17,7 @@ final class HunterSelectionPath {
         int at = Math.clamp(vertex, 0, line.size() - 1);
         double cursor;
         while (true) {
-            int end = Math.min(line.size(), at + 5);
+            int end = Math.min(line.size(), at + WINDOW);
             cursor = at + HunterPolyline.project(line.subList(at, end), player).cursor();
             if (cursor < end - 1 || end == line.size()) break;
             at = end - 1;

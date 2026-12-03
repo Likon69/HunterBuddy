@@ -62,7 +62,7 @@ final class HunterBitPlan {
             if (cursor < to) steps.add(cursor == from ? step : new HunterSelectionPlan.Step(step.id(), step.reverse(), line.get(cursor), line.get(to)));
         }
         log.accept("LINE_BIT_TOTAL flown=" + flown + " covered-by-axis=" + covered + " radiusChunks=" + radius);
-        return new Result(new HunterSelectionPlan(plan.dimension(), List.copyOf(steps), plan.index(), plan.vertex()), Map.copyOf(merged));
+        return new Result(new HunterSelectionPlan(plan.dimension(), List.copyOf(steps), plan.index(), plan.vertex(), plan.skipped()), Map.copyOf(merged));
     }
 
     private static int attachIndex(List<Long> line, int from, int to, long cell) {

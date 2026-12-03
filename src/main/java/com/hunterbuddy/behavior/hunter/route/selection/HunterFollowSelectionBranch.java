@@ -34,6 +34,11 @@ final class HunterFollowSelectionBranch extends Action {
             HunterGroundPoint player = new HunterGroundPoint(ctx.sensors().x() / 16, ctx.sensors().z() / 16);
             String id = route.selection().plan().current().id();
             double width = HunterSelectionApex.width(route.selection().branch(id));
+            Integer rejoined = HunterSelectionRejoin.vertex(line, route.selection().plan().vertex(), player, width);
+            if (rejoined != null) {
+                if (route.selection().skipSpan(route.selection().plan().vertex(), rejoined) == HunterSelectionRun.Span.AGAIN) return fail(FailureCode.REFUSED, "rejoin-skipped-again");
+                route.selection().vertex(rejoined);
+            }
             HunterSelectionPath.Flight flight = HunterSelectionPath.ahead(line, route.selection().plan().vertex(), player,
                 Math.max(route.movement().trailFlightDistance(), route.settings().decimal("native-min-carrot")) / 16);
             route.selection().vertex(flight.vertex());

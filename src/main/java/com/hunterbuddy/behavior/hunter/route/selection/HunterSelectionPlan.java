@@ -11,7 +11,9 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 
-public record HunterSelectionPlan(HunterDimension dimension, List<Step> steps, int index, int vertex) {
+public record HunterSelectionPlan(HunterDimension dimension, List<Step> steps, int index, int vertex, List<Skip> skipped) {
+    public record Skip(String id, int number, int from, int to, String reason) {}
+
     public record Step(String id, boolean reverse, Long start, Long end, List<Long> path, String parent, double width) {
         public Step {
             path = path == null ? null : List.copyOf(path);
@@ -24,6 +26,7 @@ public record HunterSelectionPlan(HunterDimension dimension, List<Step> steps, i
 
     public HunterSelectionPlan {
         steps = steps == null ? List.of() : steps;
+        skipped = skipped == null ? List.of() : List.copyOf(skipped);
     }
 
     static HunterSelectionPlan create(HunterDimension dimension, List<String> ids, HunterTrailMap map, HunterGroundPoint here) {
@@ -57,7 +60,7 @@ public record HunterSelectionPlan(HunterDimension dimension, List<Step> steps, i
             remaining.remove(best.id());
             here = HunterPolyline.point(best.end());
         }
-        return new HunterSelectionPlan(dimension, List.copyOf(ordered), 0, 0);
+        return new HunterSelectionPlan(dimension, List.copyOf(ordered), 0, 0, List.of());
     }
 
     public static double tangent(List<Long> line, int at) {
@@ -88,6 +91,24 @@ public record HunterSelectionPlan(HunterDimension dimension, List<Step> steps, i
 
     boolean finished() { return index >= steps.size(); }
     Step current() { return steps.get(index); }
-    HunterSelectionPlan next() { return new HunterSelectionPlan(dimension, steps, index + 1, 0); }
-    HunterSelectionPlan at(int vertex) { return new HunterSelectionPlan(dimension, steps, index, vertex); }
+    HunterSelectionPlan next() { return new HunterSelectionPlan(dimension, steps, index + 1, 0, skipped); }
+    HunterSelectionPlan at(int vertex) { return new HunterSelectionPlan(dimension, steps, index, vertex, skipped); }
+
+    HunterSelectionPlan withSkip(Skip skip) {
+        List<Skip> all = new ArrayList<>(skipped);
+        all.add(skip);
+        return new HunterSelectionPlan(dimension, steps, index, vertex, all);
+    }
+
+    HunterSelectionPlan withStepAfterCurrent(Step step) {
+        List<Step> all = new ArrayList<>(steps);
+        all.add(index + 1, step);
+        return new HunterSelectionPlan(dimension, all, index, vertex, skipped);
+    }
+
+    Map<String, String> skippedTexts() {
+        Map<String, String> texts = new HashMap<>();
+        skipped.forEach(skip -> texts.put(skip.id(), "skipped " + skip.number() + ": " + skip.reason()));
+        return texts;
+    }
 }

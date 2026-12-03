@@ -36,9 +36,12 @@ final class HunterBeginSelectionBranch extends Action {
             if (branch == null) return fail(FailureCode.UNREACHABLE, "branch no longer available");
             route.selection().prepared(step, branch);
             List<Long> line = step.reverse() ? branch.line().reversed() : branch.line();
-            int start = line.indexOf(step.start()), end = line.indexOf(step.end());
-            if (start < 0 || end <= start) return fail(FailureCode.UNREACHABLE, "planned branch endpoints no longer available");
-            line = line.subList(start, end + 1);
+            if (step.path() != null) line = step.path();
+            else {
+                int start = line.indexOf(step.start()), end = line.indexOf(step.end());
+                if (start < 0 || end <= start) return fail(FailureCode.UNREACHABLE, "planned branch endpoints no longer available");
+                line = line.subList(start, end + 1);
+            }
             if (plan.vertex() >= line.size()) return fail(FailureCode.UNREACHABLE, "saved branch cursor outside planned path");
             route.branchControl().clearBranch();
             route.acquisition().markAcquired();
