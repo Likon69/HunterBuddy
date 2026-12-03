@@ -143,10 +143,22 @@ public final class HunterRegionMemory implements AutoCloseable, HunterRouteRegio
         Set<String> missing = new HashSet<>(ids);
         missing.removeIf(id -> grid != null && grid.trailMap().branch(id) != null);
         if (missing.isEmpty()) return CompletableFuture.completedFuture(resident);
-        return store.selectionBits(world.server(), world.dimension(), Set.copyOf(missing)).thenApply(saved -> {
+        HunterBitsScope.Scope scope = bitsScope(missing);
+        return store.selectionBits(world.server(), world.dimension(), scope).thenApply(saved -> {
             Map<String, List<HunterLineBit>> merged = new HashMap<>(saved);
             resident.forEach((id, found) -> { if (!found.isEmpty()) merged.put(id, found); });
             return Map.copyOf(merged);
+        });
+    }
+
+    private HunterBitsScope.Scope bitsScope(Set<String> ids) {
+        String server = world.server();
+        HunterDimension dimension = world.dimension();
+        var atlas = HunterAtlasMaps.atlas(server, dimension);
+        long now = System.currentTimeMillis();
+        return HunterBitsScope.of(ids, id -> atlas.lineRegions(List.of(id)), id -> {
+            var held = HunterSelectionCache.branches(server, dimension, List.of(id), now);
+            return held == null ? null : held.get(id).owner();
         });
     }
 

@@ -28,6 +28,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -78,9 +79,18 @@ public final class HunterMemoryStore {
         return CompletableFuture.supplyAsync(() -> probe.measure(Map::size, () -> HunterSelectionBranches.read(directory(server, dimension), ids, gson, log, probe.fileRead())), WORKER);
     }
 
-    public CompletableFuture<Map<String, List<HunterLineBit>>> selectionBits(String server, HunterDimension dimension, Set<String> ids) {
-        HunterSelectionReadProbe probe = new HunterSelectionReadProbe("bits", ids.size(), WORKER.getQueue().size(), WORKER.getActiveCount(), log);
-        return CompletableFuture.supplyAsync(() -> probe.measure(Map::size, () -> HunterSelectionBits.read(directory(server, dimension), ids, gson, log, probe.fileRead())), WORKER);
+    CompletableFuture<Map<String, List<HunterLineBit>>> selectionBits(String server, HunterDimension dimension, HunterBitsScope.Scope scope) {
+        int asked = scope.owned().size() + scope.ownerUnknown().size();
+        HunterSelectionReadProbe probe = new HunterSelectionReadProbe("bits", asked, WORKER.getQueue().size(), WORKER.getActiveCount(), log);
+        log.accept("HunterBot SELECTION_BITS_SCOPE owned=" + scope.owned().size() + " regions=" + scope.regions().size() + " ownerUnknown=" + scope.ownerUnknown().size());
+        return CompletableFuture.supplyAsync(() -> probe.measure(Map::size, () -> readBits(server, dimension, scope, probe)), WORKER);
+    }
+
+    private Map<String, List<HunterLineBit>> readBits(String server, HunterDimension dimension, HunterBitsScope.Scope scope, HunterSelectionReadProbe probe) {
+        Map<String, List<HunterLineBit>> found = new HashMap<>();
+        if (!scope.owned().isEmpty()) found.putAll(HunterSelectionBits.readRegions(key -> regionPath(server, dimension, key), scope.regions(), scope.owned(), gson, log, probe.fileRead()));
+        if (scope.full()) found.putAll(HunterSelectionBits.read(directory(server, dimension), scope.ownerUnknown(), gson, log, probe.fileRead()));
+        return Map.copyOf(found);
     }
 
     public CompletableFuture<Void> save(String server, HunterDimension dimension, long key, HunterRegionSnapshot snapshot) {
