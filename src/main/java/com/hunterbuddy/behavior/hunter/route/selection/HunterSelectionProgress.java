@@ -12,12 +12,9 @@ final class HunterSelectionProgress {
     private long since;
     private double x;
     private double z;
-    private boolean relaunched;
     private long lastSeen = Long.MIN_VALUE;
 
     HunterSelectionProgress(HunterRoute route) { this.route = route; }
-
-    boolean relaunched() { return relaunched; }
 
     boolean stalled(Sensors sensors) {
         if (!route.selection().accessing() && !route.selection().following()) return false;
@@ -26,7 +23,7 @@ final class HunterSelectionProgress {
         lastSeen = route.runState().clockTick();
         if (route.selection().waiting()) { restart(sensors); return false; }
         double moved = Math.hypot(sensors.x() - x, sensors.z() - z);
-        if (!id.equals(branch)) { branch = id; relaunched = false; restart(sensors); }
+        if (!id.equals(branch)) { branch = id; restart(sensors); }
         else if (route.selection().following()) {
             if (route.selection().plan().vertex() > vertex) restart(sensors);
             return route.runState().clockTick() - since >= FOLLOW_STALL_TICKS;
@@ -37,7 +34,7 @@ final class HunterSelectionProgress {
 
     int stalledTicks() { return (int) (route.runState().clockTick() - since); }
 
-    void relaunch(Sensors sensors) { relaunched = true; restart(sensors); }
+    void relaunch(Sensors sensors) { restart(sensors); }
 
     private void restart(Sensors sensors) { since = route.runState().clockTick(); x = sensors.x(); z = sensors.z(); vertex = route.selection().plan().vertex(); }
 }

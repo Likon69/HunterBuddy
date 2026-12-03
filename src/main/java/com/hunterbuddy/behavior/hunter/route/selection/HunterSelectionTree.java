@@ -106,7 +106,7 @@ public final class HunterSelectionTree {
 
     private static Selector relaunchOrSkipStalledBranch(HunterSelectionProgress progress, HunterRoute route) {
         return new Selector("relaunch-or-skip-stalled-branch",
-                new Sequence("relaunch-stalled-branch", new Condition("not-relaunched-yet", sensors -> !progress.relaunched()), new HunterRelaunchSelection(route, progress)),
+                new Sequence("relaunch-stalled-branch", new Condition("not-relaunched-yet", sensors -> !route.selection().relaunched()), new HunterRelaunchSelection(route, progress)),
                 new HunterAdvanceSelection(route, "no progress"));
     }
 }

@@ -39,8 +39,11 @@ public final class HunterSelectionRun {
     private boolean limitShown;
     private HunterFollowGoal goal;
     private int budget;
+    private boolean relaunched;
 
     public boolean active() { return plan != null; }
+    boolean relaunched() { return relaunched; }
+    void noteRelaunched() { relaunched = true; }
     boolean finished() { return active() && plan.finished(); }
     boolean pending() { return active() && !finished() && phase == Phase.PENDING; }
     public boolean accessing() { return active() && !finished() && phase == Phase.ACCESS; }
@@ -74,6 +77,7 @@ public final class HunterSelectionRun {
     void install(HunterSelectionPlan value, Map<String, HunterTrailMap.Branch> branches) {
         plan = value;
         phase = Phase.PENDING;
+        relaunched = false;
         skipped.clear();
         prepared.clear();
         prepared.putAll(branches);
@@ -140,6 +144,7 @@ public final class HunterSelectionRun {
         }
         plan = plan.next();
         phase = Phase.PENDING;
+        relaunched = false;
         waiting = false;
         line = List.of();
         goal = null;

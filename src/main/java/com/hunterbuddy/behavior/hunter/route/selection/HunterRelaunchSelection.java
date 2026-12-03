@@ -16,6 +16,7 @@ final class HunterRelaunchSelection extends Action {
         route.runtime().log("STALL_RELAUNCH selection branch=" + route.selection().plan().current().id() + " stalledTicks=" + progress.stalledTicks());
         route.pilot().restartStall();
         ctx.transitions().progress();
+        route.selection().noteRelaunched();
         progress.relaunch(ctx.sensors());
         return Success.INSTANCE;
     }
