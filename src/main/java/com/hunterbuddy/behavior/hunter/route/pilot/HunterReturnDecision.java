@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.route.pilot;
 
+import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterOrderState;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterPassageZones;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterPlayerView;
@@ -190,6 +191,7 @@ final class HunterReturnDecision {
         arrival.closeReceived();
         if (current.active() && exits.byId(current.id()).filter(HunterExit::open).isEmpty()) current.end("exit-closed");
         pass.restartSkips();
+        pass.releaseRefusals(here);
         onwardPicker.forget();
         returnPicker.forget();
         if (frontDeparture.active() && (peeks.current() == null || !peeks.current().back())) pass.skip(frontDeparture.front());
@@ -324,14 +326,16 @@ final class HunterReturnDecision {
             return HunterFrontPath.NOWHERE;
         }
         pass.skip(pick.exit().id());
+        pass.refuse(pick.exit().id(), here, terrain.windowRadius());
         current.end("no-goal");
         return pickReturn(closed, here, terrain);
     }
 
     private List<HunterExit> openExits() {
+        long here = HunterCell.key(navigation.x(), navigation.z());
         if (orders.forcedActive()) return exits.open(session.dimension()).stream().filter(exit -> exit.id().equals(orders.requestedExit())
-            && !pass.skipped(exit.id())).toList();
-        return restoredExits.withoutRestored(exits.open(session.dimension()), branch.followedInSession() || known.hasFollowed(), session.stateRestored()).stream().filter(exit -> !pass.skipped(exit.id()) && !HunterExitRegistry.user(exit))
+            && !pass.skipped(exit.id()) && !pass.refused(exit.id(), here)).toList();
+        return restoredExits.withoutRestored(exits.open(session.dimension()), branch.followedInSession() || known.hasFollowed(), session.stateRestored()).stream().filter(exit -> !pass.skipped(exit.id()) && !pass.refused(exit.id(), here) && !HunterExitRegistry.user(exit))
             .filter(exit -> !arrivedThisPass(exit))
             .filter(exit -> peeks.current() != null ? exit.id().equals(peeks.current().target()) : !frontDeparture.active() || earlyExit(exit)).toList();
     }

@@ -89,6 +89,8 @@ public final class HunterFrontTerrain implements HunterFrontPath.Terrain, Hunter
 
     public int heldFronts() { return held.size(); }
 
+    public int windowRadius() { return radius; }
+
     private boolean within(long cell, int reach) {
         return Math.abs(HunterCell.x(cell) - navigation.x()) <= reach && Math.abs(HunterCell.z(cell) - navigation.z()) <= reach;
     }
