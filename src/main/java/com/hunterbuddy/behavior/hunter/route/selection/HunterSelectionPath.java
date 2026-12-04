@@ -6,7 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 final class HunterSelectionPath {
-    record Flight(int vertex, double heading, List<HunterGroundPoint> path, boolean finished, HunterGroundPoint start) {}
+    record Flight(int vertex, double heading, List<HunterGroundPoint> path, boolean finished, HunterGroundPoint start, double remaining) {}
 
     static final int WINDOW = 5;
 
@@ -23,7 +23,7 @@ final class HunterSelectionPath {
             at = end - 1;
         }
         at = (int) cursor;
-        if (at == line.size() - 1) return new Flight(at, Double.NaN, List.of(player), true, player);
+        if (at == line.size() - 1) return new Flight(at, Double.NaN, List.of(player), true, player, 0);
         HunterGroundPoint start = HunterPolyline.at(line, cursor);
         HunterGroundPoint origin = start;
         HunterGroundPoint next = HunterPolyline.point(line.get(at + 1));
@@ -42,6 +42,7 @@ final class HunterSelectionPath {
             remaining -= length;
             start = end;
         }
-        return new Flight(at, heading, List.copyOf(path), false, origin);
+        double remainingLine = origin.distanceTo(next) + HunterPolyline.length(line.subList(at + 1, line.size()));
+        return new Flight(at, heading, List.copyOf(path), false, origin, remainingLine);
     }
 }

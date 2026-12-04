@@ -42,8 +42,10 @@ final class HunterFollowSelectionBranch extends Action {
             HunterSelectionPath.Flight flight = HunterSelectionPath.ahead(line, route.selection().plan().vertex(), player,
                 Math.max(route.movement().trailFlightDistance(), route.settings().decimal("native-min-carrot")) / 16);
             route.selection().vertex(flight.vertex());
-            boolean branchReached = (flight.finished() || flight.vertex() >= line.size() - 2
-                && route.movement().reached(route.navigation().point(line.getLast(), ctx.sensors().feetY()), HunterMoveKind.TRANSIT));
+            BlockPos end = route.navigation().point(line.getLast(), ctx.sensors().feetY());
+            boolean branchReached = flight.finished() || flight.remaining() * 16 <= BaritoneElytraTo.ARRIVAL_RANGE
+                && (route.movement().reached(end, HunterMoveKind.TRANSIT)
+                    || Math.hypot(ctx.sensors().x() - end.getX(), ctx.sensors().z() - end.getZ()) <= BaritoneElytraTo.ARRIVAL_RANGE);
             if (branchReached) return Success.INSTANCE;
             route.branch().followHeading(flight.heading());
             HunterGrid grid = route.runtime().regions().grid();
