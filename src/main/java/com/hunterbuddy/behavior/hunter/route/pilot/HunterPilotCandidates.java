@@ -10,6 +10,7 @@ import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNavigation;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRunState;
 import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hunter.flight.following.HunterFollowGoal;
+import com.hunterbuddy.behavior.hunter.journal.trace.HunterFrontChosen;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterGoalSource;
 import com.hunterbuddy.behavior.hunter.journal.trace.HunterMeasurements;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterPilotOrders;
@@ -62,6 +63,8 @@ final class HunterPilotCandidates {
 
     private long searchNanos;
 
+    private final HunterFrontChosen frontChosen = new HunterFrontChosen();
+
     private int searchRuns;
 
     void updateCandidates() {
@@ -110,6 +113,7 @@ final class HunterPilotCandidates {
                 + goalsRun.frontPlan().outcome() + " pathLen=" + goalsRun.frontPlan().path().size() + " endMode=" + goalsRun.endMode());
         }
         frontGoalPresent = present;
+        frontChosen.note(runtime::log, goalsRun.frontGoal(), goalsRun.frontPlan(), goalsRun.frontGoal() == null ? 0 : HunterFrontPath.cellsApart(goalsRun.frontGoal().target(), here));
         runState.noteTiming(HunterMeasurements::searches, searchRuns);
         searchRuns = 0;
         position.grid().measurements().fronts(System.nanoTime() - started);
