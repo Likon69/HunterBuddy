@@ -10,6 +10,7 @@ import com.hunterbuddy.behavior.hunter.flight.travel.HunterPathResult;
 import com.hunterbuddy.behavior.hunter.journal.trace.HunterMeasurements;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import com.hunterbuddy.behavior.hunter.journal.trace.HunterSecondGate;
+import com.hunterbuddy.behavior.hunter.route.composition.HunterFreeFollow;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterFrontPath;
@@ -23,6 +24,7 @@ import com.hunterbuddy.behavior.hunter.trail.navigation.HunterRouteTerrain;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterTrailCarrot;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterTrailExclusions;
 import com.hunterbuddy.behavior.mc.flight.FlightPlan;
+import com.hunterbuddy.behavior.nodes.flight.BaritoneElytraTo;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -148,13 +150,14 @@ final class HunterFlightCarrot {
         source = goal.source();
         List<HunterGroundPoint> path = freeFollow(goal)
             ? trail.extendedToMinimum(goal.path(), new HunterGroundPoint(sensors.x(), sensors.z())) : goal.path();
+        if (route.pilot().admittedFront() && HunterTrailCarrot.endsWithin(path, new HunterGroundPoint(sensors.x(), sensors.z()), BaritoneElytraTo.ARRIVAL_RANGE)) {
+            return new HunterPathResult.Pending<>();
+        }
         return aimed(new HunterPathResult.Ready<>(path), sensors, distance);
     }
 
     private boolean freeFollow(HunterFollowGoal goal) {
-        return goal.source() == HunterGoalSource.AHEAD && !route.selection().active() && !route.lineRun().lineActive()
-            && !route.branch().frontierChosen() && !route.acquisition().returningToAnchor() && !route.branch().returnToTrailDue()
-                && !route.crossingApproach().crossingApproachActive();
+        return goal.source() == HunterGoalSource.AHEAD && HunterFreeFollow.on(route);
     }
 
     private BlockPos carrotAt(List<HunterGroundPoint> path, Sensors sensors) {

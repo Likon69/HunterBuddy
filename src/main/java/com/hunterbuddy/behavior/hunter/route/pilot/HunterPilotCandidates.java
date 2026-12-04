@@ -209,9 +209,12 @@ final class HunterPilotCandidates {
         return fronts.toString();
     }
 
+    boolean admittedFront() { return goalsRun.frontGoal() != null && goalsRun.frontGoal().admitted(); }
+
     HunterFollowGoal path(Sensors sensors) {
         if (selection.following()) return selection.goal();
         if (goalsRun.frontGoal() == null || goalsRun.endMode()) return null;
+        if (goalsRun.frontGoal().admitted() && !goalsRun.freeFollowing()) return null;
         List<HunterGroundPoint> path = new ArrayList<>(List.of(new HunterGroundPoint(sensors.x(), sensors.z())));
         if (goalsRun.frontGoal().centered() != null) {
             for (long cell : goalsRun.frontGoal().centered().path()) path.add(HunterPilotCourse.center(cell));

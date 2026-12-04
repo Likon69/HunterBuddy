@@ -156,6 +156,8 @@ public final class HunterPilot {
 
     public void noteBehindFronts(int count, boolean closed) { progress.noteBehindFronts(count, closed); }
 
+    public boolean admittedFront() { return candidates.admittedFront(); }
+
     public HunterFollowGoal path(Sensors sensors) {
         evaluate(sensors);
         return candidates.path(sensors);
@@ -180,13 +182,13 @@ public final class HunterPilot {
                        HunterTrailObservation trailObservation, HunterSkipMemory skipMemory, HunterPassageZones passageZones,
                        HunterLineRun lineRun, HunterCrossingRun crossingRun, HunterBranchRequests requests,
                        HunterBranchControl branchControl, HunterCourse course, HunterPilotPosition position, HunterExitRegistry exits,
-                       HunterForkExits forks, HunterLineTrails lineTrails) {
+                       HunterForkExits forks, HunterLineTrails lineTrails, java.util.function.BooleanSupplier freeFollow) {
         this.selection = selection;
         this.navigation = navigation;
         this.position = position;
         courseRun = new HunterPilotCourse(position, course, runState, session, branch, navigation, runtime, trailObservation);
         goalsRun = new HunterPilotGoals(position, courseRun, outputs, runState, runtime, selection, flightRecovery, movement, baritone,
-            trailObservation, session, requests, player, navigation, crossingRun, branch, acquisition, this::directOrderActive);
+            trailObservation, session, requests, player, navigation, crossingRun, branch, acquisition, this::directOrderActive, freeFollow);
         progress = new HunterPilotProgress(position, courseRun, goalsRun, runState, settings, session, runtime, branch, acquisition,
             choice, search, navigation, flightRecovery, player, branchControl, crossingRun, trailObservation);
         exitsRun = new HunterPilotExits(position, goalsRun, exits, forks, runtime, session, navigation, lineRun, player, branch, selection,

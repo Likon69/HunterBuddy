@@ -69,6 +69,8 @@ public final class HunterFrontTerrain implements HunterFrontPath.Terrain, Hunter
 
     @Override public boolean view(long cell) { return inWindow(cell); }
 
+    public boolean ahead(long here, long cell) { return HunterFrontPath.forward(this, here, cell); }
+
     public boolean waiting() {
         int reach = Math.min(radius, HunterTrailFronts.radius(grid, player.viewDistance()));
         for (int dx = -reach; dx <= reach; dx++) for (int dz = -reach; dz <= reach; dz++) {

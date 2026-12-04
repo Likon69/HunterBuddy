@@ -125,6 +125,10 @@ public final class HunterTrailCarrot {
         return endsAtGoal(path, goal) ? path : joined(path, List.of(goal));
     }
 
+    public static boolean endsWithin(List<HunterGroundPoint> path, HunterGroundPoint from, double range) {
+        return path.getLast().distanceTo(from) <= range;
+    }
+
     public static boolean endsAtGoal(List<HunterGroundPoint> path, HunterGroundPoint goal) {
         return path.getLast().distanceTo(goal) <= GOAL_CELL_REACH;
     }

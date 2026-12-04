@@ -130,13 +130,15 @@ public final class HunterFrontPath {
         return fronts.keySet().stream().filter(cell -> !terrain.view(cell) && terrain.view(parent.get(cell.longValue()))).filter(this::overUnflownTrail).toList();
     }
 
-    private boolean forward(long cell) {
+    private boolean forward(long cell) { return forward(terrain, player, cell); }
+
+    static boolean forward(Terrain terrain, long player, long cell) {
         double mapHeading = terrain.forwardHeading();
         if (!Double.isFinite(mapHeading)) return true;
-        return ahead(cell, mapHeading) || Double.isFinite(terrain.travelHeading()) && ahead(cell, terrain.travelHeading());
+        return ahead(player, cell, mapHeading) || Double.isFinite(terrain.travelHeading()) && ahead(player, cell, terrain.travelHeading());
     }
 
-    private boolean ahead(long cell, double heading) {
+    private static boolean ahead(long player, long cell, double heading) {
         return (HunterCell.x(cell) - HunterCell.x(player)) * Math.cos(heading)
             + (HunterCell.z(cell) - HunterCell.z(player)) * Math.sin(heading) >= 0;
     }

@@ -150,7 +150,7 @@ public final class HunterRoute {
         requests = new HunterBranchRequests(crossingRun, regear, branchControl, choice, branch, session, search, runtime);
         pilot = new HunterPilot(runtime, settings, player, outputs, baritone, session, runState, navigation, branch, acquisition, choice,
             search, selection, flightRecovery, movement, trailObservation, skipMemory, passageZones, lineRun, crossingRun, requests,
-            branchControl, course, position, exits, forks, lineTrails);
+            branchControl, course, position, exits, forks, lineTrails, () -> HunterFreeFollow.on(this));
         sessionKeeper = new HunterSessionKeeper(session, branch, branchControl, crossingRun, acquisition, choice, flightRecovery,
             pendingCells, runState, runtime, skipMemory, passageZones, crossingLearning, lineRun, search, userPortals, pilot, selection);
         runtime.world().ignoreArrivalsWhile(crossingRun::botCrossing);

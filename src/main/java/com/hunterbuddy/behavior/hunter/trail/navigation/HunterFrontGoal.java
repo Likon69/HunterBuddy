@@ -22,7 +22,9 @@ public final class HunterFrontGoal {
     static final String FRONT = "front";
     static final String DEAD_END = "dead-end";
 
-    public record Goal(long cell, int index, String reason, HunterFrontSection.Target centered) {
+    public record Goal(long cell, int index, String reason, HunterFrontSection.Target centered, boolean admitted) {
+        public Goal(long cell, int index, String reason, HunterFrontSection.Target centered) { this(cell, index, reason, centered, false); }
+
         boolean onBranch() { return reason.equals(FRONT) || reason.equals(DEAD_END); }
         public long target() { return centered == null ? cell : centered.cell(); }
 
@@ -32,28 +34,37 @@ public final class HunterFrontGoal {
         }
     }
 
-    public Goal choose(HunterFrontPath.Found found, Aim aim, LongPredicate unavailable) {
-        Goal selected = selected(found, aim, unavailable);
+    public Goal choose(HunterFrontPath.Found found, Aim aim, LongPredicate unavailable) { return choose(found, aim, unavailable, cell -> false); }
+
+    public Goal choose(HunterFrontPath.Found found, Aim aim, LongPredicate unavailable, LongPredicate frontier) {
+        Goal selected = selected(found, aim, unavailable, frontier);
         if (selected == null || found.sections() == null) { reset(); return selected; }
         HunterFrontSection.Target centered = found.sections().center(selected.cell(), found.path().get(selected.index()),
             cell -> usable(cell, aim, unavailable), previousCenter);
         if (centered == null) { reset(); return selected; }
         previousCenter = centered.cell();
-        return new Goal(selected.cell(), selected.index(), selected.reason(), centered);
+        return new Goal(selected.cell(), selected.index(), selected.reason(), centered, selected.admitted());
     }
 
-    private Goal selected(HunterFrontPath.Found found, Aim aim, LongPredicate unavailable) {
+    private Goal selected(HunterFrontPath.Found found, Aim aim, LongPredicate unavailable, LongPredicate frontier) {
         List<Long> path = found.path();
         boolean corridor = found.outcome() == HunterFrontPath.Outcome.RETURN;
         for (int at = path.size() - 1; at >= 0; at--) {
             Optional<Long> cell = corridor && open(path.get(at), aim, unavailable) ? Optional.of(path.get(at)) : target(path.get(at), aim, unavailable);
             if (cell.isPresent()) return new Goal(cell.get(), at, reason(found), null);
+            if (at == path.size() - 1 && found.outcome() == HunterFrontPath.Outcome.FRONT && admitted(path.get(at), aim, unavailable, frontier)) {
+                return new Goal(path.get(at), at, reason(found), null, true);
+            }
         }
         return null;
     }
 
+    private static boolean admitted(long cell, Aim aim, LongPredicate unavailable, LongPredicate frontier) {
+        return aim.trail(cell) && aim.inWindow(cell) && !unavailable.test(cell) && frontier.test(cell);
+    }
+
     public boolean reachable(HunterFrontPath.Found found, Aim aim, LongPredicate unavailable) {
-        return selected(found, aim, unavailable) != null;
+        return selected(found, aim, unavailable, cell -> false) != null;
     }
 
     private static String reason(HunterFrontPath.Found found) {

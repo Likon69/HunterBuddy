@@ -38,6 +38,7 @@ public final class HunterPilotGoals {
     private final HunterRouteRuntime runtime;
     private final HunterSelectionRun selection;
     private final BooleanSupplier directOrder;
+    private final BooleanSupplier freeFollow;
     private final HunterFlightRecovery flightRecovery;
     private final HunterMovement movement;
     private final BaritoneBridge baritone;
@@ -199,8 +200,11 @@ public final class HunterPilotGoals {
     }
 
     HunterFrontGoal.Goal choose(HunterFrontTerrain terrain, java.util.function.LongPredicate unavailable) {
-        return goals.choose(found, terrain, unavailable);
+        long here = HunterPilotCourse.cellOf(position.point());
+        return goals.choose(found, terrain, unavailable, cell -> freeFollow.getAsBoolean() && terrain.ahead(here, cell));
     }
+
+    boolean freeFollowing() { return freeFollow.getAsBoolean(); }
 
     boolean reachable(HunterFrontPath.Found found, HunterFrontTerrain terrain, java.util.function.LongPredicate unavailable) {
         return goals.reachable(found, terrain, unavailable);
@@ -345,8 +349,9 @@ public final class HunterPilotGoals {
                      HunterRouteRuntime runtime, HunterSelectionRun selection, HunterFlightRecovery flightRecovery,
                      HunterMovement movement, BaritoneBridge baritone, HunterTrailObservation trailObservation, HunterRouteSession session,
                      HunterBranchRequests requests, HunterPlayerView player, HunterNavigation navigation, HunterCrossingRun crossingRun,
-                     HunterBranchRun branch, HunterAcquisition acquisition, BooleanSupplier directOrder) {
+                     HunterBranchRun branch, HunterAcquisition acquisition, BooleanSupplier directOrder, BooleanSupplier freeFollow) {
         this.directOrder = directOrder;
+        this.freeFollow = freeFollow;
         this.position = position;
         this.courseRun = courseRun;
         this.outputs = outputs;
