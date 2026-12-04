@@ -66,6 +66,7 @@ public final class HunterRegear {
     private final HunterSettings settings;
     private final HunterRouteRuntime runtime;
 
+    private final HunterRegearAbandon abandon;
     private boolean regearRequested;
 
     public static final int PLATFORM_ATTEMPTS = 2;
@@ -118,7 +119,7 @@ public final class HunterRegear {
             && !InventoryLayout.silkPickaxe(stack) && stack.isSuitableFor(Blocks.ENDER_CHEST.getDefaultState());
     }
 
-    public boolean wanted() { return regearRequested || needs.triggered() || readiness.flightReserveReached(); }
+    public boolean wanted() { return !abandon.holds() && (regearRequested || needs.triggered() || readiness.flightReserveReached()); }
     public boolean needed() { return !portalExit.gaveUp() && (box.known() || (paused() ? standing() : wanted() || cleanupNeeded())); }
     boolean paused() { return now < retryAt; }
     boolean standing() { return started && !done && (service.placed() || spare.placed()) || spareConversionClosed && spare.placed() || supply.standing(); }
@@ -255,6 +256,7 @@ public final class HunterRegear {
         if (world.available()) portalExit.observe(touchingPortal());
         chooseBoxShape();
         recovery.observeFloor(box, sensors);
+        abandon.watch();
     }
 
     public HunterRelocation relocation() { return relocation; }
@@ -292,6 +294,7 @@ public final class HunterRegear {
     public void complete(TickContext ctx) {
         HunterJournal.get().tally().regear();
         done = true;
+        abandon.lift();
         failures.clear();
         regearRequested = false;
         hold.regearDone();
@@ -343,6 +346,7 @@ public final class HunterRegear {
         failures.note(step);
         retryAt = ctx.tick() + settings.integer("regear-retry-seconds") * 20L;
         runtime.log("REGEAR_FAILED count=" + failures.count() + " reason=" + reason);
+        abandon.failed(failures.count(), reason);
         if (!standing()) forgetSite();
         save(ctx, "failed");
     }
@@ -492,6 +496,7 @@ public final class HunterRegear {
     private void reset() {
         clearProgress();
         done = false;
+        abandon.lift();
         failures.clear();
         failure = null;
         impossible = null;
@@ -570,6 +575,7 @@ public final class HunterRegear {
         readiness = new HunterRegearTriggers(movement, flightRecovery, session, world, runState, runtime);
         supply = new HunterRegearShulker(world, outputs, journal, runtime, this::save);
         needs = new HunterRegearNeeds(this, settings, world);
+        abandon = new HunterRegearAbandon(runState, settings, runtime, () -> needs.triggered() || readiness.flightReserveReached(), needs::triggerSummary);
         approach = new HunterRegearApproach(runtime, session, navigation, world, branch);
     }
 
