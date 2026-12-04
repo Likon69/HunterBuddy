@@ -51,7 +51,6 @@ import java.util.Set;
 import java.util.function.Function;
 
 public final class HunterNativeTravelTree {
-    private static final int PLATFORM_EXIT_TICKS = 200;
     private static final int TOUCHDOWN_TICKS = 400;
     private static final int CONFIRM_TICKS = 100;
     private static final int ON_FOOT_TICKS = 2400;
@@ -96,7 +95,7 @@ public final class HunterNativeTravelTree {
 
     private static Node decide(HunterNativeCourse course, Function<HunterNativeCourse, Node> flyPath) {
         HunterTakeoffOwner takeoff = new HunterTakeoffOwner(course.plan(), course.log(), course.ownShaft(), course.ownPlatform(),
-            sensors -> course.portalTakeoff().handoffFacts(sensors), course.portalTakeoff()::inPortal);
+            sensors -> course.portalTakeoff().handoffFacts(sensors));
         HunterStepOutGate gate = new HunterStepOutGate(course.plan(), course.log());
         return new ReactiveSelector("native-elytra-travel",
             new Guard(new Condition("underground-surface-exit-pending", sensors -> course.flightHeld()),
@@ -114,8 +113,6 @@ public final class HunterNativeTravelTree {
             prepareFlight(course),
             stepOutOfPortalFrame(course, gate),
             stepOutOfPortalWater(course, gate),
-            judgePortalExit(course),
-            exitToPortalPlatform(course),
             takeOffFirst(course, takeoff),
             flyPreparedPath(course, flyPath));
     }
@@ -192,19 +189,6 @@ public final class HunterNativeTravelTree {
                 (from, to) -> "TAKEOFF_STEP_OUT from=" + from.toShortString() + " to=" + to.toShortString()
                     + " medium=" + HunterAscentColumn.medium(plan.world(), to)
                     + " protectedAbove=" + HunterAscentColumn.protectedAbove(plan.world(), plan.outputs()) + " elytraDestinationSet=" + (plan.baritone().elytraDestination() != null));
-    }
-
-    private static Node judgePortalExit(HunterNativeCourse course) {
-        return held(new Condition("portal-exit-unjudged", sensors -> course.portalTakeoff().judgeDue(sensors)), new HunterJudgePortalExit(course));
-    }
-
-    private static Node exitToPortalPlatform(HunterNativeCourse course) {
-        FlightPlan plan = course.plan();
-        return held(new Condition("portal-enclosed-platform-clear", sensors -> course.portalTakeoff().exitDue(sensors)),
-            new Selector("exit-to-portal-platform-or-continue", new Deferred("walk-to-portal-platform", () -> {
-                BlockPos to = course.portalTakeoff().beginExit();
-                return new Timeout(PLATFORM_EXIT_TICKS, GroundTravel.withoutBreaking(to, plan.baritone(), plan.outputs()));
-            }), new Succeed()));
     }
 
     private static Node takeOffFirst(HunterNativeCourse course, HunterTakeoffOwner owner) {

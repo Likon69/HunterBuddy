@@ -18,16 +18,14 @@ public final class HunterTakeoffOwner {
     private final Predicate<BlockPos> ownShaft;
     private final Predicate<Sensors> ownPlatform;
     private final Function<Sensors, String> handoffFacts;
-    private final Predicate<BlockPos> inPortal;
     private HunterTakeoffMode mode = HunterTakeoffMode.BARITONE;
     private int attempts;
     private boolean handoffLogged;
     private String aim = "";
 
-    public HunterTakeoffOwner(FlightPlan plan, Consumer<String> log, Predicate<BlockPos> ownShaft, Predicate<Sensors> ownPlatform, Function<Sensors, String> handoffFacts, Predicate<BlockPos> inPortal) {
+    public HunterTakeoffOwner(FlightPlan plan, Consumer<String> log, Predicate<BlockPos> ownShaft, Predicate<Sensors> ownPlatform, Function<Sensors, String> handoffFacts) {
         this.plan = plan;
         this.handoffFacts = handoffFacts;
-        this.inPortal = inPortal;
         this.log = log;
         this.ownShaft = ownShaft;
         this.ownPlatform = ownPlatform;
@@ -39,7 +37,7 @@ public final class HunterTakeoffOwner {
             handoffLogged = false;
             return false;
         }
-        mode = HunterChooseTakeoff.choose(attempts, sensors, plan, ownShaft, ownPlatform, inPortal);
+        mode = HunterChooseTakeoff.choose(attempts, sensors, plan, ownShaft, ownPlatform);
         if (mode == HunterTakeoffMode.IN_PLACE) aim = aim(sensors);
         if (mode == HunterTakeoffMode.BARITONE && !handoffLogged) {
             handoffLogged = true;

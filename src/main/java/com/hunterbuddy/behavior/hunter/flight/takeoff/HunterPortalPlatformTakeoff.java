@@ -41,29 +41,10 @@ public final class HunterPortalPlatformTakeoff {
         String access = candidate == null || !inPortal ? null : HunterPlatformAccess.refusal(terrain(), feet, candidate);
         boolean launchFromPlatform = candidate != null && launchFrom(sensors, candidate).isPresent();
         HunterPortalTakeoff.Verdict verdict = HunterPortalTakeoff.verdict(inPortal, false, support.isPresent(), access == null, launchFromPlatform);
-        state.noteFirstFailure(verdict, candidate);
+        state.noteFirstFailure();
         if (verdict != HunterPortalTakeoff.Verdict.EXIT_TO_PLATFORM) {
             log.accept("TAKEOFF_PORTAL_PLATFORM_REFUSED reason=" + refusal(verdict, inPortal, access) + " handoff=baritone");
         }
-    }
-
-    public boolean exitDue(Sensors sensors) { return state.due(sensors.onGround(), sensors.gliding()); }
-
-    public boolean judgeDue(Sensors sensors) {
-        if (state.firstFailureHandled() || !sensors.onGround() || sensors.gliding() || !plan.world().available()) return false;
-        BlockPos feet = plan.world().feet();
-        return inPortal(feet) && platforms.nearest(dimension.get(), feet, PLATFORM_REACH).isPresent();
-    }
-
-    public BlockPos beginExit() {
-        BlockPos stand = state.begin();
-        log.accept("TAKEOFF_PLATFORM_EXIT from=" + plan.world().feet().toShortString() + " to=" + stand.toShortString());
-        return stand;
-    }
-
-    public boolean standingOnPlatform(Sensors sensors) {
-        if (!state.led() || !sensors.onGround() || sensors.gliding() || !plan.world().available()) return false;
-        return platforms.isSupport(dimension.get(), plan.world().feet().down()) && launchFrom(sensors, plan.world().feet()).isPresent();
     }
 
     public String handoffFacts(Sensors sensors) {
