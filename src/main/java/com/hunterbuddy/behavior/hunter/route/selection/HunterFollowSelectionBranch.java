@@ -41,6 +41,7 @@ final class HunterFollowSelectionBranch extends Action {
             boolean branchReached = flight.finished() || flight.remaining() * 16 <= HunterSelectionGoal.END_LINE_BLOCKS
                 && (route.movement().reached(end, HunterMoveKind.TRANSIT)
                     || Math.hypot(ctx.sensors().x() - end.getX(), ctx.sensors().z() - end.getZ()) <= HunterSelectionGoal.END_AIR_BLOCKS);
+            if (HunterSelectionGoal.compact(line, flight.vertex(), player, flight.remaining())) return compactEnd(line, flight.vertex());
             if (branchReached) return Success.INSTANCE;
             route.branch().followHeading(flight.heading());
             HunterGrid grid = route.runtime().regions().grid();
@@ -60,5 +61,11 @@ final class HunterFollowSelectionBranch extends Action {
             return new Running("following selected branch " + (route.selection().plan().index() + 1) + "/" + route.selection().plan().steps().size());
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
+    }
+
+    private NodeResult compactEnd(List<Long> line, int vertex) {
+        boolean covered = HunterSelectionGoal.covered(route.runtime().regions().grid(), line, vertex);
+        route.runtime().log("SELECTION_COMPACT covered=" + covered + " cells=" + (line.size() - vertex));
+        return covered ? Success.INSTANCE : fail(FailureCode.UNREACHABLE, "compact portion not received and classified");
     }
 }

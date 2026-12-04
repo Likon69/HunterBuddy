@@ -1,6 +1,10 @@
 package com.hunterbuddy.behavior.hunter.route.selection;
 
+import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
+import com.hunterbuddy.behavior.hunter.spatial.ChunkEra;
+import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
+import com.hunterbuddy.behavior.hunter.trail.navigation.HunterPolyline;
 import com.hunterbuddy.behavior.nodes.flight.BaritoneElytraTo;
 import java.util.List;
 import java.util.function.Consumer;
@@ -49,6 +53,23 @@ final class HunterSelectionGoal {
         run.goalCut(goal.cut());
         run.vertex(Math.max(flight.vertex(), run.goalStart()));
         return goal;
+    }
+
+    static boolean compact(List<Long> line, int vertex, HunterGroundPoint player, double remainingChunks) {
+        if (remainingChunks * 16 <= END_LINE_BLOCKS) return false;
+        for (int index = vertex; index < line.size(); index++) {
+            if (HunterPolyline.point(line.get(index)).distanceTo(player) >= PASS_RADIUS) return false;
+        }
+        return true;
+    }
+
+    static boolean covered(HunterGrid grid, List<Long> line, int vertex) {
+        if (grid == null) return false;
+        for (long cell : line.subList(vertex, line.size())) {
+            HunterCell known = grid.cell(HunterCell.x(cell), HunterCell.z(cell));
+            if (!grid.wasReceived(cell) || known == null || known.era() == ChunkEra.UNSEEN) return false;
+        }
+        return true;
     }
 
     static boolean closeToTheCut(Goal goal) {
