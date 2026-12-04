@@ -95,6 +95,8 @@ public final class HunterAcquisition {
             + Math.round(navigation.distance(anchorReturn)));
     }
 
+    public boolean verdictReturned() { return acquisitionExpired() || nothingToAcquire; }
+
     public boolean acquisitionExpired() { return acquireFailure != null && acquireFailure.startsWith("TIMEOUT"); }
 
     public boolean returningToAnchor() { return anchorReturn != null; }

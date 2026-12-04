@@ -332,6 +332,9 @@ public final class HunterAcquireTrail extends Action {
             route.acquisition().noteNoTrailAvailable();
             route.choice().retryFrontierRead();
             route.runState().waiting("no private trail in sight (highway excluded)", ctx.tick());
+            if (route.acquisition().returnAnchorPending() || route.search().islandKnown(route.session().dimension())) {
+                return fail(FailureCode.NO_OPTION, "no private trail band under the player in the look direction and no frontier left to read");
+            }
             return new Running("no private trail band under the player in the look direction");
         }
         HunterFrontierChosen.note(route, route.choice().selectNext());

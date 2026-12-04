@@ -416,7 +416,7 @@ public final class HunterPilotTree {
         return new Sequence("return-to-the-saved-anchor",
             new HunterNoteAcquisitionFailure(route),
             new Condition("memory-loaded", sensors -> route.session().memoryLoaded()),
-            new Condition("acquisition-expired", sensors -> route.acquisition().acquisitionExpired()),
+            new Condition("acquisition-verdict-returned", sensors -> route.acquisition().verdictReturned()),
             new Condition("saved-anchor-pending", sensors -> route.acquisition().returnAnchorPending()), new HunterArmAnchorReturn(route));
     }
 
@@ -424,7 +424,7 @@ public final class HunterPilotTree {
         return new Sequence("no-trail-in-loaded-memory",
             new HunterNoteAcquisitionFailure(route),
             new Condition("memory-loaded", sensors -> route.session().memoryLoaded()),
-            new Condition("acquisition-expired", sensors -> route.acquisition().acquisitionExpired()),
+            new Condition("acquisition-verdict-returned", sensors -> route.acquisition().verdictReturned()),
             new Condition("nothing-to-acquire", sensors -> route.acquisition().nothingToAcquire()),
             new Condition("island-known", sensors -> route.search().islandKnown(route.session().dimension())),
             new HunterBeginGroupSearch(route, HunterSearchRequest.Reason.NO_TRAIL_AT_START));
