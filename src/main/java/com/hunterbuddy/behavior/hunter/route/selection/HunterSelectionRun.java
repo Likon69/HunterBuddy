@@ -19,7 +19,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
-import java.util.function.LongPredicate;
 
 public final class HunterSelectionRun {
     private final HunterBranchChoice choice;
@@ -30,7 +29,6 @@ public final class HunterSelectionRun {
 
     enum Phase { PENDING, ACCESS, FOLLOW }
     private final Map<String, HunterTrailMap.Branch> prepared = new HashMap<>();
-    private HunterSelectionSeen seen;
     private HunterSelectionPlan plan;
     private Phase phase = Phase.PENDING;
     private List<Long> line = List.of();
@@ -93,7 +91,6 @@ public final class HunterSelectionRun {
         phase = Phase.PENDING;
         relaunched = false;
         cutNoted = -1;
-        seen = null;
         prepared.clear();
         prepared.putAll(branches);
         line = List.of();
@@ -128,7 +125,6 @@ public final class HunterSelectionRun {
 
     void access(List<Long> cells) {
         line = List.copyOf(cells);
-        seen = HunterSelectionSeen.of(line);
         budget = choice.budgetTicks(HunterPolyline.length(line) * 16
             + Math.hypot(player.x() - (HunterCell.x(line.getFirst()) + .5) * 16, player.z() - (HunterCell.z(line.getFirst()) + .5) * 16));
         phase = Phase.ACCESS;
@@ -151,22 +147,6 @@ public final class HunterSelectionRun {
 
     void follow() { phase = Phase.FOLLOW; waiting = false; }
     void vertex(int value) { plan = plan.at(value); }
-
-    void noteSeen(double x, double z, double radius, LongPredicate loaded) {
-        if (seen != null) seen.mark(x, z, radius, loaded);
-    }
-
-    void skipSpan(int from, int to) {
-        HunterSelectionPlan.Step step = plan.current();
-        List<Long> span = line.subList(from, Math.min(to + 1, line.size()));
-        String detail = "branch=" + step.id() + " from=" + from + " to=" + to + " cells=" + span.size();
-        if (seen != null && seen.covers(span)) {
-            runtime.log("SELECTION_SPAN_SEEN " + detail);
-            return;
-        }
-        plan = plan.withSkip(new HunterSelectionPlan.Skip(step.id(), plan.index() + 1, from, to, "not-seen"));
-        runtime.log("SELECTION_SPAN_NOT_COVERED " + detail);
-    }
 
     void advance(String reason) {
         int number = plan.index() + 1;

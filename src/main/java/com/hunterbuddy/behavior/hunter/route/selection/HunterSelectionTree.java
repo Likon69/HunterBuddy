@@ -93,7 +93,7 @@ public final class HunterSelectionTree {
                     selectedBranchFollowBudget(route), new HunterAdvanceSelection(route, false)), new HunterAdvanceSelection(route, true))));
         return HunterTreeKit.guard("selection-plan-active", route.selection()::active,
             new Parallel("selection-with-existing-flight", ParallelPolicy.MAIN, RestartPolicy.restart(Integer.MAX_VALUE),
-                decision, HunterTrailFlightTree.build(route), new HunterObserveSelectionExits(route), new HunterMarkSelectionSeen(route)));
+                decision, HunterTrailFlightTree.build(route), new HunterObserveSelectionExits(route)));
     }
 
     private static Deferred selectedBranchAccessBudget(HunterRoute route) {
