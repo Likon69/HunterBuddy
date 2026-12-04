@@ -66,6 +66,30 @@ public final class HunterGroundBelow {
         return !sensors.inLava() && regearCuttable(floor, predicted);
     }
 
+    public static String regearCutRefusal(WorldReader world, Sensors sensors) {
+        BlockPos feet = HunterDropPhysics.Motion.of(sensors).feet();
+        Floor floor = scan(world, feet);
+        BlockPos cell = predictedDrop(sensors, floor).cell();
+        BlockPos column = new BlockPos(cell.getX(), sensors.feetY(), cell.getZ());
+        Floor predicted = scan(world, column);
+        return cutProblem(sensors.inLava(), floor, floor == null ? unknownReason(world, feet) : "",
+            predicted, predicted == null ? unknownReason(world, column) : "");
+    }
+
+    static String cutProblem(boolean inLava, Floor floor, String floorUnknown, Floor predicted, String predictedUnknown) {
+        if (inLava) return "in-lava";
+        String here = floorProblem(floor, floorUnknown);
+        if (here != null) return "here:" + here;
+        String ahead = floorProblem(predicted, predictedUnknown);
+        return ahead == null ? null : "drop-point:" + ahead;
+    }
+
+    private static String floorProblem(Floor floor, String unknown) {
+        if (floor == null) return unknown;
+        if (floor.lava()) return "lava";
+        return floor.solid() ? null : "fluid";
+    }
+
     static boolean regearCuttable(Floor floor, Floor predicted) { return drySolid(floor) && drySolid(predicted); }
 
     public static boolean drySolidAt(WorldReader world, BlockPos point) { return drySolid(scan(world, point)); }

@@ -47,6 +47,13 @@ public final class HunterSwapAirEquipment extends Action {
         return crossing ? safe.test(sensors) : HunterGroundBelow.cutForRegear(route.world(), sensors, margin);
     }
 
+    private String refusal(Sensors sensors) {
+        if (crossing) return "drop cutoff is no longer safe";
+        String why = HunterGroundBelow.regearCutRefusal(route.world(), sensors);
+        if (why == null) why = sensors.gliding() ? "not-aligned" : "not-gliding";
+        return "drop cutoff is no longer safe or aligned: " + why;
+    }
+
     @Override
     protected void onActionStart(TickContext ctx) { expected = null; usedSlot = -1; lastResult = "none"; }
 
@@ -80,7 +87,7 @@ public final class HunterSwapAirEquipment extends Action {
             }
             if (equipment.wearable(worn) && route.outputs().inventory().confirmedChest(worn)) return Success.INSTANCE;
             if (!glider && (!cutAllowed(ctx.sensors()) || (!crossing && !ready.test(ctx.sensors())))) {
-                return fail(FailureCode.REFUSED, crossing ? "drop cutoff is no longer safe" : "drop cutoff is no longer safe or aligned");
+                return fail(FailureCode.REFUSED, refusal(ctx.sensors()));
             }
             if (!player.isCreative() && EnchantmentHelper.hasAnyEnchantmentsWith(worn, EnchantmentEffectComponentTypes.PREVENT_ARMOR_CHANGE)) {
                 return fail(FailureCode.REFUSED, "chest equipment cannot be exchanged");
