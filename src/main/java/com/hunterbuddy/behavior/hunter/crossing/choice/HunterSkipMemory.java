@@ -163,10 +163,12 @@ public final class HunterSkipMemory {
 
     private void assess(HunterNode node, Long2ByteMap cells) {
         double detour = detourChunks(node, cells);
-        if (Double.isNaN(detour) || Double.isInfinite(detour)) {
+        if (Double.isNaN(detour)) {
             node.recordDecision(HunterCrossingValue.OBSERVE);
             return;
         }
+        boolean pathUnknown = Double.isInfinite(detour);
+        if (pathUnknown) detour = navigation.distance(HunterCell.key(node.chunkX(), node.chunkZ()));
         HunterCandidate candidate = candidates.of(node, detour, player.epochMs());
         classified.put(identity(node), candidate.classes());
         HunterVerdict verdict = crossingLearning.crossingValue().evaluate(candidate, crossingLearning.knowledge().learning(),
@@ -174,6 +176,7 @@ public final class HunterSkipMemory {
         node.noteCrossingDecision(verdict.cross() ? HunterCrossingValue.CROSS : HunterCrossingValue.OBSERVE, verdict.ratio());
         String line = verdict.describe(node.id());
         if (crossingLearning.crossingValue().weakOnly(candidate)) line += " reason=weak-only";
+        if (pathUnknown) line += " detour=unknown";
         if (!line.equals(decided.put(identity(node), line))) runtime.log("SIGNAL_DECISION " + line);
     }
 
