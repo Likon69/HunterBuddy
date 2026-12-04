@@ -61,6 +61,8 @@ final class HunterFlightCarrot {
     private boolean returnKeptLogged;
     private long observedAt = Long.MIN_VALUE;
     private final HunterSecondGate second;
+    private final HunterGoalPending pending;
+    private String pendingReason = "no-carrot";
 
     HunterFlightCarrot(HunterRoute route) {
         this(route, new HunterTrailCarrot(new HunterRouteTerrain(route), () -> route.settings().decimal("native-min-carrot")));
@@ -69,6 +71,7 @@ final class HunterFlightCarrot {
     HunterFlightCarrot(HunterRoute route, HunterTrailCarrot trail) {
         this.route = route;
         second = new HunterSecondGate(route.runState()::clockTick);
+        pending = new HunterGoalPending(route.runtime()::log);
         altitude = new HunterCruiseAltitude(route.world());
         this.trail = trail;
         owner = new HunterFlightOwnerNote(route);
@@ -114,7 +117,7 @@ final class HunterFlightCarrot {
                 if (carrot instanceof HunterPathResult.None<BlockPos> none && !openFollow() && routePoint(plan) != null)
                     route.flightRecovery().noteBlockedFlight(routePoint(plan), none.reason());
             }
-            if (following) desired = route.pilot().destination(desired, sensors);
+            desired = settle(sensors, desired, carrot, following);
             plan.course().followDestination(desired);
             route.pilot().noteGoal(desired);
             keepDesired();
@@ -133,6 +136,30 @@ final class HunterFlightCarrot {
         }
     }
 
+    BlockPos settle(Sensors sensors, BlockPos proposed, HunterPathResult<BlockPos> carrot, boolean following) {
+        BlockPos held = route.pilot().heldDestination();
+        long tick = route.runState().clockTick();
+        pending.watch(tick, held);
+        BlockPos settled = following ? route.pilot().destination(proposed, sensors) : proposed;
+        notePending(sensors, carrot, following, held, settled);
+        return settled;
+    }
+
+    private void notePending(Sensors sensors, HunterPathResult<BlockPos> carrot, boolean following, BlockPos held, BlockPos settled) {
+        long tick = route.runState().clockTick();
+        if (!following) pending.resolved(tick, "end-mode");
+        else if (carrot instanceof HunterPathResult.Ready<BlockPos>) pending.resolved(tick, "goal");
+        else {
+            pending.pending(tick, pendingReason, held, settled, new HunterGoalPending.Probe() {
+                @Override public boolean launched(BlockPos destination) { return route.outputs().launchedElytra(destination); }
+                @Override public boolean completed(BlockPos destination) { return route.outputs().completedElytra(destination); }
+                @Override public double distance(BlockPos destination) { return Math.hypot(sensors.x() - destination.getX(), sensors.z() - destination.getZ()); }
+                @Override public boolean grounded() { return sensors.onGround() && !sensors.gliding(); }
+            });
+            pendingReason = "no-carrot";
+        }
+    }
+
     private HunterPathResult<BlockPos> chosenCarrot(Sensors sensors, FlightPlan plan) {
         boolean alongTrail = !route.pilot().endMode();
         source = route.search().active() ? HunterGoalSource.SEARCH
@@ -146,11 +173,12 @@ final class HunterFlightCarrot {
     private HunterPathResult<BlockPos> alongTrail(Sensors sensors, FlightPlan plan) {
         double distance = Math.max(route.movement().trailFlightDistance(), route.settings().decimal("native-min-carrot"));
         HunterFollowGoal goal = route.pilot().path(sensors);
-        if (goal == null) return new HunterPathResult.Pending<>();
+        if (goal == null) { pendingReason = "no-front-goal"; return new HunterPathResult.Pending<>(); }
         source = goal.source();
         List<HunterGroundPoint> path = freeFollow(goal)
             ? trail.extendedToMinimum(goal.path(), new HunterGroundPoint(sensors.x(), sensors.z())) : goal.path();
         if (route.pilot().admittedFront() && HunterTrailCarrot.endsWithin(path, new HunterGroundPoint(sensors.x(), sensors.z()), BaritoneElytraTo.ARRIVAL_RANGE)) {
+            pendingReason = "front-not-extended";
             return new HunterPathResult.Pending<>();
         }
         return aimed(new HunterPathResult.Ready<>(path), sensors, distance);
