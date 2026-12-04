@@ -4,8 +4,8 @@ import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.mc.flight.FlightPlan;
 import com.hunterbuddy.behavior.mc.flight.FlightTerrain;
 import net.minecraft.util.math.Vec3d;
-import com.hunterbuddy.behavior.mc.runtime.Conditions;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -13,7 +13,6 @@ import net.minecraft.util.math.BlockPos;
 
 public final class HunterTakeoffOwner {
     static final int MAX_ATTEMPTS = 2;
-    private static final float SECTOR_DEGREES = 11.25f;
     private final FlightPlan plan;
     private final Consumer<String> log;
     private final Predicate<BlockPos> ownShaft;
@@ -62,9 +61,9 @@ public final class HunterTakeoffOwner {
         Vec3d feet = new Vec3d(sensors.x(), sensors.y(), sensors.z());
         BlockPos destination = plan.course().destination();
         float desired = FlightTerrain.desiredYaw(feet, destination, sensors.yaw());
-        Float launch = FlightTerrain.launchYaw(feet, plan.world(), destination, sensors.yaw()).orElse(null);
-        boolean free = launch != null && Math.abs(Conditions.wrap(launch - desired)) <= SECTOR_DEGREES;
-        return " launchYaw=" + (launch == null ? "none" : String.format(Locale.ROOT, "%.1f", launch))
+        Optional<Float> launch = FlightTerrain.launchYaw(feet, plan.world(), destination, sensors.yaw());
+        boolean free = HunterChooseTakeoff.towardDestination(launch, desired);
+        return " launchYaw=" + launch.map(yaw -> String.format(Locale.ROOT, "%.1f", yaw)).orElse("none")
             + " desiredYaw=" + String.format(Locale.ROOT, "%.1f", desired)
             + " destination=" + (destination == null ? "none" : destination.getX() + "," + destination.getY() + "," + destination.getZ())
             + " sector=" + (free ? "free" : "blocked");
