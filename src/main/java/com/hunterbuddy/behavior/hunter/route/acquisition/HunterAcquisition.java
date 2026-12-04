@@ -83,7 +83,13 @@ public final class HunterAcquisition {
 
     public boolean noTrailYet() { return true; }
 
-    public void markAcquired() { acquired = true; startingHeading = null; noteArrival(false); returnAnchor = null; session.noteDataSuspended(false); }
+    private int emptyVerdicts;
+
+    public int noteNothingToAcquire() { return ++emptyVerdicts; }
+
+    public void clearEmptyVerdicts() { emptyVerdicts = 0; }
+
+    public void markAcquired() { emptyVerdicts = 0; acquired = true; startingHeading = null; noteArrival(false); returnAnchor = null; session.noteDataSuspended(false); }
 
     public boolean returnAnchorPending() { return returnAnchor != null; }
 

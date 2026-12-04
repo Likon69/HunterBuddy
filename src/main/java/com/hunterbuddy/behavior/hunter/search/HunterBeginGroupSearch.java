@@ -36,6 +36,7 @@ public final class HunterBeginGroupSearch extends Action {
         try {
             if (reason == HunterSearchRequest.Reason.EXHAUSTED) logBranches();
             route.search().begin(new HunterSearchRequest(route.session().dimension(), ctx.tick(), reason));
+            route.acquisition().clearEmptyVerdicts();
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }

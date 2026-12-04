@@ -37,6 +37,7 @@ import com.hunterbuddy.behavior.hunter.regear.session.HunterRegearTree;
 import com.hunterbuddy.behavior.hunter.regear.site.HunterBoxTree;
 import com.hunterbuddy.behavior.hunter.regear.site.HunterRegearAirTree;
 import com.hunterbuddy.behavior.hunter.route.acquisition.HunterAcquireTrail;
+import com.hunterbuddy.behavior.hunter.route.acquisition.HunterEndWhenNothingToAcquire;
 import com.hunterbuddy.behavior.hunter.route.acquisition.HunterArmAnchorReturn;
 import com.hunterbuddy.behavior.hunter.route.acquisition.HunterNoteAcquisitionFailure;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterEndBranch;
@@ -337,6 +338,7 @@ public final class HunterPilotTree {
     private static Node noTrailAtStart(HunterRoute route) {
         return new Selector("acquisition-failure", returnToSavedAnchor(route),
             searchWithoutSavedTrail(route),
+            new HunterEndWhenNothingToAcquire(route),
             new HunterNoteRouteFailure(route, "ACQUIRE"));
     }
 

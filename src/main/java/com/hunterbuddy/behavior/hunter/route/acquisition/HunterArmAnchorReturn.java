@@ -19,6 +19,7 @@ public final class HunterArmAnchorReturn extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             route.acquisition().armAnchorReturn();
+            route.acquisition().clearEmptyVerdicts();
             return Success.INSTANCE;
         } catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
     }

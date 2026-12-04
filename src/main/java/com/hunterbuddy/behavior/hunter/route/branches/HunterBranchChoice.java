@@ -249,6 +249,8 @@ public final class HunterBranchChoice {
         runtime.log("FRONTIER_WAIT_EXPIRED reason=saved-read id=unresolved(read-not-finished) x=" + Math.round(player.x()) + " z=" + Math.round(player.z()) + " retryInMs=" + frontierReadMillis());
     }
 
+    public boolean searching() { return fieldPending || saved != null && !saved.isDone(); }
+
     public String waitReason() {
         if (fieldPending) return fieldPendingWhy;
         if (saved == null) return "saved-throttled sinceMs=" + (player.nowMs() - savedReadAt);
