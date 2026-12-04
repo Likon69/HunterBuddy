@@ -18,7 +18,7 @@ public final class McpAnnotations {
         return result;
     }
     public static String effects(String name) {
-        if (READ.contains(name) || name.startsWith("wait_") || name.startsWith("test_") || name.equals("map_select")) return "none";
+        if (READ.contains(name) || name.startsWith("wait_") || name.startsWith("test_") || name.equals("map_select") || name.equals("map_xaero")) return "none";
         return switch (name) {
             case "use" -> "consumption, placement, inventory";
             case "attack" -> "breaking, combat";

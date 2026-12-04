@@ -6,6 +6,7 @@ import com.hunterbuddy.HunterBuddyAddon;
 import com.hunterbuddy.behavior.bot.CoordinateCensor;
 import com.hunterbuddy.behavior.hunter.map.scale.HunterMapUiScale;
 import com.hunterbuddy.behavior.hunter.map.scale.HunterScaledScreen;
+import com.hunterbuddy.behavior.hunter.map.xaero.HunterXaeroView;
 import com.hunterbuddy.behavior.hunter.journal.activity.HunterActivity;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasCanvas;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasData;
@@ -130,6 +131,7 @@ public final class HunterMapScreen extends HunterScaledScreen {
 
     @Override
     protected void populate() {
+        HunterXaeroView.instance().returned();
         closeMenus();
         registerMenus();
         buildToolbar();
@@ -148,6 +150,7 @@ public final class HunterMapScreen extends HunterScaledScreen {
             new HunterMapButton(HunterMapTool.OVERLAY, () -> "Overlay other trails: " + (overlay ? "on" : "off"), () -> overlay, () -> overlay = !overlay, HunterMapIcons.OVERLAY),
             new HunterMapButton(HunterMapTool.HELP, () -> "Help", () -> menus.isOpen(HunterMapMenus.Kind.HELP), () -> toggleMenu(HunterMapMenus.Kind.HELP), HunterMapIcons.HELP),
             new HunterMapButton(HunterMapTool.DATA, () -> "Map data", () -> menus.isOpen(HunterMapMenus.Kind.DATA), () -> toggleMenu(HunterMapMenus.Kind.DATA), HunterMapIcons.CHEVRON),
+            new HunterMapButton(HunterMapTool.XAERO, () -> "Open in Xaero", () -> false, this::openInXaero),
             new HunterMapButton(HunterMapTool.HIDE_COORDINATES, () -> "Hide coords", CoordinateCensor::active, CoordinateCensor::toggle),
             new HunterMapButton(HunterMapTool.UI_SMALLER, () -> "UI -", () -> false, () -> { HunterMapUiScale.smaller(); rescale(); }),
             new HunterMapButton(HunterMapTool.UI_LARGER, () -> "UI +", () -> false, () -> { HunterMapUiScale.larger(); rescale(); })), textRenderer, menus::beforeControl);
@@ -537,6 +540,17 @@ public final class HunterMapScreen extends HunterScaledScreen {
     private void followPlayer() {
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.player != null && showsThePlayersDimension()) viewport.centerOnPlayer(dimension, HunterMapViewport.Cause.FOLLOW);
+    }
+
+    private void openInXaero() {
+        HunterXaeroView.Result result = HunterXaeroView.instance().open(this, dimension, playersDimension(), viewport.center());
+        HunterBuddyAddon.LOG.info("HunterBot XAERO_VIEW state=" + (result.done() ? "open" : "refused") + " reason=" + result.reason() + " viewing=" + dimension + " player=" + playersDimension());
+    }
+
+    public static String openInXaeroFromMcp() {
+        if (!(MinecraftClient.getInstance().currentScreen instanceof HunterMapScreen screen)) return HunterXaeroView.instance().active() ? "already-open" : "hunter-map-not-open";
+        screen.openInXaero();
+        return HunterXaeroView.instance().active() ? "open" : "refused";
     }
 
     private void centerOnPlayer() { viewport.centerOnPlayer(dimension, HunterMapViewport.Cause.GESTURE); }

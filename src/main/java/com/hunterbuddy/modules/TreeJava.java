@@ -143,6 +143,7 @@ public final class TreeJava extends Module {
         }
         hunterSettings.registerRegear(settings.createGroup("Regear"));
         MeteorClient.EVENT_BUS.subscribe(new com.hunterbuddy.behavior.hunter.map.screen.HunterMapKey(hunterSettings));
+        MeteorClient.EVENT_BUS.subscribe(new com.hunterbuddy.behavior.hunter.map.xaero.HunterXaeroRestore());
         engine.outputs().connect(new MovementOutput(baritone), new LookOutput(mc), new SlotOutput(mc), serverFacts::tick);
         engine.outputs().connectBaritone(new BaritoneOutput(baritone, engine.leases(), consumables, serverFacts::tick));
         engine.outputs().connectMinecraft(mining, placement);
