@@ -225,6 +225,19 @@ public final class HunterLineDetour {
         noBranchSince = -1;
     }
 
+    public int follows() { return follows; }
+
+    boolean switchTo(String branch, long tick, int maximum) {
+        if (kept == null || follows >= maximum) return false;
+        follows++;
+        leadBranch = branch;
+        phase = Phase.FOLLOWING;
+        phaseTick = tick;
+        noBranchSince = -1;
+        runtime.log("LEAD_SWITCH branch=" + branch + " follows=" + follows + "/" + maximum);
+        return true;
+    }
+
     void follow(String branch, long tick) {
         if (phase != Phase.FOLLOWING) phaseTick = tick;
         leadBranch = branch;
@@ -295,7 +308,7 @@ public final class HunterLineDetour {
     }
 
     public HunterKeptLineState state() {
-        return kept == null ? null : new HunterKeptLineState(kept, preLineSearch, portal, leadBranch, phase.name(), crossingId, passages, savedEnd());
+        return kept == null ? null : new HunterKeptLineState(kept, preLineSearch, portal, leadBranch, phase.name(), crossingId, passages, savedEnd(), follows);
     }
 
     public void restore(HunterKeptLineState saved, long tick) {
@@ -313,6 +326,7 @@ public final class HunterLineDetour {
         crossingId = saved.crossingId();
         crossed = crossingId != null && otherDimension();
         passages = saved.passages() == null ? HunterDetourPassages.NONE : saved.passages();
+        follows = saved.follows();
         if (!passages.valid()) {
             runtime.log("LEAD_PASSAGE_END reason=invalid-trail node=" + passages.current());
             passages = passages.ended();

@@ -3,10 +3,9 @@ package com.hunterbuddy.behavior.hunter.route.line;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.trail.map.HunterTrailMap;
+import com.hunterbuddy.behavior.hunter.trail.navigation.HunterFrontier;
 
 public final class HunterLeadWatch {
-    private static final int GRACE_MARGIN_TICKS = 60;
-
     private HunterLeadWatch() {}
 
     public static void observe(HunterRoute route) {
@@ -31,6 +30,7 @@ public final class HunterLeadWatch {
         long tick = route.runState().clockTick();
         HunterGrid grid = route.runtime().regions().grid();
         String engaged = grid == null ? null : grid.trailMap().engaged();
+        if (route.acquisition().returningToAnchor() || route.branch().frontiersExhausted()) return true;
         if (detour.phase() == HunterLineDetour.Phase.ACQUIRING) return acquiring(route, detour, engaged, tick);
         HunterTrailMap map = grid == null ? null : grid.trailMap();
         if (engaged != null) {
@@ -38,12 +38,12 @@ public final class HunterLeadWatch {
                 detour.follow(engaged, tick);
                 return false;
             }
-            return true;
+            return !relevant(route, grid, engaged) || !detour.switchTo(engaged, tick, route.settings().integer("lead-max-follows"));
         }
         if (detour.trailEnded()) return true;
-        if (route.branch().frontierChosen()) return true;
+        if (route.branch().frontierChosen() && !frontierNear(route)) return true;
         if (detour.noBranchSince() < 0) detour.noteNoBranch(tick);
-        return tick - detour.noBranchSince() > HunterTrailMap.REENGAGE_TICKS + GRACE_MARGIN_TICKS;
+        return tick - detour.noBranchSince() > route.settings().integer("acquire-seconds") * 20L;
     }
 
     private static boolean acquiring(HunterRoute route, HunterLineDetour detour, String engaged, long tick) {
@@ -51,7 +51,18 @@ public final class HunterLeadWatch {
             detour.follow(engaged, tick);
             return false;
         }
-        if (route.branch().frontierChosen() || route.acquisition().returningToAnchor()) return true;
+        if (route.branch().frontierChosen() && !frontierNear(route)) return true;
         return tick - detour.phaseTick() > route.settings().integer("acquire-seconds") * 20L;
+    }
+
+    private static boolean relevant(HunterRoute route, HunterGrid grid, String branch) {
+        if (route.choice().ledger().ended(route.session().dimension(), branch)) return false;
+        HunterTrailMap.Branch known = grid.trailMap().branch(branch);
+        return known != null && known.line().stream().anyMatch(cell -> !grid.wasFlown(cell));
+    }
+
+    private static boolean frontierNear(HunterRoute route) {
+        HunterFrontier frontier = route.branch().frontier();
+        return frontier != null && route.navigation().distance(frontier.target()) <= route.player().viewDistance();
     }
 }
