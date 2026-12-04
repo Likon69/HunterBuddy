@@ -110,7 +110,7 @@ public final class HunterPilotGoals {
         if (completed) reached.computeIfAbsent(courseRun.memoryKey(), key -> new HashSet<>()).add(HunterPilotCourse.cellOf(destination));
         if (proposed != null && unavailable(HunterPilotCourse.cellOf(proposed))) proposed = null;
         if (!completed && groundCommandHeld(sensors)) return destination;
-        if (proposed != null) return adopt(proposed);
+        if (proposed != null) return adopt(proposed, sensors);
         if (destination != null && !unavailable(HunterPilotCourse.cellOf(destination)) && !completed
             && (baritone.elytraActive() || outputs.launchedElytra(destination))) {
             return destination;
@@ -127,9 +127,13 @@ public final class HunterPilotGoals {
         else if (failedEnded) failedGoal = flewToDestination = failedEnded = false;
     }
 
-    private BlockPos adopt(BlockPos proposed) {
+    private boolean keptStillUsable(Sensors sensors) {
+        return !(flewToDestination && sensors.onGround() && !sensors.gliding());
+    }
+
+    private BlockPos adopt(BlockPos proposed, Sensors sensors) {
         if (destination != null && proposed.getX() == destination.getX() && proposed.getZ() == destination.getZ()
-            && proposed.getY() < destination.getY() + HunterAirApproach.RETARGET_HEIGHT) return destination;
+            && proposed.getY() < destination.getY() + HunterAirApproach.RETARGET_HEIGHT && keptStillUsable(sensors)) return destination;
         if (!proposed.equals(destination)) flewToDestination = failedGoal = failedEnded = false;
         return destination = proposed.toImmutable();
     }
@@ -151,7 +155,7 @@ public final class HunterPilotGoals {
     }
 
     private boolean groundCommandHeld(Sensors sensors) {
-        return destination != null && sensors.onGround() && !sensors.gliding() && !unavailable(HunterPilotCourse.cellOf(destination))
+        return destination != null && !flewToDestination && sensors.onGround() && !sensors.gliding() && !unavailable(HunterPilotCourse.cellOf(destination))
             && outputs.launchedElytra(destination);
     }
 
