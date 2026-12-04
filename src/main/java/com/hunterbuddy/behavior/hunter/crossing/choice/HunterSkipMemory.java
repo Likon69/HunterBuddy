@@ -176,8 +176,17 @@ public final class HunterSkipMemory {
         node.noteCrossingDecision(verdict.cross() ? HunterCrossingValue.CROSS : HunterCrossingValue.OBSERVE, verdict.ratio());
         String line = verdict.describe(node.id());
         if (crossingLearning.crossingValue().weakOnly(candidate)) line += " reason=weak-only";
-        if (pathUnknown) line += " detour=unknown";
+        if (pathUnknown) line += " detour=unknown cell=" + blockingCell(node);
         if (!line.equals(decided.put(identity(node), line))) runtime.log("SIGNAL_DECISION " + line);
+    }
+
+    private String blockingCell(HunterNode node) {
+        HunterGrid grid = runtime.regions().grid(node.dimension());
+        if (grid == null) return "unknown";
+        if (!grid.wasReceived(HunterCell.key(node.chunkX(), node.chunkZ()))) return "not-received";
+        if (navigation.era(grid, node.dimension(), node.chunkX(), node.chunkZ()) == ChunkEra.UNSEEN) return "received-unclassified";
+        if (!navigation.allowed(grid, node.dimension(), node.chunkX(), node.chunkZ())) return "excluded:not-near-trail";
+        return "unknown";
     }
 
     public List<String> classesOf(HunterNode node) {
