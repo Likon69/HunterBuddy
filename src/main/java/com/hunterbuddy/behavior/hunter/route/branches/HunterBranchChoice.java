@@ -418,7 +418,7 @@ public final class HunterBranchChoice {
 
     private List<HunterFrontier> unknownPathBranches(HunterGrid grid) {
         return grid == null ? List.of() : followableFrontiers(grid).stream()
-            .filter(branch -> unknownFrontiers.contains(branch.id()) && retryReady(branch) && !ledger.ended(session.dimension(), branch.id()))
+            .filter(branch -> unknownFrontiers.contains(branch.id()) && !refusedFrontiers.contains(branch.id()) && retryReady(branch) && !ledger.ended(session.dimension(), branch.id()))
             .sorted(Comparator.comparingDouble((HunterFrontier branch) -> navigation.distance(branch.target())).thenComparing(HunterFrontier::id)).toList();
     }
 
@@ -430,7 +430,7 @@ public final class HunterBranchChoice {
     }
 
     private boolean lineReachable(HunterGrid grid, HunterFrontier branch, Long2ByteOpenHashMap rays) {
-        return lineReachable(unknownFrontiers.contains(branch.id()), followable(grid, branch), ledger.ended(session.dimension(), branch.id()), retryReady(branch),
+        return !refusedFrontiers.contains(branch.id()) && lineReachable(unknownFrontiers.contains(branch.id()), followable(grid, branch), ledger.ended(session.dimension(), branch.id()), retryReady(branch),
             ledger.failures(branch.id()) < settings.integer("branch-failure-resumes"),
             () -> navigation.knownLine(grid, session.dimension(), player.x() / 16, player.z() / 16, branch.target(), rays));
     }
