@@ -263,6 +263,12 @@ public final class HunterAcquireTrail extends Action {
     private NodeResult acquireVisibleTrail(TickContext ctx, HunterGrid grid) {
         if (route.acquisition().arrival() && ordered()) decideSurfaceExit(HunterSurfaceExit.Target.ORDER, "order");
         double heading = route.branch().acquisitionHeading();
+        Long pastTheEnd = route.acquisition().selectionEnd() ? HunterTrailPastTheEnd.find(route, grid, heading) : null;
+        if (pastTheEnd != null) {
+            route.runtime().log("TRAIL_PAST_THE_END cell=" + HunterCell.x(pastTheEnd) + "," + HunterCell.z(pastTheEnd) + " heading=" + Math.round(Math.toDegrees(heading)));
+            followBand(pastTheEnd, heading, ctx);
+            return Success.INSTANCE;
+        }
         InView view = trailInView(grid, heading);
         HunterSegment segment = view.segment();
         if (segment != null) {

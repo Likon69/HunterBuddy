@@ -14,6 +14,7 @@ final class HunterFinishSelection extends Action {
     @Override protected NodeResult onActionTick(TickContext ctx) {
         route.selection().complete();
         route.branchControl().beginArrivalAcquisition(route.branch().heading());
+        route.acquisition().noteSelectionEnd();
         return Success.INSTANCE;
     }
 }
