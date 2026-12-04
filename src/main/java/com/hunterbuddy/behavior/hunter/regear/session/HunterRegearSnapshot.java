@@ -26,7 +26,7 @@ final class HunterRegearSnapshot {
         boolean stored() { return state.get("stored").getAsBoolean(); }
         JsonObject rounds() { return state; }
         String requestReason() { return state.has("requestReason") ? state.get("requestReason").getAsString() : null; }
-        boolean elytrasExhausted() { return state.has("elytrasExhausted") && state.get("elytrasExhausted").getAsBoolean(); }
+        boolean elytrasExhausted() { return state.has("elytrasBelowMinimum") && state.get("elytrasBelowMinimum").getAsBoolean(); }
         String shortage() { return state.has("shortage") ? state.get("shortage").getAsString() : null; }
         BlockPos shulkerPos() { return state.has("shulkerPos") ? HunterRegearChest.position(state.getAsJsonObject("shulkerPos")) : null; }
         JsonObject service() { return state.getAsJsonObject("service"); }
@@ -50,7 +50,7 @@ final class HunterRegearSnapshot {
         state.addProperty("rounds", saved.rounds().rounds());
         state.addProperty("rocketRounds", saved.rounds().rocketRounds());
         state.addProperty("roundsDone", saved.rounds().roundsDone());
-        state.addProperty("elytrasExhausted", saved.elytrasExhausted());
+        state.addProperty("elytrasBelowMinimum", saved.elytrasExhausted());
         if (saved.shortage() != null) state.addProperty("shortage", saved.shortage());
         state.addProperty("shulkerChosen", saved.shulkerChosen());
         if (saved.shulkerPos() != null) state.add("shulkerPos", HunterRegearChest.position(saved.shulkerPos()));

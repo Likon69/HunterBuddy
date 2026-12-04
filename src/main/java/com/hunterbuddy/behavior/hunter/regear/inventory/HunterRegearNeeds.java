@@ -30,8 +30,7 @@ public final class HunterRegearNeeds {
         List<HunterSupplyNeed> needs = new ArrayList<>();
         int rockets = settings.integer("regear-rockets-min");
         needs.add(need(HunterSupplyKind.ROCKETS, rockets, Integer.MAX_VALUE));
-        int elytras = settings.integer("regear-elytras-goal");
-        needs.add(need(HunterSupplyKind.ELYTRAS, Math.min(settings.integer("regear-elytras-min"), elytras), elytras));
+        needs.add(need(HunterSupplyKind.ELYTRAS, elytraMinimum(), elytraTarget()));
         int gaps = settings.integer("regear-gaps-goal");
         needs.add(need(HunterSupplyKind.FOOD, Math.min(settings.integer("regear-gaps-min"), gaps), gaps));
         int totems = settings.integer("regear-totems-goal");
@@ -78,12 +77,20 @@ public final class HunterRegearNeeds {
         return (int) carried().stream().filter(ShulkerSignature::isShulker).count();
     }
 
-    public int elytraCount() {
+    private int elytraCount() {
         return world.countMatching(HunterSupplyKind.ELYTRAS.filter);
     }
 
-    public int elytraTarget() {
+    private int elytraTarget() {
         return settings.integer("regear-elytras-goal");
+    }
+
+    public boolean elytrasBelowMinimum() {
+        return HunterElytraFloor.exhausted(elytraCount(), settings.integer("regear-elytras-min"), elytraTarget());
+    }
+
+    private int elytraMinimum() {
+        return HunterElytraFloor.minimum(settings.integer("regear-elytras-min"), elytraTarget());
     }
 
     public int obsidianTarget() {

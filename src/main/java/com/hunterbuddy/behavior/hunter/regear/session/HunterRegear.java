@@ -297,7 +297,7 @@ public final class HunterRegear {
         hold.regearDone();
         HunterObsidianOutcome.Verdict outcome = obsidianBlock.conclude(new HunterObsidianOutcome.Stock(world.count(Items.OBSIDIAN) + box.recoverable(), needs.enderChests(), needs.shulkerCount()),
             needs.obsidianTarget(), needs.enderChestFloor(), breakPickaxeAvailable(), runtime::log);
-        elytrasExhausted = needs.elytraCount() < needs.elytraTarget();
+        elytrasExhausted = needs.elytrasBelowMinimum();
         if (hold.crossingRefused()) {
             String refusal = HunterPortalMaterials.refusal(player, settings);
             hold.noteCrossingRefused(refusal != null);
@@ -374,7 +374,7 @@ public final class HunterRegear {
         if (obsidianBlock.blocked() || obsidianBlock.continues()) {
             obsidianBlock.observe(stock(), needs.obsidianTarget(), HunterRegearBox.FULL_BOX_CELLS, box.known(), needs::freeSlots, runtime::log);
         }
-        if (elytrasExhausted && needs.elytraCount() >= needs.elytraTarget()) {
+        if (elytrasExhausted && !needs.elytrasBelowMinimum()) {
             elytrasExhausted = false;
             save(ctx, "elytras-restored");
         }

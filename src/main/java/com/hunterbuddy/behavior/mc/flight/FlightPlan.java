@@ -136,7 +136,7 @@ public final class FlightPlan {
     }
 
     public static boolean renewalNeeded(int wornRemaining, int threshold, int bestRemaining) {
-        return wornRemaining <= MIN_GLIDER_REMAINING || wornRemaining < threshold && bestRemaining > wornRemaining;
+        return wornRemaining <= MIN_GLIDER_REMAINING || wornRemaining < threshold && bestRemaining >= threshold;
     }
 
     public int renewalThreshold() {
