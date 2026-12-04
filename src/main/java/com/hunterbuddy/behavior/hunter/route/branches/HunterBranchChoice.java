@@ -46,6 +46,8 @@ public final class HunterBranchChoice {
     private final Set<String> visitedFrontiers = new HashSet<>();
     private CompletableFuture<HunterFrontier> saved;
     private long savedReadAt = Long.MIN_VALUE;
+    private final HunterFrontierRanking ranking = new HunterFrontierRanking();
+    private final Set<String> refusedFrontiers = new HashSet<>();
     private HunterFrontier next;
     private boolean resuming;
     private boolean fieldPending;
@@ -85,6 +87,7 @@ public final class HunterBranchChoice {
 
     void reset() {
         reveal.reset();
+        refusedFrontiers.clear();
         resuming = false;
         saved = null;
         next = null;
@@ -110,11 +113,12 @@ public final class HunterBranchChoice {
     public HunterFrontier best(boolean crossingSelected) {
         linkUnseenFrontiers();
         HunterFrontier waiting = branchParkedForCrossing(crossingSelected);
-        if (waiting != null) return waiting;
+        if (waiting != null) return from("parked-crossing", waiting);
         HunterFrontier requested = requestedFrontier();
-        if (requested != null) return requested;
+        if (requested != null) return from("requested", requested);
         HunterFrontier found = resuming ? bestResumable() : bestFresh();
-        return found != null || fieldPending ? found : lineReachBranch();
+        if (found != null || fieldPending) return from("ranked", found);
+        return from("line", lineReachBranch());
     }
 
     public HunterBranchRequest.Reason requestRefusal(HunterGrid grid, String branchId) {
@@ -162,6 +166,13 @@ public final class HunterBranchChoice {
         return count;
     }
 
+    public HunterFrontierRanking ranking() { return ranking; }
+
+    private HunterFrontier from(String source, HunterFrontier chosen) {
+        if (chosen != null) ranking.source(source);
+        return chosen;
+    }
+
     boolean settle(String id, String kind) { return settle(id, kind, kind); }
 
     boolean settle(String id, String kind, String reason) {
@@ -193,12 +204,13 @@ public final class HunterBranchChoice {
     public boolean frontierReady(boolean crossingSelected) {
         fieldPending = false;
         waitingIds.clear();
+        ranking.reset();
         next = best(crossingSelected);
         if (next != null) return true;
         if (fieldPending) return false;
         if (saved == null) return requestSavedFrontier();
         if (!saved.isDone()) return false;
-        try { next = saved.join(); }
+        try { next = from("saved", saved.join()); }
         catch (RuntimeException ex) {
             runtime.log("FRONTIER_READ_FAILED reason=" + ex.getMessage());
             saved = null;
@@ -206,7 +218,7 @@ public final class HunterBranchChoice {
         }
         if (next == null && !resuming) return startResuming();
         if (next == null) {
-            next = deferredFallback();
+            next = from("deferred", deferredFallback());
             return !fieldPending;
         }
         return savedFrontierUsable();
@@ -324,18 +336,15 @@ public final class HunterBranchChoice {
         if (grid == null) return null;
         Long2ByteOpenHashMap cells = new Long2ByteOpenHashMap();
         List<FrontierCandidate> candidates = candidates(closeBranchesSettledByRule(grid, eligible));
-        RatedFrontier best = null;
-        Comparator<RatedFrontier> ranking = Comparator.comparingInt(RatedFrontier::attempts)
-            .thenComparing(Comparator.comparingDouble(RatedFrontier::score).reversed()).thenComparingLong(RatedFrontier::order);
+        ranking.reset();
         for (FrontierCandidate candidate : candidates) {
             HunterFrontier branch = candidate.branch();
             double length = navigation.travelDistance(grid, player.x() / 16, player.z() / 16, branch.target(), cells);
             if (!knownFrontierPath(grid, branch, length)) continue;
             long order = grid.trailMap().order(branch.segment().isEmpty() ? branch.id() : branch.segment());
-            RatedFrontier rated = new RatedFrontier(branch, attemptsOf.applyAsInt(branch), branch.priority() / (1 + length), order);
-            if (best == null || ranking.compare(rated, best) < 0) best = rated;
+            ranking.add(new HunterFrontierRanking.RatedFrontier(branch, attemptsOf.applyAsInt(branch), branch.priority() / (1 + length), order));
         }
-        return best == null ? null : best.branch();
+        return ranking.best();
     }
 
     private List<RankedBranch> closeBranchesSettledByRule(HunterGrid grid, Predicate<HunterFrontier> eligible) {
@@ -352,7 +361,13 @@ public final class HunterBranchChoice {
         return open;
     }
 
-    private boolean revealing(HunterGrid grid, HunterFrontier branch) { return ledger.unseen(branch.id()) || reveal.candidate(grid, branch); }
+    private boolean revealing(HunterGrid grid, HunterFrontier branch) {
+        if (ledger.unseen(branch.id())) return true;
+        boolean candidate = reveal.candidate(grid, branch);
+        if (candidate) refusedFrontiers.remove(branch.id());
+        else refusedFrontiers.add(branch.id());
+        return candidate;
+    }
 
     private List<FrontierCandidate> candidates(List<RankedBranch> open) {
         int radius = navigation.paths().radius();
@@ -476,6 +491,7 @@ public final class HunterBranchChoice {
         if (!resuming) ledger.parkedIds().stream().filter(id -> !ledger.woken(id, observations::trailCellsNear)).forEach(excluded::add);
         excluded.addAll(unknownFrontiers);
         excluded.addAll(visitedFrontiers);
+        excluded.addAll(refusedFrontiers);
         ledger.parkedIds().stream().filter(id -> ledger.unseen(id) && !unseenReady(id)).forEach(excluded::add);
         if (grid == null) return excluded;
         for (String id : grid.traversed()) { excluded.add(id + ":A"); excluded.add(id + ":B"); }
@@ -489,9 +505,10 @@ public final class HunterBranchChoice {
     }
 
     private boolean savedFrontierUsable() {
+        HunterGrid grid = runtime.regions().grid();
+        if (grid != null && !revealing(grid, next)) return discardSavedFrontier();
         linkUnseenAlias(next);
         if (!retryReady(next)) return discardSavedFrontier();
-        HunterGrid grid = runtime.regions().grid();
         if (grid != null && visitedBand(grid, next)) {
             if (visitedFrontiers.add(next.id())) {
                 runtime.log("FRONTIER_SKIPPED_VISITED id=" + next.id() + " distance=" + navigation.distance(next.target()));
@@ -519,8 +536,6 @@ public final class HunterBranchChoice {
     private record Settlement(String kind, String reason) {}
 
     private record RankedBranch(HunterFrontier branch, int rank) {}
-
-    private record RatedFrontier(HunterFrontier branch, int attempts, double score, long order) {}
 
     private record FrontierCandidate(HunterFrontier branch, double bound, int rank) {}
 

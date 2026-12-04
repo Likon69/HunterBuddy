@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.route.acquisition;
 
+import com.hunterbuddy.behavior.hunter.journal.trace.HunterFrontierChosen;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterWorldSession;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterBranchRequest;
 import com.hunterbuddy.behavior.hunter.crossing.returns.HunterArrivalPortalKind;
@@ -319,7 +320,7 @@ public final class HunterAcquireTrail extends Action {
             route.runState().waiting("no private trail in sight (highway excluded)", ctx.tick());
             return new Running("no private trail band under the player in the look direction");
         }
-        route.choice().selectNext();
+        HunterFrontierChosen.note(route, route.choice().selectNext());
         route.branch().chooseFrontier(route.choice().next());
         route.branch().reopenFrontiers();
         if (route.acquisition().arrival()) route.crossingLearning().nothingFoundAfterCrossing();

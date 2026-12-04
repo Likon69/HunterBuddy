@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.route.branches;
 
+import com.hunterbuddy.behavior.hunter.journal.trace.HunterFrontierChosen;
 import com.hunterbuddy.behavior.core.runtime.Action;
 import com.hunterbuddy.behavior.core.result.FailureCode;
 import com.hunterbuddy.behavior.core.result.ExitReason;
@@ -39,6 +40,7 @@ public final class HunterChooseFrontier extends Action {
                 return Success.INSTANCE;
             }
             int count = route.choice().selectNext();
+            HunterFrontierChosen.note(route, count);
             route.branch().chooseFrontier(route.choice().next());
             if (route.choice().unknownPath(route.branch().frontier())) route.branch().beginLineReach(route.branch().frontier());
             route.branch().reopenFrontiers();
@@ -47,10 +49,6 @@ public final class HunterChooseFrontier extends Action {
             route.navigation().paths().forget();
             HunterPathResult<Long> waypoint = route.movement().travelWaypoint(route.choice().next().target(), "FRONTIER_PATH id=" + route.choice().next().id());
             if (!(waypoint instanceof HunterPathResult.Pending<Long>)) route.movement().aim(waypoint.require(), ctx);
-            route.runtime().log("FRONTIER_SELECTED id=" + route.choice().next().id() + " priority=" + route.choice().next().priority()
-                + " travelCost=" + (1 + route.navigation().travelDistance(route.runtime().regions().grid(), route.player().x() / 16, route.player().z() / 16,
-                    route.choice().next().target()))
-                + " attempt=" + count);
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
