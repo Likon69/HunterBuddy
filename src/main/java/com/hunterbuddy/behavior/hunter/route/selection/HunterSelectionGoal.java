@@ -10,7 +10,9 @@ final class HunterSelectionGoal {
     static final double TOLERANCE = ARRIVAL;
     static final double RENEW_MARGIN_BLOCKS = 16;
     static final int MAX_PASSES = 3;
+    static final double END_LINE_BLOCKS = 2 * BaritoneElytraTo.ARRIVAL_RANGE;
     static final double PASS_RADIUS = ARRIVAL + RENEW_MARGIN_BLOCKS / 16;
+    static final double END_AIR_BLOCKS = PASS_RADIUS * 16;
 
     record Goal(List<HunterGroundPoint> path, int cut) {}
 
