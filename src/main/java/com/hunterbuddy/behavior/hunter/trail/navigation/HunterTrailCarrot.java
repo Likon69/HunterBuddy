@@ -66,15 +66,19 @@ public final class HunterTrailCarrot {
     }
 
     public HunterPathResult<List<HunterGroundPoint>> toward(HunterGroundPoint from, Goal goal, double distance) {
+        return toward(from, goal, distance, List.of());
+    }
+
+    public HunterPathResult<List<HunterGroundPoint>> toward(HunterGroundPoint from, Goal goal, double distance, List<HunterGroundPoint> onward) {
         unchecked = false;
         blockedAhead = false;
         HunterPathResult<List<HunterGroundPoint>> arrival = arrival(from, goal.point(), this::permitted);
         if (!(arrival instanceof HunterPathResult.Ready<List<HunterGroundPoint>> ready)) return arrival;
         Reach reach = new Reach(distance, this::permitted);
-        List<HunterGroundPoint> path = joined(ready.value(), openRun(goal.point(), goal.heading(), reach));
+        List<HunterGroundPoint> path = onward.isEmpty() ? ready.value() : joined(ready.value(), onward);
         List<HunterGroundPoint> carrot = reaching(path, from, reach);
         extended = carrot.isEmpty() || from.distanceTo(carrot.getLast()) < threshold();
-        if (extended) carrot = extendedPoint(ready.value(), from, goal, distance);
+        if (extended) carrot = path;
         if (entersHighway(goal))
             return new HunterPathResult.None<>(HunterPathReason.HIGHWAY);
         return new HunterPathResult.Ready<>(remember(carrot));
@@ -145,11 +149,6 @@ public final class HunterTrailCarrot {
     private static HunterGroundPoint pointBeyond(Goal goal, double extension) {
         return new HunterGroundPoint(goal.point().x() + Math.cos(goal.heading()) * extension,
             goal.point().z() + Math.sin(goal.heading()) * extension);
-    }
-
-    private List<HunterGroundPoint> extendedPoint(List<HunterGroundPoint> arrival, HunterGroundPoint from, Goal goal, double distance) {
-        double extension = Math.max(distance, minimumExtension(goal, from));
-        return joined(arrival, List.of(pointBeyond(goal, extension)));
     }
 
     private boolean entersHighway(Goal goal) {

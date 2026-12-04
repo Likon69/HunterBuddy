@@ -13,6 +13,7 @@ import com.hunterbuddy.behavior.hunter.journal.trace.HunterSecondGate;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterFrontPath;
+import com.hunterbuddy.behavior.hunter.trail.navigation.HunterKnownPaths;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCellKnowledge;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
@@ -187,8 +188,11 @@ final class HunterFlightCarrot {
         }
         HunterGroundPoint point = new HunterGroundPoint(goal.getX() + 0.5, goal.getZ() + 0.5);
         if (pointGoal == null || !pointGoal.point().equals(point)) pointGoal = HunterTrailCarrot.oriented(point, route.movement().headingToward(goal), new HunterGroundPoint(sensors.x(), sensors.z()));
+        HunterKnownPaths.Travel travel = route.navigation().paths().current();
+        List<HunterGroundPoint> onward = travel == null ? List.of() : travel.beyondWaypoint(HunterCell.key(goal.getX() >> 4, goal.getZ() >> 4)).stream()
+            .map(cell -> new HunterGroundPoint(HunterCell.x(cell) * 16.0 + 8, HunterCell.z(cell) * 16.0 + 8)).toList();
         HunterPathResult<List<HunterGroundPoint>> result = trail.toward(new HunterGroundPoint(sensors.x(), sensors.z()),
-            pointGoal, distance);
+            pointGoal, distance, onward);
         logCarrotSide(result, sensors);
         return aimed(result, sensors, distance);
     }

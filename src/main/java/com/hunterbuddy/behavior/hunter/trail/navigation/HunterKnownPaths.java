@@ -382,5 +382,9 @@ public final class HunterKnownPaths {
     public long target() { return target; }
 
         void advanceWaypoint() { index++; }
+
+        public List<Long> beyondWaypoint(long waypoint) {
+            return cells.get(index) == waypoint && index + 1 < cells.size() ? List.copyOf(cells.subList(index + 1, cells.size())) : List.of();
+        }
 }
 }
