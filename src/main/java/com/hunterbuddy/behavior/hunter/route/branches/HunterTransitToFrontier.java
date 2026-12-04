@@ -12,6 +12,7 @@ import com.hunterbuddy.behavior.hunter.flight.travel.HunterMovement;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterPathResult;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
+import net.minecraft.util.math.BlockPos;
 import com.hunterbuddy.behavior.hunter.spatial.ChunkEra;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.trail.following.HunterViewEnd;
@@ -36,7 +37,12 @@ public final class HunterTransitToFrontier extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            reached |= arrival.reached(route.navigation().point(route.branch().frontier().target(), ctx.sensors().feetY()), HunterMoveKind.TRANSIT);
+            BlockPos end = route.navigation().point(route.branch().frontier().target(), ctx.sensors().feetY());
+            reached |= arrival.reached(end, HunterMoveKind.TRANSIT);
+            if (!reached && arrival.withinFlightRange(end)) {
+                arrival.finishFlightPoint();
+                reached = true;
+            }
             if (!reached) {
                 HunterPathResult<Long> waypoint = route.movement().travelWaypoint(route.branch().frontier().target(), "FRONTIER_PATH id=" + route.branch().frontier().id());
                 if (waypoint instanceof HunterPathResult.Pending<Long>) return new Running("waiting for the known-terrain frontier path");

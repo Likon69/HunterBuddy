@@ -5,6 +5,7 @@ import com.hunterbuddy.behavior.hunter.flight.following.HunterPathBlockage;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterSettings;
 import com.hunterbuddy.behavior.mc.navigation.BaritoneBridge;
+import com.hunterbuddy.behavior.nodes.flight.BaritoneElytraTo;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import com.hunterbuddy.behavior.hunter.search.HunterSearchSlots;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRunState;
@@ -199,6 +200,13 @@ public final class HunterMovement {
             (HunterCell.z(turn) - HunterCell.z(branch.lastKnown())) * 16.0);
         return navigation.highways().distance(session.dimension(), turn) - navigation.highways().distance(session.dimension(),
             branch.lastKnown()) > 0.5 * distance;
+    }
+
+    public boolean withinFlightRange(BlockPos point) {
+        double straight = Math.hypot(player.x() - point.getX(), player.z() - point.getZ());
+        HunterKnownPaths.Travel travel = navigation.paths().current();
+        double onPath = travel == null || travel.target() != cellOf(point) ? straight : travel.remaining(player.x() / 16, player.z() / 16) * 16;
+        return straight <= BaritoneElytraTo.ARRIVAL_RANGE && onPath <= BaritoneElytraTo.ARRIVAL_RANGE;
     }
 
     public static long cellOf(BlockPos point) { return HunterCell.key(point.getX() >> 4, point.getZ() >> 4); }
