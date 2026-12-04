@@ -1,14 +1,10 @@
 package com.hunterbuddy.behavior.hunter.journal.trace;
 
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
+import com.hunterbuddy.behavior.hunter.route.acquisition.HunterArrivalStored;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
-import com.hunterbuddy.behavior.hunter.spatial.ChunkEra;
-import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
-import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 
 public final class HunterArrivalModern {
     static final int SECTORS = 8;
@@ -16,22 +12,8 @@ public final class HunterArrivalModern {
     private HunterArrivalModern() {}
 
     public static String line(HunterRoute route, HunterGrid grid) {
-        int radius = Math.max(0, route.player().viewDistance() - 1);
-        int x = route.navigation().x();
-        int z = route.navigation().z();
-        List<int[]> cells = new ArrayList<>();
-        Set<String> trails = new HashSet<>();
-        for (int dx = -radius; dx <= radius; dx++) for (int dz = -radius; dz <= radius; dz++) {
-            if (dx * dx + dz * dz > radius * radius) continue;
-            long key = HunterCell.key(x + dx, z + dz);
-            HunterCell cell = grid.cell(x + dx, z + dz);
-            if (route.navigation().era(grid, route.session().dimension(), x + dx, z + dz) != ChunkEra.MODERN_STORED
-                || cell != null && cell.arrival() == HunterCell.Arrival.GEN || grid.wasFlown(key)) continue;
-            cells.add(new int[] {dx, dz});
-            String owner = grid.trailMap().owner(key);
-            if (owner != null) trails.add(owner);
-        }
-        return text(cells, trails.size(), radius);
+        HunterArrivalStored.Cells stored = HunterArrivalStored.around(route, grid);
+        return text(stored.offsets(), stored.trails().size(), stored.viewRadius());
     }
 
     public static String text(List<int[]> offsets, int trails, int viewRadius) {

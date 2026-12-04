@@ -41,6 +41,8 @@ public final class HunterAcquireTrail extends Action {
     private static final double ARRIVAL_VIEW_LOADED_RATIO = 0.9;
     private int arrivalOldChunks;
     private boolean arrivalModernLogged;
+    private String arrivalDecision;
+    private boolean arrivalViewReady;
     private int arrivalTrails;
     private boolean surfaceDecided;
     private long arrivalWaitStarted;
@@ -68,6 +70,8 @@ public final class HunterAcquireTrail extends Action {
         noReturnPortalLogged = false;
         arrivalOldChunks = 0;
         arrivalModernLogged = false;
+        arrivalDecision = null;
+        arrivalViewReady = false;
         arrivalTrails = 0;
         surfaceDecided = false;
     }
@@ -199,6 +203,7 @@ public final class HunterAcquireTrail extends Action {
             route.runtime().log(HunterArrivalModern.line(route, grid));
         }
         if (view != null) arrivalOldChunks = view.old();
+        if (view != null) arrivalViewReady = view.ready();
         if (view != null) arrivalTrails = view.trails();
         if (view != null && noTrace(view.ready(), !trailInView(grid, route.branch().acquisitionHeading()).found(), ordered(), route.crossingRun().crossingHold().lookOnly())
             && route.acquisition().crossingArrival() && route.passageZones().openCrossing() != null && arrivalPortalPresent(view)) return returnThroughArrivalPortal(ctx, view);
@@ -259,12 +264,25 @@ public final class HunterAcquireTrail extends Action {
         HunterSegment segment = route.navigation().nearest(grid, route.session().dimension(), route.navigation().x(), route.navigation().z(), heading,
             route.navigation().tuning(), ChunkEra.OLD_112, arrival);
         if (segment != null) return new InView(segment, null, null);
-        if (arrival && arrivalOldChunks == 0) return InView.NONE;
+        if (arrival && arrivalOldChunks == 0) return arrivalModernTrail(grid, heading);
         HunterBand band = arrival ? arrivalBand(grid) : band(grid, heading);
         if (band != null) return new InView(null, band, null);
         Long modern = route.navigation().modernTrail(grid, route.session().dimension(), route.navigation().x(), route.navigation().z(),
             route.player().viewDistance(), route.navigation().tuning(), route.settings().integer("modern-highway-corridor"));
         return modern == null ? InView.NONE : new InView(null, null, modern);
+    }
+
+    private InView arrivalModernTrail(HunterGrid grid, double heading) {
+        HunterArrivalStored.Cells stored = HunterArrivalStored.around(route, grid);
+        int margin = route.settings().integer("acquire-band-chunks");
+        HunterArrivalDisk.Outcome outcome = HunterArrivalDisk.decide(stored.offsets(), arrivalViewReady, stored.viewRadius(), margin, heading);
+        String text = outcome.text() + " viewReady=" + arrivalViewReady + " margin=" + margin + " view=" + stored.viewRadius()
+            + " flownWidth=" + HunterArrivalStored.FLOWN_WIDTH_CHUNKS + " flownNear=" + stored.flownNear() + " acted=false";
+        if (!text.equals(arrivalDecision)) {
+            arrivalDecision = text;
+            route.runtime().log("ARRIVAL_MODERN_DECISION " + text);
+        }
+        return InView.NONE;
     }
 
     private NodeResult acquireVisibleTrail(TickContext ctx, HunterGrid grid) {

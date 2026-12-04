@@ -167,14 +167,17 @@ public final class HunterNavigation {
         return true;
     }
 
+    public boolean modernStored(HunterGrid grid, HunterDimension dimension, int x, int z, int corridor) {
+        return chunks.era(grid, dimension, x, z) == ChunkEra.MODERN_STORED && localHighways.distance(dimension, x * 16.0 + 8, z * 16.0 + 8) > corridor;
+    }
+
     public Long modernTrail(HunterGrid grid, HunterDimension dimension, int x, int z, int radius, HunterTuning tuning, int corridor) {
         Long nearest = null;
         double best = Double.POSITIVE_INFINITY;
         for (int dx = -radius; dx <= radius; dx++) for (int dz = -radius; dz <= radius; dz++) {
             double distance = Math.hypot(dx, dz);
             if (distance > radius || distance >= best) continue;
-            if (chunks.era(grid, dimension, x + dx, z + dz) != ChunkEra.MODERN_STORED
-                || localHighways.distance(dimension, (x + dx) * 16.0 + 8, (z + dz) * 16.0 + 8) <= corridor) continue;
+            if (!modernStored(grid, dimension, x + dx, z + dz, corridor)) continue;
             nearest = HunterCell.key(x + dx, z + dz);
             best = distance;
         }
