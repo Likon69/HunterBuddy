@@ -10,11 +10,17 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-public record HunterSignal(Kind kind, int x, int y, int z, long seenAt, ChunkEra era, long count, Set<UUID> entities, String note) {
+public record HunterSignal(Kind kind, int x, int y, int z, long seenAt, ChunkEra era, long count, Set<UUID> entities, String note, long[] blocks) {
+    public static final int COUNTED_BLOCKS_LIMIT = 256;
+
     public HunterSignal {
         entities = entities == null ? Set.of() : Set.copyOf(entities);
         count = Math.max(Math.max(1, count), entities.size());
         note = note == null ? "" : note;
+    }
+
+    public HunterSignal(Kind kind, int x, int y, int z, long seenAt, ChunkEra era, long count, Set<UUID> entities, String note) {
+        this(kind, x, y, z, seenAt, era, count, entities, note, null);
     }
 
     public HunterSignal(Kind kind, int x, int y, int z, long seenAt, ChunkEra era, long count, Set<UUID> entities) {
@@ -61,7 +67,9 @@ public record HunterSignal(Kind kind, int x, int y, int z, long seenAt, ChunkEra
     public boolean active(long now, HunterSignalPolicy policy) {
         return !kind.live || now >= seenAt && now - seenAt <= policy.liveMs();
     }
-    public HunterSignal withEra(ChunkEra value) { return new HunterSignal(kind, x, y, z, seenAt, value, count, entities, note); }
+    public HunterSignal withEra(ChunkEra value) { return new HunterSignal(kind, x, y, z, seenAt, value, count, entities, note, blocks); }
+    public HunterSignal withBlocks(long[] value) { return new HunterSignal(kind, x, y, z, seenAt, era, count, entities, note, value); }
+    public HunterSignal withoutBlocks() { return blocks == null ? this : withBlocks(null); }
 
     public HunterSignal merge(HunterSignal other) {
         Set<UUID> ids = new HashSet<>(entities);

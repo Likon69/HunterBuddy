@@ -80,6 +80,7 @@ public final class HunterRuntime implements AutoCloseable, HunterRouteRuntime {
         found = new HunterFoundWatch(settings, world, regions, this::log, announce,
             site -> display.pin(site.waypoint(), site.dimension(), (int) Math.round(site.x()), (int) Math.round(site.z())));
         signals.fresh(found::notice);
+        signals.ownBlocks(found::ignores);
     }
 
     public void start() {

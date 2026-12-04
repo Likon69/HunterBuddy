@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import net.minecraft.client.MinecraftClient;
 
 public final class HunterSignalIntake implements AutoCloseable {
@@ -23,6 +24,7 @@ public final class HunterSignalIntake implements AutoCloseable {
     private final HunterSignalPerception signalPerception;
     private final HunterSignalSource signalSource;
     private final HunterOwnChunks ownChunks = new HunterOwnChunks();
+    private final HunterOwnCounted ownCounted = new HunterOwnCounted();
     private final Deque<PendingSignals> waitingSignals = new ArrayDeque<>();
     private long dropped;
 
@@ -36,9 +38,11 @@ public final class HunterSignalIntake implements AutoCloseable {
     }
 
     private Consumer<HunterSignal> fresh = signal -> { };
+    private Predicate<HunterSignal> ownBlocks = signal -> false;
 
     public HunterSignalSource source() { return signalSource; }
     public void fresh(Consumer<HunterSignal> value) { fresh = value; }
+    public void ownBlocks(Predicate<HunterSignal> value) { ownBlocks = value; }
     public void poll() { signalSource.poll(); }
     public void bind() { signalSource.bind(world.session(), world.dimension()); }
     public void clear() { signalSource.clear(); }
@@ -66,7 +70,9 @@ public final class HunterSignalIntake implements AutoCloseable {
         for (HunterSignal signal : batch.signals()) {
             if (!regions.ready(world.dimension(), grid, signal.chunkX(), signal.chunkZ())) { blocked.add(signal); continue; }
             HunterCell cell = grid.cell(signal.chunkX(), signal.chunkZ());
-            HunterSignal current = signal.era() == ChunkEra.UNSEEN && cell != null ? signal.withEra(cell.era()) : signal;
+            HunterSignal counted = ownCounted.without(signal, ownBlocks);
+            if (counted == null) continue;
+            HunterSignal current = counted.era() == ChunkEra.UNSEEN && cell != null ? counted.withEra(cell.era()) : counted;
             if (ownChunks.excludes(current, world.dimension(), grid)) continue;
             if (grid.putSignal(current, policy.regionLimit())) {
                 if (HunterDiagnostics.on()) log.accept(newSignalLine(current, policy));

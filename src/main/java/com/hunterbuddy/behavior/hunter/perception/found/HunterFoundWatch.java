@@ -63,6 +63,7 @@ public final class HunterFoundWatch {
     public void notice(HunterSignal signal) { fresh.add(signal); }
     public String seed(HunterFoundSite site) { return seeds.getOrDefault(site.waypoint(), ""); }
     public void ignore(Predicate<HunterSignal> value) { ignored = value; }
+    public boolean ignores(HunterSignal signal) { return ignored.test(signal); }
     public HunterFoundSite latest() { return latest; }
     public List<HunterFoundSite> reported() { return List.copyOf(reported); }
 
