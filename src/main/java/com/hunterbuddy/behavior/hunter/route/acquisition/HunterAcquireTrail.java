@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.route.acquisition;
 
+import com.hunterbuddy.behavior.hunter.journal.trace.HunterArrivalModern;
 import com.hunterbuddy.behavior.hunter.journal.trace.HunterFrontierChosen;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterWorldSession;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterBranchRequest;
@@ -39,6 +40,7 @@ public final class HunterAcquireTrail extends Action {
     private static final int ARRIVAL_MIN_STAY_TICKS = 15 * 20;
     private static final double ARRIVAL_VIEW_LOADED_RATIO = 0.9;
     private int arrivalOldChunks;
+    private boolean arrivalModernLogged;
     private int arrivalTrails;
     private boolean surfaceDecided;
     private long arrivalWaitStarted;
@@ -65,6 +67,7 @@ public final class HunterAcquireTrail extends Action {
         arrivalViewLogged = false;
         noReturnPortalLogged = false;
         arrivalOldChunks = 0;
+        arrivalModernLogged = false;
         arrivalTrails = 0;
         surfaceDecided = false;
     }
@@ -190,6 +193,10 @@ public final class HunterAcquireTrail extends Action {
         ArrivalView view = route.acquisition().arrival() && (ctx.tick() - arrivalWaitStarted < ARRIVAL_VIEW_WAIT_TICKS || !arrivalViewLogged) ? arrivalView(grid) : null;
         if (view != null && ctx.tick() - arrivalWaitStarted < ARRIVAL_VIEW_WAIT_TICKS && !view.ready()) {
             return waiting(ctx, "waiting for the arrival view to load");
+        }
+        if (view != null && !arrivalModernLogged) {
+            arrivalModernLogged = true;
+            route.runtime().log(HunterArrivalModern.line(route, grid));
         }
         if (view != null) arrivalOldChunks = view.old();
         if (view != null) arrivalTrails = view.trails();
