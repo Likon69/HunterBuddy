@@ -291,6 +291,14 @@ public final class HunterAcquireTrail extends Action {
         return null;
     }
 
+    private NodeResult flyToNearestBranch(TickContext ctx) {
+        HunterSearchTarget nearest = HunterNearestBranch.find(route, ctx.sensors().feetY());
+        if (nearest == null) return null;
+        route.runtime().log("NEAREST_BRANCH_AFTER_ARRIVAL node=" + route.acquisition().arrivalNode() + " branch=" + nearest.id());
+        route.search().begin(new HunterSearchRequest(route.session().dimension(), ctx.tick(), HunterSearchRequest.Reason.CROSSING_ARRIVAL));
+        return new Running("flying to the nearest known branch");
+    }
+
     private NodeResult acquireSavedFrontier(TickContext ctx) {
         HunterCrossing crossing = route.passageZones().openCrossing();
         if (crossing != null && !(route.acquisition().arrival() && ordered())) {
@@ -306,15 +314,15 @@ public final class HunterAcquireTrail extends Action {
         }
         boolean ready = route.choice().frontierReady(route.crossingRun().skipSelected());
         route.acquisition().noteFrontierWait(!ready);
-        if (!ready) return waiting(ctx, "waiting for saved private frontier");
+        if (!ready) {
+            if (frontierWait.open()) route.runtime().log("FRONTIER_WAIT " + route.choice().waitReason());
+            NodeResult nearest = route.acquisition().arrival() && !route.choice().fieldPending() ? flyToNearestBranch(ctx) : null;
+            return nearest != null ? nearest : waiting(ctx, "waiting for saved private frontier");
+        }
         if (route.choice().next() == null) {
             if (frontierWait.open()) HunterFrontierWait.note(route);
-            HunterSearchTarget nearest = route.acquisition().arrival() ? HunterNearestBranch.find(route, ctx.sensors().feetY()) : null;
-            if (nearest != null) {
-                route.runtime().log("NEAREST_BRANCH_AFTER_ARRIVAL node=" + route.acquisition().arrivalNode() + " branch=" + nearest.id());
-                route.search().begin(new HunterSearchRequest(route.session().dimension(), ctx.tick(), HunterSearchRequest.Reason.CROSSING_ARRIVAL));
-                return new Running("flying to the nearest known branch");
-            }
+            NodeResult nearest = route.acquisition().arrival() ? flyToNearestBranch(ctx) : null;
+            if (nearest != null) return nearest;
             route.acquisition().noteNoTrailAvailable();
             route.choice().retryFrontierRead();
             route.runState().waiting("no private trail in sight (highway excluded)", ctx.tick());
