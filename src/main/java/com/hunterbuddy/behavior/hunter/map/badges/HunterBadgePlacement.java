@@ -34,18 +34,20 @@ final class HunterBadgePlacement {
 
     private final HunterAtlasBadges.Frame input;
     private final ToIntFunction<String> textWidth;
+    private final HunterBadgeMemory memory;
     private final Map<HunterScreenBox, Placed> placed = new LinkedHashMap<>();
     private final List<Item> chipped = new ArrayList<>();
     private final HunterBoxGrid fixed = new HunterBoxGrid();
     private final HunterBoxGrid taken = new HunterBoxGrid();
 
-    private HunterBadgePlacement(HunterAtlasBadges.Frame input, ToIntFunction<String> textWidth) {
+    private HunterBadgePlacement(HunterAtlasBadges.Frame input, ToIntFunction<String> textWidth, HunterBadgeMemory memory) {
         this.input = input;
+        this.memory = memory;
         this.textWidth = textWidth;
         input.obstacles().forEach(fixed::add);
     }
 
-    static List<HunterAtlasBadge> run(HunterAtlasBadges.Frame input, ToIntFunction<String> textWidth) { return new HunterBadgePlacement(input, textWidth).result(); }
+    static List<HunterAtlasBadge> run(HunterAtlasBadges.Frame input, ToIntFunction<String> textWidth, HunterBadgeMemory memory) { return new HunterBadgePlacement(input, textWidth, memory).result(); }
 
     static int byFirstMark(HunterAtlasScene.Group first, HunterAtlasScene.Group second) {
         HunterAtlasData.Mark a = first.marks().getFirst(), b = second.marks().getFirst();
@@ -88,6 +90,11 @@ final class HunterBadgePlacement {
     private void settle(Item item, Deque<Item> queue) {
         if (!input.area().contains(item.anchor().x(), item.anchor().z())) return;
         HunterScreenBox centred = box(item, 0, 0);
+        if (!memory.candidates(item.group()).isEmpty() && free(centred, HunterBadgeMemory.ROUNDING + 1)) { placed.put(centred, new Placed(item, centred)); taken.add(centred); return; }
+        for (HunterBadgeMemory.Offset kept : memory.candidates(item.group())) {
+            HunterScreenBox remembered = box(item, kept.dx(), kept.dz());
+            if (free(remembered)) { placed.put(remembered, new Placed(item, remembered)); taken.add(remembered); return; }
+        }
         for (int ring = 0; ring <= REACH; ring++) for (int[] direction : ring == 0 ? new int[][] {{0, 0}} : DIRECTIONS) {
             HunterScreenBox candidate = box(item, direction[0] * ring * (item.width() + GAP), direction[1] * ring * (item.height() + GAP));
             if (free(candidate)) { placed.put(candidate, new Placed(item, candidate)); taken.add(candidate); return; }
@@ -100,9 +107,11 @@ final class HunterBadgePlacement {
         queue.addFirst(merged(item, touching.item()));
     }
 
-    private boolean free(HunterScreenBox candidate) {
+    private boolean free(HunterScreenBox candidate) { return free(candidate, 0); }
+
+    private boolean free(HunterScreenBox candidate, int extra) {
         if (!candidate.within(input.area())) return false;
-        return !fixed.touches(candidate, GAP) && !taken.touches(candidate, 1);
+        return !fixed.touches(candidate, GAP + extra) && !taken.touches(candidate, 1 + extra);
     }
 
     private HunterScreenBox box(Item item, int dx, int dz) {

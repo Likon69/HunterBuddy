@@ -18,6 +18,7 @@ public final class HunterAtlasBadges implements HunterAtlasGroupHits {
 
     private static final String WIDTH_PROBE = "W+0";
     private volatile List<HunterAtlasBadge> placed = List.of();
+    private final HunterBadgeMemory memory = new HunterBadgeMemory();
     private Frame key;
     private int keyWidth;
 
@@ -26,7 +27,8 @@ public final class HunterAtlasBadges implements HunterAtlasGroupHits {
         if (frame.equals(key) && width == keyWidth) return;
         key = frame;
         keyWidth = width;
-        placed = HunterBadgePlacement.run(frame, textWidth);
+        placed = HunterBadgePlacement.run(frame, textWidth, memory);
+        memory.keep(placed);
     }
 
     public List<HunterAtlasBadge> placed() { return placed; }
