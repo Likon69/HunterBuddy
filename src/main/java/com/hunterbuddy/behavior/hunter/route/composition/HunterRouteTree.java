@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.route.composition;
 
+import java.util.function.BooleanSupplier;
 import com.hunterbuddy.behavior.hunter.route.lead.HunterLeadCross;
 import com.hunterbuddy.behavior.hunter.route.lead.HunterLeadCrossFinished;
 import com.hunterbuddy.behavior.hunter.route.lead.HunterLeadCrossGuard;
@@ -283,8 +284,12 @@ public final class HunterRouteTree {
     }
 
     public static Guard crossingDueNow(HunterRoute route) {
-        return new Guard(new Condition("crossing-due-now", sensors -> route.crossingRun().crossingDueNow()), fallback("CROSSING_NOW", parkThenCross(route),
-            noteRouteFailure(route, "CROSSING_NOW"))).stayWhile(new Condition("crossing-not-yet-selected", sensors -> route.crossingRun().crossingNotSelected()));
+        return crossingDueNow(route, () -> true);
+    }
+
+    public static Guard crossingDueNow(HunterRoute route, BooleanSupplier allowed) {
+        return new Guard(new Condition("crossing-due-now", sensors -> allowed.getAsBoolean() && route.crossingRun().crossingDueNow()), fallback("CROSSING_NOW", parkThenCross(route),
+            noteRouteFailure(route, "CROSSING_NOW"))).stayWhile(new Condition("crossing-not-yet-selected", sensors -> allowed.getAsBoolean() && route.crossingRun().crossingNotSelected()));
     }
 
     private static Node requestDue(HunterRoute route) {
