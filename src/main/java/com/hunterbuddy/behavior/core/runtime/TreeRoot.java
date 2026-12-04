@@ -356,6 +356,7 @@ public final class TreeRoot {
         }
         if (result instanceof Success && hooks.build().successfulHook() == Hook.IDLE) {
             recovery.reset();
+            ctx.transitions().progress();
             beginAttempt();
             return;
         }
@@ -482,6 +483,7 @@ public final class TreeRoot {
             "windowMs=" + ctx.monitor().windowMs() + " inactiveMs=" + ctx.monitor().inactiveMs());
         if (recovery.restartReady()) {
             recovery.reset();
+            ctx.transitions().progress();
         }
     }
 
