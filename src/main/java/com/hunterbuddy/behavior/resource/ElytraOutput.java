@@ -122,6 +122,8 @@ public final class ElytraOutput {
             && flight == Flight.NONE && !bridge.capture().inControl()) launch(target);
     }
     public boolean attached() { return mode != Mode.IDLE; }
+    public String leaseOwner() { return lease == null ? "none" : lease.owner(); }
+
     public boolean noRockets() { return owns() && (!rockets || lease == null || lease.state() != LeaseState.GRANTED); }
     public boolean borrowed() { return mode == Mode.YIELDING; }
 

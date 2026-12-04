@@ -36,6 +36,7 @@ final class HunterFlightCarrot {
     private static final int EXCEPTION_LIMIT_TICKS = 20;
     private final HunterRoute route;
     private final HunterTrailCarrot trail;
+    private final HunterFlightOwnerNote owner;
     private final HunterFollowCarrot follow;
     private final HunterAirApproach approach;
     private final HunterCruiseAltitude altitude;
@@ -68,6 +69,7 @@ final class HunterFlightCarrot {
         second = new HunterSecondGate(route.runState()::clockTick);
         altitude = new HunterCruiseAltitude(route.world());
         this.trail = trail;
+        owner = new HunterFlightOwnerNote(route);
         follow = new HunterFollowCarrot(route);
         approach = new HunterAirApproach(route, () -> approachPoint);
     }
@@ -114,6 +116,7 @@ final class HunterFlightCarrot {
             plan.course().followDestination(desired);
             route.pilot().noteGoal(desired);
             keepDesired();
+            owner.note(sensors, desired);
             exceptionTicks = 0;
             lastExceptionTick = Long.MIN_VALUE;
         } catch (RuntimeException ex) {

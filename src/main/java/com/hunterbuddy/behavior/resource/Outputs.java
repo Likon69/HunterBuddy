@@ -97,6 +97,7 @@ public final class Outputs {
         if (rockets) requireLease(owner, Resource.ROCKETS);
         return Objects.requireNonNull(elytra).apply(lease, destination, rockets, takeoff);
     }
+    public String elytraOwner() { return elytra == null ? "none" : elytra.leaseOwner(); }
     public boolean ownElytra() { return elytra != null && elytra.owns(); }
     public boolean completedElytra(BlockPos target) { return elytra != null && elytra.completed(target); }
     public boolean launchedElytra(BlockPos target) { return elytra != null && elytra.launched(target); }
