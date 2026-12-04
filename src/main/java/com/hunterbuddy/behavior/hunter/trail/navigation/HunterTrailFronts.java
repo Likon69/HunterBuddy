@@ -26,7 +26,7 @@ public final class HunterTrailFronts {
     public long flushes() { return flushes; }
 
     public void refresh(HunterGrid grid, long cell, int pending) {
-        held = chunks.mapOpen();
+        held = false;
         if (held) return;
         if (grid.perceptionRevision() != revision) {
             trails.clear();
