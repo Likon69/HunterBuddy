@@ -70,14 +70,15 @@ final class HunterEndRetention {
         return true;
     }
 
-    public void confirm(long cell) {
+    public void confirm(long cell, boolean lost) {
         for (HunterNode node : skips.get()) {
             if (node.dimension() != session.dimension() || node.kind() != HunterNode.Kind.END
                 || Math.hypot(node.chunkX() - HunterCell.x(cell), node.chunkZ() - HunterCell.z(cell)) >= navigation.vd()) continue;
             node.noteConfirmedEnd(true);
+            if (lost) node.noteLostEnd(true);
             HunterGrid grid = runtime.regions().grid(node.dimension());
             HunterNode current = grid == null ? null : grid.nodes().get(node.id());
-            if (current != null) { current.noteConfirmedEnd(true); grid.touch(current.chunkX(), current.chunkZ()); }
+            if (current != null) { current.noteConfirmedEnd(true); if (lost) current.noteLostEnd(true); grid.touch(current.chunkX(), current.chunkZ()); }
         }
     }
 }

@@ -38,6 +38,7 @@ public final class HunterNode {
     private boolean inspected;
     private boolean late;
     private boolean confirmedEnd;
+    private boolean lostEnd;
     private Skip skip;
     public static final String USER_FRAME = "user:";
     private transient long queuedAt;
@@ -116,6 +117,7 @@ public final class HunterNode {
         copy.inspected = inspected;
         copy.late = late;
         copy.confirmedEnd = confirmedEnd;
+        copy.lostEnd = lostEnd;
         copy.skip = skip;
         copy.queuedAt = queuedAt;
         copy.evaluation().noteRatio(evaluation().crossingRatio());
@@ -138,6 +140,7 @@ public final class HunterNode {
     public HunterShadow shadow() { return shadow; }
     public boolean late() { return late; }
     public boolean confirmedEnd() { return confirmedEnd; }
+    public boolean lostEnd() { return lostEnd; }
     public List<String> reasons() { return java.util.Collections.unmodifiableList(reasons); }
     public List<String> segments() { return java.util.Collections.unmodifiableList(segments); }
     public String announced() { return announced; }
@@ -197,6 +200,7 @@ public final class HunterNode {
     public void retainPersistentStatus(HunterNode previous) {
         if (previous != null) announced = previous.announced;
         inspected |= previous != null && previous.inspected;
+        lostEnd = previous != null && previous.lostEnd && !confirmedEnd;
         confirmedEnd |= previous != null && previous.confirmedEnd;
         if (skip == null && previous != null) skip = previous.skip;
     }
@@ -209,6 +213,7 @@ public final class HunterNode {
     public void synchronizeStatus(HunterNode current) {
         if (current.skip != null) skip = current.skip;
         late = current.late;
+        lostEnd = current.confirmedEnd ? current.lostEnd : lostEnd;
         confirmedEnd |= current.confirmedEnd;
     }
 
@@ -228,6 +233,7 @@ public final class HunterNode {
     public void noteSkip(HunterNode.Skip value) { skip = value; }
     public void noteLate(boolean value) { late = value; }
     public void noteConfirmedEnd(boolean value) { confirmedEnd = value; }
+    public void noteLostEnd(boolean value) { lostEnd = value; }
     public void noteInspected(boolean value) { inspected = value; }
     public void noteQueuedAt(long value) { queuedAt = value; }
 }

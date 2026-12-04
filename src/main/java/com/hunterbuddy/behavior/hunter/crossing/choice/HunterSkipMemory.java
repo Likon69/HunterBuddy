@@ -257,7 +257,7 @@ public final class HunterSkipMemory {
         if (retained != null && node.skip() != null) retained.noteSkip(node.skip());
     }
 
-    public void confirmEnd(long cell) { ends.confirm(cell); }
+    public void confirmEnd(long cell, boolean lost) { ends.confirm(cell, lost); }
 
     private String forcedKey;
     private String farPortalLoggedFor;
@@ -351,11 +351,15 @@ public final class HunterSkipMemory {
         if (node.dimension() != session.dimension()) return "dimension";
         if (node.skip() != null) return "finished";
         if (node.late()) return "late";
-        if (node.kind() == HunterNode.Kind.END) return "end";
-        if (!decided) return "decision";
+        if (node.kind() == HunterNode.Kind.END && !localConfirmedEnd(node)) return "end";
+        if (!decided && !localConfirmedEnd(node)) return "decision";
         if (!eligible(node)) return "ineligible";
         if (!forced(node) && navigation.distance(HunterCell.key(node.chunkX(), node.chunkZ())) > settings.integer("crossing-now-chunks")) return "distance";
         return null;
+    }
+
+    static boolean localConfirmedEnd(HunterNode node) {
+        return node.kind() == HunterNode.Kind.END && node.confirmedEnd() && !node.lostEnd() && node.dimension() == HunterDimension.NETHER;
     }
 
     private boolean knownNowPath(HunterNode node, Long2ByteMap cells) {

@@ -315,7 +315,7 @@ public final class HunterBranchControl {
         double endCorridor = branch.era() == ChunkEra.MODERN_STORED ? settings.integer("modern-highway-corridor") : navigation.tuning().highwayTolerance();
         boolean nearHighway = spot.cell() != null && !(navigation.highways().distance(session.dimension(), spot.cell()) > endCorridor);
         boolean retained = confirmed && spot.cell() != null && !nearHighway && retainEndAt(spot);
-        if (confirmed && retained) skipMemory.confirmEnd(spot.cell());
+        if (confirmed && retained) skipMemory.confirmEnd(spot.cell(), endPlace == HunterEndPlace.LOST);
         if (confirmed && branch.segment() != null && grid != null) completeSegment(grid);
         if (hadBranch) concludeBranch(reason, confirmed || endPlace != HunterEndPlace.NONE, branchEndKind(endPlace, retained, nearHighway), confirmed);
         runtime.log("BRANCH_FINISHED confirmedEnd=" + confirmed + " reason=" + reason + " end=" + (retained ? spot.reason() : "none")
