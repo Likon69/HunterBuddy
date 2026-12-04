@@ -15,6 +15,10 @@ public final class HunterLeadWatch {
             HunterTrailEndSettle.settle(route);
             return;
         }
+        if (detour.held() && route.regear().started() && route.regear().needed()) {
+            detour.holdClock(route.runState().clockTick());
+            return;
+        }
         if (detour.held() && !detour.passageAtHome() && !(detour.crossingId() != null && route.crossingRun().skipSelected())) detour.markOver(over(route, detour));
     }
 

@@ -220,6 +220,11 @@ public final class HunterLineDetour {
 
     void noteNoBranch(long since) { noBranchSince = since; }
 
+    void holdClock(long tick) {
+        if (phase != Phase.FOLLOWING) phaseTick = tick;
+        noBranchSince = -1;
+    }
+
     void follow(String branch, long tick) {
         if (phase != Phase.FOLLOWING) phaseTick = tick;
         leadBranch = branch;
