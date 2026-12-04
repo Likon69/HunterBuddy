@@ -22,6 +22,11 @@ public final class HunterLeadWatch {
         if (detour.held() && !detour.passageAtHome() && !(detour.crossingId() != null && route.crossingRun().skipSelected())) detour.markOver(over(route, detour));
     }
 
+    public static void resumed(HunterRoute route, long tick) {
+        HunterLineDetour detour = route.lineRun().detour();
+        if (detour.held()) detour.holdClock(tick);
+    }
+
     private static boolean over(HunterRoute route, HunterLineDetour detour) {
         long tick = route.runState().clockTick();
         HunterGrid grid = route.runtime().regions().grid();

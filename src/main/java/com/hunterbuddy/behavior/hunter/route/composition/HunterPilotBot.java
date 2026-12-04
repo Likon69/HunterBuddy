@@ -15,6 +15,7 @@ import com.hunterbuddy.behavior.hunter.journal.run.HunterPreflightRead;
 import com.hunterbuddy.behavior.hunter.journal.run.HunterRunSummary;
 import com.hunterbuddy.behavior.hunter.journal.run.HunterRunTime;
 import com.hunterbuddy.behavior.hunter.map.screen.HunterMapSelection;
+import com.hunterbuddy.behavior.hunter.route.line.HunterLeadWatch;
 import com.hunterbuddy.behavior.hunter.route.resume.HunterResumeDecision;
 import com.hunterbuddy.behavior.hunter.route.resume.HunterResumeOutcome;
 import com.hunterbuddy.behavior.hunter.route.resume.HunterResumeStep;
@@ -131,6 +132,7 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
         identity = world.identity();
         outputs.mining().breakRule(new HunterMiningRule(route)::allows);
         outputs.mining().protectFromBaritone(List.of(Blocks.OBSIDIAN));
+        HunterLeadWatch.resumed(route, context.ticks().tick());
         var sensors = context.ticks().sensors();
         HunterResumeStep.apply(settings.resumeLimits(), HunterResumeDecision.posture(sensors.onGround(), sensors.gliding(), sensors.inWater() || sensors.submerged()),
             outputs.flight()::claimed, () -> outputs.flight().claim(context.owner(), () -> outputs.flight().minimumRockets()), runtime::log);
