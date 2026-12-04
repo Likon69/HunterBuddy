@@ -44,8 +44,9 @@ public final class HunterFrontGoal {
 
     private Goal selected(HunterFrontPath.Found found, Aim aim, LongPredicate unavailable) {
         List<Long> path = found.path();
+        boolean corridor = found.outcome() == HunterFrontPath.Outcome.RETURN;
         for (int at = path.size() - 1; at >= 0; at--) {
-            Optional<Long> cell = target(path.get(at), aim, unavailable);
+            Optional<Long> cell = corridor && open(path.get(at), aim, unavailable) ? Optional.of(path.get(at)) : target(path.get(at), aim, unavailable);
             if (cell.isPresent()) return new Goal(cell.get(), at, reason(found), null);
         }
         return null;
@@ -79,7 +80,11 @@ public final class HunterFrontGoal {
     }
 
     private static boolean usable(long cell, Aim aim, LongPredicate unavailable) {
-        return aim.inWindow(cell) && aim.trail(cell) && aim.blocks(cell) > BaritoneElytraTo.ARRIVAL_RANGE && !unavailable.test(cell);
+        return aim.trail(cell) && open(cell, aim, unavailable);
+    }
+
+    private static boolean open(long cell, Aim aim, LongPredicate unavailable) {
+        return aim.inWindow(cell) && aim.blocks(cell) > BaritoneElytraTo.ARRIVAL_RANGE && !unavailable.test(cell);
     }
 
     public String refusals(HunterFrontPath.Found found, Aim aim, LongPredicate unavailable) {
