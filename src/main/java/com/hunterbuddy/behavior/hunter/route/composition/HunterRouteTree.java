@@ -4,7 +4,10 @@ import java.util.function.BooleanSupplier;
 import com.hunterbuddy.behavior.hunter.route.lead.HunterLeadCross;
 import com.hunterbuddy.behavior.hunter.route.lead.HunterLeadCrossFinished;
 import com.hunterbuddy.behavior.hunter.route.lead.HunterLeadCrossGuard;
+import com.hunterbuddy.behavior.hunter.route.lead.HunterLeadLevel;
+import com.hunterbuddy.behavior.hunter.route.lead.HunterLeadLevelReturn;
 import com.hunterbuddy.behavior.hunter.route.lead.HunterLeadReturn;
+import com.hunterbuddy.behavior.hunter.route.lead.HunterLeadStackLost;
 import com.hunterbuddy.behavior.hunter.route.lead.HunterReleaseLead;
 import com.hunterbuddy.behavior.hunter.route.line.HunterResumeLine;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterAwaitUserCrossing;
@@ -232,6 +235,8 @@ public final class HunterRouteTree {
 
     private static List<Node> leadCrossing(HunterRoute route) {
         return List.of(
+            guard("lead-stack-lost", () -> HunterLeadLevel.stackLost(route), fallback("LEAD_STACK", new HunterLeadStackLost(route), noteRouteFailure(route, "LEAD_STACK"))),
+            guard("lead-level-return", () -> HunterLeadLevel.due(route), fallback("LEAD_LEVEL", new HunterLeadLevelReturn(route), noteRouteFailure(route, "LEAD_LEVEL"))),
             guard("lead-cross", () -> HunterLeadCrossGuard.due(route), fallback("LEAD_CROSS", new HunterLeadCross(route), noteRouteFailure(route, "LEAD_CROSS"))),
             guard("lead-return", () -> HunterLeadReturn.due(route), fallback("RETURN_CROSSING", new HunterChooseReturn(route), noteRouteFailure(route, "RETURN_CROSSING"))),
             guard("lead-return-exhausted", () -> HunterLeadReturn.exhaustedReason(route) != null, fallback("LEAD_RELEASE", new HunterReleaseLead(route), noteRouteFailure(route, "LEAD_RELEASE"))));

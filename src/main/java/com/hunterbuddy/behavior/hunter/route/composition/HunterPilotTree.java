@@ -79,6 +79,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import com.hunterbuddy.behavior.hunter.route.lead.HunterLeadCrossFinished;
+import com.hunterbuddy.behavior.hunter.route.lead.HunterLeadLevel;
+import com.hunterbuddy.behavior.hunter.route.lead.HunterLeadLevelReturn;
+import com.hunterbuddy.behavior.hunter.route.lead.HunterLeadStackLost;
 import com.hunterbuddy.behavior.hunter.route.lead.HunterRefollowLead;
 import com.hunterbuddy.behavior.hunter.route.line.HunterResumeLine;
 import static com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit.guard;
@@ -129,6 +132,8 @@ public final class HunterPilotTree {
             flyToOrderPoint(route),
             resumeSuspended(route),
             refollowLead(route),
+            leadStackLost(route),
+            leadLevelReturn(route),
             leadLineToResume(route),
             searchForGroups(route),
             relaunchWhenStalled(route),
@@ -310,6 +315,16 @@ public final class HunterPilotTree {
     private static Node refollowLead(HunterRoute route) {
         return guard("lead-refollow", () -> HunterRefollowLead.due(route),
             HunterTreeKit.fallback("LEAD_REFOLLOW", new HunterRefollowLead(route), new HunterNoteRouteFailure(route, "LEAD_REFOLLOW")));
+    }
+
+    private static Node leadStackLost(HunterRoute route) {
+        return guard("lead-stack-lost", () -> HunterLeadLevel.stackLost(route),
+            HunterTreeKit.fallback("LEAD_STACK", new HunterLeadStackLost(route), new HunterNoteRouteFailure(route, "LEAD_STACK")));
+    }
+
+    private static Node leadLevelReturn(HunterRoute route) {
+        return guard("lead-level-return", () -> HunterLeadLevel.due(route),
+            HunterTreeKit.fallback("LEAD_LEVEL", new HunterLeadLevelReturn(route), new HunterNoteRouteFailure(route, "LEAD_LEVEL")));
     }
 
     private static Node leadLineToResume(HunterRoute route) {

@@ -9,7 +9,8 @@ public final class HunterLeadCrossGuard {
 
     public static boolean due(HunterRoute route) {
         HunterLineDetour detour = route.lineRun().detour();
-        if (!detour.held() || detour.crossingId() != null || route.crossingRun().skipSelected()) return false;
+        if (!detour.held() || route.crossingRun().skipSelected()) return false;
+        if (detour.crossingId() != null && !(detour.crossed() && detour.depth() < HunterLineDetour.MAX_DEPTH)) return false;
         if (detour.trailEnd() == null) return detour.offeredPassage() != null;
         return HunterLeadCandidate.of(route).decide(detour.trailEnd()).allowedNow();
     }

@@ -10,6 +10,7 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.search.HunterSearchSlots;
 import com.hunterbuddy.behavior.hunter.search.HunterSearchState;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNode;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -37,7 +38,10 @@ public final class HunterLineDetour {
     private long phaseTick;
     private long noBranchSince = -1;
     private int follows;
+    public static final int MAX_DEPTH = 2;
+
     private String crossingId;
+    private final List<HunterDetourLevel> outer = new ArrayList<>();
     private boolean crossed;
     private HunterDetourPassages passages = HunterDetourPassages.NONE;
     private HunterNode offered;
@@ -72,6 +76,7 @@ public final class HunterLineDetour {
 
     public boolean resumable(Predicate<String> crossingFinished) {
         if (passageAtHome()) return false;
+        if (!outer.isEmpty()) return false;
         return kept != null && (crossingId == null ? otherDimension() || over || lastEnd != null : crossingFinished.test(crossingId));
     }
 
@@ -88,6 +93,10 @@ public final class HunterLineDetour {
     public HunterDetourPassages passages() { return passages; }
 
     public boolean passageAtHome() { return kept != null && passages.active() && !otherDimension(); }
+
+    public int depth() { return outer.size() + (crossingId == null ? 0 : 1); }
+
+    public boolean crossed() { return crossed; }
 
     public boolean passageSearchOpen() { return kept != null && crossingId == null && lastEnd == null && phase == Phase.FOLLOWING && !passages.active(); }
 
@@ -139,7 +148,49 @@ public final class HunterLineDetour {
     public boolean isOver() { return over; }
 
     public void beginCrossing(String id) {
-        if (kept != null) crossingId = id;
+        if (kept == null) return;
+        if (crossingId != null && crossed && outer.isEmpty()) {
+            outer.add(new HunterDetourLevel(crossingId, crossed, leadBranch, phase.name(), passages, session.dimension()));
+            crossed = false;
+            over = false;
+            lastEnd = null;
+            leadBranch = null;
+            passages = passages.ended();
+            runtime.log("LEAD_LEVEL_PUSH depth=" + (outer.size() + 1) + " crossing=" + id + " tried=" + passages.tried().size() + " follows=" + follows);
+        }
+        crossingId = id;
+    }
+
+    public boolean popLevel(long tick) {
+        if (kept == null || outer.isEmpty()) return true;
+        HunterDetourLevel level = outer.getLast();
+        if (level.dimension() != null && level.dimension() != session.dimension()) return false;
+        outer.removeLast();
+        List<String> tried = new ArrayList<>(level.passages().tried());
+        for (String node : passages.tried()) if (!tried.contains(node)) tried.add(node);
+        String finished = crossingId;
+        boolean returned = crossed;
+        crossingId = level.crossingId();
+        crossed = level.crossed();
+        leadBranch = level.leadBranch();
+        phase = Phase.valueOf(level.phase());
+        passages = new HunterDetourPassages(level.passages().current(), tried, level.passages().trail(), level.passages().lost());
+        over = false;
+        lastEnd = null;
+        offered = null;
+        offeredLine = null;
+        noBranchSince = -1;
+        phaseTick = tick;
+        runtime.log("LEAD_LEVEL_POP depth=" + depth() + " finished=" + finished + " returned=" + returned + " tried=" + tried.size() + " follows=" + follows);
+        return true;
+    }
+
+    public boolean levelFinished(Predicate<String> crossingFinished) {
+        return kept != null && !outer.isEmpty() && crossingId != null && crossingFinished.test(crossingId);
+    }
+
+    public boolean stackBroken(Predicate<String> known) {
+        return kept != null && outer.stream().anyMatch(level -> !known.test(level.crossingId()));
     }
 
     public void arrived(String id, long tick) {
@@ -154,7 +205,7 @@ public final class HunterLineDetour {
         runtime.log("LEAD_CROSSING_ARRIVED crossing=" + id);
     }
 
-    public boolean otherDimension() { return kept != null && kept.dimension() != session.dimension(); }
+    public boolean otherDimension() { return kept != null && (kept.dimension() != session.dimension() || !outer.isEmpty()); }
 
     void lineEnded() {
         follows = 0;
@@ -308,7 +359,7 @@ public final class HunterLineDetour {
     }
 
     public HunterKeptLineState state() {
-        return kept == null ? null : new HunterKeptLineState(kept, preLineSearch, portal, leadBranch, phase.name(), crossingId, passages, savedEnd(), follows);
+        return kept == null ? null : new HunterKeptLineState(kept, preLineSearch, portal, leadBranch, phase.name(), crossingId, passages, savedEnd(), follows, List.copyOf(outer), crossed);
     }
 
     public void restore(HunterKeptLineState saved, long tick) {
@@ -324,7 +375,8 @@ public final class HunterLineDetour {
         portal = saved.portal();
         leadBranch = saved.leadBranch();
         crossingId = saved.crossingId();
-        crossed = crossingId != null && otherDimension();
+        outer.addAll(saved.outer() == null ? List.of() : saved.outer());
+        crossed = !outer.isEmpty() && saved.crossed() != null ? saved.crossed() : crossingId != null && otherDimension();
         passages = saved.passages() == null ? HunterDetourPassages.NONE : saved.passages();
         follows = saved.follows();
         if (!passages.valid()) {
@@ -345,6 +397,7 @@ public final class HunterLineDetour {
         offered = null;
         offeredLine = null;
         crossingId = null;
+        outer.clear();
         crossed = false;
         lastEnd = null;
         over = false;

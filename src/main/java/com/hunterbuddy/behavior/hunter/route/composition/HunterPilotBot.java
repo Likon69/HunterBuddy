@@ -7,6 +7,7 @@ import com.hunterbuddy.behavior.bot.LiveWorldBot;
 import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.core.result.StopReport;
+import com.hunterbuddy.behavior.hunter.route.lead.HunterLeadDeath;
 import com.hunterbuddy.behavior.hunter.journal.activity.HunterJournal;
 import com.hunterbuddy.behavior.hunter.journal.alerts.HunterAlerts;
 import com.hunterbuddy.behavior.hunter.journal.run.HunterPreflight;
@@ -151,6 +152,7 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
         outputs.mining().protectFromBaritone(List.of());
         outputs.placement().airClicks(null);
         outputs.placement().airWaits(null);
+        if (route != null && report.reason() == ExitReason.DEAD) HunterLeadDeath.release(route);
         if (route != null && userEnded(report.reason())) {
             boolean crossingReleased = route.pilot().releaseSelectionCrossing();
             if (route.selection().active()) {
