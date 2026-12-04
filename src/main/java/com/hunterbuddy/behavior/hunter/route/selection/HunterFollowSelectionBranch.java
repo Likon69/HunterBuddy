@@ -34,8 +34,8 @@ final class HunterFollowSelectionBranch extends Action {
             HunterGroundPoint player = new HunterGroundPoint(ctx.sensors().x() / 16, ctx.sensors().z() / 16);
             String id = route.selection().plan().current().id();
             double width = HunterSelectionApex.width(route.selection().branch(id));
-            HunterSelectionPath.Flight flight = HunterSelectionPath.ahead(line, route.selection().plan().vertex(), player,
-                Math.max(route.movement().trailFlightDistance(), route.settings().decimal("native-min-carrot")) / 16);
+            double distance = Math.max(route.movement().trailFlightDistance(), route.settings().decimal("native-min-carrot")) / 16;
+            HunterSelectionPath.Flight flight = HunterSelectionPath.ahead(line, route.selection().plan().vertex(), player, distance);
             route.selection().vertex(flight.vertex());
             BlockPos end = route.navigation().point(line.getLast(), ctx.sensors().feetY());
             boolean branchReached = flight.finished() || flight.remaining() * 16 <= BaritoneElytraTo.ARRIVAL_RANGE
@@ -46,10 +46,8 @@ final class HunterFollowSelectionBranch extends Action {
             HunterGrid grid = route.runtime().regions().grid();
             if (grid == null) return fail(FailureCode.UNREACHABLE, "selected branch terrain unavailable");
             HunterFrontTerrain terrain = new HunterFrontTerrain(route.navigation(), route.player(), route.session(), route.pilot(), grid);
-            int held = route.selection().cutApex() < 0 ? -1 : route.selection().cutApex() - flight.vertex();
-            HunterSelectionApex.Cut apex = HunterSelectionApex.cut(flight.start(), flight.path(), width, BaritoneElytraTo.ARRIVAL_RANGE / 16, held);
-            if (apex.cut() && route.selection().noteCut(flight.vertex() + apex.apex())) route.runtime().log("SELECTION_TARGET_CUT branch=" + id + " apex=" + (flight.vertex() + apex.apex()));
-            List<HunterGroundPoint> points = apex.path().stream().map(point -> new HunterGroundPoint(point.x() * 16, point.z() * 16)).toList();
+            HunterSelectionGoal.Goal goal = HunterSelectionGoal.next(route.selection(), line, player, distance, width, flight, id, route.runtime()::log);
+            List<HunterGroundPoint> points = goal.path().stream().map(point -> new HunterGroundPoint(point.x() * 16, point.z() * 16)).toList();
             for (int i = 1; i < points.size(); i++) {
                 HunterGroundPoint from = points.get(i - 1), to = points.get(i);
                 if (!terrain.step(HunterCell.key((int) Math.floor(from.x() / 16), (int) Math.floor(from.z() / 16)),

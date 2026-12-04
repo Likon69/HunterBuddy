@@ -42,11 +42,17 @@ public final class HunterSelectionRun {
     private int budget;
     private boolean relaunched;
     private int cutNoted = -1;
+    private int goalCut = -1;
+    private int goalStart = -1;
 
     public boolean active() { return plan != null; }
     boolean relaunched() { return relaunched; }
     void noteRelaunched() { relaunched = true; }
     int cutApex() { return cutNoted; }
+    int goalCut() { return goalCut; }
+    void goalCut(int vertex) { goalCut = vertex; }
+    int goalStart() { return goalStart; }
+    void goalStart(int vertex) { goalStart = vertex; }
     boolean noteCut(int apex) {
         if (apex == cutNoted) return false;
         cutNoted = apex;
@@ -91,6 +97,8 @@ public final class HunterSelectionRun {
         phase = Phase.PENDING;
         relaunched = false;
         cutNoted = -1;
+        goalCut = -1;
+        goalStart = -1;
         prepared.clear();
         prepared.putAll(branches);
         line = List.of();
@@ -161,6 +169,8 @@ public final class HunterSelectionRun {
         phase = Phase.PENDING;
         relaunched = false;
         cutNoted = -1;
+        goalCut = -1;
+        goalStart = -1;
         waiting = false;
         line = List.of();
         goal = null;
