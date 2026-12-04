@@ -18,6 +18,10 @@ final class HunterSelectionApex {
     }
 
     static Cut cut(HunterGroundPoint start, List<HunterGroundPoint> path, double width, double arrival) {
+        return cut(start, path, width, arrival, -1);
+    }
+
+    static Cut cut(HunterGroundPoint start, List<HunterGroundPoint> path, double width, double arrival, int held) {
         double farthest = 0;
         int apex = -1;
         for (int at = 1; at < path.size(); at++) {
@@ -26,7 +30,7 @@ final class HunterSelectionApex {
                 farthest = distance;
                 apex = at;
             } else if (apex > 0 && distance <= farthest - width / 2) {
-                if (farthest > arrival) return new Cut(List.copyOf(path.subList(0, apex + 1)), apex);
+                if (farthest > arrival || apex == held && farthest > arrival - width / 2) return new Cut(List.copyOf(path.subList(0, apex + 1)), apex);
                 farthest = 0;
                 apex = -1;
             }

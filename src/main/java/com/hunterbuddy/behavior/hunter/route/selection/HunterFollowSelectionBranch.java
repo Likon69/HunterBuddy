@@ -36,7 +36,7 @@ final class HunterFollowSelectionBranch extends Action {
             double width = HunterSelectionApex.width(route.selection().branch(id));
             Integer rejoined = HunterSelectionRejoin.vertex(line, route.selection().plan().vertex(), player, width);
             if (rejoined != null) {
-                if (route.selection().skipSpan(route.selection().plan().vertex(), rejoined) == HunterSelectionRun.Span.AGAIN) return fail(FailureCode.REFUSED, "rejoin-skipped-again");
+                route.selection().skipSpan(route.selection().plan().vertex(), rejoined);
                 route.selection().vertex(rejoined);
             }
             HunterSelectionPath.Flight flight = HunterSelectionPath.ahead(line, route.selection().plan().vertex(), player,
@@ -49,7 +49,8 @@ final class HunterFollowSelectionBranch extends Action {
             HunterGrid grid = route.runtime().regions().grid();
             if (grid == null) return fail(FailureCode.UNREACHABLE, "selected branch terrain unavailable");
             HunterFrontTerrain terrain = new HunterFrontTerrain(route.navigation(), route.player(), route.session(), route.pilot(), grid);
-            HunterSelectionApex.Cut apex = HunterSelectionApex.cut(flight.start(), flight.path(), width, BaritoneElytraTo.ARRIVAL_RANGE / 16);
+            int held = route.selection().cutApex() < 0 ? -1 : route.selection().cutApex() - flight.vertex();
+            HunterSelectionApex.Cut apex = HunterSelectionApex.cut(flight.start(), flight.path(), width, BaritoneElytraTo.ARRIVAL_RANGE / 16, held);
             if (apex.cut() && route.selection().noteCut(flight.vertex() + apex.apex())) route.runtime().log("SELECTION_TARGET_CUT branch=" + id + " apex=" + (flight.vertex() + apex.apex()));
             List<HunterGroundPoint> points = apex.path().stream().map(point -> new HunterGroundPoint(point.x() * 16, point.z() * 16)).toList();
             for (int i = 1; i < points.size(); i++) {

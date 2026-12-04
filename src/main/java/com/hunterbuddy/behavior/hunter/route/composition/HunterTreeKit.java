@@ -72,11 +72,19 @@ public final class HunterTreeKit {
     }
 
     public static Node steadyFlight(HunterRoute route, Node waiting) {
+        return steadyFlight(route, waiting, () -> false);
+    }
+
+    public static Node steadyFlight(HunterRoute route, Node waiting, BooleanSupplier keepGliding) {
         HunterGlideClock clock = new HunterGlideClock(route.settings().integer("steady-flight-max-ticks"));
         return new Sequence("glide-budgeted-step", new HunterRestartGlideClock(clock), new ReactiveSelector("steady-glide-or-anchor",
-            new Guard(new Condition("steady-glide-over-budget", clock::exceeded), anchorThenResume(route, waiting.name(), clock))
+            new Guard(steadyGlideOverBudget(clock, keepGliding), anchorThenResume(route, waiting.name(), clock))
                 .stayWhile(new Condition("until-anchored", sensors -> true)),
             guard("hold-glide", () -> true, heldGlide(route, waiting))));
+    }
+
+    public static Condition steadyGlideOverBudget(HunterGlideClock clock, BooleanSupplier keepGliding) {
+        return new Condition("steady-glide-over-budget", sensors -> !keepGliding.getAsBoolean() && clock.exceeded(sensors));
     }
 
     public static Node heldGlide(HunterRoute route, Node waiting) {

@@ -10,8 +10,10 @@ import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterMoveKind;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterPathResult;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
+import net.minecraft.util.math.BlockPos;
 
 final class HunterReachSelectionBranch extends Action {
+    static final double ENTRY_RANGE_BLOCKS = 48;
     private final HunterRoute route;
     private final HunterSelectionAccess access;
 
@@ -22,7 +24,14 @@ final class HunterReachSelectionBranch extends Action {
         try {
             int vertex = Math.min(route.selection().plan().vertex(), route.selection().line().size() - 1);
             long start = route.selection().line().get(vertex);
-            if (route.movement().reached(route.navigation().point(start, ctx.sensors().feetY()), HunterMoveKind.TRANSIT)) return Success.INSTANCE;
+            BlockPos entry = route.navigation().point(start, ctx.sensors().feetY());
+            if (route.movement().reached(entry, HunterMoveKind.TRANSIT)) return Success.INSTANCE;
+            double away = Math.hypot(ctx.sensors().x() - entry.getX(), ctx.sensors().z() - entry.getZ());
+            if (away <= ENTRY_RANGE_BLOCKS) {
+                route.movement().finishFlightPoint();
+                route.runtime().log("SELECTION_ACCESS_ENTERED id=" + route.selection().plan().current().id() + " distance=" + Math.round(away));
+                return Success.INSTANCE;
+            }
             String id = route.selection().plan().current().id();
             HunterPathResult<Long> path = route.movement().travelWaypoint(start, "SELECTION_ACCESS id=" + id);
             route.selection().waiting(path instanceof HunterPathResult.Pending<Long>);

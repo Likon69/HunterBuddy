@@ -186,7 +186,7 @@ final class HunterFlightCarrot {
             }
         }
         HunterGroundPoint point = new HunterGroundPoint(goal.getX() + 0.5, goal.getZ() + 0.5);
-        if (pointGoal == null || !pointGoal.point().equals(point)) pointGoal = new HunterTrailCarrot.Goal(point, route.movement().headingToward(goal));
+        if (pointGoal == null || !pointGoal.point().equals(point)) pointGoal = HunterTrailCarrot.oriented(point, route.movement().headingToward(goal), new HunterGroundPoint(sensors.x(), sensors.z()));
         HunterPathResult<List<HunterGroundPoint>> result = trail.toward(new HunterGroundPoint(sensors.x(), sensors.z()),
             pointGoal, distance);
         logCarrotSide(result, sensors);

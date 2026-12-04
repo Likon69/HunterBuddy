@@ -65,8 +65,7 @@ public final class HunterTrailCarrot {
         return new HunterPathResult.Ready<>(lastOrStraight(from, direction, reach));
     }
 
-    public HunterPathResult<List<HunterGroundPoint>> toward(HunterGroundPoint from, Goal given, double distance) {
-        Goal goal = onward(given, from);
+    public HunterPathResult<List<HunterGroundPoint>> toward(HunterGroundPoint from, Goal goal, double distance) {
         unchecked = false;
         blockedAhead = false;
         HunterPathResult<List<HunterGroundPoint>> arrival = arrival(from, goal.point(), this::permitted);
@@ -81,9 +80,9 @@ public final class HunterTrailCarrot {
         return new HunterPathResult.Ready<>(remember(carrot));
     }
 
-    private static Goal onward(Goal goal, HunterGroundPoint from) {
-        double approach = Math.atan2(goal.point().z() - from.z(), goal.point().x() - from.x());
-        return Math.cos(goal.heading() - approach) < 0 ? new Goal(goal.point(), approach) : goal;
+    public static Goal oriented(HunterGroundPoint point, double pathHeading, HunterGroundPoint from) {
+        double approach = Math.atan2(point.z() - from.z(), point.x() - from.x());
+        return new Goal(point, Math.cos(pathHeading - approach) < 0 ? approach : pathHeading);
     }
 
     private HunterPathResult<List<HunterGroundPoint>> forwardPath(HunterGroundPoint from, Goal goal, Reach reach) {

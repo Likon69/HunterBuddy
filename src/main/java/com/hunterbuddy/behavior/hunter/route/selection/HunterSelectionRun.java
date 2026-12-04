@@ -29,7 +29,6 @@ public final class HunterSelectionRun {
     private final HunterPlayerView player;
 
     enum Phase { PENDING, ACCESS, FOLLOW }
-    enum Span { SEEN, ADDED, UNCOVERED, AGAIN }
     private final Map<String, HunterTrailMap.Branch> prepared = new HashMap<>();
     private HunterSelectionSeen seen;
     private HunterSelectionPlan plan;
@@ -49,6 +48,7 @@ public final class HunterSelectionRun {
     public boolean active() { return plan != null; }
     boolean relaunched() { return relaunched; }
     void noteRelaunched() { relaunched = true; }
+    int cutApex() { return cutNoted; }
     boolean noteCut(int apex) {
         if (apex == cutNoted) return false;
         cutNoted = apex;
@@ -116,6 +116,7 @@ public final class HunterSelectionRun {
             runtime.log("SELECTION_LOST reason=" + (!value.valid() ? "invalid-saved-plan" : "other-dimension"));
             return;
         }
+        value = HunterRejoinStep.dropPending(value);
         Map<String, HunterTrailMap.Branch> bits = new HashMap<>();
         value.steps().stream().filter(step -> step.path() != null && step.path().size() >= 2).forEach(step -> bits.put(step.id(), step.branch()));
         install(new HunterSelectionPlan(value.dimension(), List.copyOf(value.steps()), value.index(), value.vertex(), value.skipped()), bits,
@@ -155,27 +156,16 @@ public final class HunterSelectionRun {
         if (seen != null) seen.mark(x, z, radius, loaded);
     }
 
-    Span skipSpan(int from, int to) {
+    void skipSpan(int from, int to) {
         HunterSelectionPlan.Step step = plan.current();
         List<Long> span = line.subList(from, Math.min(to + 1, line.size()));
         String detail = "branch=" + step.id() + " from=" + from + " to=" + to + " cells=" + span.size();
         if (seen != null && seen.covers(span)) {
             runtime.log("SELECTION_SPAN_SEEN " + detail);
-            return Span.SEEN;
+            return;
         }
-        if (HunterRejoinStep.is(step)) return Span.AGAIN;
-        if (span.size() < 2) {
-            plan = plan.withSkip(new HunterSelectionPlan.Skip(step.id(), plan.index() + 1, from, to, "too-short-to-rejoin"));
-            runtime.log("SELECTION_SPAN_REMAINING " + detail + " rejoin=no");
-            return Span.UNCOVERED;
-        }
-        double width = HunterSelectionApex.width(prepared.get(step.id()));
-        String id = HunterRejoinStep.id(plan, step.id(), from);
-        HunterSelectionPlan.Step added = new HunterSelectionPlan.Step(id, false, span.getFirst(), span.getLast(), span, step.id(), width);
-        plan = plan.withStepAfterCurrent(added);
-        prepared(added, added.branch());
-        runtime.log("SELECTION_SPAN_REMAINING " + detail + " rejoin=" + id);
-        return Span.ADDED;
+        plan = plan.withSkip(new HunterSelectionPlan.Skip(step.id(), plan.index() + 1, from, to, "not-seen"));
+        runtime.log("SELECTION_SPAN_NOT_COVERED " + detail);
     }
 
     void advance(String reason) {
@@ -204,24 +194,13 @@ public final class HunterSelectionRun {
         HunterMapSelection.clear(runtime.world().server());
     }
 
-    private List<HunterSelectionPlan.Skip> notCovered() {
-        List<HunterSelectionPlan.Skip> all = new ArrayList<>(plan.skipped());
-        for (int at = Math.min(plan.index(), plan.steps().size()); at < plan.steps().size(); at++) {
-            HunterSelectionPlan.Step step = plan.steps().get(at);
-            if (!HunterRejoinStep.is(step) || step.path() == null) continue;
-            int from = HunterRejoinStep.vertex(step);
-            all.add(new HunterSelectionPlan.Skip(step.id(), at + 1, from, from + step.path().size() - 1, "not-followed"));
-        }
-        return all;
-    }
-
     private void logNotCovered(List<HunterSelectionPlan.Skip> sections) {
         sections.forEach(skip -> runtime.log("SELECTION_SECTION_NOT_COVERED branch=" + skip.id() + " from=" + skip.from() + " to=" + skip.to() + " reason=" + skip.reason()));
     }
 
     void cancel(String reason) {
         if (!active()) return;
-        List<HunterSelectionPlan.Skip> sections = notCovered();
+        List<HunterSelectionPlan.Skip> sections = plan.skipped();
         Map<String, String> texts = plan.skippedTexts();
         runtime.log("SELECTION_CANCEL reason=" + reason + (sections.isEmpty() ? "" : " sections=" + sections.size()));
         logNotCovered(sections);

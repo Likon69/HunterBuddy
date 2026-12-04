@@ -331,7 +331,7 @@ public final class HunterPilotTree {
     }
 
     private static Node acquire(HunterRoute route) {
-        return new Timeout(HunterAcquireTrail.budgetTicks(route), HunterTreeKit.steadyFlight(route, new HunterAcquireTrail(route)));
+        return new Timeout(HunterAcquireTrail.budgetTicks(route), HunterTreeKit.steadyFlight(route, new HunterAcquireTrail(route), route.acquisition()::waitingForFrontiers));
     }
 
     private static Node noTrailAtStart(HunterRoute route) {

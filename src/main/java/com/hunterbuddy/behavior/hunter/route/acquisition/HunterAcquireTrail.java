@@ -12,6 +12,7 @@ import com.hunterbuddy.behavior.core.result.OperationFailure;
 import com.hunterbuddy.behavior.core.result.Running;
 import com.hunterbuddy.behavior.core.result.Success;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
+import com.hunterbuddy.behavior.core.result.ExitReason;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossing;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterPathResult;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
@@ -68,8 +69,12 @@ public final class HunterAcquireTrail extends Action {
     }
 
     @Override
+    protected void onActionStop(TickContext ctx, ExitReason reason) { route.acquisition().noteFrontierWait(false); }
+
+    @Override
     protected NodeResult onActionTick(TickContext ctx) {
         route.acquisition().clearNoTrailResult();
+        route.acquisition().noteFrontierWait(false);
         try {
             HunterGrid grid = route.runtime().regions().grid();
             if (grid == null || !route.session().memoryLoaded()) return waiting(ctx, "waiting for regional memory and perception");
@@ -298,12 +303,14 @@ public final class HunterAcquireTrail extends Action {
             route.runtime().log("CROSSING_EMPTY crossing=" + crossing.id());
             return Success.INSTANCE;
         }
-        if (!route.choice().frontierReady(route.crossingRun().skipSelected())) return waiting(ctx, "waiting for saved private frontier");
+        boolean ready = route.choice().frontierReady(route.crossingRun().skipSelected());
+        route.acquisition().noteFrontierWait(!ready);
+        if (!ready) return waiting(ctx, "waiting for saved private frontier");
         if (route.choice().next() == null) {
             if (frontierWait.open()) HunterFrontierWait.note(route);
-            HunterSearchTarget nearest = route.acquisition().crossingArrival() ? HunterNearestBranch.find(route, ctx.sensors().feetY()) : null;
+            HunterSearchTarget nearest = route.acquisition().arrival() ? HunterNearestBranch.find(route, ctx.sensors().feetY()) : null;
             if (nearest != null) {
-                route.runtime().log("NEAREST_BRANCH_AFTER_CROSSING_ARRIVAL node=" + route.acquisition().arrivalNode() + " branch=" + nearest.id());
+                route.runtime().log("NEAREST_BRANCH_AFTER_ARRIVAL node=" + route.acquisition().arrivalNode() + " branch=" + nearest.id());
                 route.search().begin(new HunterSearchRequest(route.session().dimension(), ctx.tick(), HunterSearchRequest.Reason.CROSSING_ARRIVAL));
                 return new Running("flying to the nearest known branch");
             }

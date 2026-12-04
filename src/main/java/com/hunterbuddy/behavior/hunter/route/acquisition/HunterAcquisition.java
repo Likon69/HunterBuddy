@@ -24,6 +24,7 @@ public final class HunterAcquisition {
     private HunterDimension noTraceReturnIn;
     private String arrivalNode;
     private boolean acquired;
+    private boolean waitingForFrontiers;
     private boolean nothingToAcquire;
     private Double viewHeading;
     private String acquireFailure;
@@ -69,6 +70,10 @@ public final class HunterAcquisition {
     public boolean paletteChunksDisabled() { return !paletteChunksEnabled; }
 
     public boolean trailAcquired() { return acquired; }
+
+    public boolean waitingForFrontiers() { return waitingForFrontiers; }
+
+    public void noteFrontierWait(boolean value) { waitingForFrontiers = value; }
 
     public boolean noTrailYet() { return true; }
 

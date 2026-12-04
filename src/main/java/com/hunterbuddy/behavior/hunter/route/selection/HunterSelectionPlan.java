@@ -100,12 +100,6 @@ public record HunterSelectionPlan(HunterDimension dimension, List<Step> steps, i
         return new HunterSelectionPlan(dimension, steps, index, vertex, all);
     }
 
-    HunterSelectionPlan withStepAfterCurrent(Step step) {
-        List<Step> all = new ArrayList<>(steps);
-        all.add(index + 1, step);
-        return new HunterSelectionPlan(dimension, all, index, vertex, skipped);
-    }
-
     Map<String, String> skippedTexts() {
         Map<String, String> texts = new HashMap<>();
         skipped.forEach(skip -> texts.put(skip.id(), "skipped " + skip.number() + ": " + skip.reason()));
