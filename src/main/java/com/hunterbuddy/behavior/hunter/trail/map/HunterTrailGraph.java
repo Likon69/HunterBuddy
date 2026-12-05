@@ -184,8 +184,6 @@ final class HunterTrailGraph {
 
     long keepBitsNanos() { return keepBitsNanos; }
 
-    List<HunterLineBit> bits(String id) { return bits.of(id); }
-
     void putBranch(Branch branch) {
         Branch previous = branches.put(branch.id(), branch);
         if (previous != null) { index.remove(previous); dirtyRegions.add(previous.owner()); }

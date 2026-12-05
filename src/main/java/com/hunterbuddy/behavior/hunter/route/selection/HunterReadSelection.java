@@ -8,9 +8,7 @@ import com.hunterbuddy.behavior.core.result.Success;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
-import com.hunterbuddy.behavior.hunter.trail.map.HunterLineBit;
 import com.hunterbuddy.behavior.hunter.trail.map.HunterTrailMap;
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
@@ -19,13 +17,24 @@ final class HunterReadSelection extends Action {
     private final HunterRoute route;
     private final HunterSelectionRequest request;
     private CompletableFuture<Map<String, HunterTrailMap.Branch>> reading;
-    private CompletableFuture<Map<String, List<HunterLineBit>>> readingBits;
+    private HunterMapOrders.Order readFor;
     private long startedAt;
     private long notedWindows;
 
     HunterReadSelection(HunterRoute route, HunterSelectionRequest request) { super("read-selected-branch-metadata"); this.route = route; this.request = request; }
 
-    @Override protected void onActionStart(TickContext ctx) { request.clear(); reading = null; readingBits = null; startedAt = ctx.tick(); notedWindows = 0; }
+    @Override protected void onActionStart(TickContext ctx) {
+        request.clear();
+        keepReadsOf(HunterMapOrders.peekSelection(route.runtime().world().server()));
+        startedAt = ctx.tick();
+        notedWindows = 0;
+    }
+
+    void keepReadsOf(HunterMapOrders.Order current) {
+        if (readFor == current) return;
+        reading = null;
+        readFor = null;
+    }
 
     private NodeResult waiting(TickContext ctx, String stage) {
         long waited = ctx.tick() - startedAt;
@@ -43,11 +52,9 @@ final class HunterReadSelection extends Action {
             if (order == null || order != request.order()) return fail(FailureCode.REFUSED, "selection replaced before planning");
             if (order.dimension() != route.session().dimension()) return fail(FailureCode.REFUSED, "other dimension");
             if (order.exits().isEmpty()) return fail(FailureCode.NO_OPTION, "empty selection");
-            if (reading == null) reading = route.runtime().regions().selectionBranches(order.exits());
+            if (reading == null) { reading = route.runtime().regions().selectionBranches(order.exits()); readFor = order; }
             if (!reading.isDone()) return waiting(ctx, "metadata");
-            if (readingBits == null) readingBits = route.runtime().regions().selectionBits(order.exits());
-            if (!readingBits.isDone()) return waiting(ctx, "bits");
-            request.readMetadata(reading, readingBits);
+            request.readMetadata(reading);
             return Success.INSTANCE;
         } catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
     }

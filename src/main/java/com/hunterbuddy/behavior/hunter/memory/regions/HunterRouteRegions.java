@@ -1,9 +1,8 @@
 package com.hunterbuddy.behavior.hunter.memory.regions;
-
 import java.util.function.LongPredicate;
+
 import com.hunterbuddy.behavior.hunter.memory.session.HunterPilotState;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
-import com.hunterbuddy.behavior.hunter.trail.map.HunterLineBit;
 import com.hunterbuddy.behavior.hunter.trail.map.HunterTrailMap;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterFrontier;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterSegment;
@@ -27,12 +26,6 @@ public interface HunterRouteRegions {
             HunterTrailMap.Branch branch = grid.trailMap().branch(id);
             if (branch != null) found.put(id, branch);
         }
-        return CompletableFuture.completedFuture(Map.copyOf(found));
-    }
-    default CompletableFuture<Map<String, List<HunterLineBit>>> selectionBits(List<String> ids) {
-        Map<String, List<HunterLineBit>> found = new HashMap<>();
-        HunterGrid grid = grid();
-        if (grid != null) for (String id : ids) found.put(id, grid.trailMap().bits(id));
         return CompletableFuture.completedFuture(Map.copyOf(found));
     }
     HunterMemory memory();

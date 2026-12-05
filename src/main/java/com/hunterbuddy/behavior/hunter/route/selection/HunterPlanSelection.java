@@ -5,10 +5,8 @@ import com.hunterbuddy.behavior.core.result.FailureCode;
 import com.hunterbuddy.behavior.core.result.NodeResult;
 import com.hunterbuddy.behavior.core.result.Success;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
-import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
-import com.hunterbuddy.behavior.hunter.trail.navigation.HunterCourseSearch;
 
 final class HunterPlanSelection extends Action {
     private final HunterRoute route;
@@ -20,12 +18,6 @@ final class HunterPlanSelection extends Action {
         try {
             if (HunterMapOrders.peekSelection(route.runtime().world().server()) != request.order()) return fail(FailureCode.REFUSED, "selection replaced before planning");
             request.planFrom(route);
-            if (request.order().kind() != HunterMapOrders.Kind.CROSS_SELECTION) {
-                HunterGrid grid = route.runtime().regions().grid();
-                int radius = HunterBitPlan.radius(grid == null ? 0 : grid.measuredVd(), route.player().viewDistance(), HunterCourseSearch.VIEW_CHUNKS);
-                HunterBitPlan.Result expanded = HunterBitPlan.expand(request.plan(), request.branches(), request.bits(), 1, radius, route.runtime()::log);
-                request.expand(expanded);
-            }
             route.runtime().log("SELECTION_PLAN ids=" + request.order().exits() + " order=" + request.plan().steps().stream()
                 .map(step -> step.id() + ":" + (step.reverse() ? "reverse" : "forward")).toList());
             return Success.INSTANCE;

@@ -69,8 +69,6 @@ public final class HunterTrailMap {
 
     public long keepBitsNanos() { return geometry.keepBitsNanos(); }
 
-    public List<HunterLineBit> bits(String id) { return geometry.bits(id); }
-
     Branch engage(HunterGroundPoint player, double heading) { return cursorState.engage(player, heading); }
 
     public boolean covers(HunterGroundPoint player) { return cursorState.covers(player); }

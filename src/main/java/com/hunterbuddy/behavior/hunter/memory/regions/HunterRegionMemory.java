@@ -1,13 +1,12 @@
 package com.hunterbuddy.behavior.hunter.memory.regions;
-
 import java.util.function.LongPredicate;
+
 import com.hunterbuddy.behavior.hunter.memory.session.HunterPilotState;
 import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteReset;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterSettings;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterWorldSession;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasMaps;
-import com.hunterbuddy.behavior.hunter.trail.map.HunterLineBit;
 import com.hunterbuddy.behavior.hunter.trail.map.HunterTrailMap;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterFrontier;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterSegment;
@@ -134,31 +133,6 @@ public final class HunterRegionMemory implements AutoCloseable, HunterRouteRegio
             Map<String, HunterTrailMap.Branch> merged = new HashMap<>(saved);
             merged.putAll(resident);
             return Map.copyOf(merged);
-        });
-    }
-
-    @Override public CompletableFuture<Map<String, List<HunterLineBit>>> selectionBits(List<String> ids) {
-        Map<String, List<HunterLineBit>> resident = HunterRouteRegions.super.selectionBits(ids).join();
-        HunterGrid grid = grid();
-        Set<String> missing = new HashSet<>(ids);
-        missing.removeIf(id -> grid != null && grid.trailMap().branch(id) != null);
-        if (missing.isEmpty()) return CompletableFuture.completedFuture(resident);
-        HunterBitsScope.Scope scope = bitsScope(missing);
-        return store.selectionBits(world.server(), world.dimension(), scope).thenApply(saved -> {
-            Map<String, List<HunterLineBit>> merged = new HashMap<>(saved);
-            resident.forEach((id, found) -> { if (!found.isEmpty()) merged.put(id, found); });
-            return Map.copyOf(merged);
-        });
-    }
-
-    private HunterBitsScope.Scope bitsScope(Set<String> ids) {
-        String server = world.server();
-        HunterDimension dimension = world.dimension();
-        var atlas = HunterAtlasMaps.atlas(server, dimension);
-        long now = System.currentTimeMillis();
-        return HunterBitsScope.of(ids, id -> atlas.lineRegions(List.of(id)), id -> {
-            var held = HunterSelectionCache.branches(server, dimension, List.of(id), now);
-            return held == null ? null : held.get(id).owner();
         });
     }
 
