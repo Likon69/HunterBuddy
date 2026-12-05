@@ -102,6 +102,7 @@ public final class HunterSessionKeeper {
         userPortals.restore(state.userPortals());
         pilot.restoreExits(state.exits());
         acquisition.noteArrival(false);
+        acquisition.clearReturned();
         branchControl.clearBranch();
         acquisition.deferAcquisition();
         branch.reopenFrontiers();
@@ -115,7 +116,9 @@ public final class HunterSessionKeeper {
     }
 
     private void closeStaleCrossings(HunterDimension dimension) {
-        passageZones.dropStale(dimension).forEach(crossing -> runtime.log("CROSSING_RETURNED crossing=" + crossing.id() + " reason=dimension"));
+        var dropped = passageZones.dropStale(dimension);
+        dropped.forEach(crossing -> runtime.log("CROSSING_RETURNED crossing=" + crossing.id() + " reason=dimension"));
+        if (!dropped.isEmpty()) acquisition.noteReturned();
     }
 
     public void completeReturn(HunterCrossing crossing) {
@@ -123,7 +126,10 @@ public final class HunterSessionKeeper {
         acquisition.noteArrival(false);
         acquisition.markAcquired();
         choice.ledger().wakeAll();
-        if (passageZones.crossingsRemoveIf(known -> known.id().equals(crossing.id()))) runtime.log("CROSSING_RETURNED crossing=" + crossing.id());
+        if (passageZones.crossingsRemoveIf(known -> known.id().equals(crossing.id()))) {
+            runtime.log("CROSSING_RETURNED crossing=" + crossing.id());
+            acquisition.noteReturned();
+        }
     }
 
     public CompletableFuture<Void> markSkip(HunterNode node, HunterNode.Skip status) {

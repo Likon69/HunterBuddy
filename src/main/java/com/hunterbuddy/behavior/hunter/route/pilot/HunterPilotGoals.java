@@ -19,6 +19,7 @@ import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionRun;
 import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirApproach;
 import com.hunterbuddy.behavior.hunter.journal.activity.HunterActivity;
+import com.hunterbuddy.behavior.nodes.flight.BaritoneElytraTo;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.trail.exits.HunterExitRegistry;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterFrontGoal;
@@ -187,6 +188,10 @@ public final class HunterPilotGoals {
 
     BlockPos destination() {
         return destination;
+    }
+
+    boolean keptDestinationReached() {
+        return destination != null && position.blocksTo(destination) <= BaritoneElytraTo.ARRIVAL_RANGE;
     }
 
     void beginBranch() {

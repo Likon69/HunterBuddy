@@ -9,6 +9,7 @@ import com.hunterbuddy.behavior.hunter.flight.following.HunterTrailCourse;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterCourseSearch;
+import net.minecraft.util.math.BlockPos;
 
 public final class HunterPilotPosition {
     private final HunterRouteRuntime runtime;
@@ -42,6 +43,10 @@ public final class HunterPilotPosition {
 
     public HunterGroundPoint point() {
         return player;
+    }
+
+    double blocksTo(BlockPos target) {
+        return player == null ? Double.POSITIVE_INFINITY : Math.hypot(player.x() * CELL_BLOCKS - target.getX(), player.z() * CELL_BLOCKS - target.getZ());
     }
 
     public double landingMargin() {

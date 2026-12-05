@@ -72,8 +72,12 @@ public final class HunterPilotOrders {
     }
 
     private boolean regionWaiting(HunterMapOrders.Order order) {
-        boolean resident = position.grid().resident(HunterCell.x(order.cell()), HunterCell.z(order.cell()));
+        boolean resident = regionLoaded(order);
         return HunterLoadWait.waiting(resident, resident ? 0 : regionWaits.merge(order, 1, Integer::sum));
+    }
+
+    private boolean regionLoaded(HunterMapOrders.Order order) {
+        return runtime.regions().regionReadyPinned(order.dimension(), HunterCell.x(order.cell()) * 16.0 + 8, HunterCell.z(order.cell()) * 16.0 + 8);
     }
 
     public void applyMapOrders() {
@@ -105,6 +109,11 @@ public final class HunterPilotOrders {
             if (order.kind() == HunterMapOrders.Kind.CROSS_LOOK && regionWaiting(order)) {
                 held.add(order);
                 noteHeld(order, "region of the cell not loaded");
+                continue;
+            }
+            if (order.kind() == HunterMapOrders.Kind.CROSS_LOOK && !regionLoaded(order)) {
+                crossingOrders.refuseOrder(order.dimension() + ":cross-cell:" + HunterExitRegistry.text(order.cell()), "region of the cell could not be loaded in time");
+                regionWaits.remove(order);
                 continue;
             }
             if (waiting && order.kind() != HunterMapOrders.Kind.CANCEL && !(goesDirect(order) && directAllowed())) {

@@ -21,6 +21,7 @@ public final class HunterAcquisition {
     private Long returnAnchor;
     private boolean startWindow = true;
     private boolean arrival;
+    private boolean returned;
     private boolean selectionEnd;
     private HunterDimension noTraceReturnIn;
     private String arrivalNode;
@@ -47,12 +48,19 @@ public final class HunterAcquisition {
 
     public boolean arrival() { return arrival; }
 
+    public boolean returned() { return returned; }
+
+    public void noteReturned() { returned = true; }
+
+    public void clearReturned() { returned = false; }
+
     public boolean selectionEnd() { return selectionEnd; }
 
     public void noteSelectionEnd() { selectionEnd = true; }
 
     public void noteArrival(boolean value) {
         arrival = value;
+        if (value) returned = false;
         selectionEnd = false;
         arrivalNode = null;
         noTraceReturnIn = null;

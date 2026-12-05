@@ -147,6 +147,7 @@ public final class HunterBranchControl {
         runtime.regions().grid().trailMap().select(chosen.id(), lastKnown, direction);
         branch.follow(chosen, heading, lastKnown, new HunterModernTrail(settings, heading, acquisition.arrival(),
             runtime, navigation, player, world, session));
+        acquisition.clearReturned();
         acquisition.clearEraAnchors();
         acquisition.rememberEraAnchor(branch.lastKnown());
         trailProgressTracker.resetTrailProgress();
@@ -158,6 +159,7 @@ public final class HunterBranchControl {
         choice.forgetUnknownFrontiers();
         branch.follow(null, direction, center, new HunterModernTrail(settings, direction, acquisition.arrival(),
             runtime, navigation, player, world, session));
+        acquisition.clearReturned();
         acquisition.clearEraAnchors();
         acquisition.rememberEraAnchor(branch.lastKnown());
         trailProgressTracker.resetTrailProgress();

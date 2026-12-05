@@ -235,7 +235,7 @@ final class HunterReturnDecision {
         }
         boolean gliding = position.gliding();
         why.gliding(gliding);
-        if (onward.isEmpty() && gliding && returnsWhileTrailContinues(cause)) {
+        if (onward.isEmpty() && gliding && returnsWhileTrailContinues(cause) && !goalsRun.keptDestinationReached()) {
             long trail = trailAhead.unflownTrail(here);
             why.trail(trail);
             if (trailAhead.continues(trail, here, cause)) return Optional.of(HunterFrontPath.NOWHERE);

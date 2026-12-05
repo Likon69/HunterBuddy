@@ -45,7 +45,9 @@ public final class HunterBranchChoice {
     private final Set<String> unknownFrontiers = new HashSet<>();
     private final Set<String> visitedFrontiers = new HashSet<>();
     private CompletableFuture<HunterFrontier> saved;
+    private static final long SLOW_READ_MILLIS = 2_000;
     private long savedReadAt = Long.MIN_VALUE;
+    private boolean slowReadNoted;
     private final HunterFrontierRanking ranking = new HunterFrontierRanking();
     private final Set<String> refusedFrontiers = new HashSet<>();
     private HunterFrontier next;
@@ -210,6 +212,10 @@ public final class HunterBranchChoice {
         if (fieldPending) return false;
         if (saved == null) return requestSavedFrontier();
         if (!saved.isDone()) return false;
+        if (player.nowMs() - savedReadAt > SLOW_READ_MILLIS && !slowReadNoted) {
+            slowReadNoted = true;
+            runtime.log("SAVED_READ_SLOW ms=" + (player.nowMs() - savedReadAt) + " finished=true");
+        }
         try { next = from("saved", saved.join()); }
         catch (RuntimeException ex) {
             runtime.log("FRONTIER_READ_FAILED reason=" + ex.getMessage());
@@ -244,6 +250,7 @@ public final class HunterBranchChoice {
     private void deferSavedRead() {
         if (saved == null || saved.isDone()) return;
         saved.cancel(false);
+        runtime.log("SAVED_READ_SLOW ms=" + (player.nowMs() - savedReadAt) + " finished=false");
         saved = null;
         savedReadAt = player.nowMs();
         runtime.log("FRONTIER_WAIT_EXPIRED reason=saved-read id=unresolved(read-not-finished) x=" + Math.round(player.x()) + " z=" + Math.round(player.z()) + " retryInMs=" + frontierReadMillis());
@@ -477,6 +484,7 @@ public final class HunterBranchChoice {
         if (savedReadAt != Long.MIN_VALUE && now - savedReadAt < frontierReadMillis()) return false;
         saved = runtime.regions().savedFrontier(player.feet().getX(), player.feet().getZ(), excludedFrontiers());
         savedReadAt = now;
+        slowReadNoted = false;
         return false;
     }
 
