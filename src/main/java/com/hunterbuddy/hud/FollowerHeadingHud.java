@@ -2,6 +2,7 @@ package com.hunterbuddy.hud;
 
 import com.hunterbuddy.HunterBuddyAddon;
 import com.hunterbuddy.util.HudGlowPanel;
+import com.hunterbuddy.util.TravelFormat;
 import com.hunterbuddy.util.HudPulse;
 import com.hunterbuddy.modules.WaypointFollower;
 import java.util.List;
@@ -15,6 +16,7 @@ import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.hud.HudElement;
 import meteordevelopment.meteorclient.systems.hud.HudElementInfo;
+import com.hunterbuddy.hud.text.HudText;
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.utils.render.color.Color;
@@ -122,7 +124,7 @@ public class FollowerHeadingHud extends HudElement {
         float targetYaw = live ? follower.hudTargetYaw() : Float.NaN;
 
         if (Float.isNaN(targetYaw)) {
-            if (isInEditor()) {
+            if (HudEditing.active()) {
                 // The demo runs the real path: a target twelve degrees right of
                 // wherever you look, a ghost further out, plausible numbers.
                 renderTape(renderer, yaw, MathHelper.wrapDegrees(yaw + 12.0f),
@@ -148,19 +150,20 @@ public class FollowerHeadingHud extends HudElement {
         int done = follower.hudCompleted();
         int total = done + follower.hudRemaining();
         double distance = follower.hudDistance();
-        int eta = quantiseEta(follower.hudEtaSeconds());
+        int eta = TravelFormat.quantiseEta(follower.hudEtaSeconds());
 
         // A held follower is not steering, and a tape in its flying colours
         // would say it is. Greyed, it still shows where the line sits — worth
         // having while deciding whether to resume — without claiming anything.
         WaypointFollower.HudState state = follower.hudState();
         boolean held = state == WaypointFollower.HudState.PAUSED
+            || state == WaypointFollower.HudState.MANUAL
             || state == WaypointFollower.HudState.AREA_LOADER;
 
         renderTape(renderer, yaw, MathHelper.wrapDegrees(targetYaw), ghostYaws,
             String.format(Locale.ROOT, "wp %d/%d", Math.min(done + 1, total), total),
-            distance < 0.0 ? "--" : formatDistance(distance),
-            eta < 0 ? "--" : "~" + formatTime(eta),
+            distance < 0.0 ? "--" : TravelFormat.formatDistance(distance),
+            eta < 0 ? "--" : "~" + TravelFormat.formatTime(eta),
             follower.hudYawDeadzone(), held);
     }
 
@@ -172,7 +175,7 @@ public class FollowerHeadingHud extends HudElement {
         double inset = panel.padding();
         double width = tapeWidth.get() * scale;
         double tapeH = TAPE_HEIGHT * scale;
-        double lineHeight = renderer.textHeight(shadow, scale);
+        double lineHeight = HudText.textHeight(renderer, shadow, scale);
         double footH = showFoot.get() ? lineHeight + 3.0 * scale : 0.0;
         double height = tapeH + footH;
 
@@ -218,9 +221,9 @@ public class FollowerHeadingHud extends HudElement {
             }
 
             if (label != null) {
-                double lw = renderer.textWidth(label, shadow, labelScale);
+                double lw = HudText.textWidth(renderer, label, shadow, labelScale);
                 if (tx - lw / 2.0 > x0 && tx + lw / 2.0 < x0 + width) {
-                    renderer.text(label, tx - lw / 2.0, y0 + tick + 1.0 * scale, tapeColor.get(), shadow, labelScale);
+                    HudText.text(renderer, label, tx - lw / 2.0, y0 + tick + 1.0 * scale, tapeColor.get(), shadow, labelScale);
                 }
             }
         }
@@ -287,26 +290,26 @@ public class FollowerHeadingHud extends HudElement {
             // leans toward its own edge on a quick beat: a pointing hand, not
             // an alarm.
             String text = String.format(Locale.ROOT, error < 0 ? "< %.0f°" : "%.0f° >", Math.abs(error));
-            double tw = renderer.textWidth(text, shadow, scale);
+            double tw = HudText.textWidth(renderer, text, shadow, scale);
             double lean = anim && !held ? (0.5 + 0.5 * Math.sin(animTime * Math.PI * 2.0 / 0.9)) * 1.5 * scale : 0.0;
             double tx = error < 0
                 ? x0 + 2.0 * scale - lean
                 : x0 + width - tw - 2.0 * scale + lean;
-            renderer.text(text, tx, y0 + tapeH / 2.0 - lineHeight / 2.0, edge, shadow, scale);
+            HudText.text(renderer, text, tx, y0 + tapeH / 2.0 - lineHeight / 2.0, edge, shadow, scale);
         }
 
         if (showFoot.get()) {
             double fy = y0 + tapeH + 3.0 * scale;
 
-            renderer.text(wpText, x0, fy, tapeColor.get(), shadow, scale);
+            HudText.text(renderer, wpText, x0, fy, tapeColor.get(), shadow, scale);
 
-            double dw = Math.max(renderer.textWidth(distText, shadow, scale),
-                renderer.textWidth("00000.0 km", shadow, scale));
-            renderer.text(distText, cx - dw / 2.0, fy, footColor.get(), shadow, scale);
+            double dw = Math.max(HudText.textWidth(renderer, distText, shadow, scale),
+                HudText.textWidth(renderer, "00000.0 km", shadow, scale));
+            HudText.text(renderer, distText, cx - dw / 2.0, fy, footColor.get(), shadow, scale);
 
-            double ew = Math.max(renderer.textWidth(etaText, shadow, scale),
-                renderer.textWidth("~000h 00m", shadow, scale));
-            renderer.text(etaText, x0 + width - ew, fy, footColor.get(), shadow, scale);
+            double ew = Math.max(HudText.textWidth(renderer, etaText, shadow, scale),
+                HudText.textWidth(renderer, "~000h 00m", shadow, scale));
+            HudText.text(renderer, etaText, x0 + width - ew, fy, footColor.get(), shadow, scale);
         }
 
         setSize(width + inset * 2.0, height + inset * 2.0);
@@ -339,24 +342,5 @@ public class FollowerHeadingHud extends HudElement {
 
         if (cross > 0.0) renderer.triangle(x1, y1, x3, y3, x2, y2, colour);
         else renderer.triangle(x1, y1, x2, y2, x3, y3, colour);
-    }
-
-    private static int quantiseEta(int seconds) {
-        if (seconds < 0) return seconds;
-        if (seconds >= 3600) return seconds / 60 * 60;
-        if (seconds >= 60) return seconds / 10 * 10;
-        return seconds / 5 * 5;
-    }
-
-    private static String formatDistance(double blocks) {
-        return blocks >= 1000.0
-            ? String.format(Locale.ROOT, "%.1f km", blocks / 1000.0)
-            : String.format(Locale.ROOT, "%.0f m", blocks);
-    }
-
-    private static String formatTime(int seconds) {
-        if (seconds >= 3600) return String.format(Locale.ROOT, "%dh %02dm", seconds / 3600, (seconds % 3600) / 60);
-        if (seconds >= 60) return String.format(Locale.ROOT, "%dm %02ds", seconds / 60, seconds % 60);
-        return seconds + "s";
     }
 }

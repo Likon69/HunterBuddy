@@ -5,21 +5,24 @@ import com.hunterbuddy.modules.mixin.accessors.PlayerInventoryAccessor;
 import com.hunterbuddy.modules.mine.BreakMath;
 import com.hunterbuddy.modules.mine.EnemyBlocks;
 import com.hunterbuddy.modules.mine.MineRender;
+import com.hunterbuddy.modules.mine.MiningSource;
 import com.hunterbuddy.modules.mine.ToolHold;
 import com.hunterbuddy.modules.regear.util.RotationUtils;
+import com.hunterbuddy.util.ActionSwap;
 import com.hunterbuddy.util.GrimBreakBalance;
-import com.hunterbuddy.util.ServerSlot;
 import com.hunterbuddy.util.SessionStats;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 import meteordevelopment.meteorclient.events.entity.player.StartBreakingBlockEvent;
 import meteordevelopment.meteorclient.events.game.GameLeftEvent;
 import meteordevelopment.meteorclient.events.packets.PacketEvent;
 import meteordevelopment.meteorclient.events.render.Render2DEvent;
 import meteordevelopment.meteorclient.events.render.Render3DEvent;
 import meteordevelopment.meteorclient.events.world.TickEvent;
+import meteordevelopment.meteorclient.mixininterface.IClientPlayerInteractionManager;
 import meteordevelopment.meteorclient.renderer.ShapeMode;
 import meteordevelopment.meteorclient.settings.BlockListSetting;
 import meteordevelopment.meteorclient.settings.BoolSetting;
@@ -37,8 +40,10 @@ import meteordevelopment.orbit.EventHandler;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.FluidBlock;
+import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.EntityPose;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.ItemStack;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.c2s.play.HandSwingC2SPacket;
 import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket;
@@ -202,9 +207,16 @@ public class HMine extends Module {
 
     private final Setting<Swap> autoSwap = this.sgGeneral.add(new EnumSetting.Builder<Swap>()
         .name("auto-swap")
-        .description("Hold the best hotbar tool from the first packet until the block is gone. Only hotbar slots can be selected.")
+        .description("NORMAL holds the best hotbar tool; SILENT equips it only while sending each digging packet.")
         .defaultValue(Swap.SILENT)
         .visible(this::packetMode)
+        .build());
+
+    private final Setting<Boolean> alternative = this.sgGeneral.add(new BoolSetting.Builder()
+        .name("alternative")
+        .description("Temporarily exchange the tool with the held slot using inventory SWAP clicks instead of selecting a slot.")
+        .defaultValue(false)
+        .visible(() -> this.packetMode() && this.autoSwap.get() == Swap.SILENT)
         .build());
 
     private final Setting<Boolean> rotate = this.sgGeneral.add(new BoolSetting.Builder()
@@ -382,7 +394,7 @@ public class HMine extends Module {
         .visible(() -> this.render.get() && this.queue.get())
         .build());
 
-    private final ToolHold tool = new ToolHold(() -> this.autoSwap.get());
+    private final ToolHold tool = new ToolHold(() -> this.autoSwap.get(), () -> this.alternative.get());
     private final MineRender renderer = new MineRender();
     private final GrimBreakBalance balance = new GrimBreakBalance(this::costAt);
     private final Map<BlockPos, Long> stopSentAt = new LinkedHashMap<>() {
@@ -404,6 +416,9 @@ public class HMine extends Module {
     private boolean instantKeyDown;
     private long lastAutoAt;
     private long lastCrawlAt;
+    private MiningSource source;
+    private ClientWorld sourceWorld;
+    private final Predicate<BlockPos> unavailable = pos -> this.busy(pos) || this.waitingHas(pos);
 
     public HMine() {
         super(HunterBuddyAddon.UTILITY_CATEGORY, "h-mine", "Breaks blocks with packets, faster and more quietly than holding the button.");
@@ -504,11 +519,87 @@ public class HMine extends Module {
     }
 
     private boolean doubleQueueMode() {
-        return this.queue.get() && this.doubleBreak.get() && this.packetMode();
+        return (this.queue.get() || this.source != null) && this.doubleBreak.get() && this.packetMode();
     }
 
-    private boolean packetMode() {
+    public boolean packetMode() {
         return this.mode.get() == SpeedmineMode.PACKET;
+    }
+
+    public double miningRange() {
+        return this.range.get();
+    }
+
+    public int miningCapacity() {
+        return this.doubleBreak.get() ? 2 : 1;
+    }
+
+    public ItemStack miningTool(BlockState state) {
+        int slot = this.autoSwap.get() == Swap.OFF ? this.mc.player.getInventory().getSelectedSlot()
+            : BreakMath.bestToolSlot(this.mc.player, state);
+        return this.mc.player.getInventory().getStack(slot);
+    }
+
+    public boolean excludedFromAutomation(BlockState state) {
+        return this.leaveToVanilla.get().contains(state.getBlock());
+    }
+
+    public boolean acquireSource(MiningSource request) {
+        if (this.source == request && request != null) return true;
+        if (request == null || !this.isActive() || !this.packetMode() || this.hunt.get() || this.source != null
+            || this.mc.player == null || this.mc.world == null || !request.ready()
+            || this.solidLeft() || !this.waiting.isEmpty() || !this.doubleQueue.retries.isEmpty()) return false;
+        this.doubleQueue.stop(false);
+        this.active.clear();
+        this.source = request;
+        this.sourceWorld = this.mc.world;
+        return true;
+    }
+
+    public void releaseSource(MiningSource request) {
+        if (request == null || this.source != request) return;
+        boolean abort = this.sourceWorld == this.mc.world && this.mc.player != null && this.mc.world != null;
+        this.source = null;
+        this.sourceWorld = null;
+        if (this.doubleQueue.running) {
+            this.doubleQueue.stop(abort);
+        } else if (abort) {
+            for (MiningData data : this.active) this.cancel(data);
+        }
+        this.active.clear();
+        this.waiting.clear();
+        this.renderer.clear();
+        if (abort) this.tool.shutDown();
+        else this.tool.forget();
+    }
+
+    private void updateSource() {
+        if (this.source == null) return;
+        if (this.sourceWorld != this.mc.world || !this.packetMode() || this.hunt.get() || !this.source.ready()) {
+            this.releaseSource(this.source);
+            return;
+        }
+        for (MiningData data : this.active) {
+            if (!cleared(data.state()) && !this.source.accepts(data.position)) {
+                this.releaseSource(this.source);
+                return;
+            }
+        }
+    }
+
+    private void fillSource() {
+        if (this.source == null || (this.mc.player.isUsingItem() && !this.keepWhileUsing.get())) return;
+        if (!this.doubleQueueMode() && this.grimDelay()) return;
+        int occupied = this.active.size() + this.waiting.size() + this.doubleQueue.retries.size();
+        for (int i = occupied; i < this.miningCapacity(); i++) {
+            BlockPos pos = this.source.next(this.unavailable);
+            if (pos == null || this.unavailable.test(pos) || !this.source.accepts(pos)) return;
+            this.queueInternal(new MiningData(pos, EnemyBlocks.facing(pos)));
+        }
+    }
+
+    private boolean renderEnabled() {
+        return this.source == null ? this.render.get() : this.source.shouldRender();
     }
 
     private static boolean cleared(BlockState state) {
@@ -528,7 +619,13 @@ public class HMine extends Module {
     }
 
     private void sendAction(PlayerActionC2SPacket.Action action, BlockPos pos, Direction face) {
-        this.send(new PlayerActionC2SPacket(action, pos, face));
+        Runnable send = () -> this.send(new PlayerActionC2SPacket(action, pos, face));
+        if (this.packetMode() && this.mc.world != null
+            && (action == PlayerActionC2SPacket.Action.START_DESTROY_BLOCK || action == PlayerActionC2SPacket.Action.STOP_DESTROY_BLOCK)) {
+            this.tool.withTool(this.mc.world.getBlockState(pos), send);
+        } else {
+            send.run();
+        }
     }
 
     private void swingOnce() {
@@ -553,7 +650,7 @@ public class HMine extends Module {
         return this.breakDelta(state, pos);
     }
 
-    private float breakDelta(BlockState state, BlockPos pos) {
+    public float breakDelta(BlockState state, BlockPos pos) {
         if (this.autoSwap.get() == Swap.OFF) {
             return state.calcBlockBreakingDelta(this.mc.player, this.mc.world, pos);
         }
@@ -654,11 +751,12 @@ public class HMine extends Module {
 
     @Override
     public void onActivate() {
+        this.source = null;
+        this.sourceWorld = null;
         this.doubleQueue.stop(false);
         this.active.clear();
         this.capacity = this.doubleBreak.get() ? 2 : 1;
         this.tool.forget();
-        this.tool.prepare();
         this.resetAutoBlocks();
     }
 
@@ -668,6 +766,7 @@ public class HMine extends Module {
             return;
         }
 
+        this.releaseSource(this.source);
         this.doubleQueue.stop(true);
         this.active.clear();
         this.waiting.clear();
@@ -679,6 +778,8 @@ public class HMine extends Module {
 
     @EventHandler
     private void onGameLeft(GameLeftEvent event) {
+        this.source = null;
+        this.sourceWorld = null;
         this.doubleQueue.stop(true);
         this.active.clear();
         this.waiting.clear();
@@ -731,12 +832,14 @@ public class HMine extends Module {
         }
 
         this.handleKeys();
+        this.updateSource();
 
         if (this.doubleQueue.running && !this.doubleQueueMode()) this.doubleQueue.stop(true);
         if (this.mode.get() == SpeedmineMode.DAMAGE) {
             return;
         }
         this.syncCapacity();
+        this.fillSource();
         if (this.doubleQueueMode()) {
             if (this.hunt.get()) this.runAutoMine();
             this.doubleQueue.tick();
@@ -812,7 +915,7 @@ public class HMine extends Module {
             if (cleared(state)) {
                 d.refreshAttempt();
                 d.seenEmpty(now);
-                boolean stayHot = this.instant.get() && (window <= 0 || !d.emptyFor(now, window));
+                boolean stayHot = this.source == null && this.instant.get() && (window <= 0 || !d.emptyFor(now, window));
                 if (!stayHot) {
                     dropped.add(d);
                     continue;
@@ -1016,6 +1119,11 @@ public class HMine extends Module {
     }
 
     public void queueMiningData(MiningData data) {
+        this.releaseSource(this.source);
+        this.queueInternal(data);
+    }
+
+    private void queueInternal(MiningData data) {
         if (this.doubleQueueMode()) {
             if (!cleared(data.state()) && !this.busy(data.position) && !this.waitingHas(data.position) && this.waiting.size() < WAITING_LIMIT) this.waiting.add(data);
             return;
@@ -1048,6 +1156,7 @@ public class HMine extends Module {
     }
 
     public void clickMine(MiningData data) {
+        this.releaseSource(this.source);
         this.click(data, true);
     }
 
@@ -1058,6 +1167,7 @@ public class HMine extends Module {
         }
 
         int tick = this.mc.player.age;
+        this.releaseSource(this.source);
         boolean fresh = tick < this.lastEventTick || tick - this.lastEventTick > 1;
         this.lastEventTick = tick;
 
@@ -1203,7 +1313,7 @@ public class HMine extends Module {
             this.sendAction(PlayerActionC2SPacket.Action.ABORT_DESTROY_BLOCK, action.getPos(), action.getDirection());
         }
 
-        if (packet instanceof UpdateSelectedSlotC2SPacket && this.switchReset.get() && this.packetMode() && !this.tool.ownChange() && !this.doubleQueue.ownChange) {
+        if (packet instanceof UpdateSelectedSlotC2SPacket && this.switchReset.get() && this.packetMode() && !this.tool.ownChange() && !this.doubleQueue.ownChange && !ActionSwap.active()) {
             if (this.doubleQueue.running) {
                 List<MiningData> restarting = new ArrayList<>(this.active);
                 this.doubleQueue.stop(true);
@@ -1265,7 +1375,7 @@ public class HMine extends Module {
 
     private MineRender.Look look() {
         return new MineRender.Look(this.style.get(), this.shapeMode.get(), this.mineColor.get(), this.doneColor.get(),
-            this.queueColor.get(), this.blockOutline.get(), this.queueChain.get(), this.queueNumbers.get(), this.queue.get(),
+            this.queueColor.get(), this.blockOutline.get(), this.queueChain.get(), this.queueNumbers.get(), this.queue.get() || this.source != null,
             this.pulseRate.get(), this.fadeTime.get());
     }
 
@@ -1280,7 +1390,7 @@ public class HMine extends Module {
 
     @EventHandler
     private void onRender3D(Render3DEvent event) {
-        if (this.mc.player == null || this.mc.world == null || this.mc.player.isCreative() || !this.packetMode() || !this.render.get()) {
+        if (this.mc.player == null || this.mc.world == null || this.mc.player.isCreative() || !this.packetMode() || !this.renderEnabled()) {
             return;
         }
 
@@ -1290,7 +1400,7 @@ public class HMine extends Module {
 
     @EventHandler
     private void onRender2D(Render2DEvent event) {
-        if (this.mc.player == null || this.mc.world == null || !this.packetMode() || !this.render.get() || !this.queue.get()
+        if (this.mc.player == null || this.mc.world == null || !this.packetMode() || !this.renderEnabled() || (!this.queue.get() && this.source == null)
             || !this.queueNumbers.get() || this.waiting.isEmpty()) {
             return;
         }
@@ -1349,7 +1459,6 @@ public class HMine extends Module {
             if (abort && HMine.this.mc.player != null && HMine.this.mc.world != null) {
                 if (this.primary != null && !this.primary.finished) this.action(this.primary, PlayerActionC2SPacket.Action.ABORT_DESTROY_BLOCK, this.primary.pos, this.primary.side);
                 if (this.secondary != null && !this.secondary.finished) this.action(this.secondary, PlayerActionC2SPacket.Action.ABORT_DESTROY_BLOCK, this.secondary.pos, this.secondary.side);
-                this.revertSlot();
             }
             if (this.running) HMine.this.active.clear();
             this.primary = null;
@@ -1432,7 +1541,6 @@ public class HMine extends Module {
                 this.secondary = null;
                 this.ready = System.currentTimeMillis() + (confirmed ? 50L : BURST_PAUSE);
             }
-            if (target.arming && this.swapped) this.revertSlot();
         }
 
         private void fail(Target target) {
@@ -1456,7 +1564,7 @@ public class HMine extends Module {
         }
 
         private boolean remine() {
-            if (!HMine.this.instant.get() || this.last == null || this.primary != null || this.secondary != null) return false;
+            if (HMine.this.source != null || !HMine.this.instant.get() || this.last == null || this.primary != null || this.secondary != null) return false;
             int window = HMine.this.instantWindow.get();
             if (window > 0 && System.currentTimeMillis() - this.lastConfirmedAt >= window) return false;
             BlockState state = this.last.state();
@@ -1464,8 +1572,7 @@ public class HMine extends Module {
             Direction side = this.face(this.last.position, this.last.face);
             int slot = this.best(state, this.last.position);
             this.select(slot);
-            this.packet(PlayerActionC2SPacket.Action.STOP_DESTROY_BLOCK, this.last.position, side);
-            this.revertSlot();
+            this.packet(PlayerActionC2SPacket.Action.STOP_DESTROY_BLOCK, this.last.position, side, slot);
             this.stopped = System.currentTimeMillis();
             return true;
         }
@@ -1478,7 +1585,10 @@ public class HMine extends Module {
         }
 
         private boolean retryHas(BlockPos pos) {
-            return this.retries.stream().anyMatch(retry -> retry.request().position.equals(pos));
+            for (Retry retry : this.retries) {
+                if (retry.request().position.equals(pos)) return true;
+            }
+            return false;
         }
 
         private void onServerBlockUpdate(BlockPos pos, BlockState state) {
@@ -1527,38 +1637,31 @@ public class HMine extends Module {
         }
 
         private void select(int slot) {
-            if (this.selected() == slot || HMine.this.autoSwap.get() == Swap.OFF) {
-                this.swapped = false;
-                return;
-            }
-            this.swapped = true;
+            this.swapped = HMine.this.autoSwap.get() == Swap.NORMAL && this.selected() != slot;
+            if (!this.swapped) return;
             this.ownChange = true;
             try {
-                if (HMine.this.autoSwap.get() == Swap.NORMAL) this.setSelected(slot);
-                ServerSlot.get().select(slot);
+                this.setSelected(slot);
+                ((IClientPlayerInteractionManager) HMine.this.mc.interactionManager).meteor$syncSelected();
             } finally {
                 this.ownChange = false;
             }
         }
 
-        private void revertSlot() {
-            if (!this.swapped || HMine.this.autoSwap.get() != Swap.SILENT) return;
-            this.ownChange = true;
-            try {
-                ServerSlot.get().resync();
-            } finally {
-                this.ownChange = false;
-                this.swapped = false;
-            }
-        }
-
-        private void packet(PlayerActionC2SPacket.Action action, BlockPos pos, Direction side) {
+        private void packet(PlayerActionC2SPacket.Action action, BlockPos pos, Direction side, int slot) {
             if (HMine.this.mc.world == null || HMine.this.mc.interactionManager == null) return;
-            this.sendingCustomPacket = true;
-            try {
+            Runnable send = () -> {
                 HMine.this.mc.interactionManager.sendSequencedPacket(HMine.this.mc.world,
                     sequence -> new PlayerActionC2SPacket(action, pos, side, sequence));
                 if (action == PlayerActionC2SPacket.Action.STOP_DESTROY_BLOCK) HMine.this.stopSentAt.put(pos.toImmutable(), System.currentTimeMillis());
+            };
+            this.sendingCustomPacket = true;
+            try {
+                if (HMine.this.autoSwap.get() == Swap.SILENT && action != PlayerActionC2SPacket.Action.ABORT_DESTROY_BLOCK) {
+                    ActionSwap.run(slot, HMine.this.alternative.get(), send);
+                } else {
+                    send.run();
+                }
             } finally {
                 this.sendingCustomPacket = false;
             }
@@ -1605,10 +1708,10 @@ public class HMine extends Module {
 
             target.instant = target.delta >= 1.0F;
 
-            this.packet(PlayerActionC2SPacket.Action.START_DESTROY_BLOCK, target.pos, target.side);
+            this.packet(PlayerActionC2SPacket.Action.START_DESTROY_BLOCK, target.pos, target.side, target.slot);
 
             if (HMine.this.packetMode() && !target.instant) {
-                this.packet(PlayerActionC2SPacket.Action.START_DESTROY_BLOCK, this.fake(target.pos), target.side);
+                this.packet(PlayerActionC2SPacket.Action.START_DESTROY_BLOCK, this.fake(target.pos), target.side, target.slot);
             }
 
             if (HMine.this.swing.get() == Swing.NONE) {
@@ -1618,7 +1721,6 @@ public class HMine extends Module {
             }
 
             if (target.instant) this.finish(target);
-            this.revertSlot();
         }
 
         private void update(Target target) {
@@ -1705,11 +1807,10 @@ public class HMine extends Module {
             BlockPos pos = this.fake(target.pos);
 
             for (int idx = 0; idx < BURST_COUNT; idx++) {
-                this.packet(PlayerActionC2SPacket.Action.START_DESTROY_BLOCK, pos, target.side);
+                this.packet(PlayerActionC2SPacket.Action.START_DESTROY_BLOCK, pos, target.side, target.slot);
             }
 
             target.burst = true;
-            this.revertSlot();
         }
 
         private void finish(Target target) {
@@ -1778,8 +1879,7 @@ public class HMine extends Module {
             target.slot = this.best(target.state, target.pos);
 
             this.select(target.slot);
-            this.packet(action, pos, target.side);
-            this.revertSlot();
+            this.packet(action, pos, target.side, target.slot);
         }
 
         private BlockPos fake(BlockPos pos) {
@@ -1843,6 +1943,7 @@ public class HMine extends Module {
         private boolean breakable(BlockPos pos, BlockState state) {
             return this.reachable(pos) && !state.isAir()
                 && !(state.getBlock() instanceof FluidBlock)
+                && (HMine.this.source == null || HMine.this.source.accepts(pos))
                 && state.getHardness(HMine.this.mc.world, pos) >= 0.0F;
         }
 

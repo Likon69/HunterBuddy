@@ -1,6 +1,8 @@
 package com.hunterbuddy.hud;
 
 import com.hunterbuddy.HunterBuddyAddon;
+import com.hunterbuddy.hud.glass.GlassPanel;
+import com.hunterbuddy.hud.text.HudTextScale;
 import com.hunterbuddy.util.HudGlowPanel;
 import com.hunterbuddy.util.HudPulse;
 import com.hunterbuddy.util.SessionStats;
@@ -16,6 +18,7 @@ import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.hud.HudElement;
 import meteordevelopment.meteorclient.systems.hud.HudElementInfo;
+import com.hunterbuddy.hud.text.HudText;
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 import meteordevelopment.meteorclient.utils.render.color.Color;
@@ -57,6 +60,7 @@ public class HuntTallyHud extends HudElement {
     private final SettingGroup sgFields = settings.createGroup("Fields");
     private final SettingGroup sgColors = settings.createGroup("Colors");
     private final SettingGroup sgPanel = settings.createGroup("Panel");
+    private final GlassPanel panel = new GlassPanel(sgGeneral, sgPanel, settings.createGroup("Glow"));
 
     private final Setting<Layout> layout = sgGeneral.add(new EnumSetting.Builder<Layout>()
         .name("layout").description("One line, or one entry per line.")
@@ -87,8 +91,8 @@ public class HuntTallyHud extends HudElement {
         .defaultValue(0.6).min(0.2).max(2.0).sliderRange(0.3, 1.5).build());
 
     private final Setting<Double> textScale = sgGeneral.add(new DoubleSetting.Builder()
-        .name("text-scale").description("Scale of the text.")
-        .defaultValue(1.0).min(0.5).max(2.0).sliderRange(0.5, 2.0).build());
+        .name("text-scale").description("Shared text sizes: 0.65 small, 0.85 normal, 1.0 large.")
+        .defaultValue(1.0).min(0.65).max(1.0).sliderRange(0.65, 1.0).build());
 
     private final Setting<Boolean> textShadow = sgGeneral.add(new BoolSetting.Builder()
         .name("text-shadow").description("Render shadow behind text.").defaultValue(true).build());
@@ -184,7 +188,7 @@ public class HuntTallyHud extends HudElement {
 
     private final HudPulse.Tracker pulse = new HudPulse.Tracker();
 
-    private final HudGlowPanel panel = new HudGlowPanel(this.sgPanel);
+
 
     /**
      * One line of the tally.
@@ -205,8 +209,8 @@ public class HuntTallyHud extends HudElement {
     @Override
     public void render(HudRenderer renderer) {
         boolean shadow = textShadow.get();
-        double scale = textScale.get();
-        double lineHeight = renderer.textHeight(shadow, scale);
+        double scale = HudTextScale.fixed(textScale.get());
+        double lineHeight = HudText.textHeight(renderer, shadow, scale);
         double inset = panel.padding();
 
         List<Stat> stats = collect();
@@ -214,10 +218,10 @@ public class HuntTallyHud extends HudElement {
         if (stats.isEmpty()) {
             // Nothing has happened yet and hide-zero is on. The editor still needs a handle, so
             // it gets the title rather than a zero-size element nobody can grab.
-            if (isInEditor()) {
-                double w = renderer.textWidth("HuntTally", shadow, scale);
+            if (HudEditing.active()) {
+                double w = HudText.textWidth(renderer, "HuntTally", shadow, scale);
                 panel.draw(renderer, this.x + inset, this.y + inset, w, lineHeight, HudGlowPanel.Severity.OK);
-                renderer.text("HuntTally", this.x + inset, this.y + inset, labelColor.get(), shadow, scale);
+                HudText.text(renderer, "HuntTally", this.x + inset, this.y + inset, labelColor.get(), shadow, scale);
                 setSize(w + inset * 2.0, lineHeight + inset * 2.0);
             } else {
                 setSize(0.0, 0.0);
@@ -226,7 +230,7 @@ public class HuntTallyHud extends HudElement {
             return;
         }
 
-        double iconSize = 16.0 * iconScale.get();
+        double iconSize = 16.0 * iconScale.get() * panel.scale();
         double rowHeight = Math.max(lineHeight, labelMode.get() == LabelMode.Text ? 0.0 : iconSize);
 
         if (layout.get() == Layout.Inline) {
@@ -290,7 +294,7 @@ public class HuntTallyHud extends HudElement {
     private double measureInline(HudRenderer renderer, List<Stat> stats, boolean shadow, double scale,
                                  double iconSize) {
         double w = 0.0;
-        double sep = renderer.textWidth("  ", shadow, scale);
+        double sep = HudText.textWidth(renderer, "  ", shadow, scale);
 
         for (int i = 0; i < stats.size(); i++) {
             w += entryWidth(renderer, stats.get(i), shadow, scale, iconSize);
@@ -321,14 +325,14 @@ public class HuntTallyHud extends HudElement {
         boolean hasIcon = mode != LabelMode.Text && !stat.icon.isEmpty();
 
         if (hasIcon) w += iconSize + 2.0 * scale;
-        if (mode != LabelMode.Icon) w += renderer.textWidth(stat.label + " ", shadow, scale);
+        if (mode != LabelMode.Icon) w += HudText.textWidth(renderer, stat.label + " ", shadow, scale);
 
-        return w + renderer.textWidth(stat.value, shadow, scale);
+        return w + HudText.textWidth(renderer, stat.value, shadow, scale);
     }
 
     private void drawInline(HudRenderer renderer, List<Stat> stats, double x, double y, double rowHeight,
                             boolean shadow, double scale, double iconSize) {
-        double sep = renderer.textWidth("  ", shadow, scale);
+        double sep = HudText.textWidth(renderer, "  ", shadow, scale);
 
         for (int i = 0; i < stats.size(); i++) {
             x = drawEntry(renderer, stats.get(i), x, y, rowHeight, shadow, scale, iconSize);
@@ -362,7 +366,7 @@ public class HuntTallyHud extends HudElement {
                              boolean shadow, double scale, double iconSize) {
         LabelMode mode = labelMode.get();
         boolean hasIcon = mode != LabelMode.Text && !stat.icon.isEmpty();
-        double textY = y + (rowHeight - renderer.textHeight(shadow, scale)) / 2.0;
+        double textY = y + (rowHeight - HudText.textHeight(renderer, shadow, scale)) / 2.0;
 
         // Read before anything is drawn: the icon reacts too, and on a left-hand icon it is drawn
         // before the number that the freshness used to be measured at.
@@ -378,15 +382,15 @@ public class HuntTallyHud extends HudElement {
         }
 
         if (mode != LabelMode.Icon) {
-            renderer.text(stat.label + " ", x, textY, labelColor.get(), shadow, scale);
-            x += renderer.textWidth(stat.label + " ", shadow, scale);
+            HudText.text(renderer, stat.label + " ", x, textY, labelColor.get(), shadow, scale);
+            x += HudText.textWidth(renderer, stat.label + " ", shadow, scale);
         }
 
-        renderer.text(stat.value, x,
+        HudText.text(renderer, stat.value, x,
             textY + HudPulse.bounce(bounceStyle(), freshness, scale),
             HudPulse.tint(tintStyle(), valueColor.get(), accentColor.get(), freshness),
             shadow, scale);
-        x += renderer.textWidth(stat.value, shadow, scale);
+        x += HudText.textWidth(renderer, stat.value, shadow, scale);
 
         if (hasIcon && !iconOnLeft.get()) {
             x += 2.0 * scale;
@@ -454,7 +458,7 @@ public class HuntTallyHud extends HudElement {
             return;
         }
 
-        renderer.item(stat.icon, (int) x, (int) y, iconScale.get().floatValue(), false);
+        renderer.item(stat.icon, (int) x, (int) y, (float) (size / 16.0), false);
     }
 
     private static String formatDistance(double blocks) {

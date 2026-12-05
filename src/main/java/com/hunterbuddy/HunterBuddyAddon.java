@@ -2,6 +2,8 @@ package com.hunterbuddy;
 
 
 import com.hunterbuddy.hud.ElytraHelperHud;
+import com.hunterbuddy.hud.ModuleToastHud;
+import com.hunterbuddy.hud.toast.ModuleToastFeed;
 import com.hunterbuddy.hud.ElytraStatusHud;
 import com.hunterbuddy.hud.HuntTallyHud;
 import com.hunterbuddy.hud.MovementStatusHud;
@@ -17,6 +19,7 @@ import com.hunterbuddy.modules.AutoPortal;
 import com.hunterbuddy.modules.CaveAirESP;
 import com.hunterbuddy.modules.ChunkRadar;
 import com.hunterbuddy.modules.ClientSideTime;
+import com.hunterbuddy.modules.HunterBuddyMenu;
 import com.hunterbuddy.modules.KickAlarm;
 import com.hunterbuddy.modules.ElytraAutoFly;
 import com.hunterbuddy.modules.ElytraBounce;
@@ -26,11 +29,12 @@ import com.hunterbuddy.modules.EntityView;
 import com.hunterbuddy.modules.FlightTrail;
 import com.hunterbuddy.modules.FlowESP;
 import com.hunterbuddy.modules.InventoryCleaner;
-import com.hunterbuddy.modules.MlepAirPlace;
+import com.hunterbuddy.modules.GrimAirPlace;
 import com.hunterbuddy.modules.FutureTotem;
 import com.hunterbuddy.modules.KillAuraPlus;
 import com.hunterbuddy.modules.HMine;
-import com.hunterbuddy.modules.MlepScaffold;
+import com.hunterbuddy.modules.HNuker;
+import com.hunterbuddy.modules.GrimScaffold;
 import com.hunterbuddy.modules.logistics.PearlButler;
 import com.hunterbuddy.modules.OldChunkNotifier;
 import com.hunterbuddy.modules.NoJumpDelay;
@@ -42,6 +46,7 @@ import com.hunterbuddy.modules.RocketBoost;
 import com.hunterbuddy.modules.RocketFly;
 import com.hunterbuddy.modules.RotationDetector;
 import com.hunterbuddy.modules.ShulkerPeek;
+import com.hunterbuddy.modules.SignHistory;
 import com.hunterbuddy.modules.SignReader;
 import com.hunterbuddy.modules.SpawnerDetector;
 import com.hunterbuddy.modules.StashFinder;
@@ -66,15 +71,16 @@ import org.slf4j.Logger;
 
 public class HunterBuddyAddon extends MeteorAddon {
     public static final Logger LOG = LogUtils.getLogger();
-    public static final Category HUNT_CATEGORY = new Category("Hunt", Items.ENDER_CHEST.getDefaultStack());
-    public static final Category VISUALS_CATEGORY = new Category("Visuals", Items.ENDER_EYE.getDefaultStack());
+    public static final Category HUNT_CATEGORY = new Category("Hunt", Items.ELYTRA.getDefaultStack());
+    public static final Category VISUALS_CATEGORY = new Category("Visuals", Items.SPYGLASS.getDefaultStack());
     public static final Category LOGISTICS_CATEGORY = new Category("Logistics", Items.SHULKER_BOX.getDefaultStack());
-    public static final Category UTILITY_CATEGORY = new Category("Utility", Items.NETHER_STAR.getDefaultStack());
+    public static final Category UTILITY_CATEGORY = new Category("Utility", Items.TOTEM_OF_UNDYING.getDefaultStack());
     public static final HudGroup HUD_GROUP = new HudGroup("HunterBuddy");
 
     @Override
     public void onInitialize() {
         LOG.info("Initializing HunterBuddy Addon");
+        com.hunterbuddy.gui.theme.HbGuiTheme.register();
         MeteorClient.EVENT_BUS.subscribe(HbGlowShader.class);
         com.hunterbuddy.util.QuietClicks.init();
         com.hunterbuddy.util.SessionStats.init();
@@ -101,8 +107,9 @@ public class HunterBuddyAddon extends MeteorAddon {
         Hud.get().register(HuntTallyHud.INFO);
         Hud.get().register(com.hunterbuddy.hud.Pitch40CycleHud.INFO);
         Hud.get().register(com.hunterbuddy.hud.FindsTickerHud.INFO);
+        Hud.get().register(ModuleToastHud.INFO);
         Hud.get().register(com.hunterbuddy.hud.SpiralCoverageHud.INFO);
-        Hud.get().register(com.hunterbuddy.hud.ThreatBoardHud.INFO);
+        Hud.get().register(com.hunterbuddy.hud.PlayerCardsHud.INFO);
         Hud.get().register(com.hunterbuddy.hud.TpsCardiogramHud.INFO);
         Hud.get().register(com.hunterbuddy.hud.PingMeterHud.INFO);
         Hud.get().register(com.hunterbuddy.hud.OdometerHud.INFO);
@@ -111,6 +118,7 @@ public class HunterBuddyAddon extends MeteorAddon {
         Hud.get().register(com.hunterbuddy.hud.FollowerHeadingHud.INFO);
         Hud.get().register(com.hunterbuddy.hud.FollowerRouteHud.INFO);
         Hud.get().register(com.hunterbuddy.hud.PerformanceHud.INFO);
+        Hud.get().register(com.hunterbuddy.hud.CoordsHud.INFO);
         Hud.get().register(com.hunterbuddy.hud.SpawnerFarmHud.INFO);
         Hud.get().register(com.hunterbuddy.hud.SpawnerRunHud.INFO);
         Hud.get().register(com.hunterbuddy.behavior.hud.BehaviorHud.INFO);
@@ -123,6 +131,7 @@ public class HunterBuddyAddon extends MeteorAddon {
         Modules.get().add(new com.hunterbuddy.mcp.server.HunterMcp());
         Modules.get().add(new AutoEXPPlus());
         Modules.get().add(new ClientSideTime());
+        Modules.get().add(new HunterBuddyMenu());
         Modules.get().add(new ShulkerPeek());
         Modules.get().add(new ElytraSwap());
         Modules.get().add(new InventoryCleaner());
@@ -138,10 +147,11 @@ public class HunterBuddyAddon extends MeteorAddon {
         Modules.get().add(new WaypointFollower());
         Modules.get().add(new TrailFollower());
         Modules.get().add(new HMine());
+        Modules.get().add(new HNuker());
         Modules.get().add(new KillAuraPlus());
         Modules.get().add(new AutoEatSync());
         Modules.get().add(new FutureTotem());
-        Modules.get().add(new MlepScaffold());
+        Modules.get().add(new GrimScaffold());
         Modules.get().add(new HotbarRefill());
         Modules.get().add(new StashFinder());
         Modules.get().add(new SpawnerDetector());
@@ -151,14 +161,19 @@ public class HunterBuddyAddon extends MeteorAddon {
         Modules.get().add(new com.hunterbuddy.modules.Fly300km());
         Modules.get().add(new HeadingLock());
         Modules.get().add(new AreaLoader());
-        Modules.get().add(new MlepAirPlace());
+        Modules.get().add(new GrimAirPlace());
         Modules.get().add(new RotationDetector());
         Modules.get().add(new SignReader());
+        Modules.get().add(new SignHistory());
         Modules.get().add(new FlowESP());
         Modules.get().add(new CaveAirESP());
         Modules.get().add(new VanityESP());
         Modules.get().add(new EntityView());
         Modules.get().add(new FlightTrail());
+        Modules.get().add(new com.hunterbuddy.modules.DroneCamera());
+        Modules.get().add(new com.hunterbuddy.modules.SpeedBlur());
+        Modules.get().add(new com.hunterbuddy.modules.Skybox());
+        Modules.get().add(new com.hunterbuddy.modules.Pet());
 
 
         Modules.get().add(new ElytraAutoFly());
@@ -176,6 +191,7 @@ public class HunterBuddyAddon extends MeteorAddon {
         ExperienceTraderModule module = new ExperienceTraderModule(UTILITY_CATEGORY);
         Modules.get().add(module);
         Modules.get().add(new ExperienceTraderStarterModule(UTILITY_CATEGORY, module));
+        ModuleToastFeed.INSTANCE.init();
     }
 
     @Override

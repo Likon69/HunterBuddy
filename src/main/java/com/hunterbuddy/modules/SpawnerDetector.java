@@ -1,5 +1,6 @@
 package com.hunterbuddy.modules;
 
+import com.hunterbuddy.modules.regear.util.ModuleToggles;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.hunterbuddy.HunterBuddyAddon;
@@ -13,7 +14,11 @@ import com.hunterbuddy.modules.regear.util.PlacementUtils;
 import com.hunterbuddy.modules.regear.util.RotationUtils;
 import com.hunterbuddy.modules.regear.util.Utils;
 import com.hunterbuddy.modules.regear.util.XaeroWaypointManager;
+import com.hunterbuddy.pet.PetEvent;
+import com.hunterbuddy.pet.PetEvents;
+import com.hunterbuddy.util.BaritoneStallReplan;
 import com.hunterbuddy.util.DugHoles;
+import com.hunterbuddy.util.GlideEscape;
 import com.hunterbuddy.util.ShipwreckDetector;
 import com.hunterbuddy.util.ShipwreckSite;
 import com.hunterbuddy.util.ShipwreckRun;
@@ -84,6 +89,7 @@ import net.minecraft.block.entity.BeaconBlockEntity;
 import net.minecraft.block.entity.BedBlockEntity;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.entity.ChestBlockEntity;
+import net.minecraft.block.entity.DecoratedPotBlockEntity;
 import net.minecraft.block.entity.BarrelBlockEntity;
 import net.minecraft.block.entity.CrafterBlockEntity;
 import net.minecraft.block.entity.EnchantingTableBlockEntity;
@@ -169,6 +175,11 @@ public class SpawnerDetector extends Module {
     private final Setting<Boolean> detectShipwrecks = sgGeneral.add(new BoolSetting.Builder()
         .name("detect-shipwrecks")
         .description("Detect shipwrecks and farm their chests with auto-farm.")
+        .defaultValue(false).build());
+
+    private final Setting<Boolean> detectPots = sgGeneral.add(new BoolSetting.Builder()
+        .name("detect-pots")
+        .description("Detect decorated pots and, with auto-farm, dig down on top of them and break them to take their loot.")
         .defaultValue(false).build());
 
     private final Setting<Boolean> detectTrial = sgGeneral.add(new BoolSetting.Builder()
@@ -384,6 +395,9 @@ public class SpawnerDetector extends Module {
         .name("looted-color").description("Box color for a room already farmed with success (dim/cross looted-style).")
         .defaultValue(new SettingColor(150, 150, 150, 90)).build());
 
+    private final Setting<SettingColor> potColor = sgColors.add(new ColorSetting.Builder()
+        .name("pot-color").description("Detected decorated pots.")
+        .defaultValue(new SettingColor(200, 120, 70, 200)).build());
     private final Setting<SettingColor> shipwreckColor = sgColors.add(new ColorSetting.Builder()
         .name("shipwreck-color").description("Detected shipwrecks and chests that have not been looted.")
         .defaultValue(new SettingColor(80, 180, 255, 200)).build());
@@ -486,6 +500,7 @@ public class SpawnerDetector extends Module {
         .build());
 
     private final Set<BlockPos> trialPending = ConcurrentHashMap.newKeySet();
+    private final BaritoneStallReplan stallReplan = new BaritoneStallReplan("SpawnerDetector");
     private final Map<BlockPos, Detection> trialFound = new ConcurrentHashMap<>();
 
     private final Set<BlockPos> rejected = ConcurrentHashMap.newKeySet();
@@ -511,6 +526,7 @@ public class SpawnerDetector extends Module {
     private final Set<BlockPos> autoSoundedSites = new java.util.HashSet<>();
     private final Map<String, Long> autoSoundLastPlayed = new HashMap<>();
 
+    private static final int FIRST_SCAN_TICKS = 400;
     private long totalTicks;
     private int scanCooldown;
     private ClientWorld lastWorld;
@@ -617,6 +633,17 @@ public class SpawnerDetector extends Module {
     private Site autoSoloTarget;
     private double autoSoloBestDistSq;
     private int autoSoloBestDistTick;
+    private final GlideEscape soloEscape = new GlideEscape();
+    private final GlideEscape approachEscape = new GlideEscape();
+    private int approachBlockedLineTicks;
+    private static final int APPROACH_MAX_LINE_HOLD_TICKS = 200;
+    private static final float APPROACH_ESCAPE_TURN_PITCH = 20.0f;
+    private static final float SOLO_ESCAPE_PITCH = -30.0f;
+    private static final double SOLO_ESCAPE_CLIMB = 40.0;
+    private static final double SOLO_MAX_ALTITUDE = 300.0;
+    private static final int TUNNEL_BARITONE_RETRIES = 1;
+    private static final int TUNNEL_REFILL_LIMIT = 8;
+    private static final int TUNNEL_NO_PROGRESS_TICKS = 20 * 20;
     private int autoSoloNearUnloadedTicks;
     private int autoSoloLastRocketTick;
     private double autoSoloCruiseAltitude;
@@ -653,12 +680,16 @@ public class SpawnerDetector extends Module {
     private long autoRoomSubStateStartMs;
     private int autoRoomOpenAttempts;
     private int autoRoomContainerFails;
+    private Site autoRoomClockSite;
+    private final Set<BlockPos> autoRoomSkippedContainers = new java.util.HashSet<>();
+    private int autoRoomActiveTicks;
     private int autoRoomWaitTicks;
     private long autoRoomBreakStartMs;
     private boolean autoRoomSpawnerHandled;
     private long autoRoomSpawnerStartMs;
     private BlockPos autoRoomSpawnerPos;
     private int autoRoomFoundShulkers;
+    private int autoRoomPotPickupTicks;
     private boolean autoRoomNotOpened;
     private int autoRoomFoundItems;
     private int autoRoomBreakTicks;
@@ -693,6 +724,10 @@ public class SpawnerDetector extends Module {
     private BlockPos autoApproachTarget;
     private BlockPos autoApproachCell;
     private int autoApproachTicks;
+    private long autoApproachBaritoneStartMs;
+    private long autoApproachBaritoneTick;
+    private int autoApproachBaritoneRetries;
+    private BlockPos autoApproachBaritoneFailedTarget;
     private double autoApproachBaselineDist;
     private BlockPos autoApproachBreakPos;
     private String autoApproachBreakLabel;
@@ -754,6 +789,12 @@ public class SpawnerDetector extends Module {
     private boolean autoWalkStuckBreaking;
     private BlockPos autoWalkStuckBreakPos;
     private String autoWalkStuckBreakLabel;
+    private Vec3d autoStuckRefPos;
+    private int autoStuckRefTicks;
+    private BlockPos autoStuckBreakPos;
+    private String autoStuckBreakLabel;
+    private int autoStuckBreakTicks;
+    private final Set<BlockPos> autoStuckGivenUp = new HashSet<>();
     private double autoWalkBestDist;
     private int autoWalkBestDistTick;
     private int autoWalkSinkBestY;
@@ -828,6 +869,10 @@ public class SpawnerDetector extends Module {
     private List<Block> autoTunnelDisallowedBreaking;
     private double autoTunnelBestDist;
     private int autoTunnelBestElapsed;
+    private double autoTunnelGoalBestDist;
+    private int autoTunnelGoalBestElapsed;
+    private BlockPos autoTunnelRefillPos;
+    private int autoTunnelRefillCount;
     private final List<BlockPos> autoTunnelTrail = new ArrayList<>();
 
     private double autoBreachBestDist;
@@ -1024,6 +1069,7 @@ public class SpawnerDetector extends Module {
     @Override
     public void onActivate() {
         purgeAllState();
+        autoSavedAllowPlace = BaritoneAPI.getSettings().allowPlace.value;
         totalTicks = 0;
         scanCooldown = 0;
         autoShipwreckAgeSkipped.clear();
@@ -1031,10 +1077,12 @@ public class SpawnerDetector extends Module {
         resetAutoState();
         loadVisited();
         retryAbandonedSites();
+        if (autoFarm.get()) enableHMineForAutoFarmLater();
     }
 
     @Override
     public void onDeactivate() {
+        stallReplan.reset();
         purgeAllState();
         setChestplateHold(false);
         if (state != AutoState.IDLE && state != AutoState.FAILED) {
@@ -1113,6 +1161,11 @@ public class SpawnerDetector extends Module {
         autoApproachBreakPos = null;
         autoApproachBreakLabel = null;
         autoApproachBreakCount = 0;
+        autoApproachBaritoneStartMs = 0;
+        autoApproachBaritoneFailedTarget = null;
+        autoRoomClockSite = null;
+        autoRoomActiveTicks = 0;
+        autoRoomSkippedContainers.clear();
         autoLastHurtTime = 0;
         autoLastHitMs = 0;
         autoHostileIds.clear();
@@ -1249,6 +1302,7 @@ public class SpawnerDetector extends Module {
         }
 
         autoTick();
+        if (state != AutoState.IDLE) stallReplan.tick(mc); else stallReplan.reset();
         if (detectShipwrecks.get()) ShipwreckDetector.tick(mc.world, this::isVisited);
 
         if (scanCooldown > 0) {
@@ -1267,6 +1321,17 @@ public class SpawnerDetector extends Module {
         if (autoFarm.get()) tryStartAutoFarm();
     }
 
+    private void addPotSite(BlockPos pos) {
+        if (sites.containsKey(pos) || isVisited(pos)) return;
+        Site site = new Site(pos);
+        site.discoveredAt = System.currentTimeMillis();
+        site.discoveredAtTick = totalTicks;
+        site.animation = new Animation(fadeTime.get());
+        sites.put(pos, site);
+        logSite(site, 0);
+        if (autoSoundedSites.add(pos)) playAutoSound("spawner_found", soundFound);
+    }
+
     private void sweepLoadedChunks() {
         if (!(mc.world.getChunkManager() instanceof ClientChunkManager manager)) return;
 
@@ -1279,6 +1344,7 @@ public class SpawnerDetector extends Module {
 
             for (BlockEntity be : chunk.getBlockEntities().values()) {
                 if (detectShipwrecks.get() && overworld && be instanceof ChestBlockEntity) ShipwreckDetector.collect(mc.world, be.getPos());
+                if (detectPots.get() && overworld && be instanceof DecoratedPotBlockEntity) addPotSite(be.getPos().toImmutable());
                 if (be instanceof TrialSpawnerBlockEntity) {
                     BlockPos pos = be.getPos().toImmutable();
                     if (!trialFound.containsKey(pos)) trialPending.add(pos);
@@ -1703,6 +1769,7 @@ public class SpawnerDetector extends Module {
     private boolean spawnerlessCandidateWins(Room room) {
         spawnerlessLossInfo = null;
         for (Site s : sites.values()) {
+            if (s.pot) continue;
             if (boxesOverlap(room, s.room) && (s.hasSpawner || s.room.fit() >= room.fit() || isVisited(s.center)
                 || (state != AutoState.IDLE && autoSite != null && autoSite.center.equals(s.center)))) {
                 spawnerlessLossInfo = String.format("spawnerless loses to site %d,%d,%d spawner=%s",
@@ -1730,12 +1797,12 @@ public class SpawnerDetector extends Module {
     }
 
     private void removeOverlapping(Room room) {
-        sites.entrySet().removeIf(e -> boxesOverlap(room, e.getValue().room));
+        sites.entrySet().removeIf(e -> !e.getValue().pot && boxesOverlap(room, e.getValue().room));
         pendingEval.entrySet().removeIf(e -> boxesOverlap(room, e.getValue().room()));
     }
 
     private void removeOverlappingSpawnerless(Room room) {
-        sites.entrySet().removeIf(e -> !e.getValue().hasSpawner && boxesOverlap(room, e.getValue().room));
+        sites.entrySet().removeIf(e -> !e.getValue().pot && !e.getValue().hasSpawner && boxesOverlap(room, e.getValue().room));
         pendingEval.entrySet().removeIf(e -> !e.getValue().hasSpawner() && boxesOverlap(room, e.getValue().room()));
     }
 
@@ -2076,7 +2143,8 @@ public class SpawnerDetector extends Module {
 
         recomputeScoreAndCategory(site);
 
-        sites.put(center, site);
+        boolean known = sites.put(center, site) != null;
+        if (site.hasSpawner && !known && totalTicks > FIRST_SCAN_TICKS) com.hunterbuddy.pet.PetEvents.publish(com.hunterbuddy.pet.PetEvent.SPAWNER_FOUND);
 
         long evalMs = (System.nanoTime() - t0) / 1_000_000;
         logSite(site, evalMs);
@@ -2968,8 +3036,9 @@ public class SpawnerDetector extends Module {
         for (Site site : sites.values()) {
             if (site.category == Category.INTACT && !showIntact.get()) continue;
             if (site.category == Category.EMPTY && !showEmpty.get()) continue;
-            if (ignoreBelowZero.get() && site.center.getY() < 0) continue;
-            if (roomInFreshChunk(site.center)) continue;
+            if (site.pot && !detectPots.get()) continue;
+            if (ignoreBelowZero.get() && !site.pot && site.center.getY() < 0) continue;
+            if (!site.pot && roomInFreshChunk(site.center)) continue;
 
             BlockPos pos = site.center;
             long siteKey = BlockPos.asLong(pos.getX(), pos.getY(), pos.getZ());
@@ -3050,8 +3119,9 @@ public class SpawnerDetector extends Module {
         for (Site site : sites.values()) {
             if (site.category == Category.INTACT && !showIntact.get()) continue;
             if (site.category == Category.EMPTY && !showEmpty.get()) continue;
-            if (ignoreBelowZero.get() && site.center.getY() < 0) continue;
-            if (roomInFreshChunk(site.center)) continue;
+            if (site.pot && !detectPots.get()) continue;
+            if (ignoreBelowZero.get() && !site.pot && site.center.getY() < 0) continue;
+            if (!site.pot && roomInFreshChunk(site.center)) continue;
 
             BlockPos pos = site.center;
             long siteKey = BlockPos.asLong(pos.getX(), pos.getY(), pos.getZ());
@@ -3212,7 +3282,7 @@ public class SpawnerDetector extends Module {
     }
     private Pitch40 pitch40Module() { return Modules.get().get(Pitch40.class); }
     private ElytraRecast elytraRecastModule() { return Modules.get().get(ElytraRecast.class); }
-    private HMine mlepMineModule() { return Modules.get().get(HMine.class); }
+    private HMine hMineModule() { return Modules.get().get(HMine.class); }
     private AutoFlyingRegear autoFlyingRegearModule() { return Modules.get().get(AutoFlyingRegear.class); }
     private WaypointFollower waypointFollowerModule() { return Modules.get().get(WaypointFollower.class); }
     private AutoEatSync autoEatSyncModule() { return Modules.get().get(AutoEatSync.class); }
@@ -3262,6 +3332,20 @@ public class SpawnerDetector extends Module {
     private void onAutoFarmChanged(Boolean v) {
         if (!Boolean.TRUE.equals(v) && state == AutoState.FAILED) state = AutoState.IDLE;
         if (Boolean.TRUE.equals(v)) retryAbandonedSites();
+        if (Boolean.TRUE.equals(v) && isActive()) enableHMineForAutoFarm();
+    }
+
+    private void enableHMineForAutoFarmLater() {
+        HMine mine = hMineModule();
+        if (mine == null || mine.isActive()) return;
+        ModuleToggles.enableLater(this, mine, () -> info("HMine enabled for auto-farm."));
+    }
+
+    private void enableHMineForAutoFarm() {
+        HMine mine = hMineModule();
+        if (mine == null || mine.isActive()) return;
+        mine.toggle();
+        info("HMine enabled for auto-farm.");
     }
 
     private void retryAbandonedSites() {
@@ -3325,9 +3409,14 @@ public class SpawnerDetector extends Module {
         }
         if (state == AutoState.EXIT && next != AutoState.EXIT) restoreExitReturnSettings();
         if (state == AutoState.TUNNEL && next != AutoState.TUNNEL) restoreTunnelSettings();
+        if (state == AutoState.ROOM && next != AutoState.ROOM) stopApproachBaritone();
         if (autoSite != null && next != AutoState.RESUME && next != AutoState.FAILED) protectAutoThrowawayItems();
         state = next;
         stateTicks = 0;
+        if (next == AutoState.APPROACH) {
+            approachEscape.reset();
+            approachBlockedLineTicks = 0;
+        }
         setChestplateHold(autoChestplateAllowed && (next == AutoState.DIG || next == AutoState.SIDE_DIG
             || next == AutoState.ROOM || next == AutoState.ROOM_CLIMB || next == AutoState.TUNNEL));
         autoLog(next.name(), autoSite.center, details);
@@ -3800,6 +3889,7 @@ public class SpawnerDetector extends Module {
     private ColumnPlan planColumn(Site site) {
         if (site.shipwreck != null) return planShipwreckColumn(site.center);
         Room room = site.room;
+        if (site.pot) return evaluateColumnResult(site.center, room, room.cx(), room.cz(), autoMaxFall.get(), false).plan();
         boolean logShafts = entryShaftLogged.add(site.center);
         boolean straightDown = autoAbandonedOnce.contains(site.center);
 
@@ -4284,7 +4374,7 @@ public class SpawnerDetector extends Module {
     private boolean qualifiesAsStackedPartner(Site site) {
         if (!qualifiesForAuto(site)) return false;
         if (isVisited(site.center)) return false;
-        if (site.modern) return false;
+        if (site.modern || site.pot) return false;
         if (site.room.cy() < 0) return false;
         if (!mc.world.getChunkManager().isChunkLoaded(site.center.getX() >> 4, site.center.getZ() >> 4)) return false;
         return true;
@@ -4469,8 +4559,8 @@ public class SpawnerDetector extends Module {
         TrailFollower tf = Modules.get().get(TrailFollower.class);
         if (tf != null && tf.isActive() && flightModule.get() != FlightModule.TrailFollower) return QualResult.reject("TrailFollower active");
         if (fly300kmActiveButNotSelected()) return QualResult.reject("300kmfly active");
-        HMine mine = mlepMineModule();
-        if (mine == null || !mine.isActive()) return QualResult.reject("MlepMine inactive");
+        HMine mine = hMineModule();
+        if (mine == null || !mine.isActive()) return QualResult.reject("HMine inactive");
         if (!BaritoneHelper.isAvailable()) return QualResult.reject("Baritone unavailable");
         if (!walkChain && autoWatchdogRetryBlocked(site)) return QualResult.reject("watchdog: leave in flight before retry");
         if (!walkChain && otherPlayerPresent()) return QualResult.reject("player nearby");
@@ -5352,6 +5442,7 @@ public class SpawnerDetector extends Module {
 
     private boolean qualifiesForAuto(Site site) {
         if (site.shipwreck != null) return detectShipwrecks.get() && !isVisited(site.center);
+        if (site.pot) return detectPots.get() && !isVisited(site.center);
         if (roomInFreshChunk(site.center)) return false;
         if (site.roomContainers.isEmpty()) return false;
         if (site.score >= triggerScore.get()) return true;
@@ -5369,12 +5460,16 @@ public class SpawnerDetector extends Module {
     private QualResult evaluateQualification(Site site, boolean walkChain, boolean underground) {
         if (site.shipwreck != null) return evaluateShipwreckQualification(site, walkChain);
         if (isVisited(site.center)) return QualResult.reject("visited");
-        if (site.room.cy() < 0) return QualResult.reject("below y 0");
+        if (site.room.cy() < 0 && !site.pot) return QualResult.reject("below y 0");
         if (mc.player.hasStatusEffect(net.minecraft.entity.effect.StatusEffects.MINING_FATIGUE)) {
             return QualResult.reject("mining fatigue");
         }
         if (!mc.world.getChunkManager().isChunkLoaded(site.center.getX() >> 4, site.center.getZ() >> 4)) {
             return QualResult.reject("chunk not loaded");
+        }
+        if (site.pot && !mc.world.getBlockState(site.center).isOf(Blocks.DECORATED_POT)) {
+            markVisited(site.center, "pot gone");
+            return QualResult.reject("pot gone");
         }
 
         double dx = site.center.getX() + 0.5 - mc.player.getX();
@@ -5411,8 +5506,8 @@ public class SpawnerDetector extends Module {
             return QualResult.reject("300kmfly active");
         }
 
-        HMine mine = mlepMineModule();
-        if (mine == null || !mine.isActive()) return QualResult.reject("MlepMine inactive");
+        HMine mine = hMineModule();
+        if (mine == null || !mine.isActive()) return QualResult.reject("HMine inactive");
         if (!BaritoneHelper.isAvailable()) return QualResult.reject("Baritone unavailable");
 
         if (autoWatchdogRetryBlocked(site)) return QualResult.reject("watchdog: leave in flight before retry");
@@ -5457,7 +5552,7 @@ public class SpawnerDetector extends Module {
         if (isVisited(site.center)) return false;
         if (autoSoloRejectedThisSession.contains(site.center)) return false;
         if (countRockets() <= autoMinRockets.get()) return false;
-        if (site.shipwreck == null && site.room.cy() < 0) return false;
+        if (site.shipwreck == null && !site.pot && site.room.cy() < 0) return false;
         double dx = site.center.getX() + 0.5 - mc.player.getX();
         double dz = site.center.getZ() + 0.5 - mc.player.getZ();
         return Math.hypot(dx, dz) <= autoMaxDistance.get();
@@ -5534,6 +5629,15 @@ public class SpawnerDetector extends Module {
         }
     }
 
+    private List<Site> potsNearestFirst() {
+        List<Site> pots = new ArrayList<>();
+        for (Site site : sites.values()) {
+            if (site.pot && qualifiesForAuto(site)) pots.add(site);
+        }
+        pots.sort(Comparator.comparingDouble(site -> site.center.getSquaredDistance(mc.player.getBlockPos())));
+        return pots;
+    }
+
     private void tryStartAutoFarm() {
         if (state != AutoState.IDLE) return;
         if (autoWatchdogIdlePos != null) {
@@ -5549,6 +5653,7 @@ public class SpawnerDetector extends Module {
         double bestDistSq = Double.MAX_VALUE;
 
         for (Site site : sites.values()) {
+            if (site.pot) continue;
             if (!qualifiesForAuto(site)) {
                 if (!site.roomContainers.isEmpty()) {
                     logSkipOnce(site.center, "score too low score=" + site.score);
@@ -5570,6 +5675,23 @@ public class SpawnerDetector extends Module {
                 best = site;
                 bestPlan = qr.plan();
             }
+        }
+
+        for (Site site : potsNearestFirst()) {
+            QualResult qr = evaluateQualification(site);
+            if (qr.reject() != null) {
+                logSkipOnce(site.center, qr.reject());
+                continue;
+            }
+            double dx = site.center.getX() + 0.5 - mc.player.getX();
+            double dz = site.center.getZ() + 0.5 - mc.player.getZ();
+            double distSq = dx * dx + dz * dz;
+            if (distSq < bestDistSq) {
+                bestDistSq = distSq;
+                best = site;
+                bestPlan = qr.plan();
+            }
+            break;
         }
 
         for (Site site : shipwreckTargets()) {
@@ -5613,7 +5735,7 @@ public class SpawnerDetector extends Module {
             return;
         }
 
-        if (best.shipwreck != null) {
+        if (best.shipwreck != null || best.pot) {
             startAutoRun(best, bestPlan);
             return;
         }
@@ -5649,7 +5771,6 @@ public class SpawnerDetector extends Module {
             autoShipwreckPlatformTried = false;
             autoShipwreckChestOutcome = null;
             autoShipwreckDeferred = false;
-            autoSavedAllowPlace = BaritoneAPI.getSettings().allowPlace.value;
             autoLog("PREPARE", site.center, "shipwreck target model=" + site.shipwreck.key().model());
             logShipwreckChest(site);
         } else {
@@ -5682,10 +5803,10 @@ public class SpawnerDetector extends Module {
         } else {
         com.hunterbuddy.util.HuntFeed.get().publish(
             com.hunterbuddy.util.HuntFeed.Type.SPAWNER,
-            "Farm · " + (site.hasSpawner ? site.mob : "no spawner") + " · " + site.containers + " chests", site.center);
+            site.pot ? "Farm · pot" : "Farm · " + (site.hasSpawner ? site.mob : "no spawner") + " · " + site.containers + " chests", site.center);
 
         if (chatFeedback.get()) {
-            info("Farm spawner at %d %d %d (%d containers)",
+            info("Farm %s at %d %d %d (%d containers)", site.pot ? "pot" : "spawner",
                 site.center.getX(), site.center.getY(), site.center.getZ(), site.containers);
         }
 
@@ -6012,8 +6133,6 @@ public class SpawnerDetector extends Module {
             if (er != null && er.isActive()) er.toggle();
         }
 
-        autoSavedAllowPlace = BaritoneAPI.getSettings().allowPlace.value;
-
         if (mc.player.isGliding()) {
             autoLandSpotAttempts = 0;
             autoLandSpotGaveUpLogged = false;
@@ -6207,7 +6326,24 @@ public class SpawnerDetector extends Module {
             if (speed > 2.2) pitch -= 15.0f;
             if (terrainCloseAhead(px, py, pz, yaw)) pitch -= 10.0f;
             if (speedH < 0.3) pitch = 30.0f;
-            applyGlideRotation(yaw, pitch);
+            double targetX = land != null ? land.getX() + 0.5 : plan.x() + 0.5;
+            double targetY = land != null ? land.getY() + 1.0 : plan.exitY() + 1.0;
+            double targetZ = land != null ? land.getZ() + 0.5 : plan.z() + 0.5;
+            if (approachBlockedLineTicks < APPROACH_MAX_LINE_HOLD_TICKS && pathToPointBlocked(px, py, pz, targetX, targetY, targetZ)) {
+                if (approachBlockedLineTicks == 0) autoLog("APPROACH", autoSite.center, "line to site blocked, holding level");
+                approachBlockedLineTicks++;
+                if (approachBlockedLineTicks == APPROACH_MAX_LINE_HOLD_TICKS) autoLog("APPROACH", autoSite.center, "line hold exhausted, diving");
+                pitch = Math.min(pitch, 0.0f);
+            }
+            boolean burning = mc.player.isOnFire() || mc.player.isInLava();
+            if (approachEscape.update(speedH, burning, yaw)) {
+                PetEvents.publish(PetEvent.LAVA_CAST);
+                autoLog("APPROACH", autoSite.center, String.format("blocked speedH=%.2f burning=%s, backing off", speedH, burning));
+            }
+            if (approachEscape.turning()) applyGlideRotation(approachEscape.yaw(), APPROACH_ESCAPE_TURN_PITCH);
+            else if (approachEscape.escaping()) applyGlideRotation(approachEscape.yaw(), 0.0f);
+            else applyGlideRotation(yaw, pitch);
+            approachEscape.tick();
             logFlightTelemetry("APPROACH", H, D, speedH, vel.y);
         } else if (H > autoFlareHeight.get() + 10) {
             boolean diveClear = isWaterLandingZone() && !pathToPointBlocked(px, py, pz, plan.x() + 0.5, plan.exitY() + 1.0, plan.z() + 0.5);
@@ -6932,6 +7068,8 @@ public class SpawnerDetector extends Module {
             && !isContainerPresent(obstacle)
             && !isLava(obstacleState)
             && !isLavaNearShaft(obstacle, obstacle.up())
+            && obstacleState.getHardness(mc.world, obstacle) >= 0
+            && !autoStuckGivenUp.contains(obstacle)
             && obstacle.getY() >= mc.player.getBlockPos().getY()
             && mc.player.getEyePos().distanceTo(Vec3d.ofCenter(obstacle)) <= 4.2;
     }
@@ -6939,13 +7077,96 @@ public class SpawnerDetector extends Module {
     private BlockPos walkStuckCandidate(BlockPos feet, int stepX, int stepZ) {
         BlockPos cell = feet.add(stepX, 0, stepZ);
         BlockPos headCell = cell.up();
-        if (!isOpenState(mc.world.getBlockState(headCell), headCell) && canBreakWalkStuckObstacle(headCell)) {
+        if (hasCollision(headCell) && canBreakWalkStuckObstacle(headCell)) {
             return headCell;
         }
-        if (!isOpenState(mc.world.getBlockState(cell), cell) && canBreakWalkStuckObstacle(cell)) {
+        if (hasCollision(cell) && canBreakWalkStuckObstacle(cell)) {
             return cell;
         }
         return null;
+    }
+
+    private boolean hasCollision(BlockPos pos) {
+        return !mc.world.getBlockState(pos).getCollisionShape(mc.world, pos).isEmpty();
+    }
+
+    private boolean standsInside(BlockPos pos) {
+        return hasCollision(pos)
+            && pos.getY() + mc.world.getBlockState(pos).getCollisionShape(mc.world, pos).getMax(Direction.Axis.Y) > mc.player.getY() + 0.1
+            && canBreakWalkStuckObstacle(pos);
+    }
+
+    private BlockPos findStuckObstacle(BlockPos goal) {
+        BlockPos own = mc.player.getBlockPos();
+        if (standsInside(own)) return own;
+        if (standsInside(own.up())) return own.up();
+        BlockPos side = findWalkStuckObstacle(goal.getX(), goal.getZ());
+        if (side != null) return side;
+        BlockPos ceiling = mc.player.getBlockPos().up(2);
+        if (goal.getY() > mc.player.getBlockPos().getY() && hasCollision(ceiling) && canBreakWalkStuckObstacle(ceiling)) {
+            return ceiling;
+        }
+        return null;
+    }
+
+    private void startStuckBreak(String stateLabel, BlockPos obstacle, String suffix) {
+        autoStuckBreakPos = obstacle;
+        autoStuckBreakLabel = Registries.BLOCK.getId(mc.world.getBlockState(obstacle).getBlock()).getPath();
+        autoStuckBreakTicks = 0;
+        autoLog(stateLabel, autoSite.center, String.format("%s stuck, breaking %d,%d,%d block=%s%s", stateLabel,
+            obstacle.getX(), obstacle.getY(), obstacle.getZ(), autoStuckBreakLabel, suffix));
+    }
+
+    private void resetStuckBreak() {
+        autoStuckRefPos = null;
+        autoStuckRefTicks = 0;
+        autoStuckBreakPos = null;
+        autoStuckBreakLabel = null;
+        autoStuckBreakTicks = 0;
+    }
+
+    private boolean tickStuckBreak(String stateLabel, BlockPos goal, boolean repath) {
+        Vec3d pos = mc.player.getEntityPos();
+        IBaritone bt = repath ? primaryBaritone() : null;
+        if (autoStuckBreakPos == null) {
+            if (autoStuckRefPos == null || Math.hypot(pos.x - autoStuckRefPos.x, pos.z - autoStuckRefPos.z) > 0.3
+                || Math.abs(pos.y - autoStuckRefPos.y) > 1.5) {
+                autoStuckRefPos = pos;
+                autoStuckRefTicks = 0;
+                return false;
+            }
+            if (++autoStuckRefTicks < 50) return false;
+            autoStuckRefTicks = 0;
+            BlockPos obstacle = findStuckObstacle(goal);
+            if (obstacle == null) return false;
+            if (bt != null) bt.getPathingBehavior().cancelEverything();
+            startStuckBreak(stateLabel, obstacle, "");
+        }
+        releaseAllAutoKeys();
+        if (!hasCollision(autoStuckBreakPos)) {
+            autoLog(stateLabel, autoSite.center, String.format("%s stuck, broken %d,%d,%d block=%s", stateLabel,
+                autoStuckBreakPos.getX(), autoStuckBreakPos.getY(), autoStuckBreakPos.getZ(), autoStuckBreakLabel));
+            BlockPos next = findStuckObstacle(goal);
+            if (next != null) {
+                startStuckBreak(stateLabel, next, " (next)");
+                autoMineTick(stateLabel, next, false);
+                return true;
+            }
+            resetStuckBreak();
+            autoStuckRefPos = pos;
+            if (bt != null) bt.getCustomGoalProcess().setGoalAndPath(buildAscendGoal());
+            return false;
+        }
+        if (++autoStuckBreakTicks > 300) {
+            autoStuckGivenUp.add(autoStuckBreakPos);
+            autoLog(stateLabel, autoSite.center, String.format("%s stuck, gave up %d,%d,%d block=%s", stateLabel,
+                autoStuckBreakPos.getX(), autoStuckBreakPos.getY(), autoStuckBreakPos.getZ(), autoStuckBreakLabel));
+            resetStuckBreak();
+            if (bt != null) bt.getCustomGoalProcess().setGoalAndPath(buildAscendGoal());
+            return false;
+        }
+        autoMineTick(stateLabel, autoStuckBreakPos, false);
+        return true;
     }
 
     private BlockPos findWalkStuckObstacle(int keyX, int keyZ) {
@@ -7478,6 +7699,22 @@ public class SpawnerDetector extends Module {
 
         Utils.setPressed(mc.options.sneakKey, mc.player.isTouchingWater() && gap <= 0.15);
 
+        if (mc.player.isOnGround() && isOpenState(belowState, below)) {
+            BlockPos feet = below.up();
+            BlockState feetState = mc.world.getBlockState(feet);
+            if (!isOpenState(feetState, feet) && !isLava(feetState) && feetState.getBlock() != Blocks.SPAWNER && !isContainerPresent(feet)) {
+                if (!feet.equals(autoDigQueuedPos)) {
+                    autoDigQueuedPos = feet;
+                    autoDigQueuedBlockLabel = Registries.BLOCK.getId(feetState.getBlock()).getPath();
+                    autoDigBlockStartMs = System.currentTimeMillis();
+                    autoDigBlockTicks = 0;
+                }
+                autoDigBlockTicks++;
+                autoMineTick("DIG", feet, true);
+                return;
+            }
+        }
+
         if (belowState.getFluidState().isIn(FluidTags.WATER)) {
             handleDigBlockCleared(below, gap);
             return;
@@ -7795,20 +8032,21 @@ public class SpawnerDetector extends Module {
 
         mc.player.closeHandledScreen();
 
-        statShulkersFound += fullShulkers;
+        int shulkers = isShulkerScreen ? (piles > 0 ? 1 : 0) : fullShulkers;
+        statShulkersFound += shulkers;
 
         String kindLabel = isShulkerScreen ? "shulker_box" : Registries.BLOCK.getId(mc.world.getBlockState(target).getBlock()).getPath();
-        boolean keep = fullShulkers > 0;
+        boolean keep = shulkers > 0;
         if (keep) {
             playAutoSound("shulker_found", soundShulker);
-            autoRoomFoundShulkers += fullShulkers;
+            autoRoomFoundShulkers += shulkers;
             autoRoomFoundItems += piles;
             if (isShipwreck()) {
-                XaeroWaypointManager.addWaypoint("SpawnerDetector", target, "Shipwreck shulkers " + fullShulkers, "SW", MapUtil.WpColor.Purple, false);
-                info("Shipwreck shulkers found: %d at %d %d %d", fullShulkers, target.getX(), target.getY(), target.getZ());
+                XaeroWaypointManager.addWaypoint("SpawnerDetector", target, "Shipwreck shulkers " + shulkers, "SW", MapUtil.WpColor.Purple, false);
+                info("Shipwreck shulkers found: %d at %d %d %d", shulkers, target.getX(), target.getY(), target.getZ());
             } else {
-            XaeroWaypointManager.addWaypoint("SpawnerDetector", target, "Dungeon shulkers " + fullShulkers, "DS", MapUtil.WpColor.Purple, false);
-            info("Dungeon shulkers found: %d at %d %d %d", fullShulkers, target.getX(), target.getY(), target.getZ());
+            XaeroWaypointManager.addWaypoint("SpawnerDetector", target, "Dungeon shulkers " + shulkers, "DS", MapUtil.WpColor.Purple, false);
+            info("Dungeon shulkers found: %d at %d %d %d", shulkers, target.getX(), target.getY(), target.getZ());
             }
         }
 
@@ -7902,10 +8140,14 @@ public class SpawnerDetector extends Module {
             autoApproachBreakPos = null;
             autoApproachBreakLabel = null;
             autoApproachBreakCount = 0;
+            autoApproachBaritoneFailedTarget = null;
+            stopApproachBaritone();
         }
 
         Set<BlockPos> bad = autoApproachBadCells.computeIfAbsent(target, t -> new java.util.HashSet<>());
         autoApproachTicks++;
+
+        if (autoApproachBaritoneStartMs != 0 && tickApproachBaritone(target)) return;
 
         double eyeDist = mc.player.getEyePos().distanceTo(Vec3d.ofCenter(target));
 
@@ -8011,6 +8253,9 @@ public class SpawnerDetector extends Module {
         Vec3d cellCenter = Vec3d.ofCenter(aimAt);
         double dx = cellCenter.x - mc.player.getX();
         double dz = cellCenter.z - mc.player.getZ();
+        if (!target.equals(autoApproachBaritoneFailedTarget) && approachWouldWalkOverMissingFloor(dx, dz)
+            && tickApproachBaritone(target)) return;
+
         mc.player.setYaw((float) Math.toDegrees(Math.atan2(-dx, dz)));
         Utils.setPressed(mc.options.forwardKey, true);
 
@@ -8031,6 +8276,96 @@ public class SpawnerDetector extends Module {
                 aimAt.getX(), aimAt.getY(), aimAt.getZ(), eyeDist, inWater,
                 mc.player.isSubmergedInWater(), mc.player.isOnGround(), mc.player.horizontalCollision));
         }
+    }
+
+    private boolean approachWouldWalkOverMissingFloor(double dx, double dz) {
+        if (!mc.player.isOnGround() || mc.player.isTouchingWater()) return false;
+        double length = Math.hypot(dx, dz);
+        if (length < 0.3) return false;
+        double scale = Math.min(1.0, length) / length;
+        BlockPos ahead = BlockPos.ofFloored(mc.player.getX() + dx * scale, mc.player.getY(), mc.player.getZ() + dz * scale);
+        BlockPos floor = ahead.down();
+        BlockState floorState = mc.world.getBlockState(floor);
+        return isOpenState(floorState, floor) || isLava(floorState);
+    }
+
+    private boolean tickApproachBaritone(BlockPos target) {
+        long now = System.currentTimeMillis();
+        IBaritone bt = primaryBaritone();
+        if (autoApproachBaritoneStartMs == 0) {
+            autoApproachBaritoneStartMs = now;
+            autoApproachBaritoneRetries = 0;
+            releaseAllAutoKeys();
+            BaritoneAPI.getSettings().allowPlace.value = true;
+            autoLog("ROOM", target, "missing floor ahead, baritone approach");
+            if (bt != null) bt.getCustomGoalProcess().setGoalAndPath(new GoalNear(target, 3));
+        }
+        autoApproachBaritoneTick = mc.world.getTime();
+
+        if (now - autoApproachBaritoneStartMs > 30_000L) {
+            failApproachBaritone(target, "timeout");
+            return true;
+        }
+
+        boolean busy = bt != null && (bt.getPathingBehavior().isPathing() || bt.getCustomGoalProcess().isActive());
+        if (!busy && now - autoApproachBaritoneStartMs > 1000L) {
+            if (new GoalNear(target, 3).isInGoal(mc.player.getBlockX(), mc.player.getBlockY(), mc.player.getBlockZ())) {
+                stopApproachBaritone();
+                autoApproachBaritoneFailedTarget = target;
+                return false;
+            }
+            autoApproachBaritoneRetries++;
+            if (autoApproachBaritoneRetries >= 3) {
+                failApproachBaritone(target, "no path");
+                return true;
+            }
+            if (bt != null) bt.getCustomGoalProcess().setGoalAndPath(new GoalNear(target, 3));
+        }
+        return true;
+    }
+
+    private void stopApproachBaritone() {
+        if (autoApproachBaritoneStartMs == 0) return;
+        autoApproachBaritoneStartMs = 0;
+        BaritoneAPI.getSettings().allowPlace.value = autoSavedAllowPlace;
+        BaritoneHelper.stopAllPathing();
+    }
+
+    private void failApproachBaritone(BlockPos target, String reason) {
+        stopApproachBaritone();
+        autoLog("ROOM", target, "baritone approach failed: " + reason);
+        if (autoRoomIndex < autoRoomQueue.size() && target.equals(autoRoomQueue.get(autoRoomIndex))) {
+            skipRoomContainer(target);
+        } else {
+            autoApproachBaritoneFailedTarget = target;
+        }
+    }
+
+    private void skipRoomContainer(BlockPos target) {
+        autoRoomSkippedContainers.add(target);
+        autoRoomIndex++;
+        autoRoomContainerFails = 0;
+        autoRoomPillarTarget = null;
+        autoRoomPillarPhase = 0;
+        autoRoomSubState = 0;
+        autoRoomBreakRepositioning = false;
+        autoLog("ROOM", target, "container skipped after failed baritone approach");
+    }
+
+    private void syncRoomClockToSite() {
+        if (autoRoomClockSite == autoSite) return;
+        autoRoomClockSite = autoSite;
+        autoRoomActiveTicks = 0;
+        autoRoomSkippedContainers.clear();
+        autoRoomNotOpened = false;
+    }
+
+    private boolean belowRoomFloor() {
+        return mc.player.getBlockPos().getY() < autoSite.room.cy() - 2;
+    }
+
+    private boolean roomTimedOut() {
+        return autoRoomActiveTicks > 180 * 20;
     }
 
     private boolean canBreakApproachObstacle(BlockPos obstacle, BlockPos target, BlockPos aimAt) {
@@ -8347,6 +8682,7 @@ public class SpawnerDetector extends Module {
                 autoRoomBreakRepositioning = false;
                 autoRoomContainerFails++;
                 if (autoRoomContainerFails >= 2) {
+                    autoRoomSkippedContainers.add(target);
                     autoRoomIndex++;
                     autoRoomContainerFails = 0;
                     autoRoomPillarTarget = null;
@@ -8582,7 +8918,7 @@ public class SpawnerDetector extends Module {
             autoLog("ROOM", autoSite.center, "found=" + autoRoomFoundShulkers + " items=" + autoRoomFoundItems);
         }
 
-        if (autoWatchdogAbandonedSite == null && tryChainVertical()) return;
+        if (autoWatchdogAbandonedSite == null && !autoSite.pot && tryChainVertical()) return;
         if (autoWatchdogAbandonedSite == null && autoChainUnderground.get() && tryChainUnderground(autoSite)) return;
 
         autoAscendFromAbort = autoWatchdogAbandonedSite != null;
@@ -8641,7 +8977,7 @@ public class SpawnerDetector extends Module {
         double nearestRejectDistSq = Double.MAX_VALUE;
 
         for (Site site : sites.values()) {
-            if (site.center.equals(finishedSite.center)) continue;
+            if (site.center.equals(finishedSite.center) || site.pot != finishedSite.pot) continue;
 
             double dx = site.center.getX() + 0.5 - mc.player.getX();
             double dy = site.center.getY() + 0.5 - mc.player.getY();
@@ -8752,6 +9088,10 @@ public class SpawnerDetector extends Module {
             }
             autoTunnelBestDist = mc.player.getEyePos().distanceTo(Vec3d.ofCenter(autoTunnelGoal));
             autoTunnelBestElapsed = 0;
+            autoTunnelGoalBestDist = autoTunnelBestDist;
+            autoTunnelGoalBestElapsed = 0;
+            autoTunnelRefillPos = null;
+            autoTunnelRefillCount = 0;
             autoLog("TUNNEL", autoSite.center, "direct goal=" + autoTunnelGoal.toShortString());
         }
 
@@ -8762,6 +9102,7 @@ public class SpawnerDetector extends Module {
         if (eat != null && eat.isEating()) {
             releaseAllAutoKeys();
             autoTunnelBestElapsed = stateTicks - autoPausedTicks;
+            autoTunnelGoalBestElapsed = autoTunnelBestElapsed;
             return;
         }
         recordTunnelTrail();
@@ -8784,7 +9125,15 @@ public class SpawnerDetector extends Module {
             autoTunnelBestDist = dist;
             autoTunnelBestElapsed = elapsed;
         }
+        if (dist < autoTunnelGoalBestDist - 1.0) {
+            autoTunnelGoalBestDist = dist;
+            autoTunnelGoalBestElapsed = elapsed;
+        }
         if (!autoTunnelBaritone) {
+            if (elapsed - autoTunnelGoalBestElapsed > TUNNEL_NO_PROGRESS_TICKS) {
+                startTunnelBaritone(autoTunnelStep, "no progress toward the goal");
+                return;
+            }
             tickTunnelDirect();
             logNavTelemetry("TUNNEL", autoTunnelGoal, 0);
             return;
@@ -8793,20 +9142,22 @@ public class SpawnerDetector extends Module {
         boolean pathing = bt != null && bt.getPathingBehavior().isPathing();
         boolean calculating = bt != null && !bt.getPathingBehavior().getInProgress().isEmpty();
         boolean failed = !pathing && !calculating && (bt == null || !bt.getCustomGoalProcess().isActive());
-        if (failed && autoBaritoneRetries < 3) {
+        boolean nearGoal = Math.abs(feet.getX() - autoTunnelGoal.getX()) <= 2
+            && Math.abs(feet.getY() - autoTunnelGoal.getY()) <= 2 && Math.abs(feet.getZ() - autoTunnelGoal.getZ()) <= 2;
+        if (failed && autoBaritoneRetries < TUNNEL_BARITONE_RETRIES) {
             autoBaritoneRetries++;
             releaseAllAutoKeys();
             if (bt != null) bt.getCustomGoalProcess().setGoalAndPath(new GoalBlock(autoTunnelGoal));
-        } else if ((failed && elapsed - autoTunnelBestElapsed >= 10 * 20)
+        } else if ((failed && (!nearGoal || elapsed - autoTunnelBestElapsed >= 10 * 20))
             || elapsed - autoTunnelBestElapsed > 30 * 20) {
-            if (!autoTunnelDirectRetried && Math.abs(feet.getX() - autoTunnelGoal.getX()) <= 2
-                && Math.abs(feet.getY() - autoTunnelGoal.getY()) <= 2 && Math.abs(feet.getZ() - autoTunnelGoal.getZ()) <= 2) {
+            if (!autoTunnelDirectRetried && nearGoal) {
                 autoTunnelDirectRetried = true;
                 releaseAllAutoKeys();
                 if (bt != null) bt.getPathingBehavior().cancelEverything();
                 autoTunnelBaritone = false;
                 autoTunnelStep = feet;
                 autoTunnelBestElapsed = elapsed;
+                autoTunnelGoalBestElapsed = elapsed;
                 autoLog("TUNNEL", autoSite.center, "baritone failed, direct rescue from " + feet.toShortString());
                 return;
             }
@@ -8821,10 +9172,17 @@ public class SpawnerDetector extends Module {
         mc.player.setSprinting(false);
         int elapsed = stateTicks - autoPausedTicks;
         if (autoBreachPos != null && isTunnelOpen(autoBreachPos)) {
-            autoLog("TUNNEL", autoSite.center, "direct broken=" + autoBreachPos.toShortString() + " block=" + autoBreachLabel);
+            BlockPos broken = autoBreachPos;
+            autoLog("TUNNEL", autoSite.center, "direct broken=" + broken.toShortString() + " block=" + autoBreachLabel);
             autoBreachPos = null;
             autoTunnelBestElapsed = elapsed;
             mc.interactionManager.cancelBlockBreaking();
+            autoTunnelRefillCount = broken.equals(autoTunnelRefillPos) ? autoTunnelRefillCount + 1 : 1;
+            autoTunnelRefillPos = broken;
+            if (autoTunnelRefillCount >= TUNNEL_REFILL_LIMIT) {
+                startTunnelBaritone(broken, "falling block refilled the passage");
+                return;
+            }
         }
         int stallLimit = 10 * 20;
         if (autoBreachPos != null && mc.player.isSubmergedInWater() && mc.player.getAttributeValue(EntityAttributes.SUBMERGED_MINING_SPEED) < 0.99) stallLimit *= 5;
@@ -8940,6 +9298,7 @@ public class SpawnerDetector extends Module {
 
     private void startTunnelBaritone(BlockPos blocked, String reason) {
         if (autoTunnelDirectRetried) {
+            autoLog("TUNNEL", autoSite.center, "direct passage abandoned reason=" + reason);
             abandonTunnel();
             return;
         }
@@ -8948,6 +9307,7 @@ public class SpawnerDetector extends Module {
         autoBreachPos = null;
         autoTunnelBaritone = true;
         autoTunnelBestElapsed = stateTicks - autoPausedTicks;
+        autoTunnelGoalBestElapsed = autoTunnelBestElapsed;
         autoLog("TUNNEL", autoSite.center, "direct blocked=" + blocked.toShortString()
             + " block=" + Registries.BLOCK.getId(mc.world.getBlockState(blocked).getBlock()).getPath()
             + " reason=" + reason + ", baritone fallback");
@@ -9115,20 +9475,24 @@ public class SpawnerDetector extends Module {
             return;
         }
         stateTicks++;
+        syncRoomClockToSite();
+
+        if (autoApproachBaritoneStartMs != 0 && mc.world.getTime() - autoApproachBaritoneTick > 2) stopApproachBaritone();
 
         if (stateTicks == 1) {
-            int feetY = mc.player.getBlockPos().getY();
-            if (feetY < autoSite.room.cy() - 2) {
+            if (belowRoomFloor()) {
                 enterState(AutoState.ROOM_CLIMB, "feet below room floor");
                 return;
             }
 
             autoSite.roomContainers = computeRoomContainers(autoSite.room);
             autoRoomQueue = new ArrayList<>(autoSite.roomContainers);
+            autoRoomQueue.removeAll(autoRoomSkippedContainers);
             autoRoomQueue.sort(Comparator.comparingDouble(p -> p.getSquaredDistance(mc.player.getBlockPos())));
             autoRoomFoundShulkers = 0;
             autoRoomNotOpened = false;
             autoRoomFoundItems = 0;
+            autoRoomPotPickupTicks = 0;
             autoRoomSpawnerPos = findSpawnerInRoom(autoSite.room);
             autoLog("ROOM", autoSite.center, "spawner=" + (autoRoomSpawnerPos != null
                 ? autoRoomSpawnerPos.getX() + "," + autoRoomSpawnerPos.getY() + "," + autoRoomSpawnerPos.getZ()
@@ -9156,14 +9520,14 @@ public class SpawnerDetector extends Module {
             autoPausedTicks = 0;
         }
 
-        if ((stateTicks - autoPausedTicks) > 180 * 20) {
+        if (roomTimedOut()) {
             autoLog("ROOM", autoSite.center, "room timeout 180s, leaving");
             releaseAllAutoKeys();
             finishRoomAndAscend();
             return;
         }
 
-        if ((mc.player.isOnGround() || mc.player.isSubmergedInWater()) && mc.player.getBlockPos().getY() < autoSite.room.cy() - 2) {
+        if ((mc.player.isOnGround() || mc.player.isSubmergedInWater()) && belowRoomFloor()) {
             if (mc.currentScreen instanceof GenericContainerScreen || mc.currentScreen instanceof ShulkerBoxScreen) {
                 mc.player.closeHandledScreen();
             }
@@ -9174,6 +9538,12 @@ public class SpawnerDetector extends Module {
         }
 
         if (handleAutoPause(true)) return;
+        autoRoomActiveTicks++;
+
+        if (autoSite.pot) {
+            tickRoomPot();
+            return;
+        }
 
         BlockPos debris = findRoomDebris();
         if (debris != null) {
@@ -9196,8 +9566,62 @@ public class SpawnerDetector extends Module {
         tickRoomContainers();
     }
 
+    private void tickRoomPot() {
+        BlockPos pot = autoSite.center;
+        BlockPos visible = nearestVisiblePot();
+        if (visible != null) {
+            autoRoomPotPickupTicks = 0;
+            autoMineTick("ROOM", visible, false);
+            return;
+        }
+        if (mc.world.getBlockState(pot).isOf(Blocks.DECORATED_POT)) {
+            autoRoomPotPickupTicks = 0;
+            if (mc.player.getEyePos().squaredDistanceTo(Vec3d.ofCenter(pot)) <= 4.2 * 4.2) {
+                autoMineTick("ROOM", pot, false);
+            } else {
+                approachBlock(pot);
+            }
+            return;
+        }
+        Utils.setPressed(mc.options.attackKey, false);
+        autoRoomPotPickupTicks++;
+        ItemEntity drop = nearestDrop();
+        if (drop != null) {
+            recenterDig(drop.getBlockX(), drop.getBlockZ(), 0.3);
+        } else {
+            recenterDig(pot.getX(), pot.getZ(), 0.2);
+        }
+        if (autoRoomPotPickupTicks < 30 || (drop != null && autoRoomPotPickupTicks < 80)) return;
+        autoLog("ROOM", pot, "pot broken");
+        finishRoomAndAscend();
+    }
+
+    private BlockPos nearestVisiblePot() {
+        Vec3d eye = mc.player.getEyePos();
+        BlockPos best = null;
+        double bestDistSq = 4.2 * 4.2;
+        for (Site site : sites.values()) {
+            if (!site.pot || !mc.world.getBlockState(site.center).isOf(Blocks.DECORATED_POT)) continue;
+            double distSq = eye.squaredDistanceTo(Vec3d.ofCenter(site.center));
+            if (distSq > bestDistSq) continue;
+            BlockHitResult hit = mc.world.raycast(new RaycastContext(eye, Vec3d.ofCenter(site.center),
+                RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, mc.player));
+            if (!site.center.equals(hit.getBlockPos())) continue;
+            bestDistSq = distSq;
+            best = site.center;
+        }
+        return best;
+    }
+
+    private ItemEntity nearestDrop() {
+        Box area = mc.player.getBoundingBox().expand(5.0, 1.5, 5.0);
+        return mc.world.getEntitiesByClass(ItemEntity.class, area, ItemEntity::isAlive).stream()
+            .min(Comparator.comparingDouble(item -> item.squaredDistanceTo(mc.player))).orElse(null);
+    }
+
     private void tickRoomClimb() {
         stateTicks++;
+        syncRoomClockToSite();
 
         if (stateTicks == 1) {
             autoRoomClimbMode = 0;
@@ -9218,6 +9642,16 @@ public class SpawnerDetector extends Module {
         }
 
         if (handleAutoPause(true)) return;
+        autoRoomActiveTicks++;
+
+        if (roomTimedOut()) {
+            autoLog("ROOM_CLIMB", autoSite.center, "room timeout 180s, leaving");
+            releaseAllAutoKeys();
+            BaritoneHelper.stopAllPathing();
+            BaritoneAPI.getSettings().allowPlace.value = autoSavedAllowPlace;
+            finishRoomAndAscend();
+            return;
+        }
 
         if (autoRoomClimbMode == 0) {
             tickRoomClimbPillar();
@@ -9331,7 +9765,7 @@ public class SpawnerDetector extends Module {
                 }
             }
 
-            if ((mc.player.isOnGround() && !mc.player.isTouchingWater())
+            if ((mc.player.isOnGround() && !mc.player.isTouchingWater() && !belowRoomFloor())
                 || (feet.getY() >= autoSite.room.cy() && feet.getX() == autoRoomClimbSwimTarget.getX()
                     && feet.getZ() == autoRoomClimbSwimTarget.getZ())) {
                 releaseAllAutoKeys();
@@ -9558,7 +9992,7 @@ public class SpawnerDetector extends Module {
         double nearestRejectDistSq = Double.MAX_VALUE;
 
         for (Site site : sites.values()) {
-            if (site.center.equals(finishedSite.center)) continue;
+            if (site.center.equals(finishedSite.center) || site.pot) continue;
             if (!qualifiesForAuto(site)) continue;
 
             double dx = site.center.getX() + 0.5 - mc.player.getX();
@@ -11204,6 +11638,7 @@ public class SpawnerDetector extends Module {
                     autoLog("SHAFT_FLY", autoSite.center, "pivot done");
                     autoShaftFlyLastRocketTick = stateTicks - 20;
                     autoShaftFlyStuck = false;
+                    autoShaftFlySlowClimb = false;
                     autoShaftFlyStuckSinceTick = 0;
                     autoShaftFlyStuckWindowY = y;
                     autoShaftFlyStuckWindowTick = stateTicks;
@@ -11353,6 +11788,17 @@ public class SpawnerDetector extends Module {
             autoExitPathCell = null;
             autoExitPathStep = 0;
             autoSwimUpMouthY = Integer.MIN_VALUE;
+            resetStuckBreak();
+        }
+
+        BlockPos swimUpStuckGoal = autoExitPathCell != null
+            ? new BlockPos(autoExitPathCell.getX(), autoExitShaft != null ? autoExitShaft.exitY() : autoColumn.exitY(), autoExitPathCell.getZ())
+            : new BlockPos(autoExitShaft != null ? autoExitShaft.x() : autoColumn.x(),
+                autoExitShaft != null ? autoExitShaft.exitY() : autoColumn.exitY(),
+                autoExitShaft != null ? autoExitShaft.z() : autoColumn.z());
+        if (tickStuckBreak("SWIM_UP", swimUpStuckGoal, false)) {
+            autoSwimUpProgressTick = stateTicks;
+            return;
         }
 
         if (stateTicks - autoSwimUpProgressTick > 20 * 20) {
@@ -12287,12 +12733,13 @@ public class SpawnerDetector extends Module {
         if (takeoffIfSkyClear()) return;
 
         if (stateTicks == 1) {
-            BaritoneAPI.getSettings().allowPlace.value = true;
+            BaritoneAPI.getSettings().allowPlace.value = false;
             autoBaritoneRetries = 0;
             autoAscendStuckPos = null;
             autoAscendStuckTicks = 0;
             autoAscendTimeoutBaseTick = stateTicks;
             autoTakeoffRetries = 0;
+            resetStuckBreak();
             int ascendRadius = autoAscendRadius > 0 ? autoAscendRadius : (autoColumn.water() ? 48 : 16);
             autoAscendRadius = ascendRadius;
             autoAscendTargets = findAscendTakeoffPoints(mc.player.getBlockX(), mc.player.getBlockZ(), ascendRadius);
@@ -12376,6 +12823,16 @@ public class SpawnerDetector extends Module {
 
             autoAscendArrivedAt = arrivedAt;
             enterState(AutoState.TAKEOFF, "");
+            return;
+        }
+
+        BlockPos ascendStuckGoal = autoAscendTargets.isEmpty()
+            ? new BlockPos(autoColumn.x(), autoColumn.exitY(), autoColumn.z())
+            : autoAscendTargets.get(0);
+        if (tickStuckBreak("ASCEND", ascendStuckGoal, true)) {
+            autoAscendTimeoutBaseTick++;
+            autoAscendStuckPos = null;
+            autoAscendStuckTicks = 0;
             return;
         }
 
@@ -13356,6 +13813,7 @@ public class SpawnerDetector extends Module {
             autoSoloBestDistSq = distSq;
             autoSoloBestDistTick = stateTicks;
             autoSoloNearUnloadedTicks = 0;
+            soloEscape.reset();
             autoSoloCruiseAltitude = Math.max(autoSoloCruiseAltitude, mc.player.getY());
             autoLog("SOLO", target.center, String.format("cruise target=%d,%d,%d remaining=%d dist=%.1f altitude=%.1f",
                 target.center.getX(), target.center.getY(), target.center.getZ(), soloMemoryTargetCount(), dist, autoSoloCruiseAltitude));
@@ -13403,7 +13861,18 @@ public class SpawnerDetector extends Module {
         Vec3d vel = mc.player.getVelocity();
         double speedH = Math.hypot(vel.x, vel.z);
         double y = mc.player.getY();
-        if ((speedH < 1.2 || y < autoSoloCruiseAltitude - 35.0) && dist > 96.0
+        float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+        boolean burning = mc.player.isOnFire() || mc.player.isInLava();
+        if (soloEscape.update(speedH, burning, yaw)) {
+            PetEvents.publish(PetEvent.LAVA_CAST);
+            autoSoloCruiseAltitude = Math.min(SOLO_MAX_ALTITUDE, Math.max(autoSoloCruiseAltitude, y + SOLO_ESCAPE_CLIMB));
+            autoLog("SOLO", target.center, String.format("blocked speedH=%.2f burning=%s, backing off and climbing to altitude=%.1f",
+                speedH, burning, autoSoloCruiseAltitude));
+        }
+        boolean escaping = soloEscape.escaping();
+        boolean turning = soloEscape.turning();
+        soloEscape.tick();
+        if (!turning && (speedH < 1.2 || y < autoSoloCruiseAltitude - 35.0) && dist > 96.0
             && stateTicks - autoSoloLastRocketTick >= soloCruiseRocketInterval.get() && !ownRocketActive()) {
             if (countRockets() <= autoMinRockets.get()) {
                 autoLog("SOLO", target.center, "out of rockets, staying with flight-module None behavior");
@@ -13417,9 +13886,9 @@ public class SpawnerDetector extends Module {
             }
         }
 
-        float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
         float pitch = y < autoSoloCruiseAltitude - 35.0 ? -25.0f : y > autoSoloCruiseAltitude + 20.0 ? 8.0f : -5.0f;
-        applyGlideRotation(yaw, pitch);
+        if (escaping) applyGlideRotation(soloEscape.yaw(), SOLO_ESCAPE_PITCH);
+        else applyGlideRotation(yaw, pitch);
         if (log.get() && stateTicks % 20 == 0) {
             HunterBuddyAddon.LOG.info("[SpawnerDetector/auto] SOLO site={},{},{} D={} y={} speedH={} rockets={} remaining={}",
                 target.center.getX(), target.center.getY(), target.center.getZ(),
@@ -13671,6 +14140,7 @@ public class SpawnerDetector extends Module {
             case STASH -> stashColor.get();
             case LIT -> torchColor.get();
             case TRIAL -> trialColor.get();
+            case POT -> potColor.get();
             case INTACT -> intactColor.get();
             case EMPTY -> emptyCatColor.get();
         };
@@ -13682,6 +14152,7 @@ public class SpawnerDetector extends Module {
         LIT("Lit"),
         EMPTIED("Emptied"),
         TRIAL("Trial"),
+        POT("Pot"),
         INTACT("Intact"),
         EMPTY("Empty");
 
@@ -13705,6 +14176,7 @@ public class SpawnerDetector extends Module {
         public final BlockPos center;
         public final Room room;
         public final ShipwreckSite shipwreck;
+        public final boolean pot;
         public final boolean hasSpawner;
         public final String mob;
         public final boolean modern;
@@ -13738,6 +14210,7 @@ public class SpawnerDetector extends Module {
             this.center = center;
             this.room = room;
             this.shipwreck = null;
+            this.pot = false;
             this.hasSpawner = hasSpawner;
             this.mob = mob;
             this.modern = modern;
@@ -13746,12 +14219,26 @@ public class SpawnerDetector extends Module {
         Site(ShipwreckSite shipwreck, BlockPos chest) {
             this.center = chest.toImmutable();
             this.shipwreck = shipwreck;
+            this.pot = false;
             this.room = null;
             this.hasSpawner = false;
             this.mob = "shipwreck";
             this.modern = false;
             this.containers = 1;
             this.roomContainers = List.of(this.center);
+        }
+
+        Site(BlockPos pot) {
+            this.center = pot;
+            this.shipwreck = null;
+            this.pot = true;
+            this.room = new Room(pot.getX(), pot.getY(), pot.getZ(), 0, 0,
+                pot.getX(), pot.getY() - 1, pot.getZ(), pot.getX(), pot.getY() + 4, pot.getZ(), false, 0.0);
+            this.hasSpawner = false;
+            this.mob = "pot";
+            this.modern = false;
+            this.containers = 1;
+            this.category = Category.POT;
         }
     }
 

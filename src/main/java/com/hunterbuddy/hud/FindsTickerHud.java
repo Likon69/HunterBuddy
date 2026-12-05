@@ -1,6 +1,8 @@
 package com.hunterbuddy.hud;
 
 import com.hunterbuddy.HunterBuddyAddon;
+import com.hunterbuddy.hud.glass.GlassPanel;
+import com.hunterbuddy.hud.text.HudTextScale;
 import com.hunterbuddy.util.HudGlowPanel;
 import com.hunterbuddy.util.HudPulse;
 import com.hunterbuddy.util.HuntFeed;
@@ -17,6 +19,7 @@ import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.hud.HudElement;
 import meteordevelopment.meteorclient.systems.hud.HudElementInfo;
+import com.hunterbuddy.hud.text.HudText;
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
@@ -39,6 +42,7 @@ public class FindsTickerHud extends HudElement {
     private final SettingGroup sgTypes = settings.createGroup("Types");
     private final SettingGroup sgColors = settings.createGroup("Colors");
     private final SettingGroup sgPanel = settings.createGroup("Panel");
+    private final GlassPanel panel = new GlassPanel(sgGeneral, sgPanel, settings.createGroup("Glow"));
 
     private final Setting<Integer> maxLines = sgGeneral.add(new IntSetting.Builder()
         .name("max-lines").description("How many entries to show.")
@@ -68,8 +72,8 @@ public class FindsTickerHud extends HudElement {
         .defaultValue(true).build());
 
     private final Setting<Double> textScale = sgGeneral.add(new DoubleSetting.Builder()
-        .name("text-scale").description("Scale of the text.")
-        .defaultValue(1.0).min(0.5).max(2.0).sliderRange(0.5, 2.0).build());
+        .name("text-scale").description("Shared text sizes: 0.65 small, 0.85 normal, 1.0 large.")
+        .defaultValue(1.0).min(0.65).max(1.0).sliderRange(0.65, 1.0).build());
 
     private final Setting<Boolean> textShadow = sgGeneral.add(new BoolSetting.Builder()
         .name("text-shadow").description("Render shadow behind text.").defaultValue(true).build());
@@ -140,7 +144,7 @@ public class FindsTickerHud extends HudElement {
         .name("combat-color").description("Crystal and anchor activity dot.")
         .defaultValue(new SettingColor(255, 100, 40, 255)).build());
 
-    private final HudGlowPanel panel = new HudGlowPanel(sgPanel);
+
     private final HudPulse.Tracker pulse = new HudPulse.Tracker();
 
     private static final long ENTER_MS = 280L;
@@ -234,10 +238,17 @@ public class FindsTickerHud extends HudElement {
         }
 
         boolean shadow = textShadow.get();
-        double scale = textScale.get();
+        double scale = HudTextScale.fixed(textScale.get());
         double pad = panel.padding();
-        double lineH = renderer.textHeight(shadow, scale) + 2.0 * scale;
-        double w = panelWidth.get();
+        double lineH = HudText.textHeight(renderer, shadow, scale) + 2.0 * scale;
+        boolean whereOn = showDistance.get() || showCoords.get();
+        double gap = 4.0 * scale;
+        double ageSlot = HudText.textWidth(renderer, "88 min", shadow, scale);
+        double whereSlot = whereOn ? HudText.textWidth(renderer, whereTemplate(), shadow, scale) : 0.0;
+        double textH = HudText.textHeight(renderer, shadow, scale);
+        double minimumWidth = ageSlot + whereSlot + gap * (whereOn ? 4 : 3) + 3 * scale
+            + HudText.textWidth(renderer, "... (8888x)", shadow, scale);
+        double w = Math.max(panelWidth.get() * panel.scale(), minimumWidth);
         slidePx = Math.min(SLIDE_PX * scale, pad);
         double h = Math.max(0.0, heightLines * lineH - 2.0 * scale);
 
@@ -251,15 +262,12 @@ public class FindsTickerHud extends HudElement {
 
         float freshness = anim ? pulse.freshness("newest", newestSignature, 700) : 0.0f;
 
-        boolean whereOn = showDistance.get() || showCoords.get();
-        double gap = 4.0 * scale;
-        double ageSlot = renderer.textWidth("88 min", shadow, scale);
-        double whereSlot = whereOn ? renderer.textWidth(whereTemplate(), shadow, scale) : 0.0;
-        double textH = renderer.textHeight(shadow, scale);
+
 
         for (int i = 0; i < slots.size(); i++) {
             Slot slot = slots.get(i);
             double top = y + pad + slot.y * lineH;
+            if (top + textH > y + pad + h) continue;
             drawSlot(renderer, slot, x + pad, top, w, shadow, scale, gap, ageSlot, whereSlot, textH,
                 slot.target == 0 && slot.exitAt < 0L ? freshness : 0.0f, nowMs, anim);
         }
@@ -269,7 +277,7 @@ public class FindsTickerHud extends HudElement {
 
     private void refresh(long nowMs, boolean anim) {
         List<HuntFeed.Entry> entries = collect(nowMs);
-        demoMode = entries.isEmpty() && isInEditor();
+        demoMode = entries.isEmpty() && HudEditing.active();
         if (demoMode) entries = demoEntries();
 
         groups.clear();
@@ -535,7 +543,7 @@ public class FindsTickerHud extends HudElement {
 
         fitLabel(renderer, slot, textRight - textLeft, shadow, scale, gap);
 
-        double labelW = renderer.textWidth(slot.fitted, shadow, scale);
+        double labelW = HudText.textWidth(renderer, slot.fitted, shadow, scale);
         double labelX;
         double countX;
 
@@ -554,22 +562,22 @@ public class FindsTickerHud extends HudElement {
             (int) (base.g + (dot.g - base.g) * mix),
             (int) (base.b + (dot.b - base.b) * mix),
             alpha(base.a * fade));
-        renderer.text(slot.fitted, labelX, top, scratch, shadow, scale);
+        HudText.text(renderer, slot.fitted, labelX, top, scratch, shadow, scale);
 
         if (slot.fitCount != null) {
             scratch.set(labelColor.get().r, labelColor.get().g, labelColor.get().b, alpha(labelColor.get().a * fade));
-            renderer.text(slot.fitCount, countX, top, scratch, shadow, scale);
+            HudText.text(renderer, slot.fitCount, countX, top, scratch, shadow, scale);
         }
 
         SettingColor ageBase = labelColor.get();
         scratch.set(ageBase.r, ageBase.g, ageBase.b, alpha(ageBase.a * fade));
 
         if (whereOn && slot.where != null) {
-            double whereW = renderer.textWidth(slot.where, shadow, scale);
-            renderer.text(slot.where, right ? whereX : whereX + whereSlot - whereW, top, scratch, shadow, scale);
+            double whereW = HudText.textWidth(renderer, slot.where, shadow, scale);
+            HudText.text(renderer, slot.where, right ? whereX : whereX + whereSlot - whereW, top, scratch, shadow, scale);
         }
 
-        renderer.text(slot.ageText, right ? ageX : ageX + ageSlot - renderer.textWidth(slot.ageText, shadow, scale),
+        HudText.text(renderer, slot.ageText, right ? ageX : ageX + ageSlot - HudText.textWidth(renderer, slot.ageText, shadow, scale),
             top, scratch, shadow, scale);
     }
 
@@ -590,7 +598,7 @@ public class FindsTickerHud extends HudElement {
         slot.fitAvail = available;
         slot.fitScale = scale;
         slot.fitShadow = shadow;
-        slot.fitCountW = slot.countText == null ? 0.0 : renderer.textWidth(slot.countText, shadow, scale);
+        slot.fitCountW = slot.countText == null ? 0.0 : HudText.textWidth(renderer, slot.countText, shadow, scale);
 
         double room = slot.countText == null ? available : Math.max(0.0, available - slot.fitCountW - gap);
         slot.fitted = fit(renderer, slot.name, room, shadow, scale);
@@ -716,10 +724,10 @@ public class FindsTickerHud extends HudElement {
     }
 
     private String fit(HudRenderer renderer, String label, double available, boolean shadow, double scale) {
-        if (renderer.textWidth(label, shadow, scale) <= available) return label;
+        if (HudText.textWidth(renderer, label, shadow, scale) <= available) return label;
 
         int end = label.length();
-        while (end > 0 && renderer.textWidth(label.substring(0, end) + ELLIPSIS, shadow, scale) > available) end--;
+        while (end > 0 && HudText.textWidth(renderer, label.substring(0, end) + ELLIPSIS, shadow, scale) > available) end--;
 
         return end == 0 ? "" : label.substring(0, end) + ELLIPSIS;
     }
