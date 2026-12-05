@@ -16,6 +16,7 @@ public final class HunterDropPhysics {
     private static final double AIM_AHEAD_MIN_SPEED = 1.0;
     private static final double AIM_AHEAD_MARGIN = 1.5;
     public static final int AIM_AHEAD_TICKS = 2;
+    public static final int ANCHOR_WAIT_TICKS = 120;
 
     private HunterDropPhysics() {}
 

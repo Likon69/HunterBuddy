@@ -41,6 +41,7 @@ import static com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit.gu
 public final class HunterPortalPassageTree {
     private static final int PASSAGE_REPEATS = 16;
     private static final int WALK_TICKS = 200;
+    private static final int FALL_BELOW_ENTRY = 2;
 
     private HunterPortalPassageTree() {}
 
@@ -48,6 +49,15 @@ public final class HunterPortalPassageTree {
         boolean aerialEntry() { return check.platform().standing() && target == check.targetDimension(); }
 
         Node fallback(Node branch) { return checkFallback(stage, branch, HunterCrossingFailures.fail(check, stage, failure)); }
+
+        Node shiftFallback(Node branch) { return checkFallback(stage, branch, HunterCrossingFailures.shiftOrAbort(check, stage, failure)); }
+
+        boolean fellBelowEntry() {
+            if (HunterDimension.from(check.route().player().dimensionKey()) != check.originDimension()) return false;
+            BlockPos stand = check.reused().stand() != null ? check.reused().stand() : check.portalState().site() == null ? null
+                : check.portalState().site().stand().offset(check.portalState().site().front().getOpposite());
+            return aerialEntry() && stand != null && check.route().world().feet().getY() <= stand.getY() - FALL_BELOW_ENTRY;
+        }
 
         int stepTicks() { return HunterTreeKit.stageTicks(check.route()); }
     }
@@ -63,9 +73,16 @@ public final class HunterPortalPassageTree {
             guard("passage-expired", check::passageExpired, passage.fallback(new Fail(FailureCode.TIMEOUT, "armed portal passage expired"))),
             guard("cooldown-outside-portal", check::cooldownOutsidePortal, passage.fallback(waitCooldownOver(passage))),
             guard("cooldown-inside-portal", check::cooldownInsidePortal, passage.fallback(leavePortalForCooldown(passage))),
+            fellBelowGuard(passage, entering),
             guard("ready-to-enter", () -> true, new HunterTimedBranch("passage:ready-to-enter", entering
                 ? new Selector("retry-entry-until-stage-timeout", walkInAndWaitForArrivalGuard(passage), new Succeed())
                 : passage.fallback(walkInAndWaitForArrivalGuard(passage))))));
+    }
+
+    private static Node fellBelowGuard(Passage passage, boolean entering) {
+        Node fail = new Fail(FailureCode.UNREACHABLE, "fell below the aerial portal opening");
+        return new Guard(new Condition("fell-below-the-aerial-entry", sensors -> passage.fellBelowEntry()), entering ? passage.shiftFallback(fail) : passage.fallback(fail))
+            .stayWhile(new Condition("until-shifted", sensors -> true));
     }
 
     private static Node relightGuard(Passage passage) {

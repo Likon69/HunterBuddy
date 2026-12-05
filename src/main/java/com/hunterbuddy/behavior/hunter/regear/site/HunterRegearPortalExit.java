@@ -1,9 +1,11 @@
 package com.hunterbuddy.behavior.hunter.regear.site;
 
+import com.hunterbuddy.behavior.mc.world.WorldReader;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.function.Predicate;
+import net.minecraft.block.Blocks;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterRegearPortalExit {
@@ -36,6 +38,17 @@ public final class HunterRegearPortalExit {
         cells.sort(Comparator.comparingDouble(cell -> cell.getSquaredDistance(feet)));
         for (BlockPos cell : cells) if (tenable.test(cell) && boxFitsAround.test(cell.down())) return cell.toImmutable();
         return null;
+    }
+
+    public static boolean tenable(WorldReader world, BlockPos cell) {
+        if (!world.inBounds(cell.up()) || !world.loaded(cell) || !world.loaded(cell.up()) || !world.loaded(cell.down())) return false;
+        if (!world.state(cell).isAir() || !world.state(cell.up()).isAir()) return false;
+        if (!world.state(cell.down()).isSolidBlock(world.client().world, cell.down())) return false;
+        BlockPos below = cell.down();
+        for (BlockPos near : new BlockPos[] {below, below.north(), below.south(), below.east(), below.west()}) {
+            if (world.loaded(near) && world.state(near).isOf(Blocks.MAGMA_BLOCK)) return false;
+        }
+        return !HunterRegearBox.lavaNear(world, cell, 0, 1);
     }
 
     public void observe(boolean contact) {

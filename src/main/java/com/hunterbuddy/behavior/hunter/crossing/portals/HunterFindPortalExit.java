@@ -7,6 +7,7 @@ import com.hunterbuddy.behavior.core.result.OperationFailure;
 import com.hunterbuddy.behavior.core.result.Success;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckContext;
+import com.hunterbuddy.behavior.hunter.regear.site.HunterRegearPortalExit;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import net.minecraft.registry.tag.FluidTags;
@@ -33,10 +34,12 @@ public final class HunterFindPortalExit extends Action {
                 return Success.INSTANCE;
             }
             Direction front = portal.along() == Direction.EAST ? Direction.NORTH : Direction.EAST;
-            BlockPos exit = HunterPortalExitCell.find(portal.base(), front, cell -> supported(world, cell) && HunterPortalSite.dry(world, cell)
+            BlockPos exit = HunterRegearPortalExit.target(world.feet(), cell -> HunterRegearPortalExit.tenable(world, cell), ground -> true);
+            if (exit == null) exit = HunterPortalExitCell.find(portal.base(), front, cell -> supported(world, cell) && HunterPortalSite.dry(world, cell)
                 && world.state(cell).isAir() && world.state(cell.up()).isAir(),
                 cell -> (ctx.sensors().inWater() || ctx.sensors().submerged()) && supported(world, cell) && water(world, cell));
             if (exit != null) { check.journey().noteExit(exit); return Success.INSTANCE; }
+            check.route().runtime().log("PORTAL_EXIT_REFUSED check=" + check.id() + " search=regear-exit-window");
             return fail(FailureCode.UNREACHABLE, "no safe exit for portal cooldown");
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }

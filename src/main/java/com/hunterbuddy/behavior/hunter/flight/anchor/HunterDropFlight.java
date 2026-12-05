@@ -73,6 +73,17 @@ public final class HunterDropFlight {
 
     public boolean cutAfterLastRescue() { return cut != null && cutAtMs > lastRescueAtMs; }
 
+    public boolean awaitingAnchor(Sensors sensors, long nowMs) {
+        return cutAfterLastRescue() && anchor == null && sensors.dimensionKey().equals(dimension)
+            && nowMs - cutAtMs <= HunterDropPhysics.ANCHOR_WAIT_TICKS * MILLIS_PER_TICK;
+    }
+
+    public java.util.OptionalDouble fallenSinceCut(Sensors sensors) {
+        if (!cutAfterLastRescue()) return java.util.OptionalDouble.empty();
+        double fallen = cut.y() - sensors.y();
+        return fallen >= 0 ? java.util.OptionalDouble.of(fallen) : java.util.OptionalDouble.empty();
+    }
+
     public void forgetRescues() {
         rescuedAttempt = -1;
         rescued = 0;
@@ -84,6 +95,8 @@ public final class HunterDropFlight {
     public void clear() { cut = null; prediction = null; dimension = null; anchor = null; }
 
     public BlockPos anchor() { return anchor; }
+
+    public boolean standsOnAnchor(Sensors sensors) { return HunterAnchorSupport.onCell(sensors, anchor); }
     public HunterDropPhysics.Motion cut() { return cut; }
     String dimension() { return dimension; }
 

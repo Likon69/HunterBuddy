@@ -32,7 +32,6 @@ public final class HunterPlaceUnderFall extends Action {
     private static final int CADENCE = HunterDropPhysics.AIM_AHEAD_TICKS;
     private final HunterRoute route;
     private final Key<BlockPos> block;
-    private static final int FALLBACK_TICKS = 120;
     private long startedAt;
     private long sentAt;
     private BlockPos sentCell;
@@ -79,7 +78,7 @@ public final class HunterPlaceUnderFall extends Action {
                 if (sentCell != null && !confirmedNoted && !route.world().state(sentCell).isReplaceable()) noteConfirmed(ctx);
                 return finish(ctx, route.world().feet().down());
             }
-            if (ctx.tick() - startedAt >= FALLBACK_TICKS) return fail(FailureCode.NOT_CONFIRMED, "falling anchor was not placed within the catch budget");
+            if (ctx.tick() - startedAt >= HunterDropPhysics.ANCHOR_WAIT_TICKS) return fail(FailureCode.NOT_CONFIRMED, "falling anchor was not placed within the catch budget");
             if (sentCell == null) {
                 BlockPos fallback = HunterDropPhysics.driftCompensatedLandingPos(HunterDropPhysics.Motion.of(sensors));
                 if (!route.world().state(fallback).isReplaceable()) return finish(ctx, fallback);

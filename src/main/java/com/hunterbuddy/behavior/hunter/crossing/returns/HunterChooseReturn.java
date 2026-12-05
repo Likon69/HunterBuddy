@@ -114,7 +114,7 @@ public final class HunterChooseReturn extends Action {
             HunterReturnPlan.Decision decision = HunterReturnPlan.decide(route, new HunterReturnPlan.Spot(route.session().dimension(), route.player().x(), route.player().z()),
                 HunterReturnPlan.target(crossing));
             HunterReturnBounds.Verdict verdict = HunterReturnBounds.decide(new HunterReturnBounds.Facts(decision.way(),
-                route.crossingRun().crossingHold().lastAttemptMade(crossing.id()), decision.way() == HunterReturnPlacement.Way.EXHAUSTED_FAR && dryGroundNear(crossing), refusal == null, crossing.returnAttempts()));
+                route.crossingRun().crossingHold().lastAttemptMade(crossing.id()), (decision.way() == HunterReturnPlacement.Way.EXHAUSTED_FAR || crossing.returnAttempts() >= HunterReturnBounds.ARRIVAL_PORTAL_ATTEMPTS) && dryGroundNear(crossing), refusal == null, crossing.returnAttempts()));
             if (verdict.step() == HunterReturnBounds.Step.IMPOSSIBLE) return impossible(crossing, verdict.reason(), refusal);
             if (verdict.step() == HunterReturnBounds.Step.LAST_ATTEMPT_ON_GROUND) return lastAttempt(crossing, decision);
             if (refusal != null && !entersTheLitPortal(verdict, crossing, ctx.sensors())) {

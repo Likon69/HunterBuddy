@@ -18,6 +18,7 @@ public final class HunterCheckPortal {
     void noteDestinationPortal(HunterPortalShape portal) { destinationPortal = portal; }
     public void noteSiteReached() { siteReached = true; }
     void clearSite() { site = null; }
+    void clearSource() { sourcePortal = null; }
     void noteSiteUnreached() { siteReached = false; }
 
     public HunterPortalSite site() { return site; }

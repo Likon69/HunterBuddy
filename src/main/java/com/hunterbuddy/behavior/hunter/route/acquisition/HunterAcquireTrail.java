@@ -228,7 +228,7 @@ public final class HunterAcquireTrail extends Action {
     }
 
     private NodeResult returnThroughArrivalPortal(TickContext ctx, ArrivalView view) {
-        route.runtime().log("ARRIVAL_NO_TRACE reason=" + (view.old() == 0 ? "no-old-chunks" : "no-trail") + " seen=" + view.seen() + "/" + view.total() + " oldChunks=" + view.old()
+        route.runtime().log("ARRIVAL_NO_TRACE reason=" + noTraceReason(view.old()) + " seen=" + view.seen() + "/" + view.total() + " oldChunks=" + view.old()
             + " trails=" + view.trails() + " genArrivals=" + view.generated() + " waited=" + (ctx.tick() - arrivalWaitStarted) + " crossing=" + route.passageZones().openCrossing().id()
             + " action=return-through-the-arrival-portal");
         route.crossingLearning().nothingFoundAfterCrossing();
@@ -237,6 +237,11 @@ public final class HunterAcquireTrail extends Action {
         decideSurfaceExit(HunterSurfaceExit.Target.NONE, "no-trace");
         route.runState().waiting(null, ctx.tick());
         return Success.INSTANCE;
+    }
+
+    private String noTraceReason(int oldChunks) {
+        if (oldChunks > 0) return "no-trail";
+        return route.settings().trailKind().admits(ChunkEra.MODERN_STORED) ? "no-exit-detected-by-the-filter" : "no-old-chunks";
     }
 
     private NodeResult finishLook(TickContext ctx, HunterGrid grid) {
@@ -276,13 +281,23 @@ public final class HunterAcquireTrail extends Action {
         HunterArrivalStored.Cells stored = HunterArrivalStored.around(route, grid);
         int margin = route.settings().integer("acquire-band-chunks");
         HunterArrivalDisk.Outcome outcome = HunterArrivalDisk.decide(stored.offsets(), arrivalViewReady, stored.viewRadius(), margin, heading);
+        boolean follow = outcome.kind() == HunterArrivalDisk.Kind.OUTGOING && outcome.target() != null;
+        boolean undecided = outcome.kind() == HunterArrivalDisk.Kind.UNDECIDABLE && arrivalViewReady;
         String text = outcome.text() + " viewReady=" + arrivalViewReady + " margin=" + margin + " view=" + stored.viewRadius()
-            + " flownWidth=" + HunterArrivalStored.FLOWN_WIDTH_CHUNKS + " flownNear=" + stored.flownNear() + " acted=false";
+            + " flownWidth=" + HunterArrivalStored.FLOWN_WIDTH_CHUNKS + " flownNear=" + stored.flownNear() + " acted=" + follow;
         if (!text.equals(arrivalDecision)) {
             arrivalDecision = text;
             route.runtime().log("ARRIVAL_MODERN_DECISION " + text);
         }
-        return InView.NONE;
+        if (follow) return new InView(null, null, HunterCell.key(route.navigation().x() + outcome.target()[0], route.navigation().z() + outcome.target()[1]));
+        return undecided ? nearestStored(stored) : InView.NONE;
+    }
+
+    private InView nearestStored(HunterArrivalStored.Cells stored) {
+        int[] nearest = null;
+        Set<Long> connected = HunterArrivalDisk.connected(stored.offsets());
+        for (int[] offset : stored.offsets()) if (HunterArrivalDisk.inside(connected, offset[0], offset[1]) && Math.max(Math.abs(offset[0]), Math.abs(offset[1])) > HunterArrivalDisk.SEED_CHUNKS && (nearest == null || Math.hypot(offset[0], offset[1]) < Math.hypot(nearest[0], nearest[1]))) nearest = offset;
+        return nearest == null ? InView.NONE : new InView(null, null, HunterCell.key(route.navigation().x() + nearest[0], route.navigation().z() + nearest[1]));
     }
 
     private NodeResult acquireVisibleTrail(TickContext ctx, HunterGrid grid) {
@@ -315,6 +330,7 @@ public final class HunterAcquireTrail extends Action {
         }
         Long modern = view.modern();
         if (modern != null) {
+            if (route.acquisition().arrival()) heading = direction(modern, ctx);
             decideSurfaceExit(HunterSurfaceExit.Target.BRANCHES, "modern");
             followBand(modern, heading, ctx);
             return Success.INSTANCE;

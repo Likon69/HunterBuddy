@@ -16,7 +16,6 @@ import com.hunterbuddy.behavior.nodes.timing.Timeout;
 import com.hunterbuddy.behavior.trees.navigation.GroundTravel;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
-import net.minecraft.block.Blocks;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterPortalExitTree {
@@ -85,19 +84,8 @@ public final class HunterPortalExitTree {
 
     private static BlockPos target(HunterRoute route) {
         WorldReader world = route.world();
-        return HunterRegearPortalExit.target(world.feet(), cell -> tenable(world, cell),
+        return HunterRegearPortalExit.target(world.feet(), cell -> HunterRegearPortalExit.tenable(world, cell),
             ground -> HunterChooseBox.firstClear(ground, route.regear().rejectedBoxes()::contains, pos -> HunterChooseBox.nearPortal(world, pos),
                 pos -> HunterRegearBox.fits(world, pos), () -> { }) != null);
-    }
-
-    private static boolean tenable(WorldReader world, BlockPos cell) {
-        if (!world.inBounds(cell.up()) || !world.loaded(cell) || !world.loaded(cell.up()) || !world.loaded(cell.down())) return false;
-        if (!world.state(cell).isAir() || !world.state(cell.up()).isAir()) return false;
-        if (!world.state(cell.down()).isSolidBlock(world.client().world, cell.down())) return false;
-        BlockPos below = cell.down();
-        for (BlockPos near : new BlockPos[] {below, below.north(), below.south(), below.east(), below.west()}) {
-            if (world.loaded(near) && world.state(near).isOf(Blocks.MAGMA_BLOCK)) return false;
-        }
-        return !HunterRegearBox.lavaNear(world, cell, 0, 1);
     }
 }

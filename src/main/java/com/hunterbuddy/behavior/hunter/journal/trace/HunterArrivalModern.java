@@ -13,7 +13,7 @@ public final class HunterArrivalModern {
 
     public static String line(HunterRoute route, HunterGrid grid) {
         HunterArrivalStored.Cells stored = HunterArrivalStored.around(route, grid);
-        return text(stored.offsets(), stored.trails().size(), stored.viewRadius());
+        return text(stored.offsets(), stored.trails().size(), stored.viewRadius()) + " genStored=" + stored.generatedStored();
     }
 
     public static String text(List<int[]> offsets, int trails, int viewRadius) {

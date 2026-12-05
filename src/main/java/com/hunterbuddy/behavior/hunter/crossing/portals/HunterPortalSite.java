@@ -20,15 +20,31 @@ public record HunterPortalSite(BlockPos origin, Direction along, Direction front
     public static final double CENTRING_REACH = CELL_CENTRE - BODY_HALF_WIDTH;
 
     public static HunterPortalSite aerial(WorldReader world, BlockPos feet, Direction direction, Predicate<BlockPos> pending) {
+        HunterPortalSite lowered = loweredSite(world, feet, direction, pending);
+        return lowered != null ? lowered : levelSite(world, feet, direction, pending);
+    }
+
+    private static HunterPortalSite loweredSite(WorldReader world, BlockPos feet, Direction direction, Predicate<BlockPos> pending) {
+        BlockPos origin = feet.offset(direction, 2).down();
+        return fits(world, origin, direction, pending) && approachFree(world, feet.offset(direction), pending) ? placed(origin, direction, origin.up()) : null;
+    }
+
+    private static HunterPortalSite levelSite(WorldReader world, BlockPos feet, Direction direction, Predicate<BlockPos> pending) {
         BlockPos origin = feet.offset(direction, 2);
-        if (HunterDimension.hasCeiling(world) && (origin.getY() < 2 || origin.getY() + 4 >= 127)) return null;
-        if (!dry(world, origin)) return null;
+        return fits(world, origin, direction, pending) && approachFree(world, feet.offset(direction), pending) ? placed(origin, direction, origin) : null;
+    }
+
+    private static boolean fits(WorldReader world, BlockPos origin, Direction direction, Predicate<BlockPos> pending) {
+        if (HunterDimension.hasCeiling(world) && (origin.getY() < 2 || origin.getY() + 4 >= 127)) return false;
+        if (!dry(world, origin)) return false;
         Direction along = direction.rotateYClockwise();
-        List<BlockPos> frame = frame(origin, along, false);
-        if (!frame.stream().allMatch(pos -> frameCell(world, pos)) || !interiorClear(world, origin, along, pending)) return null;
-        if (!approachFree(world, feet.offset(direction), pending)) return null;
+        return frame(origin, along, false).stream().allMatch(pos -> frameCell(world, pos)) && interiorClear(world, origin, along, pending);
+    }
+
+    private static HunterPortalSite placed(BlockPos origin, Direction direction, BlockPos standBase) {
+        Direction along = direction.rotateYClockwise();
         Direction front = direction.getOpposite();
-        return new HunterPortalSite(origin.toImmutable(), along, front, frame, origin.offset(front, 2), false);
+        return new HunterPortalSite(origin.toImmutable(), along, front, frame(origin, along, false), standBase.offset(front, 2), false);
     }
 
     public static List<BlockPos> frame(BlockPos origin, Direction along, boolean corners) {

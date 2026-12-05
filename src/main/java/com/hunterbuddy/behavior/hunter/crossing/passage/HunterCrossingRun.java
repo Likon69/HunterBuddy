@@ -142,9 +142,7 @@ public final class HunterCrossingRun {
     }
 
     public OptionalDouble fallenSinceCut(Sensors sensors) {
-        if (skip == null || skip.drop().cut() == null || !skip.drop().cutAfterLastRescue()) return OptionalDouble.empty();
-        double fallen = skip.drop().cut().y() - sensors.y();
-        return fallen >= 0 ? OptionalDouble.of(fallen) : OptionalDouble.empty();
+        return skip == null ? OptionalDouble.empty() : skip.drop().fallenSinceCut(sensors);
     }
 
     public boolean awaitingItsAnchor() { return skip != null && "PLATFORM".equals(skip.stages().current()) && skip.recoveryAnchor() == null; }

@@ -47,6 +47,15 @@ public final class HunterPortalPlatformTakeoff {
         }
     }
 
+    public boolean ownLaunch(Sensors sensors) {
+        if (!plan.world().available()) return false;
+        return launchFromSupport(platforms.nearest(dimension.get(), plan.world().feet(), PLATFORM_REACH), cell -> launchFrom(sensors, cell));
+    }
+
+    static boolean launchFromSupport(Optional<BlockPos> support, java.util.function.Function<BlockPos, Optional<Float>> launch) {
+        return support.isPresent() && launch.apply(support.get().up()).isPresent();
+    }
+
     public String handoffFacts(Sensors sensors) {
         BlockPos feet = plan.world().available() ? plan.world().feet() : null;
         if (feet == null) return "";

@@ -289,6 +289,7 @@ public final class HunterCheckContext {
 
     void resetShiftSite() {
         portalState.clearSite();
+        portalState.clearSource();
         journey.leaveArea();
         portalState.noteSiteUnreached();
     }

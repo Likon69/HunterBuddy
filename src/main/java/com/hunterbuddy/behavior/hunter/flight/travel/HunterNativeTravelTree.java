@@ -94,7 +94,7 @@ public final class HunterNativeTravelTree {
     }
 
     private static Node decide(HunterNativeCourse course, Function<HunterNativeCourse, Node> flyPath) {
-        HunterTakeoffOwner takeoff = new HunterTakeoffOwner(course.plan(), course.log(), course.ownShaft(), course.ownPlatform(),
+        HunterTakeoffOwner takeoff = new HunterTakeoffOwner(course.plan(), course.log(), course.ownShaft(), course.ownPlatform().or(sensors -> course.portalTakeoff().ownLaunch(sensors)),
             sensors -> course.portalTakeoff().handoffFacts(sensors));
         HunterStepOutGate gate = new HunterStepOutGate(course.plan(), course.log());
         return new ReactiveSelector("native-elytra-travel",

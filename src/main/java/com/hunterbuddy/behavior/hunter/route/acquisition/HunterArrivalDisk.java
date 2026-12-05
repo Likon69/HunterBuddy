@@ -30,8 +30,7 @@ public final class HunterArrivalDisk {
 
     private HunterArrivalDisk() {}
 
-    public static Outcome decide(List<int[]> stored, boolean viewReady, int viewRadius, int margin, double preferredBearing) {
-        if (!viewReady) return new Outcome(Kind.UNDECIDABLE, stored.size(), 0, 0, 0, -1, null);
+    static Set<Long> connected(List<int[]> stored) {
         Set<Long> eligible = new HashSet<>();
         for (int[] offset : stored) eligible.add(key(offset[0], offset[1]));
         ArrayDeque<int[]> queue = new ArrayDeque<>();
@@ -44,6 +43,14 @@ public final class HunterArrivalDisk {
                 if (eligible.contains(next) && disk.add(next)) queue.add(new int[] {at[0] + dx, at[1] + dz});
             }
         }
+        return disk;
+    }
+
+    static boolean inside(Set<Long> disk, int dx, int dz) { return disk.contains(key(dx, dz)); }
+
+    public static Outcome decide(List<int[]> stored, boolean viewReady, int viewRadius, int margin, double preferredBearing) {
+        if (!viewReady) return new Outcome(Kind.UNDECIDABLE, stored.size(), 0, 0, 0, -1, null);
+        Set<Long> disk = connected(stored);
         if (disk.isEmpty()) return new Outcome(Kind.NONE, stored.size(), 0, 0, 0, -1, null);
         double[] farthest = new double[SECTORS];
         for (long cell : disk) {
