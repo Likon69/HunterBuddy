@@ -83,7 +83,7 @@ public final class HunterBoxTree {
             .stayWhile(new Condition("dry-ground-or-walking-away-from-the-portal", sensors -> dryGround(sensors) || exit.walking()));
     }
 
-    static boolean dryGround(Sensors sensors) { return sensors.onGround() && !sensors.inWater() && !sensors.submerged(); }
+    private static boolean dryGround(Sensors sensors) { return sensors.onGround() && !sensors.inWater() && !sensors.submerged(); }
 
     static Node siteOrTakeoff(Node choose, BooleanSupplier refusedForPortal, Predicate<Sensors> mayWalk, Node walk, Node chooseAgain, Node takeoff) {
         return new Selector("box-site-or-takeoff", choose,

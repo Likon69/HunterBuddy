@@ -523,7 +523,7 @@ public final class HunterRegear {
     public BlockPos airTarget() { return approach.target(); }
     public HunterDropFlight drop() { return approach.drop(); }
 
-    public void endMissedDrop() { drop().clear(); }
+    public void endStandingDrop() { drop().clear(); }
 
     public boolean awaitingItsAnchor(Sensors sensors, long nowMs) { return started && !done && drop().awaitingAnchor(sensors, nowMs); }
     public boolean obsidianExhausted() { return obsidianBlock.blocked(); }
@@ -558,7 +558,7 @@ public final class HunterRegear {
     public void finishCleanup() { done = true; started = false; }
     public void resumeCleanup() { done = false; started = true; }
 
-    public void chooseNextAirTarget(BlockPos here) { approach.chooseNextTarget(here); }
+    public void chooseNextAirTarget(BlockPos here, double fall) { approach.chooseNextTarget(here, fall, settings.integer("lava-anchor-margin")); }
 
     public HunterRegear(HunterMovement movement, HunterFlightRecovery flightRecovery, HunterBranchRun branch, HunterCrossingHold hold,
                         HunterRouteSession session, HunterNavigation navigation, HunterRunState runState, HunterPlayerView player,

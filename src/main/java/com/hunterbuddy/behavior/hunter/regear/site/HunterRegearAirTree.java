@@ -8,19 +8,15 @@ import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirAnchorTree;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirApproach;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirDropTree;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirLeg;
-import com.hunterbuddy.behavior.hunter.flight.anchor.HunterGroundBelow;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterWatchAirFlight;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterTravelTree;
-import com.hunterbuddy.behavior.hunter.regear.session.HunterRegear;
+import com.hunterbuddy.behavior.hunter.regear.session.HunterRegearRecovery;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit;
-import com.hunterbuddy.behavior.hunter.route.orders.HunterLandingFloorSearch;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterLandingSite;
-import com.hunterbuddy.behavior.hunter.route.relocation.HunterRelocationTree;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterLandingTree;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterRequireLandedDry;
 import com.hunterbuddy.behavior.nodes.flow.Condition;
-import com.hunterbuddy.behavior.nodes.flow.Deferred;
 import com.hunterbuddy.behavior.nodes.recovery.Fail;
 import com.hunterbuddy.behavior.nodes.flow.Guard;
 import com.hunterbuddy.behavior.nodes.flow.Parallel;
@@ -32,9 +28,6 @@ import com.hunterbuddy.behavior.nodes.flow.Selector;
 import com.hunterbuddy.behavior.nodes.flow.Sequence;
 import com.hunterbuddy.behavior.nodes.recovery.Succeed;
 import com.hunterbuddy.behavior.nodes.timing.Timeout;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.Predicate;
-import net.minecraft.util.math.BlockPos;
 
 public final class HunterRegearAirTree {
     private static final String PASSED_TARGET = "regear flight passed its target or stopped before cutting";
@@ -42,36 +35,15 @@ public final class HunterRegearAirTree {
 
     private HunterRegearAirTree() {}
 
-    static Node platformInFlight(HunterRoute route) {
+    public static Node platformInFlight(HunterRoute route) {
         HunterRegearDropSite site = new HunterRegearDropSite(route);
         return new Timeout(HunterTreeKit.regearTicks(route),
-            new RepeatUntil("regear-air-anchor-ready", route.regear()::boxKnown, HunterRegear.PLATFORM_ATTEMPTS,
-                HunterTreeKit.fallback("PLATFORM_AIR", findSafeAirAnchor(route, site), retryAfterRecovery(route))));
+            new RepeatUntil("regear-air-anchor-ready", route.regear()::boxKnown, Integer.MAX_VALUE,
+                HunterTreeKit.fallback("PLATFORM_AIR", findSafeAirAnchor(route, site), retryOnTheNextColumn(route))));
     }
 
-    public static Node platformOrLand(HunterRoute route) {
-        return new Selector("air-platform-or-land-for-ground-regear", platformInFlight(route),
-            new Sequence("land-then-regear-on-the-ground", new HunterRefuseFlyOnLanding(route), new HunterNoteAirRegearLanding(route),
-                new Deferred("land-for-ground-regear", () -> landOnBoxFloorOrRelocate(route))));
-    }
-
-    private static Node landOnBoxFloorOrRelocate(HunterRoute route) {
-        AtomicBoolean noBoxFloor = new AtomicBoolean();
-        return new Selector("land-where-the-box-holds-or-relocate",
-            landOnFloor(route, floor -> boxHoldsOn(floor, route.regear().rejectedBoxes()::contains, pos -> HunterChooseBox.nearPortal(route.world(), pos),
-                pos -> HunterRegearBox.fits(route.world(), pos)), () -> noBoxFloor.set(true)),
-            new Timeout(HunterTreeKit.regearTicks(route), new Sequence("no-floor-holds-the-box", new Condition("no-box-floor-in-reach", sensors -> noBoxFloor.get()),
-                HunterRelocationTree.build(route, "no-box-landing"))));
-    }
-
-    static boolean boxHoldsOn(BlockPos floor, Predicate<BlockPos> rejected, Predicate<BlockPos> nearPortal, Predicate<BlockPos> fits) {
-        return HunterChooseBox.firstClear(floor.down(), rejected, nearPortal, fits, () -> { }) != null;
-    }
-
-    public static Node landOnDryFloor(HunterRoute route) { return landOnFloor(route, floor -> true, () -> { }); }
-
-    private static Node landOnFloor(HunterRoute route, Predicate<BlockPos> accepts, Runnable noFloor) {
-        HunterLandingSite site = new HunterLandingSite(route, () -> true, () -> route.world().client().player.getBlockPos(), noFloor, () -> HunterLandingFloorSearch.RADIUS, accepts);
+    public static Node landOnDryFloor(HunterRoute route) {
+        HunterLandingSite site = new HunterLandingSite(route, () -> true);
         return new Timeout(HunterTreeKit.regearTicks(route), new Sequence("land-on-a-dry-floor",
             new Condition("landing-floor-search", sensors -> site.ready(sensors) || sensors.gliding()),
             HunterLandingTree.flyDownIfGliding(route, site), new HunterRequireLandedDry(route)));
@@ -83,28 +55,27 @@ public final class HunterRegearAirTree {
     }
 
     private static Node findSafeAirAnchor(HunterRoute route, HunterRegearDropSite site) {
-        return new Sequence("find-safe-air-anchor", new Condition("flying", HunterRegearAirTree::flying), new HunterResetPlatformCause(route), platformAttemptsLeft(route),
+        return new Sequence("find-safe-air-anchor", new HunterResetPlatformCause(route), new Condition("flying", HunterRegearAirTree::flying),
             new HunterFlyOnWatch(route, new Selector("safe-drop-here-or-fly-on",
                 new Condition("safe-trail-column", sensors -> route.regear().recovery().platformFailures() == 0 && site.cutReady(sensors)),
                 flyToNextCell(route, site)).propagateFailures()),
             HunterAirAnchorTree.build(route, route.regear().drop(), site));
     }
 
-    private static Node retryAfterRecovery(HunterRoute route) {
-        return new Selector("end-on-a-safe-support-or-recover-then-retry",
-            new Sequence("end-air-attempt-on-a-safe-support", new Condition("not-on-the-recorded-anchor", sensors -> !route.regear().drop().standsOnAnchor(sensors)),
-                new Condition("landed-on-a-safe-support", sensors -> HunterBoxTree.dryGround(sensors) && HunterRequireLandedDry.notLanded(route, sensors) == null
-                    && HunterGroundBelow.drySupportUnderfoot(route.world())),
-                new HunterEndMissedDrop(route), new HunterNotePlatformFailure(route),
-                new Fail(FailureCode.UNREACHABLE, "air anchor missed on a safe support: the ground regear takes over")),
-            new Sequence("recover-before-regear-retry", recoverDrop(route), new HunterNotePlatformFailure(route), platformAttemptsLeft(route))).propagateFailures();
+    private static Node retryOnTheNextColumn(HunterRoute route) {
+        return new Selector("retry-the-next-column-after-the-flight-or-the-recovery",
+            new Sequence("fly-on-retries-the-next-column", new Condition("failure-came-from-the-flight",
+                sensors -> route.regear().recovery().platformCause() == HunterRegearRecovery.PlatformCause.FLY_ON),
+                new Succeed()),
+            new Sequence("recover-before-regear-retry", recoverDrop(route), new HunterNotePlatformFailure(route),
+                new Selector("end-the-drop-when-standing-after-recovery",
+                    new Sequence("standing-after-recovery", new Condition("not-flying-after-recovery", sensors -> !flying(sensors)), new HunterEndStandingDrop(route)),
+                    new Succeed())));
     }
 
     public static boolean flying(Sensors sensors) { return sensors.gliding(); }
 
-    private static Node platformAttemptsLeft(HunterRoute route) {
-        return new Condition("platform-attempts-left", sensors -> route.regear().platformAttemptsLeft());
-    }
+    public static boolean airPlatformHeld(HunterRoute route, Sensors sensors) { return flying(sensors) || route.regear().drop().cut() != null; }
 
     private static Node flyToNextCell(HunterRoute route, HunterRegearDropSite site) {
         HunterAirLeg leg = new HunterAirLeg(new HunterAirApproach(route, () -> route.regear().airTarget()), new HunterWatchAirFlight(route), site::cutReady);
@@ -112,14 +83,9 @@ public final class HunterRegearAirTree {
             HunterTreeKit.steadyFlight(route, new HunterChooseRegearAirTarget(route)),
             new HunterAimAirApproach(leg.approach()),
             new ReactiveSelector("regear-safe-column-flight",
-                new Guard(new Condition("safe-next-column", sensors -> safeNextColumn(route, site, sensors)), acceptSafeColumn()),
+                new Guard(new Condition("safe-next-column", site::cutReady), acceptSafeColumn()),
                 new Guard(new Condition("regear-target-without-cut", leg::passedWithoutCut), new Sequence("note-then-abandon-passed-target", new HunterNoteMissedCut(route, leg), abandonPassedTarget())),
                 new Guard(new Condition("fly-on-trail", leg::flying), flyAndWatch(route, leg, NO_DROP_ON_NEXT_CELL)))));
-    }
-
-    private static boolean safeNextColumn(HunterRoute route, HunterRegearDropSite site, Sensors sensors) {
-        return site.cutReady(sensors)
-            && Math.hypot(sensors.x() - route.regear().airTarget().getX() - 0.5, sensors.z() - route.regear().airTarget().getZ() - 0.5) <= HunterAirApproach.AIR_DISTANCE;
     }
 
     public static Node acceptSafeColumn() {

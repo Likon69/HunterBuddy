@@ -59,38 +59,30 @@ public final class HunterGroundBelow {
         return HunterDropPhysics.predict(sensors, HunterDropPhysics.aimAheadApplies(depth, sensors.velocityY()));
     }
 
-    public static boolean cutForRegear(WorldReader world, Sensors sensors, int lavaMargin) {
-        Floor floor = scan(world, HunterDropPhysics.Motion.of(sensors).feet());
-        BlockPos cell = predictedDrop(sensors, floor).cell();
-        Floor predicted = scan(world, new BlockPos(cell.getX(), sensors.feetY(), cell.getZ()));
-        return !sensors.inLava() && regearCuttable(floor, predicted);
-    }
+    public static boolean cutForRegear(WorldReader world, Sensors sensors, int lavaMargin) { return cutForCrossing(world, sensors, lavaMargin, true); }
 
-    public static String regearCutRefusal(WorldReader world, Sensors sensors) {
+    public static String regearCutRefusal(WorldReader world, Sensors sensors, int lavaMargin) {
         BlockPos feet = HunterDropPhysics.Motion.of(sensors).feet();
         Floor floor = scan(world, feet);
         BlockPos cell = predictedDrop(sensors, floor).cell();
         BlockPos column = new BlockPos(cell.getX(), sensors.feetY(), cell.getZ());
         Floor predicted = scan(world, column);
         return cutProblem(sensors.inLava(), floor, floor == null ? unknownReason(world, feet) : "",
-            predicted, predicted == null ? unknownReason(world, column) : "");
+            predicted, predicted == null ? unknownReason(world, column) : "", cell.getY(), lavaMargin);
     }
 
-    static String cutProblem(boolean inLava, Floor floor, String floorUnknown, Floor predicted, String predictedUnknown) {
+    static String cutProblem(boolean inLava, Floor floor, String floorUnknown, Floor predicted, String predictedUnknown, int fallY, int lavaMargin) {
         if (inLava) return "in-lava";
-        String here = floorProblem(floor, floorUnknown);
+        String here = floorProblem(floor, floorUnknown, fallY, lavaMargin);
         if (here != null) return "here:" + here;
-        String ahead = floorProblem(predicted, predictedUnknown);
+        String ahead = floorProblem(predicted, predictedUnknown, fallY, lavaMargin);
         return ahead == null ? null : "drop-point:" + ahead;
     }
 
-    private static String floorProblem(Floor floor, String unknown) {
+    private static String floorProblem(Floor floor, String unknown, int fallY, int lavaMargin) {
         if (floor == null) return unknown;
-        if (floor.lava()) return "lava";
-        return floor.solid() ? null : "fluid";
+        return cuttable(floor, fallY, lavaMargin, true) ? null : "lava";
     }
-
-    static boolean regearCuttable(Floor floor, Floor predicted) { return drySolid(floor) && drySolid(predicted); }
 
     public static boolean drySolidAt(WorldReader world, BlockPos point) { return drySolid(scan(world, point)); }
 
@@ -180,7 +172,7 @@ public final class HunterGroundBelow {
         return floor == null || !floor.lava();
     }
 
-    static boolean safeDuringFall(WorldReader world, Sensors sensors, int lavaMargin) {
+    public static boolean safeDuringFall(WorldReader world, Sensors sensors, int lavaMargin) {
         return clearOfLava(sensors, scan(world, HunterDropPhysics.Motion.of(sensors).feet()), lavaMargin);
     }
 

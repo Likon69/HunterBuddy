@@ -11,7 +11,6 @@ public final class HunterRegearRecovery {
     private int forgottenBoxes;
     private int offFloorTicks;
     private PlatformCause platformCause = PlatformCause.NONE;
-    private boolean landingRefused;
 
     void resetReturns() { returnFailures = 0; }
     void resetNeed() { platformFailures = 0; returnFailures = 0; }
@@ -20,11 +19,6 @@ public final class HunterRegearRecovery {
     public void notePlatformFailure() { platformFailures++; }
     public void notePlatformCause(PlatformCause cause) { platformCause = cause; }
 
-    public boolean refuseFlyOnLanding() {
-        if (platformCause != PlatformCause.FLY_ON) return false;
-        landingRefused = !landingRefused;
-        return landingRefused;
-    }
     public void noteReturnFailure() { returnFailures++; }
     void noteFloorReset() { offFloorTicks = 0; }
     void observeFloor(HunterRegearBox box, Sensors sensors) {

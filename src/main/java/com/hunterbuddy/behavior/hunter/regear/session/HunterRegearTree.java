@@ -95,8 +95,8 @@ public final class HunterRegearTree {
             guard("box-missed", regear::boxMissed, step(route, "BOX_MISSED", HunterBoxTree.forget(route))),
             guard("box-uncentered", regear::boxUncentered, step(route, "CENTER_BOX", HunterBoxTree.center(route))),
             guard("box-known", regear::boxKnown, step(route, "BUILD_BOX", HunterBoxTree.build(route))),
-            new Guard(new Condition("gliding", HunterRegearAirTree::flying), step(route, "PLATFORM", HunterRegearAirTree.platformOrLand(route)))
-                .stayWhile(new Condition("finish-air-platform", sensors -> true)),
+            new Guard(new Condition("gliding", HunterRegearAirTree::flying), step(route, "PLATFORM", HunterRegearAirTree.platformInFlight(route)))
+                .stayWhile(new Condition("air-platform-flight-or-drop", sensors -> HunterRegearAirTree.airPlatformHeld(route, sensors))),
             HunterBoxTree.dryGroundSiteGuard(regear.portalExit(), step(route, HunterRegear.BOX_SITE_STEP, HunterBoxTree.onGround(route))),
             guard("otherwise", () -> true, step(route, "TAKEOFF", HunterBoxTree.gatedTakeoff(route))));
         return new Timeout(HunterTreeKit.regearTicks(route),

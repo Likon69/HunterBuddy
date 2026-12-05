@@ -33,8 +33,6 @@ public final class HunterAwaitAnchor extends Action {
             if (sensors.onGround() && HunterGroundBelow.drySupportUnderfoot(route.world())) return Success.INSTANCE;
             if (sensors.onGround()) return fail(FailureCode.CONDITION_FALSE, "touched down before the anchor was placed");
             if (!crossing) {
-                var floor = HunterGroundBelow.scan(route.world(), HunterDropPhysics.Motion.of(sensors).feet());
-                if (floor != null && floor.lava()) return fail(FailureCode.REFUSED, "lava under the drop");
                 if (!HunterGroundBelow.safeDuringFall(route.world(), sensors, route.settings().integer("lava-anchor-margin"))) return fail(FailureCode.REFUSED,
                     "lava under the falling anchor");
             }

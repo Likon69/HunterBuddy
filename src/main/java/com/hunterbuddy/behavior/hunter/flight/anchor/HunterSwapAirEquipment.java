@@ -49,7 +49,7 @@ public final class HunterSwapAirEquipment extends Action {
 
     private String refusal(Sensors sensors) {
         if (crossing) return "drop cutoff is no longer safe";
-        String why = HunterGroundBelow.regearCutRefusal(route.world(), sensors);
+        String why = HunterGroundBelow.regearCutRefusal(route.world(), sensors, route.settings().integer("lava-anchor-margin"));
         if (why == null) why = sensors.gliding() ? "not-aligned" : "not-gliding";
         return "drop cutoff is no longer safe or aligned: " + why;
     }

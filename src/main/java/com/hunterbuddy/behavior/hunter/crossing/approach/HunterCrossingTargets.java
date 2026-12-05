@@ -78,7 +78,7 @@ public final class HunterCrossingTargets {
         return shiftTarget(source, tried, heading, y, List.of(allowed));
     }
 
-    BlockPos shiftTarget(BlockPos source, List<BlockPos> tried, double heading, int y, List<Predicate<BlockPos>> passes) {
+    public BlockPos shiftTarget(BlockPos source, List<BlockPos> tried, double heading, int y, List<Predicate<BlockPos>> passes) {
         List<Candidate> eligible = eligible(source, tried, heading, y);
         examined = eligible.size();
         dry = (int) eligible.stream().filter(candidate -> passes.getFirst().test(candidate.point())).count();

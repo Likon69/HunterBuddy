@@ -17,7 +17,15 @@ public final class HunterEnterViewBranch extends Action {
         double heading = route.acquisition().viewHeading();
         route.acquisition().clearViewStart();
         long cell = HunterCell.key(route.navigation().x(), route.navigation().z());
-        HunterOrderedBranchEntry.enter(route, null, cell, heading);
+        String branch = HunterOrderedBranchEntry.enter(route, null, cell, heading);
+        if (branch != null && !frontAhead(ctx)) {
+            route.runtime().log("VIEW_BRANCH_NO_FRONT branch=" + branch + " heading=" + Math.round(Math.toDegrees(heading)) + " action=nearest-frontier");
+            route.branchControl().beginArrivalAcquisition(heading);
+        }
         return Success.INSTANCE;
+    }
+
+    private boolean frontAhead(TickContext ctx) {
+        return ctx.sensors().gliding() || route.pilot().path(ctx.sensors()) != null || route.pilot().admittedFront() || route.pilot().endMode();
     }
 }

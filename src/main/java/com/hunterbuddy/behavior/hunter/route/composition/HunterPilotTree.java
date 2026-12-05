@@ -77,6 +77,7 @@ import com.hunterbuddy.behavior.nodes.recovery.Succeed;
 import com.hunterbuddy.behavior.nodes.timing.Timeout;
 import java.util.ArrayList;
 import java.util.List;
+import com.hunterbuddy.behavior.hunter.flight.anchor.HunterGroundBelow;
 import java.util.function.BooleanSupplier;
 import com.hunterbuddy.behavior.hunter.route.lead.HunterLeadCrossFinished;
 import com.hunterbuddy.behavior.hunter.route.lead.HunterLeadLevel;
@@ -161,8 +162,12 @@ public final class HunterPilotTree {
     }
 
     static boolean lavaFallDue(boolean fallingTowardLava, HunterRoute route, Sensors sensors, long nowMs) {
-        return fallingTowardLava && !route.crossingRun().plannedFallInProgress(sensors, nowMs);
+        return fallingTowardLava && !route.crossingRun().plannedFallInProgress(sensors, nowMs)
+            && !regearDropClearOfLava(HunterFallRescue.regearAnchorAwaited(route, sensors, nowMs),
+                () -> HunterGroundBelow.safeDuringFall(route.world(), sensors, route.settings().integer("lava-anchor-margin")));
     }
+
+    static boolean regearDropClearOfLava(boolean anchorAwaited, BooleanSupplier marginHolds) { return anchorAwaited && marginHolds.getAsBoolean(); }
 
     private static Node escapeLava(HunterRoute route) {
         return new Guard(new Condition("in-lava", route.lava()::escapeWanted), HunterTreeKit.fallback("LAVA_ESCAPE",

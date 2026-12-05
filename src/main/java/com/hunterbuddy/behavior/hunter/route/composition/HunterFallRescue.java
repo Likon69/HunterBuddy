@@ -112,8 +112,12 @@ public final class HunterFallRescue {
         return normalDepth || distance.getAsDouble() > HunterRedeployReserve.blocks(sensors.velocityY());
     }
 
+    static boolean regearAnchorAwaited(HunterRoute route, Sensors sensors, long nowMs) {
+        return route.regear().awaitingItsAnchor(sensors, nowMs) && !route.runState().endReached();
+    }
+
     private boolean awaitingAnAnchor(Sensors sensors) {
-        return route.crossingRun().awaitingItsAnchor() || route.regear().awaitingItsAnchor(sensors, clock.getAsLong()) && !route.runState().endReached();
+        return route.crossingRun().awaitingItsAnchor() || regearAnchorAwaited(route, sensors, clock.getAsLong());
     }
 
     private boolean arrivalUnloaded(Sensors sensors, OptionalDouble distance) {

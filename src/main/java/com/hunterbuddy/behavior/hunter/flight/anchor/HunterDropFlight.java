@@ -95,8 +95,6 @@ public final class HunterDropFlight {
     public void clear() { cut = null; prediction = null; dimension = null; anchor = null; }
 
     public BlockPos anchor() { return anchor; }
-
-    public boolean standsOnAnchor(Sensors sensors) { return HunterAnchorSupport.onCell(sensors, anchor); }
     public HunterDropPhysics.Motion cut() { return cut; }
     String dimension() { return dimension; }
 
