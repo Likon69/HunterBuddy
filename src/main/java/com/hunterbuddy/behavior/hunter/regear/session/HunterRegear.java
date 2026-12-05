@@ -522,6 +522,10 @@ public final class HunterRegear {
     public Set<BlockPos> rejectedBoxes() { return java.util.Collections.unmodifiableSet(rejectedBoxes); }
     public BlockPos airTarget() { return approach.target(); }
     public HunterDropFlight drop() { return approach.drop(); }
+
+    public void endMissedDrop() { drop().clear(); }
+
+    public boolean awaitingItsAnchor(Sensors sensors, long nowMs) { return started && !done && drop().awaitingAnchor(sensors, nowMs); }
     public boolean obsidianExhausted() { return obsidianBlock.blocked(); }
     public boolean obsidianContinues() { return obsidianBlock.continues(); }
     boolean continuationImpossible() { return obsidianBlock.continues() && impossibleReason() != null; }

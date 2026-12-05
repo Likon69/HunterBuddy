@@ -84,7 +84,7 @@ public final class HunterFallRescue {
             case REGEAR_DROP -> !route.regear().started() || route.regear().done() || route.runState().endReached() ? "owner-gone"
                 : !route.regear().drop().withinExpectedDuration(now, HunterDropFlight.NEED) ? "duration" : "depth";
             case ARRIVAL_UNLOADED -> "ground-or-speed-changed";
-            case ANCHOR_AWAITED -> !route.crossingRun().awaitingItsAnchor() ? "owner-gone" : "depth-and-reserve";
+            case ANCHOR_AWAITED -> !awaitingAnAnchor(sensors) ? "owner-gone" : "depth-and-reserve";
             case PORTAL_WAIT -> !route.crossingRun().waitingInThePortal() ? "owner-gone" : sensors.velocityY() < -fallSpeed() ? "fast-fall" : "ground-known";
             default -> route.outputs().flight().running() || sensors.baritoneInControl() ? "fast-fall" : "takeoff-over";
         };
@@ -106,10 +106,14 @@ public final class HunterFallRescue {
     }
 
     private boolean anchorAwaited(Sensors sensors, OptionalDouble distance) {
-        if (!route.crossingRun().awaitingItsAnchor() || distance.isEmpty()) return false;
-        OptionalDouble fallen = route.crossingRun().fallenSinceCut(sensors);
+        if (!awaitingAnAnchor(sensors) || distance.isEmpty()) return false;
+        OptionalDouble fallen = route.crossingRun().awaitingItsAnchor() ? route.crossingRun().fallenSinceCut(sensors) : route.regear().drop().fallenSinceCut(sensors);
         boolean normalDepth = fallen.isPresent() && fallen.getAsDouble() <= HunterRescuedCut.NORMAL_DROP_DEPTH;
         return normalDepth || distance.getAsDouble() > HunterRedeployReserve.blocks(sensors.velocityY());
+    }
+
+    private boolean awaitingAnAnchor(Sensors sensors) {
+        return route.crossingRun().awaitingItsAnchor() || route.regear().awaitingItsAnchor(sensors, clock.getAsLong()) && !route.runState().endReached();
     }
 
     private boolean arrivalUnloaded(Sensors sensors, OptionalDouble distance) {

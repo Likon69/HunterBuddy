@@ -13,26 +13,34 @@ public final class HunterLandingFloorSearch {
 
     private HunterLandingFloorSearch() {}
 
-    public static BlockPos near(WorldReader world, BlockPos center) {
+    public static BlockPos near(WorldReader world, BlockPos center) { return nearAccepting(world, center, cell -> true); }
+
+    public static BlockPos nearAccepting(WorldReader world, BlockPos center, Predicate<BlockPos> accepts) {
         HunterDimension dimension = HunterDimension.from(world.identity().dimensionKey());
-        return near(world, center, cell -> flightCanTake(dimension, center.getY(), cell.getY()));
+        return scan(center, -1, RADIUS, floorAt(world, cell -> flightCanTake(dimension, center.getY(), cell.getY()), accepts));
     }
 
     static boolean flightCanTake(HunterDimension dimension, int centerY, int cellY) {
         return dimension != HunterDimension.NETHER || HunterDimension.NETHER.openSky(centerY) || !HunterDimension.NETHER.openSky(cellY);
     }
 
-    static BlockPos near(WorldReader world, BlockPos center, Predicate<BlockPos> takeable) {
-        return scan(center, -1, RADIUS, floorAt(world, takeable));
-    }
+    public static BlockPos band(WorldReader world, BlockPos center, int inner, int outer) { return bandAccepting(world, center, inner, outer, cell -> true); }
 
-    public static BlockPos band(WorldReader world, BlockPos center, int inner, int outer) {
+    public static BlockPos bandAccepting(WorldReader world, BlockPos center, int inner, int outer, Predicate<BlockPos> accepts) {
         HunterDimension dimension = HunterDimension.from(world.identity().dimensionKey());
-        return scan(center, inner, outer, floorAt(world, cell -> flightCanTake(dimension, center.getY(), cell.getY())));
+        return scan(center, inner, outer, floorAt(world, cell -> flightCanTake(dimension, center.getY(), cell.getY()), accepts));
     }
 
-    private static Predicate<BlockPos> floorAt(WorldReader world, Predicate<BlockPos> takeable) {
-        return pos -> takeable.test(pos) && world.inBounds(pos) && world.loaded(pos) && world.state(pos).isAir() && FlightTerrain.landing(pos, world)
+    private static Predicate<BlockPos> floorAt(WorldReader world, Predicate<BlockPos> takeable, Predicate<BlockPos> accepts) {
+        return floorAt(landingFloor(world), takeable, accepts);
+    }
+
+    static Predicate<BlockPos> floorAt(Predicate<BlockPos> landingFloor, Predicate<BlockPos> takeable, Predicate<BlockPos> accepts) {
+        return landingFloor.and(takeable).and(accepts);
+    }
+
+    private static Predicate<BlockPos> landingFloor(WorldReader world) {
+        return pos -> world.inBounds(pos) && world.loaded(pos) && world.state(pos).isAir() && FlightTerrain.landing(pos, world)
             && HunterPortalSite.dry(world, pos) && !HunterHarmfulBlock.harms(world.state(pos.down()));
     }
 

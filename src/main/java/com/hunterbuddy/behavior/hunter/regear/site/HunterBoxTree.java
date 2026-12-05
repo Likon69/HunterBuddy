@@ -15,7 +15,6 @@ import com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit;
 import com.hunterbuddy.behavior.mc.flight.FlightPlan;
 import com.hunterbuddy.behavior.mc.inventory.InventoryLayout;
 import com.hunterbuddy.behavior.nodes.world.BreakBlock;
-import com.hunterbuddy.behavior.hunter.route.relocation.HunterUserOrder;
 import com.hunterbuddy.behavior.hunter.route.relocation.HunterRelocationTree;
 import com.hunterbuddy.behavior.nodes.flow.Condition;
 import com.hunterbuddy.behavior.nodes.flow.Guard;
@@ -84,7 +83,7 @@ public final class HunterBoxTree {
             .stayWhile(new Condition("dry-ground-or-walking-away-from-the-portal", sensors -> dryGround(sensors) || exit.walking()));
     }
 
-    private static boolean dryGround(Sensors sensors) { return sensors.onGround() && !sensors.inWater() && !sensors.submerged(); }
+    static boolean dryGround(Sensors sensors) { return sensors.onGround() && !sensors.inWater() && !sensors.submerged(); }
 
     static Node siteOrTakeoff(Node choose, BooleanSupplier refusedForPortal, Predicate<Sensors> mayWalk, Node walk, Node chooseAgain, Node takeoff) {
         return new Selector("box-site-or-takeoff", choose,
@@ -95,15 +94,15 @@ public final class HunterBoxTree {
 
     public static Node gatedTakeoff(HunterRoute route) {
         return gatedTakeoff(() -> platformPossible(route.regear().platformAttemptsLeft(), HunterTravelTree.nativeMode(route)), takeoff(route),
-            () -> HunterUserOrder.pending(route), HunterRelocationTree.build(route, "no-box-placement"));
+            HunterRelocationTree.build(route, "no-box-placement"));
     }
 
     static boolean platformPossible(boolean attemptsLeft, boolean nativeMode) { return attemptsLeft && !nativeMode; }
 
-    static Node gatedTakeoff(BooleanSupplier platformPossible, Node takeoff, BooleanSupplier userOrderPending, Node relocate) {
-        return new Selector("takeoff-while-platform-attempts-left",
+    static Node gatedTakeoff(BooleanSupplier platformPossible, Node takeoff, Node relocate) {
+        return new Selector("takeoff-or-relocate-when-no-box-holds",
             new Sequence("takeoff-for-platform", new Condition("platform-possible", sensors -> platformPossible.getAsBoolean()), takeoff),
-            new Sequence("relocate-while-a-user-order-waits", new Condition("user-order-pending", sensors -> userOrderPending.getAsBoolean()), relocate),
+            relocate,
             new Fail(FailureCode.UNREACHABLE, "no 2x2 box placement holds here and no platform in the air is possible"));
     }
 
