@@ -50,8 +50,6 @@ final class HunterPilotCandidates {
 
     private long foundCell;
 
-    private boolean holdLogged;
-
     private String decided = "";
 
     private String refusals = "";
@@ -76,18 +74,9 @@ final class HunterPilotCandidates {
 
     private void selectCandidates() {
         navigation.fronts().refresh(position.grid(), HunterPilotCourse.cellOf(position.point()), HunterTrailFronts.radius(position.grid(), player.viewDistance()));
-        noteHold();
-        if (navigation.fronts().held()) {
-            goalsRun.keepProduced(searched);
-        } else produce();
+        produce();
         goalsRun.updateFollowCandidate();
         noteDecision();
-    }
-
-    private void noteHold() {
-        if (navigation.fronts().held() == holdLogged) return;
-        holdLogged = navigation.fronts().held();
-        runtime.log("FRONTS_HOLD " + (holdLogged ? "begin" : "end") + " tick=" + runState.clockTick());
     }
 
     private void produce() {
@@ -165,14 +154,10 @@ final class HunterPilotCandidates {
     private void noteDecision() {
         if (!HunterDiagnostics.on()) return;
         String reason;
-        if (navigation.fronts().held()) {
-            reason = "map-open-hold";
+        if (goalsRun.frontGoal() == null) {
+            reason = "none";
         } else {
-            if (goalsRun.frontGoal() == null) {
-                reason = "none";
-            } else {
-                reason = goalsRun.frontGoal().reason() + (goalsRun.frontPlan().tie() ? "-tie" : "");
-            }
+            reason = goalsRun.frontGoal().reason() + (goalsRun.frontPlan().tie() ? "-tie" : "");
         }
         String key = reason + ":" + goalsRun.frontPlan().outcome() + ":" + HunterPilotCourse.describe(goalsRun.frontGoal() == null ? null : goalsRun.frontGoal().target());
         if (reason.equals("none")) reason += "[" + refusals + "]";

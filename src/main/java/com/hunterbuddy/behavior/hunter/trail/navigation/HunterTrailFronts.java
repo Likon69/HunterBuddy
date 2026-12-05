@@ -15,19 +15,14 @@ public final class HunterTrailFronts {
     private long player;
     private int radius;
     private long flushes;
-    private boolean held;
 
     public HunterTrailFronts(HunterTrailChunks chunks) { this.chunks = chunks; }
 
     public static int radius(HunterGrid grid, int viewDistance) { return grid.measuredVd() > 0 ? grid.measuredVd() : viewDistance; }
 
-    public boolean held() { return held; }
-
     public long flushes() { return flushes; }
 
     public void refresh(HunterGrid grid, long cell, int pending) {
-        held = false;
-        if (held) return;
         if (grid.perceptionRevision() != revision) {
             trails.clear();
             known.clear();

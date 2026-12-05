@@ -244,7 +244,6 @@ public final class HunterBranchControl {
 
     private Double towardFront(HunterGrid grid, long center, HunterPilot pilot) {
         navigation.fronts().refresh(grid, HunterCell.key(navigation.x(), navigation.z()), HunterTrailFronts.radius(grid, player.viewDistance()));
-        if (navigation.fronts().held()) return null;
         HunterFrontPath.Found found = HunterFrontPath.search(new HunterFrontTerrain(navigation, player, session, pilot, grid), center, null);
         Optional<Long> end = found.path().isEmpty() ? nearestBeyond(found) : Optional.of(found.path().getLast());
         return end.filter(cell -> cell != center).map(cell -> Math.atan2(HunterCell.z(cell) - HunterCell.z(center), HunterCell.x(cell) - HunterCell.x(center))).orElse(null);

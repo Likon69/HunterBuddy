@@ -301,11 +301,6 @@ public final class HunterPilotGoals {
         perceptionPending = waiting;
     }
 
-    void keepProduced(HunterFrontPath.Found searched) {
-        found = searched;
-        goal = produced;
-    }
-
     void updateFollowCandidate() {
         followCandidate = goal == null ? null : goal.target();
     }

@@ -104,8 +104,6 @@ public final class HunterTrailChunks {
         return grid.forgotten(x, z) || grid.cell(x, z) == null && era(grid, dimension, x, z) == ChunkEra.UNSEEN;
     }
 
-    public boolean mapOpen() { return flags.mapOpen(); }
-
     public int reliableRegions() { return flags.reliableRegions(); }
 
     public ChunkEra era(HunterGrid grid, HunterDimension dimension, int x, int z) {
