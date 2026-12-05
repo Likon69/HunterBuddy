@@ -18,7 +18,7 @@ import java.util.Map;
 import java.util.function.ToIntFunction;
 
 final class HunterBadgePlacement {
-    private record Item(HunterAtlasScene.Group group, List<HunterAtlasScene.Group> sources, HunterGroundPoint anchor, String label, int width, int height) {}
+    private record Item(HunterAtlasScene.Group group, List<HunterAtlasScene.Group> sources, HunterGroundPoint anchor, String label, String chip, int chipWidth, int width, int height) {}
     private record Pending(HunterAtlasScene.Group group, HunterGroundPoint anchor) {}
     private record Placed(Item item, HunterScreenBox box) {}
 
@@ -26,6 +26,7 @@ final class HunterBadgePlacement {
     private static final int GLYPH_HALF = 6;
     private static final int PADDING = 4;
     private static final int GAP = 2;
+    private static final String OVERFLOW_CANDIDATES = " I";
     private static final int SCAN = 4;
     private static final int MAX_SCANNED = 600;
     private static final int REACH = 3;
@@ -78,7 +79,7 @@ final class HunterBadgePlacement {
         for (int index = 0; index < pending.size(); index++) {
             Pending one = pending.get(index);
             if (index < MAX_PLACED) queue.add(item(one.group(), List.of(one.group()), one.anchor()));
-            else chipped.add(new Item(one.group(), List.of(one.group()), one.anchor(), "", 0, 0));
+            else chipped.add(new Item(one.group(), List.of(one.group()), one.anchor(), "", "", 0, 0, 0));
         }
         while (!queue.isEmpty()) settle(queue.poll(), queue);
         HunterAtlasBadge chip = chipped.isEmpty() ? null : chip();
@@ -121,7 +122,10 @@ final class HunterBadgePlacement {
 
     private Item item(HunterAtlasScene.Group group, List<HunterAtlasScene.Group> sources, HunterGroundPoint anchor) {
         String label = HunterAtlasGroupLabel.badge(group).label();
-        return new Item(group, sources, anchor, label, textWidth.applyAsInt(label) + PADDING, input.textHeight() + PADDING);
+        HunterAtlasGroupLabel.Badge candidates = HunterAtlasGroupLabel.candidates(group);
+        String chip = candidates == null ? "" : candidates.label();
+        int chipWidth = chip.isEmpty() ? 0 : textWidth.applyAsInt(chip) + PADDING;
+        return new Item(group, sources, anchor, label, chip, chipWidth, textWidth.applyAsInt(label) + PADDING + chipWidth, input.textHeight() + PADDING);
     }
 
     private Item merged(Item first, Item second) {
@@ -142,11 +146,14 @@ final class HunterBadgePlacement {
     }
 
     private HunterAtlasBadge badge(Placed one) {
-        return new HunterAtlasBadge(HunterAtlasBadge.Kind.BADGE, one.item().group(), one.item().sources(), one.box(), one.item().anchor(), one.item().label());
+        HunterScreenBox box = one.box();
+        HunterScreenBox chipBox = one.item().chip().isEmpty() ? null : new HunterScreenBox(box.right() - one.item().chipWidth(), box.top(), box.right(), box.bottom());
+        return new HunterAtlasBadge(HunterAtlasBadge.Kind.BADGE, one.item().group(), one.item().sources(), box, one.item().anchor(), one.item().label(), one.item().chip(), chipBox);
     }
 
     private HunterAtlasBadge chip() {
-        int reserved = textWidth.applyAsInt("+" + input.groups().stream().mapToInt(group -> group.marks().size()).sum()) + PADDING, height = input.textHeight() + PADDING;
+        int sum = input.groups().stream().mapToInt(group -> group.marks().size()).sum();
+        int reserved = textWidth.applyAsInt("+" + sum + OVERFLOW_CANDIDATES + sum) + PADDING, height = input.textHeight() + PADDING;
         HunterScreenBox spot = spot(reserved, height, true);
         if (spot == null) spot = spot(reserved, height, false);
         if (spot != null) evict(spot);
@@ -157,13 +164,15 @@ final class HunterBadgePlacement {
             union.addAll(item.group().marks());
         }
         sources.sort(HunterBadgePlacement::byFirstMark);
-        String label = "+" + union.size();
+        long candidates = union.stream().filter(mark -> mark.marker() == HunterAtlasData.Marker.CANDIDATE).count();
+        String label = "+" + union.size() + (candidates > 0 ? OVERFLOW_CANDIDATES + candidates : "");
         HunterAtlasScene.Group all = fused(new ArrayList<>(union));
         if (spot != null) {
             HunterScreenBox box = new HunterScreenBox(spot.left(), spot.top(), spot.left() + textWidth.applyAsInt(label) + PADDING, spot.bottom());
             return new HunterAtlasBadge(HunterAtlasBadge.Kind.CHIP, all, sources, box, new HunterGroundPoint(box.left(), box.top()), label);
         }
         HunterScreenBox dock = input.dock();
+        if (textWidth.applyAsInt(label) + PADDING > dock.width()) label = "+" + union.size();
         if (textWidth.applyAsInt(label) + PADDING > dock.width()) label = label.substring(1);
         HunterScreenBox box = new HunterScreenBox(dock.left(), dock.top(), Math.min(dock.right(), dock.left() + textWidth.applyAsInt(label) + PADDING), dock.bottom());
         return new HunterAtlasBadge(HunterAtlasBadge.Kind.DOCK, all, sources, box, new HunterGroundPoint(box.left(), box.top()), label);

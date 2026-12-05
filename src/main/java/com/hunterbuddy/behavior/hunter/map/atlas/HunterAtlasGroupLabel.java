@@ -27,9 +27,18 @@ public final class HunterAtlasGroupLabel {
             : composition.stashes() > 0 ? Family.STASHES : family(group.principal());
         int count = count(composition, family);
         String tag = family == Family.PORTALS && group.uniform() ? group.principal().tag : family.tag;
-        String label = tag + Math.min(99, count) + (count > 99 || count < composition.total() ? "+" : "");
+        int shown = composition.count(HunterAtlasData.Marker.CANDIDATE) > 0 && family != Family.CANDIDATES ? composition.total() - composition.count(HunterAtlasData.Marker.CANDIDATE) : composition.total();
+        String label = tag + Math.min(99, count) + (count > 99 || count < shown ? "+" : "");
         int color = family == Family.PORTALS ? group.principal().color : family.color;
         return new Badge(label, color);
+    }
+
+    public static Badge candidates(HunterAtlasScene.Group group) {
+        var composition = group.composition();
+        int count = composition.count(HunterAtlasData.Marker.CANDIDATE);
+        Family main = composition.bases() > 0 ? Family.BASES : composition.stashes() > 0 ? Family.STASHES : family(group.principal());
+        if (count == 0 || main == Family.CANDIDATES) return null;
+        return new Badge("I" + Math.min(99, count) + (count > 99 ? "+" : ""), Family.CANDIDATES.color);
     }
 
     public static String of(HunterAtlasScene.Group group) {

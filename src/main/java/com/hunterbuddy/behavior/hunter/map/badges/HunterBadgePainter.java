@@ -1,6 +1,7 @@
 package com.hunterbuddy.behavior.hunter.map.badges;
 
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasCanvas;
+import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasData;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasGroupLabel;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterScreenBox;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapTheme;
@@ -28,9 +29,15 @@ public final class HunterBadgePainter {
     private void draw(HunterAtlasBadge badge, boolean hovered) {
         HunterScreenBox box = badge.box();
         if (hovered) frame(new HunterScreenBox(box.left() - 2, box.top() - 2, box.right() + 2, box.bottom() + 2), HunterMapTheme.HOVER_OUTLINE);
-        surface.box(box.left(), box.top(), box.right(), box.bottom(), color(badge));
+        HunterScreenBox main = badge.hasChip() ? new HunterScreenBox(box.left(), box.top(), badge.chipBox().left(), box.bottom()) : box;
+        part(main, badge.label(), color(badge));
+        if (badge.hasChip()) part(badge.chipBox(), badge.chip(), HunterAtlasData.Marker.CANDIDATE.color);
+    }
+
+    private void part(HunterScreenBox box, String label, int color) {
+        surface.box(box.left(), box.top(), box.right(), box.bottom(), color);
         surface.box(box.left() + 1, box.top() + 1, box.right() - 1, box.bottom() - 1, FILL);
-        surface.text(box.left() + 2, box.top() + 2, badge.label(), color(badge));
+        surface.text(box.left() + 2, box.top() + 2, label, color);
     }
 
     private int color(HunterAtlasBadge badge) { return badge.kind() == HunterAtlasBadge.Kind.CHIP || badge.kind() == HunterAtlasBadge.Kind.DOCK ? CHIP_COLOR : HunterAtlasGroupLabel.badge(badge.group()).color(); }

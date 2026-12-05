@@ -110,10 +110,12 @@ final class HunterPanelRowLayout {
     }
 
     private static Layout pair(String label, String value, int width, int fontHeight, Measure measure) {
-        int valueWidth = (int) Math.ceil(measure.width(value, 1));
+        int labelRoom = (int) Math.ceil(measure.width(label, 1)) + PADDING;
+        String shownValue = ellipsize(value, Math.max(width - labelRoom, width / 2), 1, measure);
+        int valueWidth = (int) Math.ceil(measure.width(shownValue, 1));
         String fitted = ellipsize(label, Math.max(0, width - PADDING - valueWidth), 1, measure);
-        return new Layout(fontHeight + DETAIL_GAP, List.of(new Piece(Role.PAIR_LABEL, fitted, 0, TEXT_TOP, 1), new Piece(Role.PAIR_VALUE, value, width - valueWidth, TEXT_TOP, 1)),
-            List.of(), !fitted.equals(label), label);
+        return new Layout(fontHeight + DETAIL_GAP, List.of(new Piece(Role.PAIR_LABEL, fitted, 0, TEXT_TOP, 1), new Piece(Role.PAIR_VALUE, shownValue, width - valueWidth, TEXT_TOP, 1)),
+            List.of(), !fitted.equals(label) || !shownValue.equals(value), shownValue.equals(value) ? label : label + " " + value);
     }
 
     private static Layout progress(String label, int percent, int width, int extra, Measure measure) {
