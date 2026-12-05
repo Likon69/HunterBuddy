@@ -142,14 +142,15 @@ public final class HunterSettings {
     public void registerRegear(SettingGroup group) {
         integer(group, "regear-rockets-min", 128, 0, 4096, "Number of plain rockets below which HunterBot goes to refill its supplies; a higher value refills earlier.");
         integer(group, "regear-elytras-min", 2, 0, 36, "Number of usable elytras below which HunterBot refills (never above the elytra target); a higher value refills earlier.");
-        integer(group, "regear-elytras-goal", 2, 0, 36, "Number of usable elytras HunterBot tries to carry after a refill.");
-        integer(group, "regear-gaps-min", 4, 0, 2304, "Number of enchanted golden apples below which HunterBot refills (never above the golden apple target); a higher value refills earlier.");
-        integer(group, "regear-gaps-goal", 16, 0, 2304, "Number of enchanted golden apples HunterBot tries to carry after a refill.");
-        integer(group, "regear-totems-min", 0, 0, 36, "Number of totems of undying below which HunterBot refills (never above the totem target); 0 ignores totems.");
-        integer(group, "regear-totems-goal", 0, 0, 36, "Number of totems of undying HunterBot tries to carry after a refill; 0 ignores totems.");
+        integer(group, "regear-elytras-goal", 3, 0, 36, "Number of usable elytras HunterBot tries to carry after a refill.");
+        integer(group, "regear-gaps-min", 5, 0, 2304, "Number of enchanted golden apples below which HunterBot refills (never above the golden apple target); a higher value refills earlier.");
+        integer(group, "regear-gaps-goal", 32, 0, 2304, "Number of enchanted golden apples HunterBot tries to carry after a refill.");
+        integer(group, "regear-totems-min", 1, 0, 36, "Number of totems of undying below which HunterBot refills (never above the totem target); 0 ignores totems.");
+        integer(group, "regear-totems-goal", 3, 0, 36, "Number of totems of undying HunterBot tries to carry after a refill; 0 ignores totems.");
         integer(group, "regear-obsidian-min", 40, 0, 270, "Number of obsidian blocks below which HunterBot refills (never above the obsidian target); a higher value refills earlier.");
         integer(group, "regear-obsidian-goal", 128, 0, 270, "Number of obsidian blocks HunterBot tries to carry after a refill, always keeping what portals and the reserve need.");
         integer(group, "regear-ender-chests", 2, 2, 27, "Number of ender chests HunterBot keeps untouched during a refill instead of using them.");
+        integer(group, "regear-ender-chests-goal", 64, 0, 64, "Number of ender chests HunterBot tries to carry after a refill, the untouched reserve included.");
         integer(group, "regear-max-shulkers", 8, 1, 8, "Largest number of supply shulker boxes HunterBot uses in one refill; a lower value makes refills shorter but smaller.");
         integer(group, "regear-rocket-shulkers", 3, 0, 8, "Largest number of rocket shulker boxes HunterBot uses in one refill; 0 uses none.");
         integer(group, "regear-seconds", 600, 60, 3600, "Seconds allowed for one refill before it counts as failed; a higher value is more patient with slow servers.");
@@ -357,7 +358,7 @@ public final class HunterSettings {
                  "hunter-regear-gaps-min", "hunter-regear-gaps-goal",
                  "hunter-regear-totems-min", "hunter-regear-totems-goal",
                  "hunter-regear-obsidian-min", "hunter-regear-obsidian-goal",
-                 "hunter-regear-ender-chests", "hunter-regear-max-shulkers", "hunter-regear-rocket-shulkers" -> true;
+                 "hunter-regear-ender-chests", "hunter-regear-ender-chests-goal", "hunter-regear-max-shulkers", "hunter-regear-rocket-shulkers" -> true;
             default -> showAdvanced();
         };
     }
