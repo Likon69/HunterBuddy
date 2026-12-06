@@ -256,11 +256,14 @@ public final class HunterRegearBox {
     }
 
     public static boolean lavaNear(WorldReader world, BlockPos origin, int from, int to) {
+        return lavaNear(pos -> world.inBounds(pos) && world.loaded(pos) && world.state(pos).getFluidState().isIn(FluidTags.LAVA), origin, from, to);
+    }
+
+    static boolean lavaNear(java.util.function.Predicate<BlockPos> lavaAt, BlockPos origin, int from, int to) {
         for (int dx = -LAVA_RADIUS; dx <= LAVA_RADIUS; dx++) {
             for (int dz = -LAVA_RADIUS; dz <= LAVA_RADIUS; dz++) {
                 for (int dy = from; dy <= to; dy++) {
-                    BlockPos pos = origin.add(dx, dy, dz);
-                    if (world.inBounds(pos) && world.loaded(pos) && world.state(pos).getFluidState().isIn(FluidTags.LAVA)) return true;
+                    if (lavaAt.test(origin.add(dx, dy, dz))) return true;
                 }
             }
         }

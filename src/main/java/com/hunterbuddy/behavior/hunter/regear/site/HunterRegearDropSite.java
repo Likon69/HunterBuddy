@@ -3,6 +3,7 @@ package com.hunterbuddy.behavior.hunter.regear.site;
 import com.hunterbuddy.behavior.core.runtime.Key;
 import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.core.runtime.Sensors;
+import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirAnchorTree;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAwaitDropSupport;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterDropFlight;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterDropPhysics;
@@ -30,7 +31,7 @@ public final class HunterRegearDropSite implements HunterDropSite {
     @Override
     public boolean cutReady(Sensors sensors) {
         return sensors.gliding() && dropColumnAllowed(sensors) && HunterGroundBelow.cutForRegear(route.world(), sensors, route.settings().integer("lava-anchor-margin"))
-            && HunterRescuedCut.allowed(route.regear().drop().rescues(HunterDropFlight.NEED), sensors, HunterAirborneDanger.groundDistance(route.world(), sensors));
+            && HunterAirAnchorTree.noLavaBelow(route) && HunterRescuedCut.allowed(route.regear().drop().rescues(HunterDropFlight.NEED), sensors, HunterAirborneDanger.groundDistance(route.world(), sensors));
     }
 
     @Override

@@ -4,7 +4,6 @@ import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
-import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.minecraft.util.math.BlockPos;
 
@@ -17,7 +16,6 @@ public final class HunterLandingSite {
     private final Supplier<BlockPos> centre;
     private final Runnable noFloor;
     private final IntSupplier reach;
-    private final Predicate<BlockPos> accepts;
     private BlockPos floor;
     private int searched = HunterLandingFloorSearch.RADIUS;
     private long searchedAt = NEVER;
@@ -30,11 +28,6 @@ public final class HunterLandingSite {
     }
 
     public HunterLandingSite(HunterRoute route, BooleanSupplier wanted, Supplier<BlockPos> centre, Runnable noFloor, IntSupplier reach) {
-        this(route, wanted, centre, noFloor, reach, cell -> true);
-    }
-
-    public HunterLandingSite(HunterRoute route, BooleanSupplier wanted, Supplier<BlockPos> centre, Runnable noFloor, IntSupplier reach, Predicate<BlockPos> accepts) {
-        this.accepts = accepts;
         this.route = route;
         this.wanted = wanted;
         this.centre = centre;
@@ -91,10 +84,10 @@ public final class HunterLandingSite {
         long now = level.getTime();
         if (searchedAt != NEVER && Math.abs(now - searchedAt) < SEARCH_INTERVAL_TICKS) return;
         searchedAt = now;
-        floor = searched == HunterLandingFloorSearch.RADIUS ? HunterLandingFloorSearch.nearAccepting(route.world(), centre.get(), accepts) : null;
+        floor = searched == HunterLandingFloorSearch.RADIUS ? HunterLandingFloorSearch.near(route.world(), centre.get()) : null;
         if (floor == null && searched < reach.getAsInt()) {
             int outer = Math.min(searched + BAND, reach.getAsInt());
-            floor = HunterLandingFloorSearch.bandAccepting(route.world(), centre.get(), searched, outer, accepts);
+            floor = HunterLandingFloorSearch.band(route.world(), centre.get(), searched, outer);
             if (floor == null) searched = outer;
             if (floor == null && outer < reach.getAsInt()) {
                 if (!wideningLogged) route.runtime().log("LAND_ORDER state=widening reason=no dry floor within " + searched + " blocks, looking further");
