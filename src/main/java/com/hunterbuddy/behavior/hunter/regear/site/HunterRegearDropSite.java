@@ -6,7 +6,6 @@ import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirAnchorTree;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAwaitDropSupport;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterDropFlight;
-import com.hunterbuddy.behavior.hunter.flight.anchor.HunterDropPhysics;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterDropSite;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterGroundBelow;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterRescuedCut;
@@ -23,10 +22,7 @@ public final class HunterRegearDropSite implements HunterDropSite {
     public HunterRegearDropSite(HunterRoute route) { this.route = route; }
 
     @Override
-    public boolean dropColumnAllowed(Sensors sensors) {
-        BlockPos drop = HunterDropPhysics.catchCell(sensors);
-        return route.navigation().trailChunks().era(route.runtime().regions().grid(), route.session().dimension(), drop.getX() >> 4, drop.getZ() >> 4).trail();
-    }
+    public boolean dropColumnAllowed(Sensors sensors) { return true; }
 
     @Override
     public boolean cutReady(Sensors sensors) {
