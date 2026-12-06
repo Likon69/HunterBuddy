@@ -36,7 +36,6 @@ public final class HunterMapPlan {
         if (!saved.isDone()) return;
         savedHandled = true;
         HunterPilotState state = saved.join();
-        HunterMapSelection.restore(server, state.mapSelection());
         HunterLineState line = state.line();
         if (line == null || line.tracks().isEmpty() || line.invalid() != null) return;
         drawnSaved = line.pending() ? line.dimension().opposite() : line.dimension();

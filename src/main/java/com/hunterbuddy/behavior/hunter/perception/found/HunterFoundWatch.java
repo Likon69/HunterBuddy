@@ -101,6 +101,7 @@ public final class HunterFoundWatch {
         if (!pending.isDone()) return;
         if (restored == null) {
             restored = pending.join();
+            HunterMapSelection.restore(server, restored.mapSelection());
             restore(restored.reportedSites());
         }
         saveShadow(tick);

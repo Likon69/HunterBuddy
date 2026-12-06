@@ -34,7 +34,7 @@ public final class HunterMapSelection {
         return saved;
     }
 
-    static void restore(String server, Map<HunterDimension, Map<String, Double>> saved) {
+    public static void restore(String server, Map<HunterDimension, Map<String, Double>> saved) {
         saved.forEach((dimension, lengths) -> { if (get(server, dimension).isEmpty()) set(server, dimension, List.copyOf(lengths.keySet()), lengths); });
     }
 
