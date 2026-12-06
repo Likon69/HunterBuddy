@@ -281,9 +281,10 @@ public final class HunterAcquireTrail extends Action {
         HunterArrivalStored.Cells stored = HunterArrivalStored.around(route, grid);
         int margin = route.settings().integer("acquire-band-chunks");
         HunterArrivalDisk.Outcome outcome = HunterArrivalDisk.decide(stored.offsets(), arrivalViewReady, stored.viewRadius(), margin, heading);
-        boolean follow = outcome.kind() == HunterArrivalDisk.Kind.OUTGOING && outcome.target() != null;
-        boolean undecided = outcome.kind() == HunterArrivalDisk.Kind.UNDECIDABLE && arrivalViewReady;
-        String text = outcome.text() + " viewReady=" + arrivalViewReady + " margin=" + margin + " view=" + stored.viewRadius()
+        boolean hunterPortal = HunterArrivalPortalKind.of(route) == HunterArrivalPortalKind.SHAPE;
+        boolean follow = follows(hunterPortal, outcome);
+        boolean undecided = !hunterPortal && outcome.kind() == HunterArrivalDisk.Kind.UNDECIDABLE && arrivalViewReady;
+        String text = outcome.text() + " hunterPortal=" + hunterPortal + " viewReady=" + arrivalViewReady + " margin=" + margin + " view=" + stored.viewRadius()
             + " flownWidth=" + HunterArrivalStored.FLOWN_WIDTH_CHUNKS + " flownNear=" + stored.flownNear() + " acted=" + follow;
         if (!text.equals(arrivalDecision)) {
             arrivalDecision = text;
@@ -291,6 +292,10 @@ public final class HunterAcquireTrail extends Action {
         }
         if (follow) return new InView(null, null, HunterCell.key(route.navigation().x() + outcome.target()[0], route.navigation().z() + outcome.target()[1]));
         return undecided ? nearestStored(stored) : InView.NONE;
+    }
+
+    static boolean follows(boolean hunterPortal, HunterArrivalDisk.Outcome outcome) {
+        return !hunterPortal && outcome.kind() == HunterArrivalDisk.Kind.OUTGOING && outcome.target() != null;
     }
 
     private InView nearestStored(HunterArrivalStored.Cells stored) {
