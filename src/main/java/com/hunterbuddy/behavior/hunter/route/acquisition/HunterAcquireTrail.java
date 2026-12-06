@@ -195,7 +195,7 @@ public final class HunterAcquireTrail extends Action {
 
     private NodeResult awaitArrivalView(TickContext ctx, HunterGrid grid) {
         ArrivalView view = route.acquisition().arrival() && (ctx.tick() - arrivalWaitStarted < ARRIVAL_VIEW_WAIT_TICKS || !arrivalViewLogged) ? arrivalView(grid) : null;
-        if (view != null && ctx.tick() - arrivalWaitStarted < ARRIVAL_VIEW_WAIT_TICKS && !view.ready()) {
+        if (view != null && !route.acquisition().selectionEnd() && ctx.tick() - arrivalWaitStarted < ARRIVAL_VIEW_WAIT_TICKS && !view.ready()) {
             return waiting(ctx, "waiting for the arrival view to load");
         }
         if (view != null && !arrivalModernLogged) {
