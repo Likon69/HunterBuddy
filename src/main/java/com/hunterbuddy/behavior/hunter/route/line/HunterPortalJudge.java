@@ -36,7 +36,7 @@ final class HunterPortalJudge {
     }
 
     private Found trail(HunterGrid grid, HunterDimension dimension, int x, int z) {
-        HunterSegment segment = navigation.nearest(grid, dimension, x, z, 0, navigation.tuning(), ChunkEra.OLD_112, true, RADIUS, RADIUS);
+        HunterSegment segment = segment(grid, dimension, x, z, 0, true, RADIUS);
         if (segment != null) return new Found("old-segment", HunterLeadTarget.segment(segment));
         Long modern = navigation.modernTrail(grid, dimension, x, z, RADIUS, navigation.tuning(), settings.integer("modern-highway-corridor"));
         if (modern != null) return new Found("modern-trail", HunterLeadTarget.modern(modern));
@@ -45,6 +45,15 @@ final class HunterPortalJudge {
             if (band != null && Math.hypot(HunterCell.x(band.center()) - x, HunterCell.z(band.center()) - z) <= RADIUS) return new Found("band", HunterLeadTarget.band(band.center()));
         }
         return null;
+    }
+
+    HunterLeadTarget crossed(HunterGrid grid, HunterDimension dimension, long attach, long next, double heading, int radius) {
+        HunterSegment segment = segment(grid, dimension, HunterCell.x(attach), HunterCell.z(attach), heading, false, radius);
+        return segment != null ? HunterLeadTarget.segment(segment) : HunterLeadTarget.modern(next);
+    }
+
+    private HunterSegment segment(HunterGrid grid, HunterDimension dimension, int x, int z, double heading, boolean anyHeading, int radius) {
+        return navigation.nearest(grid, dimension, x, z, heading, navigation.tuning(), ChunkEra.OLD_112, anyHeading, radius, radius);
     }
 
     private static boolean branchInDisk(HunterGrid grid, int x, int z) {

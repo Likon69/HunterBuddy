@@ -71,6 +71,8 @@ public final class HunterPolyline {
         return best;
     }
 
+    public static double startTangent(List<Long> line) { return tangent(line.subList(0, Math.min(line.size(), TANGENT_TAIL_MIN))); }
+
     public static double tangent(List<Long> line) {
         if (line.size() < 2) return Double.NaN;
         List<Long> simple = simplify(line);

@@ -174,11 +174,16 @@ final class HunterPortalExaminer {
     }
 
     private void follow(String id, HunterPortalJudge.Result result) {
-        if (result.target().kind() != HunterLeadTarget.Kind.SEGMENT) {
+        if (result.target().kind() == HunterLeadTarget.Kind.BAND) {
             runtime.log("LEAD_EXAM id=" + id + " follow=no reason=target-kind kind=" + result.target().kind());
             return;
         }
-        if (detour.mayFollow(settings.integer("lead-max-follows"))) detour.request(id, result.target(), line.heading());
+        if (!detour.mayFollow(settings.integer("lead-max-follows"))) {
+            runtime.log("LEAD_EXAM id=" + id + " follow=no reason=" + (detour.held() || detour.requested() ? "detour-held" : "max-follows") + " kind=" + result.target().kind());
+            return;
+        }
+        detour.request(id, result.target(), line.heading());
+        runtime.log("LEAD_EXAM id=" + id + " follow=yes kind=" + result.target().kind());
     }
 
     private void recheck(HunterGrid grid, long tick) {

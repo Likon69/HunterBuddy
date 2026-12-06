@@ -18,12 +18,15 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 public final class HunterLineTrails {
+    public record Crossing(String branch, String exit, List<Long> fragment, double width, double angle) {}
+
     private final HunterExitRegistry exits;
     private final HunterForkExits forks;
     private final Consumer<String> log;
     private final Predicate<List<Long>> permitted;
     private final List<Long> flown = new ArrayList<>();
     private final Set<String> seen = new HashSet<>();
+    private final Set<String> rejected = new HashSet<>();
     private final Map<String, Long> processed = new HashMap<>();
     private long revision = -1;
     private long mapRevision = -1;
@@ -41,6 +44,7 @@ public final class HunterLineTrails {
         flown.clear();
         flown.add(here);
         seen.clear();
+        rejected.clear();
         processed.clear();
         revision = -1;
         mapRevision = -1;
@@ -50,8 +54,9 @@ public final class HunterLineTrails {
 
     public int count() { return seen.size(); }
 
-    public void observe(HunterGrid grid, HunterDimension dimension, List<Long> line, long vertex, long here, int radius, double minimumAngle) {
-        if (here == lastCell && radius == lastRadius && revision == grid.perceptionRevision() && mapRevision == grid.trailMap().revision()) return;
+    public List<Crossing> observe(HunterGrid grid, HunterDimension dimension, List<Long> line, long vertex, long here, int radius, double minimumAngle) {
+        if (here == lastCell && radius == lastRadius && revision == grid.perceptionRevision() && mapRevision == grid.trailMap().revision()) return List.of();
+        List<Crossing> crossings = new ArrayList<>();
         if (flown.isEmpty()) begin(here);
         if (flown.getLast() != here) {
             List<Long> movement = dense(List.of(flown.getLast(), here));
@@ -72,21 +77,24 @@ public final class HunterLineTrails {
             if (distance(flown, crossing) > branch.width() / 2 + 1) continue;
             processed.put(branch.id(), mapRevision);
             int at = cells.indexOf(crossing);
-            register(dimension, branch.id(), cells.subList(0, at + 1).reversed(), line, vertex, minimumAngle);
-            register(dimension, branch.id(), cells.subList(at, cells.size()), line, vertex, minimumAngle);
+            register(dimension, branch, cells.subList(0, at + 1).reversed(), "before", line, vertex, minimumAngle, crossings);
+            register(dimension, branch, cells.subList(at, cells.size()), "after", line, vertex, minimumAngle, crossings);
         }
+        return crossings;
     }
 
-    private void register(HunterDimension dimension, String branch, List<Long> fragment,
-                          List<Long> line, long vertex, double minimumAngle) {
-        if (fragment.size() < 2 || distance(line, fragment.getLast()) <= 1 || !permitted.test(fragment)) return;
+    private void register(HunterDimension dimension, HunterTrailMap.Branch branch, List<Long> fragment, String side,
+                          List<Long> line, long vertex, double minimumAngle, List<Crossing> crossings) {
+        if (fragment.size() < 2) { reject(branch, side, "short"); return; }
+        if (distance(line, fragment.getLast()) <= 1) { reject(branch, side, "ends-on-line"); return; }
+        if (!permitted.test(fragment)) { reject(branch, side, "not-permitted"); return; }
         long attach = fragment.getFirst();
         HunterPolyline.Projection projection = HunterPolyline.project(line, HunterPolyline.point(attach));
         int at = Math.min((int) projection.cursor(), line.size() - 2);
         double heading = Math.atan2(HunterCell.z(line.get(at + 1)) - HunterCell.z(line.get(at)),
             HunterCell.x(line.get(at + 1)) - HunterCell.x(line.get(at)));
-        double angle = Math.toDegrees(Math.acos(Math.clamp(Math.abs(Math.cos(HunterPolyline.tangent(fragment) - heading)), 0, 1)));
-        if (angle < minimumAngle) return;
+        double angle = Math.toDegrees(Math.acos(Math.clamp(Math.abs(Math.cos(HunterPolyline.startTangent(fragment) - heading)), 0, 1)));
+        if (angle < minimumAngle) { reject(branch, side, String.format(Locale.ROOT, "angle=%.1f", angle)); return; }
         long end = fragment.getLast();
         long nearest = flown.stream().min(Comparator.comparingDouble(cell -> HunterPolyline.distance(attach, cell))).orElseThrow();
         List<Long> backbone = new ArrayList<>(dense(List.of(attach, nearest)));
@@ -95,10 +103,17 @@ public final class HunterLineTrails {
             backbone, "fork");
         forks.register(dimension, new HunterFrontPath.Found(HunterFrontPath.Outcome.REACH, List.of(), false,
             List.of(other), HunterFrontPath.NONE));
-        exits.open(dimension).stream().filter(exit -> exit.status() == HunterExit.Status.EXPLORE && exit.cells().contains(end))
-            .filter(exit -> seen.add(exit.id())).forEach(exit -> log.accept(String.format(Locale.ROOT,
-                "LINE_TRAIL_SEEN id=%s branch=%s angleDegrees=%.1f vertexDistanceBlocks=%.1f",
-                exit.id(), branch, angle, HunterPolyline.distance(attach, vertex) * 16)));
+        List<HunterExit> opened = exits.open(dimension).stream().filter(exit -> exit.status() == HunterExit.Status.EXPLORE && exit.cells().contains(end)).toList();
+        if (opened.isEmpty()) reject(branch, side, "no-explore-exit");
+        opened.stream().filter(exit -> seen.add(exit.id())).forEach(exit -> {
+                log.accept(String.format(Locale.ROOT, "LINE_TRAIL_SEEN id=%s branch=%s angleDegrees=%.1f vertexDistanceBlocks=%.1f",
+                    exit.id(), branch.id(), angle, HunterPolyline.distance(attach, vertex) * 16));
+                crossings.add(new Crossing(branch.id(), exit.id(), fragment, branch.width(), angle));
+            });
+    }
+
+    private void reject(HunterTrailMap.Branch branch, String side, String reason) {
+        if (rejected.add(branch.id() + ":" + side)) log.accept("LINE_TRAIL_REJECTED branch=" + branch.id() + " side=" + side + " reason=" + reason);
     }
 
     private static double distance(List<Long> line, long cell) {

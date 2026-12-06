@@ -34,6 +34,8 @@ public final class HunterBeginLead extends Action {
     }
 
     private void follow(HunterLineDetour.Request request) {
-        route.branchControl().select(request.target().segment(), request.heading());
+        HunterLeadTarget target = request.target();
+        if (target.kind() == HunterLeadTarget.Kind.MODERN) route.branchControl().selectBand(target.cell(), request.heading(), route.pilot());
+        else route.branchControl().select(target.segment(), request.heading());
     }
 }
