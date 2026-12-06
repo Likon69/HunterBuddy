@@ -50,9 +50,9 @@ final class HunterReadSelection extends Action {
             HunterMapOrders.Order order = HunterMapOrders.peekSelection(route.runtime().world().server());
             if (request.order() == null) request.begin(order);
             if (order == null || order != request.order()) return fail(FailureCode.REFUSED, "selection replaced before planning");
-            if (order.dimension() != route.session().dimension()) return fail(FailureCode.REFUSED, "other dimension");
+            if (order.dimension() != route.session().dimension() && order.kind() != HunterMapOrders.Kind.CROSS_SELECTION) return fail(FailureCode.REFUSED, "other dimension");
             if (order.exits().isEmpty()) return fail(FailureCode.NO_OPTION, "empty selection");
-            if (reading == null) { reading = route.runtime().regions().selectionBranches(order.exits()); readFor = order; }
+            if (reading == null) { reading = route.runtime().regions().selectionBranches(order.exits(), order.dimension()); readFor = order; }
             if (!reading.isDone()) return waiting(ctx, "metadata");
             request.readMetadata(reading);
             return Success.INSTANCE;

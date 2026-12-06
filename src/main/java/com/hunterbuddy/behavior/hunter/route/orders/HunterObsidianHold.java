@@ -5,6 +5,7 @@ import com.hunterbuddy.behavior.hunter.flight.travel.HunterPlayerView;
 import com.hunterbuddy.behavior.hunter.regear.session.HunterRegear;
 import com.hunterbuddy.behavior.hunter.regear.session.HunterRegearFeasibility;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterSettings;
+import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import java.util.function.Consumer;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
@@ -44,8 +45,8 @@ public final class HunterObsidianHold {
 
     public Verdict current() { return current; }
 
-    public void observe(HunterPlayerView player, HunterSettings settings, String server, Consumer<String> log) {
-        observe(HunterMapOrders.crossingOrderPending(server), HunterPortalMaterials.obsidianRefusal(player, settings) != null, System.currentTimeMillis(),
+    public void observe(HunterPlayerView player, HunterSettings settings, String server, HunterDimension here, Consumer<String> log) {
+        observe(HunterMapOrders.portalCrossingPending(server, here), HunterPortalMaterials.obsidianRefusal(player, settings) != null, System.currentTimeMillis(),
             limitMs(settings.integer("regear-retry-seconds"), settings.integer("regear-seconds")));
         logHeld(HunterMapOrders.crossSelectionPending(server), log);
     }

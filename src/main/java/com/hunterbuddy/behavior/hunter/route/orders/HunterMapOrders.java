@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.function.Predicate;
 
 public final class HunterMapOrders {
     public enum Kind {
@@ -119,10 +120,16 @@ public final class HunterMapOrders {
 
     public static boolean selectionPending(String server) { Order order = peekSelection(server); return order != null && order.kind() == Kind.FOLLOW_SELECTION; }
     public static boolean crossSelectionPending(String server) { Order order = peekSelection(server); return order != null && order.kind() == Kind.CROSS_SELECTION; }
-    public static boolean crossingOrderPending(String server) {
+    public static boolean crossingOrderPending(String server) { return crossingOrderPending(server, order -> true); }
+
+    public static boolean portalCrossingPending(String server, HunterDimension here) {
+        return crossingOrderPending(server, order -> order.kind() == Kind.CROSS_LOOK || order.dimension() == null || order.dimension() == here);
+    }
+
+    private static boolean crossingOrderPending(String server, Predicate<Order> crossing) {
         Queue<Order> queue = PENDING.get(String.valueOf(server));
         return queue != null && queue.stream().noneMatch(order -> order.kind() == Kind.CANCEL)
-            && queue.stream().anyMatch(order -> order.kind() == Kind.CROSS_SELECTION || order.kind() == Kind.CROSS_LOOK);
+            && queue.stream().anyMatch(order -> (order.kind() == Kind.CROSS_SELECTION || order.kind() == Kind.CROSS_LOOK) && crossing.test(order));
     }
     public static Order peekSelection(String server) {
         Queue<Order> queue = PENDING.get(String.valueOf(server));

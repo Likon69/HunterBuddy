@@ -18,6 +18,7 @@ import com.hunterbuddy.behavior.hunter.trail.map.HunterTrailMap;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterKnownPaths;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
+import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -44,17 +45,18 @@ final class HunterAwaitCrossPath extends Action {
 
     private CompletableFuture<HunterSelectionRegions.Data> readTrail() {
         Map<String, HunterTrailMap.Branch> branches = Map.copyOf(request.branches());
-        double closing = HunterLineTracks.projection(route.session().dimension(), route.settings(), route.player().viewDistance()).viewCells();
-        return route.runtime().regions().selectionTrail(HunterSelectionBand.regionsAround(branches, closing), Set.copyOf(request.order().exits()));
+        double closing = HunterLineTracks.projection(request.order().dimension(), route.settings(), route.player().viewDistance()).viewCells();
+        return route.runtime().regions().selectionTrail(HunterSelectionBand.regionsAround(branches, closing), Set.copyOf(request.order().exits()), request.order().dimension());
     }
 
     private HunterSelectionPlanner.Job<HunterSelectionPlanner.Plan> startPlanning(HunterSelectionRegions.Data fileData) {
-        HunterGrid grid = route.runtime().regions().grid();
+        HunterDimension selected = request.order().dimension();
+        HunterGrid grid = route.runtime().regions().grid(selected);
         Map<String, HunterTrailMap.Branch> branches = Map.copyOf(request.branches());
-        HunterLineTracks.Projection projection = HunterLineTracks.projection(route.session().dimension(), route.settings(), route.player().viewDistance());
-        HunterSelectionPlanner.Selection selection = new HunterSelectionPlanner.Selection(route.session().dimension(), request.order().exits(), branches, mergedJunctions(grid, fileData));
+        HunterLineTracks.Projection projection = HunterLineTracks.projection(selected, route.settings(), route.player().viewDistance());
+        HunterSelectionPlanner.Selection selection = new HunterSelectionPlanner.Selection(selected, request.order().exits(), branches, mergedJunctions(grid, fileData));
         LongPredicate trail = grid.trailSnapshot(HunterSelectionBand.regionsAround(branches, projection.viewCells())).or(fileData.trail());
-        HunterGroundPoint here = new HunterGroundPoint(route.player().x() / 16, route.player().z() / 16);
+        HunterGroundPoint here = request.here(route);
         HunterSelectionChains.Input input = HunterSelectionPlanner.input(selection, new HunterSelectionPlanner.Ground(here, trail, projection.viewCells()));
         return HunterSelectionPlanner.submit(HunterSelectionPlanner.Lane.FLIGHT, () -> HunterSelectionPlanner.compute(input, projection));
     }
@@ -81,6 +83,7 @@ final class HunterAwaitCrossPath extends Action {
             }
             if (!request.noteLogged()) planned.log().forEach(route.runtime()::log);
             List<HunterLineTrack> tracks = planned.tracks();
+            if (request.order().dimension() != route.session().dimension()) return Success.INSTANCE;
             HunterCrossStart.Start start = HunterCrossStart.choose(route, planned);
             if (start == null) return fail(FailureCode.REFUSED, "no band cell near the start of the line is a trail cell");
             route.runtime().log("SELECTION_CROSS_START cell=" + HunterCell.x(start.cell()) + "," + HunterCell.z(start.cell()) + " end=" + start.end().trackId() + ":" + start.end().end()

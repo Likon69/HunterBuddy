@@ -15,13 +15,18 @@ import java.util.concurrent.CompletableFuture;
 public interface HunterRouteRegions {
     HunterGrid grid();
     HunterGrid grid(HunterDimension dim);
-    default CompletableFuture<HunterSelectionRegions.Data> selectionTrail(Set<Long> regionKeys, Set<String> ids) {
+    default CompletableFuture<HunterSelectionRegions.Data> selectionTrail(Set<Long> regionKeys, Set<String> ids, HunterDimension dimension) { return noSelectionTrail(); }
+
+    private static CompletableFuture<HunterSelectionRegions.Data> noSelectionTrail() {
         return CompletableFuture.completedFuture(new HunterSelectionRegions.Data(Map.of(), List.of(), cell -> false));
     }
 
-    default CompletableFuture<Map<String, HunterTrailMap.Branch>> selectionBranches(List<String> ids) {
+    default CompletableFuture<Map<String, HunterTrailMap.Branch>> selectionBranches(List<String> ids) { return residentBranches(grid(), ids); }
+
+    default CompletableFuture<Map<String, HunterTrailMap.Branch>> selectionBranches(List<String> ids, HunterDimension dimension) { return residentBranches(grid(dimension), ids); }
+
+    private static CompletableFuture<Map<String, HunterTrailMap.Branch>> residentBranches(HunterGrid grid, List<String> ids) {
         Map<String, HunterTrailMap.Branch> found = new HashMap<>();
-        HunterGrid grid = grid();
         if (grid != null) for (String id : ids) {
             HunterTrailMap.Branch branch = grid.trailMap().branch(id);
             if (branch != null) found.put(id, branch);

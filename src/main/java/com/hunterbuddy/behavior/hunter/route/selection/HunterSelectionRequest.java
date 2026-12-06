@@ -69,9 +69,11 @@ final class HunterSelectionRequest {
         branches = reading.join();
     }
 
-    void planFrom(HunterRoute route) {
-        plan = HunterSelectionPlan.create(route.session().dimension(), order.exits(), branches,
-            new HunterGroundPoint(route.player().x() / 16, route.player().z() / 16));
+    void planFrom(HunterRoute route) { plan = HunterSelectionPlan.create(order.dimension(), order.exits(), branches, here(route)); }
+
+    HunterGroundPoint here(HunterRoute route) {
+        double toSelected = order.dimension() == route.session().dimension() ? 1 : route.session().dimension().project(1);
+        return new HunterGroundPoint(route.player().x() / 16 * toSelected, route.player().z() / 16 * toSelected);
     }
 
 }

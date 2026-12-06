@@ -88,6 +88,11 @@ public final class HunterSurfaceExit {
 
     public static boolean runs(boolean underground, Target target) { return underground && target != Target.NONE; }
 
+    public static void beginOrderedLine(HunterRoute route) {
+        route.lineRun().beginLine();
+        decide(route, Target.ORDER, "oldChunks=n/a path=order");
+    }
+
     public static void decide(HunterRoute route, Target target, String detail) {
         if (route.session().dimension() != HunterDimension.OVERWORLD) return;
         boolean underground = HunterAscentColumn.solidAbove(route.world(), route.outputs());

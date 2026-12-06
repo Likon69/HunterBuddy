@@ -34,7 +34,7 @@ import net.minecraft.client.gui.screen.Screen;
 
 final class HunterMapRender {
     record Sources(String server, Supplier<HunterDimension> dimension, BooleanSupplier overlay, Supplier<HunterAtlasTarget> chosen, Supplier<Long> clicked, Predicate<HunterAtlasBadge> separates) {}
-    record Display(Screen screen, Supplier<TextRenderer> text, Supplier<HunterAtlasCanvas.View> view, BooleanSupplier targetShown, HunterMapFooterBar.Commands footer) {}
+    record Display(Screen screen, Supplier<TextRenderer> text, Supplier<HunterAtlasCanvas.View> view, BooleanSupplier targetShown, BooleanSupplier selectShown, HunterMapFooterBar.Commands footer) {}
     private static final int TEXT_COLOR = HunterMapTheme.SCREEN_TEXT;
     private static final int BACKGROUND = HunterMapTheme.SCREEN_BACKGROUND;
     private static final int MAX_SOURCES = 8;
@@ -50,6 +50,7 @@ final class HunterMapRender {
     private final Predicate<HunterAtlasBadge> separates;
     private final HunterAtlasBadges badges = new HunterAtlasBadges();
     private final BooleanSupplier targetShown;
+    private final BooleanSupplier selectShown;
     private final Supplier<HunterAtlasCanvas.View> view;
     private final HunterMapBranchSelection selection;
     private final HunterMapAreaSelection area;
@@ -60,6 +61,7 @@ final class HunterMapRender {
 
     HunterMapRender(Sources sources, Display display, HunterMapBranchSelection selection, HunterMapAreaSelection area) {
         targetShown = display.targetShown();
+        selectShown = display.selectShown();
         screen = display.screen();
         text = display.text();
         server = sources.server();
@@ -182,11 +184,19 @@ final class HunterMapRender {
         canvas.drawTerrain(atlas, 1);
         if (overlay.getAsBoolean()) canvas.overlayBands(HunterAtlasMaps.atlas(server, shown.opposite()), shown.opposite().project(1));
         canvas.drawLines(atlas, 1, layer);
-        if (targetShown.getAsBoolean() && mouse.z() >= top() && mouse.z() < screen.height - bottom()) canvas.highlight(atlas, canvas.target(atlas), HunterMapTheme.HOVER_OUTLINE);
+        if (mouse.z() >= top() && mouse.z() < screen.height - bottom()) {
+            if (targetShown.getAsBoolean()) canvas.highlight(atlas, canvas.target(atlas), HunterMapTheme.HOVER_OUTLINE);
+            else if (selectShown.getAsBoolean()) highlightBranch(canvas, atlas);
+        }
         canvas.selectionPlan(HunterSelectionView.shown(server), shown);
         canvas.glyphs().activity(HunterActivity.current(server), shown, 1);
         drawPlayer(canvas);
         context.disableScissor();
+    }
+
+    private void highlightBranch(HunterAtlasCanvas canvas, HunterAtlas atlas) {
+        HunterAtlasTarget target = canvas.target(atlas);
+        if (target.kind() == HunterAtlasTarget.Kind.BRANCH || target.kind() == HunterAtlasTarget.Kind.TRAIL_CELL) canvas.highlight(atlas, target, HunterMapTheme.HOVER_OUTLINE);
     }
 
     private HunterGroundPoint playerOnMap() {

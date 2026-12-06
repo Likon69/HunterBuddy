@@ -49,7 +49,7 @@ public final class HunterSelectionTree {
     }
 
     public static Node holdCrossOrderForRegear(HunterRoute route) {
-        return holdGuard(() -> HunterMapOrders.crossingOrderPending(route.runtime().world().server())
+        return holdGuard(() -> HunterMapOrders.portalCrossingPending(route.runtime().world().server(), route.session().dimension())
             && route.crossingRun().skip() == null && !route.crossingApproach().crossingApproachActive() && !route.regear().needed() && holdingForObsidian(route),
             waitOnTheGround(HunterRegearAirTree.landOnDryFloor(route), sensors -> HunterWaitFloor.safe(route.world(), sensors), reason -> HunterRelocationTree.build(route, reason)));
     }

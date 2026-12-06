@@ -109,7 +109,7 @@ public final class HunterMapScreen extends HunterScaledScreen {
         pointPlacement = new HunterMapPointPlacement(() -> this.dimension, this::pointsEditable, new PlacementCorridor(), visits, line -> HunterBuddyAddon.LOG.info("HunterBot " + line));
         rendering = new HunterMapRender(new HunterMapRender.Sources(server, () -> this.dimension, () -> overlay,
             () -> pointPlacement.active() ? null : chosenTarget(), () -> pointPlacement.hasClickedCell() ? pointPlacement.clickedCell() : null, badge -> viewport.separates(badge.group().marks(), frame())),
-            new HunterMapRender.Display(this, () -> textRenderer, this::view, () -> showsThePlayersDimension() && !menusOpen(),
+            new HunterMapRender.Display(this, () -> textRenderer, this::view, () -> showsThePlayersDimension() && !menusOpen(), () -> dimensionView().selectable() && !menusOpen(),
                 new HunterMapFooterBar.Commands(this::orderActive, this::cancelOrder, this::openLava, () -> toggleMenu(HunterMapMenus.Kind.HELP))), selection, area);
         pointer = new HunterMapPointer(new HunterMapPointer.Host(this, () -> panels, this::bottom, new HunterMapPointer.Targets() {
             @Override public void select(Click click) { HunterMapScreen.this.select(click); }
@@ -211,7 +211,7 @@ public final class HunterMapScreen extends HunterScaledScreen {
             new HunterMapOrderPanel(() -> HunterActivity.current(server), () -> HunterMapOrders.last(server)),
             new HunterMapSelectionPanel(new HunterMapSelectionPanel.Selection(selection.ids(), selection.lengths(), () -> HunterSelectionView.shown(server), () -> dimension),
                 new HunterMapSelectionPanel.Commands(actions::followSelection, this::clearSelection, actions::crossFollowSelection, actions::crossFollowLabel),
-                new HunterMapSelectionPanel.Display(this::showsThePlayersDimension, () -> HunterLineCoverage.panel(server), () -> HunterAtlasMaps.atlas(server, dimension).plan())),
+                new HunterMapSelectionPanel.Display(() -> dimensionView().selectable(), this::showsThePlayersDimension, () -> HunterLineCoverage.panel(server), () -> HunterAtlasMaps.atlas(server, dimension).plan())),
             new HunterMapActionsPanel(this::chosenTarget, target -> HunterMapActionEntries.of(target, actions, showsThePlayersDimension()), this::showsThePlayersDimension),
             new HunterMapGroupPanel(() -> targetSelection.group(dimension), this::chooseMark, () -> HunterAtlasMaps.atlas(server, dimension), this::showsThePlayersDimension),
             new HunterMapPointsPanel(() -> HunterMapVisitNumbers.of(HunterAtlasMaps.atlas(server, dimension).visits()), pointPlacement, this::pointsEditable,
@@ -331,7 +331,7 @@ public final class HunterMapScreen extends HunterScaledScreen {
         drawState(context, controlsLeft);
         var botRefusal = HunterLineVisitRefusals.recent(server, System.currentTimeMillis(), BOT_REFUSAL_MS);
         String contextLabel = pointPlacement.active() ? botRefusal != null ? "POINT REFUSED BY THE LINE: " + botRefusal.reason() + " | Esc: done" : pointPlacement.message()
-            : !showsThePlayersDimension() ? "READ ONLY - view the bot dimension to issue orders" : "";
+            : !showsThePlayersDimension() ? "READ ONLY - only branch selection and Cross and follow selection are allowed here" : "";
         if (!contextLabel.isEmpty()) HunterMapFont.draw(context, textRenderer, HunterMapFont.trim(textRenderer, contextLabel, width - MARGIN * 2), MARGIN,
             mapTop() - HunterMapLayout.CONTEXT_STATUS_HEIGHT, pointPlacement.active() && (botRefusal != null || pointPlacement.status() == HunterMapPointPlacement.Status.OUTSIDE_CORRIDOR)
                 ? HunterMapTheme.DESTRUCTIVE_TEXT : HunterMapTheme.HIGHLIGHT);
@@ -402,10 +402,10 @@ public final class HunterMapScreen extends HunterScaledScreen {
     private void select(Click click) {
         HunterAtlasCanvas probe = new HunterAtlasCanvas(null, textRenderer, view(), new HunterGroundPoint(click.x(), click.y()), Set.of(), null).groupHits(rendering.badges());
         if (pointPlacement.active()) { pointPlacement.place(probe.cellAt(new HunterGroundPoint(click.x(), click.y()))); return; }
-        if (!showsThePlayersDimension()) return;
+        if (!dimensionView().selectable()) return;
         confirmations.reset();
         HunterAtlasTarget picked = probe.target(HunterAtlasMaps.atlas(server, dimension));
-        targetSelection.choose(dimension, picked);
+        if (showsThePlayersDimension()) targetSelection.choose(dimension, picked);
         panels.revealTop();
         HunterAtlasCanvas.Hover hit = probe.hit(HunterAtlasMaps.atlas(server, dimension));
         selection.chooseLine(hit == null ? null : hit.line(), (click.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0, server, dimension);
@@ -421,13 +421,13 @@ public final class HunterMapScreen extends HunterScaledScreen {
     }
 
     private void selectArea(Click click) {
-        if (!showsThePlayersDimension()) return;
+        if (!dimensionView().selectable()) return;
         HunterAtlasCanvas probe = new HunterAtlasCanvas(null, textRenderer, view(), new HunterGroundPoint(click.x(), click.y()), Set.of(), null).groupHits(rendering.badges());
         List<HunterAtlasData.Line> branches = area.branches(HunterAtlasMaps.atlas(server, dimension), probe);
         selection.chooseLines(branches, (click.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0, server, dimension);
         confirmations.reset();
         HunterAtlasTarget pointed = probe.target(HunterAtlasMaps.atlas(server, dimension));
-        targetSelection.choose(dimension, branches.isEmpty() ? pointed : new HunterAtlasTarget(HunterAtlasTarget.Kind.BRANCH, null, branches.getFirst(), pointed.cell()));
+        if (showsThePlayersDimension()) targetSelection.choose(dimension, branches.isEmpty() ? pointed : new HunterAtlasTarget(HunterAtlasTarget.Kind.BRANCH, null, branches.getFirst(), pointed.cell()));
         panels.revealTop();
         noteSelection(click, "reason=area branches=" + branches.size());
     }

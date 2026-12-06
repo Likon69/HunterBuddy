@@ -18,9 +18,9 @@ import java.util.function.Supplier;
 public final class HunterMapSelectionPanel implements HunterMapSidePanel {
     public record Selection(Set<String> ids, Map<String, Double> chunks, Supplier<HunterSelectionView.View> plan, Supplier<HunterDimension> dimension) {}
     public record Commands(Runnable follow, Runnable clear, Runnable crossFollow, Supplier<String> crossLabel) {}
-    public record Display(BooleanSupplier editable, Supplier<List<String>> coverage, Supplier<HunterAtlasPlan> atlasPlan) {}
+    public record Display(BooleanSupplier selectable, BooleanSupplier editable, Supplier<List<String>> coverage, Supplier<HunterAtlasPlan> atlasPlan) {}
     private record Key(List<String> ids, List<HunterSelectionPlan.Step> steps, int index, Map<String, String> skipped,
-                       boolean censored, List<String> coverage, String crossLabel, String coverageLabel, int percent, int plannedPercent) {}
+                       boolean censored, List<String> coverage, String crossLabel, String coverageLabel, int percent, int plannedPercent, boolean followAllowed) {}
 
     private static final int SHORT_ID = 12;
     private static final double BLOCKS_PER_CHUNK = 16;
@@ -43,11 +43,11 @@ public final class HunterMapSelectionPanel implements HunterMapSidePanel {
 
     @Override public Look look() { return Look.HEADLINE; }
 
-    @Override public Runnable close() { return () -> runIfEditable(commands.clear()); }
+    @Override public Runnable close() { return () -> runIfVisible(commands.clear()); }
 
     @Override public String icon() { return "S"; }
 
-    @Override public boolean visible() { return !selection.ids().isEmpty() && display.editable().getAsBoolean(); }
+    @Override public boolean visible() { return !selection.ids().isEmpty() && display.selectable().getAsBoolean(); }
 
     @Override
     public List<HunterMapPanelRow> rows() {
@@ -67,15 +67,15 @@ public final class HunterMapSelectionPanel implements HunterMapSidePanel {
         String label = estimate.blocks().isEmpty() ? "" : estimate.coverageLabel();
         int percent = estimate.percent() < 0 ? estimate.plannedPercent() : estimate.percent();
         return new Key(List.copyOf(selection.ids()), accepted == null ? List.of() : accepted.steps(), accepted == null ? NO_ACTIVE_STEP : accepted.index(),
-            view == null ? Map.of() : view.skipped(), CoordinateCensor.active(), display.coverage().get(), commands.crossLabel().get(), label, percent, estimate.plannedPercent());
+            view == null ? Map.of() : view.skipped(), CoordinateCensor.active(), display.coverage().get(), commands.crossLabel().get(), label, percent, estimate.plannedPercent(), display.editable().getAsBoolean());
     }
 
     private List<HunterMapPanelRow> build(Key state) {
         List<HunterMapPanelRow> built = summary(state);
         if (!state.coverageLabel().isEmpty()) built.add(HunterMapPanelRow.progress(state.percent() == state.plannedPercent() ? "Planned coverage (est.)" : "Observed during this line", state.percent()));
         addOrder(built, state);
-        built.add(HunterMapPanelRow.iconButton("Follow selection", HunterMapIcons.PLAY, () -> runIfEditable(commands.follow()), HunterMapButtonStyle.PRIMARY));
-        built.add(HunterMapPanelRow.iconButton(state.crossLabel(), HunterMapIcons.CROSS_ARROW, () -> runIfEditable(commands.crossFollow()), HunterMapButtonStyle.OUTLINE));
+        if (state.followAllowed()) built.add(HunterMapPanelRow.iconButton("Follow selection", HunterMapIcons.PLAY, () -> runIfVisible(commands.follow()), HunterMapButtonStyle.PRIMARY));
+        built.add(HunterMapPanelRow.iconButton(state.crossLabel(), HunterMapIcons.CROSS_ARROW, () -> runIfVisible(commands.crossFollow()), HunterMapButtonStyle.OUTLINE));
         if (!state.coverage().isEmpty()) built.add(HunterMapPanelRow.text("Not covered (track: cells)", HunterMapPanelRow.WARM));
         state.coverage().forEach(line -> built.add(HunterMapPanelRow.text(line, HunterMapPanelRow.WARM)));
         return List.copyOf(built);
@@ -109,5 +109,5 @@ public final class HunterMapSelectionPanel implements HunterMapSidePanel {
         return HunterMapPanelRow.text(text, skipped == null ? HunterMapPanelRow.TEXT : HunterMapPanelRow.WARM);
     }
 
-    private void runIfEditable(Runnable action) { if (visible()) action.run(); }
+    private void runIfVisible(Runnable action) { if (visible()) action.run(); }
 }

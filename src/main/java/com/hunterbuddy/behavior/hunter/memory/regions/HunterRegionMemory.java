@@ -119,26 +119,29 @@ public final class HunterRegionMemory implements AutoCloseable, HunterRouteRegio
 
     public boolean loadAt(int x, int z) { return grid() != null && cache.ready(world.server(), world.dimension(), grid(), x, z); }
 
-    @Override public CompletableFuture<HunterSelectionRegions.Data> selectionTrail(Set<Long> regionKeys, Set<String> ids) {
-        return HunterSelectionRegions.read(store, world.server(), world.dimension(), regionKeys, ids);
+    @Override public CompletableFuture<HunterSelectionRegions.Data> selectionTrail(Set<Long> regionKeys, Set<String> ids, HunterDimension dimension) {
+        return HunterSelectionRegions.read(store, world.server(), dimension, regionKeys, ids);
     }
 
     @Override public CompletableFuture<Map<String, HunterTrailMap.Branch>> selectionBranches(List<String> ids) {
-        Map<String, HunterTrailMap.Branch> resident = HunterRouteRegions.super.selectionBranches(ids).join();
+        return selectionBranches(ids, world.dimension());
+    }
+
+    @Override public CompletableFuture<Map<String, HunterTrailMap.Branch>> selectionBranches(List<String> ids, HunterDimension dimension) {
+        Map<String, HunterTrailMap.Branch> resident = HunterRouteRegions.super.selectionBranches(ids, dimension).join();
         Set<String> missing = new HashSet<>(ids);
         missing.removeAll(resident.keySet());
         if (missing.isEmpty()) return CompletableFuture.completedFuture(resident);
-        return savedSelection(missing).thenCompose(branches -> branches != null ? CompletableFuture.completedFuture(branches)
-            : HunterSelectionCache.remember(world.server(), world.dimension(), store.selectionBranches(world.server(), world.dimension(), Set.copyOf(missing)))).thenApply(saved -> {
+        return savedSelection(missing, dimension).thenCompose(branches -> branches != null ? CompletableFuture.completedFuture(branches)
+            : HunterSelectionCache.remember(world.server(), dimension, store.selectionBranches(world.server(), dimension, Set.copyOf(missing)))).thenApply(saved -> {
             Map<String, HunterTrailMap.Branch> merged = new HashMap<>(saved);
             merged.putAll(resident);
             return Map.copyOf(merged);
         });
     }
 
-    private CompletableFuture<Map<String, HunterTrailMap.Branch>> savedSelection(Set<String> ids) {
+    private CompletableFuture<Map<String, HunterTrailMap.Branch>> savedSelection(Set<String> ids, HunterDimension dimension) {
         String server = world.server();
-        HunterDimension dimension = world.dimension();
         long started = System.nanoTime();
         var held = HunterSelectionCache.branches(server, dimension, ids, System.currentTimeMillis());
         if (held != null) {

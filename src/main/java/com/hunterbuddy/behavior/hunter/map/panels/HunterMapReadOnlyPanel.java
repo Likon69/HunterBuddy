@@ -25,6 +25,6 @@ public final class HunterMapReadOnlyPanel implements HunterMapSidePanel {
         if (view.player() == null) return List.of(HunterMapPanelRow.text("Player dimension unavailable", HunterMapPanelRow.WARM));
         return List.of(HunterMapPanelRow.heading("Viewing " + view.viewingLabel()),
             HunterMapPanelRow.text("Bot: " + view.playerLabel(), HunterMapPanelRow.DIM),
-            HunterMapPanelRow.text("READ ONLY", HunterMapPanelRow.WARM), HunterMapPanelRow.button("View bot dimension", viewBotDimension));
+            HunterMapPanelRow.text("READ ONLY - only branch selection and Cross and follow selection are allowed here", HunterMapPanelRow.WARM), HunterMapPanelRow.button("View bot dimension", viewBotDimension));
     }
 }

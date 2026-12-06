@@ -43,11 +43,12 @@ public final class HunterReturnPlan {
     static Decision decide(HunterRoute route, Spot spot, Target target) {
         double toArrival = Math.hypot(spot.x() - target.arrivalX(), spot.z() - target.arrivalZ()) / 16;
         noteAbsurdArrival(route, spot, target, toArrival);
-        HunterPortal known = spot.dimension() == HunterDimension.OVERWORLD
-            ? HunterReturnPortals.nearestTo(route, spot.dimension(), spot.x() / 16, spot.z() / 16, toArrival) : null;
-        double toPortal = known == null ? toArrival : Math.hypot(known.x() - spot.x(), known.z() - spot.z()) / 16;
-        boolean deepHere = HunterCrossingZone.mode(HunterDimension.NETHER, (int) Math.floor(spot.x() / 8), (int) Math.floor(spot.z() / 8)) == HunterCrossingZone.Mode.DEEP_NETHER;
         int limit = route.settings().integer("return-arrival-chunks");
+        boolean launchedHere = target.crossing() != null && target.crossing().synthetic() && route.lineRun().launchedHere();
+        HunterPortal known = spot.dimension() == HunterDimension.OVERWORLD
+            ? HunterReturnPortals.nearestTo(route, spot.dimension(), spot.x() / 16, spot.z() / 16, launchedHere ? limit : toArrival) : null;
+        double toPortal = known != null ? Math.hypot(known.x() - spot.x(), known.z() - spot.z()) / 16 : launchedHere ? Double.POSITIVE_INFINITY : toArrival;
+        boolean deepHere = HunterCrossingZone.mode(HunterDimension.NETHER, (int) Math.floor(spot.x() / 8), (int) Math.floor(spot.z() / 8)) == HunterCrossingZone.Mode.DEEP_NETHER;
         HunterReturnPlacement.Way way = HunterReturnPlacement.choose(HunterReturnPlacement.Situation.of(spot.dimension(), target.crossing(),
             new HunterReturnPlacement.Reach(toPortal, limit)).inDeepNether(deepHere));
         return new Decision(way, known, toArrival, toPortal);

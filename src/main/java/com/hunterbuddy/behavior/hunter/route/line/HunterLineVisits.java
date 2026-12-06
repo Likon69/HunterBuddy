@@ -2,7 +2,7 @@ package com.hunterbuddy.behavior.hunter.route.line;
 
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterPlayerView;
-import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteSession;
+import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterPolyline;
 import java.util.ArrayList;
@@ -30,11 +30,11 @@ public final class HunterLineVisits {
         return visits;
     }
 
-    static List<HunterLineTrack> launched(HunterLineOrigin origin, List<HunterLineTrack> tracks, double toArrival, HunterPlayerView player, HunterRouteRuntime runtime,
-                                          HunterRouteSession session, String text, LongPredicate zone) {
+    static List<HunterLineTrack> launched(HunterLineOrigin origin, List<HunterLineTrack> tracks, double toArrival, double toLine, HunterDimension selected,
+                                          HunterPlayerView player, HunterRouteRuntime runtime, String text, LongPredicate zone) {
         if (origin != HunterLineOrigin.SELECTION) return List.copyOf(tracks);
         List<HunterLineTrack> ordered = HunterLineOrder.of(tracks, player.x() / 16 * toArrival, player.z() / 16 * toArrival);
-        return launch(ordered, HunterLineVisitStore.take(runtime.world().server(), session.dimension()), toArrival, player.viewDistance(), runtime::log, text, zone);
+        return launch(ordered, HunterLineVisitStore.take(runtime.world().server(), selected), toLine, player.viewDistance(), runtime::log, text, zone);
     }
 
     static int advance(List<HunterLineTrack> tracks, int track, int index, Consumer<String> log) {

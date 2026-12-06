@@ -106,8 +106,7 @@ public final class HunterEndCrossing extends Action {
             route.acquisition().deferAcquisition();
             if (check.skipNode().id().equals(route.crossingRun().crossHeadingNode())) {
                 if (route.lineRun().linePlanned()) {
-                    route.lineRun().beginLine();
-                    HunterSurfaceExit.decide(route, HunterSurfaceExit.Target.ORDER, "oldChunks=n/a path=order");
+                    HunterSurfaceExit.beginOrderedLine(route);
                 }
                 else {
                     if (route.lineRun().planningPending()) route.runtime().log("LINE_PLAN_NOT_READY reason=the line is still being computed at the arrival");
