@@ -11,7 +11,7 @@ public final class HunterFallCatch {
         return velocityY < -minSpeed && lavaGap.isPresent() && lavaGap.getAsDouble() > minGap;
     }
 
-    static double landingDamage(double fallDistance, double remainingFall) {
+    public static double landingDamage(double fallDistance, double remainingFall) {
         return fallDistance + remainingFall - SAFE_FALL_DISTANCE;
     }
 

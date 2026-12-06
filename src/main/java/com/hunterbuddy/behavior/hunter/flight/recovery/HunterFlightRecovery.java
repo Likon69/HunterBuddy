@@ -7,6 +7,7 @@ import com.hunterbuddy.behavior.core.result.ExitReason;
 import com.hunterbuddy.behavior.core.result.FailureCode;
 import com.hunterbuddy.behavior.core.result.OperationFailure;
 import com.hunterbuddy.behavior.core.runtime.Sensors;
+import com.hunterbuddy.behavior.hunter.flight.anchor.HunterDropFlight;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterGroundBelow;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterPathReason;
 import net.minecraft.util.math.BlockPos;
@@ -15,6 +16,7 @@ public final class HunterFlightRecovery {
     private final HunterRunState runState;
     private final HunterRouteRuntime runtime;
     private final WorldReader world;
+    private final HunterDropFlight steadyAnchorDrop = new HunterDropFlight();
 
     private static final int BLOCKED_UNREAD_TICKS = 2;
     private static final int MAX_FLIGHT_ANCHOR_ATTEMPTS = 3;
@@ -26,6 +28,8 @@ public final class HunterFlightRecovery {
     private String flightFailure;
     private FailureCode flightFailureCode;
 
+
+    public HunterDropFlight steadyAnchorDrop() { return steadyAnchorDrop; }
 
     public void noteBlockedFlight(BlockPos goal, HunterPathReason reason) {
         if (rejectedFlight(goal) != null || blockedMove != null && blockedMove.matches(goal)) return;

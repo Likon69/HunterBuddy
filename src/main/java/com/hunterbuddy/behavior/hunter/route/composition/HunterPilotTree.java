@@ -163,7 +163,7 @@ public final class HunterPilotTree {
 
     static boolean lavaFallDue(boolean fallingTowardLava, HunterRoute route, Sensors sensors, long nowMs) {
         return fallingTowardLava && !route.crossingRun().plannedFallInProgress(sensors, nowMs)
-            && !regearDropClearOfLava(HunterFallRescue.regearAnchorAwaited(route, sensors, nowMs),
+            && !regearDropClearOfLava(HunterFallRescue.regearAnchorAwaited(route, sensors, nowMs) || HunterFallRescue.steadyAnchorAwaited(route, sensors, nowMs),
                 () -> HunterGroundBelow.safeDuringFall(route.world(), sensors, route.settings().integer("lava-anchor-margin")));
     }
 

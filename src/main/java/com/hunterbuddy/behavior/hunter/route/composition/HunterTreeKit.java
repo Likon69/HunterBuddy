@@ -9,6 +9,7 @@ import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckContext;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirAnchorTree;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirEquipment;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirStopSite;
+import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAnchorDropScope;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterDropFlight;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterNoteSteadyAnchor;
 import com.hunterbuddy.behavior.hunter.flight.following.HunterGlideClock;
@@ -104,7 +105,8 @@ public final class HunterTreeKit {
     }
 
     private static Node anchorGliding(HunterRoute route) {
-        return anchorGliding(route, new HunterDropFlight());
+        HunterDropFlight drop = route.flightRecovery().steadyAnchorDrop();
+        return new HunterAnchorDropScope(drop, anchorGliding(route, drop));
     }
 
     static Node anchorGliding(HunterRoute route, HunterDropFlight drop) {

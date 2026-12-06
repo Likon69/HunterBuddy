@@ -38,7 +38,7 @@ final class HunterRocketAscent {
                 run.startClimb(ctx.sensors().y(), route.outputs().nativeTick());
                 run.note("climb", world.feet().getY(), "falling=" + run.falling());
             }),
-            HunterAscentClimb.build(route, run),
+            new HunterClimbScope(route.crossingRun().ascentShaft(), HunterAscentClimb.build(route, run)),
             new InventoryMilestone("note-handoff", ctx -> run.noteHandoff(world)),
             levelOff(route));
         return new Selector("rocket-ascent-or-abort", new RecordFailure(HunterRunState.failureKey(), ascent),

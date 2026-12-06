@@ -70,8 +70,8 @@ final class HunterAscentSteps {
     }
 
     static Node movement(HunterRoute route) {
-        Node openGlide = new Selector("open-or-go-on", new Timeout(OPEN_TICKS, new Sequence("open-elytra-in-the-shaft",
-            new Condition("no-lava-takeoff", sensors -> !sensors.inLava()), new HunterOpenGlide(route.outputs(), route.runtime()::log))), new Succeed());
+        Node openGlide = new Selector("open-or-go-on", new HunterReopenScope(route.crossingRun().ascentShaft(), new Timeout(OPEN_TICKS, new Sequence("open-elytra-in-the-shaft",
+            new Condition("no-lava-takeoff", sensors -> !sensors.inLava()), new HunterOpenGlide(route.outputs(), route.runtime()::log)))), new Succeed());
         Node byMedium = new ReactiveSelector("movement-by-medium",
             new Guard(new Condition("in-the-water", sensors -> sensors.inWater() || sensors.submerged()), new HunterSwimUp(route.outputs())),
             new Guard(new Condition("glide-closed", sensors -> HunterAscentClimb.reopenDue(sensors.gliding(), sensors.inWater(), sensors.submerged())), openGlide)
