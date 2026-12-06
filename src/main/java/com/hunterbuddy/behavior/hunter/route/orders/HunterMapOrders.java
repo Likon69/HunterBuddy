@@ -51,6 +51,22 @@ public final class HunterMapOrders {
         PENDING.computeIfAbsent(String.valueOf(server), key -> new ConcurrentLinkedQueue<>()).addAll(orders);
     }
 
+    public static List<Order> snapshot(String server) {
+        Queue<Order> queue = PENDING.get(String.valueOf(server));
+        return queue == null ? List.of() : queue.stream().filter(HunterMapOrders::persisted).toList();
+    }
+
+    public static void restore(String server, List<Order> saved) {
+        Queue<Order> queue = PENDING.get(String.valueOf(server));
+        if (queue != null && !queue.isEmpty()) return;
+        List<Order> orders = saved.stream().filter(HunterMapOrders::persisted).toList();
+        if (orders.isEmpty()) return;
+        PENDING.computeIfAbsent(String.valueOf(server), key -> new ConcurrentLinkedQueue<>()).addAll(orders);
+        running(server, label(orders.getFirst()) + ": queued: starts when the bot is turned on");
+    }
+
+    private static boolean persisted(Order order) { return order.selection() || order.kind() == Kind.CROSS_LOOK; }
+
     public static void place(String server, Order order) {
         boolean off = !HunterBotPause.available();
         if (off && order.kind() == Kind.LAND) {

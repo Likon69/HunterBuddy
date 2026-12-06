@@ -8,6 +8,7 @@ import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteReset;
 import com.hunterbuddy.behavior.hunter.perception.signals.HunterSignal;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterSettings;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterWorldSession;
+import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterOwnPassages;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterSegment;
 import java.util.ArrayList;
@@ -102,6 +103,7 @@ public final class HunterFoundWatch {
         if (restored == null) {
             restored = pending.join();
             HunterMapSelection.restore(server, restored.mapSelection());
+            HunterMapOrders.restore(server, restored.mapOrders());
             restore(restored.reportedSites());
         }
         saveShadow(tick);
@@ -144,7 +146,7 @@ public final class HunterFoundWatch {
     private HunterPilotState snapshot() {
         return new HunterPilotState(restored.version(), restored.attempts(), restored.deferrals(), restored.branches(), reported(), restored.skips(),
             restored.crossings(), restored.regearReset(), restored.endCandidate(), restored.ends(), restored.learning(), restored.search(),
-            restored.userPortals(), restored.exits(), restored.selection(), restored.line(), restored.exams(), restored.kept(), HunterMapSelection.snapshot(server));
+            restored.userPortals(), restored.exits(), restored.selection(), restored.line(), restored.exams(), restored.kept(), HunterMapSelection.snapshot(server), HunterMapOrders.snapshot(server));
     }
 
     private void saveShadow(long tick) {

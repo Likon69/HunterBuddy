@@ -8,6 +8,7 @@ import com.hunterbuddy.behavior.hunter.route.branches.HunterDeferral;
 import com.hunterbuddy.behavior.hunter.route.line.HunterKeptLineState;
 import com.hunterbuddy.behavior.hunter.route.line.HunterLineState;
 import com.hunterbuddy.behavior.hunter.route.line.HunterPortalExamsState;
+import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
 import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionPlan;
 import com.hunterbuddy.behavior.hunter.search.HunterSearchState;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
@@ -24,7 +25,7 @@ public record HunterPilotState(int version, Map<String, Integer> attempts, Map<S
                                Map<String, String> ends, HunterLearningState learning, HunterSearchState search,
                                List<String> userPortals, List<HunterExit> exits, HunterSelectionPlan selection,
                                HunterLineState line, HunterPortalExamsState exams, HunterKeptLineState kept,
-                               Map<HunterDimension, Map<String, Double>> mapSelection) {
+                               Map<HunterDimension, Map<String, Double>> mapSelection, List<HunterMapOrders.Order> mapOrders) {
     public HunterPilotState {
         if (version != 1) throw new IllegalArgumentException("Unsupported hunter pilot state version " + version + "; expected 1");
         attempts = Map.copyOf(attempts);
@@ -41,6 +42,7 @@ public record HunterPilotState(int version, Map<String, Integer> attempts, Map<S
         exits = exits == null ? List.of() : List.copyOf(exits);
         exams = exams == null ? HunterPortalExamsState.EMPTY : exams;
         mapSelection = mapSelection == null ? Map.of() : orderedCopy(mapSelection);
+        mapOrders = mapOrders == null ? List.of() : List.copyOf(mapOrders);
         if (attempts.values().stream().anyMatch(value -> value < 0)) throw new IllegalArgumentException("Invalid hunter frontier attempts");
     }
 
@@ -57,7 +59,7 @@ public record HunterPilotState(int version, Map<String, Integer> attempts, Map<S
                             List<String> userPortals, List<HunterExit> exits, HunterSelectionPlan selection, HunterLineState line,
                             HunterPortalExamsState exams, HunterKeptLineState kept) {
         this(version, attempts, deferrals, branches, reportedSites, skips, crossings, regearReset, endCandidate,
-            ends, learning, search, userPortals, exits, selection, line, exams, kept, null);
+            ends, learning, search, userPortals, exits, selection, line, exams, kept, null, null);
     }
 
     public HunterPilotState(int version, Map<String, Integer> attempts, Map<String, HunterDeferral> deferrals,

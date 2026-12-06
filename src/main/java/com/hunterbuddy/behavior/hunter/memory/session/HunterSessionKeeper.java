@@ -81,7 +81,7 @@ public final class HunterSessionKeeper {
             runState.clockTick())).toList(), passageZones.savedCrossings(), false, runState.endCandidate(), choice.ledger().ends(),
             crossingLearning.learningState(), lineRun.lineSnapshot() != null ? lineRun.lineSnapshot() : search.state(),
             userPortals.snapshot(), pilot.exitState(), selection.plan(), lineRun.lineState(pilot.selectionCrossing(), pilot.crossCell()), lineRun.portalExams().state(), lineRun.detour().state(),
-            HunterMapSelection.snapshot(runtime.world().server()));
+            HunterMapSelection.snapshot(runtime.world().server()), HunterMapOrders.snapshot(runtime.world().server()));
     }
 
     void restore(HunterPilotState state) {
