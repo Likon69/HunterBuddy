@@ -5,5 +5,5 @@ public enum HunterOrderState {
 
     public String label() { return name().toLowerCase(java.util.Locale.ROOT); }
 
-    public boolean pending() { return this == ACCEPTED || this == WAITING; }
+    public boolean pending() { return this == ACCEPTED || this == WAITING || this == CROSSED; }
 }

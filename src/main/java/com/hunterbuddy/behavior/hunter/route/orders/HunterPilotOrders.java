@@ -352,7 +352,7 @@ public final class HunterPilotOrders {
         crossingOrders.driveCrossing();
         driveDirect();
         if (forced == null) {
-            if (!crossingOrders.active() && !orderHeld && !selection.active() && !direct.active()) HunterMapOrders.release(runtime.world().server());
+            if (!crossingOrders.active() && !orderHeld && !selection.active() && !direct.active() && !lineRun.lineToFly() && !lineRun.detour().held()) HunterMapOrders.release(runtime.world().server());
             return;
         }
         if (exits.byId(forced).filter(HunterExit::open).isEmpty()) {
