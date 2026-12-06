@@ -59,6 +59,7 @@ public final class HunterLineTracks {
         List<HunterBandSkeleton.Route> routes = new ArrayList<>();
         for (Piece piece : pieces(chains, projection)) {
             piece.route().notes().forEach(log);
+            HunterLinePlanReport.legs(piece.route(), log);
             routes.add(piece.route());
             tracks.add(track(piece, projection, claimed));
         }

@@ -21,6 +21,7 @@ public final class HunterLineCoverage {
     private List<HunterLineTrack> tracks = List.of();
     private final List<LongSet> covered = new ArrayList<>();
     private final List<LongSet> distinct = new ArrayList<>();
+    private final List<LongSet> reachable = new ArrayList<>();
     private long seenFromOtherTrack;
 
     public static List<String> panel(String server) { return PANEL.getOrDefault(String.valueOf(server), List.of()); }
@@ -35,7 +36,9 @@ public final class HunterLineCoverage {
         seenFromOtherTrack = 0;
         covered.clear();
         distinct.clear();
+        reachable.clear();
         for (int at = 0; at < planned.size(); at++) {
+            reachable.add(new LongOpenHashSet(planned.get(at).reachable()));
             covered.add(at < saved.size() ? new LongOpenHashSet(saved.get(at)) : new LongOpenHashSet());
             distinct.add(new LongOpenHashSet(planned.get(at).cells()));
         }
@@ -43,7 +46,10 @@ public final class HunterLineCoverage {
 
     void follow(List<HunterLineTrack> edited) {
         tracks = edited;
-        for (int at = 0; at < edited.size() && at < distinct.size(); at++) distinct.get(at).addAll(edited.get(at).cells());
+        for (int at = 0; at < edited.size() && at < distinct.size(); at++) {
+            distinct.get(at).addAll(edited.get(at).cells());
+            reachable.set(at, new LongOpenHashSet(edited.get(at).reachable()));
+        }
     }
 
     List<List<Long>> snapshot() { return covered.stream().map(set -> (List<Long>) new ArrayList<>(set)).toList(); }
@@ -61,6 +67,20 @@ public final class HunterLineCoverage {
                 if (track != flying) seenFromOtherTrack++;
             }
         }
+    }
+
+    boolean seenAround(int track, long vertex, double view) {
+        LongSet done = covered.get(track), inside = reachable.get(track);
+        int reach = (int) Math.ceil(view), x = HunterCell.x(vertex), z = HunterCell.z(vertex);
+        boolean any = false;
+        for (int dx = -reach; dx <= reach; dx++) for (int dz = -reach; dz <= reach; dz++) {
+            if (Math.hypot(dx, dz) > view) continue;
+            long cell = HunterCell.key(x + dx, z + dz);
+            if (!inside.contains(cell)) continue;
+            if (!done.contains(cell)) return false;
+            any = true;
+        }
+        return any;
     }
 
     int remaining(int track) {
