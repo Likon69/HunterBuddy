@@ -18,8 +18,10 @@ import com.hunterbuddy.behavior.hunter.route.orders.HunterRequireLandedDry;
 import com.hunterbuddy.behavior.mc.flight.FlightPlan;
 import com.hunterbuddy.behavior.nodes.flight.BaritoneElytraTo;
 import com.hunterbuddy.behavior.nodes.flow.Condition;
+import com.hunterbuddy.behavior.nodes.lifecycle.InventoryMilestone;
 import com.hunterbuddy.behavior.nodes.flight.ConfirmFlightArrival;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterAscentColumn;
+import com.hunterbuddy.behavior.hunter.crossing.passage.HunterPortalWalkProgress;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterStepOut;
 import net.minecraft.block.Blocks;
 import net.minecraft.util.math.BlockPos;
@@ -47,11 +49,20 @@ import com.hunterbuddy.behavior.resource.Resource;
 import com.hunterbuddy.behavior.trees.flight.FlightEquipmentTree;
 import com.hunterbuddy.behavior.trees.navigation.GroundTravel;
 import com.hunterbuddy.behavior.nodes.timing.WaitUntil;
+import com.hunterbuddy.behavior.core.runtime.Key;
+import com.hunterbuddy.behavior.core.runtime.Scope;
+import com.hunterbuddy.behavior.core.runtime.Sensors;
+import com.hunterbuddy.behavior.core.runtime.TargetPoint;
+import com.hunterbuddy.behavior.nodes.lifecycle.SetValue;
+import com.hunterbuddy.behavior.nodes.navigation.WalkTowards;
 import java.util.Set;
 import java.util.function.Function;
 
 public final class HunterNativeTravelTree {
     private static final int TOUCHDOWN_TICKS = 400;
+    private static final int CENTRE_TICKS = 60;
+    private static final double CENTRE_RADIUS = 0.3;
+    private static final Key<TargetPoint> LAUNCH_CENTRE = new Key<>("hunter-launch-centre", TargetPoint.class, Scope.OWNER, false);
     private static final int CONFIRM_TICKS = 100;
     private static final int ON_FOOT_TICKS = 2400;
 
@@ -175,8 +186,16 @@ public final class HunterNativeTravelTree {
             prepareNativeFlight(course, plan)));
     }
 
-    private static Node stepOutOfPortalFrame(HunterNativeCourse course, HunterStepOutGate gate) {
-        return held(new Condition("grounded-in-portal-frame", sensors -> gate.due(sensors) && !gate.swimming(sensors)), stepOutWalk(course));
+    static Node stepOutOfPortalFrame(HunterNativeCourse course, HunterStepOutGate gate) {
+        return held(new Condition("grounded-in-portal-frame", sensors -> stepOutStillDue(course, gate, sensors)), stepOutWalk(course));
+    }
+
+    private static boolean stepOutStillDue(HunterNativeCourse course, HunterStepOutGate gate, Sensors sensors) {
+        HunterPortalPlatformTakeoff takeoff = course.portalTakeoff();
+        boolean onLaunchCell = takeoff.standingOnLaunchCell();
+        return HunterStepOutDue.due(HunterStepOutDue.leavingTheFrame(gate.due(sensors), gate.swimming(sensors), onLaunchCell),
+            HunterStepOutDue.centringOffTheFrame(HunterStepOutDue.grounded(sensors.onGround(), sensors.gliding(), sensors.inWater(), sensors.submerged()),
+                onLaunchCell, onLaunchCell && takeoff.offCentre(), takeoff.centreAttempted()));
     }
 
     private static Node stepOutOfPortalWater(HunterNativeCourse course, HunterStepOutGate gate) {
@@ -184,9 +203,29 @@ public final class HunterNativeTravelTree {
     }
 
     private static Node stepOutWalk(HunterNativeCourse course) {
+        return new Sequence("step-out-then-centre-on-the-launch-cell",
+            new Selector("step-out-unless-on-the-launch-cell", new Condition("already-on-the-launch-cell", sensors -> course.portalTakeoff().standingOnLaunchCell()),
+                new Sequence("step-out-and-forget-the-centring", new InventoryMilestone("forget-the-centring-attempt", ctx -> course.portalTakeoff().forgetCentreAttempt()),
+                    stepOutOfTheFrame(course))),
+            centreOnTheLaunchCell(course));
+    }
+
+    private static Node centreOnTheLaunchCell(HunterNativeCourse course) {
+        FlightPlan plan = course.plan();
+        Node walk = new Timeout(CENTRE_TICKS, new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK), LeasePolicy.WAIT,
+            HunterPortalWalkProgress.toward(() -> course.portalTakeoff().launchCell().orElseGet(plan.world()::feet),
+                new WalkTowards(LAUNCH_CENTRE, CENTRE_RADIUS, plan.world(), plan.outputs()))));
+        return new Selector("centre-on-the-launch-cell-or-go-on",
+            new Sequence("centre-on-the-launch-cell", new Condition("launch-cell-known", sensors -> course.portalTakeoff().launchCell().isPresent()),
+                new InventoryMilestone("note-the-centring-attempt", ctx -> course.portalTakeoff().noteCentreAttempted()),
+                new SetValue<>(LAUNCH_CENTRE, ctx -> HunterPortalPlatformTakeoff.centreOf(course.portalTakeoff().launchCell().orElseThrow())), walk),
+            new Succeed());
+    }
+
+    private static Node stepOutOfTheFrame(HunterNativeCourse course) {
         FlightPlan plan = course.plan();
         return HunterStepOut.walk("step-out-before-takeoff", new HunterStepOut.Travel(plan.world(), plan.outputs(), plan.baritone(), course.log()),
-                (from, to) -> "TAKEOFF_STEP_OUT from=" + from.toShortString() + " to=" + to.toShortString()
+                course.portalTakeoff()::launchCell, (from, to) -> "TAKEOFF_STEP_OUT from=" + from.toShortString() + " to=" + to.toShortString()
                     + " medium=" + HunterAscentColumn.medium(plan.world(), to)
                     + " protectedAbove=" + HunterAscentColumn.protectedAbove(plan.world(), plan.outputs()) + " elytraDestinationSet=" + (plan.baritone().elytraDestination() != null));
     }

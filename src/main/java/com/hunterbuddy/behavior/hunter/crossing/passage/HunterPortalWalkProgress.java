@@ -2,6 +2,7 @@ package com.hunterbuddy.behavior.hunter.crossing.passage;
 
 import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.nodes.progress.ProgressGuard;
+import java.util.function.Supplier;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterPortalWalkProgress {
@@ -10,8 +11,10 @@ public final class HunterPortalWalkProgress {
 
     private HunterPortalWalkProgress() {}
 
-    public static Node toward(BlockPos target, Node walk) {
-        return new ProgressGuard(sensors -> -Math.hypot(sensors.x() - (target.getX() + 0.5), sensors.z() - (target.getZ() + 0.5)),
+    public static Node toward(BlockPos target, Node walk) { return toward(() -> target, walk); }
+
+    public static Node toward(Supplier<BlockPos> target, Node walk) {
+        return new ProgressGuard(sensors -> -Math.hypot(sensors.x() - (target.get().getX() + 0.5), sensors.z() - (target.get().getZ() + 0.5)),
             MIN_GAIN, WINDOW_TICKS, walk);
     }
 }

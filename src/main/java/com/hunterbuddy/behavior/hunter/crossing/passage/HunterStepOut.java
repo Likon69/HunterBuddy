@@ -9,8 +9,10 @@ import com.hunterbuddy.behavior.nodes.recovery.Fail;
 import com.hunterbuddy.behavior.core.result.FailureCode;
 import com.hunterbuddy.behavior.resource.Outputs;
 import com.hunterbuddy.behavior.trees.navigation.GroundTravel;
+import java.util.Optional;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import net.minecraft.block.Blocks;
 import net.minecraft.util.math.BlockPos;
 
@@ -33,9 +35,13 @@ public final class HunterStepOut {
     }
 
     public static Node walk(String name, Travel travel, BiFunction<BlockPos, BlockPos, String> message) {
+        return walk(name, travel, Optional::empty, message);
+    }
+
+    public static Node walk(String name, Travel travel, Supplier<Optional<BlockPos>> preferred, BiFunction<BlockPos, BlockPos, String> message) {
         return new Deferred(name, () -> {
             BlockPos from = travel.world().feet();
-            BlockPos to = HunterAscentColumn.stepOutCell(travel.world(), travel.outputs());
+            BlockPos to = preferred.get().orElseGet(() -> HunterAscentColumn.stepOutCell(travel.world(), travel.outputs()));
             if (to == null) return new Fail(FailureCode.NO_OPTION, "no loaded exit beside the portal frame");
             travel.log().accept(message.apply(from, to));
             Node exit = GroundTravel.withoutBreaking(to, travel.baritone(), travel.outputs());

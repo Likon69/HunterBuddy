@@ -7,6 +7,7 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.mc.flight.FlightPlan;
 import com.hunterbuddy.behavior.mc.flight.FlightTerrain;
 import java.util.Locale;
+import com.hunterbuddy.behavior.core.runtime.TargetPoint;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -53,7 +54,43 @@ public final class HunterPortalPlatformTakeoff {
     }
 
     static boolean launchFromSupport(Optional<BlockPos> support, java.util.function.Function<BlockPos, Optional<Float>> launch) {
-        return support.isPresent() && launch.apply(support.get().up()).isPresent();
+        return launchCellOf(support, launch).isPresent();
+    }
+
+    static Optional<BlockPos> launchCellOf(Optional<BlockPos> support, java.util.function.Function<BlockPos, Optional<Float>> launch) {
+        return support.map(BlockPos::up).filter(cell -> launch.apply(cell).isPresent());
+    }
+
+    public Optional<BlockPos> launchCell() {
+        if (!plan.world().available()) return Optional.empty();
+        float yaw = plan.world().client().player.getYaw();
+        return launchCellOf(platforms.nearest(dimension.get(), plan.world().feet(), PLATFORM_REACH), cell -> launchFrom(yaw, cell));
+    }
+
+    public static final double CENTRE_TRIGGER = 0.4;
+
+    static boolean offCentre(BlockPos cell, double x, double z, double trigger) {
+        TargetPoint centre = centreOf(cell);
+        return Math.hypot(x - centre.x(), z - centre.z()) > trigger;
+    }
+
+    public void noteCentreAttempted() { state.noteCentreAttempted(); }
+
+    public void forgetCentreAttempt() { state.forgetCentreAttempt(); }
+
+    public boolean offCentre() {
+        var player = plan.world().client().player;
+        return offCentre(plan.world().feet(), player.getX(), player.getZ(), CENTRE_TRIGGER);
+    }
+
+    public boolean centreAttempted() { return state.centreAttempted(); }
+
+    public static TargetPoint centreOf(BlockPos cell) { return new TargetPoint(cell.getX() + 0.5, cell.getY(), cell.getZ() + 0.5); }
+
+    public boolean standingOnLaunchCell() {
+        if (!plan.world().available()) return false;
+        BlockPos feet = plan.world().feet();
+        return platforms.nearest(dimension.get(), feet, PLATFORM_REACH).map(BlockPos::up).filter(feet::equals).isPresent() && launchCell().isPresent();
     }
 
     public String handoffFacts(Sensors sensors) {
@@ -102,9 +139,11 @@ public final class HunterPortalPlatformTakeoff {
         return false;
     }
 
-    private Optional<Float> launchFrom(Sensors sensors, BlockPos cell) {
+    private Optional<Float> launchFrom(Sensors sensors, BlockPos cell) { return launchFrom(sensors.yaw(), cell); }
+
+    private Optional<Float> launchFrom(float lookYaw, BlockPos cell) {
         Vec3d at = new Vec3d(cell.getX() + 0.5, cell.getY(), cell.getZ() + 0.5);
-        return FlightTerrain.launchYaw(at, plan.world(), plan.course().destination(), sensors.yaw()).map(yaw -> yaw);
+        return FlightTerrain.launchYaw(at, plan.world(), plan.course().destination(), lookYaw).map(yaw -> yaw);
     }
 
     private int free(BlockPos feet, int direction) {
