@@ -4,6 +4,7 @@ import com.hunterbuddy.behavior.hunter.map.scale.HunterMapFont;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterHighways;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 
@@ -25,6 +26,12 @@ final class HunterAtlasPixels implements HunterAtlasCanvas.Surface {
         if (terrain == null || context == null) return false;
         terrain.draw(context, view, data);
         return true;
+    }
+
+    @Override
+    public void overlays(HunterAtlasCanvas.View view, HunterAtlasOverlayLayers layers, HunterAtlasData.Bounds visible, Consumer<HunterAtlasTerrainTile.Rect> area) {
+        if (terrain == null || context == null) HunterAtlasCanvas.Surface.super.overlays(view, layers, visible, area);
+        else terrain.drawOverlays(context, view, layers);
     }
 
     @Override

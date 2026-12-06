@@ -40,6 +40,8 @@ public final class HunterAtlas {
     private final List<HunterAtlasData.Bounds> watched = new ArrayList<>();
     private int fileKeysKnown = -1;
     private long sceneRevision;
+    private long overlayRevision;
+    private HunterAtlasOverlayLayers overlayCache;
     private long publishedRevision = -1;
     private long terrainRevision = -1;
     private long marksRevision;
@@ -109,7 +111,7 @@ public final class HunterAtlas {
             publishedRevision = sceneRevision;
             terrainRevision = terrain.revision();
             long revision = sceneSource == null ? 0 : sceneSource.revision() + 1;
-            sceneSource = new HunterAtlasScene.Source(revision, terrain.tiles(), List.copyOf(tiles.values()), followed, fates, returnPath, veil, plan(), Map.copyOf(branchWidths));
+            sceneSource = new HunterAtlasScene.Source(revision, terrain.tiles(), List.copyOf(tiles.values()), followed, fates, returnPath, plan(), Map.copyOf(branchWidths));
         }
         scenes.update(sceneSource);
     }
@@ -120,26 +122,31 @@ public final class HunterAtlas {
     void activity(HunterAtlasData.Activity next) { activity = next; }
     void fates(HunterAtlasData.Fates next) { if (!fates.equals(next)) sceneRevision++; fates = next; }
     public void plan(HunterAtlasPlan next) {
-        if (!plan.equals(next)) sceneRevision++;
+        if (!plan.equals(next)) { sceneRevision++; overlayRevision++; }
         plan = next;
     }
 
     public void previewOfOwnSelection(HunterAtlasPlan next) {
-        if (!ownPreview.equals(next)) sceneRevision++;
+        if (!ownPreview.equals(next)) { sceneRevision++; overlayRevision++; }
         ownPreview = next;
     }
 
     public void previewOfOtherSelection(HunterAtlasPlan next) {
-        if (!otherPreview.equals(next)) sceneRevision++;
+        if (!otherPreview.equals(next)) { sceneRevision++; overlayRevision++; }
         otherPreview = next;
     }
 
     public void lineOfOtherDimension(HunterAtlasPlan next) {
-        if (!otherLine.equals(next)) sceneRevision++;
+        if (!otherLine.equals(next)) { sceneRevision++; overlayRevision++; }
         otherLine = next;
     }
 
     public boolean lineHere() { return !plan.blocks().isEmpty(); }
+
+    public HunterAtlasOverlayLayers overlayLayers() {
+        if (overlayCache == null || overlayCache.revision() != overlayRevision) overlayCache = new HunterAtlasOverlayLayers(this, overlayRevision, veil, plan());
+        return overlayCache;
+    }
 
     public boolean lineThere() { return !otherLine.blocks().isEmpty(); }
 
@@ -164,7 +171,7 @@ public final class HunterAtlas {
 
     public void veil(Set<Long> next) {
         Set<Long> frozen = frozen(next);
-        if (!veil.equals(frozen)) sceneRevision++;
+        if (!veil.equals(frozen)) overlayRevision++;
         veil = frozen;
     }
 
@@ -442,6 +449,7 @@ public final class HunterAtlas {
         visits = Set.of();
         botVisitText = cell -> null;
         plan = HunterAtlasPlan.NONE;
+        overlayRevision++;
         otherLine = HunterAtlasPlan.NONE;
         ownPreview = HunterAtlasPlan.NONE;
         otherPreview = HunterAtlasPlan.NONE;

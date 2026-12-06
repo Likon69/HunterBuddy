@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.map.atlas;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -17,8 +18,30 @@ public final class HunterAtlasTerrainTexture implements AutoCloseable {
     private HunterTerrainTileBuilder builder = new HunterTerrainTileBuilder(stats);
     private Set<HunterTerrainTileGrid.Key> keep = Set.of();
     private int wanted;
+    private List<HunterAtlasTerrainTexture> overlays = List.of();
+    private final boolean overlay;
+
+    public HunterAtlasTerrainTexture() { this(false); }
+
+    private HunterAtlasTerrainTexture(boolean overlay) { this.overlay = overlay; }
+
+    record Layer(Object owner, long revision, HunterTerrainTileBuilder.Source source) {}
 
     public void draw(DrawContext context, HunterAtlasCanvas.View view, HunterAtlasTerrain terrain) {
+        draw(context, view, new Layer(terrain, terrain.revision(), HunterTerrainTileBuilder.terrain(terrain.tiles())));
+    }
+
+    public void drawOverlays(DrawContext context, HunterAtlasCanvas.View view, HunterAtlasOverlayLayers layers) {
+        if (overlays.isEmpty()) {
+            overlays = new ArrayList<>();
+            for (int index = 0; index < HunterAtlasOverlayLayers.Layer.values().length; index++) overlays.add(new HunterAtlasTerrainTexture(true));
+        }
+        for (HunterAtlasOverlayLayers.Layer layer : HunterAtlasOverlayLayers.Layer.values()) {
+            overlays.get(layer.ordinal()).draw(context, view, new Layer(layers.owner(), layers.revision(), layers.source(layer)));
+        }
+    }
+
+    private void draw(DrawContext context, HunterAtlasCanvas.View view, Layer layer) {
         adopt();
         int level = HunterTerrainTileGrid.levelFor(view.scale());
         double reachX = view.screen().maxX() - view.screen().minX(), reachZ = view.screen().maxZ() - view.screen().minZ();
@@ -34,12 +57,12 @@ public final class HunterAtlasTerrainTexture implements AutoCloseable {
         keep = protectedKeys;
         wanted = wantedKeys.size();
         builder.wanting(protectedKeys);
-        HunterTerrainTileBuilder.Stamp stamp = new HunterTerrainTileBuilder.Stamp(terrain, terrain.revision());
+        HunterTerrainTileBuilder.Stamp stamp = new HunterTerrainTileBuilder.Stamp(layer.owner(), layer.revision());
         long now = System.nanoTime();
         for (HunterTerrainTileGrid.Key key : wantedKeys) {
             HunterTerrainTileCache.Tile tile = cache.get(key);
-            if (tile == null) builder.request(key, terrain.tiles(), stamp, Long.MIN_VALUE);
-            else if (!tile.stamp().sameAs(stamp) && now - tile.builtAt() >= REBUILD_NANOS) builder.request(key, terrain.tiles(), stamp, tile.signature());
+            if (tile == null) builder.request(key, layer.source(), stamp, Long.MIN_VALUE);
+            else if (!tile.stamp().sameAs(stamp) && (overlay || now - tile.builtAt() >= REBUILD_NANOS)) builder.request(key, layer.source(), stamp, tile.signature());
         }
         for (HunterTerrainTileGrid.Key key : visible) {
             HunterTerrainTileCache.Tile tile = cache.get(key);
@@ -51,6 +74,8 @@ public final class HunterAtlasTerrainTexture implements AutoCloseable {
 
     @Override
     public void close() {
+        overlays.forEach(HunterAtlasTerrainTexture::close);
+        overlays = List.of();
         builder.close();
         cache.close();
         builder = new HunterTerrainTileBuilder(stats);

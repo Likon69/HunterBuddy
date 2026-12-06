@@ -11,6 +11,7 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 
@@ -28,11 +29,6 @@ public final class HunterAtlasCanvas {
     private static final int VISIT_LABEL_HEIGHT = 9;
     private static final long NO_VISIT = Long.MIN_VALUE;
     private static final int HIGHWAY_COLOR = 0x66a0a0a0;
-    private static final int PLAN_ALPHA = 0x26000000;
-    private static final int PLAN_REACHED_COLOR = HunterMapTheme.PLAN_REACHED & 0xffffff | PLAN_ALPHA;
-    private static final int PLAN_UNREACHED_COLOR = HunterMapTheme.PLAN_UNREACHED & 0xffffff | PLAN_ALPHA;
-    private static final int RETURN_POINT_COLOR = 0xff4de1ff;
-    private static final int VEIL_COLOR = HunterMapTheme.SELECTED & 0xffffff | PLAN_ALPHA;
     private static final int STEP_RADIUS = 8;
     private static final int STEP_FILL = HunterMapTheme.STEP_FILL;
     private static final HunterGroundPoint NOWHERE = new HunterGroundPoint(-1e9, -1e9);
@@ -58,6 +54,9 @@ public final class HunterAtlasCanvas {
         default int textWidth(String text) { return text.length() * 6; }
         default int textHeight() { return 9; }
         default boolean terrain(View view, HunterAtlasTerrain data) { return false; }
+        default void overlays(View view, HunterAtlasOverlayLayers layers, HunterAtlasData.Bounds visible, Consumer<HunterAtlasTerrainTile.Rect> area) {
+            for (HunterAtlasOverlayLayers.Layer layer : HunterAtlasOverlayLayers.Layer.values()) layers.visible(layer, visible).forEach(area);
+        }
     }
     public record View(HunterGroundPoint center, double scale, HunterAtlasData.Bounds screen, double rotation, boolean history, int hiddenMarkers) {
         public View(HunterGroundPoint center, double scale, HunterAtlasData.Bounds screen, double rotation) { this(center, scale, screen, rotation, false, 0); }
@@ -116,10 +115,7 @@ public final class HunterAtlasCanvas {
             HunterGroundPoint a = point(line.x1(), line.y1()), b = point(line.x2(), line.y2());
             surface.line(new Segment(a.x(), a.z(), b.x(), b.z()), HIGHWAY_COLOR, 1, 0, false);
         }
-        for (HunterAtlasTerrainTile.Rect rect : frame.veil()) area(rect, factor, VEIL_COLOR);
-        for (HunterAtlasTerrainTile.Rect rect : frame.planUnreached()) area(rect, factor, PLAN_UNREACHED_COLOR);
-        for (HunterAtlasTerrainTile.Rect rect : frame.planReached()) area(rect, factor, PLAN_REACHED_COLOR);
-        for (HunterAtlasTerrainTile.Rect rect : frame.planReturn()) area(rect, factor, RETURN_POINT_COLOR);
+        surface.overlays(view, atlas.overlayLayers(), bounds(1), rect -> area(rect, 1, rect.color()));
         PlanOrigin origin = atlas.lineThere() && !atlas.lineHere() ? PlanOrigin.PROJECTED : PlanOrigin.LOCAL;
         for (HunterAtlasScene.Path path : frame.paths()) {
             if (projectedPlanPath(origin, path)) continue;

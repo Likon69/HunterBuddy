@@ -22,6 +22,20 @@ final class HunterTerrainTileBuilder {
         boolean sameAs(Stamp other) { return owner == other.owner && revision == other.revision; }
     }
 
+    interface Source {
+        long signature(HunterTerrainRects.Region region);
+
+        List<HunterAtlasTerrainTile.Rect> rects(HunterTerrainRects.Region region, int level);
+    }
+
+    static Source terrain(Map<Long, HunterAtlasTerrainTile> tiles) {
+        return new Source() {
+            @Override public long signature(HunterTerrainRects.Region region) { return HunterTerrainRects.signature(tiles, region); }
+
+            @Override public List<HunterAtlasTerrainTile.Rect> rects(HunterTerrainRects.Region region, int level) { return HunterTerrainRects.of(tiles, region, level); }
+        };
+    }
+
     enum Outcome { PAINTED, BLANK, UNCHANGED }
 
     record Built(HunterTerrainTileGrid.Key key, NativeImage image, Stamp stamp, long signature, Outcome outcome) {}
@@ -40,7 +54,7 @@ final class HunterTerrainTileBuilder {
 
     void release(HunterTerrainTileGrid.Key key) { pending.remove(key); }
 
-    void request(HunterTerrainTileGrid.Key key, Map<Long, HunterAtlasTerrainTile> tiles, Stamp stamp, long knownSignature) {
+    void request(HunterTerrainTileGrid.Key key, Source source, Stamp stamp, long knownSignature) {
         if (closed.get() || !pending.add(key)) return;
         WORKER.execute(() -> {
             long started = System.nanoTime();
@@ -50,13 +64,13 @@ final class HunterTerrainTileBuilder {
                     return;
                 }
                 HunterTerrainRects.Region region = HunterTerrainRects.regionOf(key);
-                long signature = HunterTerrainRects.signature(tiles, region);
+                long signature = source.signature(region);
                 if (signature == knownSignature) {
                     ready.add(new Built(key, null, stamp, signature, Outcome.UNCHANGED));
                     stats.unchanged(System.nanoTime() - started);
                     return;
                 }
-                List<HunterAtlasTerrainTile.Rect> rects = HunterTerrainRects.of(tiles, region, HunterTerrainRects.sceneLevel(key.level()));
+                List<HunterAtlasTerrainTile.Rect> rects = source.rects(region, HunterTerrainRects.sceneLevel(key.level()));
                 NativeImage image = rects.isEmpty() ? null : new NativeImage(HunterTerrainTileGrid.TEXELS, HunterTerrainTileGrid.TEXELS, true);
                 int painted = image == null ? 0 : paint(image, key, rects);
                 if (painted == 0 && image != null) image.close();
