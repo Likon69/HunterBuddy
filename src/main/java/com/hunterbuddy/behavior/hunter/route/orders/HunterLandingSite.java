@@ -10,6 +10,7 @@ import net.minecraft.util.math.BlockPos;
 public final class HunterLandingSite {
     private static final int SEARCH_INTERVAL_TICKS = 20;
     private static final int BAND = 16;
+    private static final int COLUMNS_PER_TICK = 500;
     private static final long NEVER = Long.MIN_VALUE;
     private final HunterRoute route;
     private final BooleanSupplier wanted;
@@ -17,6 +18,9 @@ public final class HunterLandingSite {
     private final Runnable noFloor;
     private final IntSupplier reach;
     private BlockPos floor;
+    private BlockPos pinned;
+    private HunterLandingFloorSearch.Scan scan;
+    private int scanOuter;
     private int searched = HunterLandingFloorSearch.RADIUS;
     private long searchedAt = NEVER;
     private boolean waitingLogged;
@@ -64,6 +68,8 @@ public final class HunterLandingSite {
 
     public void clear() {
         floor = null;
+        pinned = null;
+        scan = null;
         searched = HunterLandingFloorSearch.RADIUS;
         searchedAt = NEVER;
         waitingLogged = false;
@@ -81,15 +87,23 @@ public final class HunterLandingSite {
         var level = route.world().client().world;
         var player = route.world().client().player;
         if (floor != null || level == null || player == null) return;
-        long now = level.getTime();
-        if (searchedAt != NEVER && Math.abs(now - searchedAt) < SEARCH_INTERVAL_TICKS) return;
-        searchedAt = now;
-        floor = searched == HunterLandingFloorSearch.RADIUS ? HunterLandingFloorSearch.near(route.world(), centre.get()) : null;
-        if (floor == null && searched < reach.getAsInt()) {
-            int outer = Math.min(searched + BAND, reach.getAsInt());
-            floor = HunterLandingFloorSearch.band(route.world(), centre.get(), searched, outer);
-            if (floor == null) searched = outer;
-            if (floor == null && outer < reach.getAsInt()) {
+        if (scan == null) {
+            long now = level.getTime();
+            if (searchedAt != NEVER && Math.abs(now - searchedAt) < SEARCH_INTERVAL_TICKS) return;
+            searchedAt = now;
+            if (pinned == null) pinned = centre.get();
+            floor = searched == HunterLandingFloorSearch.RADIUS ? HunterLandingFloorSearch.near(route.world(), pinned) : null;
+            if (floor == null && searched < reach.getAsInt()) {
+                scanOuter = Math.min(searched + BAND, reach.getAsInt());
+                scan = HunterLandingFloorSearch.bandScan(route.world(), pinned, searched, scanOuter);
+            }
+        }
+        if (scan != null) {
+            if (!scan.step(COLUMNS_PER_TICK)) return;
+            floor = scan.best();
+            scan = null;
+            if (floor == null) searched = scanOuter;
+            if (floor == null && scanOuter < reach.getAsInt()) {
                 if (!wideningLogged) route.runtime().log("LAND_ORDER state=widening reason=no dry floor within " + searched + " blocks, looking further");
                 wideningLogged = true;
                 return;

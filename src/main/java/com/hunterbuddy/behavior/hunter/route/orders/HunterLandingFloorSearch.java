@@ -26,21 +26,57 @@ public final class HunterLandingFloorSearch {
         return scan(center, -1, RADIUS, floorAt(world, takeable));
     }
 
-    public static BlockPos band(WorldReader world, BlockPos center, int inner, int outer) {
-        HunterDimension dimension = HunterDimension.from(world.identity().dimensionKey());
-        return scan(center, inner, outer, floorAt(world, cell -> flightCanTake(dimension, center.getY(), cell.getY())));
-    }
-
     private static Predicate<BlockPos> floorAt(WorldReader world, Predicate<BlockPos> takeable) {
         return pos -> takeable.test(pos) && world.inBounds(pos) && world.loaded(pos) && world.state(pos).isAir() && FlightTerrain.landing(pos, world)
             && HunterPortalSite.dry(world, pos) && !HunterHarmfulBlock.harms(world.state(pos.down()));
     }
 
     static BlockPos scan(BlockPos center, int inner, int outer, Predicate<BlockPos> floor) {
-        BlockPos best = null;
-        double bestDistance = Double.MAX_VALUE;
-        for (int dx = -outer; dx <= outer; dx++) for (int dz = -outer; dz <= outer; dz++) {
-            if (Math.max(Math.abs(dx), Math.abs(dz)) <= inner) continue;
+        Scan scan = new Scan(center, inner, outer, floor);
+        scan.step(Integer.MAX_VALUE);
+        return scan.best();
+    }
+
+    public static Scan bandScan(WorldReader world, BlockPos center, int inner, int outer) {
+        HunterDimension dimension = HunterDimension.from(world.identity().dimensionKey());
+        return new Scan(center, inner, outer, floorAt(world, cell -> flightCanTake(dimension, center.getY(), cell.getY())));
+    }
+
+    public static final class Scan {
+        private final BlockPos center;
+        private final int inner, outer;
+        private final Predicate<BlockPos> floor;
+        private int dx, dz;
+        private BlockPos best;
+        private double bestDistance = Double.MAX_VALUE;
+
+        Scan(BlockPos center, int inner, int outer, Predicate<BlockPos> floor) {
+            this.center = center;
+            this.inner = inner;
+            this.outer = outer;
+            this.floor = floor;
+            this.dx = -outer;
+            this.dz = -outer;
+        }
+
+        public boolean step(int columns) {
+            int left = columns;
+            while (dx <= outer && left > 0) {
+                if (Math.max(Math.abs(dx), Math.abs(dz)) > inner) {
+                    column();
+                    left--;
+                }
+                if (++dz > outer) {
+                    dz = -outer;
+                    dx++;
+                }
+            }
+            return dx > outer;
+        }
+
+        public BlockPos best() { return best; }
+
+        private void column() {
             for (int layer = 0; layer < LAYERS; layer++) {
                 int dy = layer == 0 ? 0 : (layer + 1) / 2 * (layer % 2 == 1 ? -1 : 1);
                 BlockPos pos = new BlockPos(center.getX() + dx, center.getY() + dy, center.getZ() + dz);
@@ -52,6 +88,5 @@ public final class HunterLandingFloorSearch {
                 }
             }
         }
-        return best;
     }
 }
