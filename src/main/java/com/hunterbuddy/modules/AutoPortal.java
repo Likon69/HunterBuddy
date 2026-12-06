@@ -173,14 +173,23 @@ public class AutoPortal extends Module {
         phase = Phase.BUILDING;
         waitTicksRemaining = 0;
         int obsidianCount = 0;
-        for (int i = 0; i < 36; i++) {
+        boolean hasFlintAndSteel = false;
+        for (int i = 0; i < 9; i++) {
             if (mc.player.getInventory().getStack(i).getItem() == Items.OBSIDIAN) {
                 obsidianCount += mc.player.getInventory().getStack(i).getCount();
+            }
+            if (mc.player.getInventory().getStack(i).getItem() == Items.FLINT_AND_STEEL) {
+                hasFlintAndSteel = true;
             }
         }
 
         if (obsidianCount < 10) {
-            error("Not enough obsidian to build the portal (need at least 10)!");
+            error("Not enough obsidian in the hotbar (need 10).");
+            toggle();
+            return;
+        }
+        if (!hasFlintAndSteel) {
+            error("No flint and steel in the hotbar.");
             toggle();
             return;
         }
