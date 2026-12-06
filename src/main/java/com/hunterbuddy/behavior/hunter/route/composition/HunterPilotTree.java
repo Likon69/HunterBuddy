@@ -47,6 +47,7 @@ import com.hunterbuddy.behavior.hunter.route.orders.HunterAwaitLandingFloor;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterFinishDirectLanding;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterAutoReconnect;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterLandThenStop;
+import com.hunterbuddy.behavior.hunter.route.orders.HunterLandingFloorSearch;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterLandingSite;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterLandingTree;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
@@ -214,7 +215,7 @@ public final class HunterPilotTree {
         HunterLandingSite site = new HunterLandingSite(route, () -> HunterMapOrders.landPending(route.runtime().world().server()) || route.pilot().directOrderLanding(),
             () -> route.pilot().directOrderLanding() ? route.navigation().point(route.pilot().directOrderCell(), route.player().feet().getY()) : route.player().feet(),
             () -> route.pilot().refuseDirectLanding("no dry floor in the loaded area"),
-            () -> route.player().viewDistance() * BLOCKS_PER_CHUNK);
+            () -> route.pilot().directOrderLanding() || route.world().client().player.isGliding() ? route.player().viewDistance() * BLOCKS_PER_CHUNK : HunterLandingFloorSearch.RADIUS);
         return new Guard(new Condition("land-ordered", site::ready), HunterTreeKit.fallback("LAND",
             new Sequence("land-and-finish", new HunterAwaitLandingFloor(site), HunterLandingTree.flyDownIfGliding(route, site), new HunterRequireLandedDry(route),
                 new Selector("finish-fly-here-or-stop", new Sequence("finish-fly-here", new Condition("fly-here-landing", sensors -> route.pilot().directOrderLanding()),
