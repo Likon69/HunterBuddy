@@ -47,7 +47,7 @@ public final class SessionRoutine extends CoreRoutine {
             new WaitUntil(new Condition("queue ended", sensors -> !sensors.inQueue()), 18_000),
             new StopBot("Session queue wait exceeded 15 minutes"));
         WaitUntil screenWait = new WaitUntil(new Condition("screen closed", sensors -> !sensors.screenOpen()), 1_200);
-        Node screen = new Selector("session-screen", screenWait, StopBot.withReason(ctx -> String.format(Locale.ROOT,
+        Node screen = new Selector("session-screen", screenWait, StopBot.withReason(com.hunterbuddy.behavior.core.result.ExitReason.PAUSED, ctx -> String.format(Locale.ROOT,
             "Player-owned screen '%s': waiting for %.1f seconds (60-second limit)",
             ctx.sensors().screenType(), screenWait.elapsedMs(ctx) / 1_000.0)));
         return List.of(entry(new Condition("in queue", sensors -> !sensors.dead() && sensors.inQueue()), queue),
