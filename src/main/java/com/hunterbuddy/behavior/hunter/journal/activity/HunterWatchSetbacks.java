@@ -21,6 +21,7 @@ public final class HunterWatchSetbacks extends Action {
     private long seen = -1;
     private long contextAt = -CONTEXT_GAP_TICKS;
     private boolean wasGliding;
+    private double previousVy;
     private static final int ENTRY_FIRST_TICKS = 30;
     private static final int ENTRY_AROUND_TICKS = 10;
     private static final int ENTRY_LAST_TICKS = 10;
@@ -66,8 +67,9 @@ public final class HunterWatchSetbacks extends Action {
             if (wasGliding && !ctx.sensors().gliding()) route.runtime().log(String.format(Locale.ROOT,
                 "GLIDE_LOST vy=%.2f onGround=%s inWater=%s horizontalCollision=%s elytraEquipped=%s setbacks=%d stage=%s action=%s events=[%s]",
                 ctx.sensors().velocityY(), ctx.sensors().onGround(), ctx.sensors().inWater(), ctx.sensors().horizontalCollision(), route.world().elytraEquipped(),
-                total, route.branch().stage(), HunterActivity.current().action(), FlightEvents.recent(3000)));
+                total, route.branch().stage(), HunterActivity.current().action(), FlightEvents.recent(3000)) + HunterGlideLostFacts.of(route, ctx.sensors(), previousVy));
             wasGliding = ctx.sensors().gliding();
+            previousVy = ctx.sensors().velocityY();
             seen = total;
             return new Running("observing server position corrections");
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }

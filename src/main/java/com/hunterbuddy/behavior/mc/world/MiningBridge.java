@@ -26,6 +26,7 @@ import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import com.hunterbuddy.behavior.mc.navigation.BaritoneBridge;
+import com.hunterbuddy.behavior.hunter.journal.trace.HunterDiagnostics;
 import com.hunterbuddy.behavior.mc.inventory.InventoryLayout;
 import com.hunterbuddy.behavior.mc.runtime.WorldIdentity;
 
@@ -36,6 +37,7 @@ public final class MiningBridge {
     private volatile Job job;
     private boolean clicking;
     private boolean foreign;
+    private boolean gateNoted;
     private BlockPos toolPos;
     private int heldTool = -1;
     private final java.util.Map<BlockPos, WorldIdentity> temporaryChests = new java.util.HashMap<>();
@@ -126,7 +128,31 @@ public final class MiningBridge {
         HMine mine = mine();
         if (mine == null || !mine.isMining()) foreign = false;
         Job current = job;
-        return !foreign && current != null && current.world.equals(world.identity());
+        boolean owns = !foreign && current != null && current.world.equals(world.identity());
+        if (HunterDiagnostics.on()) noteGate(mine, current, owns);
+        return owns;
+    }
+
+    private void noteGate(HMine mine, Job current, boolean owns) {
+        boolean mining = mine != null && mine.isMining();
+        if (!mining || owns) {
+            gateNoted = false;
+            return;
+        }
+        if (gateNoted) return;
+        gateNoted = true;
+        com.hunterbuddy.HunterBuddyAddon.LOG.info("HunterBot MINING_GATE mine=true isMining=true foreign=" + foreign + " job=" + (current == null ? "none" : current.pos.toShortString())
+            + " jobWorldMatches=" + (current != null && current.world.equals(world.identity())) + " ownBaritone=" + ownBaritone.getAsBoolean() + " clicking=" + clicking
+            + " active=" + mine.miningPositions().stream().map(BlockPos::toShortString).toList());
+    }
+
+    private void noteForeign(String via, BlockPos position) {
+        if (!foreign && HunterDiagnostics.on()) {
+            Job current = job;
+            com.hunterbuddy.HunterBuddyAddon.LOG.info("HunterBot MINING_FOREIGN via=" + via + " pos=" + position.toShortString() + " job=" + (current == null ? "none" : current.pos.toShortString())
+                + " clicking=" + clicking + " ownBaritone=" + ownBaritone.getAsBoolean());
+        }
+        foreign = true;
     }
 
     public boolean protectedBlock(BlockPos pos) {
@@ -226,7 +252,7 @@ public final class MiningBridge {
 
     @EventHandler
     private void onBreaking(StartBreakingBlockEvent event) {
-        if (!ownBaritone.getAsBoolean() && (!clicking || job == null || !job.pos.equals(event.blockPos))) foreign = true;
+        if (!ownBaritone.getAsBoolean() && (!clicking || job == null || !job.pos.equals(event.blockPos))) noteForeign("event", event.blockPos);
     }
 
     @EventHandler
@@ -245,7 +271,7 @@ public final class MiningBridge {
         }
         if (!ownBaritone.getAsBoolean() && event.packet instanceof PlayerActionC2SPacket action
             && action.getAction() == PlayerActionC2SPacket.Action.START_DESTROY_BLOCK
-            && (job == null || !job.pos.equals(action.getPos()))) foreign = true;
+            && (job == null || !job.pos.equals(action.getPos()))) noteForeign("packet", action.getPos());
     }
 
     @EventHandler

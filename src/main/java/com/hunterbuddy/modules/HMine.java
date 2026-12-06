@@ -1155,6 +1155,12 @@ public class HMine extends Module {
         return !this.active.isEmpty();
     }
 
+    public List<BlockPos> miningPositions() {
+        List<BlockPos> positions = new ArrayList<>();
+        for (MiningData data : this.active) positions.add(data.position);
+        return positions;
+    }
+
     public void clickMine(MiningData data) {
         this.releaseSource(this.source);
         this.click(data, true);

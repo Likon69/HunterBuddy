@@ -187,6 +187,8 @@ public final class Outputs {
 
     public boolean slotBorrowedRecently(long tick) { return tick - slotBorrowTick <= 1; }
 
+    public long slotBorrowAge(long tick) { return tick - slotBorrowTick; }
+
     public void slot(String owner, SlotIntent intent) {
         slotLease = requireLease(owner, Resource.SLOT);
         slot = Objects.requireNonNull(intent);
