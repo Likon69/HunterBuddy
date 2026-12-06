@@ -30,6 +30,7 @@ public final class HunterTopology {
         HunterTopologyTrace trace = new HunterTopologyTrace(tuning, vd);
         List<HunterSegment> segments = new ArrayList<>();
         List<List<Long>> refused = new ArrayList<>();
+        List<HunterTopologyLink> links = new ArrayList<>();
         List<HunterNode> nodes = new ArrayList<>(squares.detect(dimension, cells, x, z, tuning.radius(), tuning, now, trace));
         for (HunterNode square : nodes) {
             if (square.square() == HunterNode.Square.SQUARE_PORTAL_112) square.noteArrival(bumps.find(square, cells, vd == 0 ? 4 : vd));
@@ -76,7 +77,7 @@ public final class HunterTopology {
                         current = after;
                     }
                     List<HunterSegment> fitted = new ArrayList<>();
-                    fitPieces(path, cells, era, tuning, now, fitted, refused, trace.era(era).initial(), trace.era(era).recursive());
+                    fitPieces(path, cells, era, tuning, now, new Chain(fitted, links), refused, trace.era(era).initial(), trace.era(era).recursive());
                     segments.addAll(fitted);
                     if (!fitted.isEmpty()) {
                         incident.computeIfAbsent(vertices.get(start), ignored -> new ArrayList<>()).add(fitted.getFirst());
@@ -122,7 +123,7 @@ public final class HunterTopology {
         String noSegment = dense || !segments.isEmpty() ? "" : !hasEraCells ? "no-era-cells"
             : !hasSkeleton ? "empty-skeleton" : "no-fitted-segments";
         return new HunterTopologyResult(dimension, x, z, tuning.radius(), List.copyOf(segments), List.copyOf(nodes), Map.copyOf(widths), dense, noSegment,
-            trace.describe(), List.copyOf(refused));
+            trace.describe(), List.copyOf(refused), dense ? List.of() : List.copyOf(links));
     }
 
     private Set<Long> holes(Map<Long, HunterCell> cells, Set<Long> mask, int area) {
@@ -161,16 +162,38 @@ public final class HunterTopology {
         return List.of(HunterCell.key(x + 1, z), HunterCell.key(x - 1, z), HunterCell.key(x, z + 1), HunterCell.key(x, z - 1));
     }
 
+    private static final class Chain {
+        private final List<HunterSegment> kept;
+        private final List<HunterTopologyLink> links;
+        private HunterSegment last;
+        private boolean gap;
+
+        Chain(List<HunterSegment> kept, List<HunterTopologyLink> links) {
+            this.kept = kept;
+            this.links = links;
+        }
+
+        void keep(HunterSegment segment) {
+            if (gap && last != null) links.add(new HunterTopologyLink(last.id(), segment.id(), last.centerline().getLast()));
+            gap = false;
+            last = segment;
+            kept.add(segment);
+        }
+
+        void refuse() { gap = true; }
+    }
+
     private void fitPieces(List<Long> path, Map<Long, HunterCell> cells, ChunkEra era,
-                           HunterTuning tuning, long now, List<HunterSegment> result, List<List<Long>> refused,
+                           HunterTuning tuning, long now, Chain result, List<List<Long>> refused,
                            HunterTopologyTrace.Fit trace, HunterTopologyTrace.Fit recursive) {
         HunterSegment fitted = fitter.fit(path, cells, era, tuning, now, trace);
         if (fitted != null) {
-            result.add(fitted);
+            result.keep(fitted);
             return;
         }
         if (path.size() < tuning.minSpan()) {
             refused.add(List.copyOf(path));
+            result.refuse();
             return;
         }
         int cut = fitter.farthest(path);

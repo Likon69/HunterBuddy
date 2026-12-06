@@ -11,6 +11,7 @@ import com.hunterbuddy.behavior.hunter.trail.map.HunterTrailMap.Port;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNode;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterPolyline;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterSegment;
+import com.hunterbuddy.behavior.hunter.trail.topology.HunterTopologyLink;
 import com.hunterbuddy.behavior.hunter.trail.topology.HunterTopologyResult;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -252,11 +253,22 @@ final class HunterTrailGraph {
             List<Port> ports = node.segments().stream().map(aliases::get).filter(java.util.Objects::nonNull).distinct().map(branches::get)
                 .filter(java.util.Objects::nonNull).map(branch -> new Port(branch.id(), context.oriented(branch, center).getFirst())).toList();
             if (ports.size() < 2) continue;
-            Set<String> ids = ports.stream().map(Port::branch).collect(java.util.stream.Collectors.toSet());
-            Junction previous = ports.stream().flatMap(port -> branchJunctions.getOrDefault(port.branch(), Set.of()).stream()).distinct()
-                .map(junctions::get).filter(junction -> junction.ports().stream().map(Port::branch).filter(ids::contains).count() >= 2).findFirst().orElse(null);
-            putJunction(new Junction(previous == null ? UUID.randomUUID().toString() : previous.id(), center, ports));
+            connect(center, ports);
         }
+        for (HunterTopologyLink link : result.links()) {
+            String first = aliases.get(link.from());
+            String second = aliases.get(link.to());
+            if (first == null || second == null || first.equals(second) || branches.get(first) == null || branches.get(second) == null) continue;
+            connect(link.cell(), List.of(new Port(first, context.oriented(branches.get(first), link.cell()).getFirst()),
+                new Port(second, context.oriented(branches.get(second), link.cell()).getFirst())));
+        }
+    }
+
+    private void connect(long center, List<Port> ports) {
+        Set<String> ids = ports.stream().map(Port::branch).collect(java.util.stream.Collectors.toSet());
+        Junction previous = ports.stream().flatMap(port -> branchJunctions.getOrDefault(port.branch(), Set.of()).stream()).distinct()
+            .map(junctions::get).filter(junction -> junction.ports().stream().map(Port::branch).filter(ids::contains).count() >= 2).findFirst().orElse(null);
+        putJunction(new Junction(previous == null ? UUID.randomUUID().toString() : previous.id(), center, ports));
     }
 
     private static int[] greedy(double[][] weights) {
