@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.route.acquisition;
 
+import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortal;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
@@ -15,6 +16,18 @@ public final class HunterArrivalStored {
 
     private HunterArrivalStored() {}
 
+    private static List<HunterPortal> ownPortalsNear(HunterRoute route, HunterGrid grid, int x, int z) {
+        int reach = 2 * route.player().viewDistance();
+        return grid.portalIndex().query(x - reach, z - reach, x + reach, z + reach).stream()
+            .filter(portal -> portal.source() == HunterPortal.Source.OWN || portal.treatedAsOwn())
+            .filter(portal -> Math.hypot(portal.x() / 16 - x, portal.z() / 16 - z) > HunterArrivalDisk.SEED_CHUNKS).toList();
+    }
+
+    private static boolean nearOwnPortal(List<HunterPortal> own, int chunkX, int chunkZ, int view) {
+        for (HunterPortal portal : own) if (Math.hypot(portal.x() / 16 - chunkX, portal.z() / 16 - chunkZ) <= view) return true;
+        return false;
+    }
+
     public static Cells around(HunterRoute route, HunterGrid grid) {
         int radius = Math.max(0, route.player().viewDistance() - 1);
         int x = route.navigation().x();
@@ -24,11 +37,13 @@ public final class HunterArrivalStored {
         Set<String> trails = new HashSet<>();
         int flownNear = 0;
         int generatedStored = 0;
+        List<HunterPortal> own = ownPortalsNear(route, grid, x, z);
         for (int dx = -radius; dx <= radius; dx++) for (int dz = -radius; dz <= radius; dz++) {
             if (dx * dx + dz * dz > radius * radius) continue;
             long key = HunterCell.key(x + dx, z + dz);
             HunterCell cell = grid.cell(x + dx, z + dz);
             if (!route.navigation().modernStored(grid, route.session().dimension(), x + dx, z + dz, corridor)) continue;
+            if (nearOwnPortal(own, x + dx, z + dz, radius + 1)) continue;
             if (grid.wasFlown(key)) {
                 if (Math.max(Math.abs(dx), Math.abs(dz)) <= HunterArrivalDisk.SEED_CHUNKS) flownNear++;
                 continue;

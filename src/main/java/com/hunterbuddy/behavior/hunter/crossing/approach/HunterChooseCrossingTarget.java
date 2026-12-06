@@ -10,6 +10,7 @@ import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckContext;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterCrossingDiag;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortal;
+import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalAccess;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalFrames;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalGeometry;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalShape;
@@ -115,6 +116,7 @@ public final class HunterChooseCrossingTarget extends Action {
             && !HunterPortalGeometry.matchesFrame(check.skipNode(), portal,
                 check.route().runtime().regions().grid(check.originDimension()).portalReadings().shape(portal.id()))) return false;
         if (portal.marker() == HunterPortal.Marker.FLOATING && !portal.treatedAsOwn()) return false;
+        if (check.returning() && HunterPortalAccess.refuted(check.route().world(), portal)) return false;
         if (portal.treatedAsOwn() && !check.returning()
             && (check.skipNode() == null || check.skipNode().square() != HunterNode.Square.OWN_PORTAL)) return false;
         return !check.route().skipMemory().portalFailed(HunterPortalGeometry.portalKey(check.originDimension(), portal))
@@ -126,10 +128,11 @@ public final class HunterChooseCrossingTarget extends Action {
         HunterPortal arrival = new HunterPortal(shape == null ? "return:" + check.returnCrossing().id() : HunterPortalGeometry.frameId(shape),
             check.journey().source().x(), check.journey().source().y(), check.journey().source().z(),
             HunterPortal.Source.OWN, check.startedAt());
-        HunterPortal chosen = check.route().skipMemory().portalFailed(HunterPortalGeometry.portalKey(check.originDimension(), arrival)) ? null : arrival;
+        HunterPortal chosen = check.route().skipMemory().portalFailed(HunterPortalGeometry.portalKey(check.originDimension(), arrival))
+            || HunterPortalAccess.refuted(check.route().world(), arrival) ? null : arrival;
         if (check.originDimension() == HunterDimension.OVERWORLD) {
             HunterPortal known = HunterReturnPortals.nearest(check.route(), check.originDimension(), HunterReturnPortals.chunks(check.route(), arrival));
-            if (known != null) chosen = known;
+            if (known != null && !HunterPortalAccess.refuted(check.route().world(), known)) chosen = known;
             if (chosen != null) check.route().runtime().log("RETURN_PORTAL_CHOSEN id=" + chosen.id() + " kind=" + (chosen == arrival ? "arrival" : "known")
                 + " distanceChunks=" + Math.round(HunterReturnPortals.chunks(check.route(), chosen)) + " arrivalChunks=" + Math.round(HunterReturnPortals.chunks(check.route(), arrival)));
         }

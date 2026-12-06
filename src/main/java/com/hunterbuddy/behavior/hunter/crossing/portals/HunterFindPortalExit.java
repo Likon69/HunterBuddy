@@ -34,15 +34,19 @@ public final class HunterFindPortalExit extends Action {
                 return Success.INSTANCE;
             }
             Direction front = portal.along() == Direction.EAST ? Direction.NORTH : Direction.EAST;
-            BlockPos exit = HunterRegearPortalExit.target(world.feet(), cell -> HunterRegearPortalExit.tenable(world, cell), ground -> true);
-            if (exit == null) exit = HunterPortalExitCell.find(portal.base(), front, cell -> supported(world, cell) && HunterPortalSite.dry(world, cell)
-                && world.state(cell).isAir() && world.state(cell.up()).isAir(),
+            BlockPos exit = HunterRegearPortalExit.target(world.feet(), cell -> HunterRegearPortalExit.tenable(world, cell)
+                && !HunterRegearPortalExit.contact(cell, pos -> HunterPortalShape.portal(world, pos)), ground -> true);
+            if (exit == null) exit = HunterPortalExitCell.find(portal.base(), front, cell -> approachable(world, cell),
                 cell -> (ctx.sensors().inWater() || ctx.sensors().submerged()) && supported(world, cell) && water(world, cell));
             if (exit != null) { check.journey().noteExit(exit); return Success.INSTANCE; }
             check.route().runtime().log("PORTAL_EXIT_REFUSED check=" + check.id() + " search=regear-exit-window");
             return fail(FailureCode.UNREACHABLE, "no safe exit for portal cooldown");
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
+    }
+
+    static boolean approachable(WorldReader world, BlockPos cell) {
+        return supported(world, cell) && HunterPortalSite.dry(world, cell) && world.state(cell).isAir() && world.state(cell.up()).isAir();
     }
 
     private static boolean supported(WorldReader world, BlockPos cell) {

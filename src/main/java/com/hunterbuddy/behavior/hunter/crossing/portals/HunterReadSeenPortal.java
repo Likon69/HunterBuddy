@@ -24,10 +24,18 @@ public final class HunterReadSeenPortal extends Action {
         try {
             HunterPortalShape shape = HunterPortalShape.nearby(check.route().world(), HunterPortalGeometry.portalPoint(check.reused().portal()));
             if (shape == null) HunterGonePortal.forget(check);
+            else if (HunterPortalAccess.refuted(check.route().world(), check.reused().portal())) refuse(check.reused().portal(), "no-access");
             else readPortal(shape, ctx.sensors());
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
+    }
+
+    private void refuse(HunterPortal portal, String reason) {
+        check.route().skipMemory().noteFailedPortal(HunterPortalGeometry.portalKey(check.originDimension(), portal));
+        check.route().runtime().log("PORTAL_REUSE_REFUSED check=" + check.id() + " id=" + portal.id() + " reason=" + reason);
+        check.outcome().removeFlag("REUSED_SOURCE");
+        check.reused().lose();
     }
 
     static boolean refusedAsUnlandable(boolean flying, boolean landable) { return flying && !landable; }
@@ -48,10 +56,7 @@ public final class HunterReadSeenPortal extends Action {
         BlockPos stand = HunterPortalGeometry.supportedStand(shape, sensors.x(), sensors.z(), check.route().world());
         Direction facing = HunterPortalGeometry.facing(shape, stand);
         if (refusedAsUnlandable(sensors.gliding(), HunterFindNativeLandingFloor.landableNear(check.route().world(), stand, facing))) {
-            check.route().skipMemory().noteFailedPortal(HunterPortalGeometry.portalKey(check.originDimension(), portal));
-            check.route().runtime().log("PORTAL_REUSE_REFUSED check=" + check.id() + " id=" + portal.id() + " reason=no-landing-floor");
-            check.outcome().removeFlag("REUSED_SOURCE");
-            check.reused().lose();
+            refuse(portal, "no-landing-floor");
             return;
         }
         check.reused().read(shape, stand, facing);

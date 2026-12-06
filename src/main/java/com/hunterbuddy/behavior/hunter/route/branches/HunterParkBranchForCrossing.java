@@ -6,6 +6,7 @@ import com.hunterbuddy.behavior.core.result.NodeResult;
 import com.hunterbuddy.behavior.core.result.OperationFailure;
 import com.hunterbuddy.behavior.core.result.Success;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
+import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalMaterials;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNode;
 
@@ -22,6 +23,7 @@ public final class HunterParkBranchForCrossing extends Action {
         try {
             HunterNode node = route.skipMemory().nowBest();
             if (node == null) return fail(FailureCode.NO_OPTION, "no crossing candidate to cross at once");
+            if (HunterPortalMaterials.skipRefusal(route.player(), route.settings()) != null) return Success.INSTANCE;
             route.branchControl().parkForCrossing(node);
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }

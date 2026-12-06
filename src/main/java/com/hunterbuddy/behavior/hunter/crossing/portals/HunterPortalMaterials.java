@@ -13,6 +13,11 @@ public final class HunterPortalMaterials {
         return obsidian != null ? obsidian : toolsRefusal(player);
     }
 
+    public static String skipRefusal(HunterPlayerView player, HunterSettings settings) {
+        String tools = toolsRefusal(player);
+        return tools != null ? tools : refusal(player, settings);
+    }
+
     public static String obsidianRefusal(HunterPlayerView player, HunterSettings settings) {
         return obsidianShort(player.obsidian(), PORTAL_OBSIDIAN + settings.integer("portal-obsidian-reserve")) ? "fourteen obsidian plus reserve required" : null;
     }
