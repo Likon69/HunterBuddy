@@ -12,6 +12,9 @@ import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionPlan;
 import com.hunterbuddy.behavior.hunter.search.HunterSearchState;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.trail.exits.HunterExit;
+import java.util.Collections;
+import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -20,7 +23,8 @@ public record HunterPilotState(int version, Map<String, Integer> attempts, Map<S
                                List<HunterSkip> skips, List<HunterCrossing> crossings, boolean regearReset, String endCandidate,
                                Map<String, String> ends, HunterLearningState learning, HunterSearchState search,
                                List<String> userPortals, List<HunterExit> exits, HunterSelectionPlan selection,
-                               HunterLineState line, HunterPortalExamsState exams, HunterKeptLineState kept) {
+                               HunterLineState line, HunterPortalExamsState exams, HunterKeptLineState kept,
+                               Map<HunterDimension, Map<String, Double>> mapSelection) {
     public HunterPilotState {
         if (version != 1) throw new IllegalArgumentException("Unsupported hunter pilot state version " + version + "; expected 1");
         attempts = Map.copyOf(attempts);
@@ -36,7 +40,24 @@ public record HunterPilotState(int version, Map<String, Integer> attempts, Map<S
         userPortals = userPortals == null ? List.of() : List.copyOf(userPortals);
         exits = exits == null ? List.of() : List.copyOf(exits);
         exams = exams == null ? HunterPortalExamsState.EMPTY : exams;
+        mapSelection = mapSelection == null ? Map.of() : orderedCopy(mapSelection);
         if (attempts.values().stream().anyMatch(value -> value < 0)) throw new IllegalArgumentException("Invalid hunter frontier attempts");
+    }
+
+    private static Map<HunterDimension, Map<String, Double>> orderedCopy(Map<HunterDimension, Map<String, Double>> selection) {
+        Map<HunterDimension, Map<String, Double>> copy = new EnumMap<>(HunterDimension.class);
+        selection.forEach((dimension, lengths) -> copy.put(dimension, Collections.unmodifiableMap(new LinkedHashMap<>(lengths))));
+        return Collections.unmodifiableMap(copy);
+    }
+
+    public HunterPilotState(int version, Map<String, Integer> attempts, Map<String, HunterDeferral> deferrals,
+                            Map<HunterDimension, HunterBranchState> branches, List<HunterFoundSite> reportedSites,
+                            List<HunterSkip> skips, List<HunterCrossing> crossings, boolean regearReset, String endCandidate,
+                            Map<String, String> ends, HunterLearningState learning, HunterSearchState search,
+                            List<String> userPortals, List<HunterExit> exits, HunterSelectionPlan selection, HunterLineState line,
+                            HunterPortalExamsState exams, HunterKeptLineState kept) {
+        this(version, attempts, deferrals, branches, reportedSites, skips, crossings, regearReset, endCandidate,
+            ends, learning, search, userPortals, exits, selection, line, exams, kept, null);
     }
 
     public HunterPilotState(int version, Map<String, Integer> attempts, Map<String, HunterDeferral> deferrals,

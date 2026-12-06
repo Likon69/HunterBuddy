@@ -24,6 +24,7 @@ import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossing;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchState;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNode;
+import com.hunterbuddy.behavior.hunter.map.screen.HunterMapSelection;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -79,7 +80,8 @@ public final class HunterSessionKeeper {
             runtime.found().reported(), skipMemory.skipsStream().filter(node -> !node.user()).map(node -> HunterSkip.at(node,
             runState.clockTick())).toList(), passageZones.savedCrossings(), false, runState.endCandidate(), choice.ledger().ends(),
             crossingLearning.learningState(), lineRun.lineSnapshot() != null ? lineRun.lineSnapshot() : search.state(),
-            userPortals.snapshot(), pilot.exitState(), selection.plan(), lineRun.lineState(pilot.selectionCrossing(), pilot.crossCell()), lineRun.portalExams().state(), lineRun.detour().state());
+            userPortals.snapshot(), pilot.exitState(), selection.plan(), lineRun.lineState(pilot.selectionCrossing(), pilot.crossCell()), lineRun.portalExams().state(), lineRun.detour().state(),
+            HunterMapSelection.snapshot(runtime.world().server()));
     }
 
     void restore(HunterPilotState state) {

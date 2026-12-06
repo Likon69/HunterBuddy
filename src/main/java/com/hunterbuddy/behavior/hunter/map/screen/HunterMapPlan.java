@@ -9,9 +9,13 @@ import com.hunterbuddy.behavior.hunter.route.line.HunterLineTrack;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.route.line.HunterLineVisits;
+import com.hunterbuddy.behavior.hunter.memory.regions.HunterRegionMemory;
+import com.hunterbuddy.behavior.hunter.memory.session.HunterPilotState;
+import com.hunterbuddy.behavior.hunter.route.line.HunterLineState;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 
 public final class HunterMapPlan {
     private record Key(List<HunterLineTrack> tracks, int skipped, long seen, HunterReturnPlan.Point point, int transit) {}
@@ -19,12 +23,38 @@ public final class HunterMapPlan {
     private HunterDimension shown;
     private Key published;
     private List<HunterLineTrack> corridorOf;
+    private CompletableFuture<HunterPilotState> saved;
+    private HunterDimension drawnSaved;
+    private boolean savedHandled;
 
     private static final long MILLIS_PER_TICK = 50;
     private static final long NANOS_PER_MILLI = 1_000_000;
 
+    public synchronized void showSaved(String server, HunterRegionMemory regions) {
+        if (savedHandled || server.isEmpty()) return;
+        if (saved == null) saved = regions.loadPilotState();
+        if (!saved.isDone()) return;
+        savedHandled = true;
+        HunterPilotState state = saved.join();
+        HunterMapSelection.restore(server, state.mapSelection());
+        HunterLineState line = state.line();
+        if (line == null || line.tracks().isEmpty() || line.invalid() != null) return;
+        drawnSaved = line.pending() ? line.dimension().opposite() : line.dimension();
+        publishCorridor(server, drawnSaved, line.tracks());
+        draw(server, drawnSaved, HunterAtlasPlan.of(line.tracks(), List.of(), null, null));
+    }
+
+    private void draw(String server, HunterDimension dimension, HunterAtlasPlan plan) {
+        HunterAtlasMaps.atlas(server, dimension).plan(plan);
+        HunterAtlasMaps.atlas(server, dimension.opposite()).lineOfOtherDimension(plan.scaled(dimension.project(1)));
+    }
+
     public synchronized void refresh(String server, HunterRoute route) {
         long started = System.nanoTime();
+        if (route != null && drawnSaved != null) {
+            if (!route.lineRun().lineToFly() && !route.lineRun().detour().held()) retire(server, drawnSaved);
+            drawnSaved = null;
+        }
         HunterDimension dimension = route == null || !(route.lineRun().lineToFly() || route.lineRun().detour().held()) ? null : route.lineRun().lineDimension();
         if (shown != null && shown != dimension) retire(server, shown);
         shown = dimension;
@@ -56,8 +86,7 @@ public final class HunterMapPlan {
         HunterAtlasPlan plan = HunterAtlasPlan.of(route.lineRun().drawnTracks(), route.lineRun().transitLegs(), route.lineRun().seenCells(),
             point == null ? null : point.cell());
         long planDone = System.nanoTime();
-        HunterAtlasMaps.atlas(server, dimension).plan(plan);
-        HunterAtlasMaps.atlas(server, dimension.opposite()).lineOfOtherDimension(plan.scaled(dimension.project(1)));
+        draw(server, dimension, plan);
         noteSlow(route, "published", started, returnPointDone, compared, corridorDone, planDone, System.nanoTime());
     }
 

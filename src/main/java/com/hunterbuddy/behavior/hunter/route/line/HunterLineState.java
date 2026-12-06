@@ -15,7 +15,7 @@ public record HunterLineState(HunterDimension dimension, List<HunterLineTrack> t
         this(dimension, tracks, covered, track, vertex, heading, text, false, 0, false);
     }
 
-    String invalid() {
+    public String invalid() {
         if (dimension == null || tracks.isEmpty()) return "invalid saved line";
         if (track < 0 || track >= tracks.size() || vertex < 0 || vertex > tracks.get(track).vertices().size()) return "saved line cursor outside the tracks";
         return tracks.stream().anyMatch(known -> known == null || known.vertices().isEmpty()) ? "saved line has an empty track" : null;

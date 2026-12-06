@@ -92,6 +92,7 @@ public final class HunterDisplay {
             HunterAtlasStatus.publishAll(world, regions, route, tick);
             if (tick % PUBLISH_TICKS == 0) {
                 HunterMapVeil.instance().live(world.server(), regions, settings);
+                plan.showSaved(world.server(), regions);
                 plan.refresh(world.server(), route);
             }
             HunterAtlasMaps.refresh(world.server());

@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.perception.found;
 
+import com.hunterbuddy.behavior.hunter.map.screen.HunterMapSelection;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterRegionMemory;
 import com.hunterbuddy.behavior.hunter.memory.session.HunterPilotState;
@@ -142,7 +143,7 @@ public final class HunterFoundWatch {
     private HunterPilotState snapshot() {
         return new HunterPilotState(restored.version(), restored.attempts(), restored.deferrals(), restored.branches(), reported(), restored.skips(),
             restored.crossings(), restored.regearReset(), restored.endCandidate(), restored.ends(), restored.learning(), restored.search(),
-            restored.userPortals(), restored.exits(), restored.selection(), restored.line(), restored.exams(), restored.kept());
+            restored.userPortals(), restored.exits(), restored.selection(), restored.line(), restored.exams(), restored.kept(), HunterMapSelection.snapshot(server));
     }
 
     private void saveShadow(long tick) {
