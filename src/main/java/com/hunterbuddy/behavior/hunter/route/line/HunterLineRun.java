@@ -205,7 +205,7 @@ public final class HunterLineRun {
         lineDimension = session.dimension();
         measure.begin(HunterCell.key((int) Math.floor(x), (int) Math.floor(z)));
         if (lineOrigin == HunterLineOrigin.SELECTION) {
-            List<HunterLineTrack> planned = lineTracks;
+            List<HunterLineTrack> planned = HunterLineCut.atClosest(lineTracks, x, z, player.viewDistance());
             long started = System.nanoTime();
             lineTracks = HunterLineOrder.of(planned, x, z);
             runtime.log(HunterLineOrder.describe(lineTracks, planned, new HunterGroundPoint(x, z), (System.nanoTime() - started) / 1_000_000));
@@ -281,9 +281,12 @@ public final class HunterLineRun {
     }
 
     private void skipForbiddenVertices() {
-        while (lineIndex < lineCells.size() && navigation.trailExclusions().forbidden(lineCells.get(lineIndex))) {
-            runtime.log("LINE_SKIP reason=forbidden vertex=" + lineIndex);
-            lineIndex = examiner.skippedAsForbidden(lineTracks, lineTrack, lineIndex);
+        while (lineIndex < lineCells.size()) {
+            if (lineTracks.get(lineTrack).kinds().get(lineIndex) == HunterRouteKind.BYPASSED) lineIndex++;
+            else if (navigation.trailExclusions().forbidden(lineCells.get(lineIndex))) {
+                runtime.log("LINE_SKIP reason=forbidden vertex=" + lineIndex);
+                lineIndex = examiner.skippedAsForbidden(lineTracks, lineTrack, lineIndex);
+            } else return;
         }
     }
 
@@ -428,13 +431,22 @@ public final class HunterLineRun {
     public void retrack(HunterLineVisits.Edit edit) {
         Long aimed = lineIndex >= 0 && lineIndex < lineCells.size() ? lineCells.get(lineIndex) : null;
         List<Long> before = HunterLineVisits.cells(lineTracks);
+        List<HunterRouteKind> kindsBefore = lineTracks.get(lineTrack).kinds();
         lineTracks = edit.apply(lineTracks, lineTrack, Math.max(0, lineIndex));
         for (long visit : HunterLineVisits.cells(lineTracks)) if (!before.contains(visit)) lookCells.add(visit);
         lineCells = lineTracks.get(lineTrack).vertices();
         measure.follow(lineTracks);
         coverage.follow(lineTracks);
+        lineIndex = Math.min(lineIndex, restoredFrom(kindsBefore, lineTracks.get(lineTrack).kinds()));
         boolean stillAimed = lineIndex < lineCells.size() && aimed != null && aimed.equals(lineCells.get(lineIndex));
         if (aimed != null && !stillAimed) aimAtVertex();
+    }
+
+    private int restoredFrom(List<HunterRouteKind> before, List<HunterRouteKind> after) {
+        for (int at = 0; at < Math.min(lineIndex, Math.min(before.size(), after.size())); at++) {
+            if (before.get(at) == HunterRouteKind.BYPASSED && after.get(at) != HunterRouteKind.BYPASSED) return at;
+        }
+        return lineIndex;
     }
     public void reportUnseenAfterEnd() { end.reportUnseenAfterEnd(); }
 

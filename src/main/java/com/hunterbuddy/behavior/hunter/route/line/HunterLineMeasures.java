@@ -16,8 +16,19 @@ public final class HunterLineMeasures {
     public static List<Long> route(List<HunterLineTrack> tracks, Long start) {
         List<Long> route = new ArrayList<>();
         if (start != null) route.add(start);
-        tracks.forEach(track -> route.addAll(track.vertices()));
+        for (HunterLineTrack track : tracks) {
+            for (int at = 0; at < track.vertices().size(); at++) if (track.kinds().get(at) != HunterRouteKind.BYPASSED) route.add(track.vertices().get(at));
+        }
         return route;
+    }
+
+    static int flown(List<HunterLineTrack> tracks, int track, int vertex) {
+        int count = 0;
+        for (int at = 0; at <= track && at < tracks.size(); at++) {
+            List<HunterRouteKind> kinds = tracks.get(at).kinds();
+            for (int index = 0; index < (at == track ? vertex : kinds.size()); index++) if (kinds.get(index) != HunterRouteKind.BYPASSED) count++;
+        }
+        return count;
     }
 
     public static int selfCrossings(List<Long> route) {

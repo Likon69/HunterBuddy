@@ -6,6 +6,7 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterPolyline;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -102,13 +103,19 @@ public final class HunterLineVisits {
             vertices.add(index + 1, cell);
             kinds.add(index + 1, HunterRouteKind.VISIT);
         } else {
-            int segment = (int) Math.floor(near.cursor());
-            int position = Math.min(segment + 1, vertices.size());
-            while (position < kinds.size() && isVisit(kinds.get(position))) position++;
-            vertices.add(position, cell);
-            kinds.add(position, HunterRouteKind.VISIT);
-            vertices.add(position + 1, foot(track.vertices(), near.cursor()));
-            kinds.add(position + 1, HunterRouteKind.VISIT_RETURN);
+            HunterVisitDetour.Plan plan = HunterVisitDetour.of(vertices, kinds, cell, view, owner == current ? index : 0);
+            if (plan.triangle()) {
+                for (int at = plan.entryAt(); at < plan.exitAt(); at++) kinds.set(at, HunterRouteKind.BYPASSED);
+                vertices.add(plan.exitAt(), plan.exit());
+                kinds.add(plan.exitAt(), HunterRouteKind.VISIT_RETURN);
+                vertices.add(plan.exitAt(), cell);
+                kinds.add(plan.exitAt(), HunterRouteKind.VISIT);
+                vertices.add(plan.entryAt(), plan.entry());
+                kinds.add(plan.entryAt(), HunterRouteKind.VISIT_ENTRY);
+            } else {
+                vertices.add(plan.visitAt(), cell);
+                kinds.add(plan.visitAt(), HunterRouteKind.VISIT);
+            }
         }
         return replaced(tracks, target, edited, vertices, kinds, view, addedAround(edited, cell, view, zone));
     }
@@ -118,23 +125,59 @@ public final class HunterLineVisits {
             HunterLineTrack track = tracks.get(owner);
             for (int at = 0; at < track.vertices().size(); at++) {
                 if (track.kinds().get(at) != HunterRouteKind.VISIT || track.vertices().get(at) != cell) continue;
-                boolean hasReturn = at + 1 < track.kinds().size() && track.kinds().get(at + 1) == HunterRouteKind.VISIT_RETURN;
                 boolean here = owner == current;
                 boolean flown = owner < current || here && at < index;
                 boolean pointAimed = here && at == index;
-                boolean returnAimed = here && hasReturn && at + 1 == index;
-                boolean dropPoint = pointAimed || !flown;
-                boolean dropReturn = hasReturn && (pointAimed || returnAimed || !flown);
                 List<Long> vertices = new ArrayList<>(track.vertices());
                 List<HunterRouteKind> kinds = new ArrayList<>(track.kinds());
-                if (hasReturn && !dropReturn) kinds.set(at + 1, HunterRouteKind.TRUNK);
-                if (dropReturn) { vertices.remove(at + 1); kinds.remove(at + 1); }
-                if (dropPoint) { vertices.remove(at); kinds.remove(at); }
-                else kinds.set(at, HunterRouteKind.TRUNK);
+                if (pointAimed || !flown) drop(vertices, kinds, at, here ? index : 0);
+                else release(kinds, at);
                 return replaced(tracks, owner, track, vertices, kinds, view, withoutVisit(track, vertices, kinds, cell, view));
             }
         }
         return tracks;
+    }
+
+    private record Block(int start, int end, int entry, int exit) {}
+
+    private static Block block(List<HunterRouteKind> kinds, int at) {
+        int before = at - 1, after = at + 1;
+        while (before >= 0 && kinds.get(before).point() && !kinds.get(before).bound()) before--;
+        while (after < kinds.size() && kinds.get(after).point() && !kinds.get(after).bound()) after++;
+        boolean bounded = before >= 0 && after < kinds.size();
+        boolean closed = bounded && kinds.get(before) == HunterRouteKind.VISIT_ENTRY && kinds.get(after) == HunterRouteKind.VISIT_RETURN;
+        return closed ? new Block(before + 1, after, before, after) : new Block(before + 1, after, -1, -1);
+    }
+
+    private static boolean alone(List<HunterRouteKind> kinds, Block block, int at) {
+        if (block.exit() < 0) return false;
+        for (int next = block.start(); next < block.end(); next++) if (next != at && kinds.get(next) == HunterRouteKind.VISIT) return false;
+        return true;
+    }
+
+    private static void drop(List<Long> vertices, List<HunterRouteKind> kinds, int at, int floor) {
+        Block block = block(kinds, at);
+        if (!alone(kinds, block, at)) {
+            vertices.remove(at);
+            kinds.remove(at);
+            return;
+        }
+        for (int next = block.start(); next < block.end(); next++) if (kinds.get(next) == HunterRouteKind.BYPASSED) kinds.set(next, HunterRouteKind.TRUNK);
+        List<Integer> gone = new ArrayList<>(List.of(at));
+        for (int end : new int[] {block.entry(), block.exit()}) {
+            if (end >= floor) gone.add(end);
+            else kinds.set(end, HunterRouteKind.TRUNK);
+        }
+        gone.stream().sorted(Comparator.reverseOrder()).forEach(next -> {
+            vertices.remove(next.intValue());
+            kinds.remove(next.intValue());
+        });
+    }
+
+    private static void release(List<HunterRouteKind> kinds, int at) {
+        Block block = block(kinds, at);
+        if (alone(kinds, block, at)) kinds.set(block.exit(), HunterRouteKind.TRUNK);
+        kinds.set(at, HunterRouteKind.TRUNK);
     }
 
     public static void noteReached(List<HunterLineTrack> tracks, int track, int index, Consumer<String> log) {
@@ -143,8 +186,6 @@ public final class HunterLineVisits {
         long cell = tracks.get(track).vertices().get(index);
         log.accept("LINE_VISIT_REACHED cell=" + HunterCell.x(cell) + "," + HunterCell.z(cell));
     }
-
-    private static boolean isVisit(HunterRouteKind kind) { return kind == HunterRouteKind.VISIT || kind == HunterRouteKind.VISIT_RETURN; }
 
     private static boolean contains(List<HunterLineTrack> tracks, long cell) { return cells(tracks).contains(cell); }
 
@@ -193,15 +234,6 @@ public final class HunterLineVisits {
         if (gone.isEmpty()) return new Footprint(track.cells(), track.detour());
         return new Footprint(track.cells().stream().filter(cell -> !gone.contains(cell.longValue())).toList(),
             track.detour().stream().filter(cell -> !gone.contains(cell.longValue())).toList());
-    }
-
-    private static long foot(List<Long> vertices, double cursor) {
-        int segment = Math.min((int) Math.floor(cursor), vertices.size() - 2);
-        if (segment < 0) return vertices.getFirst();
-        double t = cursor - segment;
-        long from = vertices.get(segment), to = vertices.get(segment + 1);
-        return HunterCell.key((int) Math.round(HunterCell.x(from) + (HunterCell.x(to) - HunterCell.x(from)) * t),
-            (int) Math.round(HunterCell.z(from) + (HunterCell.z(to) - HunterCell.z(from)) * t));
     }
 
     private static List<HunterLineTrack> replaced(List<HunterLineTrack> tracks, int at, HunterLineTrack old, List<Long> vertices, List<HunterRouteKind> kinds, int view,

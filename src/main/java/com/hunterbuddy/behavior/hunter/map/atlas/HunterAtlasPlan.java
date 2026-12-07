@@ -50,15 +50,20 @@ public record HunterAtlasPlan(List<Block> blocks, List<List<Long>> route, List<L
         List<List<Long>> legs = new ArrayList<>();
         for (HunterLineTrack track : tracks) {
             List<Long> leg = new ArrayList<>();
+            Long previous = null;
             for (int at = 0; at < track.vertices().size(); at++) {
+                if (track.kinds().get(at) == HunterRouteKind.BYPASSED) continue;
+                long vertex = track.vertices().get(at);
                 boolean again = track.kinds().get(at) == HunterRouteKind.BACK || track.kinds().get(at) == HunterRouteKind.REFLOWN;
                 if (again) {
                     if (leg.size() > 1) legs.add(leg);
                     leg = new ArrayList<>();
+                    previous = vertex;
                     continue;
                 }
-                if (leg.isEmpty() && at > 0) leg.add(track.vertices().get(at - 1));
-                leg.add(track.vertices().get(at));
+                if (leg.isEmpty() && previous != null) leg.add(previous);
+                leg.add(vertex);
+                previous = vertex;
             }
             if (leg.size() > 1) legs.add(leg);
         }

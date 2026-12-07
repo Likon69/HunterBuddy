@@ -71,9 +71,7 @@ final class HunterLineMeasure {
     }
 
     void resume(List<HunterLineTrack> tracks, int track, int vertex) {
-        int before = 0;
-        for (int at = 0; at < track; at++) before += tracks.get(at).vertices().size();
-        resumedAt = before + vertex;
+        resumedAt = HunterLineMeasures.flown(tracks, track, vertex);
         startedAtMillis = System.currentTimeMillis();
         flownSince = Since.RESUME;
         verticesTargeted = resumedAt;
