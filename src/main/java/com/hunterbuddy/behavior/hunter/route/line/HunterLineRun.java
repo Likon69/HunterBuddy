@@ -179,6 +179,10 @@ public final class HunterLineRun {
 
     public Set<Long> seenCells() { return lineActive() ? coverage.seen() : null; }
 
+    public long coverageGeneration() { return coverage.generation(); }
+
+    public Set<Long> freshSeenCells() { return lineActive() ? coverage.takeFresh() : Set.of(); }
+
     public int coveragePercent() {
         if (lineActive()) return (int) coverage.reachablePercent();
         return lineToFly() ? (int) Math.round(HunterLineTracks.plannedPercent(lineTracks)) : -1;

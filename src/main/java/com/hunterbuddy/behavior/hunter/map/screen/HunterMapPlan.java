@@ -2,6 +2,7 @@ package com.hunterbuddy.behavior.hunter.map.screen;
 
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossing;
 import com.hunterbuddy.behavior.hunter.crossing.returns.HunterReturnPlan;
+import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasCoverage;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasMaps;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasPlan;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
@@ -23,6 +24,10 @@ public final class HunterMapPlan {
     private HunterDimension shown;
     private Key published;
     private List<HunterLineTrack> corridorOf;
+    private HunterAtlasCoverage coverage;
+    private record CoverageOf(long generation, int skipped, boolean live) {}
+
+    private CoverageOf coverageOf;
     private CompletableFuture<HunterPilotState> saved;
     private HunterDimension drawnSaved;
     private boolean savedHandled;
@@ -40,7 +45,7 @@ public final class HunterMapPlan {
         if (line == null || line.tracks().isEmpty() || line.invalid() != null) return;
         drawnSaved = line.pending() ? line.dimension().opposite() : line.dimension();
         publishCorridor(server, drawnSaved, line.tracks());
-        draw(server, drawnSaved, HunterAtlasPlan.of(line.tracks(), List.of(), null, null));
+        draw(server, drawnSaved, HunterAtlasPlan.of(line.tracks(), List.of(), null));
     }
 
     private void draw(String server, HunterDimension dimension, HunterAtlasPlan plan) {
@@ -60,6 +65,8 @@ public final class HunterMapPlan {
         if (dimension == null) {
             published = null;
             corridorOf = null;
+            coverage = null;
+            coverageOf = null;
             return;
         }
         HunterAtlasMaps.atlas(server, dimension).botVisitText(route.lineRun().portalExams()::describe);
@@ -82,11 +89,23 @@ public final class HunterMapPlan {
         long compared = System.nanoTime();
         publishCorridor(server, dimension, key.tracks());
         long corridorDone = System.nanoTime();
-        HunterAtlasPlan plan = HunterAtlasPlan.of(route.lineRun().drawnTracks(), route.lineRun().transitLegs(), route.lineRun().seenCells(),
+        HunterAtlasPlan plan = HunterAtlasPlan.withCoverage(route.lineRun().drawnTracks(), route.lineRun().transitLegs(), coverageOf(route).view(),
             point == null ? null : point.cell());
         long planDone = System.nanoTime();
         draw(server, dimension, plan);
         noteSlow(route, "published", started, returnPointDone, compared, corridorDone, planDone, System.nanoTime());
+    }
+
+    private HunterAtlasCoverage coverageOf(HunterRoute route) {
+        boolean live = route.lineRun().lineActive();
+        CoverageOf now = new CoverageOf(route.lineRun().coverageGeneration(), route.lineRun().skippedCount(), live);
+        if (coverage == null || !now.equals(coverageOf)) {
+            coverage = HunterAtlasCoverage.of(route.lineRun().drawnTracks(), live);
+            coverageOf = now;
+            route.lineRun().freshSeenCells();
+            if (live) coverage.observe(route.lineRun().seenCells());
+        } else coverage.observe(route.lineRun().freshSeenCells());
+        return coverage;
     }
 
     private static void noteSlow(HunterRoute route, String outcome, long started, long returnPointDone, long compared, long corridorDone, long planDone, long finished) {

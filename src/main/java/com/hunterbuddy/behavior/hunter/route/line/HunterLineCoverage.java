@@ -22,6 +22,9 @@ public final class HunterLineCoverage {
     private final List<LongSet> covered = new ArrayList<>();
     private final List<LongSet> distinct = new ArrayList<>();
     private final List<LongSet> reachable = new ArrayList<>();
+    private int[] left = new int[0];
+    private LongSet fresh = new LongOpenHashSet();
+    private long generation;
     private long seenFromOtherTrack;
 
     public static List<String> panel(String server) { return PANEL.getOrDefault(String.valueOf(server), List.of()); }
@@ -33,23 +36,35 @@ public final class HunterLineCoverage {
 
     void restore(List<HunterLineTrack> planned, List<List<Long>> saved) {
         tracks = planned;
+        generation++;
         seenFromOtherTrack = 0;
         covered.clear();
         distinct.clear();
         reachable.clear();
+        fresh = new LongOpenHashSet();
         for (int at = 0; at < planned.size(); at++) {
             reachable.add(new LongOpenHashSet(planned.get(at).reachable()));
             covered.add(at < saved.size() ? new LongOpenHashSet(saved.get(at)) : new LongOpenHashSet());
             distinct.add(new LongOpenHashSet(planned.get(at).cells()));
         }
+        left = new int[planned.size()];
+        for (int at = 0; at < left.length; at++) left[at] = unseen(at);
     }
 
     void follow(List<HunterLineTrack> edited) {
         tracks = edited;
+        generation++;
         for (int at = 0; at < edited.size() && at < distinct.size(); at++) {
             distinct.get(at).addAll(edited.get(at).cells());
             reachable.set(at, new LongOpenHashSet(edited.get(at).reachable()));
+            left[at] = unseen(at);
         }
+    }
+
+    private int unseen(int track) {
+        int count = 0;
+        for (long cell : reachable.get(track)) if (!covered.get(track).contains(cell)) count++;
+        return count;
     }
 
     List<List<Long>> snapshot() { return covered.stream().map(set -> (List<Long>) new ArrayList<>(set)).toList(); }
@@ -64,6 +79,8 @@ public final class HunterLineCoverage {
             for (int track = 0; track < tracks.size(); track++) {
                 if (!distinct.get(track).contains(cell) || covered.get(track).contains(cell) || !loaded.test(cell)) continue;
                 covered.get(track).add(cell);
+                fresh.add(cell);
+                if (reachable.get(track).contains(cell)) left[track]--;
                 if (track != flying) seenFromOtherTrack++;
             }
         }
@@ -83,16 +100,21 @@ public final class HunterLineCoverage {
         return any;
     }
 
-    int remaining(int track) {
-        LongSet done = covered.get(track);
-        return (int) tracks.get(track).reachable().stream().filter(cell -> !done.contains(cell.longValue())).count();
-    }
+    int remaining(int track) { return left[track]; }
 
     List<HunterLineTrack> tracks() { return tracks; }
 
     LongSet covered(int track) { return covered.get(track); }
 
     long seenCount() { return covered.stream().mapToLong(LongSet::size).sum(); }
+
+    long generation() { return generation; }
+
+    LongSet takeFresh() {
+        LongSet taken = fresh;
+        fresh = new LongOpenHashSet();
+        return taken;
+    }
 
     LongSet seen() {
         LongSet all = new LongOpenHashSet();

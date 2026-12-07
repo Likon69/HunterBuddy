@@ -6,7 +6,6 @@ import com.hunterbuddy.behavior.hunter.route.line.HunterRouteKind;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 
 public record HunterAtlasPlan(List<Block> blocks, List<List<Long>> route, List<List<Long>> transit, int percent, int plannedPercent, Long returnCell, int frameChunks) {
     public static final HunterAtlasPlan NONE = new HunterAtlasPlan(List.of(), List.of(), List.of(), 0, 0, null, 0);
@@ -70,8 +69,11 @@ public record HunterAtlasPlan(List<Block> blocks, List<List<Long>> route, List<L
         return legs;
     }
 
-    public static HunterAtlasPlan of(List<HunterLineTrack> tracks, List<List<Long>> transit, Set<Long> seen, Long returnCell) {
-        HunterAtlasCoverage.View coverage = HunterAtlasCoverage.of(tracks, seen);
+    public static HunterAtlasPlan of(List<HunterLineTrack> tracks, List<List<Long>> transit, Long returnCell) {
+        return withCoverage(tracks, transit, HunterAtlasCoverage.of(tracks, false).view(), returnCell);
+    }
+
+    public static HunterAtlasPlan withCoverage(List<HunterLineTrack> tracks, List<List<Long>> transit, HunterAtlasCoverage.View coverage, Long returnCell) {
         return new HunterAtlasPlan(coverage.blocks(), legs(tracks), transit, coverage.percent(), coverage.plannedPercent(), returnCell, HunterLineFrame.radius(tracks));
     }
 
