@@ -2,6 +2,7 @@ package com.hunterbuddy.modules.highwaynav;
 
 import com.hunterbuddy.HunterBuddyAddon;
 import com.hunterbuddy.modules.highwaynav.drive.NavigatorConfig;
+import com.hunterbuddy.modules.highwaynav.trip.ArrivalAction;
 import com.hunterbuddy.modules.highwaynav.trip.HighwayTrip;
 import com.hunterbuddy.modules.highwaynav.trip.TripOptions;
 import com.hunterbuddy.modules.highwaynav.xaero.XaeroMods;
@@ -9,6 +10,7 @@ import meteordevelopment.meteorclient.events.render.Render2DEvent;
 import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.BoolSetting;
 import meteordevelopment.meteorclient.settings.DoubleSetting;
+import meteordevelopment.meteorclient.settings.EnumSetting;
 import meteordevelopment.meteorclient.settings.IntSetting;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
@@ -24,6 +26,9 @@ public class HighwayTaxi extends Module {
     private final Setting<Boolean> showLabel = sgGeneral.add(new BoolSetting.Builder()
         .name("show-label").description("Shows the remaining distance and time over the current waypoint.")
         .defaultValue(true).build());
+    private final Setting<ArrivalAction> onArrival = sgGeneral.add(new EnumSetting.Builder<ArrivalAction>()
+        .name("on-arrival").description("What to do once no temporary waypoint is left.")
+        .defaultValue(ArrivalAction.STOP).build());
     private final Setting<Double> approachRadius = sgGeneral.add(new DoubleSetting.Builder()
         .name("approach-radius").description("Start slowing down when within this many blocks of a waypoint.")
         .defaultValue(64.0).min(1).sliderMax(200).build());
@@ -66,7 +71,7 @@ public class HighwayTaxi extends Module {
         }
         boolean xaeroPlus = XaeroMods.xaeroPlusLoaded();
         NavigatorConfig navigator = new NavigatorConfig(approachRadius.get(), arriveRadius.get(), settleTicks.get(), stuckTicks.get(), walkTimeoutTicks.get());
-        trip = new HighwayTrip(new TripOptions(xaeroPlus && renderPathOnMap.get(), showLabel.get(), navigator),
+        trip = new HighwayTrip(new TripOptions(xaeroPlus && renderPathOnMap.get(), showLabel.get(), onArrival.get(), navigator),
             line -> info("%s", line), line -> error("%s", line));
         if (!trip.begin()) toggle();
     }

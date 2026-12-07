@@ -9,6 +9,8 @@ import com.hunterbuddy.modules.highwaynav.xaero.XaeroWaypoints;
 import java.util.function.Consumer;
 import meteordevelopment.meteorclient.events.render.Render2DEvent;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.network.packet.s2c.common.DisconnectS2CPacket;
+import net.minecraft.text.Text;
 
 public final class HighwayTrip {
     private final MinecraftClient mc = MinecraftClient.getInstance();
@@ -18,6 +20,7 @@ public final class HighwayTrip {
     private final XaeroWaypoints waypoints = new XaeroWaypoints();
     private final MapRoutePath path = new MapRoutePath();
     private final TripLabel label = new TripLabel();
+    private final TripLog log = new TripLog();
     private HighwayNavigator navigator;
     private TempWaypoint current;
     private double goalOffset;
@@ -29,6 +32,7 @@ public final class HighwayTrip {
     }
 
     public boolean begin() {
+        log.begin(mc.player.getX(), mc.player.getZ());
         TempWaypoint first = waypoints.oldest();
         if (first == null) {
             error.accept("No temporary waypoint found. Place a temporary waypoint on the Xaero map, then enable.");
@@ -38,6 +42,7 @@ public final class HighwayTrip {
     }
 
     public boolean tickAndContinue() {
+        log.step(mc.player.getX(), mc.player.getZ());
         if (options.renderPath()) path.refresh(waypoints.temporary(), mc.player.getX(), mc.player.getZ());
         navigator.tick();
         if (options.showLabel()) label.update(navigator.remaining() + goalOffset, mc.world.getTime(), mc.player.getX(), mc.player.getZ());
@@ -72,9 +77,16 @@ public final class HighwayTrip {
         TempWaypoint next = waypoints.oldest();
         if (next == null) {
             info.accept("No waypoints found, assuming destination was reached!");
+            if (options.onArrival() == ArrivalAction.DISCONNECT) disconnect();
             return false;
         }
         return startLeg(next);
+    }
+
+    private void disconnect() {
+        String reason = "Highway taxi arrived: " + log.summary() + ".";
+        info.accept(reason);
+        mc.player.networkHandler.onDisconnect(new DisconnectS2CPacket(Text.literal(reason)));
     }
 
     private boolean startLeg(TempWaypoint waypoint) {
