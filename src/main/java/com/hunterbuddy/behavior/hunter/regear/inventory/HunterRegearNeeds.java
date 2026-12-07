@@ -35,7 +35,7 @@ public final class HunterRegearNeeds {
         needs.add(need(HunterSupplyKind.FOOD, Math.min(settings.integer("regear-gaps-min"), gaps), gaps));
         int totems = settings.integer("regear-totems-goal");
         needs.add(need(HunterSupplyKind.TOTEMS, Math.min(settings.integer("regear-totems-min"), totems), totems));
-        needs.add(need(HunterSupplyKind.CHESTPLATE, 1, 1));
+        needs.add(new HunterSupplyNeed(HunterSupplyKind.CHESTPLATE, regear.triggers().chestplatesHeld(), 1, 1));
         if (check) needs.add(need(HunterSupplyKind.LIGHTER, 1, 1));
         if (check) needs.add(need(HunterSupplyKind.OBSIDIAN, HunterObsidianOutcome.triggerMinimum(settings.integer("regear-obsidian-min"), obsidianTarget(), regear.obsidianContinues()), obsidianTarget()));
         if (withEnderChests) needs.add(need(HunterSupplyKind.ENDER_CHESTS, enderChestFloor() + 1, Math.max(settings.integer("regear-ender-chests-goal"), enderChestFloor() + 1) + chestsForMissingObsidian()));

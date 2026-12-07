@@ -6,6 +6,7 @@ import com.hunterbuddy.behavior.hunter.flight.travel.HunterMovement;
 import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteSession;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRunState;
+import com.hunterbuddy.behavior.mc.inventory.InventoryBridge;
 import com.hunterbuddy.behavior.mc.inventory.InventoryLayout;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import com.hunterbuddy.util.GliderSwap;
@@ -19,16 +20,18 @@ public final class HunterRegearTriggers {
     private final HunterFlightRecovery flightRecovery;
     private final HunterRouteSession session;
     private final WorldReader world;
+    private final InventoryBridge inventory;
     private final HunterRunState runState;
     private final HunterRouteRuntime runtime;
     private long inventoryFullLoggedAt = Long.MIN_VALUE / 2;
 
     HunterRegearTriggers(HunterMovement movement, HunterFlightRecovery flightRecovery, HunterRouteSession session, WorldReader world,
-                         HunterRunState runState, HunterRouteRuntime runtime) {
+                         HunterRunState runState, HunterRouteRuntime runtime, InventoryBridge inventory) {
         this.movement = movement;
         this.flightRecovery = flightRecovery;
         this.session = session;
         this.world = world;
+        this.inventory = inventory;
         this.runState = runState;
         this.runtime = runtime;
     }
@@ -39,9 +42,10 @@ public final class HunterRegearTriggers {
                 || movement.flightPlan().totalDurability() <= movement.flightPlan().returnWear() + 16);
     }
 
+    public int chestplatesHeld() { return Math.max(world.countMatching(GliderSwap::isChestPiece), inventory.confirmedTotal(GliderSwap::isChestPiece)); }
+
     public boolean noChestplate() {
-        return !GliderSwap.isChestPiece(world.client().player.getEquippedStack(EquipmentSlot.CHEST))
-            && world.countMatching(GliderSwap::isChestPiece) == 0;
+        return !GliderSwap.isChestPiece(world.client().player.getEquippedStack(EquipmentSlot.CHEST)) && chestplatesHeld() == 0;
     }
 
     public boolean flightBudgetShort() { return flightRecovery.flightFailureCode() == FailureCode.BUDGET; }

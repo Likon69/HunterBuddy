@@ -576,7 +576,7 @@ public final class HunterRegear {
         this.journal = journal;
         this.settings = settings;
         this.runtime = runtime;
-        readiness = new HunterRegearTriggers(movement, flightRecovery, session, world, runState, runtime);
+        readiness = new HunterRegearTriggers(movement, flightRecovery, session, world, runState, runtime, outputs.inventory());
         supply = new HunterRegearShulker(world, outputs, journal, runtime, this::save);
         needs = new HunterRegearNeeds(this, settings, world);
         abandon = new HunterRegearAbandon(runState, settings, runtime, () -> needs.triggered() || readiness.flightReserveReached(), needs::triggerSummary);
