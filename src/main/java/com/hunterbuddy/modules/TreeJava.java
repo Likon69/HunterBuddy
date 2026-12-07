@@ -2,7 +2,6 @@ package com.hunterbuddy.modules;
 
 import com.hunterbuddy.behavior.hunter.journal.trace.HunterBtLines;
 import com.hunterbuddy.HunterBuddyAddon;
-import com.hunterbuddy.behavior.hunter.journal.trace.HunterTickClock;
 import com.hunterbuddy.behavior.bot.CoordinateCensor;
 import com.hunterbuddy.behavior.bot.LiveWorldBot;
 import com.hunterbuddy.behavior.core.engine.BehaviorEngine;
@@ -293,13 +292,11 @@ public final class TreeJava extends Module {
     }
 
     public void tickEngine() {
-        HunterTickClock.begin();
         serverFacts.beginTick();
         try {
             serverFacts.bind(mc.player == null ? -1 : mc.player.getId(), mc.getNetworkHandler() == null ? null : mc.getNetworkHandler().getConnection());
             engine.advanceNativeOutputs();
             messages.flush();
-            HunterTickClock.stage("bind-and-outputs");
             if (!isActive()) return;
             LiveWorldBot live = engine.liveBot();
             if (live == null) engine.tick();
@@ -315,27 +312,17 @@ public final class TreeJava extends Module {
             else if (userPaused && com.hunterbuddy.behavior.hunter.mcp.HunterMcpBridge.controlsGame()) engine.tickCaptured(mcSensors::capture, serverFacts::samplesValid);
             else {
                 String refusal = world.refusal(live.resources(), baritone.capture(), engine.outputs().ownBaritone() || engine.outputs().borrowedBaritone());
-                HunterTickClock.stage("baritone-capture-and-refusal");
                 if (refusal == null && !world.legacyRegear() && engine.outputs().foreignMovement()) refusal = "Another producer owns Baritone movement inputs";
                 if (refusal != null && !engine.landingToStop()) engine.requestStop(
                     ExitReason.STOPPED, "Live refused: " + refusal, mcSensors.capture());
-                else engine.tickCaptured(this::timedCapture, serverFacts::samplesValid);
+                else engine.tickCaptured(mcSensors::capture, serverFacts::samplesValid);
             }
         } catch (RuntimeException ex) {
             engine.fault(ex);
         } finally {
             serverFacts.endTick();
             finishStopped();
-            String slow = HunterTickClock.slow();
-            if (slow != null) HunterBuddyAddon.LOG.info(slow);
         }
-    }
-
-    private Sensors timedCapture() {
-        HunterTickClock.stage("engine-before-capture");
-        Sensors captured = mcSensors.capture();
-        HunterTickClock.stage("sensors-capture");
-        return captured;
     }
 
     private void finishStopped() {

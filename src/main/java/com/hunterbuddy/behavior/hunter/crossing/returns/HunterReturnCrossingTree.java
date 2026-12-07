@@ -12,7 +12,6 @@ import com.hunterbuddy.behavior.hunter.crossing.check.HunterPersistCheck;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterPortalCheckTree;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossingFailures;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAimAirApproach;
-import com.hunterbuddy.behavior.hunter.journal.trace.HunterTimedBranch;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirApproach;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterTravelTree;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit;
@@ -23,7 +22,6 @@ import com.hunterbuddy.behavior.nodes.flow.Sequence;
 import com.hunterbuddy.behavior.nodes.flow.Selector;
 import com.hunterbuddy.behavior.nodes.lifecycle.InventoryMilestone;
 import com.hunterbuddy.behavior.nodes.timing.Timeout;
-import java.util.function.BooleanSupplier;
 import net.minecraft.util.math.BlockPos;
 import static com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit.checkFallback;
 import static com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit.guard;
@@ -52,14 +50,12 @@ public final class HunterReturnCrossingTree {
         return HunterKeepSupport.during(check, crossing);
     }
 
-    private static Node timedGuard(String stage, String name, BooleanSupplier fact, Node child) { return guard(name, fact, new HunterTimedBranch(stage, child)); }
-
     private static Node groundAppeared(HunterCheckContext check, int step) {
-        return timedGuard("return:groundAppeared", "return-ground-in-view", () -> HunterRetryInPlace.due(check), new Timeout(step, new HunterRetryInPlace(check)));
+        return guard("return-ground-in-view", () -> HunterRetryInPlace.due(check), new Timeout(step, new HunterRetryInPlace(check)));
     }
 
     private static Node abortFailedReturn(HunterCheckContext check, int step) {
-        return timedGuard("return:abortFailedReturn", "return-failed", check::failed, checkFallback("ABORT",
+        return guard("return-failed", check::failed, checkFallback("ABORT",
             new Sequence("abort-return", HunterCrossingFailures.recover(check), new HunterBeginStage(check, "ABORT"), new HunterAbortCheck(check),
                 persist(check, step)),
             HunterCrossingFailures.persistFailed(check)));
@@ -67,14 +63,14 @@ public final class HunterReturnCrossingTree {
 
     private static Node footingUnderfoot(HunterCheckContext check, int step) {
         HunterArrivalFooting footing = new HunterArrivalFooting(check);
-        return timedGuard("return:footingUnderfoot", "hunter-arrival-needs-footing", footing::needed, checkFallback("FOOTING",
+        return guard("hunter-arrival-needs-footing", footing::needed, checkFallback("FOOTING",
             new Sequence("place-footing-for-return", new HunterBeginStage(check, "FOOTING"), new Timeout(step, footing.build())),
             new Sequence("note-footing-failed-then-defer-or-fail", footing.noteFailure(), new Selector("defer-for-obsidian-or-record-failure",
                 new HunterDeferArrivalFooting(check), HunterCrossingFailures.fail(check, "FOOTING", FAILURE)))));
     }
 
     private static Node persistReturned(HunterCheckContext check, int step) {
-        return timedGuard("return:persistReturned", "return-ready-to-persist", check::readyToPersist, checkFallback("PERSIST",
+        return guard("return-ready-to-persist", check::readyToPersist, checkFallback("PERSIST",
             persistReturn(check, step),
             HunterCrossingFailures.persistFailed(check)));
     }
@@ -85,7 +81,7 @@ public final class HunterReturnCrossingTree {
 
     private static Node flyBackToSource(HunterCheckContext check, int step) {
         HunterAirApproach approach = new HunterAirApproach(check.route(), () -> sourceAtFlightHeight(check));
-        return timedGuard("return:flyBackToSource", "return-arrival-offset", check::returnOffset, new Timeout(HunterAirCrossing.CROSSING_STAGES * step,
+        return guard("return-arrival-offset", check::returnOffset, new Timeout(HunterAirCrossing.CROSSING_STAGES * step,
             new Sequence("fly-back-to-return-source", new HunterNoteReturnOffset(check), noteLookReturnBlocked(check),
                 new HunterAimAirApproach(approach), HunterTravelTree.airborne(check.route(), approach))));
     }
@@ -103,38 +99,38 @@ public final class HunterReturnCrossingTree {
     }
 
     private static Node completeReturn(HunterCheckContext check, int step) {
-        return timedGuard("return:completeReturn", "return-crossed", check::inDestination, checkFallback("CROSSED",
+        return guard("return-crossed", check::inDestination, checkFallback("CROSSED",
             completeReturnSteps(check, step),
             HunterCrossingFailures.fail(check, "CROSSED", FAILURE)));
     }
 
     private static Node enterReturnPortal(HunterCheckContext check, int step) {
-        return timedGuard("return:enterReturnPortal", "return-portal-lit", check::sourcePortalLit, checkFallback("ENTER",
+        return guard("return-portal-lit", check::sourcePortalLit, checkFallback("ENTER",
             enterReturnPortalSteps(check, step),
             HunterCrossingFailures.fail(check, "ENTER", FAILURE)));
     }
 
     private static Node igniteReturnPortal(HunterCheckContext check, int step) {
-        return timedGuard("return:igniteReturnPortal", "return-frame-complete", check::frameComplete, checkFallback("IGNITE",
+        return guard("return-frame-complete", check::frameComplete, checkFallback("IGNITE",
             igniteReturnPortalSteps(check, step),
             HunterCrossingFailures.igniteFailure(check, FAILURE)));
     }
 
     private static Node buildReturnPortal(HunterCheckContext check, int step) {
-        return timedGuard("return:buildReturnPortal", "return-frame-site-reached", check::frameSiteReached, checkFallback("BUILD",
+        return guard("return-frame-site-reached", check::frameSiteReached, checkFallback("BUILD",
             new Sequence("build-return-portal", new HunterBeginStage(check, "BUILD"),
                 returnFrameInAir(step, check)),
             HunterCrossingFailures.frameFailure(check, FAILURE)));
     }
 
     private static Node findReturnPortal(HunterCheckContext check, int step) {
-        return timedGuard("return:findReturnPortal", "return-portal-not-searched", check::returnPortalUnsearched, checkFallback("FIND",
+        return guard("return-portal-not-searched", check::returnPortalUnsearched, checkFallback("FIND",
             findReturnPortalSteps(check, step),
             HunterCrossingFailures.fail(check, "FIND", FAILURE)));
     }
 
     private static Node approachByAir(HunterCheckContext check, int step) {
-        return timedGuard("return:approachByAir", "air-return-needed", () -> !check.route().acquisition().noTraceReturnPending(), checkFallback("APPROACH",
+        return guard("air-return-needed", () -> !check.route().acquisition().noTraceReturnPending(), checkFallback("APPROACH",
             HunterAirCrossing.build(check, step, FAILURE),
             HunterCrossingFailures.fail(check, "APPROACH", FAILURE)));
     }

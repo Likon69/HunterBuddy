@@ -13,9 +13,8 @@ public final class HunterAtlasTerrainTexture implements AutoCloseable {
     private static final long REBUILD_NANOS = 2_000_000_000L;
     private static final int UPLOADS_PER_FRAME = 8;
     private static final AtomicInteger SERIAL = new AtomicInteger();
-    private final HunterTerrainTileStats stats = new HunterTerrainTileStats();
-    private final HunterTerrainTileCache cache = new HunterTerrainTileCache("atlas_terrain/" + SERIAL.incrementAndGet(), stats);
-    private HunterTerrainTileBuilder builder = new HunterTerrainTileBuilder(stats);
+    private final HunterTerrainTileCache cache = new HunterTerrainTileCache("atlas_terrain/" + SERIAL.incrementAndGet());
+    private HunterTerrainTileBuilder builder = new HunterTerrainTileBuilder();
     private Set<HunterTerrainTileGrid.Key> keep = Set.of();
     private int wanted;
     private List<HunterAtlasTerrainTexture> overlays = List.of();
@@ -70,7 +69,6 @@ public final class HunterAtlasTerrainTexture implements AutoCloseable {
             if (tile == null) drawNeighbour(context, view, key);
             else if (!tile.blank()) drawTile(context, view, key, tile, 0, 0, HunterTerrainTileGrid.TEXELS, HunterTerrainTileGrid.TEXELS);
         }
-        stats.report(now, cache.size(), wanted, HunterTerrainTileCache.capacityFor(wanted));
     }
 
     @Override
@@ -79,7 +77,7 @@ public final class HunterAtlasTerrainTexture implements AutoCloseable {
         overlays = List.of();
         builder.close();
         cache.close();
-        builder = new HunterTerrainTileBuilder(stats);
+        builder = new HunterTerrainTileBuilder();
     }
 
     private void adopt() {

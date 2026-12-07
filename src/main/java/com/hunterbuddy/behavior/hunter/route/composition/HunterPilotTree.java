@@ -13,7 +13,6 @@ import com.hunterbuddy.behavior.hunter.crossing.returns.HunterAwaitArrivalObsidi
 import com.hunterbuddy.behavior.hunter.crossing.returns.HunterReturnCrossingTree;
 import com.hunterbuddy.behavior.hunter.journal.trace.HunterTraceBranch;
 import com.hunterbuddy.behavior.hunter.journal.trace.HunterTraceSkipEligibility;
-import com.hunterbuddy.behavior.hunter.journal.trace.HunterTimedBranch;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAimAirApproach;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirApproach;
 import com.hunterbuddy.behavior.hunter.flight.following.HunterTrailFlightTree;
@@ -261,13 +260,13 @@ public final class HunterPilotTree {
     }
 
     private static Node restoreState(HunterRoute route) {
-        return guard("pilot-state-pending", route.session()::pilotStatePending, new HunterTimedBranch("restoreState", HunterTreeKit.fallback("RESTORE",
-            new Timeout(Integer.MAX_VALUE, HunterTreeKit.steadyFlight(route, new HunterRestorePilotState(route))), new HunterNoteRouteFailure(route, "RESTORE"))));
+        return guard("pilot-state-pending", route.session()::pilotStatePending, HunterTreeKit.fallback("RESTORE",
+            new Timeout(Integer.MAX_VALUE, HunterTreeKit.steadyFlight(route, new HunterRestorePilotState(route))), new HunterNoteRouteFailure(route, "RESTORE")));
     }
 
     private static Node endRun(HunterRoute route) {
-        return guard("end-reached", () -> route.runState().endReached() && !HunterResumeOutcome.active(), new HunterTimedBranch("endRun", HunterTreeKit.fallback("END_ACTION", reportEndAndStop(route),
-            new HunterNoteRouteFailure(route, "END_ACTION"))));
+        return guard("end-reached", () -> route.runState().endReached() && !HunterResumeOutcome.active(), HunterTreeKit.fallback("END_ACTION", reportEndAndStop(route),
+            new HunterNoteRouteFailure(route, "END_ACTION")));
     }
 
     private static Node cleanupBeforeEnd(HunterRoute route) {
@@ -313,15 +312,15 @@ public final class HunterPilotTree {
     }
 
     private static Node crossAndEnd(HunterRoute route) {
-        return guard("skip-selected", route.crossingRun()::skipSelected, new HunterTimedBranch("crossAndEnd", HunterTreeKit.fallback("CROSSING",
+        return guard("skip-selected", route.crossingRun()::skipSelected, HunterTreeKit.fallback("CROSSING",
             crossingAndEnd(route),
-            HunterCrossingFailures.end(route))));
+            HunterCrossingFailures.end(route)));
     }
 
     private static Node regear(HunterRoute route) {
-        return new Guard(new Condition("regear-needed", sensors -> route.regear().needed()), new HunterTimedBranch("regear", HunterTreeKit.fallback("REGEAR",
+        return new Guard(new Condition("regear-needed", sensors -> route.regear().needed()), HunterTreeKit.fallback("REGEAR",
             new Deferred("regear", () -> HunterRegearTree.build(route)),
-            recoverBeforeRegearFailure(route))))
+            recoverBeforeRegearFailure(route)))
             .stayWhile(new Condition("until-finished", sensors -> true));
     }
 
@@ -366,11 +365,11 @@ public final class HunterPilotTree {
 
     private static Node flyTrail(HunterRoute route) {
         return guard("trail-acquired", route.acquisition()::trailAcquired,
-            new HunterTimedBranch("flyTrail", HunterTreeKit.fallback("FLIGHT", HunterTrailFlightTree.build(route), new HunterNoteRouteFailure(route, "FLIGHT"))));
+            HunterTreeKit.fallback("FLIGHT", HunterTrailFlightTree.build(route), new HunterNoteRouteFailure(route, "FLIGHT")));
     }
 
     private static Node acquireTrail(HunterRoute route) {
-        return guard("no-trail-yet", route.acquisition()::noTrailYet, new HunterTimedBranch("acquireTrail", HunterTreeKit.fallback("ACQUIRE", acquire(route), noTrailAtStart(route))));
+        return guard("no-trail-yet", route.acquisition()::noTrailYet, HunterTreeKit.fallback("ACQUIRE", acquire(route), noTrailAtStart(route)));
     }
 
     private static Node acquire(HunterRoute route) {

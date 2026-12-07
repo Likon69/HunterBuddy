@@ -44,9 +44,6 @@ final class HunterTerrainTileBuilder {
     private final Set<HunterTerrainTileGrid.Key> pending = ConcurrentHashMap.newKeySet();
     private final AtomicBoolean closed = new AtomicBoolean();
     private volatile Set<HunterTerrainTileGrid.Key> wanted = Set.of();
-    private final HunterTerrainTileStats stats;
-
-    HunterTerrainTileBuilder(HunterTerrainTileStats stats) { this.stats = stats; }
 
     Built take() { return ready.poll(); }
 
@@ -57,7 +54,6 @@ final class HunterTerrainTileBuilder {
     void request(HunterTerrainTileGrid.Key key, Source source, Stamp stamp, long knownSignature) {
         if (closed.get() || !pending.add(key)) return;
         WORKER.execute(() -> {
-            long started = System.nanoTime();
             try {
                 if (closed.get() || !wanted.contains(key)) {
                     pending.remove(key);
@@ -67,7 +63,6 @@ final class HunterTerrainTileBuilder {
                 long signature = source.signature(region);
                 if (signature == knownSignature) {
                     ready.add(new Built(key, null, stamp, signature, Outcome.UNCHANGED));
-                    stats.unchanged(System.nanoTime() - started);
                     return;
                 }
                 List<HunterAtlasTerrainTile.Rect> rects = source.rects(region, HunterTerrainRects.sceneLevel(key.level()));
@@ -78,7 +73,6 @@ final class HunterTerrainTileBuilder {
                     if (painted > 0) image.close();
                     pending.remove(key);
                 } else ready.add(new Built(key, painted == 0 ? null : image, stamp, signature, painted == 0 ? Outcome.BLANK : Outcome.PAINTED));
-                stats.built(painted == 0, System.nanoTime() - started);
             } catch (RuntimeException ignored) {
                 pending.remove(key);
             }

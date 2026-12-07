@@ -59,8 +59,6 @@ public final class HunterMapPlan {
     private HunterDimension drawnSaved;
     private boolean savedHandled;
 
-    private static final long MILLIS_PER_TICK = 50;
-    private static final long NANOS_PER_MILLI = 1_000_000;
 
     public synchronized void showSaved(String server, HunterRegionMemory regions) {
         if (savedHandled || server.isEmpty()) return;
@@ -81,7 +79,6 @@ public final class HunterMapPlan {
     }
 
     public synchronized void refresh(String server, HunterRoute route) {
-        long started = System.nanoTime();
         if (route != null && drawnSaved != null) {
             if (!route.lineRun().lineToFly() && !route.lineRun().detour().held()) retire(server, drawnSaved);
             drawnSaved = null;
@@ -98,12 +95,9 @@ public final class HunterMapPlan {
         double toOther = dimension.opposite().project(1);
         HunterAtlasMaps.atlas(server, dimension.opposite()).botVisitText(cell -> route.lineRun().portalExams().describeProjected(cell, toOther));
         HunterReturnPlan.Point point = returnPoint(route, dimension);
-        long returnPointDone = System.nanoTime();
         Key key = new Key(route.lineRun().plannedTracks(), route.lineRun().skippedCount(), route.lineRun().seenCount(), point, route.lineRun().transitLegs().size());
-        long keyDone = System.nanoTime();
         if (key.equals(published)) {
             restoreVeil(server, dimension);
-            noteSlow(route, "same-key", started, returnPointDone, keyDone, keyDone);
             return;
         }
         if (building != null) return;
@@ -113,7 +107,6 @@ public final class HunterMapPlan {
         }
         published = key;
         building = HunterSelectionPlanner.submit(HunterSelectionPlanner.Lane.VEIL, buildOf(work(server, dimension, key, route)));
-        noteSlow(route, "submitted", started, returnPointDone, keyDone, System.nanoTime());
     }
 
     private Work work(String server, HunterDimension dimension, Key key, HunterRoute route) {
@@ -178,13 +171,6 @@ public final class HunterMapPlan {
         frameOf = null;
         coverage = null;
         coverageOf = null;
-    }
-
-    private static void noteSlow(HunterRoute route, String outcome, long started, long returnPointDone, long keyDone, long finished) {
-        if ((finished - started) / NANOS_PER_MILLI < MILLIS_PER_TICK) return;
-        route.runtime().log("MAP_PLAN_TIMING outcome=" + outcome + " returnPoint=" + (returnPointDone - started) / NANOS_PER_MILLI
-            + "ms key=" + (keyDone - returnPointDone) / NANOS_PER_MILLI + "ms submit=" + (finished - keyDone) / NANOS_PER_MILLI
-            + "ms total=" + (finished - started) / NANOS_PER_MILLI + "ms");
     }
 
     private void restoreVeil(String server, HunterDimension dimension) {

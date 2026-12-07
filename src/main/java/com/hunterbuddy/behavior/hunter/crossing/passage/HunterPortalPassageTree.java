@@ -22,7 +22,6 @@ import com.hunterbuddy.behavior.nodes.flow.ReactiveSelector;
 import com.hunterbuddy.behavior.nodes.recovery.RepeatUntil;
 import com.hunterbuddy.behavior.nodes.recovery.RestartPolicy;
 import com.hunterbuddy.behavior.nodes.flow.Selector;
-import com.hunterbuddy.behavior.hunter.journal.trace.HunterTimedBranch;
 import com.hunterbuddy.behavior.nodes.flow.Sequence;
 import com.hunterbuddy.behavior.nodes.recovery.Succeed;
 import com.hunterbuddy.behavior.nodes.timing.Timeout;
@@ -68,15 +67,15 @@ public final class HunterPortalPassageTree {
             entering ? HunterCheckRecord.Result.ABORTED : HunterCheckRecord.Result.FAILED_RETURN);
         return new RepeatUntil("passage-confirmed", () -> check.passageConfirmed(target), PASSAGE_REPEATS,
             new ReactiveSelector("portal-passage",
-            guard("passage-arrived", check::passageArrived, new HunterTimedBranch("passage:arrived", passage.fallback(new HunterConfirmArrival(check, target)))),
+            guard("passage-arrived", check::passageArrived, passage.fallback(new HunterConfirmArrival(check, target))),
             relightGuard(passage),
             guard("passage-expired", check::passageExpired, passage.fallback(new Fail(FailureCode.TIMEOUT, "armed portal passage expired"))),
             guard("cooldown-outside-portal", check::cooldownOutsidePortal, passage.fallback(waitCooldownOver(passage))),
             guard("cooldown-inside-portal", check::cooldownInsidePortal, passage.fallback(leavePortalForCooldown(passage))),
             fellBelowGuard(passage, entering),
-            guard("ready-to-enter", () -> true, new HunterTimedBranch("passage:ready-to-enter", entering
+            guard("ready-to-enter", () -> true, entering
                 ? new Selector("retry-entry-until-stage-timeout", walkInAndWaitForArrivalGuard(passage), new Succeed())
-                : passage.fallback(walkInAndWaitForArrivalGuard(passage))))));
+                : passage.fallback(walkInAndWaitForArrivalGuard(passage)))));
     }
 
     private static Node fellBelowGuard(Passage passage, boolean entering) {

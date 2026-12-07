@@ -19,13 +19,9 @@ final class HunterTerrainTileCache implements AutoCloseable {
 
     private final Map<HunterTerrainTileGrid.Key, Tile> tiles = new LinkedHashMap<>(16, 0.75f, true);
     private final String prefix;
-    private final HunterTerrainTileStats stats;
     private int serial;
 
-    HunterTerrainTileCache(String prefix, HunterTerrainTileStats stats) {
-        this.prefix = prefix;
-        this.stats = stats;
-    }
+    HunterTerrainTileCache(String prefix) { this.prefix = prefix; }
 
     Tile get(HunterTerrainTileGrid.Key key) { return tiles.get(key); }
 
@@ -35,7 +31,6 @@ final class HunterTerrainTileCache implements AutoCloseable {
         return tile;
     }
 
-    int size() { return tiles.size(); }
 
     static int capacityFor(int wanted) { return Math.max(MIN_CAPACITY, wanted * WANTED_MULTIPLE); }
 
@@ -72,7 +67,6 @@ final class HunterTerrainTileCache implements AutoCloseable {
             if (keep.contains(entry.getKey())) continue;
             if (!entry.getValue().blank()) MinecraftClient.getInstance().getTextureManager().destroyTexture(entry.getValue().id());
             eldest.remove();
-            stats.evicted();
         }
     }
 
