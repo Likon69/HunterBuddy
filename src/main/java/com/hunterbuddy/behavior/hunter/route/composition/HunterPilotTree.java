@@ -44,6 +44,7 @@ import com.hunterbuddy.behavior.hunter.route.branches.HunterEndBranch;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterEndPlace;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterResumeBranch;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterAwaitLandingFloor;
+import com.hunterbuddy.behavior.hunter.route.orders.HunterClearMapSelection;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterFinishDirectLanding;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterAutoReconnect;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterLandThenStop;
@@ -53,6 +54,7 @@ import com.hunterbuddy.behavior.hunter.route.orders.HunterLandingTree;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterOrderedBranchEntry;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
+import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterReachOrderPoint;
 import com.hunterbuddy.behavior.hunter.route.resume.HunterResumeOutcome;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterRefuseOrderFlight;
@@ -109,6 +111,7 @@ public final class HunterPilotTree {
             HunterFallRescue.guard(route),
             fallingTowardLava(route),
             escapeLava(route),
+            landAndStop(route),
             landOnOrder(route),
             resumeLandThenContinue(route),
             resumeLandThenStop(route),
@@ -211,6 +214,26 @@ public final class HunterPilotTree {
             new HunterNoteCleanupFailure(route, "RESUME"));
     }
 
+    private static Node landAndStop(HunterRoute route) {
+        return guard("land-order-in-overworld", () -> overworldLandOrderPending(route),
+            HunterTreeKit.fallback("LAND_STOP", new Sequence("anchor-land-and-stop", HunterTreeKit.anchorIfGliding(route),
+                HunterLandThenStop.build(route, takeLandThenStop(route, new HunterClearMapSelection(route, "land-order")))),
+                new HunterNoteRouteFailure(route, "LAND_STOP")));
+    }
+
+    private static boolean overworldLandOrderPending(HunterRoute route) {
+        return HunterMapOrders.landPending(route.runtime().world().server()) && !route.pilot().directOrderLanding()
+            && route.session().dimension() == HunterDimension.OVERWORLD;
+    }
+
+    private static Node takeLandThenStop(HunterRoute route, Node... beforeStop) {
+        List<Node> steps = new ArrayList<>();
+        steps.add(new HunterTakeLandOrder(route));
+        steps.addAll(List.of(beforeStop));
+        steps.add(StopBot.withReason(ExitReason.STOPPED, ctx -> "land order"));
+        return new Sequence("take-land-order-and-stop", steps.toArray(Node[]::new));
+    }
+
     private static Node landOnOrder(HunterRoute route) {
         HunterLandingSite site = new HunterLandingSite(route, () -> HunterMapOrders.landPending(route.runtime().world().server()) || route.pilot().directOrderLanding(),
             () -> route.pilot().directOrderLanding() ? route.navigation().point(route.pilot().directOrderCell(), route.player().feet().getY()) : route.player().feet(),
@@ -220,7 +243,7 @@ public final class HunterPilotTree {
             new Sequence("land-and-finish", new HunterAwaitLandingFloor(site), HunterLandingTree.flyDownIfGliding(route, site), new HunterRequireLandedDry(route),
                 new Selector("finish-fly-here-or-stop", new Sequence("finish-fly-here", new Condition("fly-here-landing", sensors -> route.pilot().directOrderLanding()),
                     new HunterFinishDirectLanding(route)),
-                    new Sequence("take-land-order-and-stop", new HunterTakeLandOrder(route), StopBot.withReason(ExitReason.STOPPED, ctx -> "land order")))),
+                    takeLandThenStop(route))),
             new HunterNoteRouteFailure(route, "LAND")));
     }
 
