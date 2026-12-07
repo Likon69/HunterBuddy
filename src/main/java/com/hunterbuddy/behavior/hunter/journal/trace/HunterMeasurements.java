@@ -6,8 +6,6 @@ import java.util.Locale;
 import java.util.Map;
 
 public final class HunterMeasurements {
-    private static final long SLOW_TICK_NANOS = 25_000_000L;
-    private static final long SLOW_TICK_SPACING_MS = 1_000L;
     private final Map<ChunkEra, Totals> eras = new EnumMap<>(ChunkEra.class);
     private long captureCount;
     private long captureNanos;
@@ -42,37 +40,21 @@ public final class HunterMeasurements {
     private final Stat keepBits = new Stat();
     private final Stat searches = new Stat();
     private final Stat regions = new Stat();
-    private long tickPilot;
-    private long tickExtend;
-    private long tickCandidates;
-    private long tickChosen;
-    private long tickRegions;
-    private long tickScan;
-    private long tickSearch;
-    private long tickDecide;
-    private long tickRefresh;
-    private long tickRefusals;
-    private long tickSearches;
-    private long lastSlowTickMs;
 
     public void pilot(long nanos) {
         pilot.add(nanos);
-        tickPilot = nanos;
     }
 
     public void extend(long nanos) {
         extend.add(nanos);
-        tickExtend = nanos;
     }
 
     public void candidates(long nanos) {
         candidates.add(nanos);
-        tickCandidates = nanos;
     }
 
     public void chosen(long nanos) {
         chosen.add(nanos);
-        tickChosen = nanos;
     }
 
     public void walks(long count) { walks.add(count); }
@@ -81,22 +63,18 @@ public final class HunterMeasurements {
 
     public void search(long nanos) {
         search.add(nanos);
-        tickSearch += nanos;
     }
 
     public void decide(long nanos) {
         decide.add(nanos);
-        tickDecide += nanos;
     }
 
     public void refresh(long nanos) {
         refresh.add(nanos);
-        tickRefresh += nanos;
     }
 
     public void refusals(long nanos) {
         refusals.add(nanos);
-        tickRefusals += nanos;
     }
 
     public void pick(long nanos) { pick.add(nanos); }
@@ -107,35 +85,10 @@ public final class HunterMeasurements {
 
     public void searches(long count) {
         searches.add(count);
-        tickSearches = count;
     }
 
     public void regions(long nanos) {
         regions.add(nanos);
-        tickRegions += nanos;
-    }
-
-    public String flushTick(long nowMs) { return slowTick(0, nowMs); }
-
-    public String slowTick(long carrotNanos, long nowMs) {
-        long total = carrotNanos + tickRegions + tickScan;
-        String line = total < SLOW_TICK_NANOS || nowMs - lastSlowTickMs < SLOW_TICK_SPACING_MS ? null : String.format(Locale.ROOT,
-            "SLOW_TICK total=%.1fms pilot=%.1fms extend=%.1fms candidates=%.1fms chosen=%.1fms regions=%.1fms scan=%.1fms search=%.1fms decide=%.1fms refresh=%.1fms refusals=%.1fms searches=%d",
-            total / 1e6, tickPilot / 1e6, tickExtend / 1e6, tickCandidates / 1e6, tickChosen / 1e6, tickRegions / 1e6, tickScan / 1e6,
-            tickSearch / 1e6, tickDecide / 1e6, tickRefresh / 1e6, tickRefusals / 1e6, tickSearches);
-        if (line != null) lastSlowTickMs = nowMs;
-        tickPilot = 0;
-        tickExtend = 0;
-        tickCandidates = 0;
-        tickChosen = 0;
-        tickRegions = 0;
-        tickScan = 0;
-        tickSearch = 0;
-        tickDecide = 0;
-        tickRefresh = 0;
-        tickRefusals = 0;
-        tickSearches = 0;
-        return line;
     }
 
     public void capture(long nanos) {
@@ -173,7 +126,6 @@ public final class HunterMeasurements {
         totals.noteSample(sample);
         scanCount++;
         scanNanos += sample.scanNanos();
-        tickScan += sample.scanNanos();
         scanWorst = Math.max(scanWorst, sample.scanNanos());
     }
 

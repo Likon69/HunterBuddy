@@ -48,8 +48,6 @@ public final class HunterRunState {
         HunterGrid grid = runtime.regions().grid();
         if (grid == null) return;
         grid.measurements().carrot(nanos);
-        String slow = grid.measurements().slowTick(nanos, System.currentTimeMillis());
-        if (slow != null) runtime.log(slow);
     }
 
     public void noteTiming(java.util.function.ObjLongConsumer<HunterMeasurements> note, long value) {

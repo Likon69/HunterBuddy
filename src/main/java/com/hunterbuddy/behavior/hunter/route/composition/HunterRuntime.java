@@ -170,10 +170,6 @@ public final class HunterRuntime implements AutoCloseable, HunterRouteRuntime {
         }
         regions.saveIfDue(tick);
         if (available && regions.memory() != null) display.metricsIfDue(tick);
-        if (available && regions.grid() != null) {
-            String slow = regions.grid().measurements().flushTick(System.currentTimeMillis());
-            if (slow != null) log(slow);
-        }
         display.infoIfDue(tick);
     }
 
