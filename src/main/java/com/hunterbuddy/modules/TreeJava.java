@@ -435,7 +435,7 @@ public final class TreeJava extends Module {
     public InventoryBridge mcpInventory() { return inventory; }
 
     public boolean pauseAvailable() {
-        return isActive() && engine.snapshot().state() != RootState.STOPPED;
+        return isActive() && engine.rootState() != RootState.STOPPED;
     }
 
     public String pauseRefusal() {

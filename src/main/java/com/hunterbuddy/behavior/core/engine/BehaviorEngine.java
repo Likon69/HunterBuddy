@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.core.engine;
 
+import com.hunterbuddy.behavior.core.result.RootState;
 import com.hunterbuddy.behavior.core.runtime.Blackboard;
 import com.hunterbuddy.behavior.core.runtime.Clock;
 import com.hunterbuddy.behavior.core.runtime.InitialSensors;
@@ -136,6 +137,8 @@ public final class BehaviorEngine {
     public boolean suspended() { return lifecycle.suspended(); }
 
     public boolean landingToStop() { return lifecycle.landingToStop(); }
+
+    public RootState rootState() { return lifecycle.root().state(); }
 
     public void requestStop(ExitReason reason, String detail, Sensors sensors) {
         lifecycle.requestStop(reason, detail, sensors);

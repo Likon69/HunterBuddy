@@ -11,6 +11,7 @@ public final class HunterAtlasOverlayLayers {
     private static final int PLAN_ALPHA = 0x26000000;
     private static final int RETURN_MARKER_RADIUS = 1;
     private static final int REGION_CHUNKS = 32;
+    private static final int VIEW_MARGIN_CHUNKS = 16;
 
     static final HunterAtlasData.Bounds EVERYWHERE = new HunterAtlasData.Bounds(Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY);
 
@@ -19,6 +20,9 @@ public final class HunterAtlasOverlayLayers {
     private final HunterAtlasPlan plan;
     private final Map<Long, long[]> flown;
     private final Map<Layer, List<HunterAtlasTerrainTile.Rect>> unbounded = new EnumMap<>(Layer.class);
+    private final Map<Layer, Window> windows = new EnumMap<>(Layer.class);
+
+    private record Window(HunterAtlasData.Bounds zone, List<HunterAtlasTerrainTile.Rect> source, List<HunterAtlasTerrainTile.Rect> rects) {}
 
     HunterAtlasOverlayLayers(HunterAtlas owner, long revision, HunterAtlasPlan plan, Map<Long, long[]> flown) {
         this.owner = owner;
@@ -32,9 +36,30 @@ public final class HunterAtlasOverlayLayers {
     long revision() { return revision; }
 
     List<HunterAtlasTerrainTile.Rect> visible(Layer layer, HunterAtlasData.Bounds bounds) {
-        if (layer == Layer.FLOWN) return within(layer, bounds);
-        List<HunterAtlasTerrainTile.Rect> all = layer == Layer.VEIL && owner.veilSize() > 0 ? owner.veilRects() : unbounded.computeIfAbsent(layer, this::unboundedRects);
-        return all.stream()
+        List<HunterAtlasTerrainTile.Rect> source = layer == Layer.FLOWN ? null : sourceOf(layer);
+        Window window = windows.get(layer);
+        if (window == null || window.source() != source || !covers(window.zone(), bounds)) {
+            HunterAtlasData.Bounds zone = widened(bounds);
+            window = new Window(zone, source, source == null ? within(layer, zone) : overlapping(source, zone));
+            windows.put(layer, window);
+        }
+        return window.rects();
+    }
+
+    private List<HunterAtlasTerrainTile.Rect> sourceOf(Layer layer) {
+        return layer == Layer.VEIL && owner.veilSize() > 0 ? owner.veilRects() : unbounded.computeIfAbsent(layer, this::unboundedRects);
+    }
+
+    private static boolean covers(HunterAtlasData.Bounds zone, HunterAtlasData.Bounds bounds) {
+        return zone.minX() <= bounds.minX() && zone.minZ() <= bounds.minZ() && zone.maxX() >= bounds.maxX() && zone.maxZ() >= bounds.maxZ();
+    }
+
+    private static HunterAtlasData.Bounds widened(HunterAtlasData.Bounds bounds) {
+        return new HunterAtlasData.Bounds(bounds.minX() - VIEW_MARGIN_CHUNKS, bounds.minZ() - VIEW_MARGIN_CHUNKS, bounds.maxX() + VIEW_MARGIN_CHUNKS, bounds.maxZ() + VIEW_MARGIN_CHUNKS);
+    }
+
+    private static List<HunterAtlasTerrainTile.Rect> overlapping(List<HunterAtlasTerrainTile.Rect> rects, HunterAtlasData.Bounds bounds) {
+        return rects.stream()
             .filter(rect -> rect.x() + rect.width() >= bounds.minX() && rect.x() <= bounds.maxX() && rect.z() + rect.height() >= bounds.minZ() && rect.z() <= bounds.maxZ()).toList();
     }
 
