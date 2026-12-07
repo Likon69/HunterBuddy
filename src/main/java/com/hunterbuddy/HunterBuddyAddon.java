@@ -55,6 +55,7 @@ import com.hunterbuddy.modules.VanityESP;
 import com.hunterbuddy.modules.VisualRangeNotifier;
 import com.hunterbuddy.modules.WaypointFollower;
 import com.hunterbuddy.modules.HeadingLock;
+import com.hunterbuddy.modules.highwaynav.HighwayTaxi;
 import com.hunterbuddy.modules.tradingsystem.ExperienceTraderModule;
 import com.hunterbuddy.modules.tradingsystem.ExperienceTraderStarterModule;
 import com.hunterbuddy.render.HbGlowShader;
@@ -139,6 +140,7 @@ public class HunterBuddyAddon extends MeteorAddon {
         Modules.get().add(new OldChunkNotifier());
         Modules.get().add(new ChunkRadar());
         Modules.get().add(new ElytraBounce());
+        Modules.get().add(new HighwayTaxi());
         Modules.get().add(new ElytraRecast());
         Modules.get().add(new AutoPortal());
         Modules.get().add(new AutoFlyingRegear());
