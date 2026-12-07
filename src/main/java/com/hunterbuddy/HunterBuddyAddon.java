@@ -58,6 +58,7 @@ import com.hunterbuddy.modules.HeadingLock;
 import com.hunterbuddy.modules.highwaynav.HighwayTaxi;
 import com.hunterbuddy.modules.tradingsystem.ExperienceTraderModule;
 import com.hunterbuddy.modules.tradingsystem.ExperienceTraderStarterModule;
+import com.hunterbuddy.util.PortalBlocks;
 import com.hunterbuddy.render.HbGlowShader;
 import com.mojang.logging.LogUtils;
 import meteordevelopment.meteorclient.MeteorClient;
@@ -89,6 +90,7 @@ public class HunterBuddyAddon extends MeteorAddon {
         com.hunterbuddy.util.ActivityTracker.init();
         com.hunterbuddy.util.TpsSampler.init();
         com.hunterbuddy.util.ChunkStreamSampler.init();
+        PortalBlocks.init();
         com.hunterbuddy.util.PingSampler.init();
         com.hunterbuddy.util.LifetimeStats.init();
         MeteorClient.EVENT_BUS.subscribe(new com.hunterbuddy.modules.VisualRangeNotifier.Hooks());

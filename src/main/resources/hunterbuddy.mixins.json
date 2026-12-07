@@ -22,6 +22,7 @@
     "render.GameRendererHandGlowMixin",
     "render.OrderedRenderCommandQueueHandGlowMixin",
     "render.ElytraWingTipCaptureMixin",
+    "render.WorldRendererFrustumMixin",
     "render.WorldRendererKeepSelfMixin",
     "render.WorldRendererSkyboxMixin",
     "render.SkyRenderingSkyboxMixin",

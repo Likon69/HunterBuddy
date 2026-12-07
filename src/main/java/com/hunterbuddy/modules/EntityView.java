@@ -5,6 +5,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 
+import com.hunterbuddy.util.PortalBlocks;
 import com.hunterbuddy.HunterBuddyAddon;
 
 import it.unimi.dsi.fastutil.ints.Int2FloatOpenHashMap;
@@ -35,7 +36,6 @@ import meteordevelopment.orbit.EventHandler;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.block.Blocks;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
@@ -46,8 +46,6 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.chunk.Chunk;
-import net.minecraft.world.chunk.ChunkSection;
 import net.minecraft.world.RaycastContext;
 import org.joml.Vector3d;
 
@@ -719,15 +717,6 @@ public class EntityView extends Module {
      * Measures one tag and projects it to screen. Nothing is drawn yet: the
      * declutter pass needs every tag's bounds before any of them is committed.
      */
-    /**
-     * Every portal block within range, found through the section palettes.
-     *
-     * <p>A block search over a 128-block cube is two million reads a tick, which is
-     * not affordable. Sections carry the list of block states they contain, so
-     * asking each one whether it holds portal at all rejects almost everything for
-     * the price of a palette walk; only the handful that answer yes are read block
-     * by block.
-     */
     private void collectPortals(Vec3d camera) {
         portalBlocks.clear();
         if (!portals.get()) return;
@@ -737,35 +726,9 @@ public class EntityView extends Module {
         int chunkRadius = (int) Math.ceil(range / 16.0);
         ChunkPos centre = new ChunkPos(BlockPos.ofFloored(camera));
 
-        for (int cx = centre.x - chunkRadius; cx <= centre.x + chunkRadius; cx++) {
-            for (int cz = centre.z - chunkRadius; cz <= centre.z + chunkRadius; cz++) {
-                if (!mc.world.getChunkManager().isChunkLoaded(cx, cz)) continue;
-
-                Chunk chunk = mc.world.getChunk(cx, cz);
-                ChunkSection[] sections = chunk.getSectionArray();
-
-                for (int i = 0; i < sections.length; i++) {
-                    ChunkSection section = sections[i];
-                    if (section == null || section.isEmpty()) continue;
-                    if (!section.hasAny(state -> state.isOf(Blocks.NETHER_PORTAL))) continue;
-
-                    int baseY = chunk.sectionIndexToCoord(i) << 4;
-
-                    for (int x = 0; x < 16; x++) {
-                        for (int y = 0; y < 16; y++) {
-                            for (int z = 0; z < 16; z++) {
-                                if (!section.getBlockState(x, y, z).isOf(Blocks.NETHER_PORTAL)) continue;
-
-                                BlockPos pos = new BlockPos((cx << 4) + x, baseY + y, (cz << 4) + z);
-                                if (pos.getSquaredDistance(camera) > maxDistSq) continue;
-
-                                portalBlocks.add(pos);
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        PortalBlocks.forEach(centre.x, centre.z, chunkRadius, pos -> {
+            if (pos.getSquaredDistance(camera) <= maxDistSq) portalBlocks.add(pos);
+        });
 
         groupPortals();
     }

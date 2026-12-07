@@ -3,7 +3,9 @@ package com.hunterbuddy.modules;
 import com.hunterbuddy.HunterBuddyAddon;
 import com.hunterbuddy.render.HbGlowShader;
 import com.hunterbuddy.render.HbRenderPipelines;
+import com.hunterbuddy.render.ImageFrustum;
 import com.hunterbuddy.util.DugHoles;
+import com.hunterbuddy.util.PortalBlocks;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -66,6 +68,7 @@ import net.minecraft.entity.vehicle.AbstractMinecartEntity;
 import net.minecraft.entity.vehicle.HopperMinecartEntity;
 import net.minecraft.entity.vehicle.StorageMinecartEntity;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.math.Box;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.Vec3d;
@@ -322,6 +325,7 @@ public class Shader extends Module {
         .defaultValue(400).min(16).max(4000).sliderRange(16, 4000).build());
 
     private final Set<Entity> glowTargets = Collections.newSetFromMap(new ConcurrentHashMap<>());
+    private static final double FRUSTUM_MARGIN = 2.0;
     private final Set<BlockPos> storageTargets = Collections.newSetFromMap(new ConcurrentHashMap<>());
     private final Set<BlockPos> portalPositions = Collections.newSetFromMap(new ConcurrentHashMap<>());
 
@@ -594,19 +598,8 @@ public class Shader extends Module {
             }
         }
         if (portals.get()) {
-            ClientChunkManager cm = mc.world.getChunkManager();
-            int viewDistance = mc.options.getViewDistance().getValue();
             ChunkPos center = mc.player.getChunkPos();
-            for (int dx = -viewDistance; dx <= viewDistance; dx++) {
-                for (int dz = -viewDistance; dz <= viewDistance; dz++) {
-                    WorldChunk chunk = cm.getWorldChunk(center.x + dx, center.z + dz);
-                    if (chunk == null) continue;
-                    chunk.forEachBlockMatchingPredicate(
-                        state -> state.isOf(Blocks.NETHER_PORTAL),
-                        (pos, state) -> portalPositions.add(pos.toImmutable())
-                    );
-                }
-            }
+            PortalBlocks.forEach(center.x, center.z, mc.options.getViewDistance().getValue(), portalPositions::add);
         }
     }
 
@@ -696,6 +689,7 @@ public class Shader extends Module {
         boolean any = false;
 
         for (BlockPos pos : storageTargets) {
+            if (!inView(pos)) continue;
             BlockEntity be = mc.world.getBlockEntity(pos);
             if (be == null || be.isRemoved()) continue;
 
@@ -713,6 +707,7 @@ public class Shader extends Module {
             Color pc = storageScratch.set(p.r, p.g, p.b, p.a);
 
             for (BlockPos pos : portalPositions) {
+                if (!inView(pos)) continue;
                 BlockState state = mc.world.getBlockState(pos);
                 if (!state.isOf(Blocks.NETHER_PORTAL)) continue;
 
@@ -736,6 +731,10 @@ public class Shader extends Module {
             .pipeline(HbRenderPipelines.WORLD_SILHOUETTE)
             .mesh(blockMesh, event.matrices)
             .end();
+    }
+
+    private static boolean inView(BlockPos pos) {
+        return ImageFrustum.visible(new Box(pos).expand(FRUSTUM_MARGIN));
     }
 
     @EventHandler
