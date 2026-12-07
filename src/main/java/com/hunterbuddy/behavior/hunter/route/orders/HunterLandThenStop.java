@@ -9,16 +9,24 @@ import com.hunterbuddy.behavior.nodes.flow.Condition;
 import com.hunterbuddy.behavior.nodes.flow.Selector;
 import com.hunterbuddy.behavior.nodes.flow.Sequence;
 import com.hunterbuddy.behavior.nodes.recovery.Succeed;
+import com.hunterbuddy.behavior.nodes.timing.WaitUntil;
 
 public final class HunterLandThenStop {
+    private static final int CONTACT_WAIT_TICKS = 100;
+
     private HunterLandThenStop() {}
 
     public static Node build(HunterRoute route, Node stop) {
-        return build(route, stop, "land-then-stop", new HunterRequireLandedDry(route));
+        return build(route, stop, "land-then-stop", landedDry(route));
+    }
+
+    public static Node landedDry(HunterRoute route) {
+        return new Sequence("await-contact-then-landed-dry", new WaitUntil(new Condition("ground-contact", sensors -> sensors.onGround() || sensors.inWater() || sensors.inLava() || sensors.gliding()),
+            CONTACT_WAIT_TICKS), new HunterRequireLandedDry(route));
     }
 
     public static Node buildForImpossibleReturn(HunterRoute route, Node dryStop, Node afloatStop) {
-        Node settled = new Selector("dry-or-afloat", new Sequence("dry-landing", new HunterRequireLandedDry(route), dryStop),
+        Node settled = new Selector("dry-or-afloat", new Sequence("dry-landing", landedDry(route), dryStop),
             new Sequence("afloat-landing", new Condition("in-water-out-of-lava", HunterAfloat::inWaterOutOfLava), HunterAfloat.holdSurface(route), afloatStop));
         return build(route, settled, "land-then-stop-impossible-return", null);
     }
