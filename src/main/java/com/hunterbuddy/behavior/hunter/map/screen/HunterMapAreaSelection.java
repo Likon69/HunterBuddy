@@ -46,17 +46,39 @@ final class HunterMapAreaSelection {
         double minZ = Math.min(a.z(), b.z()), maxZ = Math.max(a.z(), b.z());
         return atlas.mcpLines().stream()
             .filter(line -> line.kind() == HunterAtlasData.Kind.BRANCH)
-            .filter(line -> hasVertexIn(line, minX, maxX, minZ, maxZ))
+            .filter(line -> crosses(line, minX, maxX, minZ, maxZ))
             .toList();
     }
 
-    private static boolean hasVertexIn(HunterAtlasData.Line line, double minX, double maxX, double minZ, double maxZ) {
+    private static boolean crosses(HunterAtlasData.Line line, double minX, double maxX, double minZ, double maxZ) {
         for (List<Long> piece : line.levels().getFirst()) {
-            for (long cell : piece) {
-                double x = HunterCell.x(cell) + 0.5, z = HunterCell.z(cell) + 0.5;
-                if (x >= minX && x <= maxX && z >= minZ && z <= maxZ) return true;
-            }
+            if (piece.size() == 1 && inside(piece.getFirst(), minX, maxX, minZ, maxZ)) return true;
+            for (int at = 1; at < piece.size(); at++) if (cuts(piece.get(at - 1), piece.get(at), minX, maxX, minZ, maxZ)) return true;
         }
         return false;
+    }
+
+    private static boolean inside(long cell, double minX, double maxX, double minZ, double maxZ) {
+        double x = HunterCell.x(cell) + 0.5, z = HunterCell.z(cell) + 0.5;
+        return x >= minX && x <= maxX && z >= minZ && z <= maxZ;
+    }
+
+    private static boolean cuts(long from, long to, double minX, double maxX, double minZ, double maxZ) {
+        double x = HunterCell.x(from) + 0.5, z = HunterCell.z(from) + 0.5;
+        double dx = HunterCell.x(to) - HunterCell.x(from), dz = HunterCell.z(to) - HunterCell.z(from);
+        double enter = 0, leave = 1;
+        double[] direction = {-dx, dx, -dz, dz};
+        double[] room = {x - minX, maxX - x, z - minZ, maxZ - z};
+        for (int side = 0; side < direction.length; side++) {
+            if (direction[side] == 0) {
+                if (room[side] < 0) return false;
+                continue;
+            }
+            double along = room[side] / direction[side];
+            if (direction[side] < 0) enter = Math.max(enter, along);
+            else leave = Math.min(leave, along);
+            if (enter > leave) return false;
+        }
+        return true;
     }
 }
