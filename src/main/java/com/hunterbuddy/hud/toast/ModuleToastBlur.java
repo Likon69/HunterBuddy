@@ -22,11 +22,13 @@ import meteordevelopment.meteorclient.renderer.MeshRenderer;
 import meteordevelopment.meteorclient.renderer.MeteorRenderPipelines;
 import meteordevelopment.meteorclient.renderer.MeteorVertexFormats;
 import meteordevelopment.meteorclient.renderer.Renderer2D;
+import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.utils.Utils;
 import net.minecraft.client.gl.DynamicUniformStorage;
 import net.minecraft.client.gl.Framebuffer;
 import net.minecraft.client.gl.SimpleFramebuffer;
 import net.minecraft.client.gl.UniformType;
+import net.minecraft.client.gui.DrawContext;
 import net.minecraft.util.Identifier;
 
 public final class ModuleToastBlur implements AutoCloseable {
@@ -48,6 +50,7 @@ public final class ModuleToastBlur implements AutoCloseable {
     private final MaskData mask = new MaskData();
     private FixedUniformStorage<DownData> downUniforms;
     private FixedUniformStorage<MaskData> maskUniforms;
+    private static final int MASK_SLOTS = 6;
     private static int revision;
     private final BlurCadence cadence;
     private final boolean bounded;
@@ -56,6 +59,8 @@ public final class ModuleToastBlur implements AutoCloseable {
     private int loadedStrength;
     private boolean available;
     private boolean prepared;
+    private DrawContext frame;
+    private int masks;
 
     private ModuleToastBlur(long interval) {
         cadence = new BlurCadence(interval);
@@ -75,8 +80,12 @@ public final class ModuleToastBlur implements AutoCloseable {
     }
 
     public void begin(int strength) {
+        DrawContext current = HudRenderer.INSTANCE.drawContext;
+        if (bounded || current != frame || strength != this.strength) {
+            frame = current;
+            prepared = false;
+        }
         this.strength = strength;
-        prepared = false;
     }
 
     public void draw(double x, double y, double width, double height, double radius, double alpha) {
@@ -95,6 +104,11 @@ public final class ModuleToastBlur implements AutoCloseable {
         mask.screenHeight = main.textureHeight;
         mask.radius = (float) radius * Math.min(sx, sy);
         mask.alpha = (float) alpha;
+        if (masks == MASK_SLOTS) {
+            maskUniforms.clear();
+            masks = 0;
+        }
+        masks++;
         if (bounded) {
             int left = Math.max(0, (int) Math.floor(mask.x - 1));
             int top = Math.max(0, (int) Math.floor(mask.y - 1));
@@ -136,7 +150,7 @@ public final class ModuleToastBlur implements AutoCloseable {
                     Math.max(1, main.textureHeight >> i), false);
             }
             downUniforms = new FixedUniformStorage<>("HunterBuddy ModuleToast BlurData", 16, 3);
-            maskUniforms = new FixedUniformStorage<>("HunterBuddy ModuleToast MaskData", 32, 6);
+            maskUniforms = new FixedUniformStorage<>("HunterBuddy ModuleToast MaskData", 32, MASK_SLOTS);
             loadedStrength = 0;
         }
         if (loadedStrength != strength) {
@@ -146,6 +160,7 @@ public final class ModuleToastBlur implements AutoCloseable {
             loadedStrength = strength;
         }
         maskUniforms.clear();
+        masks = 0;
         if (!cadence.refresh(System.nanoTime(), revision, main.textureWidth, main.textureHeight, strength)) return;
         flush();
         pass(main, 1, MeteorRenderPipelines.BLUR_DOWN);
