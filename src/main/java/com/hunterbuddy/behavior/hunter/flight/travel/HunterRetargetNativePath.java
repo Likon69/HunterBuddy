@@ -39,7 +39,10 @@ public class HunterRetargetNativePath extends Action {
             if (reason != null) command(ctx, desired, heading, reason);
             if (course.commandState().pendingReason() != null) confirmCommand();
             return new Running("watching native flight target");
-        } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
+        } catch (OperationFailure ex) {
+            course.log().accept("NATIVE_TARGET_FAILED code=" + ex.code() + " reason=" + ex.getMessage());
+            return fail(ex.code(), ex.getMessage());
+        }
         catch (RuntimeException ex) { return fail(unexpectedFailure(), java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
     }
 

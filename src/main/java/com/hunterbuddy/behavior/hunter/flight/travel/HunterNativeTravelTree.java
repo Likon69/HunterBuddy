@@ -245,8 +245,8 @@ public final class HunterNativeTravelTree {
     }
 
     private static Node flyWithBackgroundRetargeting(HunterNativeCourse course) {
-        return new Parallel("native-path-with-retargeting", ParallelPolicy.ALL, RestartPolicy.ONCE,
-            fallback(course, new HunterRetargetNativePath(course)), nativeFlight(course));
+        Node retarget = new RepeatUntil("retarget-after-failure", () -> false, Integer.MAX_VALUE, fallback(course, new HunterRetargetNativePath(course)));
+        return new Parallel("native-path-with-retargeting", ParallelPolicy.ALL, RestartPolicy.ONCE, retarget, nativeFlight(course));
     }
 
     private static Node flyWithRetargetingAsPeer(HunterNativeCourse course) {
