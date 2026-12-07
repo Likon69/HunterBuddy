@@ -21,11 +21,13 @@ import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchControl;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchRun;
 import com.hunterbuddy.behavior.hunter.crossing.choice.HunterSkip;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossing;
+import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossingOrigin;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchState;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNode;
 import com.hunterbuddy.behavior.hunter.map.screen.HunterMapSelection;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
@@ -64,13 +66,14 @@ public final class HunterSessionKeeper {
         choice.forgetUnknownFrontiers();
         choice.ledger().wakeAll();
         session.enter(nextDimension);
-        closeStaleCrossings(nextDimension);
+        List<HunterCrossing> returned = closeStaleCrossings(nextDimension);
         if (previous != null && previous != session.dimension()) {
             runtime.log("ROUTE_DIMENSION_SWITCH from=" + previous + " to=" + session.dimension());
             lineRun.reportUnseenAfterEnd();
             HunterJournal.get().tally().crossing();
         }
         if (session.stateRestored()) branchControl.logRestored(branchControl.applyBranch());
+        acquireNearestAfterFollow(returned);
     }
 
     public HunterPilotState pilotState() {
@@ -117,16 +120,26 @@ public final class HunterSessionKeeper {
         lineRun.restoreLine(state.line(), pilot::crossSelectionOrder);
     }
 
-    private void closeStaleCrossings(HunterDimension dimension) {
-        var dropped = passageZones.dropStale(dimension);
+    private List<HunterCrossing> closeStaleCrossings(HunterDimension dimension) {
+        List<HunterCrossing> dropped = passageZones.dropStale(dimension);
         dropped.forEach(crossing -> runtime.log("CROSSING_RETURNED crossing=" + crossing.id() + " reason=dimension"));
         if (!dropped.isEmpty()) acquisition.noteReturned();
+        return dropped;
+    }
+
+    private boolean acquireNearestAfterFollow(List<HunterCrossing> returned) {
+        if (crossingRun.crossingHold().lookOnly()) return false;
+        if (returned.stream().noneMatch(crossing -> crossing.synthetic() || crossing.origin() == HunterCrossingOrigin.USER_ORDER)) return false;
+        branchControl.acquireNearestAfterEnd(branch.heading(), false);
+        return true;
     }
 
     public void completeReturn(HunterCrossing crossing) {
         if (session.dimension() != crossing.from()) switchDimension(crossing.from());
-        acquisition.noteArrival(false);
-        acquisition.markAcquired();
+        if (!acquireNearestAfterFollow(List.of(crossing))) {
+            acquisition.noteArrival(false);
+            acquisition.markAcquired();
+        }
         choice.ledger().wakeAll();
         if (passageZones.crossingsRemoveIf(known -> known.id().equals(crossing.id()))) {
             runtime.log("CROSSING_RETURNED crossing=" + crossing.id());

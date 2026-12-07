@@ -190,6 +190,11 @@ public final class HunterBranchControl {
         branch.reopenFrontiers();
     }
 
+    public void acquireNearestAfterEnd(double direction, boolean lookPastTheEnd) {
+        beginArrivalAcquisition(direction);
+        acquisition.noteSelectionEnd(lookPastTheEnd);
+    }
+
     public void reopenIsland(HunterSearchTarget island) {
         if (choice.ledger().reopen(session.dimension(),
             island.id())) runtime.log("BRANCH_REOPENED id=" + island.id() + " dim=" + session.dimension() + " was=" + HunterBranchLedger.UNREACHABLE);

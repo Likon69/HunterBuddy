@@ -23,6 +23,7 @@ final class HunterAcceptCrossSelection extends Action {
     private void startHere(String server, HunterDimension selected, List<HunterLineTrack> tracks) {
         String text = "selection: " + tracks.size() + " tracks, " + Math.round(HunterLineTracks.chunks(tracks) * 16) + " blocks";
         route.lineRun().detour().yieldToOrder();
+        route.crossingRun().crossingHold().noteLookOnly(false);
         route.pilot().cancelMapOrder();
         route.selection().cancel("replaced");
         route.lineRun().planSelectionHere(tracks, HunterLineTracks.heading(tracks.getFirst()), text, selected);
