@@ -6,6 +6,7 @@ import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasCoverage;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasMaps;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasPlan;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
+import com.hunterbuddy.behavior.hunter.route.line.HunterLineFrame;
 import com.hunterbuddy.behavior.hunter.route.line.HunterLineTrack;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
@@ -24,6 +25,8 @@ public final class HunterMapPlan {
     private HunterDimension shown;
     private Key published;
     private List<HunterLineTrack> corridorOf;
+    private List<HunterLineTrack> frameOf;
+    private int frameChunks;
     private HunterAtlasCoverage coverage;
     private record CoverageOf(long generation, int skipped, boolean live) {}
 
@@ -65,6 +68,7 @@ public final class HunterMapPlan {
         if (dimension == null) {
             published = null;
             corridorOf = null;
+            frameOf = null;
             coverage = null;
             coverageOf = null;
             return;
@@ -89,8 +93,13 @@ public final class HunterMapPlan {
         long compared = System.nanoTime();
         publishCorridor(server, dimension, key.tracks());
         long corridorDone = System.nanoTime();
-        HunterAtlasPlan plan = HunterAtlasPlan.withCoverage(route.lineRun().drawnTracks(), route.lineRun().transitLegs(), coverageOf(route).view(),
-            point == null ? null : point.cell());
+        List<HunterLineTrack> drawn = route.lineRun().drawnTracks();
+        if (!drawn.equals(frameOf)) {
+            frameChunks = HunterLineFrame.radius(drawn);
+            frameOf = drawn;
+        }
+        HunterAtlasPlan plan = HunterAtlasPlan.withCoverage(drawn, route.lineRun().transitLegs(), coverageOf(route).view(),
+            point == null ? null : point.cell(), frameChunks);
         long planDone = System.nanoTime();
         draw(server, dimension, plan);
         noteSlow(route, "published", started, returnPointDone, compared, corridorDone, planDone, System.nanoTime());

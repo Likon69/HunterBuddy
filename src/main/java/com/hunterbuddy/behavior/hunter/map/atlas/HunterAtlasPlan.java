@@ -70,11 +70,11 @@ public record HunterAtlasPlan(List<Block> blocks, List<List<Long>> route, List<L
     }
 
     public static HunterAtlasPlan of(List<HunterLineTrack> tracks, List<List<Long>> transit, Long returnCell) {
-        return withCoverage(tracks, transit, HunterAtlasCoverage.of(tracks, false).view(), returnCell);
+        return withCoverage(tracks, transit, HunterAtlasCoverage.of(tracks, false).view(), returnCell, HunterLineFrame.radius(tracks));
     }
 
-    public static HunterAtlasPlan withCoverage(List<HunterLineTrack> tracks, List<List<Long>> transit, HunterAtlasCoverage.View coverage, Long returnCell) {
-        return new HunterAtlasPlan(coverage.blocks(), legs(tracks), transit, coverage.percent(), coverage.plannedPercent(), returnCell, HunterLineFrame.radius(tracks));
+    public static HunterAtlasPlan withCoverage(List<HunterLineTrack> tracks, List<List<Long>> transit, HunterAtlasCoverage.View coverage, Long returnCell, int frameChunks) {
+        return new HunterAtlasPlan(coverage.blocks(), legs(tracks), transit, coverage.percent(), coverage.plannedPercent(), returnCell, frameChunks);
     }
 
     public String coverageLabel() {
