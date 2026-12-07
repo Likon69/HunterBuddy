@@ -66,7 +66,7 @@ public final class HunterMcp extends Module {
     private final McpTickGuard tickGuard = new McpTickGuard(reason -> HunterBuddyAddon.LOG.warn("HunterMcp {}", coords.relativeCopy().text(reason, "unknown")));
 
     public HunterMcp() {
-        super(HunterBuddyAddon.HUNT_CATEGORY, "hunter-mcp", "Observe and control HunterBot over authenticated local MCP HTTP.");
+        super(HunterBuddyAddon.UTILITY_CATEGORY, "hunter-mcp", "Observe and control HunterBot over authenticated local MCP HTTP.");
         runInMainMenu = true;
         ClientLifecycleEvents.CLIENT_STOPPING.register(ignored -> stop());
         ClientLifecycleEvents.CLIENT_STARTED.register(ignored -> { if (autoEnable.get() && !isActive()) toggle(); });
