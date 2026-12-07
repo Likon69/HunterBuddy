@@ -5,7 +5,7 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 public record HunterMapDimensionView(HunterDimension viewing, HunterDimension player) {
     public boolean editable() { return viewing != null && viewing == player; }
 
-    public boolean selectable() { return viewing != null && player != null; }
+    public boolean selectable() { return viewing == HunterDimension.NETHER && player != null; }
 
     public String viewingLabel() { return label(viewing); }
 

@@ -55,7 +55,9 @@ public final class HunterAtlasCanvas {
         default int textHeight() { return 9; }
         default boolean terrain(View view, HunterAtlasTerrain data) { return false; }
         default void overlays(View view, HunterAtlasOverlayLayers layers, HunterAtlasData.Bounds visible, Consumer<HunterAtlasTerrainTile.Rect> area) {
-            for (HunterAtlasOverlayLayers.Layer layer : HunterAtlasOverlayLayers.Layer.values()) layers.visible(layer, visible).forEach(area);
+            for (HunterAtlasOverlayLayers.Layer layer : HunterAtlasOverlayLayers.Layer.values()) {
+                if (layer != HunterAtlasOverlayLayers.Layer.FLOWN || view.history()) layers.visible(layer, visible).forEach(area);
+            }
         }
     }
     public record View(HunterGroundPoint center, double scale, HunterAtlasData.Bounds screen, double rotation, boolean history, int hiddenMarkers) {
@@ -116,7 +118,7 @@ public final class HunterAtlasCanvas {
             surface.line(new Segment(a.x(), a.z(), b.x(), b.z()), HIGHWAY_COLOR, 1, 0, false);
         }
         surface.overlays(view, atlas.overlayLayers(), bounds(1), rect -> area(rect, 1, rect.color()));
-        PlanOrigin origin = atlas.lineThere() && !atlas.lineHere() ? PlanOrigin.PROJECTED : PlanOrigin.LOCAL;
+        PlanOrigin origin = atlas.lineThere() && !atlas.lineHere() && atlas.dimension() != HunterDimension.NETHER ? PlanOrigin.PROJECTED : PlanOrigin.LOCAL;
         for (HunterAtlasScene.Path path : frame.paths()) {
             if (projectedPlanPath(origin, path)) continue;
             HunterAtlasScene.Hit hit = path.hit();
@@ -232,7 +234,7 @@ public final class HunterAtlasCanvas {
             if (distance < nearest || distance == nearest && selected.contains(hit.line().id())) {
                 nearest = distance;
                 nearestId = hit.line().id();
-                if (distance < HOVER_PIXELS || trail && distance <= hit.halfWidth() * view.scale()) hover = new Hover(hit.line(), hit.role().label, hit.role());
+                if (distance < HOVER_PIXELS || trail) hover = new Hover(hit.line(), hit.role().label, hit.role());
             }
         }
         return hover;
