@@ -23,7 +23,7 @@ public final class HunterCrossingValue {
         Map<String, Double> byClass = byClass(candidate, learning);
         double probability = weakOnly(candidate) ? 0 : adjusted(candidate, union(byClass));
         HunterEconomics economics = new HunterEconomics(cost.seconds(), gain.seconds(), detourSeconds(candidate));
-        return new HunterVerdict(economics.expected(probability) > 0, probability, byClass, economics);
+        return new HunterVerdict(economics.expected(probability) > 0, probability, economics);
     }
 
     boolean weakOnly(HunterCandidate candidate) {

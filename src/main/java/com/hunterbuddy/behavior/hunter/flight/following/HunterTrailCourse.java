@@ -11,7 +11,6 @@ import com.hunterbuddy.behavior.hunter.flight.travel.HunterNativeTargetWait;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterSettings;
-import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionPlan;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCellKnowledge;
 import com.hunterbuddy.behavior.mc.flight.FlightPlan;
@@ -33,7 +32,7 @@ public final class HunterTrailCourse extends HunterNativeCourse {
     private final HunterRoute route;
 
     HunterTrailCourse(HunterRoute route, FlightPlan plan, Supplier<BlockPos> destination) {
-        super(plan, route.settings(), destination, route.runtime()::log, route.flightDistance(),
+        super(plan, route.settings(), destination, route.runtime()::log,
             () -> route.crossingRun().flightHeld(route.session().dimension()), route.crossingRun().ascentShaft()::contains, route.lava()::onEscapePlatform,
             HunterTravelTree.portalTakeoff(route, plan));
         this.route = route;
@@ -49,12 +48,6 @@ public final class HunterTrailCourse extends HunterNativeCourse {
     }
 
     public void markCommandStale() { staleCommand = commandState().commanded(); }
-
-    @Override
-    public String selectionTrace() {
-        HunterSelectionPlan selected = route.selection().plan();
-        return selected == null ? "none" : (selected.index() + 1) + "/" + selected.steps().size() + ":" + selected.vertex();
-    }
 
     private boolean commandCurrent() {
         BlockPos goal = destination().get();

@@ -12,14 +12,6 @@ import java.util.function.Consumer;
 final class HunterLinePlanReport {
     private HunterLinePlanReport() {}
 
-    static void legs(HunterBandSkeleton.Route route, Consumer<String> log) {
-        for (HunterBandSkeleton.Leg leg : route.legs()) {
-            double length = 0;
-            for (int at = 1; at < leg.points().size(); at++) length += Math.hypot(leg.points().get(at)[0] - leg.points().get(at - 1)[0], leg.points().get(at)[1] - leg.points().get(at - 1)[1]);
-            log.accept(String.format(Locale.ROOT, "LINE_LEG kind=%s points=%d length=%.1f", leg.kind(), leg.points().size(), length));
-        }
-    }
-
     static void pockets(List<HunterLineTrack> tracks, int view, Consumer<String> log) {
         long started = System.nanoTime();
         List<HunterLinePockets.Result> results = measured(tracks, view);

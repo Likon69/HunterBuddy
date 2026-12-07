@@ -70,8 +70,6 @@ public final class HunterSkipMemory {
     private final HunterEndRetention ends;
     private final HunterMotifRetention motifs;
     private final Set<String> unknownPaths = new HashSet<>();
-    private final Map<String, String> decided = new HashMap<>();
-    private final Map<String, HunterCrossingEligibility.Verdict> zoned = new HashMap<>();
     private final HunterCrossingEligibility eligibility;
     private final Map<String, List<String>> classified = new HashMap<>();
     private long valuesAt = -VALUE_REFRESH_TICKS;
@@ -150,10 +148,7 @@ public final class HunterSkipMemory {
     }
 
     boolean eligible(HunterNode node) {
-        HunterCrossingEligibility.Verdict verdict = eligibility.of(node);
-        if (!verdict.equals(zoned.put(identity(node), verdict))) runtime.log("CROSSING_ZONE node=" + node.id() + " zone=" + verdict.mode()
-            + " eligible=" + verdict.eligible() + " reason=" + verdict.reason());
-        return verdict.eligible();
+        return eligibility.of(node).eligible();
     }
 
     private static boolean always(HunterNode node) {
@@ -174,19 +169,6 @@ public final class HunterSkipMemory {
         HunterVerdict verdict = crossingLearning.crossingValue().evaluate(candidate, crossingLearning.knowledge().learning(),
             crossingLearning.knowledge().cost(), crossingLearning.knowledge().gain());
         node.noteCrossingDecision(verdict.cross() ? HunterCrossingValue.CROSS : HunterCrossingValue.OBSERVE, verdict.ratio());
-        String line = verdict.describe(node.id());
-        if (crossingLearning.crossingValue().weakOnly(candidate)) line += " reason=weak-only";
-        if (pathUnknown) line += " detour=unknown cell=" + blockingCell(node);
-        if (!line.equals(decided.put(identity(node), line))) runtime.log("SIGNAL_DECISION " + line);
-    }
-
-    private String blockingCell(HunterNode node) {
-        HunterGrid grid = runtime.regions().grid(node.dimension());
-        if (grid == null) return "unknown";
-        if (!grid.wasReceived(HunterCell.key(node.chunkX(), node.chunkZ()))) return "not-received";
-        if (navigation.era(grid, node.dimension(), node.chunkX(), node.chunkZ()) == ChunkEra.UNSEEN) return "received-unclassified";
-        if (!navigation.allowed(grid, node.dimension(), node.chunkX(), node.chunkZ())) return "excluded:not-near-trail";
-        return "unknown";
     }
 
     public List<String> classesOf(HunterNode node) {
@@ -341,7 +323,7 @@ public final class HunterSkipMemory {
 
     private boolean dueNow(HunterNode node) {
         String reason = dueNowReason(node);
-        if (reason != null) activity.noteNotNow(node, reason, "unknown");
+        if (reason != null) activity.noteNotNow(node, reason);
         return reason == null;
     }
 
@@ -366,7 +348,7 @@ public final class HunterSkipMemory {
         boolean known = knownPath(node, cells);
         if (!known) {
             activity.noteBlocked(node);
-            activity.noteNotNow(node, "known-path", "false");
+            activity.noteNotNow(node, "known-path");
         }
         else activity.noteKnownPath(node);
         return known;
@@ -509,7 +491,7 @@ public final class HunterSkipMemory {
         this.branch = branch; this.choice = choice; this.passageZones = passageZones; this.hold = hold; this.exits = exits; this.navigation = navigation;
         this.session = session; this.player = player; this.runState = runState; this.crossingLearning = crossingLearning; this.userPortals = userPortals;
         this.settings = settings; this.runtime = runtime; this.world = world;
-        activity = new HunterCrossingActivity(session, world, runtime, navigation);
+        activity = new HunterCrossingActivity(session, world);
         HunterMotifRules rules = new HunterMotifRules(settings, runtime::log, runtime::lavaColumns);
         eligibility = new HunterCrossingEligibility(this::overworldTrailExhausted);
         ends = new HunterEndRetention(() -> java.util.Collections.unmodifiableList(skips), skips::add, passageZones, navigation, session, player, runState, runtime);

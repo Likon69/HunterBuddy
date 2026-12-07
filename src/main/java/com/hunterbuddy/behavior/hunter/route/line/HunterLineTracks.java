@@ -35,10 +35,6 @@ public final class HunterLineTracks {
         return new Projection(from.project(1), settings.decimal("air-arrival-blocks") / BLOCKS_PER_CHUNK, viewDistance);
     }
 
-    public static List<HunterLineTrack> of(HunterSelectionChains.Input input, Projection projection, Consumer<String> log) {
-        return of(HunterSelectionChains.of(input, log), projection);
-    }
-
     record Piece(String id, Set<Long> band, HunterBandSkeleton.Route route) {}
 
     public static List<HunterLineTrack> of(List<HunterSelectionChains.Chain> chains, Projection projection) { return of(chains, projection, ignored -> { }); }
@@ -59,7 +55,6 @@ public final class HunterLineTracks {
         List<HunterBandSkeleton.Route> routes = new ArrayList<>();
         for (Piece piece : pieces(chains, projection)) {
             piece.route().notes().forEach(log);
-            HunterLinePlanReport.legs(piece.route(), log);
             routes.add(piece.route());
             tracks.add(track(piece, projection, claimed));
         }

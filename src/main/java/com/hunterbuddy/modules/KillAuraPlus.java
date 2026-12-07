@@ -568,7 +568,6 @@ public class KillAuraPlus extends Module {
 
     private long lastPausedLogMs;
     private int targetLogTimer;
-    private String lastReleaseReason;
 
     public KillAuraPlus() {
         super(HunterBuddyAddon.UTILITY_CATEGORY, "kill-aura-plus",
@@ -597,7 +596,6 @@ public class KillAuraPlus extends Module {
         ticksSinceAim = 0;
         lastPausedLogMs = 0;
         targetLogTimer = 0;
-        lastReleaseReason = null;
     }
 
     @Override
@@ -625,10 +623,7 @@ public class KillAuraPlus extends Module {
 
         String pauseReason = runningReason();
         if (pauseReason != null) {
-            if (log.get()) {
-                logPaused(pauseReason);
-                logRelease("not running");
-            }
+            if (log.get()) logPaused(pauseReason);
             release();
             return;
         }
@@ -636,20 +631,17 @@ public class KillAuraPlus extends Module {
         gather();
 
         if (targets.isEmpty()) {
-            if (log.get()) logRelease("no targets");
             release();
             return;
         }
 
         Entity target = choose();
         if (target == null) {
-            if (log.get()) logRelease("choose null");
             release();
             return;
         }
 
         current = target;
-        lastReleaseReason = null;
 
         long now = System.currentTimeMillis();
         int selected = mc.player.getInventory().getSelectedSlot();
@@ -801,12 +793,6 @@ public class KillAuraPlus extends Module {
 
         lastPausedLogMs = now;
         HunterBuddyAddon.LOG.info("[KillAuraPlus] paused reason={}", reason);
-    }
-
-    private void logRelease(String reason) {
-        if (reason.equals(lastReleaseReason)) return;
-        lastReleaseReason = reason;
-        HunterBuddyAddon.LOG.info("[KillAuraPlus] release reason={}", reason);
     }
 
     private void logTarget(Entity target, double goalYaw, boolean aimed, boolean hit) {

@@ -12,7 +12,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Consumer;
 import java.util.function.LongPredicate;
 
 public final class HunterSelectionChains {
@@ -28,7 +27,7 @@ public final class HunterSelectionChains {
 
     private record End(int piece, boolean tail) {}
 
-    private record Joined(List<Piece> pieces, Map<End, End> links, LongPredicate trail, Consumer<String> log) {}
+    private record Joined(List<Piece> pieces, Map<End, End> links, LongPredicate trail) {}
 
     private HunterSelectionChains() {}
 
@@ -45,9 +44,9 @@ public final class HunterSelectionChains {
         return new Chain(List.of(axis.id()), axis.cells(), HunterSelectionCorridor.band(axis.cells(), axis.width(), trail, closing), axis.width());
     }
 
-    public static List<Chain> of(Input input, Consumer<String> log) {
-        List<Piece> retained = retained(pieces(input), log);
-        Joined joined = new Joined(retained, joins(retained, input.junctions()), input.trail(), log);
+    public static List<Chain> of(Input input) {
+        List<Piece> retained = retained(pieces(input));
+        Joined joined = new Joined(retained, joins(retained, input.junctions()), input.trail());
         List<Chain> chains = new ArrayList<>();
         Set<Integer> used = new HashSet<>();
         for (int index = 0; index < retained.size(); index++) {
@@ -73,16 +72,13 @@ public final class HunterSelectionChains {
         return pieces;
     }
 
-    private static List<Piece> retained(List<Piece> pieces, Consumer<String> log) {
+    private static List<Piece> retained(List<Piece> pieces) {
         List<Piece> longestFirst = new ArrayList<>(pieces);
         longestFirst.sort(Comparator.comparingInt((Piece piece) -> -piece.band().size()));
         HunterSelectionTwins kept = new HunterSelectionTwins();
         Set<Piece> retained = new HashSet<>();
         for (Piece piece : longestFirst) {
-            if (kept.covers(piece.cells())) {
-                log.accept("LINE_CHAIN_SEEN id=" + piece.id() + " the whole axis lies within the half width of a retained piece");
-                continue;
-            }
+            if (kept.covers(piece.cells())) continue;
             kept.keep(piece.cells(), piece.width());
             retained.add(piece);
         }
@@ -130,9 +126,7 @@ public final class HunterSelectionChains {
             cells.addAll(enter.tail() ? piece.cells().reversed() : piece.cells());
             band.addAll(piece.band());
             width = Math.max(width, piece.width());
-            End next = joined.links().get(new End(enter.piece(), !enter.tail()));
-            if (next != null) joined.log().accept("LINE_CHAIN_JUNCTION from=" + piece.id() + " to=" + joined.pieces().get(next.piece()).id());
-            enter = next;
+            enter = joined.links().get(new End(enter.piece(), !enter.tail()));
         }
         return new Chain(ids, cells, band, width);
     }

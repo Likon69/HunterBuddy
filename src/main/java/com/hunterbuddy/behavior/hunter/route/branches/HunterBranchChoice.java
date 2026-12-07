@@ -412,10 +412,7 @@ public final class HunterBranchChoice {
         if (deferred(branch.id())) { fieldPending = true; fieldPendingWhy = "deferred-after-wait id=" + branch.id(); return false; }
         if (Double.isNaN(length)) { waitingIds.add(branch.id()); fieldPending = true; fieldPendingWhy = "path-computation-running id=" + branch.id(); return false; }
         if (Double.isFinite(length)) { unknownFrontiers.remove(branch.id()); return true; }
-        if (unknownFrontiers.add(branch.id())) {
-            runtime.log("FRONTIER_SKIPPED_UNKNOWN_PATH id=" + branch.id() + " distance=" + navigation.distance(branch.target())
-                + " reason=" + navigation.unreachableReason(branch.target()));
-        }
+        unknownFrontiers.add(branch.id());
         return false;
     }
 

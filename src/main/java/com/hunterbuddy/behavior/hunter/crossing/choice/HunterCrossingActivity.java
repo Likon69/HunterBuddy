@@ -1,12 +1,9 @@
 package com.hunterbuddy.behavior.hunter.crossing.choice;
 
-import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNavigation;
-import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteSession;
 import static com.hunterbuddy.behavior.hunter.crossing.choice.HunterSkipMemory.identity;
 
-import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNode;
 import java.util.HashMap;
 import java.util.Map;
@@ -14,8 +11,6 @@ import java.util.Map;
 final class HunterCrossingActivity {
     private final HunterRouteSession session;
     private final WorldReader world;
-    private final HunterRouteRuntime runtime;
-    private final HunterNavigation navigation;
 
     private final Map<String, String> notNow = new HashMap<>();
     private HunterNode observedNext;
@@ -40,15 +35,13 @@ final class HunterCrossingActivity {
 
     void noteNotNow(String reason, Iterable<HunterNode> skips) {
         observedNext = null;
-        for (HunterNode node : skips) noteNotNow(node, reason, "unknown");
+        for (HunterNode node : skips) noteNotNow(node, reason);
     }
 
-    void noteNotNow(HunterNode node, String reason, String knownPath) {
+    void noteNotNow(HunterNode node, String reason) {
         if (node.dimension() != session.dimension() || node.skip() != null || node.late() || node.kind() == HunterNode.Kind.END || !world.available()) return;
         if (HunterCrossingValue.CROSS.equals(node.decision()) || node.square() == HunterNode.Square.SEEN_PORTAL) { observedWait = reason; waitNode = node; }
-        if (reason.equals(notNow.put(identity(node), reason))) return;
-        runtime.log("CROSS_NOT_NOW node=" + node.id() + " reason=" + reason
-            + " distanceChunks=" + navigation.distance(HunterCell.key(node.chunkX(), node.chunkZ())) + " knownPath=" + knownPath);
+        notNow.put(identity(node), reason);
     }
 
     public HunterNode activityNext() {
@@ -79,11 +72,9 @@ final class HunterCrossingActivity {
         };
     }
 
-    HunterCrossingActivity(HunterRouteSession session, WorldReader world, HunterRouteRuntime runtime, HunterNavigation navigation) {
+    HunterCrossingActivity(HunterRouteSession session, WorldReader world) {
         this.session = session;
         this.world = world;
-        this.runtime = runtime;
-        this.navigation = navigation;
     }
 
 }

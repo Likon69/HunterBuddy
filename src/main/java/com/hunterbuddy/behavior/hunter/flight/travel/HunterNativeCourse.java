@@ -26,7 +26,6 @@ public class HunterNativeCourse {
     private final HunterSettings settings;
     private final Supplier<BlockPos> destination;
     private final Consumer<String> log;
-    private final HunterFlightDistance flightDistance;
     private final HunterRetargetRule retargets;
     private final java.util.function.BooleanSupplier flightHeld;
     private final HunterNativeTakeoff takeoffState = new HunterNativeTakeoff();
@@ -41,7 +40,7 @@ public class HunterNativeCourse {
     private static final int TAKEOFF_PILLAR_BLOCKS = 3;
 
     public HunterNativeCourse(FlightPlan plan, HunterSettings settings, Supplier<BlockPos> destination,
-                              Consumer<String> log, HunterFlightDistance flightDistance, java.util.function.BooleanSupplier flightHeld,
+                              Consumer<String> log, java.util.function.BooleanSupplier flightHeld,
                               java.util.function.Predicate<BlockPos> ownShaft, java.util.function.Predicate<Sensors> ownPlatform, HunterPortalPlatformTakeoff portalTakeoff) {
         this.portalTakeoff = portalTakeoff;
         this.plan = plan;
@@ -51,7 +50,6 @@ public class HunterNativeCourse {
         this.settings = settings;
         this.destination = destination;
         this.log = log;
-        this.flightDistance = flightDistance;
         retargets = new HunterRetargetRule(settings);
     }
 
@@ -70,7 +68,6 @@ public class HunterNativeCourse {
     public BlockPos nextTarget(HunterNativeTargetWait wait) { return wait.observe(destination.get()); }
 
     public boolean initialTargetRequired() { return true; }
-    public String selectionTrace() { return "none"; }
 
     public String retargetReason(TickContext ctx, BlockPos desired, double heading) {
         return retargets.reason(distanceToCommanded(ctx.sensors()), turnTo(heading), deviationFromCommanded(desired), ctx.tick());
@@ -179,8 +176,6 @@ public class HunterNativeCourse {
     public Supplier<BlockPos> destination() { return destination; }
 
     public Consumer<String> log() { return log; }
-
-    HunterFlightDistance flightDistance() { return flightDistance; }
 
     public HunterRetargetRule retargets() { return retargets; }
 

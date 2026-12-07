@@ -15,7 +15,7 @@ import java.util.Set;
 public final class HunterBandSkeleton {
     public record Leg(HunterRouteKind kind, List<double[]> points, double yield) {}
 
-    public record Route(List<Leg> legs, List<Leg> pruned, double trunkYield, List<String> notes) {}
+    public record Route(List<Leg> legs, List<Leg> pruned, List<String> notes) {}
 
     private enum Kind { LOOP, ARM }
 
@@ -57,17 +57,15 @@ public final class HunterBandSkeleton {
         double toA = Math.hypot(a % width - near % width, a / width - near / width), toB = Math.hypot(b % width - near % width, b / width - near / width);
         List<Integer> trunk = toA <= toB ? graph.path(a, b, every) : graph.path(b, a, every);
         coverage.cover(trunk);
-        double trunkLength = graph.length(trunk);
-        double trunkYield = trunkLength == 0 ? 0 : coverage.cells() / trunkLength;
         Set<Integer> pool = new HashSet<>(every);
         pool.removeAll(trunk);
-        List<Insertion> insertions = insertionsOn(trunk, pool, trunkYield);
-        return new Route(assemble(trunk, insertions, HunterRouteKind.TRUNK), List.copyOf(pruned), trunkYield, List.copyOf(notes));
+        List<Insertion> insertions = insertionsOn(trunk, pool);
+        return new Route(assemble(trunk, insertions, HunterRouteKind.TRUNK), List.copyOf(pruned), List.copyOf(notes));
     }
 
     private Route straight(long hint) {
         double[] point = {HunterCell.x(hint) + 0.5, HunterCell.z(hint) + 0.5};
-        return new Route(List.of(new Leg(HunterRouteKind.TRUNK, List.of(point), 0)), List.of(), 0, List.of());
+        return new Route(List.of(new Leg(HunterRouteKind.TRUNK, List.of(point), 0)), List.of(), List.of());
     }
 
     private List<Integer> rejoin(List<Integer> host, int at, List<Integer> arm) {
@@ -80,7 +78,7 @@ public final class HunterBandSkeleton {
         return points;
     }
 
-    private List<Insertion> insertionsOn(List<Integer> host, Set<Integer> pool, double trunkYield) {
+    private List<Insertion> insertionsOn(List<Integer> host, Set<Integer> pool) {
         Map<Integer, Integer> hostIndex = new HashMap<>();
         for (int at = 0; at < host.size(); at++) hostIndex.putIfAbsent(host.get(at), at);
         List<Insertion> found = new ArrayList<>();
@@ -93,13 +91,13 @@ public final class HunterBandSkeleton {
             if (contacts.isEmpty()) continue;
             int first = Collections.min(contacts.values()), last = Collections.max(contacts.values());
             Attachment attachment = new Attachment(component, contacts, first, last);
-            Insertion insertion = last - first > CONTACT_GAP ? loop(host, attachment, trunkYield) : arm(host, attachment, trunkYield);
+            Insertion insertion = last - first > CONTACT_GAP ? loop(host, attachment) : arm(host, attachment);
             if (insertion != null) found.add(insertion);
         }
         return found;
     }
 
-    private Insertion loop(List<Integer> host, Attachment attachment, double trunkYield) {
+    private Insertion loop(List<Integer> host, Attachment attachment) {
         Set<Integer> component = attachment.component();
         int first = attachment.first(), last = attachment.last();
         int a = pixelAt(attachment.contacts(), first), b = pixelAt(attachment.contacts(), last);
@@ -111,14 +109,14 @@ public final class HunterBandSkeleton {
         rest.removeAll(path);
         notes.add(String.format(Locale.ROOT, "LINE_LOOP from=%d to=%d length=%.1f", first, last, graph.length(path)));
         coverage.cover(path);
-        return new Insertion(first, last, Kind.LOOP, path, insertionsOn(path, rest, trunkYield));
+        return new Insertion(first, last, Kind.LOOP, path, insertionsOn(path, rest));
     }
 
     private static int pixelAt(Map<Integer, Integer> contacts, int position) {
         return contacts.entrySet().stream().filter(entry -> entry.getValue() == position).findFirst().orElseThrow().getKey();
     }
 
-    private Insertion arm(List<Integer> host, Attachment attachment, double trunkYield) {
+    private Insertion arm(List<Integer> host, Attachment attachment) {
         Set<Integer> component = attachment.component();
         int at = attachment.first();
         int anchor = pixelAt(attachment.contacts(), at);
@@ -130,8 +128,6 @@ public final class HunterBandSkeleton {
         double gain = length == 0 ? 0 : coverage.fresh(spine) / (2 * length);
         double radius = distance[host.get(at)];
         boolean kept = length - radius > radius;
-        notes.add(String.format(Locale.ROOT, "LINE_BRANCH %s length=%.1f radius=%.1f beyondTheBody=%.1f pixels=%d yield=%.2f trunkYield=%.2f",
-            kept ? "kept" : "pruned", length, radius, length - radius, component.size(), gain, trunkYield));
         if (!kept) {
             pruned.add(new Leg(HunterRouteKind.FORTH, smooth(spine), gain));
             return null;
@@ -139,7 +135,7 @@ public final class HunterBandSkeleton {
         coverage.cover(spine);
         Set<Integer> rest = new HashSet<>(component);
         rest.removeAll(spine);
-        return new Insertion(at, at, Kind.ARM, spine, insertionsOn(spine, rest, trunkYield));
+        return new Insertion(at, at, Kind.ARM, spine, insertionsOn(spine, rest));
     }
 
     private List<Leg> assemble(List<Integer> host, List<Insertion> insertions, HunterRouteKind kind) {

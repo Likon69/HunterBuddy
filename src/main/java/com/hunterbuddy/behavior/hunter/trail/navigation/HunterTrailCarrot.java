@@ -47,9 +47,7 @@ public final class HunterTrailCarrot {
 
     public boolean blockedAhead() { return blockedAhead; }
 
-    public boolean extended() { return extended; }
-
-    public double threshold() { return minimum.getAsDouble() + GOAL_ROUNDING_MARGIN; }
+    private double threshold() { return minimum.getAsDouble() + GOAL_ROUNDING_MARGIN; }
 
     HunterPathResult<List<HunterGroundPoint>> carrot(HunterGroundPoint from, double direction, double distance, HunterGroundPoint goal) {
         Reach reach = new Reach(distance, this::openAlongTrail);

@@ -274,7 +274,6 @@ public final class HunterKnownPaths {
     private void reach(HunterGrid grid, HunterDimension dimension, double x, double z, long target) {
         long tick = clockTick.getAsLong();
         if (budgetTick != tick) { budgetTick = tick; spent = 0; }
-        long began = System.nanoTime();
         if (this.grid != grid || this.dimension != dimension || costs.isEmpty()
             || Math.hypot(HunterCell.x(start) + .5 - x, HunterCell.z(start) + .5 - z) > radius.getAsInt()
             || finished() && tick - startedTick > Math.max(fieldAge.getAsInt(), FIELD_CELLS / TICK_CELLS + 1)) {
@@ -287,8 +286,6 @@ public final class HunterKnownPaths {
             spent++;
             expand(open.polledCell(), open.polledCost());
         }
-        log.accept("KNOWN_FIELD cells=" + settled.size() + " settled=" + settled.contains(target)
-            + " ms=" + Math.round((System.nanoTime() - began) / 100_000.0) / 10.0 + " ticks=" + (tick - startedTick + 1) + " tickCells=" + spent);
         if (!settled.contains(target) && finished() && tick - startedTick > Math.max(fieldAge.getAsInt(), FIELD_CELLS / TICK_CELLS + 1)) {
             restart(grid, dimension, HunterCell.key((int) Math.floor(x), (int) Math.floor(z)), tick);
             reach(grid, dimension, x, z, target);

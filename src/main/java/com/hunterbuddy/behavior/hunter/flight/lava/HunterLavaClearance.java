@@ -3,7 +3,6 @@ package com.hunterbuddy.behavior.hunter.flight.lava;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterGroundBelow;
 import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
 import java.util.List;
-import java.util.OptionalInt;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.IntSupplier;
@@ -29,11 +28,6 @@ public final class HunterLavaClearance {
         if (highestSurface == NO_LAVA) return y;
         int required = Math.min(HIGHEST_GOAL_Y, highestSurface + clearance.getAsInt());
         return Math.max(y, required);
-    }
-
-    public OptionalInt gap(int y, int feetY, List<HunterGroundPoint> path) {
-        int highest = highestLavaSurface(feetY, path);
-        return highest == NO_LAVA ? OptionalInt.empty() : OptionalInt.of(y - highest);
     }
 
     private int highestLavaSurface(int feetY, List<HunterGroundPoint> path) {

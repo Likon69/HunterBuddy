@@ -68,7 +68,7 @@ public final class HunterSelectionPlanner {
 
     public static Plan compute(HunterSelectionChains.Input input, HunterLineTracks.Projection projection) {
         List<String> log = new ArrayList<>();
-        List<HunterSelectionChains.Chain> chains = HunterSelectionChains.of(input, log::add);
+        List<HunterSelectionChains.Chain> chains = HunterSelectionChains.of(input);
         Set<Long> band = new HashSet<>();
         for (HunterSelectionChains.Chain chain : chains) band.addAll(chain.band());
         return new Plan(chains, HunterLineTracks.of(chains, projection, log::add), band, List.copyOf(log));

@@ -28,7 +28,6 @@ import com.hunterbuddy.behavior.nodes.flight.BaritoneElytraTo;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.OptionalInt;
 import java.util.Set;
 import net.minecraft.util.math.BlockPos;
 
@@ -38,7 +37,6 @@ final class HunterFlightCarrot {
     private static final int EXCEPTION_LIMIT_TICKS = 20;
     private final HunterRoute route;
     private final HunterTrailCarrot trail;
-    private final HunterFlightOwnerNote owner;
     private final HunterFollowCarrot follow;
     private final HunterAirApproach approach;
     private final HunterCruiseAltitude altitude;
@@ -50,7 +48,6 @@ final class HunterFlightCarrot {
     private BlockPos desired;
     private HunterTrailCarrot.Goal pointGoal;
     private List<HunterGroundPoint> lavaPath;
-    private OptionalInt lavaGap = OptionalInt.empty();
     private long trailLoggedAt = -TRAIL_LOG_TICKS;
     private long raisedLoggedAt = -TRAIL_LOG_TICKS;
     private HunterGoalSource source = HunterGoalSource.BRANCH;
@@ -74,7 +71,6 @@ final class HunterFlightCarrot {
         pending = new HunterGoalPending(route.runtime()::log);
         altitude = new HunterCruiseAltitude(route.world());
         this.trail = trail;
-        owner = new HunterFlightOwnerNote(route);
         follow = new HunterFollowCarrot(route);
         approach = new HunterAirApproach(route, () -> approachPoint);
     }
@@ -121,7 +117,6 @@ final class HunterFlightCarrot {
             plan.course().followDestination(desired);
             route.pilot().noteGoal(desired);
             keepDesired();
-            owner.note(sensors, desired);
             exceptionTicks = 0;
             lastExceptionTick = Long.MIN_VALUE;
         } catch (RuntimeException ex) {
@@ -227,7 +222,6 @@ final class HunterFlightCarrot {
             .map(cell -> new HunterGroundPoint(HunterCell.x(cell) * 16.0 + 8, HunterCell.z(cell) * 16.0 + 8)).toList();
         HunterPathResult<List<HunterGroundPoint>> result = trail.toward(new HunterGroundPoint(sensors.x(), sensors.z()),
             pointGoal, distance, onward);
-        logCarrotSide(result, sensors);
         return aimed(result, sensors, distance);
     }
 
@@ -357,16 +351,9 @@ final class HunterFlightCarrot {
     }
 
     private BlockPos lavaCleared(BlockPos carrot, Sensors sensors) {
-        if (lavaPath == null) {
-            lavaGap = OptionalInt.empty();
-            return carrot;
-        }
-        BlockPos cleared = new BlockPos(carrot.getX(), route.lava().lavaClearance().raise(carrot.getY(), sensors.feetY(), lavaPath), carrot.getZ());
-        lavaGap = route.lava().lavaClearance().gap(cleared.getY(), sensors.feetY(), lavaPath);
-        return cleared;
+        if (lavaPath == null) return carrot;
+        return new BlockPos(carrot.getX(), route.lava().lavaClearance().raise(carrot.getY(), sensors.feetY(), lavaPath), carrot.getZ());
     }
-
-    String lavaGapNote() { return " lavaGap=" + (lavaGap.isPresent() ? String.valueOf(lavaGap.getAsInt()) : "none"); }
 
     private BlockPos outOfBlocks(BlockPos carrot) {
         if (route.session().dimension() == HunterDimension.NETHER || !route.world().loaded(carrot) || open(carrot)) return carrot;
@@ -392,13 +379,6 @@ final class HunterFlightCarrot {
             return desired;
         }
         return plan.course().destination(); }
-
-    private void logCarrotSide(HunterPathResult<List<HunterGroundPoint>> result, Sensors sensors) {
-        if (!second.open()) return;
-        String distance = result instanceof HunterPathResult.Ready<List<HunterGroundPoint>> ready && !ready.value().isEmpty()
-            ? String.valueOf(Math.round(ready.value().getLast().distanceTo(new HunterGroundPoint(sensors.x(), sensors.z())) * 10) / 10.0) : "none";
-        route.runtime().log("CARROT_SIDE side=" + (trail.extended() ? "extended" : "path") + " distance=" + distance + " threshold=" + trail.threshold());
-    }
 
     private void logTrailCarrot(double distance, BlockPos carrot) {
         if (route.runState().clockTick() - trailLoggedAt < TRAIL_LOG_TICKS) return;

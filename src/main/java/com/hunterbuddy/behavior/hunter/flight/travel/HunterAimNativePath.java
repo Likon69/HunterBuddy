@@ -28,7 +28,7 @@ public final class HunterAimNativePath extends Action {
             if (desired == null) return course.initialTargetRequired()
                 ? new Running("waiting for the first known-terrain flight target") : Success.INSTANCE;
             double heading = Math.atan2(desired.getZ() - ctx.sensors().z(), desired.getX() - ctx.sensors().x());
-            course.commandState().aim(course, desired, heading);
+            course.commandState().aim(desired, heading);
             course.retargets().noteSent(ctx.tick());
             ctx.bb().set(ctx.owner(), HunterNativeCourse.destinationKey(), course.commandState().commanded());
             return Success.INSTANCE;

@@ -32,7 +32,7 @@ public enum HunterJournalTab {
             || key.contains("REFUS") || key.contains("FAILED")) return ERRORS;
         if (startsWithAny(key, "NATIVE_", "FLIGHT", "LANDING", "TAKEOFF")) return FLIGHT;
         if (key.equals("FOLLOW") || startsWithAny(key, "ROUTE_", "BRANCH_", "FRONTIER_", "ANCHOR_", "SKIP_",
-            "STOP_POINT", "INSPECT", "CROSSING_", "SIGNAL_DECISION", "SIGNAL_STOP_RETAINED", "SIGNAL_LEARNED")) return ROUTE;
+            "STOP_POINT", "INSPECT", "CROSSING_", "SIGNAL_STOP_RETAINED", "SIGNAL_LEARNED")) return ROUTE;
         if (key.startsWith("REGEAR_")) return REGEAR;
         if (startsWithAny(key, "PORTAL_", "CHECK", "PASSAGE")) return PORTAL;
         if (key.startsWith("FOUND")) return FOUND;

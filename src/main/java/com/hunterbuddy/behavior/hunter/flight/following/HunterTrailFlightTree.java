@@ -56,7 +56,6 @@ public final class HunterTrailFlightTree {
         HunterFlightCarrot carrot = new HunterFlightCarrot(route);
         plan.pilot().observeWith(ctx -> carrot.observe(ctx.sensors(), plan));
         HunterNativeCourse course = new HunterTrailCourse(route, plan, carrot::desired);
-        course.commandState().trackSendNote(carrot::lavaGapNote);
         return HunterNativeTravelTree.landing(course);
     }
 

@@ -125,8 +125,6 @@ public final class BaritoneBridge {
     public void flyTo(BlockPos destination) {
         var player = net.minecraft.client.MinecraftClient.getInstance().player;
         lastSentDistance = player == null ? Double.NaN : Math.sqrt(player.getBlockPos().getSquaredDistance(destination));
-        com.hunterbuddy.HunterBuddyAddon.LOG.info("HunterBot ELYTRA_GOAL_SENT pos=" + destination.getX() + "," + destination.getY() + "," + destination.getZ()
-            + " dist=" + Math.round(lastSentDistance));
         com.hunterbuddy.behavior.mc.flight.FlightEvents.note("elytra-pathTo");
         requireInstance().getElytraProcess().pathTo(destination);
     }

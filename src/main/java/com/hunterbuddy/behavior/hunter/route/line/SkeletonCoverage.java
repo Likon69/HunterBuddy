@@ -19,7 +19,6 @@ final class SkeletonCoverage {
         this.view = view;
     }
 
-    int cells() { return covered.size(); }
 
     void cover(List<Integer> path) { for (int pixel : path) covered.addAll(disc(pixel)); }
 
