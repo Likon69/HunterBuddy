@@ -9,6 +9,7 @@ final class HunterChunkBits {
     static final int WORDS = HunterRegion.CHUNKS * HunterRegion.CHUNKS / Long.SIZE;
     private final Long2ObjectOpenHashMap<long[]> regions = new Long2ObjectOpenHashMap<>();
     private boolean changed;
+    private long revision;
 
     void add(long chunk) {
         int bit = bit(chunk);
@@ -16,10 +17,21 @@ final class HunterChunkBits {
         long[] words = regions.computeIfAbsent(region(chunk), ignored -> new long[WORDS]);
         long before = words[word];
         words[word] = before | 1L << bit % Long.SIZE;
-        changed |= words[word] != before;
+        if (words[word] != before) {
+            changed = true;
+            revision++;
+        }
     }
 
     boolean changed() { return changed; }
+
+    long revision() { return revision; }
+
+    Map<Long, long[]> copy() {
+        Map<Long, long[]> copy = new HashMap<>();
+        regions.forEach((region, words) -> copy.put(region, words.clone()));
+        return copy;
+    }
 
     Map<Long, long[]> snapshot() {
         changed = false;
@@ -31,6 +43,7 @@ final class HunterChunkBits {
     void merge(long region, long[] words) {
         long[] own = regions.computeIfAbsent(region, ignored -> new long[WORDS]);
         for (int word = 0; word < WORDS; word++) own[word] |= words[word];
+        revision++;
     }
 
     boolean has(long chunk) {

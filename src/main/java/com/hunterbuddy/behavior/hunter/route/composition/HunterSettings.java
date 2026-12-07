@@ -116,7 +116,7 @@ public final class HunterSettings {
         group.add(new ButtonSetting("hunter-map-screen", "Open the global trail map.", "Open map", HunterMapScreen::open));
         group.add(new ButtonSetting("hunter-reset-map", "Clear only this server's global map; resetting the route keeps the map.", "Reset map", this::resetMap));
         legacyMapRadius = group.add(new IntSetting.Builder().name("hunter-map-zoom").description("Radius in blocks of the previous minimap, used when its overlay element is created; higher shows a wider area.")
-            .defaultValue(32).min(4).max(256).visible(() -> false).build());
+            .defaultValue(HunterMinimapHud.DEFAULT_RADIUS).min(4).max(256).visible(() -> false).build());
         legacyMapSize = group.add(new IntSetting.Builder().name("hunter-map-size").description("Size in pixels of the previous minimap, used when its overlay element is created; higher draws a larger minimap.")
             .defaultValue(192).min(96).max(512).visible(() -> false).build());
         legacyMapRotate = group.add(new BoolSetting.Builder().name("hunter-map-rotate").description("Whether the previous minimap rotates with the player, used when its overlay element is created.")

@@ -13,6 +13,7 @@ import com.hunterbuddy.behavior.hunter.map.badges.HunterAtlasBadge;
 import com.hunterbuddy.behavior.hunter.map.badges.HunterAtlasBadges;
 import com.hunterbuddy.behavior.hunter.map.badges.HunterBadgePainter;
 import com.hunterbuddy.behavior.hunter.map.screen.HunterHighwayLines;
+import com.hunterbuddy.behavior.hunter.map.screen.HunterMapLayers;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterSettings;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterWorldSession;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterBotStatus;
@@ -42,6 +43,8 @@ public final class HunterMinimapHud extends HudElement {
     private static final double YAW_OFFSET = 90;
     private static final long REFUSED_SHOWN_MS = 10_000;
     private static final long PUMP_NANOS = 50_000_000L;
+    public static final int DEFAULT_RADIUS = 32;
+    private static final int OVERWORLD_ZOOM_OUT = 4;
     private static final int MIN_RADIUS = 4;
     private static final double DOCK_SHARE = 56;
     private static final int MAX_RADIUS = 256;
@@ -60,7 +63,7 @@ public final class HunterMinimapHud extends HudElement {
     private final Setting<Integer> mapSize = general.add(new IntSetting.Builder().name("size")
         .description("Minimap width in pixels.").defaultValue(192).min(96).max(512).sliderRange(96, 512).build());
     private final Setting<Integer> mapRadius = general.add(new IntSetting.Builder().name("zoom")
-        .description("Visible radius in chunks.").defaultValue(32).min(MIN_RADIUS).max(MAX_RADIUS).sliderRange(MIN_RADIUS, 96).build());
+        .description("Visible radius in chunks.").defaultValue(DEFAULT_RADIUS).min(MIN_RADIUS).max(MAX_RADIUS).sliderRange(MIN_RADIUS, 96).build());
     private final Setting<Boolean> mapRotate = general.add(new BoolSetting.Builder().name("rotate")
         .description("Map turns with the player's heading; off keeps north up.").defaultValue(false).build());
 
@@ -201,11 +204,15 @@ public final class HunterMinimapHud extends HudElement {
 
     private double glyphScale() { return layout.scale() * GLYPH_SHARE; }
 
+    private int visibleRadius() {
+        return currentDimension() == HunterDimension.OVERWORLD ? Math.min(MAX_RADIUS, mapRadius.get() * OVERWORLD_ZOOM_OUT) : mapRadius.get();
+    }
+
     private HunterAtlasCanvas.View mapView(HunterGroundPoint player) {
-        int radius = mapRadius.get();
+        int radius = visibleRadius();
         var actual = new HunterMinimapReadout.Player(currentDimension(), player, yaw());
         var center = HunterMinimapDirection.center(actual, orientation(), radius);
-        return new HunterAtlasCanvas.View(center, (screen.maxX() - screen.minX()) / (radius * 2), screen, rotation(), true, 0);
+        return new HunterAtlasCanvas.View(center, (screen.maxX() - screen.minX()) / (radius * 2), screen, rotation(), HunterMapLayers.history(), 0);
     }
 
     private static HunterDimension currentDimension() {

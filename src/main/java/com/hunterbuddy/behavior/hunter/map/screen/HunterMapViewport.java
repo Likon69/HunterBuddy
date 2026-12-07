@@ -43,7 +43,7 @@ final class HunterMapViewport {
 
     HunterAtlasCanvas.View view(Frame frame, HunterMapLayers layers) {
         HunterAtlasData.Bounds screen = new HunterAtlasData.Bounds(0, top(), frame.width(), Math.max(top() + 1, frame.height() - frame.bottom()));
-        return new HunterAtlasCanvas.View(center, scale, screen, HunterAtlasCanvas.NO_ROTATION, layers.history(), layers.hiddenMarkers());
+        return new HunterAtlasCanvas.View(center, scale, screen, HunterAtlasCanvas.NO_ROTATION, HunterMapLayers.history(), layers.hiddenMarkers());
     }
 
     void centerOnPlayer(HunterDimension dimension, Cause cause) {

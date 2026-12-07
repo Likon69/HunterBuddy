@@ -41,7 +41,10 @@ public final class HunterAtlas {
     private int fileKeysKnown = -1;
     private long sceneRevision;
     private long overlayRevision;
+    private final HunterDimension dimension;
     private HunterAtlasOverlayLayers overlayCache;
+    private Map<Long, long[]> flown = Map.of();
+    private long flownRevision = -1;
     private long publishedRevision = -1;
     private long terrainRevision = -1;
     private long marksRevision;
@@ -83,6 +86,7 @@ public final class HunterAtlas {
     private record Save(CompletableFuture<Void> future, Map<Long, HunterAtlasData.Tile> batch, Map<Long, Set<String>> removals) {}
 
     HunterAtlas(HunterAtlasFile file, Path path, HunterDimension dimension) {
+        this.dimension = dimension;
         this.file = file;
         terrain = new HunterAtlasTerrain(path, dimension);
         forgotten = new HunterAtlasForgotten(path);
@@ -144,9 +148,11 @@ public final class HunterAtlas {
     public boolean lineHere() { return !plan.blocks().isEmpty(); }
 
     public HunterAtlasOverlayLayers overlayLayers() {
-        if (overlayCache == null || overlayCache.revision() != overlayRevision) overlayCache = new HunterAtlasOverlayLayers(this, overlayRevision, veil, plan());
+        if (overlayCache == null || overlayCache.revision() != overlayRevision) overlayCache = new HunterAtlasOverlayLayers(this, overlayRevision, veil, plan(), flown);
         return overlayCache;
     }
+
+    public HunterDimension dimension() { return dimension; }
 
     public boolean lineThere() { return !otherLine.blocks().isEmpty(); }
 
@@ -188,7 +194,13 @@ public final class HunterAtlas {
         if (!resetting.isDone()) return;
         if (observedGrid.get() != grid) {
             flownLines.clear();
+            flownRevision = -1;
             observedGrid = new WeakReference<>(grid);
+        }
+        if (grid.flownRevision() != flownRevision) {
+            flownRevision = grid.flownRevision();
+            flown = grid.flownBits();
+            overlayRevision++;
         }
         followed = grid.trailMap().engaged();
         sceneRevision++;

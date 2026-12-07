@@ -3,6 +3,7 @@ package com.hunterbuddy.behavior.hunter.memory.regions;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -26,6 +27,8 @@ final class HunterChunkCoverage {
     public boolean wasReceived(long key) { return received.has(key); }
     public boolean wasFlown(long key) { return flown.has(key); }
     public void noteFlown(long key) { flown.add(key); }
+    public long flownRevision() { return flown.revision(); }
+    public Map<Long, long[]> flownBits() { return flown.copy(); }
     public Optional<HunterGridBits> bits() {
         if (!restored || !received.changed() && !flown.changed() && !zonesChanged) return Optional.empty();
         zonesChanged = false;

@@ -5,13 +5,13 @@ public final class HunterMapTheme {
     private static final int TRAIL_MODERN = 0xffffb21f;
     private static final int TRAIL_OLD = 0xffb5e61d;
     private static final double RECEIVED_OPACITY = 0.6;
-    private static final double FLOWN_OPACITY = 0.8;
     public static final int TERRAIN_MODERN_TRAIL = TRAIL_MODERN;
     public static final int TERRAIN_MODERN_RECEIVED = fade(TRAIL_MODERN, RECEIVED_OPACITY);
-    public static final int TERRAIN_MODERN_FLOWN = fade(TRAIL_MODERN, FLOWN_OPACITY);
+    public static final int TERRAIN_MODERN_FLOWN = TRAIL_MODERN;
     public static final int TERRAIN_OLD_TRAIL = TRAIL_OLD;
     public static final int TERRAIN_OLD_RECEIVED = fade(TRAIL_OLD, RECEIVED_OPACITY);
-    public static final int TERRAIN_OLD_FLOWN = fade(TRAIL_OLD, FLOWN_OPACITY);
+    public static final int TERRAIN_OLD_FLOWN = TRAIL_OLD;
+    public static final int FLOWN_TRACE = 0x8cff2fd0;
     public static final int TERRAIN_FRESH_OTHER = 0xff3e5873;
     public static final int MINIMAP_FIELD = 0xff09121d;
     public static final int ICON_OBSIDIAN = 0xff0f0a1b;

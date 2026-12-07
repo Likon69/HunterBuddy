@@ -18,7 +18,7 @@ final class HunterMapLayersMenu implements HunterMapMenu {
         List<HunterMapPopup.Item> items = new ArrayList<>();
         for (var layer : HunterMapLayers.Layer.values()) items.add(new HunterMapPopup.Item(
             layer.label, HunterMapButtonStyle.SECONDARY, () -> layers.toggle(layer),
-            layers.shown(layer) ? HunterMapPopup.Box.CHECKED : HunterMapPopup.Box.EMPTY));
+            HunterMapLayers.shown(layer) ? HunterMapPopup.Box.CHECKED : HunterMapPopup.Box.EMPTY));
         return List.copyOf(items);
     }
 

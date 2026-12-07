@@ -37,6 +37,7 @@ public final class HunterAtlasTerrainTexture implements AutoCloseable {
             for (int index = 0; index < HunterAtlasOverlayLayers.Layer.values().length; index++) overlays.add(new HunterAtlasTerrainTexture(true));
         }
         for (HunterAtlasOverlayLayers.Layer layer : HunterAtlasOverlayLayers.Layer.values()) {
+            if (layer == HunterAtlasOverlayLayers.Layer.FLOWN && !view.history()) continue;
             overlays.get(layer.ordinal()).draw(context, view, new Layer(layers.owner(), layers.revision(), layers.source(layer)));
         }
     }

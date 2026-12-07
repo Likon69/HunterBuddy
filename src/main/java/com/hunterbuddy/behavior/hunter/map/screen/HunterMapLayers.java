@@ -35,7 +35,7 @@ public final class HunterMapLayers {
 
     public static void bind(Map<Layer, Setting<Boolean>> settings) { preferences = Map.copyOf(settings); }
 
-    boolean shown(Layer layer) {
+    static boolean shown(Layer layer) {
         Setting<Boolean> setting = preferences.get(layer);
         return setting == null ? shown.contains(layer) : setting.get();
     }
@@ -46,7 +46,7 @@ public final class HunterMapLayers {
         else if (!shown.remove(layer)) shown.add(layer);
     }
 
-    boolean history() { return shown(Layer.HISTORY); }
+    public static boolean history() { return shown(Layer.HISTORY); }
 
     public int hiddenMarkers() {
         int hidden = 0;
