@@ -104,6 +104,7 @@ public final class HunterMinimapHud extends HudElement {
     }
 
     public static void zoom(int amount) {
+        if (MeteorClient.mc.currentScreen != null) return;
         show();
         for (HudElement element : Hud.get()) if (element instanceof HunterMinimapHud panel) {
             panel.mapRadius.set(Math.clamp(panel.mapRadius.get() + amount, MIN_RADIUS, MAX_RADIUS));
