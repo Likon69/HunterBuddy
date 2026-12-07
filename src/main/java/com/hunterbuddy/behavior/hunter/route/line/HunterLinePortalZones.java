@@ -1,6 +1,7 @@
 package com.hunterbuddy.behavior.hunter.route.line;
 
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortal;
+import com.hunterbuddy.behavior.hunter.spatial.ChunkEra;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
@@ -24,7 +25,16 @@ final class HunterLinePortalZones {
 
     record Observed(String id, long cell) {}
 
-    record Probe(LongFunction<HunterLineUnseen.Cell> state, LongPredicate received, LongPredicate loaded) {}
+    enum Reception {
+        ABSENT, PENDING, ANALYSED;
+
+        static Reception of(HunterCell cell) {
+            if (cell == null) return ABSENT;
+            return cell.era() == ChunkEra.UNSEEN ? PENDING : ANALYSED;
+        }
+    }
+
+    record Probe(LongFunction<Reception> state, LongPredicate received, LongPredicate loaded) {}
 
     private static final class Tracked {
         final long cell;
@@ -47,15 +57,15 @@ final class HunterLinePortalZones {
     private boolean begun;
     private long lastDiscovery = Long.MIN_VALUE / 2;
 
-    static Counts count(Collection<Long> planned, LongPredicate covered, LongFunction<HunterLineUnseen.Cell> state, long portalCell, int radius) {
+    static Counts count(Collection<Long> planned, LongPredicate covered, LongFunction<Reception> state, long portalCell, int radius) {
         int inside = 0, absent = 0, pending = 0;
         for (long cell : planned) {
             if (Math.abs(HunterCell.x(cell) - HunterCell.x(portalCell)) > radius || Math.abs(HunterCell.z(cell) - HunterCell.z(portalCell)) > radius) continue;
             inside++;
             if (covered.test(cell)) continue;
-            HunterLineUnseen.Cell now = state.apply(cell);
-            if (now == HunterLineUnseen.Cell.ABSENT) absent++;
-            else if (now == HunterLineUnseen.Cell.PENDING) pending++;
+            Reception now = state.apply(cell);
+            if (now == Reception.ABSENT) absent++;
+            else if (now == Reception.PENDING) pending++;
         }
         return new Counts(inside, inside - absent, absent, pending);
     }
@@ -68,10 +78,10 @@ final class HunterLinePortalZones {
                 long cell = HunterCell.key(HunterCell.x(portalCell) + dx, HunterCell.z(portalCell) + dz);
                 cells++;
                 boolean got = probe.received().test(cell);
-                HunterLineUnseen.Cell state = probe.state().apply(cell);
+                Reception state = probe.state().apply(cell);
                 if (got) received++;
-                if (state == HunterLineUnseen.Cell.ANALYSED) analysed++;
-                if (!got && state == HunterLineUnseen.Cell.ABSENT) absent++;
+                if (state == Reception.ANALYSED) analysed++;
+                if (!got && state == Reception.ABSENT) absent++;
                 if (!probe.loaded().test(cell)) notLoaded++;
             }
         }

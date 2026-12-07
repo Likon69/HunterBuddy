@@ -11,7 +11,6 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import java.util.List;
-import java.util.function.LongFunction;
 
 final class HunterLineEnd {
     private static final int CHUNK_CENTRE_BLOCKS = 8;
@@ -26,9 +25,7 @@ final class HunterLineEnd {
     private final HunterRouteRuntime runtime;
     private final HunterCrossingHold hold;
     private final Runnable flownLineNeedsNoAcquisition;
-    private final HunterLineUnseen unseen = new HunterLineUnseen();
     private final HunterLinePortalZones portalZones = new HunterLinePortalZones();
-    private HunterDimension unseenDimension;
 
     HunterLineEnd(HunterLineMeasure measure, HunterLineCoverage coverage, HunterPassageZones passageZones, HunterRouteSession session,
                   HunterPlayerView player, HunterRouteRuntime runtime, HunterCrossingHold hold, Runnable flownLineNeedsNoAcquisition) {
@@ -53,10 +50,8 @@ final class HunterLineEnd {
         String side = ended ? "ended" : "none";
         if (ended && closing.sideEnd() == HunterSideEnd.END_AND_RETURN) { endUserCrossingStay(closing.why()); flownLineNeedsNoAcquisition.run(); }
         runtime.log("LINE_END trailsSeen=" + closing.trailsSeen() + " reason=" + closing.why() + " side=" + side + " " + before);
-        coverage.report(runtime.world().server(), runtime::log);
-        unseenDimension = closing.lineDimension();
-        unseen.atEnd(coverage, cellStates(), flight(), runtime::log);
-        HunterGrid grid = runtime.regions().grid(unseenDimension);
+        coverage.report(runtime.world().server());
+        HunterGrid grid = runtime.regions().grid(closing.lineDimension());
         if (grid != null) portalZones.atEnd(coverage, probe(grid), runtime::log);
     }
 
@@ -71,23 +66,8 @@ final class HunterLineEnd {
     }
 
     private HunterLinePortalZones.Probe probe(HunterGrid grid) {
-        return new HunterLinePortalZones.Probe(cell -> HunterLineUnseen.cellOf(grid.cell(HunterCell.x(cell), HunterCell.z(cell))), grid::wasReceived,
+        return new HunterLinePortalZones.Probe(cell -> HunterLinePortalZones.Reception.of(grid.cell(HunterCell.x(cell), HunterCell.z(cell))), grid::wasReceived,
             cell -> player.loaded(new net.minecraft.util.math.BlockPos(HunterCell.x(cell) * 16 + 8, player.feet().getY(), HunterCell.z(cell) * 16 + 8)));
-    }
-
-    private HunterLineUnseen.Flight flight() {
-        HunterGrid grid = runtime.regions().grid(unseenDimension);
-        return new HunterLineUnseen.Flight(measure.flown(), measure.startedAtMillis(), measure.flownSince(), player.viewDistance(),
-            cell -> grid == null || grid.cell(HunterCell.x(cell), HunterCell.z(cell)) == null ? 0 : grid.cell(HunterCell.x(cell), HunterCell.z(cell)).firstSeenAt());
-    }
-
-    void reportUnseenAfterEnd() {
-        if (unseenDimension != null) unseen.afterEnd(cellStates(), runtime::log);
-    }
-
-    private LongFunction<HunterLineUnseen.Cell> cellStates() {
-        HunterGrid grid = runtime.regions().grid(unseenDimension);
-        return cell -> grid == null ? HunterLineUnseen.Cell.ABSENT : HunterLineUnseen.cellOf(grid.cell(HunterCell.x(cell), HunterCell.z(cell)));
     }
 
     private HunterCheckPoint arrival(List<HunterLineTrack> tracks) {

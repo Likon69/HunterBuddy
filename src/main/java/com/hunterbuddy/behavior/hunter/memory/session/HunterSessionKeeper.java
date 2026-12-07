@@ -69,7 +69,6 @@ public final class HunterSessionKeeper {
         List<HunterCrossing> returned = closeStaleCrossings(nextDimension);
         if (previous != null && previous != session.dimension()) {
             runtime.log("ROUTE_DIMENSION_SWITCH from=" + previous + " to=" + session.dimension());
-            lineRun.reportUnseenAfterEnd();
             HunterJournal.get().tally().crossing();
         }
         if (session.stateRestored()) branchControl.logRestored(branchControl.applyBranch());

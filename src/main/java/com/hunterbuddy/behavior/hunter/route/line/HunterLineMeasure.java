@@ -2,9 +2,6 @@ package com.hunterbuddy.behavior.hunter.route.line;
 
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterPolyline;
-import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
-import it.unimi.dsi.fastutil.longs.LongSet;
-import it.unimi.dsi.fastutil.longs.LongSets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -13,14 +10,6 @@ final class HunterLineMeasure {
     private static final double SHARP_TURN_DEGREES = 60;
     private static final double LATERAL_LOG_CHUNKS = 8;
     private static final int NOT_RESUMED = -1;
-
-    enum Since {
-        BEGIN("begin"), RESUME("resume");
-
-        final String label;
-
-        Since(String label) { this.label = label; }
-    }
 
     private Long start;
     private int verticesTargeted;
@@ -35,9 +24,6 @@ final class HunterLineMeasure {
     private int resumedAt = NOT_RESUMED;
     private boolean away;
     private double farthest;
-    private final LongSet flown = new LongOpenHashSet();
-    private long startedAtMillis;
-    private Since flownSince = Since.BEGIN;
 
     void reset() {
         start = null;
@@ -50,9 +36,6 @@ final class HunterLineMeasure {
         last = null;
         resumedAt = NOT_RESUMED;
         away = false;
-        flown.clear();
-        startedAtMillis = 0;
-        flownSince = Since.BEGIN;
     }
 
     void follow(List<HunterLineTrack> tracks) {
@@ -66,14 +49,10 @@ final class HunterLineMeasure {
 
     void begin(long cell) {
         start = cell;
-        startedAtMillis = System.currentTimeMillis();
-        flownSince = Since.BEGIN;
     }
 
     void resume(List<HunterLineTrack> tracks, int track, int vertex) {
         resumedAt = HunterLineMeasures.flown(tracks, track, vertex);
-        startedAtMillis = System.currentTimeMillis();
-        flownSince = Since.RESUME;
         verticesTargeted = resumedAt;
         segment = Math.max(1, resumedAt + (start != null ? 1 : 0));
     }
@@ -82,15 +61,8 @@ final class HunterLineMeasure {
 
     void noteTarget() { verticesTargeted++; }
 
-    LongSet flown() { return LongSets.unmodifiable(flown); }
-
-    long startedAtMillis() { return startedAtMillis; }
-
-    Since flownSince() { return flownSince; }
-
     void sample(double x, double z, Consumer<String> log) {
         last = new double[] {x, z};
-        flown.add(HunterCell.key((int) Math.floor(x), (int) Math.floor(z)));
         if (route.size() < 2) return;
         int best = segment;
         double distance = Double.POSITIVE_INFINITY;

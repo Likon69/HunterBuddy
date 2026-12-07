@@ -452,7 +452,6 @@ public final class HunterLineRun {
         }
         return lineIndex;
     }
-    public void reportUnseenAfterEnd() { end.reportUnseenAfterEnd(); }
 
     public void cancelLine() {
         if (lineActive()) finishLine(Finish.CANCELLED);

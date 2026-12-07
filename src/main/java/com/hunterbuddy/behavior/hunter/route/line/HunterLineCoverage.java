@@ -16,7 +16,6 @@ import java.util.function.LongPredicate;
 
 public final class HunterLineCoverage {
     private static final Map<String, List<String>> PANEL = new ConcurrentHashMap<>();
-    private static final int MAX_RUNS_LOGGED = 10;
 
     private List<HunterLineTrack> tracks = List.of();
     private final List<LongSet> covered = new ArrayList<>();
@@ -128,16 +127,13 @@ public final class HunterLineCoverage {
     }
 
     long reachablePercent() {
-        long total = tracks.stream().mapToLong(track -> track.reachable().size()).sum();
+        long total = reachable.stream().mapToLong(LongSet::size).sum();
         long seen = 0;
-        for (int track = 0; track < tracks.size(); track++) seen += reachableSeen(track);
+        for (int track = 0; track < reachable.size(); track++) seen += reachableSeen(track);
         return total == 0 ? 0 : Math.round(100.0 * seen / total);
     }
 
-    private long reachableSeen(int track) {
-        LongSet done = covered.get(track);
-        return tracks.get(track).reachable().stream().filter(cell -> done.contains(cell.longValue())).count();
-    }
+    private long reachableSeen(int track) { return reachable.get(track).size() - left[track]; }
 
     long seenFromOtherTrackPercent() {
         long total = distinct.stream().mapToLong(LongSet::size).sum();
@@ -145,7 +141,7 @@ public final class HunterLineCoverage {
     }
 
     long percent(int track) {
-        int total = tracks.get(track).reachable().size();
+        int total = reachable.get(track).size();
         return total == 0 ? 0 : Math.round(100.0 * reachableSeen(track) / total);
     }
 
@@ -158,30 +154,13 @@ public final class HunterLineCoverage {
         return total == 0 ? 0 : Math.round(100.0 * covered.get(track).size() / total);
     }
 
-    void report(String server, Consumer<String> log) {
+    void report(String server) {
         List<String> lines = new ArrayList<>();
         for (int track = 0; track < tracks.size(); track++) {
-            List<Long> cells = tracks.get(track).cells();
-            LongSet done = covered.get(track);
-            int missing = distinct.get(track).size() - done.size();
+            int missing = distinct.get(track).size() - covered.get(track).size();
             if (missing == 0) continue;
             lines.add((track + 1) + "/" + tracks.size() + ": " + missing + " not covered, " + percent(track) + "% covered");
-            log.accept("LINE_NOT_COVERED trace=" + (track + 1) + "/" + tracks.size() + " id=" + tracks.get(track).id() + " cells=" + missing + " runs=" + runs(cells, done));
         }
         PANEL.put(String.valueOf(server), List.copyOf(lines));
-    }
-
-    private static List<String> runs(List<Long> cells, LongSet done) {
-        List<String> runs = new ArrayList<>();
-        int from = -1;
-        for (int at = 0; at <= cells.size(); at++) {
-            boolean missing = at < cells.size() && !done.contains(cells.get(at));
-            if (missing && from < 0) from = at;
-            if (!missing && from >= 0 && runs.size() < MAX_RUNS_LOGGED) {
-                runs.add(HunterCell.x(cells.get(from)) + "," + HunterCell.z(cells.get(from)) + ">" + HunterCell.x(cells.get(at - 1)) + "," + HunterCell.z(cells.get(at - 1)));
-                from = -1;
-            }
-        }
-        return runs;
     }
 }

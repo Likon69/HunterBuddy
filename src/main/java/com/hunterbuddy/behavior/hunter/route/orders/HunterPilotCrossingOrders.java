@@ -289,7 +289,6 @@ public final class HunterPilotCrossingOrders {
 
     private void finishCrossing(HunterOrderState state, String reason) {
         String id = crossing;
-        if (state == HunterOrderState.CANCELLED) lineRun.reportUnseenAfterEnd();
         boolean looked = look && state == HunterOrderState.DONE && session.dimension() != crossFrom;
         if (!looked) look = false;
         if (!looked) crossingRun.crossingHold().noteLookOnly(false);
