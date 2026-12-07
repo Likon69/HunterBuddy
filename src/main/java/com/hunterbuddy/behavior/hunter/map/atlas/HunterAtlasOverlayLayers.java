@@ -6,38 +6,43 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 public final class HunterAtlasOverlayLayers {
     private static final int PLAN_ALPHA = 0x26000000;
     private static final int RETURN_MARKER_RADIUS = 1;
     private static final int REGION_CHUNKS = 32;
 
-    private static final HunterAtlasData.Bounds EVERYWHERE = new HunterAtlasData.Bounds(Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY);
+    static final HunterAtlasData.Bounds EVERYWHERE = new HunterAtlasData.Bounds(Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY);
 
-    private final Object owner;
+    private final HunterAtlas owner;
     private final long revision;
-    private final Set<Long> veil;
     private final HunterAtlasPlan plan;
     private final Map<Long, long[]> flown;
     private final Map<Layer, List<HunterAtlasTerrainTile.Rect>> unbounded = new EnumMap<>(Layer.class);
 
-    HunterAtlasOverlayLayers(Object owner, long revision, Set<Long> veil, HunterAtlasPlan plan, Map<Long, long[]> flown) {
+    HunterAtlasOverlayLayers(HunterAtlas owner, long revision, HunterAtlasPlan plan, Map<Long, long[]> flown) {
         this.owner = owner;
         this.revision = revision;
-        this.veil = veil;
         this.plan = plan;
         this.flown = flown;
     }
 
-    Object owner() { return owner; }
+    HunterAtlas owner() { return owner; }
 
     long revision() { return revision; }
 
     List<HunterAtlasTerrainTile.Rect> visible(Layer layer, HunterAtlasData.Bounds bounds) {
         if (layer == Layer.FLOWN) return within(layer, bounds);
-        return unbounded.computeIfAbsent(layer, key -> within(key, EVERYWHERE)).stream()
+        return unbounded.computeIfAbsent(layer, key -> key == Layer.VEIL ? veilRects() : within(key, EVERYWHERE)).stream()
             .filter(rect -> rect.x() + rect.width() >= bounds.minX() && rect.x() <= bounds.maxX() && rect.z() + rect.height() >= bounds.minZ() && rect.z() <= bounds.maxZ()).toList();
+    }
+
+    private List<HunterAtlasTerrainTile.Rect> veilRects() {
+        return owner.veilSize() > 0 ? owner.veilRects() : tinted(previewBlocks(EVERYWHERE), Layer.VEIL);
+    }
+
+    private List<HunterAtlasTerrainTile.Rect> previewBlocks(HunterAtlasData.Bounds bounds) {
+        return HunterAtlasScene.planBlocks(plan, HunterAtlasPlan.Observation.PREVIEW, bounds);
     }
 
     public enum Layer {
@@ -68,12 +73,16 @@ public final class HunterAtlasOverlayLayers {
     List<HunterAtlasTerrainTile.Rect> within(Layer layer, HunterAtlasData.Bounds bounds) {
         List<HunterAtlasTerrainTile.Rect> found = switch (layer) {
             case FLOWN -> flownRects(bounds);
-            case VEIL -> veil.isEmpty() ? HunterAtlasScene.planBlocks(plan, HunterAtlasPlan.Observation.PREVIEW, bounds) : HunterVeilRects.of(veil, bounds);
+            case VEIL -> owner.veilSize() == 0 ? previewBlocks(bounds) : HunterVeilRects.of(owner.veilCells(), bounds);
             case UNREACHED -> HunterAtlasScene.planBlocks(plan, HunterAtlasPlan.Observation.REMAINING, bounds);
             case REACHED -> HunterAtlasScene.planBlocks(plan, HunterAtlasPlan.Observation.OBSERVED, bounds);
             case RETURN -> plan.returnCell() == null ? List.of() : List.of(new HunterAtlasTerrainTile.Rect(HunterCell.x(plan.returnCell()) - RETURN_MARKER_RADIUS,
                 HunterCell.z(plan.returnCell()) - RETURN_MARKER_RADIUS, 2 * RETURN_MARKER_RADIUS + 1, 2 * RETURN_MARKER_RADIUS + 1, 0, HunterAtlasCellKind.DECORATION));
         };
+        return tinted(found, layer);
+    }
+
+    static List<HunterAtlasTerrainTile.Rect> tinted(List<HunterAtlasTerrainTile.Rect> found, Layer layer) {
         return found.stream().map(rect -> new HunterAtlasTerrainTile.Rect(rect.x(), rect.z(), rect.width(), rect.height(), layer.color, rect.kind())).toList();
     }
 

@@ -73,6 +73,7 @@ public final class HunterAtlas {
     private volatile HunterAtlasData.Fates fates = HunterAtlasData.Fates.NONE;
     private volatile List<Long> returnPath = List.of();
     private volatile Set<Long> veil = Set.of();
+    private volatile List<HunterAtlasTerrainTile.Rect> veilRects;
     private String frontierLogged = "";
     private volatile Set<Long> visits = Set.of();
     private volatile LongFunction<String> botVisitText = cell -> null;
@@ -147,8 +148,19 @@ public final class HunterAtlas {
 
     public boolean lineHere() { return !plan.blocks().isEmpty(); }
 
+    List<HunterAtlasTerrainTile.Rect> veilRects() {
+        List<HunterAtlasTerrainTile.Rect> rects = veilRects;
+        if (rects != null) return rects;
+        Set<Long> current = veil;
+        rects = HunterAtlasOverlayLayers.tinted(HunterVeilRects.of(current, HunterAtlasOverlayLayers.EVERYWHERE), HunterAtlasOverlayLayers.Layer.VEIL);
+        if (veil == current) veilRects = rects;
+        return rects;
+    }
+
+    Set<Long> veilCells() { return veil; }
+
     public HunterAtlasOverlayLayers overlayLayers() {
-        if (overlayCache == null || overlayCache.revision() != overlayRevision) overlayCache = new HunterAtlasOverlayLayers(this, overlayRevision, veil, plan(), flown);
+        if (overlayCache == null || overlayCache.revision() != overlayRevision) overlayCache = new HunterAtlasOverlayLayers(this, overlayRevision, plan(), flown);
         return overlayCache;
     }
 
@@ -177,8 +189,12 @@ public final class HunterAtlas {
 
     public void veil(Set<Long> next) {
         Set<Long> frozen = frozen(next);
-        if (!veil.equals(frozen)) overlayRevision++;
+        boolean changed = !veil.equals(frozen);
         veil = frozen;
+        if (changed) {
+            overlayRevision++;
+            veilRects = null;
+        }
     }
 
     boolean frontierMarksChanged(String listed) {
@@ -458,6 +474,7 @@ public final class HunterAtlas {
         releaseStatus();
         fates = HunterAtlasData.Fates.NONE;
         veil = Set.of();
+        veilRects = null;
         visits = Set.of();
         botVisitText = cell -> null;
         plan = HunterAtlasPlan.NONE;
