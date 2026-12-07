@@ -78,6 +78,7 @@ public final class HunterLineRun {
     private HunterLineOrigin lineOrigin = HunterLineOrigin.SINGLE;
     private HunterSelectionPlanner.Job<List<HunterLineTrack>> planning;
     private double planningHeading;
+    private HunterSelectionPlanner.Job<Opening> opening;
     private int skipsInRow;
     private final HunterLineMeasure measure = new HunterLineMeasure();
     private final HunterLineEnd end;
@@ -93,7 +94,12 @@ public final class HunterLineRun {
     private final Map<Integer, Integer> skipped = new HashMap<>();
 
 
-    public boolean lineActive() { return lineSnapshot != null; }
+    private record Opening(List<HunterLineTrack> ordered, HunterLineCoverage.Frame frame, HunterDimension dimension, double x, double z, String described) {}
+
+    public boolean lineActive() {
+        settleOpening();
+        return lineSnapshot != null;
+    }
 
     public boolean launchedHere() { return launchedHere; }
 
@@ -101,6 +107,7 @@ public final class HunterLineRun {
 
     public boolean linePlanned() {
         settlePlanning();
+        settleOpening();
         return !lineCells.isEmpty();
     }
 
@@ -111,6 +118,12 @@ public final class HunterLineRun {
     private void cancelPlanning() {
         if (planning != null) planning.cancel();
         planning = null;
+        cancelOpening();
+    }
+
+    private void cancelOpening() {
+        if (opening != null) opening.cancel();
+        opening = null;
     }
 
     private void settlePlanning() {
@@ -134,10 +147,9 @@ public final class HunterLineRun {
         plan(List.of(track), planningHeading, "line: " + Math.round(HunterPolyline.length(track.vertices())) + " chunks, other half not flown", HunterLineOrigin.SINGLE);
     }
 
-    public void planSelection(List<HunterLineTrack> tracks, double heading, String text) { HunterLinePlanReport.pockets(tracks, player.viewDistance(), runtime::log); plan(tracks, heading, text, HunterLineOrigin.SELECTION); }
+    public void planSelection(List<HunterLineTrack> tracks, double heading, String text) { plan(tracks, heading, text, HunterLineOrigin.SELECTION); }
 
     public void planSelectionHere(List<HunterLineTrack> tracks, double heading, String text, HunterDimension selected) {
-        HunterLinePlanReport.pockets(tracks, player.viewDistance(), runtime::log);
         plan(tracks, heading, text, HunterLineOrigin.SELECTION, selected);
         launchedHere = true;
     }
@@ -145,6 +157,7 @@ public final class HunterLineRun {
     private void plan(List<HunterLineTrack> tracks, double heading, String text, HunterLineOrigin origin) { plan(tracks, heading, text, origin, session.dimension()); }
 
     private void plan(List<HunterLineTrack> tracks, double heading, String text, HunterLineOrigin origin, HunterDimension selected) {
+        cancelOpening();
         lineOrigin = origin;
         launchedHere = false;
         skipped.clear();
@@ -165,7 +178,7 @@ public final class HunterLineRun {
         lineText = text;
         measure.reset();
         if (origin == HunterLineOrigin.SELECTION) measure.begin(HunterCell.key((int) Math.floor(player.x() / 16 * toArrival), (int) Math.floor(player.z() / 16 * toArrival)));
-        coverage.begin(runtime.world().server(), lineTracks);
+        coverage.planned(runtime.world().server());
     }
 
     public List<HunterLineTrack> plannedTracks() {
@@ -208,15 +221,51 @@ public final class HunterLineRun {
         double z = player.z() / 16;
         lineDimension = session.dimension();
         measure.begin(HunterCell.key((int) Math.floor(x), (int) Math.floor(z)));
-        if (lineOrigin == HunterLineOrigin.SELECTION) {
-            List<HunterLineTrack> planned = HunterLineCut.atClosest(lineTracks, x, z, player.viewDistance());
+        openOrdered(x, z);
+    }
+
+    private void openOrdered(double x, double z) {
+        cancelOpening();
+        List<HunterLineTrack> basis = lineTracks;
+        HunterDimension dimension = session.dimension();
+        int view = player.viewDistance();
+        boolean selection = lineOrigin == HunterLineOrigin.SELECTION;
+        opening = HunterSelectionPlanner.submit(HunterSelectionPlanner.Lane.FLIGHT, () -> {
+            if (!selection) return new Opening(basis, HunterLineCoverage.frameOf(basis, List.of()), dimension, x, z, null);
+            List<HunterLineTrack> planned = HunterLineCut.atClosest(basis, x, z, view);
             long started = System.nanoTime();
-            lineTracks = HunterLineOrder.of(planned, x, z);
-            runtime.log(HunterLineOrder.describe(lineTracks, planned, new HunterGroundPoint(x, z), (System.nanoTime() - started) / 1_000_000));
-            lineTrack = 0;
-            lineCells = lineTracks.getFirst().vertices();
-            coverage.begin(runtime.world().server(), lineTracks);
+            List<HunterLineTrack> ordered = HunterLineOrder.of(planned, x, z);
+            String described = HunterLineOrder.describe(ordered, planned, new HunterGroundPoint(x, z), (System.nanoTime() - started) / 1_000_000);
+            return new Opening(ordered, HunterLineCoverage.frameOf(ordered, List.of()), dimension, x, z, described);
+        });
+    }
+
+    private void settleOpening() {
+        if (opening == null || !opening.done()) return;
+        HunterSelectionPlanner.Job<Opening> finished = opening;
+        opening = null;
+        Opening result;
+        try {
+            result = finished.join();
+        } catch (RuntimeException failure) {
+            runtime.log("LINE_BEGIN_FAILED reason=" + failure);
+            clearPlannedLine();
+            return;
         }
+        if (result.dimension() != session.dimension()) {
+            runtime.log("LINE_BEGIN_DISCARDED reason=the dimension changed while the line was cut");
+            clearPlannedLine();
+            return;
+        }
+        if (result.described() != null) runtime.log(result.described());
+        lineTracks = result.ordered();
+        lineTrack = 0;
+        lineCells = lineTracks.getFirst().vertices();
+        coverage.begin(runtime.world().server(), result.frame());
+        openLine(result.x(), result.z());
+    }
+
+    private void openLine(double x, double z) {
         measure.follow(lineTracks);
         int start = HunterLineStart.start();
         lineSnapshot = search.state();
@@ -356,6 +405,7 @@ public final class HunterLineRun {
     private void install(HunterLineState saved, HunterSearchState searchToKeep) {
         List<HunterLineTrack> tracks = saved.tracks();
         List<Long> cells = tracks.get(saved.track()).vertices();
+        cancelOpening();
         coverage.restore(tracks, saved.covered());
         measure.follow(tracks);
         measure.resume(tracks, saved.track(), saved.vertex());

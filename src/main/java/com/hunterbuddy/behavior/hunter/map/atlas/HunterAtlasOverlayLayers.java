@@ -33,12 +33,13 @@ public final class HunterAtlasOverlayLayers {
 
     List<HunterAtlasTerrainTile.Rect> visible(Layer layer, HunterAtlasData.Bounds bounds) {
         if (layer == Layer.FLOWN) return within(layer, bounds);
-        return unbounded.computeIfAbsent(layer, key -> key == Layer.VEIL ? veilRects() : within(key, EVERYWHERE)).stream()
+        List<HunterAtlasTerrainTile.Rect> all = layer == Layer.VEIL && owner.veilSize() > 0 ? owner.veilRects() : unbounded.computeIfAbsent(layer, this::unboundedRects);
+        return all.stream()
             .filter(rect -> rect.x() + rect.width() >= bounds.minX() && rect.x() <= bounds.maxX() && rect.z() + rect.height() >= bounds.minZ() && rect.z() <= bounds.maxZ()).toList();
     }
 
-    private List<HunterAtlasTerrainTile.Rect> veilRects() {
-        return owner.veilSize() > 0 ? owner.veilRects() : tinted(previewBlocks(EVERYWHERE), Layer.VEIL);
+    private List<HunterAtlasTerrainTile.Rect> unboundedRects(Layer layer) {
+        return layer == Layer.VEIL ? tinted(previewBlocks(EVERYWHERE), Layer.VEIL) : within(layer, EVERYWHERE);
     }
 
     private List<HunterAtlasTerrainTile.Rect> previewBlocks(HunterAtlasData.Bounds bounds) {

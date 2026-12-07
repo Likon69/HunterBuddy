@@ -28,26 +28,44 @@ public final class HunterLineCoverage {
 
     public static List<String> panel(String server) { return PANEL.getOrDefault(String.valueOf(server), List.of()); }
 
-    void begin(String server, List<HunterLineTrack> planned) {
-        PANEL.remove(String.valueOf(server));
-        restore(planned, List.of());
-    }
+    record Frame(List<HunterLineTrack> tracks, List<LongSet> covered, List<LongSet> distinct, List<LongSet> reachable, int[] left) {}
 
-    void restore(List<HunterLineTrack> planned, List<List<Long>> saved) {
-        tracks = planned;
-        generation++;
-        seenFromOtherTrack = 0;
-        covered.clear();
-        distinct.clear();
-        reachable.clear();
-        fresh = new LongOpenHashSet();
+    static Frame frameOf(List<HunterLineTrack> planned, List<List<Long>> saved) {
+        List<LongSet> covered = new ArrayList<>(), distinct = new ArrayList<>(), reachable = new ArrayList<>();
         for (int at = 0; at < planned.size(); at++) {
             reachable.add(new LongOpenHashSet(planned.get(at).reachable()));
             covered.add(at < saved.size() ? new LongOpenHashSet(saved.get(at)) : new LongOpenHashSet());
             distinct.add(new LongOpenHashSet(planned.get(at).cells()));
         }
-        left = new int[planned.size()];
-        for (int at = 0; at < left.length; at++) left[at] = unseen(at);
+        int[] left = new int[planned.size()];
+        for (int at = 0; at < left.length; at++) left[at] = unseen(reachable.get(at), covered.get(at));
+        return new Frame(planned, covered, distinct, reachable, left);
+    }
+
+    void planned(String server) {
+        PANEL.remove(String.valueOf(server));
+        generation++;
+    }
+
+    void begin(String server, Frame frame) {
+        PANEL.remove(String.valueOf(server));
+        install(frame);
+    }
+
+    void restore(List<HunterLineTrack> planned, List<List<Long>> saved) { install(frameOf(planned, saved)); }
+
+    private void install(Frame frame) {
+        tracks = frame.tracks();
+        generation++;
+        seenFromOtherTrack = 0;
+        covered.clear();
+        covered.addAll(frame.covered());
+        distinct.clear();
+        distinct.addAll(frame.distinct());
+        reachable.clear();
+        reachable.addAll(frame.reachable());
+        fresh = new LongOpenHashSet();
+        left = frame.left();
     }
 
     void follow(List<HunterLineTrack> edited) {
@@ -60,9 +78,11 @@ public final class HunterLineCoverage {
         }
     }
 
-    private int unseen(int track) {
+    private int unseen(int track) { return unseen(reachable.get(track), covered.get(track)); }
+
+    private static int unseen(LongSet reachable, LongSet covered) {
         int count = 0;
-        for (long cell : reachable.get(track)) if (!covered.get(track).contains(cell)) count++;
+        for (long cell : reachable) if (!covered.contains(cell)) count++;
         return count;
     }
 

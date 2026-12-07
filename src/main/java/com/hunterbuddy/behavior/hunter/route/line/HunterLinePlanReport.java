@@ -12,13 +12,6 @@ import java.util.function.Consumer;
 final class HunterLinePlanReport {
     private HunterLinePlanReport() {}
 
-    static void pockets(List<HunterLineTrack> tracks, int view, Consumer<String> log) {
-        long started = System.nanoTime();
-        List<HunterLinePockets.Result> results = measured(tracks, view);
-        double ms = (System.nanoTime() - started) / 1_000_000.0;
-        for (int at = 0; at < results.size(); at++) log.accept(HunterLinePockets.describe(at + 1, results.size(), results.get(at), ms));
-    }
-
     static void single(List<HunterSelectionChains.Chain> chains, List<HunterBandSkeleton.Route> routes, List<HunterLineTrack> tracks,
                        HunterLineTracks.Projection projection, Consumer<String> log) {
         long started = System.nanoTime();

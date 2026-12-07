@@ -1,11 +1,14 @@
 package com.hunterbuddy.behavior.hunter.map.atlas;
 
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongSet;
 import it.unimi.dsi.fastutil.longs.LongSets;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.ConcurrentHashMap;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterRegion;
+import com.hunterbuddy.HunterBuddyAddon;
 import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionCorridor;
+import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionPlanner;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
@@ -74,6 +77,7 @@ public final class HunterAtlas {
     private volatile List<Long> returnPath = List.of();
     private volatile Set<Long> veil = Set.of();
     private volatile List<HunterAtlasTerrainTile.Rect> veilRects;
+    private volatile HunterSelectionPlanner.Job<List<HunterAtlasTerrainTile.Rect>> veilJob;
     private String frontierLogged = "";
     private volatile Set<Long> visits = Set.of();
     private volatile LongFunction<String> botVisitText = cell -> null;
@@ -151,10 +155,30 @@ public final class HunterAtlas {
     List<HunterAtlasTerrainTile.Rect> veilRects() {
         List<HunterAtlasTerrainTile.Rect> rects = veilRects;
         if (rects != null) return rects;
-        Set<Long> current = veil;
-        rects = HunterAtlasOverlayLayers.tinted(HunterVeilRects.of(current, HunterAtlasOverlayLayers.EVERYWHERE), HunterAtlasOverlayLayers.Layer.VEIL);
-        if (veil == current) veilRects = rects;
-        return rects;
+        HunterSelectionPlanner.Job<List<HunterAtlasTerrainTile.Rect>> job = veilJob;
+        if (job == null || !job.done()) return List.of();
+        veilJob = null;
+        try {
+            veilRects = job.join();
+        } catch (RuntimeException failure) {
+            HunterBuddyAddon.LOG.warn("HunterBot VEIL_RECTS_FAILED reason=" + failure);
+            return List.of();
+        }
+        return veilRects;
+    }
+
+    private void computeVeilRects(Set<Long> cells) {
+        dropVeilRects();
+        if (cells.isEmpty()) return;
+        veilJob = HunterSelectionPlanner.submit(HunterSelectionPlanner.Lane.VEIL,
+            () -> HunterAtlasOverlayLayers.tinted(HunterVeilRects.of(cells, HunterAtlasOverlayLayers.EVERYWHERE), HunterAtlasOverlayLayers.Layer.VEIL));
+    }
+
+    private void dropVeilRects() {
+        HunterSelectionPlanner.Job<List<HunterAtlasTerrainTile.Rect>> job = veilJob;
+        if (job != null) job.cancel();
+        veilJob = null;
+        veilRects = null;
     }
 
     Set<Long> veilCells() { return veil; }
@@ -187,13 +211,13 @@ public final class HunterAtlas {
 
     public void botVisitText(LongFunction<String> next) { botVisitText = next; }
 
-    public void veil(Set<Long> next) {
-        Set<Long> frozen = frozen(next);
+    public void veil(LongSet next) {
+        Set<Long> frozen = LongSets.unmodifiable(next);
         boolean changed = !veil.equals(frozen);
         veil = frozen;
         if (changed) {
             overlayRevision++;
-            veilRects = null;
+            computeVeilRects(frozen);
         }
     }
 
@@ -474,7 +498,7 @@ public final class HunterAtlas {
         releaseStatus();
         fates = HunterAtlasData.Fates.NONE;
         veil = Set.of();
-        veilRects = null;
+        dropVeilRects();
         visits = Set.of();
         botVisitText = cell -> null;
         plan = HunterAtlasPlan.NONE;

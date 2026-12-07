@@ -21,6 +21,7 @@ import com.hunterbuddy.behavior.hunter.trail.map.HunterTrailMap;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterSettings;
 import java.util.Collection;
 import java.util.HashMap;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -171,7 +172,7 @@ public final class HunterMapVeil {
     }
 
     private void publish(HunterDimension dimension, Preview preview) {
-        HunterAtlasMaps.atlas(server, dimension).veil(preview.band());
+        HunterAtlasMaps.atlas(server, dimension).veil(new LongOpenHashSet(preview.band()));
         HunterAtlasMaps.atlas(server, dimension.opposite()).previewOfOtherSelection(preview.plan());
         HunterAtlasMaps.atlas(server, dimension).previewOfOwnSelection(preview.plan().scaled(1 / dimension.project(1)));
     }

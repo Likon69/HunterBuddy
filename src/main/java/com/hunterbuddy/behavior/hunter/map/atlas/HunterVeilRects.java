@@ -2,7 +2,7 @@ package com.hunterbuddy.behavior.hunter.map.atlas;
 
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import java.util.ArrayList;
-import java.util.Comparator;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -10,27 +10,36 @@ import java.util.Set;
 import java.util.TreeMap;
 
 final class HunterVeilRects {
+    private static final long LOW_BITS = 0xffffffffL;
+
     private record Run(int x, int width) {}
 
     private HunterVeilRects() {}
 
     static List<HunterAtlasTerrainTile.Rect> of(Set<Long> cells, HunterAtlasData.Bounds bounds) {
-        List<Long> visible = new ArrayList<>();
+        long[] visible = new long[cells.size()];
+        int count = 0;
         for (long cell : cells) {
             int x = HunterCell.x(cell), z = HunterCell.z(cell);
-            if (x + 1 >= bounds.minX() && x <= bounds.maxX() && z + 1 >= bounds.minZ() && z <= bounds.maxZ()) visible.add(cell);
+            if (x + 1 >= bounds.minX() && x <= bounds.maxX() && z + 1 >= bounds.minZ() && z <= bounds.maxZ()) visible[count++] = rowMajor(x, z);
         }
-        visible.sort(Comparator.<Long>comparingInt(cell -> HunterCell.z(cell)).thenComparingInt(cell -> HunterCell.x(cell)));
-        return stacked(rows(visible));
+        Arrays.sort(visible, 0, count);
+        return stacked(rows(visible, count));
     }
 
-    private static TreeMap<Integer, List<Run>> rows(List<Long> sorted) {
+    private static long rowMajor(int x, int z) { return (long) z << Integer.SIZE | (x - Integer.MIN_VALUE) & LOW_BITS; }
+
+    private static int rowOf(long key) { return (int) (key >> Integer.SIZE); }
+
+    private static int columnOf(long key) { return (int) (key & LOW_BITS) + Integer.MIN_VALUE; }
+
+    private static TreeMap<Integer, List<Run>> rows(long[] sorted, int count) {
         TreeMap<Integer, List<Run>> rows = new TreeMap<>();
         int index = 0;
-        while (index < sorted.size()) {
-            int z = HunterCell.z(sorted.get(index)), start = HunterCell.x(sorted.get(index)), end = start;
+        while (index < count) {
+            int z = rowOf(sorted[index]), start = columnOf(sorted[index]), end = start;
             index++;
-            while (index < sorted.size() && HunterCell.z(sorted.get(index)) == z && HunterCell.x(sorted.get(index)) == end + 1) {
+            while (index < count && rowOf(sorted[index]) == z && columnOf(sorted[index]) == end + 1) {
                 end++;
                 index++;
             }
