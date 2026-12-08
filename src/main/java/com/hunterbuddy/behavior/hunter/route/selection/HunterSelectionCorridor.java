@@ -48,6 +48,6 @@ public final class HunterSelectionCorridor {
             }
         }
         double radius = Math.min(closing, width / 2);
-        return radius > 0 && !component.isEmpty() ? new HunterBandMask(component, (int) Math.ceil(radius) + HunterBandMask.BORDER).closed(radius).asCells() : component;
+        return radius > 0 && !component.isEmpty() ? new HunterBandMask(component).closed(radius).asCells() : component;
     }
 }

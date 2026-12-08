@@ -1,43 +1,42 @@
 package com.hunterbuddy.behavior.hunter.route.line;
 
+import com.hunterbuddy.behavior.hunter.route.selection.HunterBandDistance;
 import com.hunterbuddy.behavior.hunter.route.selection.HunterBandMask;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
+import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
+import it.unimi.dsi.fastutil.longs.LongArrays;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 
 final class SkeletonThinning {
     private SkeletonThinning() {}
 
-    static boolean[] thin(HunterBandMask mask, double[] distance) {
-        Grid grid = new Grid(mask.copyOfCells(), mask.width(), mask.height());
-        List<Integer> order = new ArrayList<>();
-        for (int at = 0; at < grid.kept.length; at++) if (grid.kept[at]) order.add(at);
-        order.sort(Comparator.comparingDouble(at -> distance[at]));
+    static LongOpenHashSet thin(HunterBandMask mask, HunterBandDistance distance) {
+        LongOpenHashSet kept = new LongOpenHashSet(mask.rowMajor());
+        long[] order = mask.rowMajor();
+        LongArrays.quickSort(order, (a, b) -> {
+            int nearer = Double.compare(distance.at(a), distance.at(b));
+            return nearer != 0 ? nearer : HunterBandMask.ROW_MAJOR.compare(a, b);
+        });
         boolean changed = true;
         while (changed) {
             changed = false;
-            for (int at : order) {
-                if (!grid.kept[at] || !grid.removable(at % grid.width, at / grid.width)) continue;
-                grid.kept[at] = false;
+            for (long cell : order) {
+                if (!kept.contains(cell) || !removable(kept, HunterCell.x(cell), HunterCell.z(cell))) continue;
+                kept.remove(cell);
                 changed = true;
             }
         }
-        return grid.kept;
+        return kept;
     }
 
-    private record Grid(boolean[] kept, int width, int height) {
-        boolean on(int x, int z) { return x >= 0 && z >= 0 && x < width && z < height && kept[z * width + x]; }
-
-        boolean removable(int x, int z) {
-            Neighbourhood around = new Neighbourhood();
-            int neighbours = 0;
-            for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
-                if (dx == 0 && dz == 0) continue;
-                around.on[dz + 1][dx + 1] = on(x + dx, z + dz);
-                if (around.on[dz + 1][dx + 1]) neighbours++;
-            }
-            return neighbours >= 2 && around.foregroundPieces() == 1 && around.backgroundPiecesTouchingTheCentre() == 1;
+    private static boolean removable(LongOpenHashSet kept, int x, int z) {
+        Neighbourhood around = new Neighbourhood();
+        int neighbours = 0;
+        for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
+            if (dx == 0 && dz == 0) continue;
+            around.on[dz + 1][dx + 1] = kept.contains(HunterCell.key(x + dx, z + dz));
+            if (around.on[dz + 1][dx + 1]) neighbours++;
         }
+        return neighbours >= 2 && around.foregroundPieces() == 1 && around.backgroundPiecesTouchingTheCentre() == 1;
     }
 
     private static final class Neighbourhood {

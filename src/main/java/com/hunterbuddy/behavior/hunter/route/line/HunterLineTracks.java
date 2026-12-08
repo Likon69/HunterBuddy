@@ -63,7 +63,7 @@ public final class HunterLineTracks {
     }
 
     static List<Piece> pieces(List<HunterSelectionChains.Chain> chains, Projection projection) {
-        Set<Long> union = new HashSet<>();
+        Set<Long> union = new LongOpenHashSet();
         for (HunterSelectionChains.Chain chain : chains) union.addAll(chain.band());
         List<Set<Long>> components = new HunterBandMask(union).components();
         components.sort(Comparator.comparingInt((Set<Long> component) -> chains.getFirst().cells().stream().anyMatch(component::contains) ? 0 : 1)

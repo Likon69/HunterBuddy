@@ -1,18 +1,21 @@
 package com.hunterbuddy.behavior.hunter.route.line;
 
+import com.hunterbuddy.behavior.hunter.route.selection.HunterBandDistance;
 import com.hunterbuddy.behavior.hunter.route.selection.HunterBandMask;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
+import it.unimi.dsi.fastutil.longs.Long2IntMap;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
+import it.unimi.dsi.fastutil.longs.LongCollection;
+import it.unimi.dsi.fastutil.longs.LongList;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.Deque;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
 
 public final class HunterBandSkeleton {
     public record Leg(HunterRouteKind kind, List<double[]> points, double yield) {}
@@ -21,46 +24,47 @@ public final class HunterBandSkeleton {
 
     private enum Kind { LOOP, ARM }
 
-    private record Attachment(Set<Integer> component, Map<Integer, Integer> contacts, int first, int last) {}
+    private record Attachment(LongSet component, Long2IntOpenHashMap contacts, int first, int last) {}
 
-    private record Insertion(int first, int last, Kind kind, List<Integer> path, List<Insertion> inner) {}
+    private record Insertion(int first, int last, Kind kind, LongList path, List<Insertion> inner) {}
 
     private static final int SMOOTH_RADIUS = 2;
     private static final int CONTACT_GAP = 2;
 
     private final HunterBandMask band;
     private final SkeletonGraph graph;
-    private final double[] distance;
+    private final HunterBandDistance distance;
     private final SkeletonCoverage coverage;
-    private final int width;
     private final List<Leg> pruned = new ArrayList<>();
     private final List<String> notes = new ArrayList<>();
 
-    private HunterBandSkeleton(HunterBandMask band, boolean[] thin, double[] distance, double view) {
+    private HunterBandSkeleton(HunterBandMask band, LongOpenHashSet thin, HunterBandDistance distance, double view) {
         this.band = band;
         this.distance = distance;
-        this.width = band.width();
-        this.graph = new SkeletonGraph(thin, band.width(), band.height());
+        this.graph = new SkeletonGraph(thin);
         this.coverage = new SkeletonCoverage(band, distance, view);
     }
 
     public static Route of(HunterBandMask band, long hint, double view) {
-        double[] distance = band.distanceToOutside();
+        HunterBandDistance distance = HunterBandDistance.of(band);
         return new HunterBandSkeleton(band, SkeletonThinning.thin(band, distance), distance, view).build(hint);
     }
 
     private Route build(long hint) {
-        int near = nearestSkeleton(hint);
-        if (near < 0) return straight(hint);
-        Set<Integer> every = graph.every();
-        int a = graph.farthest(near, every), b = graph.farthest(a, every);
-        double toA = Math.hypot(a % width - near % width, a / width - near / width), toB = Math.hypot(b % width - near % width, b / width - near / width);
-        List<Integer> trunk = toA <= toB ? graph.path(a, b, every) : graph.path(b, a, every);
+        if (graph.isEmpty()) return straight(hint);
+        long near = nearestSkeleton(hint);
+        LongOpenHashSet every = graph.every();
+        long a = graph.farthest(near, every), b = graph.farthest(a, every);
+        LongList trunk = distanceBetween(a, near) <= distanceBetween(b, near) ? graph.path(a, b, every) : graph.path(b, a, every);
         coverage.cover(trunk);
-        Set<Integer> pool = new HashSet<>(every);
-        pool.removeAll(trunk);
+        LongOpenHashSet pool = graph.every();
+        pool.removeAll((LongCollection) trunk);
         List<Insertion> insertions = insertionsOn(trunk, pool);
         return new Route(assemble(trunk, insertions, HunterRouteKind.TRUNK), List.copyOf(pruned), List.copyOf(notes));
+    }
+
+    private static double distanceBetween(long a, long b) {
+        return Math.hypot(HunterCell.x(a) - HunterCell.x(b), HunterCell.z(a) - HunterCell.z(b));
     }
 
     private Route straight(long hint) {
@@ -68,67 +72,91 @@ public final class HunterBandSkeleton {
         return new Route(List.of(new Leg(HunterRouteKind.TRUNK, List.of(point), 0)), List.of(), List.of());
     }
 
-    private List<Insertion> insertionsOn(List<Integer> host, Set<Integer> pool) {
-        Map<Integer, Integer> hostIndex = new HashMap<>();
-        for (int at = 0; at < host.size(); at++) hostIndex.putIfAbsent(host.get(at), at);
+    private List<Insertion> insertionsOn(LongList host, LongSet pool) {
+        Long2IntOpenHashMap hostIndex = new Long2IntOpenHashMap();
+        hostIndex.defaultReturnValue(-1);
+        for (int at = 0; at < host.size(); at++) hostIndex.putIfAbsent(host.getLong(at), at);
         List<Insertion> found = new ArrayList<>();
-        for (Set<Integer> component : graph.components(pool)) {
-            Map<Integer, Integer> contacts = new HashMap<>();
-            for (int pixel : component) for (int next : graph.neighbours(pixel)) {
-                Integer at = hostIndex.get(next);
-                if (at != null) contacts.merge(pixel, at, Math::min);
-            }
+        for (LongSet component : graph.components(pool)) {
+            Long2IntOpenHashMap contacts = contactsOf(component, hostIndex);
             if (contacts.isEmpty()) continue;
-            int first = Collections.min(contacts.values()), last = Collections.max(contacts.values());
-            Attachment attachment = new Attachment(component, contacts, first, last);
-            Insertion insertion = last - first > CONTACT_GAP ? loop(host, attachment) : arm(host, attachment);
+            Attachment attachment = new Attachment(component, contacts, lowest(contacts), highest(contacts));
+            Insertion insertion = attachment.last() - attachment.first() > CONTACT_GAP ? loop(host, attachment) : arm(host, attachment);
             if (insertion != null) found.add(insertion);
         }
         return found;
     }
 
-    private Insertion loop(List<Integer> host, Attachment attachment) {
-        Set<Integer> component = attachment.component();
+    private static int lowest(Long2IntOpenHashMap contacts) {
+        int lowest = Integer.MAX_VALUE;
+        for (int at : contacts.values()) lowest = Math.min(lowest, at);
+        return lowest;
+    }
+
+    private static int highest(Long2IntOpenHashMap contacts) {
+        int highest = Integer.MIN_VALUE;
+        for (int at : contacts.values()) highest = Math.max(highest, at);
+        return highest;
+    }
+
+    private Long2IntOpenHashMap contactsOf(LongSet component, Long2IntOpenHashMap hostIndex) {
+        Long2IntOpenHashMap contacts = new Long2IntOpenHashMap();
+        for (long pixel : component) for (long next : graph.neighbours(pixel)) {
+            int at = hostIndex.get(next);
+            if (at >= 0) contacts.put(pixel, Math.min(at, contacts.getOrDefault(pixel, at)));
+        }
+        return contacts;
+    }
+
+    private Insertion loop(LongList host, Attachment attachment) {
+        LongSet component = attachment.component();
         int first = attachment.first(), last = attachment.last();
-        int a = pixelAt(attachment.contacts(), first), b = pixelAt(attachment.contacts(), last);
-        List<Integer> path = new ArrayList<>();
-        path.add(host.get(first));
+        long a = pixelAt(attachment.contacts(), first), b = pixelAt(attachment.contacts(), last);
+        LongArrayList path = new LongArrayList();
+        path.add(host.getLong(first));
         path.addAll(graph.path(a, b, component));
-        path.add(host.get(last));
-        Set<Integer> rest = new HashSet<>(component);
-        rest.removeAll(path);
+        path.add(host.getLong(last));
+        LongOpenHashSet rest = new LongOpenHashSet(component);
+        rest.removeAll((LongCollection) path);
         notes.add(String.format(Locale.ROOT, "LINE_LOOP from=%d to=%d length=%.1f", first, last, graph.length(path)));
         coverage.cover(path);
         return new Insertion(first, last, Kind.LOOP, path, insertionsOn(path, rest));
     }
 
-    private static int pixelAt(Map<Integer, Integer> contacts, int position) {
-        return contacts.entrySet().stream().filter(entry -> entry.getValue() == position).findFirst().orElseThrow().getKey();
+    private static long pixelAt(Long2IntOpenHashMap contacts, int position) {
+        long found = 0;
+        boolean any = false;
+        for (Long2IntMap.Entry entry : contacts.long2IntEntrySet()) {
+            if (entry.getIntValue() != position || any && HunterBandMask.ROW_MAJOR.compare(entry.getLongKey(), found) >= 0) continue;
+            found = entry.getLongKey();
+            any = true;
+        }
+        return found;
     }
 
-    private Insertion arm(List<Integer> host, Attachment attachment) {
-        Set<Integer> component = attachment.component();
+    private Insertion arm(LongList host, Attachment attachment) {
+        LongSet component = attachment.component();
         int at = attachment.first();
-        int anchor = pixelAt(attachment.contacts(), at);
-        int far = graph.farthest(anchor, component);
-        List<Integer> spine = new ArrayList<>();
-        spine.add(host.get(at));
+        long anchor = pixelAt(attachment.contacts(), at);
+        long far = graph.farthest(anchor, component);
+        LongArrayList spine = new LongArrayList();
+        spine.add(host.getLong(at));
         spine.addAll(graph.path(anchor, far, component));
         double length = graph.length(spine);
         double gain = length == 0 ? 0 : coverage.fresh(spine) / (2 * length);
-        double radius = distance[host.get(at)];
+        double radius = distance.at(host.getLong(at));
         boolean kept = length - radius > radius;
         if (!kept) {
             pruned.add(new Leg(HunterRouteKind.FORTH, smooth(spine), gain));
             return null;
         }
         coverage.cover(spine);
-        Set<Integer> rest = new HashSet<>(component);
-        rest.removeAll(spine);
+        LongOpenHashSet rest = new LongOpenHashSet(component);
+        rest.removeAll((LongCollection) spine);
         return new Insertion(at, at, Kind.ARM, spine, insertionsOn(spine, rest));
     }
 
-    private List<Leg> assemble(List<Integer> host, List<Insertion> insertions, HunterRouteKind kind) {
+    private List<Leg> assemble(LongList host, List<Insertion> insertions, HunterRouteKind kind) {
         Deque<Insertion> queue = new ArrayDeque<>(insertions.stream().sorted(Comparator.comparingInt(Insertion::first)).toList());
         List<Leg> legs = new ArrayList<>();
         int at = 0;
@@ -161,8 +189,8 @@ public final class HunterBandSkeleton {
         return onSide;
     }
 
-    private List<Leg> loopLegs(List<Integer> host, Insertion loop, List<Insertion> onSide, HunterRouteKind kind) {
-        List<Integer> side = host.subList(loop.first(), loop.last() + 1);
+    private List<Leg> loopLegs(LongList host, Insertion loop, List<Insertion> onSide, HunterRouteKind kind) {
+        LongList side = host.subList(loop.first(), loop.last() + 1);
         List<Leg> legs = new ArrayList<>();
         if (loop.last() == host.size() - 1) {
             legs.addAll(assemble(side, onSide, kind));
@@ -175,14 +203,8 @@ public final class HunterBandSkeleton {
         return legs;
     }
 
-    private void plain(List<Leg> legs, List<Integer> path, HunterRouteKind kind) {
+    private void plain(List<Leg> legs, LongList path, HunterRouteKind kind) {
         if (path.size() >= 2 || legs.isEmpty()) legs.add(new Leg(kind, smooth(path), 0));
-    }
-
-    private static List<Integer> reversed(List<Integer> path) {
-        List<Integer> copy = new ArrayList<>(path);
-        Collections.reverse(copy);
-        return copy;
     }
 
     private static Insertion shifted(Insertion insertion, int from, int to) {
@@ -193,27 +215,26 @@ public final class HunterBandSkeleton {
         List<Insertion> inner = new ArrayList<>();
         int size = insertion.path().size();
         for (Insertion sub : insertion.inner()) inner.add(sub.kind() == Kind.ARM ? new Insertion(size - 1 - sub.first(), size - 1 - sub.last(), sub.kind(), sub.path(), sub.inner())
-            : new Insertion(size - 1 - sub.last(), size - 1 - sub.first(), sub.kind(), reversed(sub.path()), sub.inner()));
-        return new Insertion(insertion.first(), insertion.last(), insertion.kind(), reversed(insertion.path()), inner);
+            : new Insertion(size - 1 - sub.last(), size - 1 - sub.first(), sub.kind(), SkeletonGraph.reversed(sub.path()), sub.inner()));
+        return new Insertion(insertion.first(), insertion.last(), insertion.kind(), SkeletonGraph.reversed(insertion.path()), inner);
     }
 
-    private int nearestSkeleton(long cell) {
-        int x = HunterCell.x(cell) - band.minX(), z = HunterCell.z(cell) - band.minZ(), best = -1;
+    private long nearestSkeleton(long cell) {
+        long best = 0;
         double nearest = Double.MAX_VALUE;
-        for (int at = 0; at < width * band.height(); at++) {
-            if (!graph.has(at)) continue;
-            double d = Math.hypot(at % width - x, at / width - z);
+        for (long pixel : graph.ordered()) {
+            double d = distanceBetween(pixel, cell);
             if (d < nearest) {
                 nearest = d;
-                best = at;
+                best = pixel;
             }
         }
         return best;
     }
 
-    private List<double[]> smooth(List<Integer> path) {
+    private List<double[]> smooth(LongList path) {
         List<double[]> points = new ArrayList<>();
-        for (int pixel : path) points.add(new double[] {pixel % width + band.minX() + 0.5, pixel / width + band.minZ() + 0.5});
+        for (long pixel : path) points.add(new double[] {HunterCell.x(pixel) + 0.5, HunterCell.z(pixel) + 0.5});
         List<double[]> out = new ArrayList<>();
         for (int at = 0; at < points.size(); at++) {
             int from = Math.max(0, at - SMOOTH_RADIUS), to = Math.min(points.size() - 1, at + SMOOTH_RADIUS);
