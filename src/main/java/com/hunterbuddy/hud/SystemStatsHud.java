@@ -8,6 +8,7 @@ import com.hunterbuddy.util.HudGlowPanel;
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.settings.BoolSetting;
 import meteordevelopment.meteorclient.settings.ColorSetting;
+import meteordevelopment.meteorclient.settings.DoubleSetting;
 import meteordevelopment.meteorclient.settings.IntSetting;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
@@ -33,6 +34,12 @@ public final class SystemStatsHud extends HudElement {
     private final Setting<Integer> graphLength = general.add(new IntSetting.Builder()
         .name("graph-length").description("Recent half-second samples shown in each graph.")
         .defaultValue(60).min(2).max(60).sliderRange(10, 60).visible(showGraph::get).build());
+    private final Setting<Double> textScale = general.add(new DoubleSetting.Builder()
+        .name("text-scale").description("Value size: 0.65 small, 0.85 normal, 1.0 large; labels stay normal.")
+        .defaultValue(1.0).min(0.65).max(1.0).sliderRange(0.65, 1.0).build());
+    private final Setting<Double> width = general.add(new DoubleSetting.Builder()
+        .name("width").description("Minimum width of the panel. It still grows to fit the text.")
+        .defaultValue(180.0).min(100.0).max(360.0).sliderRange(120.0, 300.0).build());
     private final Setting<Integer> ramWarn = thresholds.add(new IntSetting.Builder()
         .name("ram-warn").description("RAM warning percentage.")
         .defaultValue(70).min(0).max(100).sliderRange(0, 100).build());
@@ -84,7 +91,7 @@ public final class SystemStatsHud extends HudElement {
             return;
         }
         SystemStatsSampler data = live ? sampler : preview;
-        painter.measure(renderer, data.ramDigits(), panel.scale(), showGraph.get(), rows);
+        painter.measure(renderer, data.ramDigits(), panel.scale(), textScale.get(), width.get(), showGraph.get(), rows);
         double pad = panel.padding();
         double left = x + pad;
         double top = y + pad;

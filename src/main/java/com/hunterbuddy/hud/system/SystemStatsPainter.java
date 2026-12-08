@@ -11,6 +11,8 @@ public final class SystemStatsPainter {
     private final Color track = new Color();
     private boolean invalid = true;
     private double scale;
+    private double valueScale;
+    private double minWidth;
     private int digits;
     private double width;
     private double height;
@@ -26,17 +28,22 @@ public final class SystemStatsPainter {
 
     public void invalidate() { invalid = true; }
 
-    public void measure(HudRenderer renderer, int digits, double scale, boolean graph, int rows) {
-        if (invalid || this.scale != scale || this.digits != digits) {
+    public void measure(HudRenderer renderer, int digits, double scale, double textScale, double minWidth,
+                        boolean graph, int rows) {
+        double valueScale = HudTextScale.fixed(textScale);
+        if (invalid || this.scale != scale || this.digits != digits || this.valueScale != valueScale
+            || this.minWidth != minWidth) {
             invalid = false;
             this.scale = scale;
             this.digits = digits;
+            this.valueScale = valueScale;
+            this.minWidth = minWidth;
             labelHeight = HudText.textHeight(renderer, false, HudTextScale.NORMAL);
-            valueHeight = HudText.textHeight(renderer, false, HudTextScale.SMALL);
+            valueHeight = HudText.textHeight(renderer, false, valueScale);
             int widest = 0;
             double widestWidth = 0;
             for (int i = 0; i < DIGITS.length; i++) {
-                double measured = HudText.textWidth(renderer, DIGITS[i], false, HudTextScale.SMALL);
+                double measured = HudText.textWidth(renderer, DIGITS[i], false, valueScale);
                 if (measured > widestWidth) {
                     widest = i;
                     widestWidth = measured;
@@ -51,7 +58,7 @@ public final class SystemStatsPainter {
             template.append(" GiB (");
             for (int digit = 0; digit < 3; digit++) template.append(DIGITS[widest]);
             template.append("%)");
-            width = Math.max(180 * scale, HudText.textWidth(renderer, template.toString(), false, HudTextScale.SMALL)
+            width = Math.max(minWidth * scale, HudText.textWidth(renderer, template.toString(), false, valueScale)
                 + Math.max(HudText.textWidth(renderer, "RAM", false, HudTextScale.NORMAL),
                     HudText.textWidth(renderer, "CPU", false, HudTextScale.NORMAL)) + 12 * scale);
             gap = 4 * scale;
@@ -86,9 +93,9 @@ public final class SystemStatsPainter {
         HudText.text(renderer, ram ? "RAM" : "CPU", x, y + (lineHeight - labelHeight) / 2,
             text, false, HudTextScale.NORMAL);
         String value = ram ? data.ramText() : data.cpuText();
-        double valueWidth = HudText.textWidth(renderer, value, false, HudTextScale.SMALL);
+        double valueWidth = HudText.textWidth(renderer, value, false, valueScale);
         HudText.text(renderer, value, x + width - valueWidth, y + (lineHeight - valueHeight) / 2,
-            text, false, HudTextScale.SMALL);
+            text, false, valueScale);
         double barY = y + lineHeight + gap;
         renderer.quad(x, barY, width, barHeight, track);
         double usage = ram ? data.ramUsage() : data.cpuUsage();
