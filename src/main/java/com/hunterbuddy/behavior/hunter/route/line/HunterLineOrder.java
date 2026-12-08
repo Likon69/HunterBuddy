@@ -134,7 +134,7 @@ public final class HunterLineOrder {
         long longest = 0;
         for (HunterLineTrack track : ordered) {
             List<Long> vertices = track.vertices();
-            boolean reversed = planned.stream().noneMatch(known -> known.id().equals(track.id()) && !known.vertices().isEmpty() && known.vertices().getFirst().equals(vertices.getFirst()));
+            boolean reversed = planned.stream().noneMatch(known -> known.vertices().equals(vertices));
             long link = Math.round(Math.hypot(HunterCell.x(vertices.getFirst()) - at[0], HunterCell.z(vertices.getFirst()) - at[1]));
             longest = Math.max(longest, link);
             steps.add(track.id() + ":" + (reversed ? "reverse" : "forward") + " link=" + link);

@@ -13,6 +13,8 @@ import it.unimi.dsi.fastutil.longs.LongList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -22,6 +24,7 @@ import java.util.function.Consumer;
 
 public final class HunterLineTracks {
     private static final double ERROR_CELLS = 1;
+    private static final Set<HunterRouteKind> RETURNS = EnumSet.of(HunterRouteKind.BACK, HunterRouteKind.REFLOWN, HunterRouteKind.SHORTCUT);
 
     private HunterLineTracks() {}
 
@@ -56,7 +59,7 @@ public final class HunterLineTracks {
         for (Piece piece : pieces(chains, projection)) {
             piece.route().notes().forEach(log);
             routes.add(piece.route());
-            tracks.add(track(piece, projection, claimed));
+            tracks.addAll(tracks(piece, projection, claimed));
         }
         return new Built(List.copyOf(tracks), List.copyOf(routes));
     }
@@ -76,20 +79,44 @@ public final class HunterLineTracks {
         return pieces;
     }
 
-    private static HunterLineTrack track(Piece piece, Projection projection, LongSet claimed) {
-        List<Long> vertices = new ArrayList<>();
-        List<HunterRouteKind> kinds = new ArrayList<>();
-        for (HunterBandSkeleton.Leg leg : piece.route().legs()) {
-            for (long vertex : legVertices(leg, projection)) {
-                if (!vertices.isEmpty() && vertices.getLast() == vertex) continue;
-                vertices.add(vertex);
-                kinds.add(leg.kind());
-            }
+    private static List<HunterLineTrack> tracks(Piece piece, Projection projection, LongSet claimed) {
+        List<Trimmed> sections = sections(piece, projection);
+        List<Long> corridor = corridor(piece.band(), projection.factor(), claimed);
+        List<List<Long>> shares = HunterCorridorShare.split(corridor, sections.stream().map(Trimmed::vertices).toList());
+        List<HunterLineTrack> tracks = new ArrayList<>();
+        for (int at = 0; at < sections.size(); at++) {
+            Trimmed section = sections.get(at);
+            tracks.add(new HunterLineTrack(piece.id(), shares.get(at), section.vertices(), reach(section.vertices(), shares.get(at), projection.view()), section.kinds()));
         }
-        Trimmed trimmed = stopWithinView(new Trimmed(vertices, kinds), projection.view());
-        trimmed = stopWithinView(trimmed.reversed(), projection.view()).reversed();
-        List<Long> cells = corridor(piece.band(), projection.factor(), claimed);
-        return new HunterLineTrack(piece.id(), cells, trimmed.vertices(), reach(trimmed.vertices(), cells, projection.view()), trimmed.kinds());
+        return tracks;
+    }
+
+    private static List<Trimmed> sections(Piece piece, Projection projection) {
+        List<HunterBandSkeleton.Leg> legs = piece.route().legs().stream().filter(leg -> !RETURNS.contains(leg.kind())).toList();
+        List<List<Long>> paths = new ArrayList<>();
+        List<HunterRouteKind> kinds = new ArrayList<>();
+        for (HunterBandSkeleton.Leg leg : legs) {
+            List<Long> vertices = legVertices(leg, projection);
+            if (vertices.isEmpty() || vertices.size() < 2 && piece.route().legs().size() > 1) continue;
+            paths.add(vertices);
+            kinds.add(leg.kind());
+        }
+        List<Trimmed> sections = new ArrayList<>();
+        for (int at = 0; at < paths.size(); at++) {
+            List<Long> vertices = paths.get(at);
+            Trimmed section = new Trimmed(vertices, Collections.nCopies(vertices.size(), kinds.get(at)));
+            if (freeEnd(paths, at, vertices.getLast())) section = stopWithinView(section, projection.view());
+            if (freeEnd(paths, at, vertices.getFirst())) section = stopWithinView(section.reversed(), projection.view()).reversed();
+            sections.add(section);
+        }
+        return sections;
+    }
+
+    private static boolean freeEnd(List<List<Long>> paths, int own, long end) {
+        for (int at = 0; at < paths.size(); at++) {
+            if (at != own && (paths.get(at).getFirst() == end || paths.get(at).getLast() == end)) return false;
+        }
+        return true;
     }
 
     private static List<Long> legVertices(HunterBandSkeleton.Leg leg, Projection projection) {
@@ -122,7 +149,7 @@ public final class HunterLineTracks {
         long end = vertices.getLast();
         int outside = vertices.size() - 1;
         while (outside >= 0 && HunterPolyline.distance(vertices.get(outside), end) < view) outside--;
-        if (outside < 0) return new Trimmed(List.of(vertices.getFirst()), List.of(path.kinds().getFirst()));
+        if (outside < 0) return path;
         long from = vertices.get(outside), to = vertices.get(outside + 1);
         double low = 0, high = 1;
         for (int step = 0; step < 20; step++) {
