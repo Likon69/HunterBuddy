@@ -27,9 +27,16 @@ public final class PerformancePainter {
     private boolean invalid = true;
     private GlassStyle style = GlassStyle.Glass;
 
+    private double leftInset() {
+        return style == GlassStyle.Flat ? 0 : GlassPainter.inset(scale);
+    }
+
     public void invalidate() { invalid = true; }
 
-    public void style(GlassStyle style) { this.style = style; }
+    public void style(GlassStyle style) {
+        if (this.style != style) invalid = true;
+        this.style = style;
+    }
 
     public double width() { return layout.width; }
 
@@ -59,11 +66,12 @@ public final class PerformancePainter {
             valueWidths[i] = HudText.textWidth(renderer, metric.text, shadow, valueScale);
             reservedWidths[i] = Math.max(valueWidths[i], HudText.textWidth(renderer, metric.sample, shadow, valueScale));
         }
-        layout.update(scale, compact, title, labelHeight, valueHeight, titleHeight, titleWidth, labelWidths, reservedWidths);
+        layout.update(scale, compact, title, labelHeight, valueHeight, titleHeight, titleWidth, leftInset(),
+            labelWidths, reservedWidths);
     }
 
     public void draw(HudRenderer renderer, PerformanceMetric[] metrics, double x, double y, long now,
-                     boolean blur, boolean reflection, Color background, Color titleColor, Color critical) {
+                     boolean blur, boolean reflection, Color background, Color accent, Color titleColor, Color critical) {
         boolean flat = style == GlassStyle.Flat;
         if (blur) ModuleToastBlur.INSTANCE.draw(x, y, layout.width, layout.height, flat ? 0 : GlassPainter.radius(scale), 1);
         int level = 0;
@@ -81,15 +89,16 @@ public final class PerformancePainter {
             if (alert > 0) GlassPainter.frame(renderer, x, y, layout.width, layout.height, 0.8 * scale, alertColor);
         } else {
             glass.card(renderer, x, y, layout.width, layout.height, scale, 1, reflection, background);
+            glass.accentBar(renderer, x, y, layout.height, scale, 1, accent);
             if (alert > 0) glass.outline(renderer, x, y, layout.width, layout.height, GlassPainter.radius(scale), 0.8 * scale, alertColor);
         }
         double center = y + layout.rowY + layout.rowHeight / 2;
         if (title) {
             double titleCenter = y + layout.padding + titleHeight / 2;
-            HudText.text(renderer, TITLE, x + layout.padding + 2 * scale,
+            HudText.text(renderer, TITLE, x + layout.left + 2 * scale,
                 titleCenter - titleHeight / 2, titleColor, shadow, HudTextScale.NORMAL);
         }
-        double left = x + layout.padding;
+        double left = x + layout.left;
         for (int i = 0; i < metrics.length; i++) {
             metric(renderer, metrics[i], i, left, y + layout.rowY, center, pulse, reflection, background, titleColor, flat);
             if (flat && i < metrics.length - 1) {

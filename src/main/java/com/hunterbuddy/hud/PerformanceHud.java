@@ -72,6 +72,10 @@ public class PerformanceHud extends HudElement {
         .name("background").description("Glass background color and opacity.")
         .defaultValue(new SettingColor(17, 24, 35, 184)).build());
 
+    private final Setting<SettingColor> accentColor = sgGlass.add(new ColorSetting.Builder()
+        .name("accent-color").description("Card accent color while everything is fine.")
+        .defaultValue(new SettingColor(126, 200, 255, 235)).visible(() -> style.get() != GlassStyle.Flat).build());
+
     private final Setting<Boolean> compact = sgGlass.add(new BoolSetting.Builder()
         .name("compact").description("A thin single row of the three pills, without a title.")
         .defaultValue(false).build());
@@ -201,7 +205,7 @@ public class PerformanceHud extends HudElement {
         setSize(painter.width() + pad * 2, painter.height() + pad * 2);
         if (backgroundBlur.get()) ModuleToastBlur.INSTANCE.begin(blurStrength.get());
         painter.draw(renderer, metrics, x + pad, y + pad, now, backgroundBlur.get(), glassReflection.get(),
-            background.get(), titleColor.get(), criticalColor.get());
+            background.get(), accentColor.get(), titleColor.get(), criticalColor.get());
     }
 
     @Override

@@ -52,7 +52,7 @@ public final class GlassPanel {
 
     public double padding() {
         if (!glass()) return glow.padding();
-        return Math.max(8, 14 * scale());
+        return GlassPainter.inset(scale());
     }
 
     public void draw(HudRenderer renderer, double x, double y, double width, double height,

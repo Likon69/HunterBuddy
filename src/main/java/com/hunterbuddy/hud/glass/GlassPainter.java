@@ -15,6 +15,10 @@ public final class GlassPainter {
         return Math.max(4, 7 * scale);
     }
 
+    public static double inset(double scale) {
+        return Math.max(8, 14 * scale);
+    }
+
     public static double radius(double scale) {
         return Math.max(6, 10 * scale);
     }
