@@ -55,7 +55,7 @@ public final class HunterAtlasData {
         ACTIVE(0xff36ff70, "Active"), TO_EXPLORE(0xffffd24a, "To explore"), EXPLORED(0xff6f8296, "Explored"), PARKED(0xffff9b52, "Parked"),
         RETURN(0xff4de1ff, "Return"), ROUTE(0xff85daff, "Bot route"), TRANSIT(0xff85daff, "Transit link"), CROSSING(0xffc69bff, "Crossing");
 
-        final int color;
+        public final int color;
         public final String label;
         Role(int color, String label) { this.color = color; this.label = label; }
     }

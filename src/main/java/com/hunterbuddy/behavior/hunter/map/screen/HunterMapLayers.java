@@ -16,7 +16,7 @@ public final class HunterMapLayers {
         FRONTIERS("Frontiers", HunterAtlasData.Marker.FRONTIER),
         HISTORY("Show route history");
 
-        final String label;
+        public final String label;
         private final Set<HunterAtlasData.Marker> markers = EnumSet.noneOf(HunterAtlasData.Marker.class);
 
         Layer(String label, HunterAtlasData.Marker... markers) {

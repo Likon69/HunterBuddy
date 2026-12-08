@@ -17,8 +17,8 @@ public final class HunterMapTrailLegend {
     private static final int DASH = 4;
     private static final int LINE = 3;
     private static final int LEGEND_TEXT = 0xffc4cfdf;
-    private static final String MODERN = "Modern trail";
-    private static final String OLD = "1.12 trail";
+    public static final String MODERN = "Modern trail";
+    public static final String OLD = "1.12 trail";
     private final Supplier<HunterMapDimensionView> dimension;
     private final BooleanSupplier overlay;
     private HunterMapHitBox footprint;

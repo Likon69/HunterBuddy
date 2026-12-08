@@ -28,7 +28,7 @@ public final class HunterAtlasCanvas {
     private static final int VISIT_LABEL_CHARACTER_PIXELS = 6;
     private static final int VISIT_LABEL_HEIGHT = 9;
     private static final long NO_VISIT = Long.MIN_VALUE;
-    private static final int HIGHWAY_COLOR = 0x66a0a0a0;
+    public static final int HIGHWAY_COLOR = 0x66a0a0a0;
     private static final int STEP_RADIUS = 8;
     private static final int STEP_FILL = HunterMapTheme.STEP_FILL;
     private static final HunterGroundPoint NOWHERE = new HunterGroundPoint(-1e9, -1e9);
