@@ -32,6 +32,11 @@ public final class HunterSearchSlots {
         return islands(dimension).keySet().stream().anyMatch(id -> !rejected.contains(id));
     }
 
+    boolean islandChoosable(HunterDimension dimension) {
+        boolean arrival = request.present() && request.get().reason() == HunterSearchRequest.Reason.CROSSING_ARRIVAL;
+        return !arrival && islandKnown(dimension);
+    }
+
     public void begin(HunterSearchRequest started) {
         request.set(started);
         log.accept("SEARCH_STARTED dim=" + started.dimension() + " reason=" + started.reason());

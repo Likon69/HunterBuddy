@@ -81,7 +81,7 @@ public final class HunterSearchTree {
     }
 
     private static Node knownIsland(HunterRoute route) {
-        return guard("trail-island-known", () -> route.search().islandKnown(route.session().dimension()),
+        return guard("trail-island-known", () -> route.search().islandChoosable(route.session().dimension()),
             fallback("ISLAND", new HunterChooseIsland(route), noteFailure(route, "ISLAND")));
     }
 
