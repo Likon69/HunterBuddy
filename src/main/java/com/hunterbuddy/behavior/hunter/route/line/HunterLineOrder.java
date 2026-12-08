@@ -73,7 +73,16 @@ public final class HunterLineOrder {
                 }
             }
         }
+        for (List<HunterLineTrack> candidate : skeletonOrders(sections)) {
+            if (total(candidate, x, z) < total(best, x, z)) best = candidate;
+        }
         return best;
+    }
+
+    private static List<List<HunterLineTrack>> skeletonOrders(List<HunterLineTrack> sections) {
+        List<HunterLineTrack> backwards = new ArrayList<>();
+        for (int at = sections.size() - 1; at >= 0; at--) backwards.add(reversed(sections.get(at)));
+        return List.of(sections, List.copyOf(backwards));
     }
 
     private static double total(List<HunterLineTrack> sequence, double x, double z) {
