@@ -2,9 +2,11 @@ package com.hunterbuddy.behavior.hunter.route.line;
 
 import com.hunterbuddy.behavior.hunter.route.selection.HunterBandMask;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -30,7 +32,6 @@ public final class HunterBandSkeleton {
     private final SkeletonGraph graph;
     private final double[] distance;
     private final SkeletonCoverage coverage;
-    private final SkeletonShortcut shortcut;
     private final int width;
     private final List<Leg> pruned = new ArrayList<>();
     private final List<String> notes = new ArrayList<>();
@@ -41,7 +42,6 @@ public final class HunterBandSkeleton {
         this.width = band.width();
         this.graph = new SkeletonGraph(thin, band.width(), band.height());
         this.coverage = new SkeletonCoverage(band, distance, view);
-        this.shortcut = new SkeletonShortcut(band);
     }
 
     public static Route of(HunterBandMask band, long hint, double view) {
@@ -66,16 +66,6 @@ public final class HunterBandSkeleton {
     private Route straight(long hint) {
         double[] point = {HunterCell.x(hint) + 0.5, HunterCell.z(hint) + 0.5};
         return new Route(List.of(new Leg(HunterRouteKind.TRUNK, List.of(point), 0)), List.of(), List.of());
-    }
-
-    private List<Integer> rejoin(List<Integer> host, int at, List<Integer> arm) {
-        return shortcut.from(arm, host, at);
-    }
-
-    private List<double[]> centres(List<Integer> path) {
-        List<double[]> points = new ArrayList<>();
-        for (int pixel : path) points.add(new double[] {pixel % width + band.minX() + 0.5, pixel / width + band.minZ() + 0.5});
-        return points;
     }
 
     private List<Insertion> insertionsOn(List<Integer> host, Set<Integer> pool) {
@@ -139,50 +129,49 @@ public final class HunterBandSkeleton {
     }
 
     private List<Leg> assemble(List<Integer> host, List<Insertion> insertions, HunterRouteKind kind) {
-        List<Insertion> sorted = new ArrayList<>(insertions);
-        sorted.sort(Comparator.comparingInt(Insertion::first));
+        Deque<Insertion> queue = new ArrayDeque<>(insertions.stream().sorted(Comparator.comparingInt(Insertion::first)).toList());
         List<Leg> legs = new ArrayList<>();
-        int at = 0, index = 0;
-        while (index < sorted.size()) {
-            Insertion insertion = sorted.get(index++);
+        int at = 0;
+        while (!queue.isEmpty()) {
+            Insertion insertion = queue.poll();
             plain(legs, host.subList(at, insertion.first() + 1), kind);
             at = insertion.first();
             if (insertion.kind() == Kind.ARM) {
                 legs.addAll(assemble(insertion.path(), insertion.inner(), HunterRouteKind.FORTH));
-                List<Integer> rejoin = rejoin(host, at, insertion.path());
-                if (rejoin == null) {
-                    plain(legs, reversed(insertion.path()), HunterRouteKind.BACK);
-                } else {
-                    legs.add(new Leg(HunterRouteKind.SHORTCUT, centres(rejoin), 0));
-                    at++;
-                }
                 continue;
             }
-            List<Insertion> onSide = new ArrayList<>();
-            List<Insertion> crossing = new ArrayList<>();
-            while (index < sorted.size() && sorted.get(index).first() <= insertion.last()) {
-                Insertion inside = sorted.get(index++);
-                if (inside.kind() == Kind.LOOP && inside.last() > insertion.last()) {
-                    notes.add(String.format(Locale.ROOT, "LINE_LOOP_CROSSED from=%d to=%d flown out and back", inside.first(), inside.last()));
-                    crossing.add(new Insertion(inside.first() - insertion.first(), inside.first() - insertion.first(), Kind.ARM, inside.path(), inside.inner()));
-                } else onSide.add(shifted(inside, insertion.first(), insertion.last()));
-            }
-            if (!crossing.isEmpty()) onSide.addAll(crossing);
-            List<Integer> side = host.subList(insertion.first(), insertion.last() + 1);
-            if (insertion.last() == host.size() - 1) {
-                legs.addAll(assemble(side, onSide, kind));
-                Insertion flipped = flipped(insertion);
-                legs.addAll(assemble(flipped.path(), flipped.inner(), HunterRouteKind.LOOP));
-            } else {
-                legs.addAll(assemble(insertion.path(), insertion.inner(), HunterRouteKind.LOOP));
-                if (!onSide.isEmpty()) {
-                    plain(legs, reversed(side), HunterRouteKind.REFLOWN);
-                    legs.addAll(assemble(side, onSide, kind));
-                }
-            }
+            legs.addAll(loopLegs(host, insertion, sideInsertions(queue, insertion), kind));
             at = insertion.last();
         }
         if (at < host.size() - 1 || legs.isEmpty()) plain(legs, host.subList(at, host.size()), kind);
+        return legs;
+    }
+
+    private List<Insertion> sideInsertions(Deque<Insertion> queue, Insertion loop) {
+        List<Insertion> onSide = new ArrayList<>();
+        List<Insertion> crossing = new ArrayList<>();
+        while (!queue.isEmpty() && queue.peek().first() <= loop.last()) {
+            Insertion inside = queue.poll();
+            if (inside.kind() == Kind.LOOP && inside.last() > loop.last()) {
+                notes.add(String.format(Locale.ROOT, "LINE_LOOP_CROSSED from=%d to=%d flown as an arm", inside.first(), inside.last()));
+                crossing.add(new Insertion(inside.first() - loop.first(), inside.first() - loop.first(), Kind.ARM, inside.path(), inside.inner()));
+            } else onSide.add(shifted(inside, loop.first(), loop.last()));
+        }
+        onSide.addAll(crossing);
+        return onSide;
+    }
+
+    private List<Leg> loopLegs(List<Integer> host, Insertion loop, List<Insertion> onSide, HunterRouteKind kind) {
+        List<Integer> side = host.subList(loop.first(), loop.last() + 1);
+        List<Leg> legs = new ArrayList<>();
+        if (loop.last() == host.size() - 1) {
+            legs.addAll(assemble(side, onSide, kind));
+            Insertion flipped = flipped(loop);
+            legs.addAll(assemble(flipped.path(), flipped.inner(), HunterRouteKind.LOOP));
+            return legs;
+        }
+        legs.addAll(assemble(loop.path(), loop.inner(), HunterRouteKind.LOOP));
+        if (!onSide.isEmpty()) legs.addAll(assemble(side, onSide, kind));
         return legs;
     }
 

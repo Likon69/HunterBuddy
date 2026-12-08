@@ -14,7 +14,6 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -24,7 +23,6 @@ import java.util.function.Consumer;
 
 public final class HunterLineTracks {
     private static final double ERROR_CELLS = 1;
-    private static final Set<HunterRouteKind> RETURNS = EnumSet.of(HunterRouteKind.BACK, HunterRouteKind.REFLOWN, HunterRouteKind.SHORTCUT);
 
     private HunterLineTracks() {}
 
@@ -92,10 +90,9 @@ public final class HunterLineTracks {
     }
 
     private static List<Trimmed> sections(Piece piece, Projection projection) {
-        List<HunterBandSkeleton.Leg> legs = piece.route().legs().stream().filter(leg -> !RETURNS.contains(leg.kind())).toList();
         List<List<Long>> paths = new ArrayList<>();
         List<HunterRouteKind> kinds = new ArrayList<>();
-        for (HunterBandSkeleton.Leg leg : legs) {
+        for (HunterBandSkeleton.Leg leg : piece.route().legs()) {
             List<Long> vertices = legVertices(leg, projection);
             if (vertices.isEmpty() || vertices.size() < 2 && piece.route().legs().size() > 1) continue;
             paths.add(vertices);

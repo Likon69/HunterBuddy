@@ -8,7 +8,7 @@ public record HunterLineTrack(String id, List<Long> cells, List<Long> vertices, 
         cells = cells == null ? List.of() : Collections.unmodifiableList(cells);
         vertices = vertices == null ? List.of() : List.copyOf(vertices);
         reachable = reachable == null ? cells : Collections.unmodifiableList(reachable);
-        kinds = kinds == null || kinds.size() != vertices.size() ? Collections.nCopies(vertices.size(), HunterRouteKind.TRUNK) : List.copyOf(kinds);
+        kinds = kinds == null || kinds.size() != vertices.size() ? Collections.nCopies(vertices.size(), HunterRouteKind.TRUNK) : kinds.stream().map(kind -> kind == null ? HunterRouteKind.TRUNK : kind).toList();
         detour = detour == null ? List.of() : List.copyOf(detour);
     }
 
