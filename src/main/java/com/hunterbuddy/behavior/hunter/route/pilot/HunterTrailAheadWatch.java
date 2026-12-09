@@ -5,6 +5,7 @@ import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchRun;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRunState;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
+import com.hunterbuddy.behavior.hunter.trail.navigation.HunterFrontPath;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNavigation;
 
 final class HunterTrailAheadWatch {
@@ -64,11 +65,14 @@ final class HunterTrailAheadWatch {
         return true;
     }
 
-    void clearLogged() { logged = NOT_LOGGED; }
+    void clearLogged() {
+        logged = NOT_LOGGED;
+        stallCell = NO_CELL;
+    }
 
     private boolean stalled(long here) {
         long now = runState.clockTick();
-        if (here != stallCell) {
+        if (stallCell == NO_CELL || HunterFrontPath.cellsApart(here, stallCell) > headings.midView()) {
             stallCell = here;
             stallSince = now;
             stallLogged = false;
