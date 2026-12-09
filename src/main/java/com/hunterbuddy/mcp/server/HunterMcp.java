@@ -27,6 +27,7 @@ import com.hunterbuddy.mcp.game.LogTailTool;
 import com.hunterbuddy.mcp.hunter.MapDataTool;
 import com.hunterbuddy.mcp.hunter.MapOrderTool;
 import com.hunterbuddy.mcp.hunter.MapImageTool;
+import com.hunterbuddy.mcp.hunter.MapScreenTool;
 import com.hunterbuddy.mcp.hunter.MapSelectTool;
 import com.hunterbuddy.mcp.hunter.MapXaeroTool;
 import com.hunterbuddy.mcp.game.McpConnection;
@@ -58,6 +59,8 @@ public final class HunterMcp extends Module {
     private final McpToken token = new McpToken(FabricLoader.getInstance().getConfigDir());
     private final Setting<Boolean> raw = general.add(new BoolSetting.Builder().name("raw-coordinates").description(
         "Expose absolute coordinates instead of relative coordinates.").defaultValue(false).onChanged(value -> coords.raw(value)).build());
+    private final Setting<Integer> mapRadius = general.add(new IntSetting.Builder().name("map-screen-max-radius").description(
+        "Largest radius in chunks the map_screen tool may show around the bot.").defaultValue(5200).range(8, 8000).sliderRange(60, 8000).build());
     private McpServer server;
     private McpClientThread client;
     private String failure;
@@ -96,7 +99,7 @@ public final class HunterMcp extends Module {
         game = new McpGame(coords, tests, text -> text.replace(secret, "[token hidden]"), connectPolicy, allowedServers::get);
         List<McpTool> tools = new java.util.ArrayList<>(List.of(new HunterStatusTool(client, coords), new PlayerStateTool(client, coords), new LogTailTool(coords),
             new HunterToggleTool(client, coords), new HunterPauseTool(client, coords), new HunterResumeTool(client, coords), new HunterResetTool(client),
-            new BootStatusTool(client, build, coords), new MapDataTool(client, coords, ids), new MapImageTool(client, coords, ids), new MapSelectTool(client, ids), new MapOrderTool(client, coords, ids), new MapXaeroTool(client),
+            new BootStatusTool(client, build, coords), new MapDataTool(client, coords, ids), new MapImageTool(client, coords, ids), new MapSelectTool(client, ids), new MapScreenTool(client, mapRadius::get), new MapOrderTool(client, coords, ids), new MapXaeroTool(client),
             new WaitStartTool(client, waits), new WaitResultTool(waits), new WaitCancelTool(waits),
             new TestBeginTool(client, tests, game.settings::values), new TestEndTool(client, tests), new TestListTool(tests)));
         tools.addAll(McpGameTools.create(client, game));

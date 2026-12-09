@@ -563,6 +563,21 @@ public final class HunterMapScreen extends HunterScaledScreen {
         return HunterXaeroView.instance().active() ? "open" : "refused";
     }
 
+    void showBot(int direction, int maxRadiusChunks) {
+        followBot = true;
+        viewport.centerOnPlayer(dimension, HunterMapViewport.Cause.FOLLOW);
+        viewport.stepZoom(direction, maxRadiusChunks, frame());
+    }
+
+    void showDimension(HunterDimension chosen, int maxRadiusChunks) {
+        chooseDimension(chosen);
+        showBot(0, maxRadiusChunks);
+    }
+
+    String dimensionLabel() { return dimensionName(); }
+
+    int radiusChunks() { return viewport.radiusChunks(frame()); }
+
     private void centerOnPlayer() { viewport.centerOnPlayer(dimension, HunterMapViewport.Cause.GESTURE); }
 
 }

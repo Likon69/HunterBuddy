@@ -104,6 +104,15 @@ final class HunterMapViewport {
         move(new HunterGroundPoint(center.x() - dx / scale, center.z() - dy / scale), scale, Cause.GESTURE);
     }
 
+    void stepZoom(int direction, int maxRadiusChunks, Frame frame) {
+        double floor = Math.min(MAX_SCALE, Math.max(minScale(frame), radiusScale(maxRadiusChunks, frame)));
+        move(center, Math.clamp(scale * Math.pow(ZOOM_FACTOR, direction), floor, MAX_SCALE), Cause.FOLLOW);
+    }
+
+    int radiusChunks(Frame frame) { return (int) Math.ceil(Math.max(frame.width(), frame.height() - top() - frame.bottom()) / 2.0 / scale); }
+
+    private static double radiusScale(int radiusChunks, Frame frame) { return Math.max(frame.width(), frame.height()) / 2.0 / radiusChunks; }
+
     void zoom(HunterGroundPoint mouse, double vertical, Frame frame) {
         double next = Math.clamp(scale * Math.pow(ZOOM_FACTOR, vertical), minScale(frame), MAX_SCALE);
         double screenX = mouse.x() - frame.width() / 2.0;
