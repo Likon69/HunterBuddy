@@ -19,8 +19,10 @@ public final class HunterMotifVotes {
         HunterSignal.Kind.ENDERMAN_CARRY);
     private static final Set<HunterSignal.Kind> PLAIN = EnumSet.of(HunterSignal.Kind.XP, HunterSignal.Kind.MOB_EQUIPPED, HunterSignal.Kind.PARALLEL,
         HunterSignal.Kind.LAVA_STOP, HunterSignal.Kind.ROOF_BLOCK);
-    private static final Set<HunterSignal.Kind> NETHER_PLAIN = EnumSet.of(HunterSignal.Kind.BED, HunterSignal.Kind.SIGN, HunterSignal.Kind.FRAME,
-        HunterSignal.Kind.ARMOR_STAND, HunterSignal.Kind.TAMED, HunterSignal.Kind.ROTATED_BASALT);
+    private static final Set<HunterSignal.Kind> NETHER_STRONG = EnumSet.of(HunterSignal.Kind.SHULKER, HunterSignal.Kind.CHEST, HunterSignal.Kind.BED,
+        HunterSignal.Kind.SIGN);
+    private static final Set<HunterSignal.Kind> NETHER_PLAIN = EnumSet.of(HunterSignal.Kind.FRAME, HunterSignal.Kind.ARMOR_STAND,
+        HunterSignal.Kind.TAMED, HunterSignal.Kind.ROTATED_BASALT);
 
     private final HunterSettings settings;
     private final Consumer<String> log;
@@ -31,17 +33,17 @@ public final class HunterMotifVotes {
         this.log = log;
     }
 
-    static boolean strong(HunterSignal.Kind kind) { return STRONG.contains(kind); }
+    static boolean strong(HunterSignal.Kind kind) { return STRONG.contains(kind) || NETHER_STRONG.contains(kind); }
 
     static boolean concentrated(HunterSignal.Kind kind) { return CONCENTRATED.contains(kind); }
 
     static boolean plain(HunterSignal.Kind kind) { return PLAIN.contains(kind) || NETHER_PLAIN.contains(kind); }
 
-    boolean relevant(HunterSignal.Kind kind) { return STRONG.contains(kind) || CONCENTRATED.contains(kind) || plain(kind); }
+    boolean relevant(HunterSignal.Kind kind) { return strong(kind) || CONCENTRATED.contains(kind) || plain(kind); }
 
     boolean votes(HunterSignal.Kind kind, HunterDimension dimension) {
         if (kind == HunterSignal.Kind.LAVA_FLOW || kind == HunterSignal.Kind.LAVA_STOP) return settings.lavaFlowCounted();
-        return relevant(kind) && (!NETHER_PLAIN.contains(kind) || dimension == HunterDimension.NETHER);
+        return relevant(kind) && (!NETHER_PLAIN.contains(kind) && !NETHER_STRONG.contains(kind) || dimension == HunterDimension.NETHER);
     }
 
     void note(HunterSignal signal, HunterDimension dimension) {
