@@ -220,9 +220,14 @@ public final class HunterPilotOrders {
         crossingOrders.refuseOrder(id, reason);
     }
 
+    private void aim(long target) {
+        acquisition.aimMission(HunterPilotCourse.cellOf(position.point()), target);
+    }
+
     private void goCell(HunterDimension dimension, long cell, String branch) {
         String id = dimension + ":cell:" + HunterExitRegistry.text(cell);
         String refusal = dimension != session.dimension() ? "other-dimension" : navigation.trailExclusions().forbidden(cell) ? "toward-highway" : null;
+        if (refusal == null) aim(cell);
         if (refusal != null) refuseClick(id, refusal);
         else if (!navigation.trailCell(cell)) flyDirect(id, cell, null);
         else {
@@ -313,6 +318,7 @@ public final class HunterPilotOrders {
         String refusal = exit == null ? "unknown-point" : exit.dimension() != session.dimension() ? "other-dimension" : !exit.open() ? "closed" : null;
         if (refusal != null) refuseClick(id, refusal);
         else {
+            aim(exit.attach());
             replaceOrder(id);
             crossingOrders.cancelCrossing();
             if (branch.following() && position.grid() != null && position.grid().trailMap().engaged() != null) forced = id;

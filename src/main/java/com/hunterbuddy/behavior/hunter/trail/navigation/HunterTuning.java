@@ -11,7 +11,7 @@ public record HunterTuning(int radius, int minHits, int minSpan, double maxResid
                            double virginPriority, double highwayTolerance, double highwayFollowRatio, double departurePriority,
                            int noTraceWeight, int passageMinSide, int passageMaxSide, double passageReloaded,
                            double passageVirgin, int passageMinCells, int passageSlack, int passageWeight,
-                           double stopWidthFactor, int stopMaxLength, double equalAlignmentAngle) {
+                           double stopWidthFactor, int stopMaxLength) {
     public HunterTuning {
         squareSides = List.copyOf(squareSides);
     }

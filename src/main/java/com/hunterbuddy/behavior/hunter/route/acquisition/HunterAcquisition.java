@@ -7,7 +7,9 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public final class HunterAcquisition {
     private final HunterRouteSession session;
@@ -16,11 +18,13 @@ public final class HunterAcquisition {
 
     private final boolean paletteChunksEnabled;
     private Double startingHeading;
+    private final Map<HunterDimension, Double> missionHeadings = new HashMap<>();
     private final Deque<Long> eraAnchors = new ArrayDeque<>();
     private Long anchorReturn;
     private Long returnAnchor;
     private boolean startWindow = true;
     private boolean arrival;
+    private boolean viewEntry;
     private boolean returned;
     private boolean selectionEnd;
     private boolean pastTheEnd;
@@ -49,6 +53,10 @@ public final class HunterAcquisition {
 
     public boolean arrival() { return arrival; }
 
+    public boolean viewEntry() { return viewEntry; }
+
+    public void noteViewEntry() { viewEntry = true; }
+
     public boolean returned() { return returned; }
 
     public void noteReturned() { returned = true; }
@@ -66,6 +74,7 @@ public final class HunterAcquisition {
 
     public void noteArrival(boolean value) {
         arrival = value;
+        viewEntry = false;
         if (value) returned = false;
         selectionEnd = false;
         pastTheEnd = false;
@@ -122,7 +131,16 @@ public final class HunterAcquisition {
 
     public boolean returningToAnchor() { return anchorReturn != null; }
 
-    public void beginHeading(Double value) { startingHeading = value; }
+    public void beginHeading(Double value) {
+        startingHeading = value;
+        if (value != null) missionHeadings.put(session.dimension(), value);
+    }
+
+    public void aimMission(long from, long to) {
+        if (from != to) missionHeadings.put(session.dimension(), Math.atan2(HunterCell.z(to) - HunterCell.z(from), HunterCell.x(to) - HunterCell.x(from)));
+    }
+
+    public Double missionHeading() { return missionHeadings.get(session.dimension()); }
 
     public boolean acquired() { return acquired; }
 
@@ -167,6 +185,7 @@ public final class HunterAcquisition {
         this.runtime = runtime;
         this.paletteChunksEnabled = paletteChunksEnabled;
         startingHeading = startHeading;
+        if (startHeading != null) missionHeadings.put(session.dimension(), startHeading);
     }
 
 }

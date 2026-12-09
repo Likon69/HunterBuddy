@@ -21,6 +21,7 @@ public final class HunterEnterViewBranch extends Action {
         if (branch != null && !frontAhead(ctx)) {
             route.runtime().log("VIEW_BRANCH_NO_FRONT branch=" + branch + " heading=" + Math.round(Math.toDegrees(heading)) + " action=nearest-frontier");
             route.branchControl().beginArrivalAcquisition(heading);
+            route.acquisition().noteViewEntry();
         }
         return Success.INSTANCE;
     }

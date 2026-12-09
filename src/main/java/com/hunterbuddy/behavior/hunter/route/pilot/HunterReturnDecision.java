@@ -29,7 +29,6 @@ import java.util.Optional;
 import java.util.Set;
 
 final class HunterReturnDecision {
-    private static final Set<String> KNOWN_ENDS = Set.of("gap", "within-arrival");
     private final HunterPilotPosition position;
     private final HunterPilotGoals goalsRun;
     private final HunterExitRegistry exits;
@@ -172,10 +171,10 @@ final class HunterReturnDecision {
         ReturnStart start = prepare(closed, here, cause);
         Optional<HunterFrontPath.Found> answer = arrivalAnswer(closed, here, terrain, cause, start);
         if (answer.isPresent()) return answer.get();
-        List<HunterExit> ahead = continuation(closed, here);
-        Optional<HunterReturnPick.Pick> onward = ahead.isEmpty() ? Optional.empty() : timedPick(onwardPicker, ahead, here);
-        why.ahead(ahead.size(), onward.isPresent());
-        Optional<HunterFrontPath.Found> waiting = keepFlyingAhead(here, cause);
+        HunterContinueBeyond.Continuation ahead = continuation(closed, here);
+        Optional<HunterReturnPick.Pick> onward = ahead.exits().isEmpty() ? Optional.empty() : timedPick(onwardPicker, ahead.exits(), here);
+        why.ahead(ahead.exits().size(), onward.isPresent());
+        Optional<HunterFrontPath.Found> waiting = keepFlyingAhead(here, cause, onwardAhead(onward.isPresent(), ahead.behind()));
         if (waiting.isPresent()) return waiting.get();
         trailAhead.clearLogged();
         if (onward.isPresent()) return follow(onward.get(), closed, here, terrain);
@@ -228,21 +227,20 @@ final class HunterReturnDecision {
         return Optional.empty();
     }
 
-    private boolean knownFollowEndedAhead() { return KNOWN_ENDS.contains(known.stopped()); }
+    static boolean onwardAhead(boolean onwardPicked, boolean behind) { return onwardPicked && !behind; }
 
-    private Optional<HunterFrontPath.Found> keepFlyingAhead(long here, String cause) {
-        if (frontDeparture.active()) return Optional.empty();
-        if (cause.equals("closed") && knownFollowEndedAhead()) {
+    private Optional<HunterFrontPath.Found> keepFlyingAhead(long here, String cause, boolean onwardAhead) {
+        if (!onwardAhead && cause.equals("closed") && known.stopped().equals("gap")) {
             long unknown = trailAhead.unknown(here);
             why.gap(unknown);
             if (unknown > 0) {
-                runtime.log("KNOWN_STOP reason=" + known.stopped() + " continued=true unknown=" + unknown);
+                runtime.log("KNOWN_STOP reason=gap continued=true unknown=" + unknown);
                 return Optional.of(HunterFrontPath.NOWHERE);
             }
         }
         boolean gliding = position.gliding();
         why.gliding(gliding);
-        if (gliding && returnsWhileTrailContinues(cause) && !goalsRun.keptDestinationReached()) {
+        if (!onwardAhead && gliding && returnsWhileTrailContinues(cause) && !goalsRun.keptDestinationReached()) {
             long trail = trailAhead.unflownTrail(here);
             why.trail(trail);
             if (trailAhead.continues(trail, here, cause)) return Optional.of(HunterFrontPath.NOWHERE);
@@ -270,10 +268,10 @@ final class HunterReturnDecision {
             plan -> goalsRun.reachable(plan, terrain, goalsRun::unavailable));
     }
 
-    private List<HunterExit> continuation(HunterFrontPath.Found closed, long here) {
-        if (current.active() || peeks.current() != null || orders.forcedActive()) return List.of();
+    private HunterContinueBeyond.Continuation continuation(HunterFrontPath.Found closed, long here) {
+        if (current.active() || peeks.current() != null || orders.forcedActive()) return HunterContinueBeyond.Continuation.NONE;
         return beyond.narrow(forks.groups(closed), openExits().stream().filter(exit -> !exit.id().equals(orders.departedFront())).toList(), here,
-            headings.branchTangent(), position.grid().trailMap().followedHeading(), branch.acquisitionHeading(), headings.midView(), position.grid()::wasFlown);
+            branch.missionHeading(), headings.branchTangent(), position.grid().trailMap().followedHeading(), branch.acquisitionHeading(), headings.midView(), position.grid()::wasFlown);
     }
 
     private boolean returnsWhileTrailContinues(String cause) {

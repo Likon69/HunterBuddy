@@ -317,7 +317,7 @@ public final class HunterAcquireTrail extends Action {
         InView view = trailInView(grid, heading);
         HunterSegment segment = view.segment();
         if (segment != null) {
-            if (route.acquisition().arrival()) heading = direction(segment.centerline().stream()
+            if (route.acquisition().arrival() && !route.acquisition().viewEntry()) heading = direction(segment.centerline().stream()
                 .max(Comparator.comparingDouble(cell -> distance(cell, ctx))).orElseThrow(), ctx);
             route.branchControl().select(segment, heading);
             route.movement().aim(route.branch().lastKnown(), ctx);
@@ -328,14 +328,14 @@ public final class HunterAcquireTrail extends Action {
         }
         HunterBand band = view.band();
         if (band != null) {
-            if (route.acquisition().arrival()) heading = direction(band.center(), ctx);
+            if (route.acquisition().arrival() && !route.acquisition().viewEntry()) heading = direction(band.center(), ctx);
             decideSurfaceExit(HunterSurfaceExit.Target.BRANCHES, "band");
             followBand(band.center(), heading, ctx);
             return Success.INSTANCE;
         }
         Long modern = view.modern();
         if (modern != null) {
-            if (route.acquisition().arrival()) heading = direction(modern, ctx);
+            if (route.acquisition().arrival() && !route.acquisition().viewEntry()) heading = direction(modern, ctx);
             decideSurfaceExit(HunterSurfaceExit.Target.BRANCHES, "modern");
             followBand(modern, heading, ctx);
             return Success.INSTANCE;

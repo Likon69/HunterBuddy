@@ -154,6 +154,8 @@ public final class HunterPilot {
 
     public double forwardHeading() { return exitsRun.forwardHeading(); }
 
+    public double missionHeading() { return exitsRun.missionHeading(); }
+
     public void noteBehindFronts(int count, boolean closed) { progress.noteBehindFronts(count, closed); }
 
     public BlockPos heldDestination() { return goalsRun.destination(); }

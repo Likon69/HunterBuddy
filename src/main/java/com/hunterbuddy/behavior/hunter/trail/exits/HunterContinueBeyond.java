@@ -17,35 +17,41 @@ public final class HunterContinueBeyond {
 
     record Candidate(List<HunterFrontPath.Other> members, int depth, double relative, double lateral) {}
 
+    public record Continuation(List<HunterExit> exits, boolean behind) {
+        public static final Continuation NONE = new Continuation(List.of(), false);
+    }
+
     public HunterContinueBeyond(Consumer<String> log) { this.log = log; }
 
-    public List<HunterExit> narrow(List<List<HunterFrontPath.Other>> groups, List<HunterExit> open, long here, Double branch, Double flown, double look, int midView, LongPredicate wasFlown) {
+    public Continuation narrow(List<List<HunterFrontPath.Other>> groups, List<HunterExit> open, long here, Double mission, Double branch, Double flown, double look, int midView, LongPredicate wasFlown) {
         List<List<HunterFrontPath.Other>> usable = groups.stream().filter(members -> open.stream().anyMatch(exit -> exit.overlaps(cells(members)))).toList();
-        if (usable.isEmpty()) return List.of();
-        String basis = branch != null ? "tangent" : Double.isFinite(look) ? "acquisition" : flown != null ? "flown" : "look";
-        double base = branch != null ? branch : Double.isFinite(look) ? look : flown != null ? flown : look;
+        if (usable.isEmpty()) return Continuation.NONE;
+        String basis = mission != null ? "mission" : branch != null ? "tangent" : Double.isFinite(look) ? "acquisition" : flown != null ? "flown" : "look";
+        double base = mission != null ? mission : branch != null ? branch : Double.isFinite(look) ? look : flown != null ? flown : look;
         List<Candidate> candidates = candidates(usable, here, midView, base);
         List<Candidate> inFront = ahead(candidates, midView);
-        boolean nearestUnflown = inFront.isEmpty();
-        List<Candidate> ahead = nearestUnflown ? nearestUnflown(candidates, wasFlown) : inFront;
+        boolean fallback = inFront.isEmpty();
+        List<Candidate> farAhead = fallback ? unflown(candidates, midView, wasFlown, "out of view") : List.of();
+        boolean unflownBehind = fallback && farAhead.isEmpty();
+        List<Candidate> ahead = !fallback ? inFront : unflownBehind ? unflown(candidates, midView, wasFlown, "behind") : farAhead;
         String rejected = " rejected=" + (candidates.size() - ahead.size()) + " reason=" + reasons(candidates, midView);
         if (ahead.isEmpty()) {
             note("none:" + usable.size() + rejected, () -> "CONTINUE_NONE ahead=0 others=" + usable.size()
                 + " basis=" + basis + " branch=" + degrees(branch) + " flown=" + degrees(flown) + " look=" + degrees(look)
                 + " best=" + degrees(candidates.stream().mapToDouble(Candidate::relative).min().orElse(Double.NaN)) + rejected);
-            return List.of();
+            return Continuation.NONE;
         }
         Candidate chosen = ahead.getFirst();
         List<Long> cells = cells(chosen.members());
         List<HunterExit> exits = open.stream().filter(exit -> exit.overlaps(cells)).toList();
         boolean written = note(basis + ":" + exits.stream().map(HunterExit::id).sorted().toList(),
-            () -> "CONTINUE_BEYOND" + (nearestUnflown ? "_NEAREST_UNFLOWN" : "") + " basis=" + basis + " branch=" + degrees(branch) + " flown=" + degrees(flown) + " look=" + degrees(look)
+            () -> "CONTINUE_BEYOND" + (fallback ? unflownBehind ? "_BEHIND_UNFLOWN" : "_AHEAD_UNFLOWN" : "") + " basis=" + basis + " branch=" + degrees(branch) + " flown=" + degrees(flown) + " look=" + degrees(look)
             + " chosen=" + degrees(chosen.relative()) + " lateral=" + Math.round(chosen.lateral()) + " depth=" + chosen.depth()
             + " candidates=" + candidates.size() + " ahead=" + ahead.size() + " top3=" + ahead.stream().limit(TOP).map(HunterContinueBeyond::describe).toList()
             + " by_branch=" + under(usable, here, midView, branch) + " by_flown=" + under(usable, here, midView, flown)
             + " by_look=" + under(usable, here, midView, look) + rejected);
         if (written && HunterDiagnostics.on()) log.accept(choice(usable, open, here, midView, base, flown, candidates, chosen));
-        return exits;
+        return new Continuation(exits, unflownBehind);
     }
 
     static String choice(List<List<HunterFrontPath.Other>> usable, List<HunterExit> open, long here, int midView, double base, Double flown, List<Candidate> candidates, Candidate chosen) {
@@ -100,8 +106,8 @@ public final class HunterContinueBeyond {
             .sorted(Comparator.comparingDouble(Candidate::relative).thenComparingDouble(Candidate::lateral).thenComparingInt(Candidate::depth)).toList();
     }
 
-    static List<Candidate> nearestUnflown(List<Candidate> candidates, LongPredicate wasFlown) {
-        return candidates.stream().filter(candidate -> candidate.members().stream().noneMatch(member -> wasFlown.test(member.cell())))
+    static List<Candidate> unflown(List<Candidate> candidates, int midView, LongPredicate wasFlown, String reason) {
+        return candidates.stream().filter(candidate -> reason.equals(rejection(candidate, midView)) && candidate.members().stream().noneMatch(member -> wasFlown.test(member.cell())))
             .sorted(Comparator.comparingInt(Candidate::depth).thenComparingDouble(Candidate::relative).thenComparingDouble(Candidate::lateral)).toList();
     }
 

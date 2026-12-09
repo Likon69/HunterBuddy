@@ -310,8 +310,6 @@ public final class HunterSettings {
         decimal(group, "highway-follow-ratio", 0.8, 0.5, 1, "Share (0 to 1) of a segment's centreline near a highway that makes the whole segment public; lower treats more segments as public.");
         decimal(group, "departure-priority", 8, 0, 100, "Priority bonus for the end of a segment that leads away from a highway; higher prefers those ends.");
         decimal(group, "crossing-angle", 30, 5, 90, "Smallest angle in degrees between two branches for them to count as different; higher needs clearer forks.");
-        decimal(group, "equal-alignment-angle", 10, 1, 45,
-            "Angle in degrees under which two trail fronts count as equally aligned with the heading of the trail, so the one nearer the previous goal wins; higher keeps the previous goal more often, lower follows the heading more strictly.");
         decimal(group, "width-axis-angle", 1, 0, 10, "Largest angle in degrees from an axis at which a segment may be used to calibrate the old view distance; higher accepts more segments.");
         decimal(group, "high-probability", 0.8, 0, 1, "Starting chance (0 to 1) given to portals linked to a known square; higher assumes they work more often.");
         decimal(group, "unlinked-square-probability", 0.35, 0, 1, "Starting chance (0 to 1) given to portals on a square with no known link; higher assumes they work more often.");
@@ -458,7 +456,7 @@ public final class HunterSettings {
             decimal("highway-tolerance"), decimal("highway-follow-ratio"), decimal("departure-priority"),
             integer("no-trace-weight"), passage[0], passage[1], decimal("passage-reloaded"), decimal("passage-virgin"),
             integer("passage-min-cells"), integer("passage-slack"), integer("passage-weight"),
-            decimal("stop-width-factor"), integer("stop-max-length"), decimal("equal-alignment-angle"));
+            decimal("stop-width-factor"), integer("stop-max-length"));
     }
 
     public HunterSignalPolicy signalPolicy() {

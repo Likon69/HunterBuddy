@@ -40,7 +40,7 @@ public final class HunterFrontPath {
 
         default double travelHeading() { return Double.NaN; }
         default double forwardHeading() { return Double.NaN; }
-        double equalAlignmentAngle();
+        default double missionHeading() { return Double.NaN; }
         default boolean overflown(long cell) { return false; }
         default void behindFronts(int count, boolean closed) {}
     }
@@ -76,8 +76,7 @@ public final class HunterFrontPath {
     }
 
     private Double headingFor(List<Long> candidates) {
-        if (preferred != null) return preferred;
-        return followsOldGoal(candidates) ? Double.valueOf(headingTo(produced.cell())) : null;
+        return followsOldGoal(candidates) ? Double.valueOf(headingTo(produced.cell())) : preferred;
     }
 
     private boolean followsOldGoal(List<Long> candidates) {
@@ -113,7 +112,7 @@ public final class HunterFrontPath {
     private Found outcome() {
         List<Long> near = fronts.keySet().stream().filter(terrain::view).filter(this::forward).toList();
         List<Long> rear = fronts.keySet().stream().filter(terrain::view).filter(cell -> !forward(cell)).toList();
-        List<Long> bend = near.isEmpty() ? rear.stream().filter(this::overUnflownTrail).toList() : List.of();
+        List<Long> bend = near.isEmpty() ? rear.stream().filter(cell -> missionAhead(terrain, player, cell)).filter(this::overUnflownTrail).toList() : List.of();
         List<Long> stepped = near.isEmpty() && bend.isEmpty() ? steppedOut() : List.of();
         List<Other> beyond = new ArrayList<>(fronts.keySet().stream().filter(cell -> !terrain.view(cell) && !stepped.contains(cell)).map(this::beyond).toList());
         List<Long> behind = rear.stream().filter(cell -> !bend.contains(cell)).toList();
@@ -137,7 +136,13 @@ public final class HunterFrontPath {
     static boolean forward(Terrain terrain, long player, long cell) {
         double mapHeading = terrain.forwardHeading();
         if (!Double.isFinite(mapHeading)) return true;
+        if (!missionAhead(terrain, player, cell)) return false;
         return ahead(player, cell, mapHeading) || Double.isFinite(terrain.travelHeading()) && ahead(player, cell, terrain.travelHeading());
+    }
+
+    private static boolean missionAhead(Terrain terrain, long player, long cell) {
+        double mission = terrain.missionHeading();
+        return !Double.isFinite(terrain.forwardHeading()) || !Double.isFinite(mission) || ahead(player, cell, mission);
     }
 
     private static boolean ahead(long player, long cell, double heading) {
@@ -280,28 +285,12 @@ public final class HunterFrontPath {
         boolean cellToward = branchTowardHighway(cell, best);
         boolean bestToward = branchTowardHighway(best, cell);
         if (cellToward != bestToward) return bestToward;
-        if (pickHeading == null) return deeperFirst(cell, best, outcome, depths);
-        if (!equallyAligned(cell, best)) return offHeading(cell) < offHeading(best);
-        if (nearerPreviousGoal(cell, best)) return true;
-        if (nearerPreviousGoal(best, cell)) return false;
-        return outcome == Outcome.FRONT && depths.get(cell) < depths.get(best);
-    }
-
-    private static boolean deeperFirst(long cell, long best, Outcome outcome, Long2IntMap depths) {
+        if (pickHeading != null) {
+            int aligned = Double.compare(alignment(cell, pickHeading), alignment(best, pickHeading));
+            return aligned != 0 ? aligned > 0 : outcome == Outcome.FRONT && depths.get(cell) < depths.get(best);
+        }
         int deeper = Integer.compare(depths.get(cell), depths.get(best));
         return outcome == Outcome.FRONT ? deeper < 0 : deeper > 0;
-    }
-
-    private boolean equallyAligned(long cell, long best) {
-        return Math.abs(offHeading(cell) - offHeading(best)) <= Math.toRadians(terrain.equalAlignmentAngle());
-    }
-
-    private double offHeading(long cell) {
-        return Math.abs(Math.IEEEremainder(headingTo(cell) - pickHeading, 2 * Math.PI));
-    }
-
-    private boolean nearerPreviousGoal(long cell, long best) {
-        return produced != null && produced.cell() != player && cellsApart(cell, produced.cell()) < cellsApart(best, produced.cell());
     }
 
     private boolean tie(long best, List<Long> candidates, Long2IntMap depths) {

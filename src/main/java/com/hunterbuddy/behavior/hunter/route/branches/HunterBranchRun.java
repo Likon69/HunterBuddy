@@ -65,6 +65,8 @@ public final class HunterBranchRun {
 
     public double acquisitionHeading() { return acquisition.startingHeading() == null ? heading() : acquisition.startingHeading(); }
 
+    public Double missionHeading() { return acquisition.missionHeading(); }
+
     public boolean keepsRestoredSegment() { return segment().era() == ChunkEra.OLD_112 && navigation.trailChunks().follows(segment().era()); }
 
     public void noteTrailProgress(TickContext ctx) {

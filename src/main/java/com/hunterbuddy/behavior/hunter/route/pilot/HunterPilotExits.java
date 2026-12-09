@@ -103,6 +103,11 @@ public final class HunterPilotExits {
         exits.restore(saved.stream().filter(exit -> !HunterExitRegistry.user(exit)).toList());
     }
 
+    double missionHeading() {
+        Double mission = branch.missionHeading();
+        return mission == null ? Double.NaN : mission;
+    }
+
     double forwardHeading() {
         return position.grid() != null && branch.following() && !selection.active() && !lineRun.lineActive() && !crossingOrders.active()
             && !current.active() && peeks.current() == null && !orders.forcedActive() && !orders.directActive()

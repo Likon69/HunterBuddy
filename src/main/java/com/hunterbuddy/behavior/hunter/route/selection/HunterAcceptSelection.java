@@ -15,6 +15,12 @@ final class HunterAcceptSelection extends Action {
 
     HunterAcceptSelection(HunterRoute route, HunterSelectionRequest request) { super("accept-selection-order"); this.route = route; this.request = request; }
 
+    private void aim(HunterSelectionPlan plan) {
+        if (plan.index() >= plan.steps().size()) return;
+        HunterSelectionPlan.Step step = plan.steps().get(plan.index());
+        if (step.start() != null && step.end() != null) route.acquisition().aimMission(step.start(), step.end());
+    }
+
     @Override protected NodeResult onActionTick(TickContext ctx) {
         try {
             String server = route.runtime().world().server();
@@ -27,6 +33,7 @@ final class HunterAcceptSelection extends Action {
             HunterBranchRequest.cancel(route.runtime().world().server());
             route.lineRun().cancelLine();
             route.search().end("FOLLOW_SELECTION");
+            aim(request.plan());
             route.selection().install(request.plan(), request.branches());
             if (replaced) route.selection().showRunning("selection planned " + request.plan().steps().size() + ": replaced previous selection");
             return Success.INSTANCE;
