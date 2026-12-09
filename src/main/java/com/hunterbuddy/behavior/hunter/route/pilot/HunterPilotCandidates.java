@@ -120,7 +120,8 @@ final class HunterPilotCandidates {
     }
 
     private boolean retryable() {
-        return goalsRun.frontPlan().outcome() == HunterFrontPath.Outcome.DEAD_END || goalsRun.frontPlan().outcome() == HunterFrontPath.Outcome.RETURN || exitsRun.known().active();
+        return goalsRun.frontPlan().outcome() == HunterFrontPath.Outcome.DEAD_END || goalsRun.frontPlan().outcome() == HunterFrontPath.Outcome.RETURN || exitsRun.known().active()
+            || exitsRun.closedSeen() && goalsRun.frontPlan().outcome() == HunterFrontPath.Outcome.LOST && !goalsRun.waitingForPerception();
     }
 
     private void refresh(HunterFrontTerrain terrain, long here) {

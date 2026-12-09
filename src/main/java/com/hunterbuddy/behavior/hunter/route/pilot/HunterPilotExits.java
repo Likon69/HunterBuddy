@@ -113,6 +113,8 @@ public final class HunterPilotExits {
         return decision.settle(result, here, terrain);
     }
 
+    boolean closedSeen() { return decision.closedSeen(); }
+
     void abortPeek(String reason) {
         peeks.abort(reason);
     }

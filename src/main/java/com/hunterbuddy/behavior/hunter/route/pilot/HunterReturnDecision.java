@@ -120,9 +120,12 @@ final class HunterReturnDecision {
     }
 
     private boolean awaitingEndConfirmation() {
-        return !current.active() && peeks.current() == null && !orders.forcedActive()
-            && !lastFront.closedFor(runState.clockTick(), settings.integer("trail-end-confirm-ticks"));
+        return unforced() && !lastFront.closedFor(runState.clockTick(), settings.integer("trail-end-confirm-ticks"));
     }
+
+    boolean closedSeen() { return unforced() && lastFront.closedSeen(); }
+
+    private boolean unforced() { return !current.active() && peeks.current() == null && !orders.forcedActive(); }
 
     private HunterFrontPath.Found forcedDeparture(HunterFrontPath.Found result, long here, HunterFrontTerrain terrain) {
         orders.departFront(forks.registerFront(session.dimension(), result, here, forks.frontCells(result)));

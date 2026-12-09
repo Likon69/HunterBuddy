@@ -19,6 +19,8 @@ final class HunterLastFront {
 
     boolean closedFor(long tick, int ticks) { return closedSince != NOT_CLOSED && tick - closedSince >= ticks; }
 
+    boolean closedSeen() { return closedSince != NOT_CLOSED; }
+
     boolean same(long front) {
         return lastFront != NO_FRONT && HunterFrontPath.cellsApart(front, lastFront) <= HunterFrontPath.SAME_FRONT_CELLS;
     }
