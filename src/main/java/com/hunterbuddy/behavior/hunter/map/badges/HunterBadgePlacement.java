@@ -36,19 +36,21 @@ final class HunterBadgePlacement {
     private final HunterAtlasBadges.Frame input;
     private final ToIntFunction<String> textWidth;
     private final HunterBadgeMemory memory;
+    private final HunterBadgeNumbers numbers;
     private final Map<HunterScreenBox, Placed> placed = new LinkedHashMap<>();
     private final List<Item> chipped = new ArrayList<>();
     private final HunterBoxGrid fixed = new HunterBoxGrid();
     private final HunterBoxGrid taken = new HunterBoxGrid();
 
-    private HunterBadgePlacement(HunterAtlasBadges.Frame input, ToIntFunction<String> textWidth, HunterBadgeMemory memory) {
+    private HunterBadgePlacement(HunterAtlasBadges.Frame input, ToIntFunction<String> textWidth, HunterBadgeMemory memory, HunterBadgeNumbers numbers) {
         this.input = input;
         this.memory = memory;
+        this.numbers = numbers;
         this.textWidth = textWidth;
         input.obstacles().forEach(fixed::add);
     }
 
-    static List<HunterAtlasBadge> run(HunterAtlasBadges.Frame input, ToIntFunction<String> textWidth, HunterBadgeMemory memory) { return new HunterBadgePlacement(input, textWidth, memory).result(); }
+    static List<HunterAtlasBadge> run(HunterAtlasBadges.Frame input, ToIntFunction<String> textWidth, HunterBadgeMemory memory, HunterBadgeNumbers numbers) { return new HunterBadgePlacement(input, textWidth, memory, numbers).result(); }
 
     static int byFirstMark(HunterAtlasScene.Group first, HunterAtlasScene.Group second) {
         HunterAtlasData.Mark a = first.marks().getFirst(), b = second.marks().getFirst();
@@ -125,7 +127,7 @@ final class HunterBadgePlacement {
         HunterAtlasGroupLabel.Badge candidates = HunterAtlasGroupLabel.candidates(group);
         String chip = candidates == null ? "" : candidates.label();
         int chipWidth = chip.isEmpty() ? 0 : textWidth.applyAsInt(chip) + PADDING;
-        return new Item(group, sources, anchor, label, chip, chipWidth, textWidth.applyAsInt(label) + PADDING + chipWidth, input.textHeight() + PADDING);
+        return new Item(group, sources, anchor, label, chip, chipWidth, textWidth.applyAsInt(numbers.prefix(group, input.groups().size()) + label) + PADDING + chipWidth, input.textHeight() + PADDING);
     }
 
     private Item merged(Item first, Item second) {
@@ -148,7 +150,7 @@ final class HunterBadgePlacement {
     private HunterAtlasBadge badge(Placed one) {
         HunterScreenBox box = one.box();
         HunterScreenBox chipBox = one.item().chip().isEmpty() ? null : new HunterScreenBox(box.right() - one.item().chipWidth(), box.top(), box.right(), box.bottom());
-        return new HunterAtlasBadge(HunterAtlasBadge.Kind.BADGE, one.item().group(), one.item().sources(), box, one.item().anchor(), one.item().label(), one.item().chip(), chipBox);
+        return new HunterAtlasBadge(HunterAtlasBadge.Kind.BADGE, one.item().group(), one.item().sources(), box, one.item().anchor(), numbers.label(one.item().group(), one.item().label()), one.item().chip(), chipBox);
     }
 
     private HunterAtlasBadge chip() {

@@ -15,10 +15,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
-final class HunterMcpMapPoints {
+public final class HunterMcpMapPoints {
     private static final Set<HunterAtlasData.Marker> LISTED = EnumSet.of(HunterAtlasData.Marker.FRONTIER, HunterAtlasData.Marker.CLOSED,
         HunterAtlasData.Marker.CANDIDATE, HunterAtlasData.Marker.BASE, HunterAtlasData.Marker.BOT_PORTAL, HunterAtlasData.Marker.USER_PORTAL,
         HunterAtlasData.Marker.PORTAL, HunterAtlasData.Marker.USED_PORTAL);
+    public static boolean listed(HunterAtlasData.Marker marker) { return LISTED.contains(marker); }
+
     private static final double TENTH = 10.0;
     private final HunterAtlas atlas;
     private final HunterGrid grid;

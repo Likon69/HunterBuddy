@@ -19,16 +19,29 @@ public final class HunterAtlasBadges implements HunterAtlasGroupHits {
     private static final String WIDTH_PROBE = "W+0";
     private volatile List<HunterAtlasBadge> placed = List.of();
     private final HunterBadgeMemory memory = new HunterBadgeMemory();
+    private final HunterBadgeNumbers numbers = new HunterBadgeNumbers();
     private Frame key;
+    private boolean keyNumbered;
     private int keyWidth;
 
     public void place(Frame frame, ToIntFunction<String> textWidth) {
         int width = textWidth.applyAsInt(WIDTH_PROBE);
-        if (frame.equals(key) && width == keyWidth) return;
+        if (frame.equals(key) && width == keyWidth && numbers.on() == keyNumbered) return;
         key = frame;
         keyWidth = width;
-        placed = HunterBadgePlacement.run(frame, textWidth, memory);
+        keyNumbered = numbers.on();
+        placed = HunterBadgePlacement.run(frame, textWidth, memory, numbers);
         memory.keep(placed);
+        numbers.keep(placed);
+    }
+
+    public void numbering(boolean on) { numbers.enable(on); }
+
+    public int number(HunterAtlasBadge badge) { return badge.kind() == HunterAtlasBadge.Kind.BADGE ? numbers.of(badge.group()) : 0; }
+
+    public HunterAtlasBadge numbered(int number) {
+        for (HunterAtlasBadge badge : placed) if (number > 0 && number(badge) == number) return badge;
+        return null;
     }
 
     public List<HunterAtlasBadge> placed() { return placed; }

@@ -99,7 +99,7 @@ public final class HunterMcp extends Module {
         game = new McpGame(coords, tests, text -> text.replace(secret, "[token hidden]"), connectPolicy, allowedServers::get);
         List<McpTool> tools = new java.util.ArrayList<>(List.of(new HunterStatusTool(client, coords), new PlayerStateTool(client, coords), new LogTailTool(coords),
             new HunterToggleTool(client, coords), new HunterPauseTool(client, coords), new HunterResumeTool(client, coords), new HunterResetTool(client),
-            new BootStatusTool(client, build, coords), new MapDataTool(client, coords, ids), new MapImageTool(client, coords, ids), new MapSelectTool(client, ids), new MapScreenTool(client, mapRadius::get), new MapOrderTool(client, coords, ids), new MapXaeroTool(client),
+            new BootStatusTool(client, build, coords), new MapDataTool(client, coords, ids), new MapImageTool(client, coords, ids), new MapSelectTool(client, ids), new MapScreenTool(client, ids, mapRadius::get), new MapOrderTool(client, coords, ids), new MapXaeroTool(client),
             new WaitStartTool(client, waits), new WaitResultTool(waits), new WaitCancelTool(waits),
             new TestBeginTool(client, tests, game.settings::values), new TestEndTool(client, tests), new TestListTool(tests)));
         tools.addAll(McpGameTools.create(client, game));

@@ -576,6 +576,23 @@ public final class HunterMapScreen extends HunterScaledScreen {
 
     String dimensionLabel() { return dimensionName(); }
 
+    void numberBadges(boolean on) { rendering.badges().numbering(on); }
+
+    boolean focusNumber(int number, int maxRadiusChunks) {
+        HunterAtlasBadge badge = rendering.badges().numbered(number);
+        if (badge == null) return false;
+        followBot = false;
+        viewport.focusMarks(badge.group().marks(), frame());
+        viewport.stepZoom(0, maxRadiusChunks, frame());
+        return true;
+    }
+
+    HunterMapNumberedPoints.Listing numberedPoints(java.util.function.Predicate<HunterAtlasData.Marker> acceptable, int limit) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        HunterGroundPoint bot = HunterPlayerProjection.onMapOf(dimension, playersDimension(), client.player.getX(), client.player.getZ());
+        return bot == null ? null : HunterMapNumberedPoints.of(rendering.badges(), bot, acceptable, limit, server + "|" + dimension);
+    }
+
     int radiusChunks() { return viewport.radiusChunks(frame()); }
 
     private void centerOnPlayer() { viewport.centerOnPlayer(dimension, HunterMapViewport.Cause.GESTURE); }
