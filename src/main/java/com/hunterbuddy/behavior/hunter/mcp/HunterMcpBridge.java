@@ -67,8 +67,12 @@ public final class HunterMcpBridge {
         return new HunterMcpMap(coords, ids, dimension(dimension), radius).read();
     }
 
-    public static com.hunterbuddy.mcp.hunter.McpOverviewScene overview(String dimension, java.util.OptionalInt radius) {
-        return new HunterMcpOverview(dimension(dimension), radius).read();
+    public static HunterMcpMapRendered mapImage(McpCoords coords, com.hunterbuddy.mcp.hunter.McpIds ids, HunterMcpMapRequest request) {
+        HunterDimension dimension = dimension(request.dimension());
+        String server = HunterWorldSession.serverOf(net.minecraft.client.MinecraftClient.getInstance());
+        HunterAtlas atlas = HunterAtlasMaps.atlas(server, dimension);
+        HunterGrid grid = runtime == null ? atlas.mcpGrid() : runtime.regions().grid(dimension);
+        return new HunterMcpMapImage(new HunterMcpMapContext(coords, ids, dimension, server, atlas, grid, request)).render();
     }
 
     private static HunterDimension dimension(String key) {

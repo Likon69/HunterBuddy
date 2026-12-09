@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
+import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -52,7 +53,15 @@ public final class McpCoords {
     }
 
     public void origin(String dimension, double x, double y, double z) {
-        origins.putIfAbsent(McpDimension.key(dimension), new Origin(x, y, z, Math.floorDiv((long) Math.floor(x), 16), Math.floorDiv((long) Math.floor(z), 16)));
+        String key = McpDimension.key(dimension);
+        put(key, x, y, z);
+        for (HunterDimension known : HunterDimension.values()) {
+            if (known.name().equals(key)) put(known.opposite().name(), known.project(x), y, known.project(z));
+        }
+    }
+
+    private void put(String key, double x, double y, double z) {
+        origins.putIfAbsent(key, new Origin(x, y, z, Math.floorDiv((long) Math.floor(x), 16), Math.floorDiv((long) Math.floor(z), 16)));
     }
 
     public JsonObject position(String dimension, double x, double y, double z) {
