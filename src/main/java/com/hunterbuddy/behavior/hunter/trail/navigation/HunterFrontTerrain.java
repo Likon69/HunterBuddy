@@ -61,6 +61,7 @@ public final class HunterFrontTerrain implements HunterFrontPath.Terrain, Hunter
     }
 
     @Override public double forwardHeading() { return pilot.forwardHeading(); }
+    @Override public double equalAlignmentAngle() { return navigation.tuning().equalAlignmentAngle(); }
     @Override public void behindFronts(int count, boolean closed) { pilot.noteBehindFronts(count, closed); }
 
     @Override public double blocks(long cell) {
