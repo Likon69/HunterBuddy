@@ -153,6 +153,19 @@ public final class HunterPassageZones {
         return dropped;
     }
 
+    public List<HunterCrossing> closeReturned() {
+        List<HunterCrossing> closed = new ArrayList<>();
+        while (crossings.size() >= 2 && reverses(crossings.get(crossings.size() - 2), crossings.getLast())) {
+            closed.add(crossings.removeLast());
+            closed.add(crossings.removeLast());
+        }
+        return closed;
+    }
+
+    private static boolean reverses(HunterCrossing first, HunterCrossing second) {
+        return first.to() == second.from() && first.from() == second.to();
+    }
+
     public HunterCrossing crossingsGet(int index) { return crossings.get(index); }
 
     public HunterCrossing removeCrossing(int index) { return crossings.remove(index); }

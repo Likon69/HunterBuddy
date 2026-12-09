@@ -101,6 +101,7 @@ public final class HunterSessionKeeper {
         passageZones.clearCrossings();
         passageZones.crossingsAddAll(state.crossings());
         closeStaleCrossings(session.dimension());
+        closeReturned();
         runState.noteEndCandidate(state.endCandidate());
         search.restore(state.search());
         userPortals.restore(state.userPortals());
@@ -131,6 +132,13 @@ public final class HunterSessionKeeper {
         if (returned.stream().noneMatch(crossing -> crossing.synthetic() || crossing.origin() == HunterCrossingOrigin.USER_ORDER)) return false;
         branchControl.acquireNearestAfterEnd(branch.heading(), false);
         return true;
+    }
+
+    public boolean closeReturned() {
+        List<HunterCrossing> closed = passageZones.closeReturned();
+        closed.forEach(crossing -> runtime.log("CROSSING_RETURNED crossing=" + crossing.id() + " reason=round-trip"));
+        if (!closed.isEmpty()) acquisition.noteReturned();
+        return !closed.isEmpty();
     }
 
     public void completeReturn(HunterCrossing crossing) {

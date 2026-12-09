@@ -93,12 +93,14 @@ public final class HunterEndCrossing extends Action {
                 check.journey().destination() == null ? HunterCheckPoint.at(route.player().feet()) : check.journey().destination(), check.skipNode().id(),
                 check.portalState().placed().stream().map(HunterCheckPoint::at).toList(), 0, check.crossingOrigin()));
         }
+        boolean folded = !check.returning() && !check.inPlace() && current != check.originDimension()
+            && !route.crossingRun().crossingHold().lookOnly() && route.sessionKeeper().closeReturned();
         if (current != route.session().dimension()) {
             route.sessionKeeper().switchDimension(current);
             if (check.returning() || check.inPlace()) route.acquisition().markAcquired();
         }
         if (!check.returning() && !check.inPlace() && current != check.originDimension()) {
-            if (check.crossingOrigin() == HunterCrossingOrigin.USER_ORDER) {
+            if (check.crossingOrigin() == HunterCrossingOrigin.USER_ORDER && !folded) {
                 route.crossingRun().crossingHold().noteStayAfterUserCrossing(true);
                 route.crossingRun().crossingHold().noteLookArrived();
             }
