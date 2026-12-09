@@ -10,7 +10,7 @@ import net.minecraft.util.math.Direction;
 public enum HunterArrivalPortalKind {
     SHAPE, DROWNED;
     static final double ARRIVAL_RADIUS_BLOCKS = 8;
-    private static final int FRAME_CORNERS = 4;
+    private static final int HUNTER_FRAME_CORNERS = 0;
 
     public static HunterArrivalPortalKind of(HunterRoute route) {
         HunterCrossing crossing = arrivalCrossingInReach(route);
@@ -52,5 +52,5 @@ public enum HunterArrivalPortalKind {
         return false;
     }
 
-    static HunterArrivalPortalKind classify(int corners, boolean drowned) { return drowned ? DROWNED : corners < FRAME_CORNERS ? SHAPE : null; }
+    static HunterArrivalPortalKind classify(int corners, boolean drowned) { return drowned ? DROWNED : corners == HUNTER_FRAME_CORNERS ? SHAPE : null; }
 }
