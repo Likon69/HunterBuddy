@@ -42,7 +42,7 @@ final class HunterCurrentReturn {
         runtime.log("RETURN_BEGIN exit=" + target.id() + " attach=" + HunterExitRegistry.text(target.attach()) + " path=" + pick.path().size()
             + " reason=" + (target.id().equals(orders.requestedExit()) ? "order" : why.cause()) + " heading="
                 + HunterContinueBeyond.degrees(HunterPilotCourse.cellOf(position.point()), pick.path(), headings.midView(), headings.carriedHeading())
-            + " near=" + why.census().view() + " far=" + why.census().far());
+            + " near=" + why.census().view() + " far=" + why.census().far() + " cells=" + target.cells().size());
         noteKept(target);
     }
 
