@@ -70,6 +70,7 @@ public final class HunterSkipMemory {
     private final HunterEndRetention ends;
     private final HunterMotifRetention motifs;
     private final Set<String> unknownPaths = new HashSet<>();
+    private final Set<String> behindMissionLogged = new HashSet<>();
     private final HunterCrossingEligibility eligibility;
     private final Map<String, List<String>> classified = new HashMap<>();
     private long valuesAt = -VALUE_REFRESH_TICKS;
@@ -336,8 +337,17 @@ public final class HunterSkipMemory {
         if (node.kind() == HunterNode.Kind.END && !localConfirmedEnd(node)) return "end";
         if (!decided && !localConfirmedEnd(node)) return "decision";
         if (!eligible(node)) return "ineligible";
+        if (!forced(node) && node.kind() != HunterNode.Kind.END && behindMission(node)) return "behind-mission";
         if (!forced(node) && navigation.distance(HunterCell.key(node.chunkX(), node.chunkZ())) > settings.integer("crossing-now-chunks")) return "distance";
         return null;
+    }
+
+    private boolean behindMission(HunterNode node) {
+        Double mission = branch.missionHeading();
+        if (mission == null) return false;
+        boolean behind = (node.chunkX() - navigation.x()) * Math.cos(mission) + (node.chunkZ() - navigation.z()) * Math.sin(mission) < 0;
+        if (behind && behindMissionLogged.add(key(node))) runtime.log("SKIP_BEHIND_MISSION node=" + node.id() + " dim=" + node.dimension() + " mission=" + Math.round(Math.toDegrees(mission)));
+        return behind;
     }
 
     static boolean localConfirmedEnd(HunterNode node) {
