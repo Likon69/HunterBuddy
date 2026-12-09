@@ -218,8 +218,8 @@ public final class HunterSettings {
         integer(group, "branch-failure-resumes", 3, 1, 20, "Number of times the same branch may fail or stay unreachable before it ends as unreachable; higher retries more.");
         integer(group, "nether-lava-clearance", 24, 0, 96, "Height in blocks above lava under which no Nether flight goal is ever placed; higher keeps goals farther from lava.");
         integer(group, "trail-end-confirm-ticks", 10, 1, 200, "Game ticks (20 per second) an off-trail cell must block the way ahead before the branch ends at the visible trail end; higher is slower but surer.");
-        integer(group, "crossing-now-chunks", 12, 1, 64,
-            "Radius in chunks around the bot inside which a seen portal is crossed at once and the current branch is parked; higher crosses sooner.");
+        integer(group, "crossing-now-chunks", 64, 1, 64,
+            "Radius in chunks around the bot inside which a retained crossing place, a seen portal or a wide trail zone, is crossed at once and the current branch is parked; higher allows a longer turn back.");
         integer(group, "return-arrival-chunks", 8, 1, 64,
             "Radius in chunks around the return portal beyond which the bot flies back toward it before the return counts as done; higher accepts a looser return.");
         integer(group, "motif-enderman-carry-min-total", 4, 1, 1000, "Number of endermen carrying a natural block needed in one area to count as a signal; higher needs more endermen.");
