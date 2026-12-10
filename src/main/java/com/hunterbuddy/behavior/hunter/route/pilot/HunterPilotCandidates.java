@@ -92,6 +92,7 @@ final class HunterPilotCandidates {
             refresh(terrain, here);
             runState.noteTiming(HunterMeasurements::refresh, System.nanoTime() - refreshing);
         }
+        if (exitsRun.watchReturn(here)) refresh(terrain, here);
         goalsRun.rememberProduced();
         long refusing = System.nanoTime();
         refusals = goalsRun.frontGoal() == null ? goalsRun.refusals(terrain, goalsRun::unavailable) : "";

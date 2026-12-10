@@ -1,13 +1,16 @@
 package com.hunterbuddy.behavior.hunter.route.pilot;
 
+import com.hunterbuddy.behavior.hunter.flight.travel.HunterPlayerView;
 import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteSession;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRunState;
 import com.hunterbuddy.behavior.hunter.trail.exits.HunterExit;
 import com.hunterbuddy.behavior.hunter.trail.exits.HunterExitRegistry;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterFrontPath;
+import com.hunterbuddy.behavior.hunter.trail.navigation.HunterTrailFronts;
 
 final class HunterExitArrival {
+    private static final long PROGRESS_TICKS = 100;
     private final HunterExitRegistry exits;
     private final HunterRouteSession session;
     private final HunterPilotPosition position;
@@ -18,14 +21,60 @@ final class HunterExitArrival {
     private final java.util.Map<String, String> keptNotes = new java.util.HashMap<>();
     private final HunterNewExits newExits;
     private final HunterFrontDeparture frontDeparture;
+    private final HunterPlayerView player;
+    private final HunterStallClock stall = new HunterStallClock();
+    private String stalledFor;
+    private long progressNotedAt = Long.MIN_VALUE / 2;
 
     void reachExit(long here) {
-        if (!currentReturn.active()) return;
-        exits.byId(currentReturn.id()).filter(HunterExit::open).filter(exit -> within(exit, here)).ifPresent(this::arrive);
+        if (!currentReturn.active()) {
+            stall.reset();
+            stalledFor = null;
+            return;
+        }
+        if (!currentReturn.id().equals(stalledFor)) {
+            stall.reset();
+            stalledFor = currentReturn.id();
+        }
+        exits.byId(currentReturn.id()).filter(HunterExit::open).ifPresent(exit -> {
+            if (within(exit, here)) arrive(exit);
+            else if (stalledInView(exit, here)) arriveStalled(exit, here);
+        });
+    }
+
+    private boolean stalledInView(HunterExit exit, long here) {
+        long distance = HunterFrontPath.cellsApart(here, exit.attach());
+        boolean stalled = stall.noProgress(distance, runState.clockTick());
+        return stalled && position.grid() != null && distance <= HunterTrailFronts.radius(position.grid(), player.viewDistance());
+    }
+
+    private void arriveStalled(HunterExit exit, long here) {
+        runtime.log("RETURN_STALLED_ARRIVED exit=" + exit.id() + " ticks=" + stall.idle(runState.clockTick()) + " distance=" + HunterFrontPath.cellsApart(here, exit.attach()) + " best=" + stall.best());
+        stall.reset();
+        arrive(exit);
+    }
+
+    boolean watch(long here) {
+        reachExit(here);
+        if (!currentReturn.active()) return true;
+        noteProgress(here);
+        return false;
+    }
+
+    private void noteProgress(long here) {
+        long now = runState.clockTick();
+        if (now - progressNotedAt < PROGRESS_TICKS) return;
+        progressNotedAt = now;
+        exits.byId(currentReturn.id()).ifPresent(exit -> {
+            long distance = HunterFrontPath.cellsApart(here, exit.attach());
+            stall.noProgress(distance, now);
+            runtime.log("RETURN_PROGRESS exit=" + Integer.toHexString(exit.id().hashCode()) + " distance=" + distance + " best=" + stall.best() + " idleTicks=" + stall.idle(now)
+                + " within=" + within(exit, here) + " margin=" + marginCells() + " nearestCell=" + exit.cells().stream().mapToInt(cell -> HunterFrontPath.cellsApart(cell, here)).min().orElse(-1));
+        });
     }
 
     boolean within(HunterExit exit, long here) {
-        return exit.cells().stream().anyMatch(cell -> HunterFrontPath.cellsApart(cell, here) <= marginCells());
+        return HunterFrontPath.cellsApart(exit.attach(), here) <= marginCells() || exit.cells().stream().anyMatch(cell -> HunterFrontPath.cellsApart(cell, here) <= marginCells());
     }
 
     void arrive(HunterExit exit) {
@@ -67,7 +116,8 @@ final class HunterExitArrival {
             + " user=" + user + " cells=" + exit.cells().size() + " cellsWithUnreceivedNeighbour=" + unreceived);
     }
 
-    HunterExitArrival(HunterExitRegistry exits, HunterRouteSession session, HunterPilotPosition position, HunterRouteRuntime runtime, HunterRunState runState, HunterCurrentReturn currentReturn, HunterExitPeeks peeks, HunterNewExits newExits, HunterFrontDeparture frontDeparture) {
+    HunterExitArrival(HunterExitRegistry exits, HunterRouteSession session, HunterPilotPosition position, HunterRouteRuntime runtime, HunterRunState runState, HunterCurrentReturn currentReturn, HunterExitPeeks peeks, HunterNewExits newExits, HunterFrontDeparture frontDeparture, HunterPlayerView player) {
+        this.player = player;
         this.exits = exits;
         this.session = session;
         this.position = position;

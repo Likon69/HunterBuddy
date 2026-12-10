@@ -114,6 +114,8 @@ public final class HunterPilotExits {
             ? headings.branchHeading() : Double.NaN;
     }
 
+    boolean watchReturn(long here) { return decision.watchReturn(here); }
+
     HunterFrontPath.Found settle(HunterFrontPath.Found result, long here, HunterFrontTerrain terrain) {
         return decision.settle(result, here, terrain);
     }

@@ -5,13 +5,10 @@ import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchRun;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRunState;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
-import com.hunterbuddy.behavior.hunter.trail.navigation.HunterFrontPath;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNavigation;
 
 final class HunterTrailAheadWatch {
-    private static final long NO_CELL = Long.MIN_VALUE;
     private static final long NOT_LOGGED = -1;
-    private static final long STALL_TICKS = 200;
     private static final double CONE_COS = Math.cos(Math.toRadians(60));
 
     private final HunterTrailHeadings headings;
@@ -22,9 +19,7 @@ final class HunterTrailAheadWatch {
     private final HunterRunState runState;
     private final HunterRouteRuntime runtime;
 
-    private long stallCell = NO_CELL;
-    private long stallSince;
-    private boolean stallLogged;
+    private final HunterStallClock stall = new HunterStallClock();
     private long logged = NOT_LOGGED;
 
     long unflownTrail(long here) {
@@ -67,19 +62,13 @@ final class HunterTrailAheadWatch {
 
     void clearLogged() {
         logged = NOT_LOGGED;
-        stallCell = NO_CELL;
+        stall.reset();
     }
 
     private boolean stalled(long here) {
         long now = runState.clockTick();
-        if (stallCell == NO_CELL || HunterFrontPath.cellsApart(here, stallCell) > headings.midView()) {
-            stallCell = here;
-            stallSince = now;
-            stallLogged = false;
-        }
-        if (now - stallSince < STALL_TICKS) return false;
-        if (!stallLogged) runtime.log("TRAIL_AHEAD_STALLED ticks=" + (now - stallSince));
-        stallLogged = true;
+        if (!stall.stalled(here, headings.midView(), now)) return false;
+        if (stall.firstNote()) runtime.log("TRAIL_AHEAD_STALLED ticks=" + stall.ticks(now));
         return true;
     }
 

@@ -182,6 +182,10 @@ final class HunterReturnDecision {
         return behind.isPresent() ? behind.get() : pickReturn(closed, here, terrain);
     }
 
+    boolean watchReturn(long here) {
+        return current.active() && !current.id().equals(orders.requestedExit()) && arrival.watch(here);
+    }
+
     private ReturnStart prepare(HunterFrontPath.Found closed, long here, String cause) {
         why.begin(cause, closed.census(), pass.depth(), current.active(), frontDeparture.active(), peeks.current() != null, orders.forcedActive(), crossingOrders.active());
         why.midView(headings.midView());
@@ -376,7 +380,7 @@ final class HunterReturnDecision {
         this.headings = headings;
         this.orders = orders;
         this.crossingOrders = crossingOrders;
-        arrival = new HunterExitArrival(exits, session, position, runtime, runState, current, peeks, newExits, frontDeparture);
+        arrival = new HunterExitArrival(exits, session, position, runtime, runState, current, peeks, newExits, frontDeparture, player);
         onwardPicker = new HunterReturnPick(message -> runtime.log(message));
         returnPicker = new HunterReturnPick(message -> runtime.log(message));
         restoredExits = new HunterRestoredExits(message -> runtime.log(message));
