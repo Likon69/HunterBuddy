@@ -113,6 +113,7 @@ public class HunterBuddyAddon extends MeteorAddon {
         Hud.get().register(ModuleToastHud.INFO);
         Hud.get().register(com.hunterbuddy.hud.SpiralCoverageHud.INFO);
         Hud.get().register(com.hunterbuddy.hud.PlayerCardsHud.INFO);
+        Hud.get().register(com.hunterbuddy.hud.HunterSayHud.INFO);
         Hud.get().register(com.hunterbuddy.hud.TpsCardiogramHud.INFO);
         Hud.get().register(com.hunterbuddy.hud.PingMeterHud.INFO);
         Hud.get().register(com.hunterbuddy.hud.OdometerHud.INFO);

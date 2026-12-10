@@ -46,6 +46,8 @@ public final class HunterMapRemote {
 
     public static Answer zoomCell(String cell, int maxRadiusChunks) { return viewed(screen -> screen.zoomCell(cell, maxRadiusChunks)); }
 
+    public static String cellName(String cell) { return HunterMapGrid.parse(cell).map(HunterMapGrid.Cell::name).orElse(null); }
+
     public static Answer point(String cell) { return viewed(screen -> screen.pointCell(cell)); }
 
     public static Answer unpoint(String cell) { return viewed(screen -> screen.unpointCell(cell)); }
