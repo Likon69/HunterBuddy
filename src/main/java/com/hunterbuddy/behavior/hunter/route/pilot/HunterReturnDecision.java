@@ -234,11 +234,11 @@ final class HunterReturnDecision {
     static boolean onwardAhead(boolean onwardPicked, boolean behind) { return onwardPicked && !behind; }
 
     private Optional<HunterFrontPath.Found> keepFlyingAhead(long here, String cause, boolean onwardAhead) {
-        if (!onwardAhead && cause.equals("closed") && known.stopped().equals("gap")) {
+        if (!onwardAhead && cause.equals("closed") && unknownAhead(known.stopped()) && !goalsRun.keptDestinationReached()) {
             long unknown = trailAhead.unknown(here);
             why.gap(unknown);
-            if (unknown > 0) {
-                runtime.log("KNOWN_STOP reason=gap continued=true unknown=" + unknown);
+            if (trailAhead.continues(unknown, here, "unknown-ahead")) {
+                runtime.log("KNOWN_STOP reason=" + known.stopped() + " continued=true unknown=" + unknown);
                 return Optional.of(HunterFrontPath.NOWHERE);
             }
         }
@@ -251,6 +251,8 @@ final class HunterReturnDecision {
         }
         return Optional.empty();
     }
+
+    private static boolean unknownAhead(String stopped) { return stopped.equals("gap") || stopped.equals("off-branch"); }
 
     private static boolean reaching(HunterFrontPath.Found result) {
         return (result.outcome() == HunterFrontPath.Outcome.FRONT || result.outcome() == HunterFrontPath.Outcome.REACH) && !result.path().isEmpty();
