@@ -214,6 +214,8 @@ public final class HunterSettings {
         integer(group, "lava-low-flight-log-seconds", 5, 1, 600, "Shortest time in seconds between two low flight over lava log lines; higher writes fewer lines.");
         integer(group, "lava-glide-escape-ticks", 10, 1, 200,
             "Game ticks (20 per second) a gliding bot may stay in lava before it is written to the log; the flight keeps control while gliding.");
+        integer(group, "lava-sink-escape-ticks", 60, 1, 600,
+            "Game ticks (20 per second) spent in lava before the lava escape takes over from the flight, so Baritone can take off from the lava first; higher gives Baritone more time.");
         integer(group, "lava-anchor-margin", 8, 0, 64,
             "Height in blocks above lava at which the predicted landing cell must lie for the chestplate cut over lava to be allowed; higher is safer but allows fewer cuts.");
         integer(group, "steady-flight-max-ticks", 40, 1, 400,

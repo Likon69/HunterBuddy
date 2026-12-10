@@ -70,7 +70,7 @@ public final class HunterLavaHazard {
     }
 
     public boolean escapeWanted(Sensors sensors) {
-        return sensors.inLava() && !sensors.gliding();
+        return sensors.inLava() && !sensors.gliding() && ticksInLava >= settings.integer("lava-sink-escape-ticks");
     }
 
     void noteFall(Sensors sensors) {
