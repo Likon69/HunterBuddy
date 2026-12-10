@@ -42,7 +42,7 @@ import com.hunterbuddy.modules.Pitch40;
 import com.hunterbuddy.modules.Pitch40Classic;
 import com.hunterbuddy.modules.regear.arealoader.AreaLoader;
 import com.hunterbuddy.modules.HotbarRefill;
-import com.hunterbuddy.modules.RocketBoost;
+import com.hunterbuddy.modules.FireworkDelay;
 import com.hunterbuddy.modules.RocketFly;
 import com.hunterbuddy.modules.RotationDetector;
 import com.hunterbuddy.modules.ShulkerPeek;
@@ -96,7 +96,7 @@ public class HunterBuddyAddon extends MeteorAddon {
         MeteorClient.EVENT_BUS.subscribe(new com.hunterbuddy.modules.VisualRangeNotifier.Hooks());
 
 
-        MeteorClient.EVENT_BUS.subscribe(new com.hunterbuddy.modules.RocketBoost.Hooks());
+        MeteorClient.EVENT_BUS.subscribe(new com.hunterbuddy.modules.FireworkDelay.Hooks());
 
 
         Hud.get().register(ElytraHelperHud.INFO);
@@ -162,7 +162,6 @@ public class HunterBuddyAddon extends MeteorAddon {
         Modules.get().add(new Pitch40());
         Modules.get().add(new Pitch40Classic());
         Modules.get().add(new RocketFly());
-        Modules.get().add(new com.hunterbuddy.modules.Fly300km());
         Modules.get().add(new HeadingLock());
         Modules.get().add(new AreaLoader());
         Modules.get().add(new GrimAirPlace());
@@ -182,7 +181,7 @@ public class HunterBuddyAddon extends MeteorAddon {
 
         Modules.get().add(new ElytraAutoFly());
         Modules.get().add(new com.hunterbuddy.modules.Shader());
-        Modules.get().add(new RocketBoost());
+        Modules.get().add(new FireworkDelay());
         Modules.get().add(new KickAlarm());
         Modules.get().add(new VisualRangeNotifier());
         Modules.get().add(new com.hunterbuddy.modules.TreeJava());

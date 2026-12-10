@@ -4,7 +4,7 @@ import com.hunterbuddy.modules.AutoFlyingRegear;
 import com.hunterbuddy.modules.ChunkRadar;
 import com.hunterbuddy.modules.ElytraSwap;
 import com.hunterbuddy.modules.KillAuraPlus;
-import com.hunterbuddy.modules.RocketBoost;
+import com.hunterbuddy.modules.FireworkDelay;
 import com.hunterbuddy.modules.WaypointFollower;
 import com.hunterbuddy.util.TpsSampler;
 import meteordevelopment.meteorclient.MeteorClient;
@@ -20,7 +20,7 @@ public final class PetMonitor {
     private AutoFlyingRegear regear;
     private ChunkRadar radar;
     private KillAuraPlus combat;
-    private RocketBoost boost;
+    private FireworkDelay boost;
     private WaypointFollower follower;
     private Setting<Integer> wornAt;
     private long flags;
@@ -35,7 +35,7 @@ public final class PetMonitor {
         regear = modules.get(AutoFlyingRegear.class);
         radar = modules.get(ChunkRadar.class);
         combat = modules.get(KillAuraPlus.class);
-        boost = modules.get(RocketBoost.class);
+        boost = modules.get(FireworkDelay.class);
         follower = modules.get(WaypointFollower.class);
         ElytraSwap elytra = modules.get(ElytraSwap.class);
         wornAt = elytra == null ? null : elytra.settings.get("Durability Threshold", Integer.class);

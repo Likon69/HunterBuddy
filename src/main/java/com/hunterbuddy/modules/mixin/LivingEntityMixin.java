@@ -3,7 +3,6 @@ package com.hunterbuddy.modules.mixin;
 import com.hunterbuddy.modules.AutoFlyingRegear;
 import com.hunterbuddy.modules.ElytraBounce;
 import com.hunterbuddy.modules.ElytraRecast;
-import com.hunterbuddy.modules.Fly300km;
 import com.hunterbuddy.modules.NoJumpDelay;
 import com.hunterbuddy.modules.regear.util.RotationUtils;
 import com.hunterbuddy.util.CachedModule;
@@ -13,7 +12,6 @@ import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.ai.brain.Brain;
-import net.minecraft.util.math.Vec3d;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -34,8 +32,6 @@ public abstract class LivingEntityMixin {
     private final CachedModule<ElytraBounce> hunterBuddy$bounce = new CachedModule<>(ElytraBounce.class);
     @Unique
     private final CachedModule<NoJumpDelay> hunterBuddy$noJumpDelay = new CachedModule<>(NoJumpDelay.class);
-    @Unique
-    private final CachedModule<Fly300km> hunterBuddy$fly300 = new CachedModule<>(Fly300km.class);
 
     @Inject(at = @At("HEAD"), method = "tickMovement")
     private void hunterBuddy$clearJumpCooldown(CallbackInfo ci) {
@@ -62,22 +58,6 @@ public abstract class LivingEntityMixin {
         if (entity != MeteorClient.mc.player) return original.call(entity);
         Float pitch = RotationUtils.getInstance().getMovementPitch();
         return pitch != null ? pitch : original.call(entity);
-    }
-
-    @WrapOperation(
-        method = "travelGliding",
-        at = @At(
-            value = "INVOKE",
-            target = "Lnet/minecraft/entity/LivingEntity;calcGlidingVelocity(Lnet/minecraft/util/math/Vec3d;)Lnet/minecraft/util/math/Vec3d;"
-        )
-    )
-    private Vec3d hunterBuddy$windowedVelocity(LivingEntity entity, Vec3d oldVelocity, Operation<Vec3d> original) {
-        Vec3d vanilla = original.call(entity, oldVelocity);
-        if (entity != MeteorClient.mc.player) return vanilla;
-        Fly300km fly = hunterBuddy$fly300.get();
-        if (fly == null || !fly.isActive()) return vanilla;
-        Vec3d ride = fly.windowVelocity(vanilla);
-        return ride != null ? ride : vanilla;
     }
 
     @Unique

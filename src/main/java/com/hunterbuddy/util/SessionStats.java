@@ -82,8 +82,7 @@ public final class SessionStats {
      * resync does the same thing on a smaller scale, so every packet of this type gets the same
      * treatment rather than trying to tell the two apart.
      *
-     * <p>Written from the netty thread — packets arrive there, the same crossing
-     * {@link com.hunterbuddy.modules.RocketBoost} guards with its own volatile flag — and read
+     * <p>Written from the netty thread — packets arrive there — and read
      * from the main thread on the following tick.
      */
     private volatile boolean positionCorrected = false;

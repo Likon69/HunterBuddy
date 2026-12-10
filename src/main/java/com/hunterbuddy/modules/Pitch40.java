@@ -120,8 +120,8 @@ public class Pitch40 extends Module {
    private final Setting<Boolean> useRocketBoost = this.sgFirework
       .add(
          new meteordevelopment.meteorclient.settings.BoolSetting.Builder()
-                        .name("use-rocket-boost")
-                     .description("Turns RocketBoost on when Pitch40 starts if it is off, and back off when Pitch40 stops if Pitch40 turned it on.")
+                        .name("use-firework-delay")
+                     .description("Turns FireworkDelay on when Pitch40 starts if it is off, and back off when Pitch40 stops if Pitch40 turned it on.")
                   .defaultValue(false)
                .visible(() -> this.rockets.get() != RocketMode.Off)
                .build()
@@ -329,7 +329,7 @@ public class Pitch40 extends Module {
 
       this.rocketBoostEnabledByUs = false;
       if (this.useRocketBoost.get()) {
-         RocketBoost rocketBoost = Modules.get().get(RocketBoost.class);
+         FireworkDelay rocketBoost = Modules.get().get(FireworkDelay.class);
          if (rocketBoost != null && !rocketBoost.isActive()) {
             ModuleToggles.enableLater(this, rocketBoost, () -> this.rocketBoostEnabledByUs = true);
          }
@@ -355,7 +355,7 @@ public class Pitch40 extends Module {
          this.elytraRecast.toggle();
       }
 
-      RocketBoost rocketBoostToStop = Modules.get().get(RocketBoost.class);
+      FireworkDelay rocketBoostToStop = Modules.get().get(FireworkDelay.class);
       if (this.rocketBoostEnabledByUs && rocketBoostToStop != null && rocketBoostToStop.isActive()) {
          rocketBoostToStop.toggle();
       }
