@@ -37,6 +37,10 @@ public final class HunterMapFooterBar {
 
     public static String sessionLabel(HunterTally.Report session) { return session.started() ? "Session: " + session.minutes() + " min" : "No session"; }
 
+    private static String values(String label) {
+        return java.util.Arrays.stream(label.split("\\|")).map(part -> part.substring(part.indexOf(':') + 1).trim()).collect(java.util.stream.Collectors.joining(" | "));
+    }
+
     public void draw(DrawContext context, TextRenderer text, int width, int screenHeight, HunterTally.Report session, HunterAtlasPlan plan, String lava, HunterMapMouse mouse, int dockWidth) {
         int top = screenHeight - HEIGHT, middle = top + HEIGHT / 2, textTop = middle - HunterMapFont.height(text) / 2 + 1;
         context.fill(0, top, width, screenHeight, HunterMapTheme.BAR);
@@ -45,7 +49,7 @@ public final class HunterMapFooterBar {
         forms.put(HunterFooterLayout.Kind.SESSION, List.of(CoordinateCensor.apply(sessionLabel(session)), session.started() ? session.minutes() + " min" : "-"));
         if (session.started()) forms.put(HunterFooterLayout.Kind.DISTANCE, List.of(distance(session), String.format(Locale.ROOT, "%,d blocks", session.distanceBlocks()), String.format(Locale.ROOT, "%,d", session.distanceBlocks())));
         if (!plan.blocks().isEmpty()) forms.put(HunterFooterLayout.Kind.PLANNED, List.of("Planned: " + plan.plannedPercent() + "%", plan.plannedPercent() + "%"));
-        forms.put(HunterFooterLayout.Kind.LAVA, List.of(lava, lava.substring(lava.indexOf(':') + 1).trim()));
+        forms.put(HunterFooterLayout.Kind.LAVA, List.of(lava, values(lava)));
         slots = HunterFooterLayout.of(new HunterFooterLayout.Input(width, dockWidth, commands.orderActive().getAsBoolean(), forms, string -> HunterMapFont.width(text, string), CHEVRON_SPAN));
         for (HunterFooterLayout.Slot slot : slots) {
             boolean lavaSlot = slot.kind() == HunterFooterLayout.Kind.LAVA;

@@ -51,6 +51,7 @@ public final class HunterSettings {
     private Setting<Boolean> lavaFallLog;
     private Setting<Boolean> hunterDiagnostics;
     private Setting<Boolean> lavaFlowCounted;
+    private Setting<Boolean> seenPortalsChecked;
     private Setting<Boolean> crossingMeasureLog;
     private Setting<HunterEndAction> endAction;
     private Setting<Boolean> resumeAfterDisconnect;
@@ -86,6 +87,9 @@ public final class HunterSettings {
             .defaultValue(false).build());
         lavaFlowCounted = group.add(new BoolSetting.Builder().name("lava-flow-counted")
             .description("Count lava flows as signals when grouping clues; the Lava flow button on the map switches the same option.")
+            .defaultValue(true).build());
+        seenPortalsChecked = group.add(new BoolSetting.Builder().name("seen-portals-checked")
+            .description("Check seen portals as crossing candidates; the Seen portals button on the map switches the same option.")
             .defaultValue(true).build());
         hunterDiagnostics = group.add(new BoolSetting.Builder().name("hunter-diagnostics")
             .description("Development traces (goals, clusters, windows, signals, timings); off by default. When on they are also written to bounded trace files; lava-fall-log only writes when this is on too.")
@@ -423,6 +427,10 @@ public final class HunterSettings {
     public boolean lavaFlowCounted() { return lavaFlowCounted == null || lavaFlowCounted.get(); }
 
     public void switchLavaFlow() { if (lavaFlowCounted != null) lavaFlowCounted.set(!lavaFlowCounted.get()); }
+
+    public boolean seenPortalsChecked() { return seenPortalsChecked == null || seenPortalsChecked.get(); }
+
+    public void switchSeenPortals() { if (seenPortalsChecked != null) seenPortalsChecked.set(!seenPortalsChecked.get()); }
 
     public boolean lavaFallLog() { return HunterDiagnostics.on() && lavaFallLog != null && lavaFallLog.get(); }
 

@@ -379,6 +379,7 @@ public final class HunterSkipMemory {
     }
 
     boolean usableSeenNode(HunterNode node) {
+        if (!settings.seenPortalsChecked()) return false;
         if (HunterPortalGeometry.legacyFrame(node)) return false;
         HunterGrid grid = runtime.regions().grid(node.dimension());
         return grid != null && userPortals.crossable(node.dimension(), grid.portals().values()).stream()

@@ -165,7 +165,8 @@ public final class HunterMapScreen extends HunterScaledScreen {
     }
 
     private List<HunterMapPopup.Item> lavaChoices() {
-        return List.of(new HunterMapPopup.Item(HunterLavaFlowSwitch.label(), HunterMapButtonStyle.SECONDARY, HunterLavaFlowSwitch::toggle));
+        return List.of(new HunterMapPopup.Item(HunterLavaFlowSwitch.label(), HunterMapButtonStyle.SECONDARY, HunterLavaFlowSwitch::toggle),
+            new HunterMapPopup.Item(HunterSeenPortalSwitch.label(), HunterMapButtonStyle.SECONDARY, HunterSeenPortalSwitch::toggle));
     }
 
     private void chooseDimension(HunterDimension chosen) { if (dimension != chosen) flipDimension(); closeMenus(); }
@@ -190,7 +191,7 @@ public final class HunterMapScreen extends HunterScaledScreen {
 
     private void cancelOrder() { actions.cancel(); }
 
-    private void openLava(int left) { menus.toggle(HunterMapMenus.Kind.LAVA_FLOW, new HunterMapMenu.Anchor(left, height - HunterMapFooterBar.HEIGHT - HunterMapPopup.height(textRenderer, 1) - LAVA_MENU_GAP, width), textRenderer); }
+    private void openLava(int left) { menus.toggle(HunterMapMenus.Kind.LAVA_FLOW, new HunterMapMenu.Anchor(left, height - HunterMapFooterBar.HEIGHT - HunterMapPopup.height(textRenderer, lavaChoices().size()) - LAVA_MENU_GAP, width), textRenderer); }
 
     private void toggleMenu(HunterMapMenus.Kind kind) { menus.toggle(kind, toolbar.anchor(kind.tool(), width), textRenderer); }
 

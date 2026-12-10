@@ -411,6 +411,10 @@ public final class TreeJava extends Module {
 
     public void switchLavaFlow() { hunterSettings.switchLavaFlow(); }
 
+    public boolean seenPortalsChecked() { return hunterSettings.seenPortalsChecked(); }
+
+    public void switchSeenPortals() { hunterSettings.switchSeenPortals(); }
+
     public boolean landingToStop() {
         return engine.landingToStop();
     }
