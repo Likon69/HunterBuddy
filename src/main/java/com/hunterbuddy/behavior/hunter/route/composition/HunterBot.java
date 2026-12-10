@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.route.composition;
 
+import com.hunterbuddy.behavior.hunter.journal.run.HunterStartNotes;
 import com.hunterbuddy.HunterBuddyAddon;
 import com.hunterbuddy.behavior.bot.Bot;
 import com.hunterbuddy.behavior.bot.BotConfig;
@@ -82,6 +83,7 @@ public class HunterBot implements Bot {
                 ChatUtils.info("%s", CoordinateCensor.apply(message));
         });
         runtime.start();
+        if (getClass() == HunterBot.class) HunterStartNotes.watching();
     }
 
     @Override

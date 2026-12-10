@@ -13,6 +13,7 @@ import com.hunterbuddy.behavior.hunter.journal.alerts.HunterAlerts;
 import com.hunterbuddy.behavior.hunter.journal.run.HunterPreflight;
 import com.hunterbuddy.behavior.hunter.journal.run.HunterPreflightLast;
 import com.hunterbuddy.behavior.hunter.journal.run.HunterPreflightRead;
+import com.hunterbuddy.behavior.hunter.journal.run.HunterStartNotes;
 import com.hunterbuddy.behavior.hunter.journal.run.HunterRunSummary;
 import com.hunterbuddy.behavior.hunter.journal.run.HunterRunTime;
 import com.hunterbuddy.behavior.hunter.map.screen.HunterMapSelection;
@@ -95,13 +96,20 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
     }
 
     private void logPreflight() {
+        HunterPreflight preflight;
         try {
-            HunterPreflight preflight = HunterPreflightRead.of(route);
+            preflight = HunterPreflightRead.of(route);
             HunterPreflightLast.keep(preflight);
             runtime.log(preflight.line());
         } catch (RuntimeException ex) {
             HunterPreflightLast.keep(null);
             runtime.log("PREFLIGHT unavailable reason=" + ex.getClass().getSimpleName());
+            return;
+        }
+        try {
+            HunterStartNotes.say(route, preflight);
+        } catch (RuntimeException ex) {
+            runtime.log("START_NOTES_FAILED reason=" + ex.getClass().getSimpleName() + ": " + ex.getMessage());
         }
     }
 
