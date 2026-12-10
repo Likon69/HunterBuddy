@@ -72,6 +72,8 @@ public final class HunterMapScreen extends HunterScaledScreen {
     private static final int TITLE_GAP = 2 * HunterMapButtonMetrics.ACTION_PADDING;
 
     private final HunterMapSelectionClearing clearing = new HunterMapSelectionClearing(this::clearSelectionState, this::cancelOrders);
+    private final HunterMapLook looks;
+    private final HunterMapCellPoints cellPoints;
     private final HunterMapViewport viewport = new HunterMapViewport(this::mapTop, this::viewChanged);
     private final String server;
     private HunterDimension dimension;
@@ -120,6 +122,8 @@ public final class HunterMapScreen extends HunterScaledScreen {
         actions = new HunterMapActions(server, () -> this.dimension, selection, confirmations, visible, clearing::forgetOnly, targetSelection::clear);
         selection.restore(server, dimension);
         viewport.centerOnPlayer(dimension, HunterMapViewport.Cause.FOLLOW);
+        cellPoints = new HunterMapCellPoints(viewport, rendering::grid, this::frame, server, () -> this.dimension, visits);
+        looks = new HunterMapLook(viewport, rendering::grid, this::frame, this::botOnMap, () -> followBot = false);
     }
 
     public static void open() {
@@ -590,9 +594,23 @@ public final class HunterMapScreen extends HunterScaledScreen {
         return true;
     }
 
-    HunterMapNumberedPoints.Listing numberedPoints(java.util.function.Predicate<HunterAtlasData.Marker> acceptable, int limit) {
+    String lookCell(String cell, int maxRadiusChunks) { return looks.look(cell, maxRadiusChunks); }
+
+    String zoomCell(String cell, int maxRadiusChunks) { return looks.zoomCell(cell, maxRadiusChunks); }
+
+    String pointCell(String cell) { return cellPoints.point(cell); }
+
+    String unpointCell(String cell) { return cellPoints.unpoint(cell); }
+
+    String panView(String direction, int maxRadiusChunks) { return looks.pan(direction, maxRadiusChunks); }
+
+    private HunterGroundPoint botOnMap() {
         MinecraftClient client = MinecraftClient.getInstance();
-        HunterGroundPoint bot = HunterPlayerProjection.onMapOf(dimension, playersDimension(), client.player.getX(), client.player.getZ());
+        return client.player == null ? null : HunterPlayerProjection.onMapOf(dimension, playersDimension(), client.player.getX(), client.player.getZ());
+    }
+
+    HunterMapNumberedPoints.Listing numberedPoints(java.util.function.Predicate<HunterAtlasData.Marker> acceptable, int limit) {
+        HunterGroundPoint bot = botOnMap();
         return bot == null ? null : HunterMapNumberedPoints.of(rendering.badges(), bot, acceptable, limit, server + "|" + dimension);
     }
 

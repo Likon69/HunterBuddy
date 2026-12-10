@@ -37,6 +37,8 @@ public final class HunterAtlasBadges implements HunterAtlasGroupHits {
 
     public void numbering(boolean on) { numbers.enable(on); }
 
+    public boolean numbering() { return numbers.on(); }
+
     public int number(HunterAtlasBadge badge) { return badge.kind() == HunterAtlasBadge.Kind.BADGE ? numbers.of(badge.group()) : 0; }
 
     public HunterAtlasBadge numbered(int number) {

@@ -42,6 +42,22 @@ public final class HunterMapRemote {
         return screen.numberedPoints(acceptable, limit);
     }
 
+    public static Answer look(String cell, int maxRadiusChunks) { return viewed(screen -> screen.lookCell(cell, maxRadiusChunks)); }
+
+    public static Answer zoomCell(String cell, int maxRadiusChunks) { return viewed(screen -> screen.zoomCell(cell, maxRadiusChunks)); }
+
+    public static Answer point(String cell) { return viewed(screen -> screen.pointCell(cell)); }
+
+    public static Answer unpoint(String cell) { return viewed(screen -> screen.unpointCell(cell)); }
+
+    public static Answer pan(String direction, int maxRadiusChunks) { return viewed(screen -> screen.panView(direction, maxRadiusChunks)); }
+
+    private static Answer viewed(java.util.function.Function<HunterMapScreen, String> command) {
+        if (!(MinecraftClient.getInstance().currentScreen instanceof HunterMapScreen screen)) return new Answer(false, 0, "map-not-open", "");
+        String refusal = command.apply(screen);
+        return new Answer(true, screen.radiusChunks(), refusal == null ? "" : refusal, screen.dimensionLabel());
+    }
+
     public static Answer close() {
         MinecraftClient client = MinecraftClient.getInstance();
         if (!(client.currentScreen instanceof HunterMapScreen)) return new Answer(false, 0, "map-not-open", "");

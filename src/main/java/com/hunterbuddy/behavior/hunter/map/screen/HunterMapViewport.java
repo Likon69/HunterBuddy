@@ -113,6 +113,18 @@ final class HunterMapViewport {
 
     private static double radiusScale(int radiusChunks, Frame frame) { return Math.max(frame.width(), frame.height()) / 2.0 / radiusChunks; }
 
+    HunterGroundPoint worldAt(double screenX, double screenY, Frame frame) {
+        return new HunterGroundPoint(center.x() + (screenX - frame.width() / 2.0) / scale, center.z() + (screenY - (top() + frame.height() - frame.bottom()) / 2.0) / scale);
+    }
+
+    HunterGroundPoint shifted(double screenDx, double screenDz) { return new HunterGroundPoint(center.x() + screenDx / scale, center.z() + screenDz / scale); }
+
+    boolean centerWithin(HunterGroundPoint target, HunterGroundPoint bot, int maxRadiusChunks) {
+        if (Math.hypot(target.x() - bot.x(), target.z() - bot.z()) > maxRadiusChunks) return false;
+        move(target, scale, Cause.FOLLOW);
+        return true;
+    }
+
     void zoom(HunterGroundPoint mouse, double vertical, Frame frame) {
         double next = Math.clamp(scale * Math.pow(ZOOM_FACTOR, vertical), minScale(frame), MAX_SCALE);
         double screenX = mouse.x() - frame.width() / 2.0;

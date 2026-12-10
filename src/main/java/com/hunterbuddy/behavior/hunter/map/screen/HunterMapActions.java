@@ -1,13 +1,11 @@
 package com.hunterbuddy.behavior.hunter.map.screen;
 
-import java.util.function.LongPredicate;
 import com.hunterbuddy.behavior.bot.CoordinateCensor;
 import com.hunterbuddy.behavior.hunter.journal.activity.HunterJournal;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlas;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasData;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasMaps;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasTarget;
-import com.hunterbuddy.behavior.hunter.mcp.HunterMcpBridge;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGridBits;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterBranchRequest;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterCrossLookHere;
@@ -163,14 +161,9 @@ final class HunterMapActions implements HunterMapActionEntries.Actions {
         var player = MinecraftClient.getInstance().player;
         HunterDimension bot = HunterDimension.from(MinecraftClient.getInstance().world.getRegistryKey().getValue().toString());
         HunterCrossLookHere.Placed placed = HunterCrossLookHere.at(bot, player.getBlockX() >> 4, player.getBlockZ() >> 4,
-            trailOf(bot));
+            HunterMapTrail.of(server, bot));
         if (placed.order() == null) HunterMapOrders.refuse(server, "cross here and look: refused: " + placed.refusal());
         else HunterMapOrders.place(server, placed.order());
-    }
-
-    private LongPredicate trailOf(HunterDimension bot) {
-        LongPredicate navigation = HunterMcpBridge.navigationTrail(bot);
-        return navigation != null ? navigation : cell -> HunterAtlasMaps.atlas(server, bot).terrain().trailAt(cell);
     }
 
     @Override

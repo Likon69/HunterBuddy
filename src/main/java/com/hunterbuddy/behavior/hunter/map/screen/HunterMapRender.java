@@ -80,6 +80,8 @@ final class HunterMapRender {
 
     HunterAtlasBadges badges() { return badges; }
 
+    HunterMapGrid grid() { return new HunterMapGrid(screen.width, top(), screen.height - bottom()); }
+
     boolean clickStatus(Click click) { return !docked(click.x(), click.y()) && statusBar.click(click); }
 
     HunterGroupClickDecision decision(HunterAtlasBadge badge) { return HunterGroupClickDecision.of(badge, badge != null && separates.test(badge)); }
@@ -118,6 +120,7 @@ final class HunterMapRender {
         canvas.groupHits(badges);
         placeBadges(canvas, atlas);
         drawAtlas(context, canvas, new HunterGroundPoint(mouseX, mouseY), layer);
+        if (badges.numbering()) grid().draw(context, text.get());
         if (area.active()) area.draw(context, text.get(), canvas);
         statusBar.draw(context, new HunterMapMouse(mouseX, mouseY), badges.placed().stream().filter(badge -> badge.kind() == HunterAtlasBadge.Kind.DOCK).mapToInt(badge -> badge.box().width()).findFirst().orElse(0));
         return canvas;
