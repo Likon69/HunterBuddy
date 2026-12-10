@@ -76,6 +76,7 @@ public final class HunterFrontPath {
     }
 
     private Double headingFor(List<Long> candidates) {
+        if (missionClassifies(terrain)) return Double.valueOf(terrain.missionHeading());
         return followsOldGoal(candidates) ? Double.valueOf(headingTo(produced.cell())) : preferred;
     }
 
@@ -141,10 +142,10 @@ public final class HunterFrontPath {
     }
 
     private static boolean missionAhead(Terrain terrain, long player, long cell) {
-        double mission = terrain.missionHeading();
-        return !Double.isFinite(terrain.forwardHeading()) || !Double.isFinite(mission) || ahead(player, cell, mission);
+        return !missionClassifies(terrain) || ahead(player, cell, terrain.missionHeading());
     }
 
+    private static boolean missionClassifies(Terrain terrain) { return Double.isFinite(terrain.forwardHeading()) && Double.isFinite(terrain.missionHeading()); }
     private static boolean ahead(long player, long cell, double heading) {
         return (HunterCell.x(cell) - HunterCell.x(player)) * Math.cos(heading)
             + (HunterCell.z(cell) - HunterCell.z(player)) * Math.sin(heading) >= 0;
