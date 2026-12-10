@@ -1,7 +1,6 @@
 package com.hunterbuddy.behavior.hunter.crossing.choice;
 
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
-import com.hunterbuddy.behavior.hunter.perception.signals.HunterLavaColumns;
 import com.hunterbuddy.behavior.hunter.perception.signals.HunterSignal;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterSettings;
 import com.hunterbuddy.behavior.hunter.search.HunterSearchTarget;
@@ -15,7 +14,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
 
 public final class HunterMotifRules {
     private static final double BLOCKS_PER_CHUNK = 16;
@@ -23,12 +21,10 @@ public final class HunterMotifRules {
 
     private final HunterSettings settings;
     private final HunterMotifVotes votes;
-    private final HunterLavaTrails lava;
 
-    public HunterMotifRules(HunterSettings settings, Consumer<String> log, Supplier<HunterLavaColumns> columns) {
+    public HunterMotifRules(HunterSettings settings, Consumer<String> log) {
         this.settings = settings;
         votes = new HunterMotifVotes(settings, log);
-        lava = new HunterLavaTrails(settings, columns, log);
     }
 
     public List<HunterSignal> window(HunterGrid grid, HunterDimension dimension, int chunkX, int chunkZ, long now) {
@@ -42,7 +38,6 @@ public final class HunterMotifRules {
                 votes.note(signal, dimension);
             }
         }
-        if (settings.lavaFlowCounted()) lava.addTo(window, grid, chunkX, chunkZ, now);
         return window;
     }
 

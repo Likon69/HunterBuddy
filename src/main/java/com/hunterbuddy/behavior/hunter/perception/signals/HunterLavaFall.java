@@ -38,12 +38,34 @@ public final class HunterLavaFall {
 
     record Fall(int length, State state) {}
 
-    static Fall scan(Cell[] column) {
+    private static final class Tally {
+        int found;
+        int suspended;
+        int arrived;
+        int total;
+        int longest;
+        int arrivedHeight;
+        int suspendedFall;
+
+        void add(Fall fall) {
+            found++;
+            total += fall.length();
+            longest = Math.max(longest, fall.length());
+            if (fall.state() == State.SUSPENDED) { suspended++; suspendedFall = Math.max(suspendedFall, fall.length()); }
+            else if (fall.state() == State.ARRIVED) { arrived++; arrivedHeight = Math.max(arrivedHeight, fall.length()); }
+        }
+
+        HunterLavaColumns.Reading reading() { return new HunterLavaColumns.Reading(suspended, arrived, arrivedHeight, suspendedFall); }
+
+        double mean() { return found == 0 ? 0.0 : (double) total / found; }
+    }
+
+    static Fall scan(Cell[] column, int startDepth) {
         boolean solidAbove = true;
         int fall = 0;
         for (int index = 0; index < column.length; index++) {
             Cell cell = column[index];
-            if (cell == Cell.LAVA && (fall > 0 || solidAbove)) fall++;
+            if (cell == Cell.LAVA && (fall > 0 || solidAbove && index < startDepth)) fall++;
             else if (fall > 0) return new Fall(fall, cell == Cell.AIR ? State.SUSPENDED : State.ARRIVED);
             solidAbove = cell == Cell.SOLID;
         }
@@ -53,38 +75,48 @@ public final class HunterLavaFall {
     public void read(WorldChunk chunk, HunterDimension dimension, ChunkEra era, String arrival) {
         if (dimension != HunterDimension.NETHER) return;
         long started = System.nanoTime();
-        int found = 0;
-        int suspended = 0;
-        int arrived = 0;
-        int totalFall = 0;
-        int longest = 0;
-        BlockPos.Mutable pos = new BlockPos.Mutable();
-        int originX = chunk.getPos().getStartX(), originZ = chunk.getPos().getStartZ();
-        for (int dx = 0; dx < BLOCKS_PER_CHUNK; dx++) for (int dz = 0; dz < BLOCKS_PER_CHUNK; dz++) {
-            Fall fall = fallFromCeiling(chunk, pos, originX + dx, originZ + dz);
-            if (fall.length() < MIN_FALL) continue;
-            found++;
-            if (fall.state() == State.SUSPENDED) suspended++;
-            else if (fall.state() == State.ARRIVED) arrived++;
-            totalFall += fall.length();
-            longest = Math.max(longest, fall.length());
-        }
-        String biome = chunk.getBiomeForNoiseGen(chunk.getPos().x * BIOME_CELLS_PER_CHUNK + BIOME_CENTRE, BIOME_SAMPLE_Y >> 2,
-            chunk.getPos().z * BIOME_CELLS_PER_CHUNK + BIOME_CENTRE).getKey().map(key -> key.getValue().getPath()).orElse("unknown");
-        if (!biome.equals(BASALT_DELTAS)) columns.firstReading(chunk.getPos().x, chunk.getPos().z, suspended, arrived);
-        if (!logging.getAsBoolean()) return;
-        double highway = highways.distance(dimension, originX + BLOCKS_PER_CHUNK / 2.0, originZ + BLOCKS_PER_CHUNK / 2.0);
-        log.accept("LAVA_FALL chunk=" + chunk.getPos().x + "," + chunk.getPos().z + " era=" + era + " arrival=" + arrival + " columns=" + found
-            + " suspended=" + suspended + " arrived=" + arrived + " unknown=" + (found - suspended - arrived) + " meanFall=" + String.format(Locale.ROOT, "%.1f", found == 0 ? 0.0 : (double) totalFall / found) + " maxFall=" + longest
-            + " biome=" + biome + " highwayBlocks=" + Math.round(highway) + " ms=" + String.format(Locale.ROOT, "%.2f", (System.nanoTime() - started) / 1e6));
+        Tally tally = tally(chunk);
+        String biome = biome(chunk);
+        if (!biome.equals(BASALT_DELTAS)) columns.firstReading(chunk.getPos().x, chunk.getPos().z, tally.reading());
+        if (logging.getAsBoolean()) log.accept(line(chunk, tally, new Context(era, arrival, biome), started));
     }
 
-    private static Fall fallFromCeiling(WorldChunk chunk, BlockPos.Mutable pos, int x, int z) {
-        Cell[] column = new Cell[CEILING_Y - LOWEST_Y];
-        for (int y = CEILING_Y - 1; y >= LOWEST_Y; y--) {
+    private record Context(ChunkEra era, String arrival, String biome) {}
+
+    private static Tally tally(WorldChunk chunk) {
+        Tally tally = new Tally();
+        for (int dx = 0; dx < BLOCKS_PER_CHUNK; dx++) for (int dz = 0; dz < BLOCKS_PER_CHUNK; dz++) {
+            Fall fall = fallFromCeiling(chunk, chunk.getPos().getStartX() + dx, chunk.getPos().getStartZ() + dz);
+            if (fall.length() >= MIN_FALL) tally.add(fall);
+        }
+        return tally;
+    }
+
+    private static String biome(WorldChunk chunk) {
+        return chunk.getBiomeForNoiseGen(chunk.getPos().x * BIOME_CELLS_PER_CHUNK + BIOME_CENTRE, BIOME_SAMPLE_Y >> 2,
+            chunk.getPos().z * BIOME_CELLS_PER_CHUNK + BIOME_CENTRE).getKey().map(key -> key.getValue().getPath()).orElse("unknown");
+    }
+
+    private String line(WorldChunk chunk, Tally tally, Context context, long started) {
+        double highway = highways.distance(HunterDimension.NETHER, chunk.getPos().getStartX() + BLOCKS_PER_CHUNK / 2.0, chunk.getPos().getStartZ() + BLOCKS_PER_CHUNK / 2.0);
+        return "LAVA_FALL chunk=" + chunk.getPos().x + "," + chunk.getPos().z + " era=" + context.era() + " arrival=" + context.arrival() + " columns=" + tally.found
+            + " suspended=" + tally.suspended + " arrived=" + tally.arrived + " unknown=" + (tally.found - tally.suspended - tally.arrived)
+            + " meanFall=" + String.format(Locale.ROOT, "%.1f", tally.mean()) + " maxFall=" + tally.longest
+            + " biome=" + context.biome() + " highwayBlocks=" + Math.round(highway) + " ms=" + String.format(Locale.ROOT, "%.2f", (System.nanoTime() - started) / 1e6);
+    }
+
+    private static Fall fallFromCeiling(WorldChunk chunk, int x, int z) {
+        Fall fall = scan(column(chunk, x, z, LOWEST_Y), CEILING_Y - LOWEST_Y);
+        return fall.state() == State.UNKNOWN ? scan(column(chunk, x, z, chunk.getBottomY()), CEILING_Y - LOWEST_Y) : fall;
+    }
+
+    private static Cell[] column(WorldChunk chunk, int x, int z, int lowest) {
+        BlockPos.Mutable pos = new BlockPos.Mutable();
+        Cell[] column = new Cell[CEILING_Y - lowest];
+        for (int y = CEILING_Y - 1; y >= lowest; y--) {
             BlockState state = chunk.getBlockState(pos.set(x, y, z));
             column[CEILING_Y - 1 - y] = state.isOf(Blocks.LAVA) ? Cell.LAVA : state.isAir() ? Cell.AIR : Cell.SOLID;
         }
-        return scan(column);
+        return column;
     }
 }

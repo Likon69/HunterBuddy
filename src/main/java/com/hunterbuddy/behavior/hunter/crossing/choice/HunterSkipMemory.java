@@ -69,6 +69,7 @@ public final class HunterSkipMemory {
     private final HunterCandidates candidates;
     private final HunterEndRetention ends;
     private final HunterMotifRetention motifs;
+    private final HunterLavaTrails lavaTrails;
     private final Set<String> unknownPaths = new HashSet<>();
     private final Set<String> behindMissionLogged = new HashSet<>();
     private final HunterCrossingEligibility eligibility;
@@ -90,6 +91,7 @@ public final class HunterSkipMemory {
         if (grid == null) return;
         retainTopology(grid, since);
         retainSeenPortals(grid);
+        lavaTrails.judge(grid, session.dimension(), player.epochMs());
         motifs.retain(grid);
         refreshValuesNow();
     }
@@ -503,7 +505,8 @@ public final class HunterSkipMemory {
         this.session = session; this.player = player; this.runState = runState; this.crossingLearning = crossingLearning; this.userPortals = userPortals;
         this.settings = settings; this.runtime = runtime; this.world = world;
         activity = new HunterCrossingActivity(session, world);
-        HunterMotifRules rules = new HunterMotifRules(settings, runtime::log, runtime::lavaColumns);
+        HunterMotifRules rules = new HunterMotifRules(settings, runtime::log);
+        lavaTrails = new HunterLavaTrails(settings, runtime::lavaColumns, runtime::log);
         eligibility = new HunterCrossingEligibility(this::overworldTrailExhausted);
         ends = new HunterEndRetention(() -> java.util.Collections.unmodifiableList(skips), skips::add, passageZones, navigation, session, player, runState, runtime);
         candidates = new HunterCandidates(settings, navigation.highways(), rules, dimension -> runtime.regions().grid(dimension));

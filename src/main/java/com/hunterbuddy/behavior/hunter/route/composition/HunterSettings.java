@@ -216,6 +216,11 @@ public final class HunterSettings {
             "Game ticks (20 per second) a gliding bot may stay in lava before it is written to the log; the flight keeps control while gliding.");
         integer(group, "lava-sink-escape-ticks", 60, 1, 600,
             "Game ticks (20 per second) spent in lava before the lava escape takes over from the flight, so Baritone can take off from the lava first; higher gives Baritone more time.");
+        integer(group, "lava-stop-previous", 8, 2, 32, "Number of earlier lava carrier chunks along the same trail branch a lava stop is judged against; higher needs a longer history.");
+        integer(group, "lava-stop-min-judged", 3, 1, 32, "Fewest of those earlier chunks that must still have hanging lava for a stop to be judged; lower judges in more places.");
+        integer(group, "lava-stop-min-suspended", 6, 1, 32, "Fewest of those earlier chunks with hanging lava needed to flag a stop; higher flags fewer stops.");
+        decimal(group, "lava-stop-height-factor", 2, 1, 10, "How many times the median fall of the hanging lava the finished flow must be tall to flag a stop; higher is stricter.");
+        integer(group, "lava-stop-min-height", 8, 1, 127, "Smallest height in blocks of a finished lava flow that can flag a stop; higher is stricter.");
         integer(group, "lava-anchor-margin", 8, 0, 64,
             "Height in blocks above lava at which the predicted landing cell must lie for the chestplate cut over lava to be allowed; higher is safer but allows fewer cuts.");
         integer(group, "steady-flight-max-ticks", 40, 1, 400,
