@@ -415,6 +415,10 @@ public final class TreeJava extends Module {
 
     public void switchSeenPortals() { hunterSettings.switchSeenPortals(); }
 
+    public com.hunterbuddy.behavior.hunter.trail.navigation.HunterTrailKind trailKind() { return hunterSettings.trailKind(); }
+
+    public void switchTrailKind() { hunterSettings.switchTrailKind(); }
+
     public boolean landingToStop() {
         return engine.landingToStop();
     }

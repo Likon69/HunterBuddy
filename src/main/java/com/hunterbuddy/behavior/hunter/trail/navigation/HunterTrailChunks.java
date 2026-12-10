@@ -13,6 +13,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import xaeroplus.settings.Settings;
 
 public final class HunterTrailChunks {
@@ -21,11 +22,14 @@ public final class HunterTrailChunks {
     private final Set<HunterPassageZone> used = ConcurrentHashMap.newKeySet();
     private volatile List<HunterPassageZone> zones = List.of();
     private volatile Consumer<String> log = line -> {};
-    private volatile HunterTrailKind kind = HunterTrailKind.BOTH;
+    private final Supplier<HunterTrailKind> kind;
 
-    public HunterTrailChunks() { this(new HunterXaeroChunkFlags()); }
+    public HunterTrailChunks(Supplier<HunterTrailKind> kind) { this(new HunterXaeroChunkFlags(), kind); }
 
-    public HunterTrailChunks(HunterChunkFlags flags) { this.flags = Objects.requireNonNull(flags); }
+    public HunterTrailChunks(HunterChunkFlags flags, Supplier<HunterTrailKind> kind) {
+        this.flags = Objects.requireNonNull(flags);
+        this.kind = Objects.requireNonNull(kind);
+    }
 
     public static boolean enabled() {
         return Settings.REGISTRY.paletteNewChunksEnabledSetting.get() && Settings.REGISTRY.paletteNewChunksSaveLoadToDisk.get();
@@ -93,9 +97,9 @@ public final class HunterTrailChunks {
             : era == ChunkEra.MODERN_FRESH_MINE || era == ChunkEra.MODERN_FRESH_OTHER ? HunterCellKnowledge.State.FRESH : HunterCellKnowledge.State.OUTSIDE, source, era);
     }
 
-    public void kind(HunterTrailKind kind) { this.kind = Objects.requireNonNull(kind); }
+    private ChunkEra admitted(ChunkEra raw) { return kind.get().admits(raw) ? raw : ChunkEra.MODERN_UNCERTAIN; }
 
-    private ChunkEra admitted(ChunkEra raw) { return kind.admits(raw) ? raw : ChunkEra.MODERN_UNCERTAIN; }
+    HunterTrailKind kind() { return kind.get(); }
 
     public boolean follows(ChunkEra era) { return admitted(era).trail(); }
 

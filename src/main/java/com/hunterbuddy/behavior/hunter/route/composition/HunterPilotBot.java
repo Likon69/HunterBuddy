@@ -80,7 +80,7 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
         super.onStart(context);
         identity = world.identity();
         passage.clear();
-        route = new HunterRoute(runtime, settings, world, baritone, outputs, passage, new HunterClientPlayerView(world), new HunterTrailChunks());
+        route = new HunterRoute(runtime, settings, world, baritone, outputs, passage, new HunterClientPlayerView(world), new HunterTrailChunks(settings::trailKind));
         outputs.mining().breakRule(new HunterMiningRule(route)::allows);
         outputs.mining().protectFromBaritone(List.of(Blocks.OBSIDIAN));
         outputs.placement().airClicks(text -> runtime.log("FRAME_CLICK " + text + placementFacts(text)));

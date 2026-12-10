@@ -111,7 +111,6 @@ public final class HunterRoute {
         crossingLearning = new HunterCrossingLearning(
             new HunterKnowledge(new HunterSignalLearning(settings), new HunterCrossingCost(settings), new HunterCrossingGain(settings)),
             new HunterCrossingValue(settings));
-        trailChunks.kind(settings.trailKind());
         HunterUserPortals userPortals = new HunterUserPortals(settings, runtime::log, () -> runtime.world().arrival(), startOf(player));
         HunterCourse course = new HunterCourse();
         HunterPilotPosition position = new HunterPilotPosition(runtime, settings, player);

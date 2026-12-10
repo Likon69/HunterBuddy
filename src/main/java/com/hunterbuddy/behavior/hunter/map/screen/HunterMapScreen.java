@@ -166,7 +166,8 @@ public final class HunterMapScreen extends HunterScaledScreen {
 
     private List<HunterMapPopup.Item> lavaChoices() {
         return List.of(new HunterMapPopup.Item(HunterLavaFlowSwitch.label(), HunterMapButtonStyle.SECONDARY, HunterLavaFlowSwitch::toggle),
-            new HunterMapPopup.Item(HunterSeenPortalSwitch.label(), HunterMapButtonStyle.SECONDARY, HunterSeenPortalSwitch::toggle));
+            new HunterMapPopup.Item(HunterSeenPortalSwitch.label(), HunterMapButtonStyle.SECONDARY, HunterSeenPortalSwitch::toggle),
+            new HunterMapPopup.Item(HunterTrailKindSwitch.label(), HunterMapButtonStyle.SECONDARY, HunterTrailKindSwitch::toggle));
     }
 
     private void chooseDimension(HunterDimension chosen) { if (dimension != chosen) flipDimension(); closeMenus(); }

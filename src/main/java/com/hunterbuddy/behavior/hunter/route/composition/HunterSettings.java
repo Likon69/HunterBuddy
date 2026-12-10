@@ -443,6 +443,11 @@ public final class HunterSettings {
     public HunterResumeDecision.Limits resumeLimits() { return new HunterResumeDecision.Limits(integer("resume-max-offline-minutes"), integer("resume-max-per-hour")); }
     public HunterTrailKind trailKind() { return trailKind.get(); }
 
+    public void switchTrailKind() {
+        HunterTrailKind[] kinds = HunterTrailKind.values();
+        trailKind.set(kinds[(trailKind.get().ordinal() + 1) % kinds.length]);
+    }
+
     public void actionRunner(Consumer<Runnable> runner) { actionRunner = runner; }
     public void resetRoute() { actionRunner.accept(HunterRouteReset::request); }
     public void resetMap() { actionRunner.accept(HunterAtlasMaps::resetCurrent); }

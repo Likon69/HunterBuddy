@@ -69,7 +69,7 @@ final class HunterMapStatusBar {
 
     void draw(DrawContext context, HunterMapMouse pointer, int dockWidth) {
         footer.draw(context, text.get(), screen.width, screen.height, HunterJournal.get().tally().report(),
-            sampledAtlas == null ? HunterAtlasPlan.NONE : sampledAtlas.plan(), HunterLavaFlowSwitch.label() + " | " + HunterSeenPortalSwitch.label(), pointer, dockWidth);
+            sampledAtlas == null ? HunterAtlasPlan.NONE : sampledAtlas.plan(), HunterLavaFlowSwitch.label() + " | " + HunterSeenPortalSwitch.label() + " | " + HunterTrailKindSwitch.label(), pointer, dockWidth);
     }
 
     boolean click(Click click) { return footer.click(click, screen.height); }

@@ -12,6 +12,7 @@ public final class HunterTrailFronts {
     private final Long2BooleanOpenHashMap trails = new Long2BooleanOpenHashMap();
     private final Long2BooleanOpenHashMap known = new Long2BooleanOpenHashMap();
     private long revision = -1;
+    private HunterTrailKind kind;
     private long player;
     private int radius;
     private long flushes;
@@ -23,7 +24,8 @@ public final class HunterTrailFronts {
     public long flushes() { return flushes; }
 
     public void refresh(HunterGrid grid, long cell, int pending) {
-        if (grid.perceptionRevision() != revision) {
+        if (grid.perceptionRevision() != revision || chunks.kind() != kind) {
+            kind = chunks.kind();
             trails.clear();
             known.clear();
             flushes++;
