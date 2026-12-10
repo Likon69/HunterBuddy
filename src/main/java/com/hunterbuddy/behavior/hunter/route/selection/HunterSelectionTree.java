@@ -39,12 +39,14 @@ public final class HunterSelectionTree {
 
     public static Node crossOrders(HunterRoute route) {
         HunterSelectionRequest request = new HunterSelectionRequest();
+        BooleanSupplier approached = () -> request.approached(request.order());
         Node prepare = new Sequence("prepare-cross-selection-order", HunterTreeKit.steadyFlight(route, new Sequence("read-and-plan-cross-selection",
-            new HunterReadSelection(route, request), new HunterPlanSelection(route, request))),
+            new HunterReadSelection(route, request), new HunterPlanSelection(route, request)), approached),
             HunterTreeKit.heldGlide(route, new HunterAwaitCrossPath(route, request)),
-            HunterTreeKit.steadyFlight(route, new HunterAcceptCrossSelection(route, request)));
+            HunterTreeKit.steadyFlight(route, new HunterAcceptCrossSelection(route, request), approached));
         return HunterTreeKit.guard("cross-selection-order-pending", () -> HunterMapOrders.crossSelectionPending(route.runtime().world().server())
-            && route.crossingRun().skip() == null && !route.crossingApproach().crossingApproachActive() && !route.regear().needed() && !holdingForObsidian(route),
+            && route.crossingRun().skip() == null && !route.crossingApproach().crossingApproachActive() && !route.regear().needed() && !holdingForObsidian(route)
+            && !route.pilot().selectionApproachActive(),
             HunterTreeKit.fallback("CROSS_SELECTION_ORDER", prepare, new HunterRejectSelection(route, request)));
     }
 

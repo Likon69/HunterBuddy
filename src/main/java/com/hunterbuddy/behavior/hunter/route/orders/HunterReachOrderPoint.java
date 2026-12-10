@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.route.orders;
 
+import com.hunterbuddy.behavior.hunter.spatial.HunterDegrees;
 import com.hunterbuddy.behavior.core.result.NodeResult;
 import com.hunterbuddy.behavior.core.result.OperationFailure;
 import com.hunterbuddy.behavior.core.result.Running;
@@ -9,6 +10,7 @@ import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirApproach;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterMoveKind;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
+import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import java.util.Objects;
 import net.minecraft.util.math.BlockPos;
 
@@ -46,6 +48,8 @@ public final class HunterReachOrderPoint extends Action {
                 approach.reset();
                 route.runtime().log("FLY_HERE state=retarget reason=arrival signal at " + Math.round(distance) + " blocks");
             }
+            Double exitHeading = arrival == Arrival.LAND ? route.pilot().directExitHeading() : null;
+            if (exitHeading != null || arrival == Arrival.LAND && route.pilot().selectionApproachActive()) return finishInFlight(cell, exitHeading);
             if (arrival == Arrival.LAND) {
                 HunterOrderedBranchEntry.enter(route, route.pilot().directOrderBranch(), cell, arrivalHeading(ctx, point));
                 route.runtime().log("FLY_HERE state=landing reason=" + (inView ? "click in view" : passed ? "point passed" : "point reached"));
@@ -55,6 +59,15 @@ public final class HunterReachOrderPoint extends Action {
             return new Running("flying to the ordered point");
         } catch (OperationFailure ex) { return refuse(ex.getMessage()); }
         catch (RuntimeException ex) { return refuse(Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
+    }
+
+    private NodeResult finishInFlight(long cell, Double exitHeading) {
+        String id = route.pilot().directOrderId();
+        if (exitHeading != null) HunterOrderedBranchEntry.enter(route, route.pilot().directOrderBranch(), cell, exitHeading);
+        route.pilot().finishDirectOrder(HunterOrderState.DONE, exitHeading != null ? "reached the exit, following" : "selection start in view");
+        route.runtime().log(exitHeading != null ? "GO_POINT_FOLLOW exit=" + id + " heading=" + HunterDegrees.of(exitHeading)
+            : "SELECTION_APPROACH_DONE cell=" + HunterCell.x(cell) + "," + HunterCell.z(cell));
+        return Success.INSTANCE;
     }
 
     enum Arrival { FLY, RETARGET, LAND }

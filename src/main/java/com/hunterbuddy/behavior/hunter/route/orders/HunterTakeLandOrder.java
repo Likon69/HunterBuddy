@@ -16,6 +16,8 @@ public final class HunterTakeLandOrder extends Action {
 
     @Override protected NodeResult onActionTick(TickContext ctx) {
         HunterMapOrders.takeLand(route.runtime().world().server());
+        HunterMapOrders.takeSelection(route.runtime().world().server());
+        route.pilot().cancelSelectionApproach();
         route.runtime().log("LAND_ORDER state=landed");
         HunterMapOrders.ended(route.runtime().world().server(), "land: done");
         route.runtime().log("LAND_ORDER state=accepted gliding=" + ctx.sensors().gliding());

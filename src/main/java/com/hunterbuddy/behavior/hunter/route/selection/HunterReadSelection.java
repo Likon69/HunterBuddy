@@ -24,8 +24,9 @@ final class HunterReadSelection extends Action {
     HunterReadSelection(HunterRoute route, HunterSelectionRequest request) { super("read-selected-branch-metadata"); this.route = route; this.request = request; }
 
     @Override protected void onActionStart(TickContext ctx) {
-        request.clear();
-        keepReadsOf(HunterMapOrders.peekSelection(route.runtime().world().server()));
+        HunterMapOrders.Order current = HunterMapOrders.peekSelection(route.runtime().world().server());
+        if (!(request.approached(current) && request.order() == current)) request.clear();
+        keepReadsOf(current);
         startedAt = ctx.tick();
         notedWindows = 0;
     }

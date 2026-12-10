@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.route.pilot;
 
+import java.util.function.LongPredicate;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterOrderState;
 import com.hunterbuddy.behavior.hunter.trail.exits.HunterLineTrails;
 import com.hunterbuddy.behavior.hunter.route.pilot.HunterPilotPosition;
@@ -106,12 +107,26 @@ public final class HunterPilot {
 
     public String directOrderBranch() { return orders.directBranch(); }
 
+    public boolean cellInView(long cell) { return orders.cellInView(cell); }
+
+    public void approachSelection(long cell) { orders.approachSelection(cell); }
+
+    public boolean selectionApproachActive() { return orders.selectionApproachActive(); }
+
+    public void cancelSelectionApproach() { orders.cancelSelectionApproach(); }
+
+    public String directOrderId() { return orders.directId(); }
+
+    public Double directExitHeading() { return orders.directExitHeading(); }
+
     public void finishDirectOrder(HunterOrderState state, String reason) { orders.finishDirect(state, reason); }
 
     public boolean userCrossingAwaiting() { return crossingOrders.userCrossingAwaiting(); }
-    public boolean crossPathPending(HunterMapOrders.Order cellOrder) { return crossingOrders.crossPathPending(cellOrder); }
+    public boolean crossPathPending(HunterMapOrders.Order cellOrder, LongPredicate trail) { return crossingOrders.crossPathPending(cellOrder, trail); }
     public String crossSelectionOrder(HunterMapOrders.Order cellOrder, List<HunterLineTrack> tracks, String text) {
         return crossingOrders.crossSelectionOrder(cellOrder, tracks, text); }
+    public String crossSelectionOrder(HunterMapOrders.Order cellOrder, List<HunterLineTrack> tracks, String text, LongPredicate trail) {
+        return crossingOrders.crossSelectionOrder(cellOrder, tracks, text, trail); }
 
     public boolean selectionCrossing() { return crossingOrders.selectionCrossing(); }
 

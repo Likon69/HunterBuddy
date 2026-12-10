@@ -8,6 +8,7 @@ import com.hunterbuddy.behavior.hunter.trail.map.HunterTrailMap;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterSelectionRegions;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.LongPredicate;
 import java.util.function.Supplier;
 
 final class HunterSelectionRequest {
@@ -22,9 +23,11 @@ final class HunterSelectionRequest {
     private boolean logged;
     private CompletableFuture<HunterSelectionRegions.Data> reading;
     private HunterMapOrders.Order cellOrder;
+    private LongPredicate plannerTrail;
+    private HunterMapOrders.Order approachedFor;
 
     void clear() { order = null; branches = Map.of(); plan = null; waited = 0; cancelPlanning(); if (reading != null) reading.cancel(true);
-        computed = null; computing = null; reading = null; planningTicks = 0; logged = false; cellOrder = null; }
+        computed = null; computing = null; reading = null; planningTicks = 0; logged = false; cellOrder = null; plannerTrail = null; }
 
     void cancelPlanning() { if (computing != null) computing.cancel(); }
 
@@ -54,6 +57,16 @@ final class HunterSelectionRequest {
     }
 
     HunterMapOrders.Order cellOrder() { return cellOrder; }
+
+    LongPredicate plannerTrail() { return plannerTrail; }
+
+    LongPredicate startTrail(HunterRoute route) { return plannerTrail == null ? route.navigation()::trailCell : plannerTrail.or(route.navigation()::trailCell); }
+
+    boolean approached(HunterMapOrders.Order selected) { return selected != null && approachedFor == selected; }
+
+    void noteApproach(HunterMapOrders.Order selected) { approachedFor = selected; }
+
+    void notePlannerTrail(LongPredicate value) { plannerTrail = value; }
 
     void noteCellOrder(HunterMapOrders.Order value) { cellOrder = value; }
 

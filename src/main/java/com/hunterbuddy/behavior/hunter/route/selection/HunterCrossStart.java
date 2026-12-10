@@ -6,6 +6,7 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
 import java.util.List;
 import java.util.OptionalLong;
+import java.util.function.LongPredicate;
 
 final class HunterCrossStart {
     record Pick(String trackId, String end, HunterGroundPoint point, double distance) {}
@@ -24,11 +25,11 @@ final class HunterCrossStart {
         return best;
     }
 
-    static Start choose(HunterRoute route, HunterSelectionPlanner.Plan planned) {
+    static Start choose(HunterRoute route, HunterSelectionPlanner.Plan planned, LongPredicate trail) {
         HunterGroundPoint bot = new HunterGroundPoint(route.player().x() / 16, route.player().z() / 16);
         Pick end = nearestEnd(planned.tracks(), bot, 1 / route.session().dimension().project(1));
         if (end == null) return null;
-        OptionalLong cell = HunterNearestBandCell.of(planned.band(), end.point().x(), end.point().z(), route.navigation()::trailCell);
+        OptionalLong cell = HunterNearestBandCell.of(planned.band(), end.point().x(), end.point().z(), trail);
         if (cell.isEmpty()) return null;
         String branch = planned.chains().stream().filter(chain -> chain.band().contains(cell.getAsLong())).map(HunterSelectionChains.Chain::id).findFirst().orElse(null);
         return branch == null ? null : new Start(cell.getAsLong(), branch, end);

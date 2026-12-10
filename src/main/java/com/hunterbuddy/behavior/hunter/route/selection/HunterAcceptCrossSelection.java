@@ -50,7 +50,7 @@ final class HunterAcceptCrossSelection extends Action {
             if (refusal == null) {
                 HunterMapOrders.Order cellOrder = request.cellOrder();
                 String text = "selection: " + tracks.size() + " tracks, " + Math.round(HunterLineTracks.chunks(tracks) * 16) + " blocks";
-                refusal = route.pilot().crossSelectionOrder(cellOrder, tracks, text);
+                refusal = route.pilot().crossSelectionOrder(cellOrder, tracks, text, request.startTrail(route));
                 if (refusal == null) route.selection().cancel("replaced");
                 if (refusal == null) route.runtime().log("SELECTION_CROSS tracks=" + tracks.size() + " ids="
                     + tracks.stream().map(HunterLineTrack::id).toList() + " cell=" + HunterCell.x(cellOrder.cell()) + "," + HunterCell.z(cellOrder.cell()));

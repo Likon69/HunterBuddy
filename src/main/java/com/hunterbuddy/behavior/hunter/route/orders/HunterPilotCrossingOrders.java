@@ -23,6 +23,7 @@ import com.hunterbuddy.behavior.hunter.trail.map.HunterTrailMap;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNavigation;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNode;
 import java.util.List;
+import java.util.function.LongPredicate;
 import java.util.function.Supplier;
 import java.util.EnumSet;
 import java.util.Set;
@@ -66,24 +67,26 @@ public final class HunterPilotCrossingOrders {
         noteCrossing(id, HunterOrderState.REFUSED, reason, "cross here and look", true);
     }
 
-    public String crossSelectionOrder(HunterMapOrders.Order cellOrder, List<HunterLineTrack> tracks, String text) {
+    public String crossSelectionOrder(HunterMapOrders.Order cellOrder, List<HunterLineTrack> tracks, String text) { return crossSelectionOrder(cellOrder, tracks, text, navigation::trailCell); }
+
+    public String crossSelectionOrder(HunterMapOrders.Order cellOrder, List<HunterLineTrack> tracks, String text, LongPredicate trail) {
         selectionTracks = tracks;
         selectionText = text;
         try {
-            return crossCellOrder(cellOrder);
+            return crossCell(cellOrder, false, trail);
         } finally {
             selectionTracks = null;
         }
     }
 
-    public boolean crossPathPending(HunterMapOrders.Order order) {
+    public boolean crossPathPending(HunterMapOrders.Order order, LongPredicate trail) {
         HunterDimension dimension = session.dimension();
-        return cellRefusal(order, dimension) == null && skipMemory.awaitingPath(cellNode(dimension, order.cell(), grid.get()));
+        return cellRefusal(order, dimension, trail) == null && skipMemory.awaitingPath(cellNode(dimension, order.cell(), grid.get()));
     }
 
-    private String cellRefusal(HunterMapOrders.Order order, HunterDimension dimension) {
+    private String cellRefusal(HunterMapOrders.Order order, HunterDimension dimension, LongPredicate trail) {
         long cell = order.cell();
-        return order.dimension() != dimension ? "other-dimension" : !navigation.trailCell(cell) ? "not-trail"
+        return order.dimension() != dimension ? "other-dimension" : !trail.test(cell) ? "not-trail"
             : navigation.trailExclusions().forbidden(cell) ? "toward-highway" : materialsRefusal();
     }
 
@@ -102,11 +105,9 @@ public final class HunterPilotCrossingOrders {
         return node;
     }
 
-    private String crossCellOrder(HunterMapOrders.Order order) { return crossCell(order, false); }
+    public String crossLookOrder(HunterMapOrders.Order order) { return crossCell(order, true, navigation::trailCell); }
 
-    public String crossLookOrder(HunterMapOrders.Order order) { return crossCell(order, true); }
-
-    private String crossCell(HunterMapOrders.Order order, boolean lookOrder) {
+    private String crossCell(HunterMapOrders.Order order, boolean lookOrder, LongPredicate trail) {
         HunterDimension dimension = session.dimension();
         HunterNavigation navigation = this.navigation;
         HunterLineRun lineRun = this.lineRun;
@@ -114,7 +115,7 @@ public final class HunterPilotCrossingOrders {
         HunterGrid currentGrid = grid.get();
         long cell = order.cell();
         String id = order.dimension() + ":cross-cell:" + HunterExitRegistry.text(cell);
-        String refusal = cellRefusal(order, dimension);
+        String refusal = cellRefusal(order, dimension, trail);
         HunterNode node = null;
         if (refusal == null) {
             node = cellNode(dimension, cell, currentGrid);

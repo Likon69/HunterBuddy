@@ -56,6 +56,7 @@ final class HunterAwaitCrossPath extends Action {
         HunterLineTracks.Projection projection = HunterLineTracks.projection(selected, route.settings(), route.player().viewDistance());
         HunterSelectionPlanner.Selection selection = new HunterSelectionPlanner.Selection(selected, request.order().exits(), branches, mergedJunctions(grid, fileData));
         LongPredicate trail = grid.trailSnapshot(HunterSelectionBand.regionsAround(branches, projection.viewCells())).or(fileData.trail());
+        request.notePlannerTrail(trail);
         HunterGroundPoint here = request.here(route);
         HunterSelectionChains.Input input = HunterSelectionPlanner.input(selection, new HunterSelectionPlanner.Ground(here, trail, projection.viewCells()));
         return HunterSelectionPlanner.submit(HunterSelectionPlanner.Lane.FLIGHT, () -> HunterSelectionPlanner.compute(input, projection));
@@ -84,13 +85,24 @@ final class HunterAwaitCrossPath extends Action {
             if (!request.noteLogged()) planned.log().forEach(route.runtime()::log);
             List<HunterLineTrack> tracks = planned.tracks();
             if (request.order().dimension() != route.session().dimension()) return Success.INSTANCE;
-            HunterCrossStart.Start start = HunterCrossStart.choose(route, planned);
-            if (start == null) return fail(FailureCode.REFUSED, "no band cell near the start of the line is a trail cell");
+            HunterCrossStart.Start start = HunterCrossStart.choose(route, planned, request.startTrail(route));
+            if (start == null) {
+                String measured = HunterCrossNoTrail.measure(route, planned, request.plannerTrail());
+                route.runtime().log("SELECTION_CROSS_NO_TRAIL " + measured);
+                return fail(FailureCode.REFUSED, "no band cell near the start of the line is a trail cell (" + measured + ")");
+            }
+            if (!route.pilot().cellInView(start.cell())) {
+                if (request.approached(request.order())) return fail(FailureCode.REFUSED, "selection start still out of view after the approach (" + HunterCrossNoTrail.measure(route, planned, request.plannerTrail()) + ")");
+                request.noteApproach(request.order());
+                route.runtime().log("SELECTION_APPROACH cell=" + HunterCell.x(start.cell()) + "," + HunterCell.z(start.cell()) + " netherChunks=" + Math.round(start.end().distance()));
+                route.pilot().approachSelection(start.cell());
+                return new Running("flying to the start of the selection");
+            }
             route.runtime().log("SELECTION_CROSS_START cell=" + HunterCell.x(start.cell()) + "," + HunterCell.z(start.cell()) + " end=" + start.end().trackId() + ":" + start.end().end()
                 + " netherChunks=" + Math.round(start.end().distance()));
             HunterMapOrders.Order cellOrder = new HunterMapOrders.Order(HunterMapOrders.Kind.CROSS_SELECTION, List.of(start.branch()), route.session().dimension(), start.cell());
             request.noteCellOrder(cellOrder);
-            if (!route.pilot().crossPathPending(cellOrder)) return Success.INSTANCE;
+            if (!route.pilot().crossPathPending(cellOrder, request.startTrail(route))) return Success.INSTANCE;
             int waited = request.noteWaited();
             if (waited % WAIT_LOG_TICKS == 1) {
                 route.runtime().log("SELECTION_CROSS_WAITING reason=path-not-computed ticks=" + waited);

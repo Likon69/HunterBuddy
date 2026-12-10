@@ -31,6 +31,7 @@ import java.util.List;
 import java.util.Set;
 
 public final class HunterPilotOrders {
+    private static final String SELECTION_APPROACH = ":selection-approach:";
     private final HunterPilotPosition position;
     private final HunterPilotExits exitsRun;
     private final HunterRouteRuntime runtime;
@@ -282,6 +283,14 @@ public final class HunterPilotOrders {
 
     public String directBranch() { return direct.branch(); }
 
+    public String directId() { return direct.id(); }
+
+    public Double directExitHeading() {
+        if (!direct.active()) return null;
+        HunterExit exit = exits.byId(direct.id()).filter(known -> !HunterExitRegistry.user(known)).orElse(null);
+        return exit == null ? null : Math.atan2(HunterCell.z(exit.entry()) - HunterCell.z(exit.attach()), HunterCell.x(exit.entry()) - HunterCell.x(exit.attach()));
+    }
+
     public void finishDirect(HunterOrderState state, String reason) {
         String id = direct.id();
         direct.clear();
@@ -298,11 +307,23 @@ public final class HunterPilotOrders {
         if (!direct.id().startsWith(session.dimension() + ":")) finishDirect(HunterOrderState.CANCELLED, "dimension");
     }
 
-    public boolean directInView() {
-        return direct.active() && position.point() != null && position.grid() != null
-            && HunterFrontPath.cellsApart(HunterPilotCourse.cellOf(position.point()), direct.cell())
-            <= HunterTrailFronts.radius(position.grid(), player.viewDistance());
+    public boolean directInView() { return direct.active() && cellInView(direct.cell()); }
+
+    public boolean cellInView(long cell) {
+        return position.point() != null && position.grid() != null
+            && HunterFrontPath.cellsApart(HunterPilotCourse.cellOf(position.point()), cell) <= HunterTrailFronts.radius(position.grid(), player.viewDistance());
     }
+
+    public void approachSelection(long cell) {
+        lineRun.detour().yieldToOrder();
+        cancelOrder();
+        crossingOrders.cancelCrossing();
+        beginDirect(session.dimension() + SELECTION_APPROACH + HunterExitRegistry.text(cell), cell, null);
+    }
+
+    public boolean selectionApproachActive() { return direct.active() && direct.id().contains(SELECTION_APPROACH); }
+
+    public void cancelSelectionApproach() { if (selectionApproachActive()) finishDirect(HunterOrderState.CANCELLED, "land"); }
 
     private HunterExit restoredUserExit(String id) {
         java.util.OptionalLong cell = HunterExitRegistry.userCell(id);
@@ -318,7 +339,7 @@ public final class HunterPilotOrders {
         String refusal = exit == null ? "unknown-point" : exit.dimension() != session.dimension() ? "other-dimension" : !exit.open() ? "closed" : null;
         if (refusal != null) refuseClick(id, refusal);
         else {
-            aim(exit.attach());
+            acquisition.aimMission(exit.attach(), exit.entry(), "order-exit");
             replaceOrder(id);
             crossingOrders.cancelCrossing();
             if (branch.following() && position.grid() != null && position.grid().trailMap().engaged() != null) forced = id;
