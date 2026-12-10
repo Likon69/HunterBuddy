@@ -7,7 +7,10 @@ import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasData;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
 import java.util.List;
+import com.hunterbuddy.behavior.hunter.map.scale.HunterMapTooltip;
+import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.text.Text;
 
 final class HunterMapAreaSelection {
     private static final int OUTLINE_COLOR = HunterMapTheme.AREA_OUTLINE;
@@ -30,7 +33,7 @@ final class HunterMapAreaSelection {
         corner = null;
     }
 
-    void draw(DrawContext context) {
+    void draw(DrawContext context, TextRenderer text, HunterAtlasCanvas probe) {
         int left = (int) Math.min(start.x(), corner.x()), right = (int) Math.max(start.x(), corner.x());
         int top = (int) Math.min(start.z(), corner.z()), bottom = (int) Math.max(start.z(), corner.z());
         context.fill(left, top, right + 1, bottom + 1, FILL_COLOR);
@@ -38,6 +41,14 @@ final class HunterMapAreaSelection {
         context.fill(left, bottom, right + 1, bottom + 1, OUTLINE_COLOR);
         context.fill(left, top, left + 1, bottom + 1, OUTLINE_COLOR);
         context.fill(right, top, right + 1, bottom + 1, OUTLINE_COLOR);
+        HunterMapTooltip.show(text, Text.literal(size(probe)), (int) corner.x(), (int) corner.z());
+    }
+
+    private String size(HunterAtlasCanvas probe) {
+        HunterGroundPoint a = probe.world(start), b = probe.world(corner);
+        long wide = (long) (Math.floor(Math.max(a.x(), b.x())) - Math.floor(Math.min(a.x(), b.x()))) + 1;
+        long deep = (long) (Math.floor(Math.max(a.z(), b.z())) - Math.floor(Math.min(a.z(), b.z()))) + 1;
+        return wide + " \u00d7 " + deep + " chunks";
     }
 
     List<HunterAtlasData.Line> branches(HunterAtlas atlas, HunterAtlasCanvas probe) {

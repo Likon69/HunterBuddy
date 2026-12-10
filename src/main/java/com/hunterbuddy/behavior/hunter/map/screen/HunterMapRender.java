@@ -118,7 +118,7 @@ final class HunterMapRender {
         canvas.groupHits(badges);
         placeBadges(canvas, atlas);
         drawAtlas(context, canvas, new HunterGroundPoint(mouseX, mouseY), layer);
-        if (area.active()) area.draw(context);
+        if (area.active()) area.draw(context, text.get(), canvas);
         statusBar.draw(context, new HunterMapMouse(mouseX, mouseY), badges.placed().stream().filter(badge -> badge.kind() == HunterAtlasBadge.Kind.DOCK).mapToInt(badge -> badge.box().width()).findFirst().orElse(0));
         return canvas;
     }
@@ -148,6 +148,7 @@ final class HunterMapRender {
     }
 
     void drawTooltip(HunterAtlasCanvas canvas, int mouseX, int mouseY) {
+        if (area.active()) return;
         HunterAtlas atlas = HunterAtlasMaps.atlas(server, dimension.get());
         HunterAtlasScene.Group group = canvas.group(atlas);
         if (group != null) {
