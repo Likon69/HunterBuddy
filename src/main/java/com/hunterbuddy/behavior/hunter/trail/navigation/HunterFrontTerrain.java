@@ -63,6 +63,8 @@ public final class HunterFrontTerrain implements HunterFrontPath.Terrain, Hunter
     @Override public double forwardHeading() { return pilot.forwardHeading(); }
     @Override public double missionHeading() { return pilot.missionHeading(); }
     @Override public void behindFronts(int count, boolean closed) { pilot.noteBehindFronts(count, closed); }
+    @Override public boolean projectedKnown(long cell) { return navigation.aboveKnownTrail(cell); }
+    @Override public void aboveKnown(int count) { pilot.noteAboveKnown(count); }
 
     @Override public double blocks(long cell) {
         return Math.hypot(player.x() - (HunterCell.x(cell) + .5) * CELL_BLOCKS, player.z() - (HunterCell.z(cell) + .5) * CELL_BLOCKS);

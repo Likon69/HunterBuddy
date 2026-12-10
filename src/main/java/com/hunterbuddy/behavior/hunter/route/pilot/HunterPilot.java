@@ -173,6 +173,8 @@ public final class HunterPilot {
 
     public void noteBehindFronts(int count, boolean closed) { progress.noteBehindFronts(count, closed); }
 
+    public void noteAboveKnown(int count) { progress.noteAboveKnown(count); }
+
     public BlockPos heldDestination() { return goalsRun.destination(); }
 
     public boolean admittedFront() { return candidates.admittedFront(); }

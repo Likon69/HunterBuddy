@@ -261,6 +261,10 @@ public final class HunterNavigation {
         return grid != null && era(grid, dimension, HunterCell.x(cell), HunterCell.z(cell)).trail();
     }
 
+    public boolean aboveKnownTrail(long cell) {
+        return session.dimension() == HunterDimension.OVERWORLD
+            && trailCell(HunterDimension.NETHER, HunterCell.key(Math.floorDiv(HunterCell.x(cell), 8), Math.floorDiv(HunterCell.z(cell), 8)));
+    }
 
     public HunterTrailExclusions trailExclusions() {
         return new HunterTrailExclusions(session.dimension(), settings.integer("modern-highway-corridor"),

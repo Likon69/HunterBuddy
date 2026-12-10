@@ -124,11 +124,19 @@ final class HunterPilotProgress {
             + " search=" + courseRun.searchRefusals() + " candidateChecks={}");
     }
 
+    private int aboveLogged;
+
     void noteGoal(BlockPos actual) {
         if (!HunterDiagnostics.on()) return;
         String goal = actual == null ? "none" : actual.toShortString();
         diagnostics.note("FOLLOW_GOAL", courseRun.branchId() + ":" + goal + ":" + goalsRun.endMode(), "branch=" + courseRun.branchId() + " destination=" + goal
             + " endMode=" + goalsRun.endMode() + " selected=" + HunterPilotCourse.describe(goalsRun.followCandidate()));
+    }
+
+    void noteAboveKnown(int count) {
+        if (count == aboveLogged) return;
+        aboveLogged = count;
+        runtime.log("ARRIVAL_ABOVE_KNOWN_TRAIL count=" + count + " where=front");
     }
 
     void noteBehindFronts(int count, boolean closed) {

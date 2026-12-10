@@ -32,6 +32,7 @@ import com.hunterbuddy.behavior.hunter.trail.navigation.HunterBand;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterSegment;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import net.minecraft.util.math.BlockPos;
 
@@ -42,6 +43,7 @@ public final class HunterAcquireTrail extends Action {
     private int arrivalOldChunks;
     private boolean arrivalModernLogged;
     private String arrivalDecision;
+    private int aboveKnownLogged;
     private boolean arrivalViewReady;
     private int arrivalTrails;
     private boolean surfaceDecided;
@@ -278,7 +280,7 @@ public final class HunterAcquireTrail extends Action {
     }
 
     private InView arrivalModernTrail(HunterGrid grid, double heading) {
-        HunterArrivalStored.Cells stored = HunterArrivalStored.around(route, grid);
+        HunterArrivalStored.Cells stored = aboveKnownRemoved(HunterArrivalStored.around(route, grid));
         int margin = route.settings().integer("acquire-band-chunks");
         HunterArrivalDisk.Outcome outcome = HunterArrivalDisk.decide(stored.offsets(), arrivalViewReady, stored.viewRadius(), margin, heading);
         boolean hunterPortal = HunterArrivalPortalKind.of(route) == HunterArrivalPortalKind.SHAPE;
@@ -292,6 +294,17 @@ public final class HunterAcquireTrail extends Action {
         }
         if (follow) return new InView(null, null, HunterCell.key(route.navigation().x() + outcome.target()[0], route.navigation().z() + outcome.target()[1]));
         return undecided ? nearestStored(stored) : InView.NONE;
+    }
+
+    private HunterArrivalStored.Cells aboveKnownRemoved(HunterArrivalStored.Cells around) {
+        List<int[]> kept = around.offsets().stream().filter(offset -> !route.navigation().aboveKnownTrail(
+            HunterCell.key(route.navigation().x() + offset[0], route.navigation().z() + offset[1]))).toList();
+        int removed = around.offsets().size() - kept.size();
+        if (removed != aboveKnownLogged) {
+            aboveKnownLogged = removed;
+            if (removed > 0) route.runtime().log("ARRIVAL_ABOVE_KNOWN_TRAIL count=" + removed + " where=arrival");
+        }
+        return new HunterArrivalStored.Cells(kept, around.trails(), around.viewRadius(), around.flownNear(), around.generatedStored());
     }
 
     static boolean follows(boolean hunterPortal, HunterArrivalDisk.Outcome outcome) {

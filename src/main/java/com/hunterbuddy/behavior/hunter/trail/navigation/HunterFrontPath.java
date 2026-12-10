@@ -43,6 +43,8 @@ public final class HunterFrontPath {
         default double missionHeading() { return Double.NaN; }
         default boolean overflown(long cell) { return false; }
         default void behindFronts(int count, boolean closed) {}
+        default boolean projectedKnown(long cell) { return false; }
+        default void aboveKnown(int count) {}
     }
 
     public static final int SAME_FRONT_CELLS = 1;
@@ -59,6 +61,7 @@ public final class HunterFrontPath {
     private final Long2IntMap edges = new Long2IntLinkedOpenHashMap();
     private List<Long> level = new ArrayList<>();
     private int depth;
+    private int above;
 
     private HunterFrontPath(Terrain terrain, long player, HunterFrontGoal.Goal produced, Double departure) {
         this.terrain = terrain;
@@ -101,13 +104,19 @@ public final class HunterFrontPath {
         seed();
         if (level.isEmpty()) return NOWHERE;
         while (!level.isEmpty()) {
-            level.stream().filter(terrain::front).forEach(cell -> fronts.put(cell.longValue(), depth));
+            level.stream().filter(terrain::front).forEach(this::addFront);
             level = following();
             depth++;
         }
+        if (above > 0) terrain.aboveKnown(above);
         Found found = outcome();
         return found.path().isEmpty() ? found : new Found(found.outcome(), found.path(), found.tie(), found.others(), found.census(),
             new HunterFrontSection(terrain, player, parent, depths, preferred));
+    }
+
+    private void addFront(long cell) {
+        if (terrain.projectedKnown(cell)) above++;
+        else fronts.put(cell, depth);
     }
 
     private Found outcome() {
@@ -132,7 +141,7 @@ public final class HunterFrontPath {
         return fronts.keySet().stream().filter(cell -> !terrain.view(cell) && terrain.view(parent.get(cell.longValue()))).filter(this::overUnflownTrail).toList();
     }
 
-    private boolean forward(long cell) { return forward(terrain, player, cell); }
+    private boolean forward(long cell) { return !terrain.projectedKnown(cell) && forward(terrain, player, cell); }
 
     static boolean forward(Terrain terrain, long player, long cell) {
         double mapHeading = terrain.forwardHeading();
@@ -146,6 +155,7 @@ public final class HunterFrontPath {
     }
 
     private static boolean missionClassifies(Terrain terrain) { return Double.isFinite(terrain.forwardHeading()) && Double.isFinite(terrain.missionHeading()); }
+
     private static boolean ahead(long player, long cell, double heading) {
         return (HunterCell.x(cell) - HunterCell.x(player)) * Math.cos(heading)
             + (HunterCell.z(cell) - HunterCell.z(player)) * Math.sin(heading) >= 0;
