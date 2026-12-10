@@ -35,6 +35,7 @@ public final class FlightPlan {
     private FlightBudget budget;
     private int flightItemSlot = DEFAULT_FLIGHT_ITEM_SLOT;
     private boolean hotbarFirst;
+    private boolean freeSlotRequired = true;
 
     public FlightPlan(Supplier<BlockPos> destination, Supplier<BlockPos> home, boolean returning,
                       WorldReader world, BaritoneBridge baritone, Outputs outputs) {
@@ -84,7 +85,7 @@ public final class FlightPlan {
             && world.countMatching(GliderSwap::isChestPiece) == 0) {
             throw new OperationFailure(FailureCode.MISSING_ITEM, "chestplate missing for landing");
         }
-        if (!course.returning() && new InventoryLayout(world).freeSlot() < 0) {
+        if (freeSlotRequired && !course.returning() && new InventoryLayout(world).freeSlot() < 0) {
             throw new OperationFailure(FailureCode.MISSING_ITEM, "flight needs a free inventory slot; nothing will be discarded");
         }
     }
@@ -105,6 +106,8 @@ public final class FlightPlan {
         flightItemSlot = slot;
         hotbarFirst = true;
     }
+
+    public void allowFullInventory() { freeSlotRequired = false; }
 
     public int flightItemSlot() { return flightItemSlot; }
     public boolean hotbarFirst() { return hotbarFirst; }

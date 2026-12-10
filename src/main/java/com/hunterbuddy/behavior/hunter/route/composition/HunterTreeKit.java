@@ -68,6 +68,7 @@ public final class HunterTreeKit {
         FlightPlan plan = new FlightPlan(destination, route.player()::feet, false, route.world(), route.baritone(), route.outputs());
         plan.pilot().retainPilotClaim();
         plan.pilot().forbidLaunchPillar();
+        plan.allowFullInventory();
         plan.flightItemSlot(HunterAirEquipment.CHESTPLATE.slot());
         return plan;
     }
