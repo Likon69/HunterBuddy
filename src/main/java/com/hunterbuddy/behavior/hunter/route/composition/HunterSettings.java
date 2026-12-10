@@ -81,7 +81,7 @@ public final class HunterSettings {
             .defaultValue(true).build());
         autopilot = group.add(new BoolSetting.Builder().name("hunter-autopilot")
             .description("Follow old trails with the flight system; changing it restarts HunterBot and releases its previous controls.")
-            .defaultValue(false).onChanged(value -> modeChanged.run()).build());
+            .defaultValue(true).onChanged(value -> modeChanged.run()).build());
         exitsAtOnce = group.add(new BoolSetting.Builder().name("exits-at-once")
             .description("Visit each new open exit once as soon as it appears, then go back to the front of the branch that was left; off keeps following the current branch first.")
             .defaultValue(false).build());
@@ -166,8 +166,8 @@ public final class HunterSettings {
     }
 
     private void declare(SettingGroup group) {
-        integer(group, BUDGET_KM, 500, 1, 100000, "Kilometres flown in one run after which HunterBot lands and stops; counted for the current run only and not saved.");
-        integer(group, BUDGET_HOURS, 8, 1, 1000, "Real hours in one run after which HunterBot lands and stops; counted for the current run only and not saved.");
+        integer(group, BUDGET_KM, 1000, 1, 100000, "Kilometres flown in one run after which HunterBot lands and stops; counted for the current run only and not saved.");
+        integer(group, BUDGET_HOURS, 12, 1, 1000, "Real hours in one run after which HunterBot lands and stops; counted for the current run only and not saved.");
         integer(group, "resume-max-offline-minutes", 15, 1, 60, "Longest disconnection in minutes after which HunterBot still resumes; a longer one makes it land and stop. Used only when resume after disconnection is on.");
         integer(group, "resume-max-per-hour", 2, 1, 6, "Largest number of resumes allowed in one hour; beyond it HunterBot lands and stops. Used only when resume after disconnection is on.");
         decimal(group, "native-path-distance", 400, 100, 2000, "Distance in blocks ahead along the trail direction at which the native elytra flight aims; higher flies longer legs, lower corrects the course more often.");
