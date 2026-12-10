@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.crossing.passage;
 
+import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
 import com.hunterbuddy.behavior.core.result.ExitReason;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
@@ -229,6 +230,9 @@ public final class HunterCrossingRun {
         }
         if (lineRun.held()) {
             return "line-active";
+        }
+        if ((HunterMapOrders.goPending(runtime.world().server()) || HunterMapOrders.active(runtime.world().server())) && !skipMemory.orderedUserDueNow()) {
+            return "map-order";
         }
         if (!branch.following() && !skipMemory.orderedUserDueNow()) {
             return "not-following";
