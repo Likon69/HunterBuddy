@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.route.orders;
 
+import com.hunterbuddy.behavior.hunter.spatial.HunterDegrees;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionPlan;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
@@ -33,12 +34,13 @@ public final class HunterOrderedBranchEntry {
         boolean forward = prev == next || Math.cos(along - heading) >= 0;
         double sense = forward ? along : along + Math.PI;
         long end = forward ? line.getLast() : line.getFirst();
+        route.acquisition().beginMission(sense, "branch-entry");
         route.branchControl().resumeBand(line.get(at), sense);
         route.runtime().regions().grid().trailMap().resume(branchId, line.get(at), sense);
         route.runtime().regions().grid().trailMap().orient(branchId, end);
         route.pilot().enterSelectedBranch(branchId);
         route.movement().reset();
-        route.runtime().log("ORDER_BRANCH_ENTERED branch=" + branchId + " given=" + given + " forward=" + forward + " heading=" + Math.round(Math.toDegrees(heading)));
+        route.runtime().log("ORDER_BRANCH_ENTERED branch=" + branchId + " given=" + given + " forward=" + forward + " heading=" + HunterDegrees.of(heading) + " mission=" + HunterDegrees.of(sense));
         return branchId;
     }
 
