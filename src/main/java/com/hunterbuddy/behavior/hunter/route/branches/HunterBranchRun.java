@@ -80,7 +80,13 @@ public final class HunterBranchRun {
 
     public HunterBranchState branchState(boolean crossingSelected) {
         return new HunterBranchState(acquisition.acquired(), segment, heading, lastKnown, frontier, modernTrail == null ? 0 : modernTrail.followed(),
-            modernTrail == null ? null : modernTrail.snapshot(runState.clockTick()), savedAt(crossingSelected), trailProgressTracker.trailProgress());
+            modernTrail == null ? null : modernTrail.snapshot(runState.clockTick()), savedAt(crossingSelected), trailProgressTracker.trailProgress(), missionMark());
+    }
+
+    private HunterMissionMark missionMark() {
+        Double mission = acquisition.missionHeading();
+        if (mission == null || !Double.isFinite(mission) || !player.present()) return null;
+        return new HunterMissionMark(mission, HunterCell.key(navigation.x(), navigation.z()), HunterMissionMark.yawOf(player.yaw()));
     }
 
     private Long savedAt(boolean crossingSelected) {

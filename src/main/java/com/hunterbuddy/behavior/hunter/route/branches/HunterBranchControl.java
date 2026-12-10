@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.route.branches;
 
+import com.hunterbuddy.behavior.hunter.spatial.HunterDegrees;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterSettings;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
@@ -108,14 +109,34 @@ public final class HunterBranchControl {
     }
 
     public String restoreAtStart(boolean orderWaiting) {
-        if (orderWaiting || !player.present()) return applyBranch();
-        double view = Math.toRadians(player.yaw() + 90);
-        acquisition.beginHeading(view);
-        acquisition.noteViewStart(view);
+        if (!player.present()) return applyBranch();
+        double start = startHeading();
+        if (orderWaiting) return applyBranch();
+        acquisition.beginHeading(start);
+        acquisition.noteViewStart(start);
         search.end("VIEW_START");
         HunterGrid grid = runtime.regions().grid();
         if (grid != null) grid.trailMap().trace().end();
         return "ACQUIRE reason=view";
+    }
+
+    private double startHeading() {
+        double view = Math.toRadians(player.yaw() + 90);
+        HunterBranchState saved = session.savedBranch();
+        HunterMissionMark mark = saved == null ? null : saved.mission();
+        if (mark == null || !Double.isFinite(mark.heading())) return fromView(view, "none");
+        double away = navigation.distance(mark.cell());
+        if (away >= navigation.vd()) return fromView(view, "moved");
+        if (HunterMissionMark.yawOf(player.yaw()) != mark.yaw()) return fromView(view, "turned yaw=" + HunterMissionMark.yawOf(player.yaw()) + " saved=" + mark.yaw());
+        runtime.log("MISSION_KEPT heading=" + HunterDegrees.of(mark.heading()) + " yaw=" + mark.yaw() + " distance=" + Math.round(away));
+        acquisition.beginMission(mark.heading(), "start-kept");
+        return mark.heading();
+    }
+
+    private double fromView(double view, String reason) {
+        runtime.log("MISSION_FROM_VIEW reason=" + reason);
+        acquisition.beginMission(view, "start-view");
+        return view;
     }
 
     public void clearBranch() {
@@ -239,8 +260,9 @@ public final class HunterBranchControl {
     public void logRestored(String restored) {
         HunterBranchState branch = session.savedBranch();
         Long at = branch == null ? null : branch.at();
+        Double mission = acquisition.missionHeading();
         runtime.log("PILOT_STATE_RESTORED dimension=" + session.dimension() + " case=" + restored + " stage=" + this.branch.stage() + " lastKnown="
-            + this.branch.lastKnown() + " at=" + (at == null ? "null" : Math.round(navigation.distance(at))));
+            + this.branch.lastKnown() + " at=" + (at == null ? "null" : Math.round(navigation.distance(at))) + " mission=" + (mission == null ? "none" : HunterDegrees.of(mission)));
     }
 
     public void retrySeed(HunterPilot pilot) {

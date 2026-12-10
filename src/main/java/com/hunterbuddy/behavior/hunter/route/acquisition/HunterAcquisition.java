@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.route.acquisition;
 
+import com.hunterbuddy.behavior.hunter.spatial.HunterDegrees;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNavigation;
 import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteSession;
@@ -133,11 +134,17 @@ public final class HunterAcquisition {
 
     public void beginHeading(Double value) {
         startingHeading = value;
-        if (value != null) missionHeadings.put(session.dimension(), value);
+        if (value != null) beginMission(value, "acquisition");
     }
 
-    public void aimMission(long from, long to) {
-        if (from != to) missionHeadings.put(session.dimension(), Math.atan2(HunterCell.z(to) - HunterCell.z(from), HunterCell.x(to) - HunterCell.x(from)));
+    public void beginMission(double value, String source) {
+        Double previous = missionHeadings.put(session.dimension(), value);
+        if (previous != null && HunterDegrees.of(previous) == HunterDegrees.of(value)) return;
+        runtime.log("MISSION_SET source=" + source + " heading=" + HunterDegrees.of(value) + " dim=" + session.dimension());
+    }
+
+    public void aimMission(long from, long to, String source) {
+        if (from != to) beginMission(Math.atan2(HunterCell.z(to) - HunterCell.z(from), HunterCell.x(to) - HunterCell.x(from)), source);
     }
 
     public Double missionHeading() { return missionHeadings.get(session.dimension()); }
@@ -185,7 +192,6 @@ public final class HunterAcquisition {
         this.runtime = runtime;
         this.paletteChunksEnabled = paletteChunksEnabled;
         startingHeading = startHeading;
-        if (startHeading != null) missionHeadings.put(session.dimension(), startHeading);
     }
 
 }

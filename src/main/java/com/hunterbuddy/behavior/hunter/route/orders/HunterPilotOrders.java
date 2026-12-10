@@ -221,7 +221,7 @@ public final class HunterPilotOrders {
     }
 
     private void aim(long target) {
-        acquisition.aimMission(HunterPilotCourse.cellOf(position.point()), target);
+        acquisition.aimMission(HunterPilotCourse.cellOf(position.point()), target, "order-cell");
     }
 
     private void goCell(HunterDimension dimension, long cell, String branch) {

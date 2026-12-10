@@ -18,7 +18,7 @@ final class HunterAcceptSelection extends Action {
     private void aim(HunterSelectionPlan plan) {
         if (plan.index() >= plan.steps().size()) return;
         HunterSelectionPlan.Step step = plan.steps().get(plan.index());
-        if (step.start() != null && step.end() != null) route.acquisition().aimMission(step.start(), step.end());
+        if (step.start() != null && step.end() != null) route.acquisition().aimMission(step.start(), step.end(), "selection");
     }
 
     @Override protected NodeResult onActionTick(TickContext ctx) {

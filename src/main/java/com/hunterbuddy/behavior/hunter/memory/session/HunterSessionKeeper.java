@@ -128,9 +128,10 @@ public final class HunterSessionKeeper {
     }
 
     private boolean acquireNearestAfterFollow(List<HunterCrossing> returned) {
-        if (crossingRun.crossingHold().lookOnly()) return false;
+        if (crossingRun.crossingHold().lookOnly() && (branch.lastKnown() != null || branch.segment() != null)) return false;
         if (returned.stream().noneMatch(crossing -> crossing.synthetic() || crossing.origin() == HunterCrossingOrigin.USER_ORDER)) return false;
-        branchControl.acquireNearestAfterEnd(branch.heading(), false);
+        Double mission = acquisition.missionHeading();
+        branchControl.acquireNearestAfterEnd(mission != null ? mission : branch.heading(), false);
         return true;
     }
 

@@ -7,7 +7,7 @@ import com.hunterbuddy.behavior.hunter.trail.navigation.HunterSegment;
 
 public record HunterBranchState(boolean acquired, HunterSegment segment, double heading, Long lastKnown,
                                 HunterFrontier frontier, double followed, HunterFollowerState follower, Long at,
-                                HunterTrailProgress progress) {
+                                HunterTrailProgress progress, HunterMissionMark mission) {
     public HunterBranchState {
         if (!Double.isFinite(heading) || !Double.isFinite(followed) || followed < 0) {
             throw new IllegalArgumentException("Invalid hunter branch facts");
