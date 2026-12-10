@@ -250,7 +250,17 @@ public final class HunterNavigation {
 
     public String unreachableReason(long key) { return paths.blocked(); }
 
-    public boolean trailCell(long cell) { return eraOf(cell).trail(); }
+    public Long nearestTrailCell(HunterGrid grid, HunterDimension dimension, int x, int z, int reach) {
+        return HunterCell.nearest(x, z, reach, cell -> era(grid, dimension, HunterCell.x(cell), HunterCell.z(cell)).trail());
+    }
+
+    public boolean trailCell(long cell) { return trailCell(session.dimension(), cell); }
+
+    public boolean trailCell(HunterDimension dimension, long cell) {
+        HunterGrid grid = runtime.regions().grid(dimension);
+        return grid != null && era(grid, dimension, HunterCell.x(cell), HunterCell.z(cell)).trail();
+    }
+
 
     public HunterTrailExclusions trailExclusions() {
         return new HunterTrailExclusions(session.dimension(), settings.integer("modern-highway-corridor"),

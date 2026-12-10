@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.mcp;
 
+import java.util.function.LongPredicate;
 import com.google.gson.Gson;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
@@ -22,6 +23,7 @@ import com.hunterbuddy.behavior.hunter.route.composition.HunterWorldSession;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterBotPause;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterBranchRequest;
 import com.hunterbuddy.behavior.hunter.map.screen.HunterMapVisits;
+import com.hunterbuddy.behavior.hunter.route.orders.HunterCrossLookHere;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
@@ -60,6 +62,11 @@ public final class HunterMcpBridge {
     public static void observe(HunterRuntime value) { runtime = value; }
     public static void release(HunterRuntime value) { if (runtime == value) runtime = null; }
     static HunterRuntime runtime() { return runtime; }
+
+    public static LongPredicate navigationTrail(HunterDimension dimension) {
+        HunterRoute route = runtime == null ? null : runtime.evaluation().mcpRoute();
+        return route == null ? null : cell -> route.navigation().trailCell(dimension, cell);
+    }
     public static void pumpAtlas() { HunterAtlasMaps.mcpTick(); }
     public static void releaseAtlas() { HunterAtlasMaps.mcpRelease(); }
 
@@ -114,12 +121,12 @@ public final class HunterMcpBridge {
         return result;
     }
 
-    public static JsonObject order(McpCoords coords, com.hunterbuddy.mcp.hunter.McpIds ids, String key, String kind, long x, long z, String token, long radius) {
+    public static JsonObject order(McpCoords coords, com.hunterbuddy.mcp.hunter.McpIds ids, String key, String kind, long x, long z, boolean here, String token, long radius) {
         String server = HunterWorldSession.serverOf(net.minecraft.client.MinecraftClient.getInstance());
         long cursor = HunterLogBuffer.get().next();
         HunterMapOrders.Note baseline = HunterMapOrders.lastNote(server);
         String baselineText = HunterMapOrders.last(server);
-        JsonObject result = placeOrder(coords, ids, key, kind, x, z, token, radius);
+        JsonObject result = placeOrder(coords, ids, key, kind, x, z, here, token, radius);
         result.addProperty("orderId", ORDERS.record(kind, cursor, !UNTRACKED_ORDERS.contains(kind), baseline == null ? null : baseline.state().label(),
             baseline == null ? null : baseline.reason(), baselineText, System.currentTimeMillis()));
         result.addProperty("cursor", cursor);
@@ -136,7 +143,7 @@ public final class HunterMcpBridge {
 
     public static void clearOrders() { ORDERS.clear(); }
 
-    private static JsonObject placeOrder(McpCoords coords, com.hunterbuddy.mcp.hunter.McpIds ids, String key, String kind, long x, long z, String token, long radius) {
+    private static JsonObject placeOrder(McpCoords coords, com.hunterbuddy.mcp.hunter.McpIds ids, String key, String kind, long x, long z, boolean here, String token, long radius) {
         HunterDimension dimension = dimension(key);
         String server = HunterWorldSession.serverOf(net.minecraft.client.MinecraftClient.getInstance());
         if (kind.equals("forget_selected") || kind.equals("forget_visible") || kind.equals("forget_explored")) return forget(coords, kind, dimension, server, x, z, radius);
@@ -158,12 +165,18 @@ public final class HunterMcpBridge {
         long cell = 0;
         java.util.List<String> targets = java.util.List.of();
         if (action == HunterMapOrders.Kind.GO_CELL || action == HunterMapOrders.Kind.CROSS_LOOK) {
-            long absoluteX = coords.absoluteChunk(dimension.key(), x, true);
-            long absoluteZ = coords.absoluteChunk(dimension.key(), z, false);
+            if (here && dimension != dimension("")) throw new IllegalArgumentException("the bot is not in that dimension");
+            var player = net.minecraft.client.MinecraftClient.getInstance().player;
+            long absoluteX = here ? player.getBlockX() >> 4 : coords.absoluteChunk(dimension.key(), x, true);
+            long absoluteZ = here ? player.getBlockZ() >> 4 : coords.absoluteChunk(dimension.key(), z, false);
             boolean cellOutOfRange = absoluteX < Integer.MIN_VALUE || absoluteX > Integer.MAX_VALUE || absoluteZ < Integer.MIN_VALUE || absoluteZ > Integer.MAX_VALUE;
             if (cellOutOfRange) throw new IllegalArgumentException("map cell out of range");
             cell = HunterCell.key((int) absoluteX, (int) absoluteZ);
             HunterGrid grid = runtime == null ? null : runtime.regions().grid(dimension);
+            LongPredicate navigation = navigationTrail(dimension);
+            Long trail = action == HunterMapOrders.Kind.CROSS_LOOK && grid != null && navigation != null
+                ? HunterCrossLookHere.trailCell(HunterCell.x(cell), HunterCell.z(cell), navigation) : null;
+            if (trail != null) cell = trail;
             String branch = grid == null ? null : grid.trailMap().owner(cell);
             if (branch != null) targets = java.util.List.of(branch);
         } else if (action == HunterMapOrders.Kind.FORGET_POINT) {

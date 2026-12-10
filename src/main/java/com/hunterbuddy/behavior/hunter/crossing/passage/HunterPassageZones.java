@@ -45,7 +45,7 @@ public final class HunterPassageZones {
     public boolean open(HunterNode portal, HunterGrid grid, int reach) {
         String key = portal.dimension() + ":" + portal.id();
         if (corridors.containsKey(key)) return false;
-        Long trail = nearestTrail(navigation, grid, portal, reach);
+        Long trail = navigation.nearestTrailCell(grid, portal.dimension(), portal.chunkX(), portal.chunkZ(), reach);
         corridors.put(key, trail == null ? List.of(new HunterPassageZone(portal.dimension(), portal.chunkX(), portal.chunkZ(), CORRIDOR_RADIUS)) : corridor(portal, trail));
         return true;
     }
@@ -63,19 +63,6 @@ public final class HunterPassageZones {
             zones.add(new HunterPassageZone(portal.dimension(), x, z, CORRIDOR_RADIUS));
         }
         return zones;
-    }
-
-    private static Long nearestTrail(HunterNavigation navigation, HunterGrid grid, HunterNode portal, int reach) {
-        Long best = null;
-        double bestDistance = Double.POSITIVE_INFINITY;
-        for (int dx = -reach; dx <= reach; dx++) for (int dz = -reach; dz <= reach; dz++) {
-            double distance = Math.hypot(dx, dz);
-            if (distance > reach || distance >= bestDistance) continue;
-            if (!navigation.era(grid, portal.dimension(), portal.chunkX() + dx, portal.chunkZ() + dz).trail()) continue;
-            best = HunterCell.key(portal.chunkX() + dx, portal.chunkZ() + dz);
-            bestDistance = distance;
-        }
-        return best;
     }
 
     private List<HunterPassageZone> withCorridors(List<HunterPassageZone> base) {

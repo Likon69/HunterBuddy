@@ -151,6 +151,7 @@ public final class HunterMapScreen extends HunterScaledScreen {
             new HunterMapButton(HunterMapTool.HELP, () -> "Help", () -> menus.isOpen(HunterMapMenus.Kind.HELP), () -> toggleMenu(HunterMapMenus.Kind.HELP), HunterMapIcons.HELP),
             new HunterMapButton(HunterMapTool.DATA, () -> "Map data", () -> menus.isOpen(HunterMapMenus.Kind.DATA), () -> toggleMenu(HunterMapMenus.Kind.DATA), HunterMapIcons.CHEVRON),
             new HunterMapButton(HunterMapTool.XAERO, () -> "Open in Xaero", () -> false, this::openInXaero),
+            new HunterMapButton(HunterMapTool.CROSS_LOOK_HERE, actions::crossLookHereLabel, () -> false, actions::crossLookHere),
             new HunterMapButton(HunterMapTool.HIDE_COORDINATES, () -> "Hide coords", CoordinateCensor::active, CoordinateCensor::toggle),
             new HunterMapButton(HunterMapTool.UI_SMALLER, () -> "UI -", () -> false, () -> { HunterMapUiScale.smaller(); rescale(); }),
             new HunterMapButton(HunterMapTool.UI_LARGER, () -> "UI +", () -> false, () -> { HunterMapUiScale.larger(); rescale(); })), textRenderer, menus::beforeControl);
