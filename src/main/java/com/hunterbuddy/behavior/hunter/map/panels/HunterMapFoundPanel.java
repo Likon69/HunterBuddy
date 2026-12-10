@@ -17,7 +17,9 @@ import java.util.function.Supplier;
 import net.minecraft.client.MinecraftClient;
 
 public final class HunterMapFoundPanel implements HunterMapSidePanel {
-    private record Key(HunterAtlas atlas, long revision, long notes, int hidden, long playerCell, boolean censored, Set<String> zone) {}
+    private record Near(HunterAtlas atlas, long revision, int hidden, Set<String> zone) {}
+
+    private record Listing(long near, long notes, long playerCell, boolean censored) {}
 
     private static final List<HunterAtlasData.Marker> MARKERS = List.of(HunterAtlasData.Marker.BASE, HunterAtlasData.Marker.CANDIDATE,
         HunterAtlasData.Marker.PORTAL, HunterAtlasData.Marker.USED_PORTAL, HunterAtlasData.Marker.USER_PORTAL, HunterAtlasData.Marker.CLOSED);
@@ -29,7 +31,11 @@ public final class HunterMapFoundPanel implements HunterMapSidePanel {
     private final HunterMapLayers layers;
     private final Supplier<Set<String>> zone;
     private final Consumer<HunterAtlasData.Mark> goTo;
-    private Key key;
+    private Near nearKey;
+    private Listing listingKey;
+    private Set<String> zoneKept = Set.of();
+    private List<HunterAtlasData.Mark> near = List.of();
+    private long nearVersion;
     private List<HunterMapPanelRow> rows = List.of();
 
     public HunterMapFoundPanel(Supplier<HunterAtlas> atlas, Supplier<HunterDimension> dimension, HunterMapLayers layers, Supplier<Set<String>> zone,
@@ -56,18 +62,32 @@ public final class HunterMapFoundPanel implements HunterMapSidePanel {
         double[] player = here ? new double[] {client.player.getX(), client.player.getZ()} : null;
         long cell = here ? HunterCell.key((int) Math.floor(player[0] / BLOCKS_PER_CHUNK), (int) Math.floor(player[1] / BLOCKS_PER_CHUNK)) : Long.MIN_VALUE;
         HunterAtlas current = atlas.get();
-        Key next = new Key(current, current.marksRevision(), current.notesRevision(), layers.hiddenMarkers(), cell, CoordinateCensor.active(), Set.copyOf(zone.get()));
-        if (!next.equals(key)) {
-            key = next;
-            rows = build(current, player, next.censored(), next.zone());
+        Set<String> received = zone.get();
+        if (!received.equals(zoneKept)) zoneKept = Set.copyOf(received);
+        Near nextNear = new Near(current, current.marksRevision(), layers.hiddenMarkers(), zoneKept);
+        if (!nextNear.equals(nearKey)) {
+            nearKey = nextNear;
+            near = nearby(current);
+            nearVersion++;
+        }
+        Listing nextListing = new Listing(nearVersion, current.notesRevision(), cell, CoordinateCensor.active());
+        if (!nextListing.equals(listingKey)) {
+            listingKey = nextListing;
+            rows = build(current, player, nextListing.censored());
         }
         return rows;
     }
 
-    private List<HunterMapPanelRow> build(HunterAtlas current, double[] player, boolean censored, Set<String> branches) {
-        if (branches.isEmpty()) return List.of(HunterMapPanelRow.text("Select a trail", HunterMapPanelRow.DIM));
-        List<HunterAtlasData.Mark> marks = new ArrayList<>(HunterAtlasZone.marksNear(current, branches, ZONE_REACH));
+    private List<HunterAtlasData.Mark> nearby(HunterAtlas current) {
+        if (zoneKept.isEmpty()) return List.of();
+        List<HunterAtlasData.Mark> marks = new ArrayList<>(HunterAtlasZone.marksNear(current, zoneKept, ZONE_REACH));
         marks.removeIf(mark -> !MARKERS.contains(mark.marker()) || !layers.shows(mark.marker()));
+        return List.copyOf(marks);
+    }
+
+    private List<HunterMapPanelRow> build(HunterAtlas current, double[] player, boolean censored) {
+        if (zoneKept.isEmpty()) return List.of(HunterMapPanelRow.text("Select a trail", HunterMapPanelRow.DIM));
+        List<HunterAtlasData.Mark> marks = new ArrayList<>(near);
         marks.sort(Comparator.comparingInt((HunterAtlasData.Mark mark) -> mark.marker() == HunterAtlasData.Marker.BASE ? 0 : 1)
             .thenComparingDouble(mark -> player == null ? Double.POSITIVE_INFINITY : distance(mark, player))
             .thenComparing(HunterAtlasData.Mark::id).thenComparingInt(mark -> mark.marker().ordinal()).thenComparingLong(HunterAtlasData.Mark::cell));

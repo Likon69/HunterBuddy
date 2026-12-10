@@ -28,6 +28,7 @@ final class HunterMapVisible {
     private final HunterMapBranchSelection selection;
     private final Supplier<HunterAtlasCanvas.View> view;
     private SelectedKey selectedKey;
+    private Set<String> idsKept = Set.of();
     private List<HunterAtlasData.Mark> selected = List.of();
 
     HunterMapVisible(String server, Supplier<HunterDimension> dimension, HunterMapViewport viewport, HunterMapLayers layers,
@@ -51,7 +52,8 @@ final class HunterMapVisible {
     List<HunterAtlasData.Mark> selectedPoints() {
         HunterDimension current = dimension.get();
         HunterAtlas atlas = HunterAtlasMaps.atlas(server, current);
-        SelectedKey key = new SelectedKey(current, new HashSet<>(selection.ids()), atlas.loaded(), atlas.marksRevision());
+        if (!selection.ids().equals(idsKept)) idsKept = new HashSet<>(selection.ids());
+        SelectedKey key = new SelectedKey(current, idsKept, atlas.loaded(), atlas.marksRevision());
         if (!key.equals(selectedKey)) {
             long started = System.nanoTime();
             selected = HunterMapForgetting.selectedPoints(server, current, key.ids());
