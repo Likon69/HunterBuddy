@@ -22,7 +22,7 @@ final class HunterRetryInPlace extends Action {
         if (route.acquisition().noTraceReturnPending() || check.inPlace() || crossing == null || check.inDestination() || route.session().dimension() != crossing.to()
             || !crossing.returnsToOverworldFromNether() || !HunterReturnPlan.transferSettled(route, crossing.to())
             || !HunterReturnPlacement.groundRetryAllowed(route.crossingRun().crossingHold().groundRetried(crossing.id()), crossing.returnsExhausted())) return false;
-        HunterReturnPlan.Decision decision = HunterReturnPlan.decide(route, new HunterReturnPlan.Spot(route.session().dimension(), route.player().x(), route.player().z()), HunterReturnPlan.target(crossing));
+        HunterReturnPlan.Decision decision = HunterReturnPlan.decideForPlayer(route, HunterReturnPlan.target(crossing));
         return decision.way() == HunterReturnPlacement.Way.IN_PLACE;
     }
 

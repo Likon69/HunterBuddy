@@ -2,7 +2,9 @@ package com.hunterbuddy.behavior.hunter.crossing.returns;
 
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossing;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossingZone;
+import com.hunterbuddy.behavior.hunter.crossing.passage.HunterAscentColumn;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortal;
+import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalShape;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterGroundBelow;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
@@ -41,6 +43,15 @@ public final class HunterReturnPlan {
     }
 
     static Decision decide(HunterRoute route, Spot spot, Target target) {
+        return decide(route, spot, target, false);
+    }
+
+    static Decision decideForPlayer(HunterRoute route, Target target) {
+        Spot player = new Spot(route.session().dimension(), route.player().x(), route.player().z());
+        return decide(route, player, target, arrivalPortalUnderCover(route, target));
+    }
+
+    private static Decision decide(HunterRoute route, Spot spot, Target target, boolean underCover) {
         double toArrival = Math.hypot(spot.x() - target.arrivalX(), spot.z() - target.arrivalZ()) / 16;
         noteAbsurdArrival(route, spot, target, toArrival);
         int limit = route.settings().integer("return-arrival-chunks");
@@ -50,9 +61,18 @@ public final class HunterReturnPlan {
         double toPortal = known != null ? Math.hypot(known.x() - spot.x(), known.z() - spot.z()) / 16 : launchedHere ? Double.POSITIVE_INFINITY : toArrival;
         boolean deepHere = HunterCrossingZone.mode(HunterDimension.NETHER, (int) Math.floor(spot.x() / 8), (int) Math.floor(spot.z() / 8)) == HunterCrossingZone.Mode.DEEP_NETHER;
         HunterReturnPlacement.Way way = HunterReturnPlacement.choose(HunterReturnPlacement.Situation.of(spot.dimension(), target.crossing(),
-            new HunterReturnPlacement.Reach(toPortal, limit)).inDeepNether(deepHere));
+            new HunterReturnPlacement.Reach(toPortal, limit, underCover)).inDeepNether(deepHere));
         return new Decision(way, known, toArrival, toPortal);
     }
+
+    private static boolean arrivalPortalUnderCover(HunterRoute route, Target target) {
+        HunterPortalShape frame = target.crossing() == null ? null : HunterPortalShape.nearby(route.world(), target.crossing().destination().block());
+        return frame != null && feetAboveFrame(route, frame) && HunterAscentColumn.coveredUpTo(route.world(), frame.base(), frameTop(frame) + 1, route.world().feet().getY());
+    }
+
+    private static boolean feetAboveFrame(HunterRoute route, HunterPortalShape frame) { return route.world().feet().getY() > frameTop(frame); }
+
+    private static int frameTop(HunterPortalShape frame) { return frame.base().getY() + frame.height(); }
 
     static Target target(HunterCrossing crossing) { return new Target(crossing, crossing.destination().x(), crossing.destination().z()); }
 

@@ -16,10 +16,15 @@ final class HunterReturnBounds {
     static Verdict decide(Facts facts) {
         return switch (facts.way()) {
             case ARRIVAL_PORTAL -> facts.returnAttempts() >= ARRIVAL_PORTAL_ATTEMPTS ? exhausted(facts) : new Verdict(Step.ARRIVAL_PORTAL, Reason.NONE);
-            case IN_PLACE -> facts.returnAttempts() > 0 && !facts.suppliesOk() ? new Verdict(Step.IMPOSSIBLE, Reason.OBSIDIAN) : new Verdict(Step.IN_PLACE, Reason.NONE);
+            case IN_PLACE -> inPlace(facts);
             case EXHAUSTED_FAR -> exhausted(facts);
             case BLOCKED_DEEP -> new Verdict(Step.IMPOSSIBLE, Reason.DEEP_NETHER);
         };
+    }
+
+    private static Verdict inPlace(Facts facts) {
+        if (facts.returnAttempts() >= ARRIVAL_PORTAL_ATTEMPTS) return exhausted(facts);
+        return facts.returnAttempts() > 0 && !facts.suppliesOk() ? new Verdict(Step.IMPOSSIBLE, Reason.OBSIDIAN) : new Verdict(Step.IN_PLACE, Reason.NONE);
     }
 
     private static Verdict exhausted(Facts facts) {

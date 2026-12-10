@@ -54,6 +54,15 @@ public final class HunterArrivalFooting {
         return cell != null;
     }
 
+    public boolean neededToLeaveCooldown() {
+        HunterRoute route = check.route();
+        if (active) return true;
+        HunterPortalShape shape = HunterPortalShape.nearby(route.world(), route.world().feet());
+        if (shape == null || !shape.contains(route.world().feet())) return false;
+        cell = HunterFootingCell.replaceableBeside(route.world(), shape, route.player().x(), route.player().z());
+        return cell != null;
+    }
+
     public Node build() {
         HunterRoute route = check.route();
         return new Sequence("place-obsidian-beside-the-frame", HunterBoxTree.obsidianReady(route), new SetValue<>(block, ctx -> begin()),

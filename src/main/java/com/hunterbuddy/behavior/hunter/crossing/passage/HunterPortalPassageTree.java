@@ -7,6 +7,7 @@ import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckContext;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckRecord;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterPortalCheckTree;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterFindPortalExit;
+import com.hunterbuddy.behavior.hunter.crossing.returns.HunterArrivalFooting;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalShape;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterManualWalk;
 import com.hunterbuddy.behavior.hunter.journal.trace.HunterPortalWalkTrace;
@@ -106,8 +107,17 @@ public final class HunterPortalPassageTree {
     }
 
     private static Node leavePortalForCooldown(Passage passage) {
+        return new Selector("leave-portal-or-place-footing", walkOutOfPortal(passage), placeFootingBesidePortal(passage));
+    }
+
+    private static Node walkOutOfPortal(Passage passage) {
         return new Sequence("exit-portal-for-cooldown", new HunterFindPortalExit(passage.check(), passage.target()),
             walk(passage, "portal-exit", () -> passage.check().journey().exit()));
+    }
+
+    private static Node placeFootingBesidePortal(Passage passage) {
+        HunterArrivalFooting footing = new HunterArrivalFooting(passage.check());
+        return guard("replaceable-cell-beside-the-frame", footing::neededToLeaveCooldown, new Timeout(passage.stepTicks(), footing.build()));
     }
 
     private static Node walkInAndWaitForArrivalGuard(Passage passage) {

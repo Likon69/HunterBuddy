@@ -97,6 +97,15 @@ public final class HunterAscentColumn {
         return false;
     }
 
+    public static boolean coveredUpTo(WorldReader world, BlockPos column, int fromY, int toY) {
+        for (int y = fromY; y <= toY; y++) {
+            BlockPos pos = new BlockPos(column.getX(), y, column.getZ());
+            if (!world.inBounds(pos) || !world.loaded(pos)) return false;
+            if (full(world, pos) || world.state(pos).getFluidState().isIn(FluidTags.WATER)) return true;
+        }
+        return false;
+    }
+
     public static BlockPos digOutCell(WorldReader world, Outputs outputs) {
         BlockPos feet = world.feet();
         BlockPos best = null;

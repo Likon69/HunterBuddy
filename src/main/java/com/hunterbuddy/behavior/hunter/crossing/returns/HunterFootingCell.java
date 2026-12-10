@@ -8,13 +8,22 @@ import net.minecraft.util.math.Direction;
 
 public record HunterFootingCell(BlockPos block, BlockPos stand, Direction side) {
     public static HunterFootingCell find(WorldReader world, HunterPortalShape shape, double x, double z) {
-        Direction normal = shape.along().rotateYClockwise();
-        double offset = (x - shape.base().getX() - 0.5) * normal.getOffsetX() + (z - shape.base().getZ() - 0.5) * normal.getOffsetZ();
-        Direction preferred = offset >= 0 ? normal : normal.getOpposite();
+        Direction preferred = preferredSide(shape, x, z);
         if (groundBeside(world, shape, preferred) || groundBeside(world, shape, preferred.getOpposite())) return null;
+        return replaceableBeside(world, shape, x, z);
+    }
+
+    public static HunterFootingCell replaceableBeside(WorldReader world, HunterPortalShape shape, double x, double z) {
+        Direction preferred = preferredSide(shape, x, z);
         int column = Math.clamp((int) Math.floor(shape.along() == Direction.EAST ? x - shape.base().getX() : z - shape.base().getZ()), 0, shape.width() - 1);
         HunterFootingCell cell = at(world, shape, preferred, column);
         return cell != null ? cell : at(world, shape, preferred.getOpposite(), column);
+    }
+
+    private static Direction preferredSide(HunterPortalShape shape, double x, double z) {
+        Direction normal = shape.along().rotateYClockwise();
+        double offset = (x - shape.base().getX() - 0.5) * normal.getOffsetX() + (z - shape.base().getZ() - 0.5) * normal.getOffsetZ();
+        return offset >= 0 ? normal : normal.getOpposite();
     }
 
     private static HunterFootingCell at(WorldReader world, HunterPortalShape shape, Direction side, int column) {
