@@ -157,7 +157,7 @@ public final class HunterFrontPath {
 
     private static boolean missionClassifies(Terrain terrain) { return Double.isFinite(terrain.forwardHeading()) && Double.isFinite(terrain.missionHeading()); }
 
-    private static boolean ahead(long player, long cell, double heading) {
+    static boolean ahead(long player, long cell, double heading) {
         return (HunterCell.x(cell) - HunterCell.x(player)) * Math.cos(heading)
             + (HunterCell.z(cell) - HunterCell.z(player)) * Math.sin(heading) >= 0;
     }

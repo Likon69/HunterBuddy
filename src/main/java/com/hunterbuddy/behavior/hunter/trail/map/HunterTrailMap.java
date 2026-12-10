@@ -130,7 +130,7 @@ public final class HunterTrailMap {
 
     public List<Long> onward(int chunks) { return cursorState.onward(chunks); }
 
-    List<Long> behind(int chunks) { return cursorState.behind(chunks); }
+    public List<Long> behind(int chunks) { return cursorState.behind(chunks); }
 
     Tip readTip(View view) { return head.readTip(view); }
 
