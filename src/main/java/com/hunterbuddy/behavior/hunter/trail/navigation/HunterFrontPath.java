@@ -45,6 +45,7 @@ public final class HunterFrontPath {
         default void behindFronts(int count, boolean closed) {}
         default boolean projectedKnown(long cell) { return false; }
         default void aboveKnown(int count) {}
+        default boolean skippedFront(long cell) { return false; }
     }
 
     public static final int SAME_FRONT_CELLS = 1;
@@ -116,7 +117,7 @@ public final class HunterFrontPath {
 
     private void addFront(long cell) {
         if (terrain.projectedKnown(cell)) above++;
-        else fronts.put(cell, depth);
+        else if (!terrain.skippedFront(cell)) fronts.put(cell, depth);
     }
 
     private Found outcome() {

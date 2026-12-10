@@ -175,6 +175,8 @@ public final class HunterPilot {
 
     public void noteAboveKnown(int count) { progress.noteAboveKnown(count); }
 
+    public boolean frontSkipped(long cell) { return goalsRun.frontSkipped(cell); }
+
     public BlockPos heldDestination() { return goalsRun.destination(); }
 
     public boolean admittedFront() { return candidates.admittedFront(); }

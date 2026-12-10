@@ -4,6 +4,7 @@ import java.util.function.BooleanSupplier;
 import com.hunterbuddy.behavior.hunter.route.acquisition.HunterAcquisition;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossingRun;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNavigation;
+import com.hunterbuddy.behavior.hunter.trail.navigation.HunterTrailFronts;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterPlayerView;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterBranchRequests;
 import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteSession;
@@ -69,6 +70,7 @@ public final class HunterPilotGoals {
     private boolean failedEnded;
 
     private final HunterFrontGoal goals = new HunterFrontGoal();
+    private final HunterFrontStall stall;
 
     static final int FLIGHT_FAILURES_PER_GOAL = 3;
 
@@ -315,6 +317,14 @@ public final class HunterPilotGoals {
         goal = choose(terrain, this::unavailable);
     }
 
+    boolean frontSkipped(long cell) { return stall.skipped(cell); }
+
+    void watchFront(long here, boolean returning) {
+        if (goal == null || returning || found.outcome() != HunterFrontPath.Outcome.FRONT) stall.idle();
+        else stall.watch(courseRun.memoryKey() == null ? "" : courseRun.memoryKey(), goal.target(), here, HunterTrailHeadings.midView(player.viewDistance()),
+            HunterTrailFronts.radius(position.grid(), player.viewDistance()), runState.clockTick());
+    }
+
     void rememberProduced() {
         if (goal != null) produced = goal;
     }
@@ -351,6 +361,7 @@ public final class HunterPilotGoals {
                      HunterBranchRequests requests, HunterPlayerView player, HunterNavigation navigation, HunterCrossingRun crossingRun,
                      HunterBranchRun branch, HunterAcquisition acquisition, BooleanSupplier directOrder, BooleanSupplier freeFollow) {
         this.directOrder = directOrder;
+        this.stall = new HunterFrontStall(runtime);
         this.freeFollow = freeFollow;
         this.position = position;
         this.courseRun = courseRun;

@@ -25,9 +25,9 @@ final class HunterTrailHeadings {
         return flown != null ? flown : branch.acquisitionHeading();
     }
 
-    int midView() {
-        return Math.max(1, player.viewDistance() / 2);
-    }
+    int midView() { return midView(player.viewDistance()); }
+
+    static int midView(int viewDistance) { return Math.max(1, viewDistance / 2); }
 
     HunterTrailHeadings(HunterPilotPosition position, HunterBranchRun branch, HunterPlayerView player) {
         this.position = position;
