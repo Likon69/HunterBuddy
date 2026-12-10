@@ -44,7 +44,7 @@ final class HunterMapLegendContent {
         MOUSE.forEach(label -> rows.add(text(label)));
         rows.add(section("TRAILS AND VEIL"));
         rows.add(new Entry(HunterMapTrailLegend.OLD, HunterAtlasTerrainTile.swatch(HunterAtlasCellKind.OLD_TRAIL), null));
-        rows.add(new Entry(HunterMapTrailLegend.MODERN + " (also when flown)", HunterAtlasTerrainTile.swatch(HunterAtlasCellKind.MODERN_TRAIL), null));
+        rows.add(new Entry(HunterMapTrailLegend.MODERN, HunterAtlasTerrainTile.swatch(HunterAtlasCellKind.MODERN_TRAIL), null));
         rows.add(new Entry("Flown route (Layers: " + HunterMapLayers.Layer.HISTORY.label + ")", HunterMapTheme.FLOWN_TRACE, null));
         rows.add(new Entry("Selected branches and preview band", HunterMapTheme.SELECTED, null));
         rows.add(new Entry("Observed during this line", HunterMapTheme.PLAN_REACHED, null));
