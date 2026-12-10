@@ -27,7 +27,9 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNode;
 import com.hunterbuddy.behavior.hunter.map.screen.HunterMapSelection;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
+import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchLedger;
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
@@ -129,10 +131,19 @@ public final class HunterSessionKeeper {
 
     private boolean acquireNearestAfterFollow(List<HunterCrossing> returned) {
         if (crossingRun.crossingHold().lookOnly() && (branch.lastKnown() != null || branch.segment() != null)) return false;
-        if (returned.stream().noneMatch(crossing -> crossing.synthetic() || crossing.origin() == HunterCrossingOrigin.USER_ORDER)) return false;
         Double mission = acquisition.missionHeading();
+        boolean ordered = returned.stream().anyMatch(crossing -> crossing.synthetic() || crossing.origin() == HunterCrossingOrigin.USER_ORDER);
+        if (mission == null && !ordered) return false;
+        dropCrossingParks();
         branchControl.acquireNearestAfterEnd(mission != null ? mission : branch.heading(), false);
         return true;
+    }
+
+    private void dropCrossingParks() {
+        Set<String> parked = choice.ledger().parkedFor(session.dimension(), HunterBranchLedger.CROSSING_NOW);
+        if (parked.isEmpty()) return;
+        choice.ledger().release(session.dimension(), HunterBranchLedger.CROSSING_NOW);
+        runtime.log("BRANCH_PARK_DROPPED ids=" + parked);
     }
 
     public boolean closeReturned() {
