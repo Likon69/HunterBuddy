@@ -1,7 +1,7 @@
 package com.hunterbuddy.hud;
 
 import com.hunterbuddy.HunterBuddyAddon;
-import com.hunterbuddy.util.HudGlowPanel;
+import com.hunterbuddy.hud.glass.HudGlowPanel;
 import com.hunterbuddy.util.HudPulse;
 import com.hunterbuddy.util.SessionStats;
 import meteordevelopment.meteorclient.MeteorClient;
@@ -17,7 +17,7 @@ import meteordevelopment.meteorclient.systems.hud.HudElementInfo;
 import com.hunterbuddy.hud.glass.GlassPainter;
 import com.hunterbuddy.hud.text.HudText;
 import com.hunterbuddy.hud.text.HudTextScale;
-import com.hunterbuddy.hud.toast.ModuleToastBlur;
+import com.hunterbuddy.hud.glass.HudBackgroundBlur;
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
@@ -268,8 +268,8 @@ public class SpeedSpectrumHud extends HudElement {
         double top = y + pad;
 
         if (blur.get()) {
-            ModuleToastBlur.INSTANCE.begin(2);
-            ModuleToastBlur.INSTANCE.draw(left, top, w, h, flat ? 0.0 : GlassPainter.radius(s), 1.0);
+            HudBackgroundBlur.INSTANCE.begin(2);
+            HudBackgroundBlur.INSTANCE.draw(left, top, w, h, flat ? 0.0 : GlassPainter.radius(s), 1.0);
         }
 
         if (flat) {

@@ -1,7 +1,7 @@
 package com.hunterbuddy.chatdock;
 
 import com.hunterbuddy.hud.glass.GlassPainter;
-import com.hunterbuddy.hud.toast.ModuleToastBlur;
+import com.hunterbuddy.hud.glass.HudBackgroundBlur;
 import com.hunterbuddy.modules.messenger.ui.Pointer;
 import com.hunterbuddy.modules.messenger.ui.Rect;
 import meteordevelopment.meteorclient.MeteorClient;
@@ -21,7 +21,7 @@ public final class ChatDock {
     private static final Identifier BEE = Identifier.of("hunterbuddy", "textures/gui/bee.png");
     private final DockRegistry registry = new DockRegistry();
     private final GlassPainter glass = new GlassPainter();
-    private final ModuleToastBlur blur = ModuleToastBlur.cached(125_000_000L);
+    private final HudBackgroundBlur blur = HudBackgroundBlur.cached(125_000_000L);
     private final DockDrag drag = new DockDrag();
     private final DockMenuLayout menu = new DockMenuLayout();
     private DockEntry[] shown;

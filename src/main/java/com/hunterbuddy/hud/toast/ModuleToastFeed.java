@@ -1,5 +1,6 @@
 package com.hunterbuddy.hud.toast;
 
+import com.hunterbuddy.hud.glass.HudBackgroundBlur;
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.events.game.GameLeftEvent;
 import meteordevelopment.meteorclient.systems.modules.Module;
@@ -19,7 +20,7 @@ public final class ModuleToastFeed {
         if (initialized) return;
         initialized = true;
         MeteorClient.EVENT_BUS.subscribe(this);
-        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> ModuleToastBlur.INSTANCE.close());
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> HudBackgroundBlur.INSTANCE.close());
     }
 
     public void record(Module module) {

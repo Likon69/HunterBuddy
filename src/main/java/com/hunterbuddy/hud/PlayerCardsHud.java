@@ -11,7 +11,8 @@ import com.hunterbuddy.hud.cards.PlayerMovement;
 import com.hunterbuddy.hud.cards.PlayerTrack;
 import com.hunterbuddy.hud.cards.PlayerTracker;
 import com.hunterbuddy.hud.glass.GlassStyle;
-import com.hunterbuddy.hud.toast.ModuleToastBlur;
+import com.hunterbuddy.hud.glass.HudBackgroundBlur;
+import com.hunterbuddy.hud.glass.HudGlowPanel;
 import java.util.List;
 import meteordevelopment.meteorclient.settings.BoolSetting;
 import meteordevelopment.meteorclient.settings.ColorSetting;
@@ -33,7 +34,7 @@ public final class PlayerCardsHud extends HudElement {
     private final SettingGroup general = settings.getDefaultGroup();
     private final SettingGroup colors = settings.createGroup("Colors");
     private final Setting<GlassStyle> glassStyle = general.add(new EnumSetting.Builder<GlassStyle>()
-        .name("style").description("Glass: rounded glass cards. Flat: square flat panel.")
+        .name("style").description("Glass: rounded glass cards. Flat: square flat panel. Glow: translucent panel with a neon halo.")
         .defaultValue(GlassStyle.Glass).build());
     private final Setting<Integer> maxCards = general.add(new IntSetting.Builder().name("max-cards")
         .description("How many players to show, nearest first.").defaultValue(4).min(1).max(8).sliderRange(1, 8).build());
@@ -57,11 +58,11 @@ public final class PlayerCardsHud extends HudElement {
     private final Setting<Boolean> upward = general.add(new BoolSetting.Builder().name("grow-upward")
         .description("Anchor the nearest card at the bottom and stack the others upward.").defaultValue(false).build());
     private final Setting<Boolean> blur = general.add(new BoolSetting.Builder().name("background-blur")
-        .description("Blur the actual scene behind each card, limited to its rounded bounds.").defaultValue(true).build());
+        .description("Blur the actual scene behind each card, limited to its rounded bounds.").defaultValue(true).visible(() -> glassStyle.get() != GlassStyle.Glow).build());
     private final Setting<Integer> blurStrength = general.add(new IntSetting.Builder().name("blur-strength")
-        .description("Background blur sampling radius.").defaultValue(2).min(1).max(5).sliderRange(1, 5).visible(blur::get).build());
+        .description("Background blur sampling radius.").defaultValue(2).min(1).max(5).sliderRange(1, 5).visible(() -> glassStyle.get() != GlassStyle.Glow && blur.get()).build());
     private final Setting<Boolean> reflection = general.add(new BoolSetting.Builder().name("glass-reflection")
-        .description("Add a soft reflected highlight to the translucent cards.").defaultValue(true).build());
+        .description("Add a soft reflected highlight to the translucent cards.").defaultValue(true).visible(() -> glassStyle.get() != GlassStyle.Glow).build());
     private final Setting<SettingColor> approachColor = colors.add(new ColorSetting.Builder().name("approach-color")
         .description("A player closing in.").defaultValue(new SettingColor(255, 80, 80, 255)).build());
     private final Setting<SettingColor> holdColor = colors.add(new ColorSetting.Builder().name("stationary-color")
@@ -71,12 +72,13 @@ public final class PlayerCardsHud extends HudElement {
     private final Setting<SettingColor> criticalColor = colors.add(new ColorSetting.Builder().name("critical-color")
         .description("Card accent for a player closing inside the alert distance.").defaultValue(new SettingColor(255, 45, 85, 255)).build());
     private final Setting<SettingColor> background = colors.add(new ColorSetting.Builder().name("background")
-        .description("Glass background, including its opacity.").defaultValue(new SettingColor(17, 24, 35, 222)).build());
+        .description("Glass background, including its opacity.").defaultValue(new SettingColor(17, 24, 35, 222)).visible(() -> glassStyle.get() != GlassStyle.Glow).build());
     private final Setting<SettingColor> text = colors.add(new ColorSetting.Builder().name("text-color")
         .description("Names and distances, including their opacity.").defaultValue(new SettingColor(236, 243, 252, 255)).build());
     private final PlayerTracker tracker = new PlayerTracker();
-    private final PlayerCardsPainter painter = new PlayerCardsPainter();
-    private final CrowdPainter crowd = new CrowdPainter();
+    private final HudGlowPanel glow = new HudGlowPanel(settings.createGroup("Glow"), () -> glassStyle.get() == GlassStyle.Glow);
+    private final PlayerCardsPainter painter = new PlayerCardsPainter(glow);
+    private final CrowdPainter crowd = new CrowdPainter(glow);
 
     public PlayerCardsHud() {
         super(INFO);
@@ -103,12 +105,18 @@ public final class PlayerCardsHud extends HudElement {
             renderCrowd(renderer, style, cardWidth + pad * 2, now);
             return;
         }
+        if (glassStyle.get() == GlassStyle.Glow) {
+            double outset = glow.outset(s);
+            stride += 2 * outset;
+            h = maxCards.get() * stride - 8 * s - 2 * outset;
+            pad = Math.max(pad, outset);
+        }
         setSize(cardWidth + pad * 2, h + pad * 2);
         List<PlayerTrack> tracks = tracker.nearest(maxCards.get(), now);
         if (HudEditing.active() && tracks.stream().noneMatch(track -> track.present(now))) {
             tracks = PlayerCardsPreview.tracks(now);
         }
-        if (style.blur()) ModuleToastBlur.INSTANCE.begin(blurStrength.get());
+        if (style.blur() && style.glassStyle() != GlassStyle.Glow) HudBackgroundBlur.INSTANCE.begin(blurStrength.get());
         for (int i = 0; i < tracks.size() && i < maxCards.get(); i++) {
             PlayerTrack track = tracks.get(i);
             PlayerMovement movement = track.movement(now);
@@ -116,7 +124,7 @@ public final class PlayerCardsHud extends HudElement {
             SettingColor accent = track.closingWithin(alertDistance.get(), now) ? criticalColor.get() : pill;
             PlayerCard card = new PlayerCard(track, movement, accent, pill, track.present(now) ? 1 : GHOST_ALPHA);
             double rowY = upward.get() ? h - metrics.height() - i * stride : i * stride;
-            painter.draw(renderer, style, metrics, card, x + pad, y + pad + rowY, cardWidth);
+            painter.draw(renderer, style, metrics, card, x + pad, y + pad + rowY, cardWidth, style.glassStyle() == GlassStyle.Glow ? severity(track, now) : HudGlowPanel.Severity.OK);
         }
     }
 
@@ -125,16 +133,26 @@ public final class PlayerCardsHud extends HudElement {
         int count = 0;
         while (count < tracks.size() && tracks.get(count).present(now)) count++;
         double height = crowd.height(count, cardWidth, style.scale());
-        setSize(cardWidth, height);
-        if (style.blur()) ModuleToastBlur.INSTANCE.begin(blurStrength.get());
-        crowd.card(renderer, style, x, y, cardWidth, height);
+        double inset = style.glassStyle() == GlassStyle.Glow ? glow.outset(style.scale()) : 0;
+        HudGlowPanel.Severity severity = HudGlowPanel.Severity.OK;
+        if (style.glassStyle() == GlassStyle.Glow) {
+            for (int i = 0; i < count; i++) severity = HudGlowPanel.worst(severity, severity(tracks.get(i), now));
+        }
+        setSize(cardWidth + inset * 2, height + inset * 2);
+        if (style.blur() && style.glassStyle() != GlassStyle.Glow) HudBackgroundBlur.INSTANCE.begin(blurStrength.get());
+        crowd.card(renderer, style, x + inset, y + inset, cardWidth, height, severity);
         int columns = crowd.columns(cardWidth, style.scale());
         for (int i = 0; i < count; i++) {
             PlayerTrack track = tracks.get(i);
             SettingColor ring = track.closingWithin(alertDistance.get(), now) ? criticalColor.get()
                 : pillColor(track.movement(now));
-            crowd.head(renderer, style, track, ring, i, columns, x, y);
+            crowd.head(renderer, style, track, ring, i, columns, x + inset, y + inset);
         }
+    }
+
+    private HudGlowPanel.Severity severity(PlayerTrack track, long now) {
+        if (track.closingWithin(alertDistance.get(), now)) return HudGlowPanel.Severity.CRITICAL;
+        return track.movement(now) == PlayerMovement.APPROACH ? HudGlowPanel.Severity.WARN : HudGlowPanel.Severity.OK;
     }
 
     private SettingColor pillColor(PlayerMovement movement) {

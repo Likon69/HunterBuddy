@@ -2,6 +2,8 @@ package com.hunterbuddy.hud.toast;
 
 import com.hunterbuddy.hud.glass.GlassPainter;
 import com.hunterbuddy.hud.glass.GlassStyle;
+import com.hunterbuddy.hud.glass.HudBackgroundBlur;
+import com.hunterbuddy.hud.glass.HudGlowPanel;
 import com.hunterbuddy.hud.text.HudText;
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.utils.render.color.Color;
@@ -11,6 +13,7 @@ public final class ModuleToastPainter {
     private static final double SMALL = 0.62;
     private static final double STATE = 0.65;
     private final GlassPainter glass = new GlassPainter();
+    private final HudGlowPanel glow;
     private final Label[] labels = new Label[6];
 
     private static final class Label {
@@ -26,7 +29,8 @@ public final class ModuleToastPainter {
         double stateWidth;
     }
 
-    public ModuleToastPainter() {
+    public ModuleToastPainter(HudGlowPanel glow) {
+        this.glow = glow;
         for (int i = 0; i < labels.length; i++) labels[i] = new Label();
     }
 
@@ -52,7 +56,7 @@ public final class ModuleToastPainter {
                      double remaining, boolean reflection, boolean blur, Color accent, Color background, Color text) {
         if (alpha < 0.002) return;
         boolean flat = style == GlassStyle.Flat;
-        if (blur) ModuleToastBlur.INSTANCE.draw(x, y, width, height, flat ? 0 : GlassPainter.radius(scale), alpha);
+        if (blur && style != GlassStyle.Glow) HudBackgroundBlur.INSTANCE.draw(x, y, width, height, flat ? 0 : GlassPainter.radius(scale), alpha);
         Label label = labels[index];
         if (label.notice != notice || label.width != width || label.scale != scale
             || label.textScale != textScale || label.compact != compact) {
@@ -68,7 +72,10 @@ public final class ModuleToastPainter {
             double reserved = compact ? 43 * scale + label.statePill + label.bindWidth : 51 * scale + label.statePill;
             label.title = GlassPainter.fit(renderer, notice.name(), width - reserved, TITLE * textScale);
         }
-        if (flat) {
+        if (style == GlassStyle.Glow) {
+            HudGlowPanel.Severity severity = notice.enabled() ? HudGlowPanel.Severity.OK : HudGlowPanel.Severity.WARN;
+            glow.draw(renderer, x, y, width, height, severity, alpha, scale);
+        } else if (flat) {
             glass.flatCard(renderer, x, y, width, height, scale, alpha, background);
         } else {
             glass.card(renderer, x, y, width, height, scale, alpha, reflection, background);

@@ -4,7 +4,7 @@ import com.hunterbuddy.HunterBuddyAddon;
 import com.hunterbuddy.modules.messenger.Messenger;
 import com.hunterbuddy.modules.messenger.ui.Pointer;
 import com.hunterbuddy.modules.messenger.ui.Rect;
-import com.hunterbuddy.util.HudGlowPanel;
+import com.hunterbuddy.hud.glass.HudGlowPanel;
 import com.hunterbuddy.util.HudPulse;
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.settings.BoolSetting;

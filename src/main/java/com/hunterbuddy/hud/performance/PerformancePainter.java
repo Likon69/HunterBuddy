@@ -2,7 +2,8 @@ package com.hunterbuddy.hud.performance;
 
 import com.hunterbuddy.hud.glass.GlassPainter;
 import com.hunterbuddy.hud.glass.GlassStyle;
-import com.hunterbuddy.hud.toast.ModuleToastBlur;
+import com.hunterbuddy.hud.glass.HudBackgroundBlur;
+import com.hunterbuddy.hud.glass.HudGlowPanel;
 import com.hunterbuddy.hud.text.HudText;
 import com.hunterbuddy.hud.text.HudTextScale;
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
@@ -11,6 +12,7 @@ import meteordevelopment.meteorclient.utils.render.color.Color;
 public final class PerformancePainter {
     private static final String TITLE = "Performance";
     private final GlassPainter glass = new GlassPainter();
+    private final HudGlowPanel glow;
     private final PerformanceLayout layout = new PerformanceLayout();
     private final String[] measured = new String[3];
     private final double[] labelWidths = new double[3];
@@ -28,7 +30,11 @@ public final class PerformancePainter {
     private GlassStyle style = GlassStyle.Glass;
 
     private double leftInset() {
-        return style == GlassStyle.Flat ? 0 : GlassPainter.inset(scale);
+        return style == GlassStyle.Glass ? GlassPainter.inset(scale) : 0;
+    }
+
+    public PerformancePainter(HudGlowPanel glow) {
+        this.glow = glow;
     }
 
     public void invalidate() { invalid = true; }
@@ -73,7 +79,7 @@ public final class PerformancePainter {
     public void draw(HudRenderer renderer, PerformanceMetric[] metrics, double x, double y, long now,
                      boolean blur, boolean reflection, Color background, Color accent, Color titleColor, Color critical) {
         boolean flat = style == GlassStyle.Flat;
-        if (blur) ModuleToastBlur.INSTANCE.draw(x, y, layout.width, layout.height, flat ? 0 : GlassPainter.radius(scale), 1);
+        if (blur && style != GlassStyle.Glow) HudBackgroundBlur.INSTANCE.draw(x, y, layout.width, layout.height, flat ? 0 : GlassPainter.radius(scale), 1);
         int level = 0;
         float flash = 0;
         for (int i = 0; i < metrics.length; i++) {
@@ -83,14 +89,21 @@ public final class PerformancePainter {
         double wave = 0.5 + 0.5 * Math.sin(now * 0.0026);
         double pulse = 0.65 + 0.35 * wave * wave;
         double alert = Math.max(level * 0.5, flash);
-        Color alertColor = glass.tint(critical, 0.38 + alert * pulse * 0.36);
-        if (flat) {
-            glass.flatCard(renderer, x, y, layout.width, layout.height, scale, 1, background);
-            if (alert > 0) GlassPainter.frame(renderer, x, y, layout.width, layout.height, 0.8 * scale, alertColor);
+        if (style == GlassStyle.Glow) {
+            HudGlowPanel.Severity severity = level >= 2 ? HudGlowPanel.Severity.CRITICAL
+                : level == 1 ? HudGlowPanel.Severity.WARN : HudGlowPanel.Severity.OK;
+            glow.draw(renderer, x, y, layout.width, layout.height, severity, 1, scale,
+                critical, flash * (0.38 + alert * pulse * 0.36));
         } else {
-            glass.card(renderer, x, y, layout.width, layout.height, scale, 1, reflection, background);
-            glass.accentBar(renderer, x, y, layout.height, scale, 1, accent);
-            if (alert > 0) glass.outline(renderer, x, y, layout.width, layout.height, GlassPainter.radius(scale), 0.8 * scale, alertColor);
+            Color alertColor = alert > 0 ? glass.tint(critical, 0.38 + alert * pulse * 0.36) : null;
+            if (flat) {
+                glass.flatCard(renderer, x, y, layout.width, layout.height, scale, 1, background);
+                if (alert > 0) GlassPainter.frame(renderer, x, y, layout.width, layout.height, 0.8 * scale, alertColor);
+            } else {
+                glass.card(renderer, x, y, layout.width, layout.height, scale, 1, reflection, background);
+                glass.accentBar(renderer, x, y, layout.height, scale, 1, accent);
+                if (alert > 0) glass.outline(renderer, x, y, layout.width, layout.height, GlassPainter.radius(scale), 0.8 * scale, alertColor);
+            }
         }
         double center = y + layout.rowY + layout.rowHeight / 2;
         if (title) {
@@ -100,7 +113,7 @@ public final class PerformancePainter {
         }
         double left = x + layout.left;
         for (int i = 0; i < metrics.length; i++) {
-            metric(renderer, metrics[i], i, left, y + layout.rowY, center, pulse, reflection, background, titleColor, flat);
+            metric(renderer, metrics[i], i, left, y + layout.rowY, center, pulse, reflection, background, titleColor);
             if (flat && i < metrics.length - 1) {
                 renderer.quad(left + layout.widths[i] + layout.gap / 2 - scale / 2, y + layout.rowY, scale,
                     layout.rowHeight, glass.white(0.16));
@@ -110,11 +123,11 @@ public final class PerformancePainter {
     }
 
     private void metric(HudRenderer renderer, PerformanceMetric metric, int index, double x, double y, double center,
-                        double pulse, boolean reflection, Color background, Color titleColor, boolean flat) {
+                        double pulse, boolean reflection, Color background, Color titleColor) {
         double alert = Math.max(metric.level * 0.5, metric.flash) * pulse;
         double width = layout.widths[index];
         double radius = GlassPainter.pillRadius(scale);
-        if (!flat) {
+        if (style == GlassStyle.Glass) {
             glass.pill(renderer, x, y, width, layout.rowHeight, scale, glass.tint(background, 0.46));
             glass.pill(renderer, x, y, width, layout.rowHeight, scale, glass.tint(metric.color, 0.055 + alert * 0.09));
             glass.outline(renderer, x, y, width, layout.rowHeight, radius, 0.8 * scale,

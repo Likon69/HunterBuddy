@@ -1,7 +1,5 @@
 package com.hunterbuddy.hud.glass;
 
-import com.hunterbuddy.hud.toast.ModuleToastBlur;
-import com.hunterbuddy.util.HudGlowPanel;
 import meteordevelopment.meteorclient.settings.BoolSetting;
 import meteordevelopment.meteorclient.settings.ColorSetting;
 import meteordevelopment.meteorclient.settings.DoubleSetting;
@@ -57,8 +55,15 @@ public final class GlassPanel {
 
     public void draw(HudRenderer renderer, double x, double y, double width, double height,
                      HudGlowPanel.Severity severity) {
+        draw(renderer, x, y, width, height, severity, 1);
+    }
+
+    public void draw(HudRenderer renderer, double x, double y, double width, double height,
+                     HudGlowPanel.Severity severity, double opacity) {
+        opacity = Double.isFinite(opacity) ? Math.clamp(opacity, 0, 1) : 0;
+        if (opacity == 0) return;
         if (!glass()) {
-            glow.draw(renderer, x, y, width, height, severity);
+            glow.draw(renderer, x, y, width, height, severity, opacity);
             return;
         }
         double s = scale();
@@ -70,21 +75,21 @@ public final class GlassPanel {
         boolean flat = style.get() == GlassStyle.Flat;
         double radius = flat ? 0 : GlassPainter.radius(s);
         if (blur.get()) {
-            ModuleToastBlur.INSTANCE.begin(2);
-            ModuleToastBlur.INSTANCE.draw(left, top, w, h, radius, 1);
+            HudBackgroundBlur.INSTANCE.begin(2);
+            HudBackgroundBlur.INSTANCE.draw(left, top, w, h, radius, opacity);
         }
         Color tint = switch (severity) {
             case OK -> accent.get();
             case WARN -> WARN;
             case CRITICAL -> CRITICAL;
         };
-        if (flat) painter.flatCard(renderer, left, top, w, h, s, 1, background.get());
+        if (flat) painter.flatCard(renderer, left, top, w, h, s, opacity, background.get());
         else {
-            painter.card(renderer, left, top, w, h, s, 1, true, background.get());
-            painter.accentBar(renderer, left, top, h, s, 1, tint);
+            painter.card(renderer, left, top, w, h, s, opacity, true, background.get());
+            painter.accentBar(renderer, left, top, h, s, opacity, tint);
         }
         if (severity != HudGlowPanel.Severity.OK) {
-            painter.outline(renderer, left, top, w, h, radius, 0.8 * s, painter.tint(tint, 0.55));
+            painter.outline(renderer, left, top, w, h, radius, 0.8 * s, painter.tint(tint, 0.55 * opacity));
         }
     }
 }

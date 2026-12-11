@@ -1,4 +1,4 @@
-package com.hunterbuddy.hud.toast;
+package com.hunterbuddy.hud.glass;
 
 import com.hunterbuddy.HunterBuddyAddon;
 import com.hunterbuddy.hud.glass.BlurCadence;
@@ -31,7 +31,7 @@ import net.minecraft.client.gl.UniformType;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.util.Identifier;
 
-public final class ModuleToastBlur implements AutoCloseable {
+public final class HudBackgroundBlur implements AutoCloseable {
     private static final RenderPipeline MASK = RenderPipeline.builder()
         .withLocation(Identifier.of("hunterbuddy", "pipeline/toast/blur"))
         .withVertexFormat(MeteorVertexFormats.POS2, VertexFormat.DrawMode.TRIANGLES)
@@ -44,7 +44,7 @@ public final class ModuleToastBlur implements AutoCloseable {
         .withCull(false)
         .withBlend(BlendFunction.TRANSLUCENT)
         .build();
-    public static final ModuleToastBlur INSTANCE = new ModuleToastBlur(0);
+    public static final HudBackgroundBlur INSTANCE = new HudBackgroundBlur(0);
     private final Framebuffer[] targets = new Framebuffer[3];
     private final GpuBufferSlice[] blurData = new GpuBufferSlice[3];
     private final MaskData mask = new MaskData();
@@ -62,13 +62,13 @@ public final class ModuleToastBlur implements AutoCloseable {
     private DrawContext frame;
     private int masks;
 
-    private ModuleToastBlur(long interval) {
+    private HudBackgroundBlur(long interval) {
         cadence = new BlurCadence(interval);
         bounded = interval > 0;
     }
 
-    public static ModuleToastBlur cached(long interval) {
-        return new ModuleToastBlur(interval);
+    public static HudBackgroundBlur cached(long interval) {
+        return new HudBackgroundBlur(interval);
     }
 
     public void invalidateCache() {

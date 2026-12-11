@@ -1,6 +1,6 @@
 package com.hunterbuddy.journal;
 
-import com.hunterbuddy.hud.toast.ModuleToastBlur;
+import com.hunterbuddy.hud.glass.HudBackgroundBlur;
 import com.hunterbuddy.hud.glass.GlassPainter;
 import com.hunterbuddy.chatdock.ChatDock;
 import com.hunterbuddy.HunterBuddyAddon;
@@ -23,7 +23,7 @@ public final class JournalOverlay {
     private final ToDoubleFunction<String> measure;
     private final UnaryOperator<String> prefix;
     private final JournalBuffer buffer = new JournalBuffer();
-    private final ModuleToastBlur blur = ModuleToastBlur.cached(125_000_000L);
+    private final HudBackgroundBlur blur = HudBackgroundBlur.cached(125_000_000L);
     private boolean chatSeen;
     private long refreshAt;
     private final JournalWriter writer = new JournalWriter(message -> status = message,

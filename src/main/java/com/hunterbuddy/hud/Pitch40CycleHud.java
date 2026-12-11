@@ -3,7 +3,7 @@ package com.hunterbuddy.hud;
 import com.hunterbuddy.HunterBuddyAddon;
 import com.hunterbuddy.modules.Pitch40;
 import com.hunterbuddy.modules.Pitch40Classic;
-import com.hunterbuddy.util.HudGlowPanel;
+import com.hunterbuddy.hud.glass.HudGlowPanel;
 import com.hunterbuddy.util.HudPulse;
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.settings.BoolSetting;

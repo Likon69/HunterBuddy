@@ -1,4 +1,4 @@
-package com.hunterbuddy.util;
+package com.hunterbuddy.hud.glass;
 
 import meteordevelopment.meteorclient.settings.BoolSetting;
 import meteordevelopment.meteorclient.settings.ColorSetting;
@@ -11,18 +11,7 @@ import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 
-/**
- * The translucent panel and neon halo the status HUDs sit on.
- *
- * <p>Shared for the same reason the flight maths is: two elements meant to read as a pair have
- * to be drawn by one piece of code, or they drift apart the first time either is adjusted. It
- * carries its own settings too, so the pair cannot end up with different defaults.
- *
- * <p>The halo is concentric rectangles growing outward with the alpha falling off as
- * {@code 1 - t²}, which is what gives a soft edge rather than visible steps.
- */
 public final class HudGlowPanel {
-    /** How urgent the line is, and therefore how loud the halo should be. */
     public enum Severity {
         OK,
         WARN,
@@ -44,12 +33,6 @@ public final class HudGlowPanel {
     private final Setting<SettingColor> warnColor;
     private final Setting<SettingColor> criticalColor;
 
-    /**
-     * Registers the panel settings into a group.
-     *
-     * <p>Built rather than static so both elements get the same set with the same defaults from
-     * one place, while each keeps its own saved values.
-     */
     public HudGlowPanel(SettingGroup group) {
         this(group, () -> true);
     }
@@ -129,29 +112,45 @@ public final class HudGlowPanel {
         return padding.get();
     }
 
-    /**
-     * Draws the halo and then the panel, around a box of content.
-     *
-     * <p>Call before the text: both are opaque enough to hide it, and the HUD renderer has no
-     * depth to sort them by — the only ordering is the order of the calls.
-     *
-     * @param x,y,w,h the content box; the padding is added here rather than by the caller
-     */
+    public double outset(double scale) {
+        double expansion = glow.get() ? glowLayers.get() * glowSpread.get() * (glowIntensifies.get() ? 1.6 : 1) : 0;
+        return (padding.get() + expansion) * scale;
+    }
+
     public void draw(HudRenderer renderer, double x, double y, double w, double h, Severity severity) {
-        double pad = padding.get();
+        draw(renderer, x, y, w, h, severity, 1, 1);
+    }
+
+    public void draw(HudRenderer renderer, double x, double y, double w, double h, Severity severity, double opacity) {
+        draw(renderer, x, y, w, h, severity, opacity, 1);
+    }
+
+    public void draw(HudRenderer renderer, double x, double y, double w, double h, Severity severity,
+                     double opacity, double scale) {
+        draw(renderer, x, y, w, h, severity, opacity, scale, null, 0);
+    }
+
+    public void draw(HudRenderer renderer, double x, double y, double w, double h, Severity severity,
+                     double opacity, double scale, Color alertColor, double alertStrength) {
+        opacity = Double.isFinite(opacity) ? Math.clamp(opacity, 0, 1) : 0;
+        if (opacity == 0) return;
+        alertStrength = alertColor != null && Double.isFinite(alertStrength)
+            ? Math.clamp(alertStrength, 0, 1) * alertColor.a / 255.0 : 0;
+        double pad = padding.get() * scale;
         double bx = x - pad;
         double by = y - pad;
         double bw = w + pad * 2;
         double bh = h + pad * 2;
 
         if (glow.get()) {
-            SettingColor tint = glowFollowsState.get() ? colorFor(severity) : glowColor.get();
+            Color tint = glowFollowsState.get() ? colorFor(severity) : glowColor.get();
+            if (alertStrength > 0) {
+                tint = new Color((int) Math.round(tint.r + (alertColor.r - tint.r) * alertStrength),
+                    (int) Math.round(tint.g + (alertColor.g - tint.g) * alertStrength),
+                    (int) Math.round(tint.b + (alertColor.b - tint.b) * alertStrength), tint.a);
+            }
             int layers = glowLayers.get();
-            double spread = glowSpread.get();
-
-            // A quiet halo when nothing is wrong, a loud one when something is. Fixed intensity
-            // is available for anyone who prefers it, but the point of the halo is to be worth
-            // looking at, and one that never changes is one you stop seeing.
+            double spread = glowSpread.get() * scale;
             double boost = glowIntensifies.get()
                 ? switch (severity) {
                     case OK -> 0.55;
@@ -161,13 +160,12 @@ public final class HudGlowPanel {
                 : 1.0;
 
             int base = (int) (glowAlpha.get() * boost);
-
-            // Outermost first: the rings overlap, and the faint wide ones have to go down before
-            // the bright narrow ones or they wash them out.
+            if (alertStrength > 0) base += (int) Math.round((Math.max(base, 255) - base) * alertStrength);
             for (int i = layers; i >= 1; i--) {
                 double expansion = spread * i * (glowIntensifies.get() ? Math.max(0.6, boost) : 1.0);
                 double t = (double) (i - 1) / layers;
                 int alpha = Math.max(4, Math.min(255, (int) (base * (1.0 - t * t))));
+                alpha = (int) Math.round(alpha * opacity);
                 Color ringColor = new Color(tint.r, tint.g, tint.b, alpha);
                 double ox = bx - expansion;
                 double oy = by - expansion;
@@ -185,22 +183,10 @@ public final class HudGlowPanel {
         }
 
         if (background.get()) {
-            renderer.quad(bx, by, bw, bh, backgroundColor.get());
+            renderer.quad(bx, by, bw, bh, faded(backgroundColor.get(), opacity));
         }
     }
 
-    /**
-     * The same halo, round.
-     *
-     * <p>A rectangular glow around a disc shows four corners of colour hanging off
-     * nothing. Same settings, same layer maths, same severity: only the shape
-     * changes, drawn from a radial sprite the caller supplies so this utility
-     * keeps knowing nothing about any one HUD's assets.
-     *
-     * <p>Drawn inline rather than posted, because the shape batch flushes at the
-     * end of the element: a texture queued behind it would land on top of the very
-     * panel it is meant to sit behind.
-     */
     public void drawRound(HudRenderer renderer, net.minecraft.util.Identifier disc,
                           double x, double y, double diameter, Severity severity) {
         double pad = padding.get();
@@ -239,6 +225,11 @@ public final class HudGlowPanel {
         }
     }
 
+    private static Color faded(Color color, double opacity) {
+        if (opacity == 1) return color;
+        return new Color(color.r, color.g, color.b, (int) Math.round(color.a * opacity));
+    }
+
     private SettingColor colorFor(Severity severity) {
         return switch (severity) {
             case OK -> okColor.get();
@@ -247,7 +238,6 @@ public final class HudGlowPanel {
         };
     }
 
-    /** The loudest of the two, so a line takes the state of its worst field. */
     public static Severity worst(Severity a, Severity b) {
         return a.ordinal() >= b.ordinal() ? a : b;
     }

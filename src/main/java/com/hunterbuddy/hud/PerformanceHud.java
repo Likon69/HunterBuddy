@@ -2,9 +2,10 @@ package com.hunterbuddy.hud;
 
 import com.hunterbuddy.HunterBuddyAddon;
 import com.hunterbuddy.hud.glass.GlassStyle;
+import com.hunterbuddy.hud.glass.HudBackgroundBlur;
+import com.hunterbuddy.hud.glass.HudGlowPanel;
 import com.hunterbuddy.hud.performance.PerformanceMetric;
 import com.hunterbuddy.hud.performance.PerformancePainter;
-import com.hunterbuddy.hud.toast.ModuleToastBlur;
 import com.hunterbuddy.util.HudPulse;
 import com.hunterbuddy.util.PingSampler;
 import com.hunterbuddy.util.TpsSampler;
@@ -49,7 +50,7 @@ public class PerformanceHud extends HudElement {
     private final SettingGroup sgGlass = settings.createGroup("Glass");
 
     private final Setting<GlassStyle> style = sgGeneral.add(new EnumSetting.Builder<GlassStyle>()
-        .name("style").description("Glass: rounded glass cards. Flat: square flat panel.")
+        .name("style").description("Glass: rounded glass cards. Flat: square flat panel. Glow: translucent panel with a neon halo.")
         .defaultValue(GlassStyle.Glass).build());
 
     private final Setting<Double> scale = sgGlass.add(new DoubleSetting.Builder()
@@ -58,23 +59,23 @@ public class PerformanceHud extends HudElement {
 
     private final Setting<Boolean> backgroundBlur = sgGlass.add(new BoolSetting.Builder()
         .name("background-blur").description("Blur the actual scene behind the rounded glass frame.")
-        .defaultValue(true).build());
+        .defaultValue(true).visible(() -> style.get() != GlassStyle.Glow).build());
 
     private final Setting<Integer> blurStrength = sgGlass.add(new IntSetting.Builder()
         .name("blur-strength").description("Background blur sampling radius.")
-        .defaultValue(2).min(1).max(5).sliderRange(1, 5).visible(backgroundBlur::get).build());
+        .defaultValue(2).min(1).max(5).sliderRange(1, 5).visible(() -> style.get() != GlassStyle.Glow && backgroundBlur.get()).build());
 
     private final Setting<Boolean> glassReflection = sgGlass.add(new BoolSetting.Builder()
         .name("glass-reflection").description("Soft highlights reflected in the glass frame and sections.")
-        .defaultValue(true).build());
+        .defaultValue(true).visible(() -> style.get() != GlassStyle.Glow).build());
 
     private final Setting<SettingColor> background = sgGlass.add(new ColorSetting.Builder()
         .name("background").description("Glass background color and opacity.")
-        .defaultValue(new SettingColor(17, 24, 35, 184)).build());
+        .defaultValue(new SettingColor(17, 24, 35, 184)).visible(() -> style.get() != GlassStyle.Glow).build());
 
     private final Setting<SettingColor> accentColor = sgGlass.add(new ColorSetting.Builder()
         .name("accent-color").description("Card accent color while everything is fine.")
-        .defaultValue(new SettingColor(126, 200, 255, 235)).visible(() -> style.get() != GlassStyle.Flat).build());
+        .defaultValue(new SettingColor(126, 200, 255, 235)).visible(() -> style.get() == GlassStyle.Glass).build());
 
     private final Setting<Boolean> compact = sgGlass.add(new BoolSetting.Builder()
         .name("compact").description("A thin single row of the three pills, without a title.")
@@ -132,7 +133,8 @@ public class PerformanceHud extends HudElement {
         .name("critical-color").description("Color once a value crosses into its critical range, and the flash for a spike or drop.")
         .defaultValue(new SettingColor(255, 80, 80, 255)).build());
 
-    private final PerformancePainter painter = new PerformancePainter();
+    private final HudGlowPanel glow = new HudGlowPanel(settings.createGroup("Glow"), () -> style.get() == GlassStyle.Glow);
+    private final PerformancePainter painter = new PerformancePainter(glow);
     private final PerformanceMetric[] metrics = {
         new PerformanceMetric("FPS", "8888", ""),
         new PerformanceMetric("Ping", "8888 ms", " ms"),
@@ -202,8 +204,9 @@ public class PerformanceHud extends HudElement {
         painter.style(style.get());
         painter.measure(renderer, metrics, s, textScale.get(), compact.get(), !compact.get() && showTitle.get(), textShadow.get());
         double pad = 8 * s;
+        if (style.get() == GlassStyle.Glow) pad = Math.max(pad, glow.outset(s));
         setSize(painter.width() + pad * 2, painter.height() + pad * 2);
-        if (backgroundBlur.get()) ModuleToastBlur.INSTANCE.begin(blurStrength.get());
+        if (backgroundBlur.get() && style.get() != GlassStyle.Glow) HudBackgroundBlur.INSTANCE.begin(blurStrength.get());
         painter.draw(renderer, metrics, x + pad, y + pad, now, backgroundBlur.get(), glassReflection.get(),
             background.get(), accentColor.get(), titleColor.get(), criticalColor.get());
     }

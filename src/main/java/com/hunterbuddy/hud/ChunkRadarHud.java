@@ -2,7 +2,7 @@ package com.hunterbuddy.hud;
 
 import com.hunterbuddy.HunterBuddyAddon;
 import com.hunterbuddy.modules.ChunkRadar;
-import com.hunterbuddy.util.HudGlowPanel;
+import com.hunterbuddy.hud.glass.HudGlowPanel;
 import com.hunterbuddy.util.TrailStore;
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.renderer.Renderer2D;

@@ -4,7 +4,7 @@ import com.hunterbuddy.HunterBuddyAddon;
 import com.hunterbuddy.hud.glass.GlassPanel;
 import com.hunterbuddy.hud.text.HudText;
 import com.hunterbuddy.hud.text.HudTextScale;
-import com.hunterbuddy.util.HudGlowPanel;
+import com.hunterbuddy.hud.glass.HudGlowPanel;
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.settings.BoolSetting;
 import meteordevelopment.meteorclient.settings.ColorSetting;

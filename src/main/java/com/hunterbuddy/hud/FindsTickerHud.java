@@ -3,7 +3,7 @@ package com.hunterbuddy.hud;
 import com.hunterbuddy.HunterBuddyAddon;
 import com.hunterbuddy.hud.glass.GlassPanel;
 import com.hunterbuddy.hud.text.HudTextScale;
-import com.hunterbuddy.util.HudGlowPanel;
+import com.hunterbuddy.hud.glass.HudGlowPanel;
 import com.hunterbuddy.util.HudPulse;
 import com.hunterbuddy.util.HuntFeed;
 import java.util.ArrayList;

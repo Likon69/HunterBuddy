@@ -2,7 +2,8 @@ package com.hunterbuddy.hud.cards;
 
 import com.hunterbuddy.hud.glass.GlassPainter;
 import com.hunterbuddy.hud.glass.GlassStyle;
-import com.hunterbuddy.hud.toast.ModuleToastBlur;
+import com.hunterbuddy.hud.glass.HudBackgroundBlur;
+import com.hunterbuddy.hud.glass.HudGlowPanel;
 import com.hunterbuddy.hud.text.HudText;
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.utils.render.color.Color;
@@ -15,6 +16,11 @@ public final class PlayerCardsPainter {
     private static final String NAME_SAMPLE = "WWWWWW";
     private static final String DISTANCE_SAMPLE = "8888 b";
     private final GlassPainter glass = new GlassPainter();
+    private final HudGlowPanel glow;
+
+    public PlayerCardsPainter(HudGlowPanel glow) {
+        this.glow = glow;
+    }
 
     public CardMetrics measure(HudRenderer renderer, CardStyle style) {
         double s = style.scale();
@@ -51,14 +57,16 @@ public final class PlayerCardsPainter {
     }
 
     public void draw(HudRenderer renderer, CardStyle style, CardMetrics metrics, PlayerCard card, double x, double y,
-                     double width) {
+                     double width, HudGlowPanel.Severity severity) {
         double s = style.scale();
         double t = style.textScale();
         double alpha = card.alpha();
         PlayerTrack track = card.track();
         boolean flat = style.glassStyle() == GlassStyle.Flat;
-        if (style.blur()) ModuleToastBlur.INSTANCE.draw(x, y, width, metrics.height(), flat ? 0 : GlassPainter.radius(s), alpha);
-        if (flat) {
+        if (style.blur() && style.glassStyle() != GlassStyle.Glow) HudBackgroundBlur.INSTANCE.draw(x, y, width, metrics.height(), flat ? 0 : GlassPainter.radius(s), alpha);
+        if (style.glassStyle() == GlassStyle.Glow) {
+            glow.draw(renderer, x, y, width, metrics.height(), severity, alpha, s);
+        } else if (flat) {
             glass.flatCard(renderer, x, y, width, metrics.height(), s, alpha, style.background());
         } else {
             glass.card(renderer, x, y, width, metrics.height(), s, alpha, style.reflection(), style.background());

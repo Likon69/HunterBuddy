@@ -6,7 +6,7 @@ import com.hunterbuddy.hud.text.HudTextScale;
 import com.hunterbuddy.modules.SpawnerDetector;
 import com.hunterbuddy.modules.regear.arealoader.AreaLoader;
 import com.hunterbuddy.modules.regear.arealoader.AreaLoaderMode;
-import com.hunterbuddy.util.HudGlowPanel;
+import com.hunterbuddy.hud.glass.HudGlowPanel;
 import com.hunterbuddy.util.HudPulse;
 import java.util.ArrayList;
 import java.util.List;

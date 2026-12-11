@@ -2,7 +2,8 @@ package com.hunterbuddy.hud;
 
 import com.hunterbuddy.HunterBuddyAddon;
 import com.hunterbuddy.hud.glass.GlassStyle;
-import com.hunterbuddy.hud.toast.ModuleToastBlur;
+import com.hunterbuddy.hud.glass.HudBackgroundBlur;
+import com.hunterbuddy.hud.glass.HudGlowPanel;
 import com.hunterbuddy.hud.toast.ModuleToastFeed;
 import com.hunterbuddy.hud.toast.ModuleToastInbox;
 import com.hunterbuddy.hud.toast.ModuleToastPainter;
@@ -27,7 +28,7 @@ public final class ModuleToastHud extends HudElement {
     private final SettingGroup general = settings.getDefaultGroup();
     private final SettingGroup colors = settings.createGroup("Colors");
     private final Setting<GlassStyle> style = general.add(new EnumSetting.Builder<GlassStyle>()
-        .name("style").description("Glass: rounded glass cards. Flat: square flat panel.")
+        .name("style").description("Glass: rounded glass cards. Flat: square flat panel. Glow: translucent panel with a neon halo.")
         .defaultValue(GlassStyle.Glass).build());
     private final Setting<Double> duration = general.add(new DoubleSetting.Builder().name("duration")
         .description("Seconds each notification remains visible, including its fade.").defaultValue(4).min(1).max(15).sliderRange(2, 8).build());
@@ -46,22 +47,23 @@ public final class ModuleToastHud extends HudElement {
     private final Setting<Boolean> upward = general.add(new BoolSetting.Builder().name("grow-upward")
         .description("Anchor the first card at the bottom and stack new cards upward.").defaultValue(false).build());
     private final Setting<Boolean> blur = general.add(new BoolSetting.Builder().name("background-blur")
-        .description("Blur the actual scene behind each card, limited to its rounded bounds.").defaultValue(true).build());
+        .description("Blur the actual scene behind each card, limited to its rounded bounds.").defaultValue(true).visible(() -> style.get() != GlassStyle.Glow).build());
     private final Setting<Integer> blurStrength = general.add(new IntSetting.Builder().name("blur-strength")
-        .description("Background blur sampling radius.").defaultValue(2).min(1).max(5).sliderRange(1, 5).visible(blur::get).build());
+        .description("Background blur sampling radius.").defaultValue(2).min(1).max(5).sliderRange(1, 5).visible(() -> style.get() != GlassStyle.Glow && blur.get()).build());
     private final Setting<Boolean> reflection = general.add(new BoolSetting.Builder().name("glass-reflection")
-        .description("Add a soft reflected highlight to the translucent cards.").defaultValue(true).build());
+        .description("Add a soft reflected highlight to the translucent cards.").defaultValue(true).visible(() -> style.get() != GlassStyle.Glow).build());
     private final Setting<SettingColor> enabledColor = colors.add(new ColorSetting.Builder().name("on-color")
         .description("Accent for enabled modules.").defaultValue(new SettingColor(106, 231, 193, 255)).build());
     private final Setting<SettingColor> disabledColor = colors.add(new ColorSetting.Builder().name("off-color")
         .description("Accent for disabled modules.").defaultValue(new SettingColor(244, 137, 161, 255)).build());
     private final Setting<SettingColor> background = colors.add(new ColorSetting.Builder().name("background")
-        .description("Glass background, including its opacity.").defaultValue(new SettingColor(17, 24, 35, 222)).build());
+        .description("Glass background, including its opacity.").defaultValue(new SettingColor(17, 24, 35, 222)).visible(() -> style.get() != GlassStyle.Glow).build());
     private final Setting<SettingColor> text = colors.add(new ColorSetting.Builder().name("text-color")
         .description("Notification text, including its opacity.").defaultValue(new SettingColor(236, 243, 252, 255)).build());
     private final ModuleToastInbox inbox = new ModuleToastInbox(ModuleToastFeed.INSTANCE.history);
     private final ModuleToastTimeline timeline = inbox.timeline;
-    private final ModuleToastPainter painter = new ModuleToastPainter();
+    private final HudGlowPanel glow = new HudGlowPanel(settings.createGroup("Glow"), () -> style.get() == GlassStyle.Glow);
+    private final ModuleToastPainter painter = new ModuleToastPainter(glow);
 
     public ModuleToastHud() {
         super(INFO);
@@ -76,10 +78,16 @@ public final class ModuleToastHud extends HudElement {
         double stride = cardHeight + 8 * s;
         double h = maximum.get() * stride - 8 * s;
         double pad = 7 * s;
+        if (style.get() == GlassStyle.Glow) {
+            double outset = glow.outset(s);
+            stride += 2 * outset;
+            h = maximum.get() * stride - 8 * s - 2 * outset;
+            pad = Math.max(pad, outset);
+        }
         setSize(w + pad * 2, h + pad * 2);
         long now = System.nanoTime();
         inbox.read(boundOnly.get());
-        if (blur.get()) ModuleToastBlur.INSTANCE.begin(blurStrength.get());
+        if (blur.get() && style.get() != GlassStyle.Glow) HudBackgroundBlur.INSTANCE.begin(blurStrength.get());
         timeline.update(now, maximum.get(), duration.get());
         if (HudEditing.active()) {
             int count = Math.min(2, maximum.get());
