@@ -13,7 +13,8 @@ final class HunterFinishSelection extends Action {
 
     @Override protected NodeResult onActionTick(TickContext ctx) {
         route.selection().complete();
-        route.branchControl().acquireNearestAfterEnd(route.branch().heading(), true);
+        Double mission = route.acquisition().missionHeading();
+        route.branchControl().acquireNearestAfterEnd(mission != null ? mission : route.branch().heading(), true);
         return Success.INSTANCE;
     }
 }
