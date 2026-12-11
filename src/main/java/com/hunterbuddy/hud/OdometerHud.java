@@ -1,6 +1,7 @@
 package com.hunterbuddy.hud;
 
 import com.hunterbuddy.HunterBuddyAddon;
+import com.hunterbuddy.hud.glass.GlassPanel;
 import com.hunterbuddy.hud.glass.HudGlowPanel;
 import com.hunterbuddy.util.HudPulse;
 import com.hunterbuddy.util.LifetimeStats;
@@ -110,7 +111,7 @@ public class OdometerHud extends HudElement {
         .name("value-color").description("The numbers in that line.")
         .defaultValue(new SettingColor(255, 255, 255, 255)).build());
 
-    private final HudGlowPanel panel = new HudGlowPanel(sgPanel);
+    private final GlassPanel panel = GlassPanel.preservingLayout(sgGeneral, settings.createGroup("Glass"), sgPanel);
 
     /**
      * Last distances seen, so a milestone fires on the crossing rather than on the condition.

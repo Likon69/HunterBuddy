@@ -1,8 +1,10 @@
 package com.hunterbuddy.hud;
 
 import com.hunterbuddy.HunterBuddyAddon;
-import com.hunterbuddy.modules.SpawnerDetector;
+import com.hunterbuddy.hud.glass.GlassPanel;
 import com.hunterbuddy.hud.glass.HudGlowPanel;
+import com.hunterbuddy.hud.text.HudText;
+import com.hunterbuddy.modules.SpawnerDetector;
 import java.util.ArrayList;
 import java.util.List;
 import meteordevelopment.meteorclient.MeteorClient;
@@ -14,7 +16,6 @@ import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.hud.HudElement;
 import meteordevelopment.meteorclient.systems.hud.HudElementInfo;
-import com.hunterbuddy.hud.text.HudText;
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
@@ -68,7 +69,7 @@ public class SpawnerFarmHud extends HudElement {
         .name("state-color").description("The automaton's current state line.")
         .defaultValue(new SettingColor(120, 240, 255, 255)).build());
 
-    private final HudGlowPanel panel = new HudGlowPanel(sgPanel);
+    private final GlassPanel panel = GlassPanel.preservingLayout(sgGeneral, settings.createGroup("Glass"), sgPanel);
 
     private record Row(String label, String value, ItemStack icon) {}
 

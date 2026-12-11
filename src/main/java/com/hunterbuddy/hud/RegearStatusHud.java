@@ -2,6 +2,7 @@ package com.hunterbuddy.hud;
 
 import com.hunterbuddy.HunterBuddyAddon;
 import com.hunterbuddy.modules.AutoFlyingRegear;
+import com.hunterbuddy.hud.glass.GlassPanel;
 import com.hunterbuddy.hud.glass.HudGlowPanel;
 import com.hunterbuddy.util.HudPulse;
 import com.hunterbuddy.util.LifetimeStats;
@@ -162,7 +163,7 @@ public class RegearStatusHud extends HudElement {
         .name("muted-color").description("Labels, separators, the counters, the idle ledger and the upcoming stations.")
         .defaultValue(new SettingColor(150, 150, 150, 255)).build());
 
-    private final HudGlowPanel panel = new HudGlowPanel(sgPanel);
+    private final GlassPanel panel = GlassPanel.preservingLayout(sgGeneral, settings.createGroup("Glass"), sgPanel);
 
     private final HudPulse.Tracker pulse = new HudPulse.Tracker();
     private long lastFrameNanos;

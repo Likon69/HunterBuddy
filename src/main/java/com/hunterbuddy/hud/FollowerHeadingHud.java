@@ -1,6 +1,7 @@
 package com.hunterbuddy.hud;
 
 import com.hunterbuddy.HunterBuddyAddon;
+import com.hunterbuddy.hud.glass.GlassPanel;
 import com.hunterbuddy.hud.glass.HudGlowPanel;
 import com.hunterbuddy.util.TravelFormat;
 import com.hunterbuddy.util.HudPulse;
@@ -97,7 +98,7 @@ public class FollowerHeadingHud extends HudElement {
         .name("foot-color").description("The line under the tape.")
         .defaultValue(new SettingColor(255, 255, 255, 255)).build());
 
-    private final HudGlowPanel panel = new HudGlowPanel(sgPanel);
+    private final GlassPanel panel = GlassPanel.preservingLayout(sgGeneral, settings.createGroup("Glass"), sgPanel);
 
     private final HudPulse.Tracker pulse = new HudPulse.Tracker();
     private long lastFrameNanos;

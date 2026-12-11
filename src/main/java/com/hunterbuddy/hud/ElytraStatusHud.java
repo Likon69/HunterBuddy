@@ -2,6 +2,7 @@ package com.hunterbuddy.hud;
 
 import com.hunterbuddy.HunterBuddyAddon;
 import com.hunterbuddy.util.ElytraFlightMath;
+import com.hunterbuddy.hud.glass.GlassPanel;
 import com.hunterbuddy.hud.glass.HudGlowPanel;
 import java.util.ArrayList;
 import java.util.List;
@@ -170,7 +171,7 @@ public class ElytraStatusHud extends HudElement {
    );
 
    private final SettingGroup sgPanel = settings.createGroup("Panel");
-   private final HudGlowPanel panel = new HudGlowPanel(this.sgPanel);
+   private final GlassPanel panel = GlassPanel.preservingLayout(this.sgGeneral, settings.createGroup("Glass"), this.sgPanel);
 
    /**
     * Segments queued for this frame, so the panel can be sized and drawn under them.

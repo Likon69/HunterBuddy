@@ -3,6 +3,7 @@ package com.hunterbuddy.hud;
 import com.hunterbuddy.HunterBuddyAddon;
 import com.hunterbuddy.modules.regear.util.BaritoneHelper;
 import com.hunterbuddy.util.ElytraFlightMath;
+import com.hunterbuddy.hud.glass.GlassPanel;
 import com.hunterbuddy.hud.glass.HudGlowPanel;
 import com.hunterbuddy.util.HudPulse;
 import java.util.HashMap;
@@ -208,7 +209,7 @@ public class TravelHud extends HudElement {
     private double lastFrameSeconds = 0.016;
 
     private final SettingGroup sgPanel = settings.createGroup("Panel");
-    private final HudGlowPanel panel = new HudGlowPanel(this.sgPanel);
+    private final GlassPanel panel = GlassPanel.preservingLayout(this.sgGeneral, settings.createGroup("Glass"), this.sgPanel);
 
     public TravelHud() {
         super(INFO);

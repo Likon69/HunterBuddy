@@ -38,6 +38,10 @@ public final class HudGlowPanel {
     }
 
     public HudGlowPanel(SettingGroup group, IVisible shown) {
+        this(group, shown, shown);
+    }
+
+    public HudGlowPanel(SettingGroup group, IVisible shown, IVisible paddingShown) {
         background = group.add(new BoolSetting.Builder()
             .name("background")
             .description("Draw a translucent panel behind the line.")
@@ -50,7 +54,7 @@ public final class HudGlowPanel {
 
         padding = group.add(new DoubleSetting.Builder()
             .name("padding").description("Space between the text and the edge of the panel.")
-            .defaultValue(4.0).min(0.0).max(20.0).sliderRange(0.0, 12.0).visible(shown).build());
+            .defaultValue(4.0).min(0.0).max(20.0).sliderRange(0.0, 12.0).visible(paddingShown).build());
 
         glow = group.add(new BoolSetting.Builder()
             .name("glow").description("Soft halo around the panel.")

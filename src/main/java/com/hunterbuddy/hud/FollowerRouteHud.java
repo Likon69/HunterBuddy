@@ -1,6 +1,7 @@
 package com.hunterbuddy.hud;
 
 import com.hunterbuddy.HunterBuddyAddon;
+import com.hunterbuddy.hud.glass.GlassPanel;
 import com.hunterbuddy.hud.glass.HudGlowPanel;
 import com.hunterbuddy.util.TravelFormat;
 import com.hunterbuddy.util.HudPulse;
@@ -120,7 +121,7 @@ public class FollowerRouteHud extends HudElement {
         .name("skip-color").description("The cross on a milestone that was skipped rather than reached.")
         .defaultValue(new SettingColor(150, 165, 185, 255)).build());
 
-    private final HudGlowPanel panel = new HudGlowPanel(sgPanel);
+    private final GlassPanel panel = GlassPanel.preservingLayout(sgGeneral, settings.createGroup("Glass"), sgPanel);
 
     private static final double LANE_HEIGHT = 20.0;
 

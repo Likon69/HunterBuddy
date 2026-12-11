@@ -1,7 +1,9 @@
 package com.hunterbuddy.hud;
 
 import com.hunterbuddy.HunterBuddyAddon;
+import com.hunterbuddy.hud.glass.GlassPanel;
 import com.hunterbuddy.hud.glass.HudGlowPanel;
+import com.hunterbuddy.hud.text.HudText;
 import com.hunterbuddy.util.HudPulse;
 import com.hunterbuddy.util.TpsSampler;
 import meteordevelopment.meteorclient.MeteorClient;
@@ -13,18 +15,10 @@ import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.hud.HudElement;
 import meteordevelopment.meteorclient.systems.hud.HudElementInfo;
-import com.hunterbuddy.hud.text.HudText;
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 
-/**
- * A minute of server TPS drawn as a heart trace.
- *
- * <p>The trace is the real sampled history; the cardiogram dressing on top is honest theatre —
- * a beat whose tempo follows the tick rate, so a struggling server audibly (visibly) slows,
- * and a flatline the moment ticks stop arriving, which is the one signal 2b2t sends most.
- */
 public class TpsCardiogramHud extends HudElement {
     public static final HudElementInfo<TpsCardiogramHud> INFO = new HudElementInfo<>(
         HunterBuddyAddon.HUD_GROUP, "TpsCardiogram",
@@ -104,7 +98,7 @@ public class TpsCardiogramHud extends HudElement {
         .name("grid-color").description("The vertical rules.")
         .defaultValue(new SettingColor(110, 240, 130, 28)).build());
 
-    private final HudGlowPanel panel = new HudGlowPanel(sgPanel);
+    private final GlassPanel panel = GlassPanel.preservingLayout(sgGeneral, settings.createGroup("Glass"), sgPanel);
     private final HudPulse.Tracker pulse = new HudPulse.Tracker();
 
     public TpsCardiogramHud() {
@@ -181,16 +175,10 @@ public class TpsCardiogramHud extends HudElement {
                 prevY = py;
             }
         }
-
-        // The flatline is drawn as what it is: the trace pinned at the level ticks stopped at,
-        // extended from the right edge for as long as the silence has lasted.
         if (flatlined) {
             double flatW = Math.min(w, sinceLastTick / 60.0 * w);
             double flatY = traceY(0.0f, top, traceH) - 1.0;
             SettingColor flat = flatlineColor.get();
-
-            // Blinking rather than glowing: a steady red bar becomes part of the furniture within
-            // a minute, and this is the one reading that should stay uncomfortable.
             int alpha = flatlineBlink.get() ? (int) (flat.a * blink()) : flat.a;
             renderer.quad(left + w - flatW, flatY, flatW, 2.0, new Color(flat.r, flat.g, flat.b, alpha));
         }
@@ -230,12 +218,6 @@ public class TpsCardiogramHud extends HudElement {
         return top + 2.0 + (1.0 - norm) * (traceH - 4.0);
     }
 
-    /**
-     * The QRS spike sweeping the trace, its tempo set by the tick rate itself.
-     *
-     * <p>At twenty TPS it beats once a second; at ten, every two. Decoration, but decoration
-     * that carries the number — you feel the server slowing before you read it.
-     */
     private void drawBeat(HudRenderer renderer, double left, double top, double w, double traceH, float current) {
         double period = 1000.0 * (20.0 / Math.max(2.0f, current));
         double phase = (System.currentTimeMillis() % (long) period) / period;
@@ -245,10 +227,6 @@ public class TpsCardiogramHud extends HudElement {
         double baseY = top + traceH * 0.55;
 
         SettingColor color = traceColor.get();
-
-        // The trail is drawn first so the live spike sits on top of it, and each ghost is a copy
-        // of the spike a moment further back — the shape is the same, only fainter, which reads as
-        // the same mark moving rather than as several marks.
         if (beatGlow.get()) {
             int ghosts = animationStyle.get() == HudPulse.Style.Lively ? 4 : 2;
 
@@ -264,7 +242,6 @@ public class TpsCardiogramHud extends HudElement {
         drawSpike(renderer, beatX, baseY, amp, left, w, new Color(color.r, color.g, color.b, 235));
     }
 
-    /** One QRS mark. Clipped to the trace, so nothing is ever drawn past the right edge. */
     private void drawSpike(HudRenderer renderer, double beatX, double baseY, double amp,
                            double left, double w, Color color) {
         if (beatX + 7.0 > left + w) return;
@@ -274,12 +251,10 @@ public class TpsCardiogramHud extends HudElement {
         renderer.line(beatX + 4.0, baseY + amp * 0.5, beatX + 7.0, baseY, color);
     }
 
-    /** A slow sine on the clock, for a figure that should look alive while it is unwell. */
     private static double breath() {
         return 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(System.currentTimeMillis() / 380.0));
     }
 
-    /** Faster and deeper than the breath: this one is meant to nag. */
     private double blink() {
         double depth = animationStyle.get() == HudPulse.Style.Lively ? 0.75 : 0.45;
         double period = animationStyle.get() == HudPulse.Style.Lively ? 240.0 : 380.0;
@@ -292,7 +267,6 @@ public class TpsCardiogramHud extends HudElement {
         return tx + HudText.textWidth(renderer, s, shadow, scale);
     }
 
-    /** A value in a reserved slot sized by a template, so the row holds still as digits roll. */
     private double fixed(HudRenderer renderer, String s, String template, double tx, double ty,
                          Color color, boolean shadow, double scale) {
         HudText.text(renderer, s, tx, ty, color, shadow, scale);

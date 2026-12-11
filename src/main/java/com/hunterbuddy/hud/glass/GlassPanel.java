@@ -20,24 +20,38 @@ public final class GlassPanel {
     private final Setting<SettingColor> background;
     private final Setting<SettingColor> accent;
     private final HudGlowPanel glow;
+    private final boolean preserveLayout;
 
     public GlassPanel(SettingGroup general, SettingGroup panel, SettingGroup glowGroup) {
+        this(general, panel, glowGroup, "style", GlassStyle.Glass, false);
+    }
+
+    public static GlassPanel preservingLayout(SettingGroup general, SettingGroup panel, SettingGroup glowGroup) {
+        return new GlassPanel(general, panel, glowGroup, "background-style", GlassStyle.Glow, true);
+    }
+
+    private GlassPanel(SettingGroup general, SettingGroup panel, SettingGroup glowGroup,
+                       String styleName, GlassStyle defaultStyle, boolean preserveLayout) {
+        this.preserveLayout = preserveLayout;
+        String prefix = preserveLayout ? "glass-" : "";
         style = general.add(new EnumSetting.Builder<GlassStyle>()
-            .name("style").description("Glass: rounded glass card. Flat: square flat panel. Glow: translucent panel with a neon halo.")
-            .defaultValue(GlassStyle.Glass).build());
+            .name(styleName).description("Glass: rounded glass card. Flat: square flat panel. Glow: translucent panel with a neon halo.")
+            .defaultValue(defaultStyle).build());
         scale = panel.add(new DoubleSetting.Builder()
-            .name("scale").description("Scale of the panel and spacing, independent of text size.")
+            .name(prefix + "scale").description(preserveLayout ? "Scale of background corners and borders without moving content."
+                : "Scale of the panel and spacing, independent of text size.")
             .defaultValue(1).min(0.5).sliderRange(0.5, 3).visible(this::glass).build());
         blur = panel.add(new BoolSetting.Builder()
-            .name("background-blur").description("Blur the actual scene behind the card.")
+            .name(prefix + "background-blur").description("Blur the actual scene behind the card.")
             .defaultValue(true).visible(this::glass).build());
         background = panel.add(new ColorSetting.Builder()
-            .name("background").description("Card background color and opacity.")
+            .name(prefix + "background").description("Card background color and opacity.")
             .defaultValue(new SettingColor(17, 24, 35, 222)).visible(this::glass).build());
         accent = panel.add(new ColorSetting.Builder()
-            .name("accent-color").description("Card accent color while everything is fine.")
+            .name(prefix + "accent-color").description("Card accent color while everything is fine.")
             .defaultValue(new SettingColor(126, 200, 255, 235)).visible(this::glass).build());
-        glow = new HudGlowPanel(glowGroup, () -> style.get() == GlassStyle.Glow);
+        glow = new HudGlowPanel(glowGroup, () -> style.get() == GlassStyle.Glow,
+            () -> preserveLayout || style.get() == GlassStyle.Glow);
     }
 
     private boolean glass() {
@@ -49,7 +63,7 @@ public final class GlassPanel {
     }
 
     public double padding() {
-        if (!glass()) return glow.padding();
+        if (!glass() || preserveLayout) return glow.padding();
         return GlassPainter.inset(scale());
     }
 
@@ -86,9 +100,9 @@ public final class GlassPanel {
         if (flat) painter.flatCard(renderer, left, top, w, h, s, opacity, background.get());
         else {
             painter.card(renderer, left, top, w, h, s, opacity, true, background.get());
-            painter.accentBar(renderer, left, top, h, s, opacity, tint);
+            if (!preserveLayout) painter.accentBar(renderer, left, top, h, s, opacity, tint);
         }
-        if (severity != HudGlowPanel.Severity.OK) {
+        if (severity != HudGlowPanel.Severity.OK || preserveLayout && !flat) {
             painter.outline(renderer, left, top, w, h, radius, 0.8 * s, painter.tint(tint, 0.55 * opacity));
         }
     }

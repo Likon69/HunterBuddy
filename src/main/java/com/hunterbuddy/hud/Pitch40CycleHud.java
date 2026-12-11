@@ -1,9 +1,11 @@
 package com.hunterbuddy.hud;
 
 import com.hunterbuddy.HunterBuddyAddon;
+import com.hunterbuddy.hud.glass.GlassPanel;
+import com.hunterbuddy.hud.glass.HudGlowPanel;
+import com.hunterbuddy.hud.text.HudText;
 import com.hunterbuddy.modules.Pitch40;
 import com.hunterbuddy.modules.Pitch40Classic;
-import com.hunterbuddy.hud.glass.HudGlowPanel;
 import com.hunterbuddy.util.HudPulse;
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.settings.BoolSetting;
@@ -13,19 +15,11 @@ import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.hud.HudElement;
 import meteordevelopment.meteorclient.systems.hud.HudElementInfo;
-import com.hunterbuddy.hud.text.HudText;
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 
-/**
- * The pitch40 cycle drawn as the wave it is, with the flight's position on it.
- *
- * <p>ElytraStatus already gives the numbers; what it cannot give is rhythm. One period of the
- * climb-and-dive is drawn once, the current altitude is placed on whichever half the module says
- * it is in, and the eye reads "where in the breath am I" without any arithmetic.
- */
 public class Pitch40CycleHud extends HudElement {
     public static final HudElementInfo<Pitch40CycleHud> INFO = new HudElementInfo<>(
         HunterBuddyAddon.HUD_GROUP, "Pitch40Cycle",
@@ -85,7 +79,7 @@ public class Pitch40CycleHud extends HudElement {
         .name("floor-color").description("The lower bound line.")
         .defaultValue(new SettingColor(255, 80, 80, 110)).build());
 
-    private final HudGlowPanel panel = new HudGlowPanel(sgPanel);
+    private final GlassPanel panel = GlassPanel.preservingLayout(sgGeneral, settings.createGroup("Glass"), sgPanel);
     private final HudPulse.Tracker pulse = new HudPulse.Tracker();
 
     private long lastFrameAt = System.currentTimeMillis();
@@ -115,12 +109,8 @@ public class Pitch40CycleHud extends HudElement {
             upper = bounds[1];
             altitude = MeteorClient.mc.player.getY();
             verticalSpeed = pulse.ease("vy", MeteorClient.mc.player.getVelocity().y * 20.0, dt, 0.4);
-            // Climb vs dive from actual vertical velocity, so the marker reads the same for both
-            // Pitch40 and Pitch40Classic without either exposing an internal cycle flag.
             climbing = verticalSpeed >= 0.0;
         } else if (HudEditing.active()) {
-            // A cycle that runs by itself, so the element can be judged and placed without a
-            // flight behind it.
             lower = 120.0;
             upper = 260.0;
             double phase = (now % 8000L) / 8000.0;
@@ -155,8 +145,6 @@ public class Pitch40CycleHud extends HudElement {
 
         drawBoundLine(renderer, left, top, w, ceilingColor.get());
         drawBoundLine(renderer, left, top + curveH, w, floorColor.get());
-
-        // One period of 1-cos: altitude low at both ends, high in the middle of the climb half.
         double prevX = left;
         double prevY = waveY(0.0, top, curveH);
         for (int i = 1; i <= CURVE_SEGMENTS; i++) {
@@ -167,10 +155,6 @@ public class Pitch40CycleHud extends HudElement {
             prevX = px;
             prevY = py;
         }
-
-        // The marker sits at the exact parameter whose wave altitude matches the real one, on
-        // the half the module says the flight is in — so it runs left to right through a climb
-        // and keeps running, not jumping, into the dive.
         double tOnCurve = Math.acos(1.0 - 2.0 * norm) / (Math.PI * 2.0);
         double t = climbing ? tOnCurve : 1.0 - tOnCurve;
         double markerX = left + t * w;
@@ -199,12 +183,7 @@ public class Pitch40CycleHud extends HudElement {
         setSize(w + pad * 2.0, h + pad * 2.0);
     }
 
-    /** {floor, ceiling} from whichever pitch40 module is active, or null if neither is. */
     private double[] activeBounds() {
-        // ElytraAutoFly first, because it is the one that owns a cycle. It drives Pitch40Classic
-        // itself — on to climb, off to descend — so asking Pitch40Classic instead made the
-        // element vanish for the whole descent, exactly half of every cycle. Its own two
-        // altitudes are the window, and they hold steady through both phases.
         com.hunterbuddy.modules.ElytraAutoFly autoFly =
             Modules.get().get(com.hunterbuddy.modules.ElytraAutoFly.class);
         if (autoFly != null && autoFly.isActive()) {
@@ -224,7 +203,6 @@ public class Pitch40CycleHud extends HudElement {
         return null;
     }
 
-    /** Ordered low-to-high, so a module whose bounds are set either way round still draws right. */
     private static double[] orderBounds(double a, double b) {
         return new double[]{Math.min(a, b), Math.max(a, b)};
     }
@@ -234,7 +212,6 @@ public class Pitch40CycleHud extends HudElement {
         return top + (1.0 - norm) * curveH;
     }
 
-    /** Dashes drawn by hand: four on, three off. The renderer has lines and nothing dashed. */
     private void drawBoundLine(HudRenderer renderer, double left, double y, double w, SettingColor color) {
         for (double px = 0.0; px < w; px += 7.0) {
             renderer.line(left + px, y, left + Math.min(px + 4.0, w), y, color);
@@ -253,8 +230,6 @@ public class Pitch40CycleHud extends HudElement {
 
     private HudGlowPanel.Severity severity(boolean live, double altitude, double lower, double upper) {
         if (!live) return HudGlowPanel.Severity.OK;
-
-        // The module's own emergency threshold: ten under the floor is where it panic-boosts.
         if (altitude < lower - 10.0) return HudGlowPanel.Severity.CRITICAL;
         if (altitude < lower - 5.0 || altitude > upper + 5.0) return HudGlowPanel.Severity.WARN;
 
@@ -279,7 +254,6 @@ public class Pitch40CycleHud extends HudElement {
         return tx + HudText.textWidth(renderer, s, shadow, scale);
     }
 
-    /** Draws a value inside a reserved width, so the line does not tremble as digits change. */
     private double value(HudRenderer renderer, String s, double tx, double ty,
                          Color color, boolean shadow, double scale, double reserved) {
         HudText.text(renderer, s, tx, ty, color, shadow, scale);
