@@ -163,6 +163,7 @@ public class HunterBuddyAddon extends MeteorAddon {
         Modules.get().add(new Pitch40());
         Modules.get().add(new Pitch40Classic());
         Modules.get().add(new RocketFly());
+        Modules.get().add(new com.hunterbuddy.modules.TridentFly());
         Modules.get().add(new HeadingLock());
         Modules.get().add(new AreaLoader());
         Modules.get().add(new GrimAirPlace());

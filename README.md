@@ -128,7 +128,7 @@ All of them are in the TreeJava module. Many tuning settings only show when `hun
 
 Only modules registered by `HunterBuddyAddon` are listed below. Source files that are present but deliberately not registered are not documented as available modules.
 
-### Hunt (17)
+### Hunt (18)
 
 Stash hunting, trail and waypoint travel, elytra flight, and world reconnaissance.
 
@@ -150,6 +150,7 @@ Stash hunting, trail and waypoint travel, elytra flight, and world reconnaissanc
 | `visual-range-notifier` | Alerts when players enter or leave visual range, when chosen items lie on the ground, and on nearby end crystal or respawn anchor activity. Sends to chat, sound or Discord, which can also report your death and disconnects. Tracked items (`tracked-items`) also get a beam and a marker cube (`item-beam`, on by default; `beam-color`, `beam-height`, `through-walls`), and `beam-labels` names the five closest ones more than 16 blocks away with their count and distance. |
 | `waypoint-follower` | Follows Xaero waypoints whose name starts with `waypoint-prefix` (`Hunt_` by default), in order or closest first, with a flight mode per dimension: RocketFly, Pitch40, Baritone elytra or None (manual) in the Overworld (`overworld-flight-mode`) and the End (`end-flight-mode`), and Baritone or None in the Nether (`nether-flight-mode`). With `land-on-arrival` (on by default) it lands at the last waypoint with Baritone's safe landing instead of gliding on, and gives up after `landing-timeout` seconds. `manual-override` (on by default) hands control back while you move the mouse or hold a movement key and takes it again after `manual-override-delay` seconds without input. `waypoint-label` draws the distance and time left above the current waypoint, with the same for the last waypoint on a second line (`label-final-destination`). At the end it stops, switches off or leaves the server. `seed-route` can lay the waypoints along a mapped trail for you. |
 | `highway-taxi` | Travels along Nether highways to your Xaero temporary waypoints, oldest first, and removes each one on arrival. Place a temporary waypoint on the Xaero map, then enable it. `render-path-on-map` draws the path on the Xaero maps and needs XaeroPlus. |
+| `trident-fly` | **Experimental.** Flies with a Riptide trident in open air, using a temporary block and a water bucket under the player. It needs a Riptide trident and a water bucket in the hotbar. With `baritone-boost` Baritone steers its elytra path while this module supplies the thrust instead of fireworks. With `debug-log` it records flight measurements. |
 | `TreeJava` | Runs the HunterBot or FarmerBuddy behavior trees. See the HunterBot section above. |
 
 ### Visuals (14)

@@ -1,0 +1,228 @@
+package com.hunterbuddy.modules.tridentfly;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonNull;
+import com.google.gson.JsonObject;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.ShapeContext;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.world.ClientWorld;
+import net.minecraft.network.packet.Packet;
+import net.minecraft.network.packet.s2c.play.BlockUpdateS2CPacket;
+import net.minecraft.network.packet.s2c.play.ChunkDeltaUpdateS2CPacket;
+import net.minecraft.network.packet.s2c.play.PlayerActionResponseS2CPacket;
+import net.minecraft.network.packet.s2c.play.PlayerPositionLookS2CPacket;
+import net.minecraft.network.packet.s2c.play.PositionFlag;
+import net.minecraft.registry.Registries;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+
+public final class TridentSupportTrace {
+    private final MinecraftClient mc;
+    private final ClientWorld world;
+    private final Vec3d origin;
+    private final long started;
+    private long nextPlacement;
+    private volatile Placement placement;
+
+    private static final class Placement {
+        final long id;
+        final long attempt;
+        final BlockPos support;
+        final BlockPos above;
+        Integer blockSequence;
+        Integer bucketSequence;
+        Integer confirmedSequence;
+        boolean blockConfirmed;
+        boolean bucketConfirmed;
+        volatile boolean complete;
+
+        Placement(long id, long attempt, BlockPos support) {
+            this.id = id;
+            this.attempt = attempt;
+            this.support = support.toImmutable();
+            this.above = support.up();
+        }
+    }
+
+    record Received(Placement placement, long nanos, BlockPos pos, BlockState state, Integer sequence) {}
+
+    TridentSupportTrace(MinecraftClient mc, Vec3d origin, long started) {
+        this.mc = mc;
+        this.world = mc.world;
+        this.origin = origin;
+        this.started = started;
+    }
+
+    JsonObject prepare(BlockPos support, boolean realSupport, long attempt) {
+        Placement next = new Placement(++nextPlacement, attempt, support);
+        JsonObject result = identity(next);
+        result.addProperty("beforeSendNs", System.nanoTime() - started);
+        result.addProperty("realSupport", realSupport);
+        result.add("supportBefore", snapshot(next.support));
+        result.add("aboveBefore", snapshot(next.above));
+        placement = next;
+        return result;
+    }
+
+    JsonObject sequence(String role, int sequence) {
+        Placement current = placement;
+        if (current == null) return null;
+        if (role.equals("block")) {
+            current.blockSequence = sequence;
+            return null;
+        }
+        if (!role.equals("bucket")) throw new IllegalArgumentException();
+        current.bucketSequence = sequence;
+        JsonObject result = identity(current);
+        result.add("blockSequence", number(current.blockSequence));
+        result.add("bucketSequence", number(current.bucketSequence));
+        result.addProperty("observation", "allocated_request_sequence_after_send_call");
+        return result;
+    }
+
+    void receive(Packet<?> packet, long nanos, Consumer<Received> sink) {
+        Placement current = placement;
+        if (current == null) return;
+        if (packet instanceof BlockUpdateS2CPacket update) {
+            capture(current, nanos, update.getPos(), update.getState(), sink);
+        } else if (packet instanceof ChunkDeltaUpdateS2CPacket update) {
+            update.visitUpdates((pos, state) -> capture(current, nanos, pos, state, sink));
+        } else if (packet instanceof PlayerActionResponseS2CPacket ack && !current.complete) {
+            sink.accept(new Received(current, nanos, null, null, ack.sequence()));
+        }
+    }
+
+    private void capture(Placement current, long nanos, BlockPos pos, BlockState state, Consumer<Received> sink) {
+        if (!pos.equals(current.support) && !pos.equals(current.above)) return;
+        sink.accept(new Received(current, nanos, pos.toImmutable(), state, null));
+    }
+
+    void observe(Received event, BiConsumer<String, JsonObject> sink) {
+        if (event.sequence != null) {
+            acknowledge(event, sink);
+            return;
+        }
+        JsonObject result = identity(event.placement);
+        result.addProperty("receivedNs", event.nanos - started);
+        result.add("cellRelative", relative(Vec3d.of(event.pos)));
+        result.addProperty("cellRole", event.pos.equals(event.placement.support) ? "support" : "above");
+        result.add("announcedState", state(event.state));
+        result.add("lastRelevantAcknowledgedSequence", number(event.placement.confirmedSequence));
+        result.addProperty("blockUpdateCarriesSequence", false);
+        sink.accept("TF_SUPPORT_BLOCK_UPDATE", result);
+    }
+
+    private void acknowledge(Received event, BiConsumer<String, JsonObject> sink) {
+        Placement current = event.placement;
+        boolean block = current.blockSequence != null && event.sequence >= current.blockSequence;
+        boolean bucket = current.bucketSequence != null && event.sequence >= current.bucketSequence;
+        if ((!block || current.blockConfirmed) && (!bucket || current.bucketConfirmed)) return;
+        current.blockConfirmed |= block;
+        current.bucketConfirmed |= bucket;
+        current.confirmedSequence = event.sequence;
+        current.complete = (current.blockSequence == null || current.blockConfirmed) && current.bucketConfirmed;
+        JsonObject result = identity(current);
+        result.addProperty("receivedNs", event.nanos - started);
+        result.addProperty("confirmedUpToSequence", event.sequence);
+        result.add("blockSequence", number(current.blockSequence));
+        result.add("bucketSequence", number(current.bucketSequence));
+        result.addProperty("blockSequenceCoveredByAck", current.blockConfirmed);
+        result.addProperty("bucketSequenceCoveredByAck", current.bucketConfirmed);
+        result.addProperty("meaning", "sequence_range_acknowledged_not_placement_accepted");
+        sink.accept("TF_SUPPORT_ACK", result);
+    }
+
+    JsonObject setback(PlayerPositionLookS2CPacket packet) {
+        JsonObject result = new JsonObject();
+        result.add("teleportTargetFromPacket", target(packet));
+        result.addProperty("clientStateSampleNs", System.nanoTime() - started);
+        Placement current = placement;
+        if (current == null) {
+            result.add("trackedSupport", JsonNull.INSTANCE);
+        } else {
+            JsonObject support = identity(current);
+            support.add("clientState", snapshot(current.support));
+            result.add("trackedSupport", support);
+        }
+        if (mc.player != null && mc.world == world) {
+            BlockPos feet = BlockPos.ofFloored(mc.player.getX(), Math.nextDown(mc.player.getBoundingBox().minY), mc.player.getZ());
+            result.add("clientImmediatelyBelowFeet", snapshot(feet));
+        } else result.add("clientImmediatelyBelowFeet", JsonNull.INSTANCE);
+        return result;
+    }
+
+    private JsonObject target(PlayerPositionLookS2CPacket packet) {
+        Vec3d position = packet.change().position();
+        boolean x = packet.relatives().contains(PositionFlag.X);
+        boolean y = packet.relatives().contains(PositionFlag.Y);
+        boolean z = packet.relatives().contains(PositionFlag.Z);
+        JsonArray components = array(x ? position.x : position.x - origin.x,
+            y ? position.y : position.y - origin.y, z ? position.z : position.z - origin.z);
+        JsonArray modes = new JsonArray();
+        modes.add(x ? "offset_from_preteleport_position" : "session_relative_coordinate");
+        modes.add(y ? "offset_from_preteleport_position" : "session_relative_coordinate");
+        modes.add(z ? "offset_from_preteleport_position" : "session_relative_coordinate");
+        JsonArray flags = new JsonArray();
+        packet.relatives().stream().map(Enum::name).sorted().forEach(flags::add);
+        JsonObject result = TridentFlightTrace.data("teleportId", packet.teleportId(),
+            "positionComponents", components, "positionAxisModes", modes, "relativeFlags", flags);
+        result.add("sessionRelativeTarget", x || y || z ? JsonNull.INSTANCE : components.deepCopy());
+        result.addProperty("resolution", x || y || z ? "relative_offsets_preserved_base_not_sampled" : "absolute_packet_position");
+        return result;
+    }
+
+    private JsonObject snapshot(BlockPos pos) {
+        JsonObject result = new JsonObject();
+        result.add("cellRelative", relative(Vec3d.of(pos)));
+        if (world == null || mc.world != world || mc.player == null) {
+            result.addProperty("available", false);
+            return result;
+        }
+        boolean loaded = world.getChunkManager().isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4);
+        result.addProperty("available", loaded);
+        if (!loaded) return result;
+        BlockState block = world.getBlockState(pos);
+        result.add("state", state(block));
+        var collision = block.getCollisionShape(world, pos, ShapeContext.of(mc.player));
+        result.addProperty("collisionEmpty", collision.isEmpty());
+        JsonArray boxes = new JsonArray();
+        for (var box : collision.getBoundingBoxes()) {
+            boxes.add(array(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ));
+        }
+        result.add("collisionBoxesLocalToCell", boxes);
+        return result;
+    }
+
+    private JsonObject state(BlockState state) {
+        var fluid = state.getFluidState();
+        return TridentFlightTrace.data("block", Registries.BLOCK.getId(state.getBlock()).toString(),
+            "blockState", state.toString(), "fluid", Registries.FLUID.getId(fluid.getFluid()).toString(),
+            "fluidState", fluid.toString(), "fluidEmpty", fluid.isEmpty());
+    }
+
+    private JsonObject identity(Placement current) {
+        return TridentFlightTrace.data("placementId", current.id, "supportAttempt", current.attempt,
+            "supportCellRelative", relative(Vec3d.of(current.support)), "aboveCellRelative", relative(Vec3d.of(current.above)));
+    }
+
+    private JsonArray relative(Vec3d position) {
+        return array(position.x - origin.x, position.y - origin.y, position.z - origin.z);
+    }
+
+    private static JsonElement number(Integer value) {
+        return value == null ? JsonNull.INSTANCE : new com.google.gson.JsonPrimitive(value);
+    }
+
+    private static JsonArray array(double... values) {
+        JsonArray result = new JsonArray();
+        for (double value : values) {
+            if (Double.isFinite(value)) result.add(value);
+            else result.add(JsonNull.INSTANCE);
+        }
+        return result;
+    }
+}
