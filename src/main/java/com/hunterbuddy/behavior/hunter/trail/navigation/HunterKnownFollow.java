@@ -108,9 +108,9 @@ public final class HunterKnownFollow {
 
     private Optional<HunterFrontPath.Found> forwardPlan(HunterTrailMap map, String id, Way onward, int chunks, HunterFrontTerrain terrain, long here,
                                                        Predicate<HunterFrontPath.Found> usable, double mission, String reason) {
-        Way way = advances(onward, mission) ? onward : behind(map, chunks, terrain, mission);
+        Way way = advances(onward, mission) ? onward : behind(map, chunks, terrain, mission, reason);
         int known = reason.equals("off-branch") || reason.equals("gap") ? 0 : onward.ahead().size();
-        if (way == null) return stop(reason, known);
+        if (way == null) return reason.equals("fresh") ? turn(map, id, onward, chunks, terrain, here, usable, mission, known) : stop(reason, known);
         List<Long> cells = way.ahead().stream().takeWhile(terrain::inWindow).dropWhile(cell -> !HunterFrontPath.ahead(here, cell, mission)).toList();
         if (cells.isEmpty()) return stop(reason, known);
         long target = cells.getLast();
@@ -128,13 +128,33 @@ public final class HunterKnownFollow {
         return plan;
     }
 
+    private Optional<HunterFrontPath.Found> turn(HunterTrailMap map, String id, Way onward, int chunks, HunterFrontTerrain terrain, long here,
+                                                Predicate<HunterFrontPath.Found> usable, double mission, int known) {
+        long start = onward.line().getFirst();
+        long end = onward.ahead().getLast();
+        double dx = HunterCell.x(end) - HunterCell.x(start);
+        double dz = HunterCell.z(end) - HunterCell.z(start);
+        double length = Math.hypot(dx, dz);
+        double cosine = length == 0 ? 1 : (dx * Math.cos(mission) + dz * Math.sin(mission)) / length;
+        Way back = unflownBehind(map.behind(chunks), terrain);
+        if (!back.ahead().isEmpty() && HunterFrontPath.ahead(back.line().getFirst(), back.ahead().getLast(), mission)) return stop("fresh", known);
+        release();
+        long angle = Math.round(Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, cosine)))));
+        note("turn:" + id + ":" + end, () -> "KNOWN_TURN known=" + onward.ahead().size() + " mission=" + HunterDegrees.of(mission) + " angle=" + angle);
+        return path(id, start, onward.ahead(), terrain, here, usable);
+    }
+
     private boolean keeps(String id, long here, long target, double mission) {
         return id.equals(heldBranch) ? !HunterFrontPath.ahead(held, target, mission) : HunterFrontPath.ahead(here, held, mission);
     }
 
-    private Way behind(HunterTrailMap map, int chunks, HunterFrontTerrain terrain, double mission) {
+    private Way unflownBehind(List<Long> line, HunterFrontTerrain terrain) {
+        return new Way(line, knownAhead(line, terrain).stream().takeWhile(cell -> !followed.contains(cell)).toList());
+    }
+
+    private Way behind(HunterTrailMap map, int chunks, HunterFrontTerrain terrain, double mission, String reason) {
         List<Long> line = map.behind(chunks);
-        Way way = new Way(line, knownAhead(line, terrain));
+        Way way = reason.equals("fresh") ? unflownBehind(line, terrain) : new Way(line, knownAhead(line, terrain));
         return !way.ahead().isEmpty() && advances(way, mission) ? way : null;
     }
 
