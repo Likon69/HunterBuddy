@@ -136,12 +136,17 @@ public final class HunterKnownFollow {
         double dz = HunterCell.z(end) - HunterCell.z(start);
         double length = Math.hypot(dx, dz);
         double cosine = length == 0 ? 1 : (dx * Math.cos(mission) + dz * Math.sin(mission)) / length;
-        Way back = unflownBehind(map.behind(chunks), terrain);
-        if (!back.ahead().isEmpty() && HunterFrontPath.ahead(back.line().getFirst(), back.ahead().getLast(), mission)) return stop("fresh", known);
+        List<Long> behindLine = map.behind(chunks);
+        if (!followedBehind(behindLine)) return stop("fresh", known);
+        if (!HunterFrontPath.ahead(start, end, mission)) return stop("fresh", known);
         release();
         long angle = Math.round(Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, cosine)))));
         note("turn:" + id + ":" + end, () -> "KNOWN_TURN known=" + onward.ahead().size() + " mission=" + HunterDegrees.of(mission) + " angle=" + angle);
         return path(id, start, onward.ahead(), terrain, here, usable);
+    }
+
+    private boolean followedBehind(List<Long> behindLine) {
+        return behindLine.size() > 1 && followed.contains(behindLine.get(1));
     }
 
     private boolean keeps(String id, long here, long target, double mission) {
