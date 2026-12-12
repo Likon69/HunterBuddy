@@ -71,6 +71,8 @@ public final class HunterPilotGoals {
 
     private final HunterFrontGoal goals = new HunterFrontGoal();
     private final HunterFrontStall stall;
+    private double heldDistance;
+    private long heldSince;
 
     static final int FLIGHT_FAILURES_PER_GOAL = 3;
 
@@ -138,8 +140,23 @@ public final class HunterPilotGoals {
     private BlockPos adopt(BlockPos proposed, Sensors sensors) {
         if (destination != null && proposed.getX() == destination.getX() && proposed.getZ() == destination.getZ()
             && proposed.getY() < destination.getY() + HunterAirApproach.RETARGET_HEIGHT && keptStillUsable(sensors)) return destination;
+        if (destination != null && (proposed.getX() != destination.getX() || proposed.getZ() != destination.getZ()) && holding(sensors)) return destination;
         if (!proposed.equals(destination)) flewToDestination = failedGoal = failedEnded = false;
-        return destination = proposed.toImmutable();
+        destination = proposed.toImmutable();
+        heldDistance = position.blocksTo(destination);
+        heldSince = runState.clockTick();
+        return destination;
+    }
+
+    private boolean holding(Sensors sensors) {
+        if (failedGoal || !keptStillUsable(sensors) || unavailable(HunterPilotCourse.cellOf(destination))) return false;
+        double distance = position.blocksTo(destination);
+        long ticks = runState.clockTick() - heldSince;
+        if (distance <= heldDistance - BaritoneElytraTo.ARRIVAL_RANGE) return false;
+        if (ticks < HunterStallClock.STALL_TICKS) return true;
+        runtime.log("GOAL_HELD goal=" + destination.getX() + "," + destination.getY() + "," + destination.getZ()
+            + " ticks=" + ticks + " end=expired distance=" + Math.round(distance));
+        return false;
     }
 
     private void noteFlight(Sensors sensors) {
