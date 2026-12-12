@@ -16,19 +16,11 @@ public final class StashQualifier {
     }
 
     public boolean meetsThresholds(StashChunk chunk) {
-        if (isUnconstrained()) return true;
         if (reaches(chunk, StashType.STACKED_MINECART)) return true;
         for (StashType type : StashType.values()) {
             if (type != StashType.STACKED_MINECART && reaches(chunk, type)) return true;
         }
         return false;
-    }
-
-    private boolean isUnconstrained() {
-        for (StashType type : StashType.values()) {
-            if (type != StashType.STACKED_MINECART && thresholds.minimum(type) != 0) return false;
-        }
-        return true;
     }
 
     private boolean reaches(StashChunk chunk, StashType type) {

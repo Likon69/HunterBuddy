@@ -16,9 +16,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -28,6 +31,7 @@ public final class StashFileStore {
     private static final String LEGACY_FILE_NAME = "stashes-mlep.json";
     private static final String TEMP_SUFFIX = ".tmp";
 
+    private final Set<Path> blocked = new HashSet<>();
     private final Gson gson = new GsonBuilder().setPrettyPrinting().create();
     private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor(runnable -> {
         Thread thread = new Thread(runnable, "StashFinder-io");
@@ -36,22 +40,45 @@ public final class StashFileStore {
     });
 
     public List<StashChunk> read() {
-        Path file = readableFile();
-        if (!Files.exists(file)) return new ArrayList<>();
+        return read(file());
+    }
+
+    private synchronized List<StashChunk> read(Path target) {
+        Path file = readableFile(target);
+        if (Files.notExists(file)) {
+            blocked.remove(target);
+            return new ArrayList<>();
+        }
         try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
             List<StashChunk> loaded = gson.fromJson(reader, new TypeToken<List<StashChunk>>() { }.getType());
+            if (loaded == null) throw new IOException("Missing stash list");
             return restoreCoordinates(loaded);
-        } catch (Exception failure) {
-            return new ArrayList<>();
+        } catch (IOException | RuntimeException failure) {
+            HunterBuddyAddon.LOG.error("Error reading stash list {}", file, failure);
+            Path backup = file.resolveSibling(file.getFileName() + ".corrupt-" + System.currentTimeMillis() + "-" + UUID.randomUUID());
+            try {
+                Files.move(file, backup);
+                blocked.remove(target);
+                HunterBuddyAddon.LOG.warn("Moved unreadable stash list to {}", backup);
+            } catch (IOException | RuntimeException preserve) {
+                blocked.add(target);
+                HunterBuddyAddon.LOG.error("Cannot preserve stash list {}, writes blocked", file, preserve);
+            }
+            return null;
         }
     }
 
     public void writeComplete(List<StashChunk> snapshot) {
-        ioExecutor.execute(() -> write(snapshot));
+        Path target = file();
+        ioExecutor.execute(() -> write(target, snapshot));
     }
 
     public void writeMergedWithDisk(List<StashChunk> snapshot) {
-        ioExecutor.execute(() -> write(mergeWithDisk(snapshot)));
+        Path target = file();
+        ioExecutor.execute(() -> {
+            List<StashChunk> disk = read(target);
+            write(target, disk == null ? snapshot : mergeByPosition(disk, snapshot));
+        });
     }
 
     public static List<StashChunk> mergeByPosition(List<StashChunk> base, List<StashChunk> winners) {
@@ -61,12 +88,8 @@ public final class StashFileStore {
         return new ArrayList<>(merged.values());
     }
 
-    private List<StashChunk> mergeWithDisk(List<StashChunk> snapshot) {
-        return mergeByPosition(read(), snapshot);
-    }
-
-    private void write(List<StashChunk> chunks) {
-        Path file = file();
+    private synchronized void write(Path file, List<StashChunk> chunks) {
+        if (blocked.contains(file)) return;
         Path temporary = file.resolveSibling(file.getFileName() + TEMP_SUFFIX);
         try {
             Files.createDirectories(file.getParent());
@@ -79,8 +102,7 @@ public final class StashFileStore {
         }
     }
 
-    private static synchronized Path readableFile() {
-        Path file = file();
+    private static synchronized Path readableFile(Path file) {
         Path legacy = file.resolveSibling(LEGACY_FILE_NAME);
         if (Files.exists(file) || !Files.exists(legacy)) return file;
         try {
@@ -93,7 +115,6 @@ public final class StashFileStore {
     }
 
     private static List<StashChunk> restoreCoordinates(List<StashChunk> loaded) {
-        if (loaded == null) return new ArrayList<>();
         loaded.forEach(StashChunk::calculatePos);
         return new ArrayList<>(loaded);
     }

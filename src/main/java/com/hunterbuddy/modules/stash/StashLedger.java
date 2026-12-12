@@ -24,7 +24,9 @@ public final class StashLedger {
 
     public void ensureLoaded() {
         if (loaded) return;
-        List<StashChunk> merged = StashFileStore.mergeByPosition(store.read(), chunks);
+        List<StashChunk> disk = store.read();
+        if (disk == null) return;
+        List<StashChunk> merged = StashFileStore.mergeByPosition(disk, chunks);
         chunks.clear();
         chunks.addAll(merged);
         loaded = true;
