@@ -155,8 +155,9 @@ public final class HunterPilotGoals {
         if (distance <= heldDistance - BaritoneElytraTo.ARRIVAL_RANGE) return false;
         if (ticks < HunterStallClock.STALL_TICKS) return true;
         runtime.log("GOAL_HELD goal=" + destination.getX() + "," + destination.getY() + "," + destination.getZ()
-            + " ticks=" + ticks + " end=expired distance=" + Math.round(distance));
-        return false;
+            + " ticks=" + ticks + " end=kept distance=" + Math.round(distance));
+        heldSince = runState.clockTick();
+        return true;
     }
 
     private void noteFlight(Sensors sensors) {
