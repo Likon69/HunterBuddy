@@ -82,7 +82,8 @@ final class HunterReturnWhy {
             + " peek=" + peek + " forced=" + forced + " crossing=" + crossing + " arrived=" + arrived + " kept=" + kept
             + " known=" + (known.isEmpty() ? "none" : known) + " ahead=" + (ahead == NOT_EVALUATED ? "na" : ahead + ":" + (picked ? "picked" : "none"))
             + " gap=" + number(gap) + " gliding=" + (gliding == null ? "na" : gliding) + " trail=" + number(trail) + " behind=" + behind
-            + " candidates=" + number(candidates) + " midView=" + midView;
+            + " candidates=" + number(candidates) + " midView=" + midView
+            + " view=" + census.view() + " far=" + census.far() + " edges=" + census.edges() + " visited=" + census.visited();
     }
 
     String screen() {
