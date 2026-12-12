@@ -34,9 +34,10 @@ public final class BaritoneElytraFollow extends BaritoneElytraAction {
         if (!destination.equals(lastCommanded)) restartedAfterLanding = null;
         if (ctx.sensors().onGround() && !ctx.sensors().gliding()) {
             if (!destination.equals(lastCommanded)) outputs.restartElytra(ctx.owner(), destination);
-            else if (frontierTransit.getAsBoolean() && flew() && outputs.completedElytra(destination)) {
+            else if (flew() && outputs.completedElytra(destination)) {
                 if (destination.equals(restartedAfterLanding)) {
-                    return fail(FailureCode.UNREACHABLE, "elytra landed again before reaching the frontier");
+                    return frontierTransit.getAsBoolean() ? fail(FailureCode.UNREACHABLE, "elytra landed again before reaching the frontier")
+                        : fail(FailureCode.TAKEOFF_FAILED, "elytra ended on the ground and did not take off again");
                 }
                 outputs.restartElytra(ctx.owner(), destination);
                 restartedAfterLanding = destination;
