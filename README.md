@@ -23,103 +23,35 @@ Support, updates and the community are on Discord: [discord.gg/v5B78esCEu](https
 
 Target: **Minecraft 1.21.11 only** (Yarn `1.21.11+build.3`, Fabric Loader `0.18.2`, Meteor `1.21.11-SNAPSHOT`).
 
-## Before you start
+## Installation
 
-Meteor starts every module off. HunterBuddy does not turn anything on for you. Set these up first, especially if you want to run HunterBot.
+Use **Minecraft 1.21.11** with **Java 21** and **Fabric Loader**. Put `hunterbuddy-1.1.0.jar` and Meteor Client for 1.21.11 in your instance's `mods` folder. For travel and pathfinding, add [HunterBuddy Baritone](https://github.com/Likon69/hunterbuddy-baritone). For maps and waypoints, add Xaero's Minimap, Xaero's World Map and XaeroPlus. HunterBot uses all four. Install the Fabric versions for 1.21.11 and launch with Fabric.
 
-1. **Baritone with elytra support.** The bot drives its flight through Baritone. It was developed against this project's own Baritone build, [HunterBuddy Baritone](https://github.com/Likon69/hunterbuddy-baritone). A stock public Baritone has not been tested yet. `firework-delay` also writes two Baritone settings that only exist in that build.
-2. **Xaero's World Map, Minimap and XaeroPlus.** HunterBot reads the old chunk and new chunk data of XaeroPlus's `OldChunks` and `PaletteNewChunks` modules. It also publishes waypoints and restores the position of the Xaero world map. Several other modules use Xaero waypoints too, for example `waypoint-follower`, `highway-taxi` and `chunk-radar`.
-3. **Turn on the support modules yourself.**
-   - `h-mine`: HunterBot refuses to start while it is off. It also needs `mode` on PACKET and `rotate` off, which are the defaults.
-   - `auto-eat-sync`, `kill-aura-plus` and `auto-log-plus`: HunterBot does not refuse to start without them. At start it writes a `PREFLIGHT` line to the log with `support.autoEat`, `support.killAura` and `support.autoLog` set to on or off, and it tells you in the chat when one of them is off.
-4. **Bind a key for the bot map yourself.** The setting is `hunter-open-map` in the TreeJava module and it has no default key. Without it you cannot open the map.
-5. **Start in the Nether, on a trail.** At start the bot tells you in the chat what is missing: supplies under their minimum, a support module that is off, `not in the Nether`, or `no trail in view: place me on a trail`.
-6. **Keep conflicting modules off.** HunterBot refuses to start while any of these is on: `SpawnerDetector`, `waypoint-follower`, `TrailFollower`, `arealoader`, `RocketFly`, `Pitch40`, `pitch40-classic`, `ElytraRecast`, `ElytraBounce`, `elytra-keeper`, `auto-portal`, `grim-scaffold`, `grim-air-place`, `pearl-butler`, `shulker-sorter`, `Villager Trading`, `Experience Trader Starter` and Meteor's own ElytraFly.
+## HunterBot
 
-## HunterBot (TreeJava)
+HunterBot flies along trails of previously loaded chunks to look for stashes and bases. You start on a trail in the Nether. HunterBot follows it, checks places where players may have stopped and can use or build a portal to investigate the Overworld. If it finds nothing there, it tries to return and continue the hunt.
 
-HunterBot follows old chunk trails by itself. You turn on the `TreeJava` module (Hunt category) and it starts the bot selected in its `bot` setting, which is `hunterbot` by default. It has been run on 2b2t only. It is work in progress. Read the known limits below before you leave it alone.
+**For your first flight**, watch the map and be ready to take over. HunterBot has only been tested on 2b2t and can still turn back or land in the wrong place. By default, it disconnects when a run ends. To stay online, set `hunter-end-action` to `STOP` before starting. If HunterBot cannot return and ends up in water, it always disconnects.
 
-<details>
-<summary><b>How it works</b></summary>
+1. **Set up flight and tracking.** Enable `elytraAutoJump` in Baritone so the bot can take off. In XaeroPlus, enable **Palette New Chunks** and save the setting. HunterBot checks the saved value.
+2. **Prepare Meteor.** Turn on **Utility → h-mine** with `mode` set to `PACKET` and `rotate` off. Stop any Baritone task and disable other flight or movement modules. If chat says `Active producer`, turn off the module it names. The support modules `auto-eat-sync`, `kill-aura-plus` and `auto-log-plus` are optional. Enable them yourself if you want them.
+3. **Pack for the trip.** Bring a chestplate, flint and steel, and a pickaxe that can mine obsidian. The default refill thresholds are **128 plain rockets, 2 usable elytras, 5 enchanted golden apples, 1 totem and 40 obsidian**. Pack extras in supply shulker boxes and turn off `InventoryCleaner` so it won’t discard them.
+4. **Open Hunt → TreeJava** in Meteor. Leave `bot` on `hunterbot` and `hunter-autopilot` on. With autopilot off, HunterBot only observes. Click **Open map** or bind a key to `hunter-open-map`. The map works even with TreeJava off.
+5. **Find a trail in the Nether and turn on TreeJava.** Check chat for missing supplies or a missing trail. If no trail is in range, move onto a visible stretch of old chunks.
 
-- **Autopilot** is on by default (`hunter-autopilot`). With it off the bot only watches and does not fly.
-- **Trails.** It reads the chunks that load around you and marks old ones using XaeroPlus. `hunter-trail-kind` picks which trails to follow: both kinds, only old 1.12 trails, or only modern stored trails. It flies along the trail with Baritone's elytra flight and keeps a map of what it has seen.
-- **Branches.** You can select a branch on the map and tell the bot to follow it. It can also visit new exits of the trail it is on (`exits-at-once`).
-- **Signals.** It groups clues it sees along the trail, such as lava flows (`lava-flow-counted`), to judge where players stopped.
-- **Crossings.** When it judges a player stop, it can cross to the other dimension through a seen portal or build its own nether portal. A portal takes fourteen obsidian and `hunter-portal-obsidian-reserve` keeps a spare on top of that. Portals that are active near the start point are treated as yours and never used (`hunter-user-portal-start-radius`). If nothing is on the other side, it comes back.
-- **Lava and falls.** It has routines for flying low over lava, falling into lava and catching a fall.
-- **Regear.** When rockets, elytras, enchanted golden apples, totems or obsidian fall under the `hunter-regear-*` minimums, it stops to refill from supply shulker boxes. The amounts, delays and time limits are all settings in the TreeJava module.
-- **Gates.** The bot waits while `auto-eat-sync` is eating, while `AutoFlyingRegear` is running or has a regear pending, and, when it is not gliding, while there is a combat target.
-- **Finds.** When enough storage or building evidence builds up around a spot (`hunter-found-*` settings), it calls it a stash or a base and ends the run.
-- **Ending a run.** A run ends on a find, when supplies run out, when the budget is spent, or when it cannot return. The budget is 1000 km or 12 real hours by default (`hunter-budget-km`, `hunter-budget-hours`). Then `hunter-end-action` decides what happens. The default is DISCONNECT. The other choice is STOP, which stays connected.
-- **After a disconnect.** `hunter-resume-after-disconnect` is off by default. When on, it resumes only after a disconnect of at most `hunter-resume-max-offline-minutes` (15 by default) and at most `hunter-resume-max-per-hour` times (2 by default).
-- **Alerts.** `hunter-alert-webhook` sends alerts to a Discord webhook if you set one. Positions are hidden in them.
-- **Waypoints and chat.** `hunter-waypoints` publishes confirmed trail nodes as Xaero waypoints. `hunter-announcements` announces trail nodes and changed decisions in the chat.
-- **Files.** The map and run state are kept per server under `hunterbuddy/` in the Meteor folder. Trace logs go to `hunterbuddy/bt`.
-- **Coordinates.** `censor-coords` is on by default and hides coordinates in the TreeJava HUD and in chat messages. Log files keep them.
+**You can let HunterBot choose the route.** At a fork, it normally keeps following its current branch. To explore a different path, open the map and click the branch you want. Drag to pan and scroll to zoom.
 
-</details>
+| What you want to do | Map controls |
+|---|---|
+| Follow a specific branch | Click it, then choose **Follow selection**. Use Ctrl+click to add or remove branches. |
+| Start from a junction | Select an exit and choose **Follow from this exit**. |
+| Fly to a spot | Click a map cell and choose **Fly here**. |
+| Investigate a spot in the Overworld | Select a cell and click **Cross here and look** twice to confirm. |
+| Drop your current order | Click **Cancel order**. |
+| Pause and continue later | Click **Pause**, then **Resume** when ready. |
+| Finish the flight | Click **Land & Stop** while HunterBot is running. |
 
-<details>
-<summary><b>The map and its orders</b></summary>
-
-The map is a screen of its own. Open it with the key you set in `hunter-open-map`. It opens even while the module is off. Drag to move it, scroll to zoom. `hunter-map-scale` makes the whole screen bigger, from 1 to 3.
-
-- **Mouse.** Click to select a trail or a marker. Ctrl+click adds or removes a branch. Right-drag selects the branches in an area. Esc ends placement, closes a menu, clears the selection, then closes the map.
-- **Layers.** The layers menu has portals (grouped), interest points, junctions, frontiers and the flown route history. Old and modern trails have their own colors.
-- **Bot buttons.** Start / Stop, Pause / Resume, Land & Stop and Cancel order.
-- **Follow selection** and **Cross and follow selection** fly the selected branches. The crossing one asks for a second click.
-- **On a selected cell.** Fly here, Cross here and look (second click to confirm) and Copy coordinates.
-- **On a selected exit.** Follow from this exit and Forget this point.
-- **Look points.** Add a look point, then click the band to place numbered points.
-- **Map data.** Forget visible and Forget explored, both with a confirm click. The map of the other dimension is read only.
-- **Orders while the bot is off.** Fly here, selection orders and Cross here and look wait in a queue and start when the bot is turned on. Land & Stop is refused when the bot is off. Selection orders and Cross here and look survive a restart.
-- **Minimap.** `HunterMinimap` is a HUD element. `hunter-map-zoom-in` and `hunter-map-zoom-out` are keybinds for it.
-
-</details>
-
-<details>
-<summary><b>HunterBot settings that matter most</b></summary>
-
-All of them are in the TreeJava module. Many tuning settings only show when `hunter-show-advanced` is on.
-
-| Setting | Default | What it does |
-|---|---|---|
-| `bot` | `hunterbot` | Which bot starts when TreeJava is activated. |
-| `hunter-autopilot` | on | Follow old trails with the flight system. Changing it restarts HunterBot. |
-| `hunter-budget-km` | 1000 | Kilometres flown in one run before it lands and stops. |
-| `hunter-budget-hours` | 12 | Real hours in one run before it lands and stops. |
-| `hunter-end-action` | DISCONNECT | What to do after a run ends with a reason: disconnect or stay connected. |
-| `hunter-resume-after-disconnect` | off | Resume the run after a disconnect, within the resume limits. |
-| `hunter-trail-kind` | BOTH | Both kinds, only old 1.12 trails, or only modern stored trails. |
-| `hunter-open-map` | none | Key that opens the map. |
-| `hunter-map-scale` | 1 | Size of the map screen, 1 to 3. |
-| `hunter-waypoints` | on | Publish confirmed trail nodes as Xaero waypoints. |
-| `hunter-announcements` | on | Announce new trail nodes and changed decisions in chat. |
-| `exits-at-once` | off | Visit each new open exit once as soon as it appears. |
-| `lava-flow-counted` | on | Count lava flows as signals. The map has a button for the same option. |
-| `seen-portals-checked` | on | Check seen portals as crossing candidates. The map has a button for the same option. |
-| `hunter-alert-webhook` | empty | Discord webhook for HunterBot alerts. |
-| `censor-coords` | on | Hide coordinates in the HUD and chat. |
-| `rocket-reserve` | 1 | Minimum rockets the consumable policy keeps. |
-| `hunter-regear-*` | see module | Minimums and goals for rockets, elytras, golden apples, totems, obsidian and ender chests, plus refill timing. |
-
-</details>
-
-<details>
-<summary><b>Known limits</b></summary>
-
-- It is work in progress. Multi-day unattended runs are a goal. They are not something that has been shown to work yet.
-- It can land or turn back at the wrong place.
-- It has only been run on 2b2t.
-- It needs a Baritone build with elytra support. It was developed against the project's own build. A stock public Baritone has not been tested.
-- It refuses to start while `h-mine` is off or while one of the conflicting modules is on (see Before you start).
-- A run ends by disconnecting by default.
-- Many settings are for tuning and diagnostics. Do not change them without a reason.
-- TreeJava can also run a second bot, FarmerBuddy. It is not covered here.
-
-</details>
+**A run ends** when HunterBot identifies a stash or base, runs out of supplies, cannot return or reaches its flight limit. The default limits are **1,000 km or 12 hours**, whichever comes first. For a short test, set `hunter-budget-km` to `1` before takeoff. Enable `hunter-show-advanced` if a setting is hidden.
 
 ## Categories and modules
 
@@ -151,7 +83,7 @@ Stash hunting, trail and waypoint travel, elytra flight, and world reconnaissanc
 | `waypoint-follower` | Follows Xaero waypoints whose name starts with `waypoint-prefix` (`Hunt_` by default), in order or closest first, with a flight mode per dimension: RocketFly, Pitch40, Baritone elytra or None (manual) in the Overworld (`overworld-flight-mode`) and the End (`end-flight-mode`), and Baritone or None in the Nether (`nether-flight-mode`). With `land-on-arrival` (on by default) it lands at the last waypoint with Baritone's safe landing instead of gliding on, and gives up after `landing-timeout` seconds. `manual-override` (on by default) hands control back while you move the mouse or hold a movement key and takes it again after `manual-override-delay` seconds without input. `waypoint-label` draws the distance and time left above the current waypoint, with the same for the last waypoint on a second line (`label-final-destination`). At the end it stops, switches off or leaves the server. `seed-route` can lay the waypoints along a mapped trail for you. |
 | `highway-taxi` | Travels along Nether highways to your Xaero temporary waypoints, oldest first, and removes each one on arrival. Place a temporary waypoint on the Xaero map, then enable it. `render-path-on-map` draws the path on the Xaero maps and needs XaeroPlus. |
 | `trident-fly` | **Experimental.** Flies with a Riptide trident in open air, using a temporary block and a water bucket under the player. It needs a Riptide trident and a water bucket in the hotbar. With `baritone-boost` Baritone steers its elytra path while this module supplies the thrust instead of fireworks. With `debug-log` it records flight measurements. |
-| `TreeJava` | Runs the HunterBot or FarmerBuddy behavior trees. See the HunterBot section above. |
+| `TreeJava` | Runs the HunterBot or FarmerBuddy behavior trees. See [HunterBot](#hunterbot). |
 
 ### Visuals (14)
 
@@ -292,22 +224,13 @@ HunterBuddy also registers four Meteor GUI themes: `HunterBuddy Lanterne`, `Hunt
 - While you drag a ClickGUI window, an alignment grid appears and the window snaps to the screen edges, to other windows and to the grid. Hold Alt to drag without snapping.
 - The HUD editor is drawn in the theme's colors, and shows guide lines while the selected elements line up with the screen edges, the screen center or other elements.
 
-## Dependencies
-
-You need **Minecraft 1.21.11**, **Java 21**, **Fabric Loader** and a **Meteor Client build for 1.21.11**.
-
-- **Baritone** is required for automatic dungeon farming, pathfinding and travel. We recommend [HunterBuddy Baritone](https://github.com/Likon69/hunterbuddy-baritone), our fork for Minecraft 1.21.11. The elytra flight and regear helpers use fixes and APIs from this fork.
-- **Xaero's Minimap, Xaero's World Map and XaeroPlus** are required for map and waypoint features, including `waypoint-follower`, chunk-radar's waypoint marks and the `Travel` HUD. Install the Fabric versions for Minecraft 1.21.11.
-
-These mods are not included in the HunterBuddy JAR. Put them and `hunterbuddy-1.0.7.jar` in your Minecraft instance's `mods` folder, then launch with Fabric.
-
 ## Files and network
 
 - `chunk-radar` persists its trail memory to `hunterbuddy/trails.json` (plus a backup) under the Meteor folder.
 - AreaLoader routes and the lifetime odometer stats are also stored as JSON.
 - `sign-history` keeps the signs it has seen in `sign-history/<server>/signs.json` under the Meteor folder; a file that fails to load is set aside as `signs.json.corrupt-<time>`.
 - `old-chunk-notifier` and `visual-range-notifier` post to a Discord webhook if one is configured.
-- HunterBot keeps its map memory and run state under `hunterbuddy/` in the Meteor folder (for example `hunter-memory.json`) and writes trace logs to `hunterbuddy/bt`. Its `hunter-alert-webhook` posts to a Discord webhook if you set one.
+- HunterBot keeps its map memory and run state under `hunterbuddy/` in the Meteor folder (for example `hunter-memory.json`) and writes trace logs to `hunterbuddy/bt`. Logs keep coordinates even with `censor-coords` on. Its `hunter-alert-webhook` posts to a Discord webhook if you set one.
 - `hunter-mcp` opens a local HTTP server when you turn it on. It keeps an access token in a file named `hunterbuddy-mcp-token.txt` in the Fabric config folder.
 - `pet` needs a resource pack that you supply; HunterBuddy does not include one. The pack provides files in the `hunterbuddy` namespace: `assets/hunterbuddy/pet/rig.json` is required, together with the six part textures it names (`head`, `torso`, `left_arm`, `right_arm`, `left_leg`, `right_leg`) and the bottle texture. `pet/lines.json` (dialogue, each line with `text`, `sound` and an optional `pose`), `pet/animations.json` and `pet/sfx.json` are optional. Without a valid `rig.json` nothing is drawn and the module info reads `Resource pack missing or incomplete`; with a `rig.json` but no readable `lines.json` it reads `Ready, dialogue missing`; otherwise `Ready`. The pack is read again whenever the game reloads resources.
 - `pet` keeps a few counters (`beers`, `players_fled`, `stashes_found`, `totems_lost`) in `hunterbuddy/pet-memory.json` in the Fabric config folder of your instance.
@@ -320,7 +243,7 @@ Java 21 is required. Use the included Gradle wrapper:
 .\gradlew.bat build
 ```
 
-The built addon JAR is written to `build/libs/hunterbuddy-1.0.7.jar`.
+The built addon JAR is written to `build/libs/hunterbuddy-1.1.0.jar`.
 
 ## Credits and provenance
 
