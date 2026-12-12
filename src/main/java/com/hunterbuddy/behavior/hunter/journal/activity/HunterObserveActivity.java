@@ -13,13 +13,16 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNode;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import net.minecraft.item.Items;
 
 public final class HunterObserveActivity extends Action {
     private static final long MILLIS_PER_TICK = 50;
     private final HunterRoute route;
+    private final Set<String> loggedErrors = new HashSet<>();
 
     public HunterObserveActivity(HunterRoute route) {
         super("observe-hunter-activity");
@@ -35,7 +38,11 @@ public final class HunterObserveActivity extends Action {
             } else {
                 publish(ctx);
             }
-        } catch (RuntimeException ignored) { HunterJournal.get().activity(HunterActivity.WAITING); }
+        } catch (RuntimeException ex) {
+            HunterJournal.get().activity(HunterActivity.WAITING);
+            String message = ex.getMessage() == null ? ex.getClass().getName() : ex.getMessage();
+            if (loggedErrors.add(message)) route.runtime().log("ACTIVITY_FAILED reason=" + message);
+        }
         return new Running("publishing Hunter activity");
     }
 
