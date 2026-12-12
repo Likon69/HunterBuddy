@@ -53,6 +53,10 @@ public final class HunterPilotPosition {
         return margin;
     }
 
+    public int landingMarginCells() {
+        return (int) Math.ceil(margin / HunterPilotCourse.CELL_BLOCKS);
+    }
+
     public int radius() {
         return radius;
     }

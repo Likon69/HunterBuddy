@@ -122,6 +122,8 @@ public final class HunterPilotExits {
 
     boolean closedSeen() { return decision.closedSeen(); }
 
+    boolean orderWaiting() { return orders.forcedActive() && !current.active(); }
+
     void abortPeek(String reason) {
         peeks.abort(reason);
     }

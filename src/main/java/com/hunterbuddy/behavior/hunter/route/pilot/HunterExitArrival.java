@@ -69,7 +69,8 @@ final class HunterExitArrival {
             long distance = HunterFrontPath.cellsApart(here, exit.attach());
             stall.noProgress(distance, now);
             runtime.log("RETURN_PROGRESS exit=" + Integer.toHexString(exit.id().hashCode()) + " distance=" + distance + " best=" + stall.best() + " idleTicks=" + stall.idle(now)
-                + " within=" + within(exit, here) + " margin=" + marginCells() + " nearestCell=" + exit.cells().stream().mapToInt(cell -> HunterFrontPath.cellsApart(cell, here)).min().orElse(-1));
+                + " within=" + within(exit, here) + " margin=" + marginCells() + " nearestCell=" + exit.cells().stream().mapToInt(cell -> HunterFrontPath.cellsApart(cell, here)).min().orElse(-1)
+                + " pos=" + player.feet().getX() + "," + player.feet().getY() + "," + player.feet().getZ());
         });
     }
 
@@ -92,7 +93,7 @@ final class HunterExitArrival {
         currentReturn.end("reached");
     }
 
-    int marginCells() { return (int) Math.ceil(position.landingMargin() / HunterPilotCourse.CELL_BLOCKS); }
+    int marginCells() { return position.landingMarginCells(); }
 
     void closeReached(long here) {
         exits.open(session.dimension()).stream().filter(exit -> !peeks.reserves(exit)

@@ -339,7 +339,8 @@ public final class HunterPilotOrders {
         String refusal = exit == null ? "unknown-point" : exit.dimension() != session.dimension() ? "other-dimension" : !exit.open() ? "closed" : null;
         if (refusal != null) refuseClick(id, refusal);
         else {
-            acquisition.aimMission(exit.attach(), exit.entry(), "order-exit");
+            long here = HunterPilotCourse.cellOf(position.point());
+            if (HunterFrontPath.cellsApart(here, exit.attach()) > position.landingMarginCells()) acquisition.aimMission(here, exit.attach(), "order-exit");
             replaceOrder(id);
             crossingOrders.cancelCrossing();
             if (branch.following() && position.grid() != null && position.grid().trailMap().engaged() != null) forced = id;
