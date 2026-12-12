@@ -52,6 +52,7 @@ tasks {
             "version"   : project.version,
             "mc_version": project.minecraft_version,
         ]
+        inputs.properties(propertyMap)
 
         filesMatching("fabric.mod.json") {
             expand(propertyMap)
