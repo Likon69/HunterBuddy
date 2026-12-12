@@ -105,7 +105,7 @@ public final class HunterSettings {
             "Forget the current and recent routes, saved frontiers, branch map, saved refills and visited trace in every saved region of this server; only works while HunterBot is stopped.",
             "Reset route", this::resetRoute));
         endAction = group.add(new EnumSetting.Builder<HunterEndAction>().name("hunter-end-action")
-            .description("What to do after HunterBot ends a run with an explained reason: disconnect or stay connected.").defaultValue(HunterEndAction.DISCONNECT).build());
+            .description("What to do after HunterBot ends a run with an explained reason: disconnect or stay connected. If the bot cannot return and ends up in water, it always disconnects, even with STOP.").defaultValue(HunterEndAction.DISCONNECT).build());
         resumeAfterDisconnect = group.add(new BoolSetting.Builder().name("hunter-resume-after-disconnect")
             .description("After a disconnection, resume the run when the game is back instead of stopping; off by default, bounded by the resume limits below.").defaultValue(false).build());
         trailKind = group.add(new EnumSetting.Builder<HunterTrailKind>().name("hunter-trail-kind")
@@ -175,17 +175,14 @@ public final class HunterSettings {
         integer(group, "modern-probe-chunks", 32, 1, 256, "Distance in chunks from a used escape point beyond which that point is forgotten; higher remembers escape points longer.");
         integer(group, "modern-approach-chunks", 32, 1, 256, "Distance in chunks the bot flies toward a highway before returning to where it started the approach; higher probes farther.");
         integer(group, "modern-visited-chunks", 3, 1, 8, "Radius in chunks around the bot counted as already visited while following a modern trail; higher skips more nearby ground.");
-        integer(group, "modern-corridor-reach", 8, 1, 32, "Largest radius in chunks around the flown path counted as visited when the trail is wide; higher covers wide trails with fewer passes.");
         integer(group, "modern-highway-corridor", 192, 16, 1024, "Distance in blocks from a highway within which modern trail cells are ignored as public traffic; higher ignores more.");
         decimal(group, "crossing-min-angle", 30, 5, 90, "Smallest angle in degrees between two border groups for the view to count as a dimension crossing; higher accepts only clear crossings.");
         integer(group, "crossing-hold-ticks", 40, 1, 400, "Game ticks (20 per second) a new crossing state must stay visible before it replaces the stable one; higher is steadier but slower to react.");
         decimal(group, "highway-relevance-blocks", 10000, 200, 30000000,
             "Distance in blocks from the nearest highway beyond which no highway rule applies; lower makes highway rules local.");
         integer(group, "modern-end-min-chunks", 16, 1, 256, "Shortest followed distance in chunks for a modern trail end to rank first; higher ignores short trail stubs.");
-        decimal(group, "modern-heading-smoothing", 0.5, 0.05, 1, "Share (0 to 1) of the difference to the average trail heading corrected at each view; higher turns faster, lower is smoother.");
         decimal(group, "modern-path-distance", 400, 100, 2000, "Distance in blocks ahead at which a modern trail flight aims; higher flies longer legs, lower corrects more often.");
         integer(group, "modern-follow-chunks", 6, 2, 32, "Number of visible trail steps ahead the bot aims for while following a modern trail; higher looks farther ahead.");
-        integer(group, "modern-memory-chunks", 64, 2, 256, "Largest distance in chunks to a trail continuation that can be reached through known terrain; higher accepts farther continuations.");
         integer(group, "overworld-cruise-y", 150, 64, 300, "Height in blocks at which HunterBot cruises in the Overworld and the lowest height it accepts for classic flight; higher flies above more terrain.");
         decimal(group, "native-advance-distance", 160, 64, 350, "Remaining distance in blocks to the flight target at which a continuous native trail flight moves on before landing; higher moves on later.");
         decimal(group, "native-turn-angle", 20, 1, 90, "Heading change in degrees that allows a new native flight target; lower retargets on small bends, higher only on clear turns.");
@@ -198,7 +195,6 @@ public final class HunterSettings {
         integer(group, "portal-passage-seconds", 30, 5, 120, "Longest time in seconds a dimension passage may stay armed; higher waits longer for a slow portal.");
         integer(group, "portal-stage-seconds", 120, 10, 600, "Seconds allowed for each step of a portal crossing before it fails; higher is more patient.");
         integer(group, "portal-obsidian-reserve", 25, 25, 256, "Obsidian blocks kept in reserve on top of the fourteen needed for a portal; higher keeps more spare.");
-        integer(group, "portal-scan-budget", 4096, 256, 16384, "World blocks inspected per tick while searching for a portal; higher finds portals faster but costs more performance.");
         integer(group, "fallback-reads", 2, 1, 16, "Seen portals read per tick by the fallback platform check; higher is faster but costs more performance.");
         integer(group, "fallback-retry-seconds", 30, 1, 600, "Seconds a seen portal waits for its neighbouring chunks before the fallback read is dropped; higher waits longer for chunks to load.");
         integer(group, "fallback-pending", 64, 8, 1024, "Largest number of seen portals waiting for the fallback platform check; higher remembers more, lower saves memory.");
@@ -296,7 +292,6 @@ public final class HunterSettings {
         integer(group, "acquire-seconds", 60, 5, 600, "Seconds allowed to pick up a private old trail or a saved frontier before giving up; higher is more patient.");
         integer(group, "acquire-band-chunks", 3, 1, 16, "Chunks a trail band must continue ahead of the player to start following it; higher needs a clearer trail.");
         integer(group, "transition-seconds", 180, 10, 3600, "Longest time in seconds for moving to another branch, looking for a continuation or recovering; higher is more patient.");
-        integer(group, "branch-attempts", 3, 1, 10, "Number of visits to a branch that sets the order of resuming; branches visited less are resumed first and no count ever excludes a branch.");
         integer(group, "lead-max-follows", 2, 0, 20, "Number of trails the bot may leave a drawn line to follow, per line; zero keeps the line and only notes the trail.");
         integer(group, "lead-max-visits", 3, 0, 20, "Number of visit points the bot may add by itself to one drawn line to examine hunter portals; zero turns the examination off.");
         integer(group, "line-vertex-skips", 3, 1, 10, "Number of consecutive corners a drawn line may skip before it is abandoned; higher tolerates rougher lines.");

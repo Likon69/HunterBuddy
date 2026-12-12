@@ -19,7 +19,6 @@ import com.hunterbuddy.behavior.hunter.trail.following.HunterTrailObservation;
 import com.hunterbuddy.behavior.hunter.route.pilot.HunterPilot;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
-import com.hunterbuddy.behavior.hunter.search.HunterSearchRequest;
 import com.hunterbuddy.behavior.hunter.search.HunterSearchTarget;
 import com.hunterbuddy.behavior.hunter.spatial.ChunkEra;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
@@ -227,17 +226,6 @@ public final class HunterBranchControl {
     public void parkForCrossing(HunterNode node) {
         postpone(HunterBranchLedger.CROSSING_NOW, " node=" + node.id());
         clearBranch();
-    }
-
-    public void suspendForMissingData(long revision, boolean crossingSelected) {
-        session.rememberBranch(branch.branchState(crossingSelected));
-        session.suspend(revision, HunterCell.key(navigation.x(), navigation.z()),
-            branch.branchIdentity(runtime.regions().grid()));
-        clearBranch();
-        acquisition.deferAcquisition();
-        session.noteDataSuspended(true);
-        runtime.log("BRANCH_SUSPENDED reason=data-unavailable revision=" + revision + " kept=branch,exits,received,flown");
-        search.begin(new HunterSearchRequest(session.dimension(), runState.clockTick(), HunterSearchRequest.Reason.DATA_UNAVAILABLE));
     }
 
     public boolean resumableAfterMissingData() {

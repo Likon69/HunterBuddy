@@ -115,7 +115,6 @@ public final class HunterMapView {
     public String branchId() { return map.engaged(); }
     public double cursor() { return map.cursor(); }
     public List<Long> unseenProbes() { return tip == null ? List.of() : tip.rays().stream().filter(HunterTrailMap.Ray::open).map(HunterTrailMap.Ray::last).distinct().toList(); }
-    public boolean waitingUnseenAhead() { return state == EndState.WAIT; }
     public Long anchor() { return onward.isEmpty() ? null : onward.getFirst(); }
     public Long cap() { return state == EndState.CORRIDOR && !onward.isEmpty() ? onward.getLast() : tip == null ? null : tip.cell(); }
     public HunterViewEnd end() { return cap() == null ? null : new HunterViewEnd(cap(), state == EndState.CORRIDOR ? map.tangent() : tip.tangent()); }

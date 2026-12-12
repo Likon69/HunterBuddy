@@ -466,8 +466,6 @@ public final class HunterModernTrail {
         followTick = -1;
     }
 
-    private double wantedHeading() { return Math.toRadians(trailHeading.wanted() + 90); }
-
     private void forgetSpentIfFar(TickContext ctx, int radius) {
         if (spent == null) return;
         double distance = Math.hypot(ctx.sensors().x() - spent.getX(), ctx.sensors().z() - spent.getZ());

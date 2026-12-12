@@ -137,7 +137,7 @@ public final class HunterRoute {
             search, player, world, baritone, settings, runtime, cell -> pilot().directOrderTargets(cell));
         trailObservation = new HunterTrailObservation(movement, branch, choice, course, navigation, session, runState,
             player, world, settings, runtime, crossingState);
-        regear = new HunterRegear(movement, flightRecovery, branch, hold, session, navigation, runState, player, world, outputs, journal,
+        regear = new HunterRegear(movement, branch, hold, session, navigation, runState, player, world, outputs, journal,
             settings, runtime);
         branchControl = new HunterBranchControl(trailObservation, movement, skipMemory, choice, branch, acquisition, trailProgressTracker,
             flightRecovery, navigation, session, runState, search, crossingState, player, world, settings, runtime, this::noteBranchEnd);

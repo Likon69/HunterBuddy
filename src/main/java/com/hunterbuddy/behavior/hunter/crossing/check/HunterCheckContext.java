@@ -151,7 +151,6 @@ public final class HunterCheckContext {
     }
     public boolean frameComplete() { return portalState.site() != null && portalState.placed().containsAll(portalState.site().frame()); }
     public boolean frameSiteReached() { return portalState.siteReached(); }
-    public boolean atCheckArea() { return journey.atArea(); }
     public boolean freePlatformStanding() { return platform.standing() && !reused.present(); }
     public boolean insideReusedPortal() {
         HunterPortalShape shape = reused.shape();

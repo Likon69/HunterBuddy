@@ -130,10 +130,6 @@ public final class HunterEndCrossing extends Action {
         ctx.progress("hunter portal crossing finished=" + check.id());
     }
 
-    private boolean botDecidedOutbound(HunterCheckContext check) {
-        return !check.returning() && !check.inPlace() && !(check.skipNode().user() || route.pilot().crossingOrdered(check.skipNode()));
-    }
-
     private void failReturn(HunterCheckContext check) {
         HunterCrossing target = check.inPlace() ? check.inPlaceFor() : check.returnCrossing();
         if (check.aim().transientAbort()) {

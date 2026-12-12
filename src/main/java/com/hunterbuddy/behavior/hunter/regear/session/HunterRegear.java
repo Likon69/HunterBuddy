@@ -13,7 +13,6 @@ import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNavigation;
 import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteSession;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossingHold;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchRun;
-import com.hunterbuddy.behavior.hunter.flight.recovery.HunterFlightRecovery;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterMovement;
 import com.hunterbuddy.behavior.core.result.FailureCode;
 import com.hunterbuddy.behavior.core.runtime.Sensors;
@@ -53,7 +52,6 @@ import net.minecraft.util.math.BlockPos;
 
 public final class HunterRegear {
     private final HunterMovement movement;
-    private final HunterFlightRecovery flightRecovery;
     private final HunterBranchRun branch;
     private final HunterCrossingHold hold;
     private final HunterRouteSession session;
@@ -560,11 +558,10 @@ public final class HunterRegear {
 
     public void chooseNextAirTarget(BlockPos here, double fall) { approach.chooseNextTarget(here, fall, settings.integer("lava-anchor-margin")); }
 
-    public HunterRegear(HunterMovement movement, HunterFlightRecovery flightRecovery, HunterBranchRun branch, HunterCrossingHold hold,
+    public HunterRegear(HunterMovement movement, HunterBranchRun branch, HunterCrossingHold hold,
                         HunterRouteSession session, HunterNavigation navigation, HunterRunState runState, HunterPlayerView player,
                         WorldReader world, Outputs outputs, EquipmentJournal journal, HunterSettings settings, HunterRouteRuntime runtime) {
         this.movement = movement;
-        this.flightRecovery = flightRecovery;
         this.branch = branch;
         this.hold = hold;
         this.session = session;
@@ -576,7 +573,7 @@ public final class HunterRegear {
         this.journal = journal;
         this.settings = settings;
         this.runtime = runtime;
-        readiness = new HunterRegearTriggers(movement, flightRecovery, session, world, runState, runtime, outputs.inventory());
+        readiness = new HunterRegearTriggers(movement, session, world, runState, runtime, outputs.inventory());
         supply = new HunterRegearShulker(world, outputs, journal, runtime, this::save);
         needs = new HunterRegearNeeds(this, settings, world);
         abandon = new HunterRegearAbandon(runState, settings, runtime, () -> needs.triggered() || readiness.flightReserveReached(), needs::triggerSummary);

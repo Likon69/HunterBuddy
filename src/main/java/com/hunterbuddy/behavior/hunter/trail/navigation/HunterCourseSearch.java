@@ -268,10 +268,6 @@ public final class HunterCourseSearch {
                 .thenComparingLong(Long::longValue));
         }
 
-        private boolean sameArc(long cell, long candidate) {
-            return Math.abs(HunterPolyline.distance(root, cell) - HunterPolyline.distance(root, candidate)) <= 1;
-        }
-
         private static int extent(Set<Long> cells) {
             int width = cells.stream().mapToInt(HunterCell::x).max().orElse(0) - cells.stream().mapToInt(HunterCell::x).min().orElse(0);
             int depth = cells.stream().mapToInt(HunterCell::z).max().orElse(0) - cells.stream().mapToInt(HunterCell::z).min().orElse(0);

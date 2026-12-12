@@ -1,6 +1,5 @@
 package com.hunterbuddy.behavior.hunter.route.orders;
 
-import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasData;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -9,7 +8,6 @@ public final class HunterBranchRequest {
     private static final Map<String, Request> CURRENT = new ConcurrentHashMap<>();
     private static final Map<String, Reason> REJECTED = new ConcurrentHashMap<>();
     private static final int SHORT_ID = 12;
-    private static final String FOLLOWING = "FOLLOW";
     private static final String NONE = "none";
     private static final String LAST_REFUSAL = " | last refusal ";
     private static final long MILLIS_PER_TICK = 50;
@@ -83,13 +81,6 @@ public final class HunterBranchRequest {
         CURRENT.remove(key(server));
         REJECTED.remove(key(server));
     }
-
-    public static Reason entryRefusal(HunterAtlasData.Activity activity, String dimension, String branchId, String followed) {
-        if (!activity.bot().equals(dimension)) return Reason.OTHER_DIMENSION;
-        return branchId.equals(followed) ? Reason.ALREADY_FOLLOWED : null;
-    }
-
-    public static Reason entryWait(HunterAtlasData.Activity activity) { return activity.stage().equals(FOLLOWING) ? null : Reason.NOT_FOLLOWING; }
 
     static String describe(String server) {
         String order = orderText(current(server));

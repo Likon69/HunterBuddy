@@ -121,8 +121,6 @@ public final class HunterLavaHazard {
             escapeStart == null ? "none" : escapeStart.toShortString(), escapeMethod == null ? "none" : escapeMethod, out, failedRounds);
     }
 
-    public boolean flyingUnderCeiling() { return player.underCeiling(); }
-
     public HunterGroundBelow.Floor floorBelow(BlockPos feet) { return player.floorBelow(feet); }
 
     public HunterLavaClearance lavaClearance() { return lavaClearance; }
