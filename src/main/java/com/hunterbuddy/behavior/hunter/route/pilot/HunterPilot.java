@@ -41,6 +41,7 @@ import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterPilotCrossingOrders;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterPilotOrders;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
+import com.hunterbuddy.behavior.hunter.trail.navigation.HunterFrontier;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.trail.exits.HunterExit;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNode;
@@ -168,6 +169,10 @@ public final class HunterPilot {
     public NodeResult checkArea(HunterRoute route, TickContext ctx, boolean frontiersReady) {
         return exitsRun.checkArea(route, ctx, frontiersReady);
     }
+
+    public boolean areaExitReachable(HunterRoute route) { return exitsRun.areaExitReachable(route); }
+
+    public HunterFrontier nextAreaExit(HunterRoute route) { return exitsRun.nextAreaExit(route); }
 
     public void noteAreaExitReached(String id) {
         var registry = exitsRun.registry();

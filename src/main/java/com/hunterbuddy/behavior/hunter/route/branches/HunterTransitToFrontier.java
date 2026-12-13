@@ -75,6 +75,7 @@ public final class HunterTransitToFrontier extends Action {
                 route.pilot().noteAreaExitReached(route.branch().frontier().areaExit());
                 route.branch().chooseFrontier(null);
                 route.movement().clearTarget();
+                chainNextExit(ctx);
                 return Success.INSTANCE;
             }
             HunterGrid grid = route.runtime().regions().grid();
@@ -109,6 +110,12 @@ public final class HunterTransitToFrontier extends Action {
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
     }
+    private void chainNextExit(TickContext ctx) {
+        HunterFrontier next = route.pilot().nextAreaExit(route);
+        if (next == null) return;
+        HunterAreaTransit.start(route, next, ctx);
+    }
+
     @Override
     protected void onActionStop(TickContext ctx, com.hunterbuddy.behavior.core.result.ExitReason reason) {
         if (reason == com.hunterbuddy.behavior.core.result.ExitReason.FAILED || reason == com.hunterbuddy.behavior.core.result.ExitReason.FAULT) route.movement().missed();

@@ -25,6 +25,7 @@ import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterPilotCrossingOrders;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterPilotOrders;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
+import com.hunterbuddy.behavior.hunter.trail.navigation.HunterFrontier;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.trail.exits.HunterExit;
 import com.hunterbuddy.behavior.hunter.trail.exits.HunterExitRegistry;
@@ -96,6 +97,14 @@ public final class HunterPilotExits {
 
     boolean areaReturnPending() { return decision.areaReturnPending(); }
 
+    boolean areaExitReachable(HunterRoute route) {
+        return decision.areaExitReachable(route, HunterCell.key(navigation.x(), navigation.z()));
+    }
+
+    HunterFrontier nextAreaExit(HunterRoute route) {
+        return decision.nextAreaExit(route, HunterCell.key(navigation.x(), navigation.z()));
+    }
+
     private HunterFrontTerrain visibleTerrain() {
         long here = HunterCell.key(navigation.x(), navigation.z());
         navigation.fronts().refresh(position.grid(), here, HunterTrailFronts.radius(position.grid(), player.viewDistance()));
@@ -111,7 +120,7 @@ public final class HunterPilotExits {
         if (!branch.noCurrentBranch()) return mission.waiting("waiting for area branch");
         if (!session.stateRestored() || position.grid() == null) return mission.confirm(route, decision.areaExits(), false);
         long here = HunterCell.key(navigation.x(), navigation.z());
-        if (session.outsideArea(session.dimension(), here)) return decision.resumeAreaReturn(route, here, mission, frontiersReady);
+        if (session.outsideArea(session.dimension(), here)) return decision.resumeAreaReturn(route, ctx, here, mission, frontiersReady);
         var terrain = visibleTerrain();
         if (terrain.waiting()) return mission.confirm(route, decision.areaExits(), false);
         var front = visibleFront(terrain, branch.acquisitionHeading());
@@ -120,7 +129,7 @@ public final class HunterPilotExits {
             HunterAcquireTrail.acquireFront(route, front, ctx);
             return Success.INSTANCE;
         }
-        return decision.resumeAreaReturn(route, here, mission, frontiersReady);
+        return decision.resumeAreaReturn(route, ctx, here, mission, frontiersReady);
     }
 
     public boolean areaEnded() { return runState.areaEnded(); }

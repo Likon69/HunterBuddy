@@ -1,5 +1,7 @@
 package com.hunterbuddy.behavior.hunter.route.pilot;
 
+import com.hunterbuddy.behavior.core.runtime.TickContext;
+import com.hunterbuddy.behavior.hunter.route.branches.HunterAreaTransit;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
@@ -404,23 +406,42 @@ final class HunterReturnDecision {
             .filter(exit -> exit.status() == HunterExit.Status.EXPLORE && !HunterExitRegistry.user(exit)).toList();
     }
 
-    NodeResult resumeAreaReturn(HunterRoute route, long here, HunterAreaMission mission, boolean frontiersReady) {
+    private List<HunterExit> eligibleAreaExits(HunterRoute route) {
         if (areaRevision != session.areaRevision()) refreshArea();
-        var open = areaExits();
-        var candidates = open.stream().filter(exit -> !route.choice().areaTransitFailed(transitId(exit))).toList();
-        AreaTarget next = nearestAreaTarget(returnTargets(candidates), here,
+        return areaExits().stream().filter(exit -> exits.available(exit) && !route.choice().areaTransitFailed(transitId(exit))).toList();
+    }
+
+    private AreaTarget nearestAreaExit(HunterRoute route, long here, List<HunterExit> candidates) {
+        return nearestAreaTarget(returnTargets(candidates), here,
             cell -> route.choice().areaTargetFailed(cell) || navigation.trailExclusions().forbidden(cell));
-        if (next == null) return mission.confirm(route, open, frontiersReady);
+    }
+
+    boolean areaExitReachable(HunterRoute route, long here) {
+        return nearestAreaExit(route, here, eligibleAreaExits(route)) != null;
+    }
+
+    HunterFrontier nextAreaExit(HunterRoute route, long here) {
+        AreaTarget next = nearestAreaExit(route, here, eligibleAreaExits(route));
+        return next == null || next.cell() == here ? null : areaTransit(next, here);
+    }
+
+    private HunterFrontier areaTransit(AreaTarget next, long here) {
+        long target = next.cell();
+        double heading = Math.atan2(HunterCell.z(target) - HunterCell.z(here), HunterCell.x(target) - HunterCell.x(here));
+        return new HunterFrontier(transitId(next.exit()), "", "", target, heading, 0, player.epochMs());
+    }
+
+    NodeResult resumeAreaReturn(HunterRoute route, TickContext ctx, long here, HunterAreaMission mission, boolean frontiersReady) {
+        var candidates = eligibleAreaExits(route);
+        AreaTarget next = nearestAreaExit(route, here, candidates);
+        if (next == null) return mission.confirm(route, areaExits(), frontiersReady);
         logAreaReturn(candidates.size());
         long target = next.cell();
         if (here == target && inspectAreaExit(next.exit(), here)) {
             if (exits.available(next.exit())) route.choice().failAreaTransit(transitId(next.exit()));
             return mission.waiting("inspecting area exit");
         }
-        double heading = Math.atan2(HunterCell.z(target) - HunterCell.z(here), HunterCell.x(target) - HunterCell.x(here));
-        route.choice().beginAreaTransit(new HunterFrontier(transitId(next.exit()), "", "", target, heading, 0, player.epochMs()));
-        route.choice().forgetSavedFrontier();
-        route.acquisition().markAcquired();
+        HunterAreaTransit.start(route, areaTransit(next, here), ctx);
         return Success.INSTANCE;
     }
 

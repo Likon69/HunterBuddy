@@ -392,7 +392,7 @@ public final class HunterAcquireTrail extends Action {
         }
         boolean ready = route.choice().frontierReady(route.crossingRun().skipSelected());
         route.acquisition().noteFrontierWait(!ready);
-        if (route.session().area() != null && (ready ? route.choice().next() == null : route.choice().areaSelectionExpired()))
+        if (route.session().area() != null && (route.pilot().areaExitReachable(route) || (ready ? route.choice().next() == null : route.choice().areaSelectionExpired())))
             return route.pilot().checkArea(route, ctx, ready);
         if (!ready) {
             if (frontierWait.open()) route.runtime().log("FRONTIER_WAIT " + route.choice().waitReason());
