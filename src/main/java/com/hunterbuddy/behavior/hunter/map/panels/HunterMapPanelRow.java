@@ -18,9 +18,12 @@ sealed interface HunterMapPanelRow {
 
     record Text(String text, int color) implements HunterMapPanelRow {}
     record Link(String text, int color, Runnable action, String tooltip) implements HunterMapPanelRow {}
-    record Button(String text, Runnable action, HunterMapButtonStyle style, HunterMapIcons icon, String tooltip) implements HunterMapPanelRow {
+    enum ButtonLabel { WRAPPED, SINGLE_LINE }
+
+    record Button(String text, Runnable action, HunterMapButtonStyle style, HunterMapIcons icon, String tooltip, ButtonLabel label) implements HunterMapPanelRow {
         Button(String text, Runnable action, HunterMapButtonStyle style) { this(text, action, style, HunterMapIcons.NONE, ""); }
         Button(String text, Runnable action, HunterMapButtonStyle style, HunterMapIcons icon) { this(text, action, style, icon, ""); }
+        Button(String text, Runnable action, HunterMapButtonStyle style, HunterMapIcons icon, String tooltip) { this(text, action, style, icon, tooltip, ButtonLabel.WRAPPED); }
         @Override public int color() { return style.text(); }
     }
     record Heading(String text) implements HunterMapPanelRow {}
@@ -49,6 +52,9 @@ sealed interface HunterMapPanelRow {
     static Button button(String text, Runnable action, HunterMapButtonStyle style) { return new Button(text, action, style); }
     static Button button(String text, Runnable action, HunterMapButtonStyle style, String tooltip) { return new Button(text, action, style, HunterMapIcons.NONE, tooltip); }
     static Button iconButton(String text, HunterMapIcons icon, Runnable action, HunterMapButtonStyle style) { return new Button(text, action, style, icon); }
+    static Button singleLineIconButton(String text, HunterMapIcons icon, Runnable action, HunterMapButtonStyle style) {
+        return new Button(text, action, style, icon, "", ButtonLabel.SINGLE_LINE);
+    }
     static HunterMapPanelRow disabled(String text) { return button(text, null, HunterMapButtonStyle.DISABLED); }
     static HunterMapPanelRow heading(String text) { return new Heading(text); }
     static HunterMapPanelRow pair(String label, String value, int valueColor) { return new Pair(label, value, valueColor); }

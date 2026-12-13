@@ -32,6 +32,7 @@ import com.hunterbuddy.behavior.hunter.map.menus.HunterMapMenu;
 import com.hunterbuddy.behavior.hunter.map.menus.HunterMapMenus;
 import com.hunterbuddy.behavior.hunter.map.menus.HunterMapPopup;
 import com.hunterbuddy.behavior.hunter.map.panels.HunterMapActionsPanel;
+import com.hunterbuddy.behavior.hunter.map.panels.HunterMapBotDetailsPanel;
 import com.hunterbuddy.behavior.hunter.map.panels.HunterMapBotPanel;
 import com.hunterbuddy.behavior.hunter.map.panels.HunterMapFoundPanel;
 import com.hunterbuddy.behavior.hunter.map.panels.HunterMapGroupPanel;
@@ -212,14 +213,20 @@ public final class HunterMapScreen extends HunterScaledScreen {
 
     private void buildPanels() {
         visits.refreshStored();
+        var order = new HunterMapOrderPanel(() -> HunterActivity.current(server), () -> HunterMapOrders.last(server));
+        var trailSelection = new HunterMapSelectionPanel(
+            new HunterMapSelectionPanel.Selection(selection.ids(), selection.lengths(), () -> HunterSelectionView.shown(server), () -> dimension),
+            new HunterMapSelectionPanel.Commands(actions::followSelection, this::clearSelection, actions::crossFollowSelection, actions::crossFollowLabel),
+            new HunterMapSelectionPanel.Display(this::selectable, this::showsThePlayersDimension, () -> HunterLineCoverage.panel(server), () -> HunterAtlasMaps.atlas(server, dimension).plan()));
         panels = new HunterMapPanels(List.of(
-            new HunterMapReadOnlyPanel(this::dimensionView, this::selectable, this::viewBotDimension),
-            new HunterMapBotPanel(() -> HunterActivity.current(server), new HunterMapBotPanel.Controls(HunterBotStatus::current, actions::orderActive, actions::cancel)),
-            new HunterMapOrderPanel(() -> HunterActivity.current(server), () -> HunterMapOrders.last(server)),
-            new HunterMapSelectionPanel(new HunterMapSelectionPanel.Selection(selection.ids(), selection.lengths(), () -> HunterSelectionView.shown(server), () -> dimension),
-                new HunterMapSelectionPanel.Commands(actions::followSelection, this::clearSelection, actions::crossFollowSelection, actions::crossFollowLabel),
-                new HunterMapSelectionPanel.Display(this::selectable, this::showsThePlayersDimension, () -> HunterLineCoverage.panel(server), () -> HunterAtlasMaps.atlas(server, dimension).plan())),
+            new HunterMapBotPanel(() -> HunterActivity.current(server), new HunterMapBotPanel.Controls(HunterBotStatus::current, actions::orderActive, actions::cancel), order::summary),
             new HunterMapActionsPanel(this::chosenTarget, target -> HunterMapActionEntries.of(target, actions, showsThePlayersDimension()), this::showsThePlayersDimension),
+            trailSelection
+        ), List.of(
+            new HunterMapReadOnlyPanel(this::dimensionView, this::selectable, this::viewBotDimension),
+            new HunterMapBotDetailsPanel(() -> HunterActivity.current(server), HunterBotStatus::current),
+            order,
+            trailSelection.details(),
             new HunterMapGroupPanel(() -> targetSelection.group(dimension), this::chooseMark, () -> HunterAtlasMaps.atlas(server, dimension), this::showsThePlayersDimension),
             new HunterMapPointsPanel(() -> HunterMapVisitNumbers.of(HunterAtlasMaps.atlas(server, dimension).visits()), pointPlacement, this::pointsEditable,
                 cell -> HunterAtlasMaps.atlas(server, dimension).botVisitText().apply(cell) != null),

@@ -14,6 +14,7 @@ interface HunterMapSidePanel {
     enum Look { CAPTION, HEADLINE, ROW }
 
     default int stripe() { return 0; }
+    default boolean initiallyExpanded() { return true; }
 
     default Look look() { return Look.CAPTION; }
 

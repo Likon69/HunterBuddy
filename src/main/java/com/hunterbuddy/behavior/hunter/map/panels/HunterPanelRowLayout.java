@@ -129,9 +129,11 @@ final class HunterPanelRowLayout {
     private static Layout button(HunterMapPanelRow.Button button, int width, int fontHeight, int extra, Measure measure, UnaryOperator<String> mask) {
         String label = mask.apply(button.text());
         boolean icon = button.icon().drawn();
-        int base = (button.style() == HunterMapButtonStyle.PRIMARY ? PRIMARY_BUTTON : SECONDARY_BUTTON) + BUTTON_GAP + extra;
+        boolean singleLine = button.label() == HunterMapPanelRow.ButtonLabel.SINGLE_LINE;
+        int base = (singleLine || button.style() == HunterMapButtonStyle.PRIMARY ? PRIMARY_BUTTON : SECONDARY_BUTTON) + BUTTON_GAP + extra;
         int room = width - PADDING * 2 - (icon ? HunterMapIcons.SIZE + ICON_GAP : 0);
-        List<String> lines = wrap(label, Math.max(0, room), BUTTON_LINES, 1, measure);
+        int linesAllowed = singleLine ? 1 : BUTTON_LINES;
+        List<String> lines = wrap(label, Math.max(0, room), linesAllowed, 1, measure);
         int step = fontHeight + LINE_GAP, height = base + (lines.size() - 1) * step, blockHeight = lines.size() * fontHeight + (lines.size() - 1) * LINE_GAP;
         List<Piece> pieces = new ArrayList<>();
         if (!icon) {
