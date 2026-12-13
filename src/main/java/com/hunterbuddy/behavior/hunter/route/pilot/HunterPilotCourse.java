@@ -18,6 +18,7 @@ import com.hunterbuddy.behavior.hunter.trail.map.HunterTrailMap;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterCourseSearch;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterPolyline;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterTrailExclusions;
+import it.unimi.dsi.fastutil.longs.Long2BooleanOpenHashMap;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -27,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.LongPredicate;
 import java.util.stream.Stream;
 import net.minecraft.util.math.BlockPos;
 
@@ -169,7 +171,7 @@ public final class HunterPilotCourse {
     private HunterCourseSearch.Rules extensionRules(Set<Long> selectedLine) {
         HunterTrailExclusions exclusions = navigation.trailExclusions();
         HunterCourseSearch.Cells cells = courseCells(selectedLine, exclusions);
-        HunterCourseSearch.Progress progress = new HunterCourseSearch.Progress(cell -> !behind(cell), this::initialStep, this::senseGain);
+        HunterCourseSearch.Progress progress = new HunterCourseSearch.Progress(notBehind(), this::initialStep, this::senseGain);
         return new HunterCourseSearch.Rules(cells, progress, cellOf(position.point()),
             Math.max(1, (int) Math.ceil(position.grid().trailMap().width() / 2)), position.grid().trailMap().width() / 2 + 1);
     }
@@ -210,16 +212,19 @@ public final class HunterPilotCourse {
             this::flown, exclusions::allowedStep);
     }
 
-    private boolean behind(long cell) {
-        List<Long> course = this.course.line();
-        if (course.size() < 2) return false;
-        int first = this.course.index();
-        int last = Math.min(course.size(), first + PROJECTION_WINDOW_CELLS + 1);
-        double cursor = first + HunterPolyline.project(course.subList(first, last), position.point()).cursor();
-        List<Long> passed = course.subList(0, Math.min(course.size(), (int) Math.ceil(cursor) + 1));
-        HunterPolyline.Projection there = HunterPolyline.project(passed, HunterPolyline.point(cell));
-        return there.cursor() < cursor - CURSOR_EPSILON && there.distance() <= position.grid().trailMap().width() / 2 + 1
-            && position.grid().trailMap().followed(cell, position.grid().trailMap().width() + 2);
+    private LongPredicate notBehind() {
+        List<Long> line = course.line();
+        if (line.size() < 2) return cell -> true;
+        int first = course.index();
+        int last = Math.min(line.size(), first + PROJECTION_WINDOW_CELLS + 1);
+        double cursor = first + HunterPolyline.project(line.subList(first, last), position.point()).cursor();
+        List<Long> passed = line.subList(0, Math.min(line.size(), (int) Math.ceil(cursor) + 1));
+        Long2BooleanOpenHashMap known = new Long2BooleanOpenHashMap();
+        return cell -> known.computeIfAbsent(cell, (LongPredicate) key -> {
+            HunterPolyline.Projection there = HunterPolyline.project(passed, HunterPolyline.point(key));
+            return !(there.cursor() < cursor - CURSOR_EPSILON && there.distance() <= position.grid().trailMap().width() / 2 + 1
+                && position.grid().trailMap().followed(key, position.grid().trailMap().width() + 2));
+        });
     }
 
     private boolean flown(long cell) { return position.grid().trailMap().followed(cell, position.grid().trailMap().width()); }
