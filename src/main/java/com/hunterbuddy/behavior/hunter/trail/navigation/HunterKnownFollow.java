@@ -121,6 +121,7 @@ public final class HunterKnownFollow {
         }
         Optional<HunterFrontPath.Found> plan = path(id, way.line().getFirst(), cells, terrain, here, usable);
         if (plan.isEmpty()) return plan;
+        if (way != onward) map.orient(id, map.behind(Integer.MAX_VALUE).getLast());
         held = target;
         heldPlan = plan.get();
         heldBranch = id;
