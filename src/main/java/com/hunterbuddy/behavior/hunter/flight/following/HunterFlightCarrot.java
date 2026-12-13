@@ -352,23 +352,25 @@ final class HunterFlightCarrot {
 
     private BlockPos lavaCleared(BlockPos carrot, Sensors sensors) {
         if (lavaPath == null) return carrot;
-        return new BlockPos(carrot.getX(), route.lava().lavaClearance().raise(carrot.getY(), sensors.feetY(), lavaPath), carrot.getZ());
+        BlockPos cleared = new BlockPos(carrot.getX(), route.lava().lavaClearance().raise(carrot.getY(), sensors.feetY(), lavaPath), carrot.getZ());
+        if (cleared.getY() != carrot.getY()) logRaised(carrot, cleared, "lava");
+        return cleared;
     }
 
     private BlockPos outOfBlocks(BlockPos carrot) {
         if (route.session().dimension() == HunterDimension.NETHER || !route.world().loaded(carrot) || open(carrot)) return carrot;
         BlockPos raised = carrot;
         while (raised.getY() < route.world().topY() && !(open(raised) && open(raised.up()))) raised = raised.up();
-        logRaised(carrot, raised);
+        logRaised(carrot, raised, "blocks");
         return raised;
     }
 
     private boolean open(BlockPos pos) { return route.world().state(pos).isAir(); }
 
-    private void logRaised(BlockPos from, BlockPos to) {
+    private void logRaised(BlockPos from, BlockPos to, String reason) {
         if (route.runState().clockTick() - raisedLoggedAt < TRAIL_LOG_TICKS) return;
         raisedLoggedAt = route.runState().clockTick();
-        route.runtime().log("GOAL_RAISED from=" + from.toShortString() + " to=" + to.toShortString());
+        route.runtime().log("GOAL_RAISED from=" + from.toShortString() + " to=" + to.toShortString() + " reason=" + reason);
     }
 
     private BlockPos routePoint(FlightPlan plan) {
