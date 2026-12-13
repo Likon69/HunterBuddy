@@ -35,6 +35,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.function.LongPredicate;
 import meteordevelopment.meteorclient.MeteorClient;
 
 public final class HunterMemoryStore {
@@ -243,11 +244,11 @@ public final class HunterMemoryStore {
         }, WORKER);
     }
 
-    public CompletableFuture<HunterFrontier> frontier(String server, HunterDimension dimension, double x, double z, Set<String> excluded) {
+    public CompletableFuture<HunterFrontier> frontier(String server, HunterDimension dimension, double x, double z, Set<String> excluded, LongPredicate allowed) {
         return CompletableFuture.supplyAsync(() -> {
             Path directory = directory(server, dimension);
             if (!Files.isDirectory(directory)) return null;
-            FrontierSearch search = new FrontierSearch(x, z, excluded);
+            FrontierSearch search = new FrontierSearch(x, z, excluded, allowed);
             try (var paths = Files.list(directory)) {
                 var iterator = paths.filter(file -> file.getFileName().toString().endsWith(".json")).iterator();
                 while (iterator.hasNext()) {
@@ -282,19 +283,21 @@ public final class HunterMemoryStore {
         private final double x;
         private final double z;
         private final Set<String> excluded;
+        private final LongPredicate allowed;
         private HunterFrontier best;
         private double value = -1;
 
-        private FrontierSearch(double x, double z, Set<String> excluded) {
+        private FrontierSearch(double x, double z, Set<String> excluded, LongPredicate allowed) {
             this.x = x;
             this.z = z;
             this.excluded = excluded;
+            this.allowed = allowed;
         }
 
         private void consider(HunterFrontier branch) {
             double merit = branch.priority() / (1 + Math.hypot(HunterCell.x(branch.target()) * 16.0 + 8 - x,
                 HunterCell.z(branch.target()) * 16.0 + 8 - z));
-            if (!excluded.contains(branch.id()) && merit > value) { best = branch; value = merit; }
+            if (!excluded.contains(branch.id()) && allowed.test(branch.target()) && merit > value) { best = branch; value = merit; }
         }
     }
 

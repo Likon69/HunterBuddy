@@ -158,8 +158,8 @@ public final class HunterRegionMemory implements AutoCloseable, HunterRouteRegio
         });
     }
 
-    public CompletableFuture<HunterFrontier> savedFrontier(double x, double z, Set<String> excluded) {
-        return store.frontier(world.server(), world.dimension(), x, z, Set.copyOf(excluded));
+    public CompletableFuture<HunterFrontier> savedFrontier(double x, double z, Set<String> excluded, LongPredicate allowed) {
+        return store.frontier(world.server(), world.dimension(), x, z, Set.copyOf(excluded), allowed);
     }
 
     public void complete(HunterSegment segment) {

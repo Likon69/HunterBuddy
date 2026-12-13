@@ -41,7 +41,7 @@ public interface HunterRouteRegions {
     default boolean regionReadyPinned(HunterDimension dim, double x, double z) { return regionReady(dim, x, z); }
     default void unpinRegions() {}
     boolean loadAt(int x, int z);
-    CompletableFuture<HunterFrontier> savedFrontier(double x, double z, Set<String> excluded);
+    CompletableFuture<HunterFrontier> savedFrontier(double x, double z, Set<String> excluded, LongPredicate allowed);
     default CompletableFuture<HunterGridBits> loadBits(HunterDimension dimension) { return CompletableFuture.completedFuture(HunterGridBits.EMPTY); }
     void complete(HunterSegment segment);
 }

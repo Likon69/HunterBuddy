@@ -597,7 +597,8 @@ public final class HunterBranchChoice {
     private boolean requestSavedFrontier() {
         long now = player.nowMs();
         if (savedReadAt != Long.MIN_VALUE && now - savedReadAt < frontierReadMillis()) return false;
-        saved = runtime.regions().savedFrontier(player.feet().getX(), player.feet().getZ(), excludedFrontiers());
+        saved = runtime.regions().savedFrontier(player.feet().getX(), player.feet().getZ(), excludedFrontiers(),
+            cell -> !session.outsideArea(session.dimension(), cell));
         savedReadAt = now;
         slowReadNoted = false;
         return false;
