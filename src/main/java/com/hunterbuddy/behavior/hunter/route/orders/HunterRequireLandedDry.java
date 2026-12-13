@@ -25,6 +25,7 @@ public final class HunterRequireLandedDry extends Action {
     @Override protected NodeResult onActionTick(TickContext ctx) {
         Sensors sensors = ctx.sensors();
         String reason = notLanded(route, sensors);
+        if (reason == null && route.session().area() != null && !route.navigation().areaTargets().landing(route.world().feet())) reason = "outside-area";
         if (reason != null) {
             route.runtime().log("LAND_ORDER state=retry reason=" + reason);
             route.runtime().log("LAND_GUARD landPending=" + HunterMapOrders.landPending(route.runtime().world().server()) + " directOrder=" + route.pilot().directOrderLanding()

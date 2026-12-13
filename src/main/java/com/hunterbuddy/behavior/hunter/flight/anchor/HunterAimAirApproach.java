@@ -17,6 +17,7 @@ public final class HunterAimAirApproach extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
+            if (!approach.targetAllowed()) return fail(FailureCode.REFUSED, "flight target outside area");
             approach.aim(ctx.sensors());
             if (approach.dataSearchOffTrail()) {
                 return fail(FailureCode.REFUSED, "data search flight command is not on a straight line over the trail");

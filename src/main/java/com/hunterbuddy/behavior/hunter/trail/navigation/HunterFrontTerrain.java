@@ -22,6 +22,7 @@ public final class HunterFrontTerrain implements HunterFrontPath.Terrain, Hunter
     private static final byte UNKNOWN = 0;
     private static final byte ALLOWED = 1;
     private static final byte FORBIDDEN = 2;
+    private long areaRevision;
     private final Long2ByteOpenHashMap forbidden = new Long2ByteOpenHashMap();
 
     public HunterFrontTerrain(HunterNavigation navigation, HunterPlayerView player, HunterRouteSession session,
@@ -32,10 +33,11 @@ public final class HunterFrontTerrain implements HunterFrontPath.Terrain, Hunter
         this.pilot = pilot;
         this.grid = grid;
         exclusions = navigation.trailExclusions();
+        areaRevision = session.areaRevision();
         radius = Math.max(1, Math.min(HunterCourseSearch.VIEW_CHUNKS, player.viewDistance()));
     }
 
-    @Override public boolean trail(long cell) { return navigation.fronts().trail(grid, session.dimension(), cell); }
+    @Override public boolean trail(long cell) { return !exclusions.outsideArea(cell) && navigation.fronts().trail(grid, session.dimension(), cell); }
 
     @Override public boolean front(long cell) { return navigation.fronts().front(grid, session.dimension(), cell); }
 
@@ -46,6 +48,11 @@ public final class HunterFrontTerrain implements HunterFrontPath.Terrain, Hunter
     @Override public boolean step(long from, long to) { return !forbidden(to) && exclusions.allowedStep(from, to); }
 
     private boolean forbidden(long cell) {
+        if (areaRevision != session.areaRevision()) {
+            areaRevision = session.areaRevision();
+            forbidden.clear();
+            held.clear();
+        }
         byte known = forbidden.get(cell);
         if (known == UNKNOWN) {
             known = exclusions.forbidden(cell) ? FORBIDDEN : ALLOWED;
@@ -80,7 +87,9 @@ public final class HunterFrontTerrain implements HunterFrontPath.Terrain, Hunter
         for (int dx = -reach; dx <= reach; dx++) for (int dz = -reach; dz <= reach; dz++) {
             int x = navigation.x() + dx;
             int z = navigation.z() + dz;
-            if (ChunkFilter.isWithinDistance(navigation.x(), navigation.z(), reach, x, z, false) && !grid.wasReceived(HunterCell.key(x, z))) return true;
+            long cell = HunterCell.key(x, z);
+            if (ChunkFilter.isWithinDistance(navigation.x(), navigation.z(), reach, x, z, false)
+                && !exclusions.outsideArea(cell) && !grid.wasReceived(cell)) return true;
         }
         return false;
     }
@@ -90,7 +99,7 @@ public final class HunterFrontTerrain implements HunterFrontPath.Terrain, Hunter
     @Override public boolean overflown(long cell) { return grid.wasFlown(cell); }
 
     @Override public boolean inWindow(long cell) {
-        return within(cell, radius) || held(cell);
+        return !exclusions.outsideArea(cell) && (within(cell, radius) || held(cell));
     }
 
     public int heldFronts() { return held.size(); }

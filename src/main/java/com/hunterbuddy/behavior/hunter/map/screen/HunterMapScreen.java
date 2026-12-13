@@ -195,7 +195,17 @@ public final class HunterMapScreen extends HunterScaledScreen {
 
     private boolean orderActive() { return actions.orderActive(); }
 
-    private void cancelOrder() { actions.cancel(); }
+    private void huntArea() {
+        actions.huntArea(area.selected());
+        area.clear();
+    }
+
+    private void cancelArea() {
+        if (HunterMapOrders.areaOrder(server))
+            HunterMapOrders.place(server, new HunterMapOrders.Order(HunterMapOrders.Kind.CANCEL_AREA, List.of()));
+    }
+
+    private void cancelOrder() { area.clear(); actions.cancel(); }
 
     private void openLava(int left) { menus.toggle(HunterMapMenus.Kind.LAVA_FLOW, new HunterMapMenu.Anchor(left, height - HunterMapFooterBar.HEIGHT - HunterMapPopup.height(textRenderer, lavaChoices().size()) - LAVA_MENU_GAP, width), textRenderer); }
 
@@ -217,9 +227,10 @@ public final class HunterMapScreen extends HunterScaledScreen {
         var trailSelection = new HunterMapSelectionPanel(
             new HunterMapSelectionPanel.Selection(selection.ids(), selection.lengths(), () -> HunterSelectionView.shown(server), () -> dimension),
             new HunterMapSelectionPanel.Commands(actions::followSelection, this::clearSelection, actions::crossFollowSelection, actions::crossFollowLabel),
-            new HunterMapSelectionPanel.Display(this::selectable, this::showsThePlayersDimension, () -> HunterLineCoverage.panel(server), () -> HunterAtlasMaps.atlas(server, dimension).plan()));
+            new HunterMapSelectionPanel.Display(this::selectable, this::showsThePlayersDimension, () -> HunterLineCoverage.panel(server), () -> HunterAtlasMaps.atlas(server, dimension).plan()),
+            new HunterMapSelectionPanel.Area(area::selected, this::huntArea, () -> HunterMapOrders.areaView(server), this::cancelArea));
         panels = new HunterMapPanels(List.of(
-            new HunterMapBotPanel(() -> HunterActivity.current(server), new HunterMapBotPanel.Controls(HunterBotStatus::current, actions::orderActive, actions::cancel), order::summary),
+            new HunterMapBotPanel(() -> HunterActivity.current(server), new HunterMapBotPanel.Controls(HunterBotStatus::current, actions::orderActive, this::cancelOrder), order::summary),
             new HunterMapActionsPanel(this::chosenTarget, target -> HunterMapActionEntries.of(target, actions, showsThePlayersDimension()), this::showsThePlayersDimension),
             trailSelection
         ), List.of(
@@ -259,6 +270,7 @@ public final class HunterMapScreen extends HunterScaledScreen {
     private void clearSelection() { clearing.clearAndCancel(); }
 
     private void clearSelectionState() {
+        area.clear();
         pointPlacement.cancel();
         targetSelection.clear();
         confirmations.reset();
@@ -428,6 +440,7 @@ public final class HunterMapScreen extends HunterScaledScreen {
         if (pointPlacement.active()) { pointPlacement.place(probe.cellAt(new HunterGroundPoint(click.x(), click.y()))); return; }
         if (!selectable() && !showsThePlayersDimension()) return;
         confirmations.reset();
+        area.clear();
         HunterAtlasTarget picked = probe.target(HunterAtlasMaps.atlas(server, dimension));
         if (showsThePlayersDimension()) targetSelection.choose(dimension, picked);
         panels.revealTop();
@@ -447,6 +460,7 @@ public final class HunterMapScreen extends HunterScaledScreen {
     private void selectArea(Click click) {
         if (!selectable() && !showsThePlayersDimension()) return;
         HunterAtlasCanvas probe = new HunterAtlasCanvas(null, textRenderer, view(), new HunterGroundPoint(click.x(), click.y()), Set.of(), null).groupHits(rendering.badges());
+        area.remember(dimension, probe);
         List<HunterAtlasData.Line> branches = selectable() ? area.branches(HunterAtlasMaps.atlas(server, dimension), probe) : List.of();
         if (selectable()) selection.chooseLines(branches, (click.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0, server, dimension);
         confirmations.reset();
@@ -466,6 +480,7 @@ public final class HunterMapScreen extends HunterScaledScreen {
         targetSelection.clear();
         confirmations.reset();
         viewport.projectCenter(dimension);
+        area.clear();
         selection.rememberDimension(dimension);
         dimension = dimension.opposite();
         selection.restoreDimension(server, dimension);
@@ -477,11 +492,11 @@ public final class HunterMapScreen extends HunterScaledScreen {
     @Override
     public boolean keyPressed(KeyInput input) {
         if (input.key() == GLFW.GLFW_KEY_ESCAPE) {
-            var state = new HunterMapEscape.State(pointPlacement.active(), menusOpen(), chosenTarget() != null || targetSelection.group(dimension) != null || !selection.ids().isEmpty());
+            var state = new HunterMapEscape.State(pointPlacement.active(), menusOpen(), chosenTarget() != null || targetSelection.group(dimension) != null || area.selected() != null || !selection.ids().isEmpty());
             switch (HunterMapEscape.next(state)) {
                 case PLACEMENT -> { pointPlacement.cancel(); return true; }
                 case MENU -> { closeMenus(); return true; }
-                case SELECTION -> { targetSelection.clear(); confirmations.reset(); selection.clear(); return true; }
+                case SELECTION -> { area.clear(); targetSelection.clear(); confirmations.reset(); selection.clear(); return true; }
                 case CLOSE -> { return super.keyPressed(input); }
             }
         }

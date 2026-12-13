@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.map.screen;
 
+import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
 import com.hunterbuddy.behavior.hunter.map.scale.HunterMapFont;
 import com.hunterbuddy.behavior.hunter.map.scale.HunterMapTooltip;
 import com.hunterbuddy.behavior.hunter.journal.activity.HunterActivity;
@@ -121,6 +122,7 @@ final class HunterMapRender {
         placeBadges(canvas, atlas);
         drawAtlas(context, canvas, new HunterGroundPoint(mouseX, mouseY), layer);
         if (badges.numbering()) grid().draw(context, text.get());
+        area.drawOutlines(canvas, dimension.get(), HunterMapOrders.activeArea(server));
         if (area.active()) area.draw(context, text.get(), canvas);
         statusBar.draw(context, new HunterMapMouse(mouseX, mouseY), badges.placed().stream().filter(badge -> badge.kind() == HunterAtlasBadge.Kind.DOCK).mapToInt(badge -> badge.box().width()).findFirst().orElse(0));
         return canvas;

@@ -8,6 +8,7 @@ import com.hunterbuddy.behavior.hunter.route.branches.HunterDeferral;
 import com.hunterbuddy.behavior.hunter.route.line.HunterKeptLineState;
 import com.hunterbuddy.behavior.hunter.route.line.HunterLineState;
 import com.hunterbuddy.behavior.hunter.route.line.HunterPortalExamsState;
+import com.hunterbuddy.behavior.hunter.route.orders.HunterExplorationArea;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
 import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionPlan;
 import com.hunterbuddy.behavior.hunter.search.HunterSearchState;
@@ -18,6 +19,7 @@ import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public record HunterPilotState(int version, Map<String, Integer> attempts, Map<String, HunterDeferral> deferrals,
                                Map<HunterDimension, HunterBranchState> branches, List<HunterFoundSite> reportedSites,
@@ -25,9 +27,11 @@ public record HunterPilotState(int version, Map<String, Integer> attempts, Map<S
                                Map<String, String> ends, HunterLearningState learning, HunterSearchState search,
                                List<String> userPortals, List<HunterExit> exits, HunterSelectionPlan selection,
                                HunterLineState line, HunterPortalExamsState exams, HunterKeptLineState kept,
-                               Map<HunterDimension, Map<String, Double>> mapSelection, List<HunterMapOrders.Order> mapOrders) {
+                               Map<HunterDimension, Map<String, Double>> mapSelection, List<HunterMapOrders.Order> mapOrders,
+                               HunterExplorationArea area, Set<String> inspectedExits) {
     public HunterPilotState {
         if (version != 1) throw new IllegalArgumentException("Unsupported hunter pilot state version " + version + "; expected 1");
+        inspectedExits = area == null ? null : inspectedExits == null ? Set.of() : Set.copyOf(inspectedExits);
         attempts = Map.copyOf(attempts);
         deferrals = deferrals == null ? Map.of() : Map.copyOf(deferrals);
         ends = ends == null ? Map.of() : Map.copyOf(ends);
@@ -59,7 +63,7 @@ public record HunterPilotState(int version, Map<String, Integer> attempts, Map<S
                             List<String> userPortals, List<HunterExit> exits, HunterSelectionPlan selection, HunterLineState line,
                             HunterPortalExamsState exams, HunterKeptLineState kept) {
         this(version, attempts, deferrals, branches, reportedSites, skips, crossings, regearReset, endCandidate,
-            ends, learning, search, userPortals, exits, selection, line, exams, kept, null, null);
+            ends, learning, search, userPortals, exits, selection, line, exams, kept, null, null, null, null);
     }
 
     public HunterPilotState(int version, Map<String, Integer> attempts, Map<String, HunterDeferral> deferrals,

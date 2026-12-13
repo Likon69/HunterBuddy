@@ -113,14 +113,14 @@ public final class HunterRoute {
             new HunterCrossingValue(settings));
         HunterUserPortals userPortals = new HunterUserPortals(settings, runtime::log, () -> runtime.world().arrival(), startOf(player));
         HunterCourse course = new HunterCourse();
-        HunterPilotPosition position = new HunterPilotPosition(runtime, settings, player);
         HunterCrossingHold hold = new HunterCrossingHold(world, runtime::log);
         runState = new HunterRunState(settings, runtime);
         session = new HunterRouteSession(runtime);
+        HunterPilotPosition position = new HunterPilotPosition(runtime, settings, player, session);
         lava = new HunterLavaHazard(settings, world, runtime, player);
         flightRecovery = new HunterFlightRecovery(runState, runtime, world);
         navigation = new HunterNavigation(trailChunks, runtime, player, settings, session, runState, userPortals);
-        HunterExitRegistry exits = new HunterExitRegistry(runtime::log, cell -> !position.touchesUnreceived(cell));
+        HunterExitRegistry exits = new HunterExitRegistry(runtime::log, position::explored, session::area, session::inspectionRevision);
         HunterForkExits forks = new HunterForkExits(exits, runtime::log, line -> navigation.trailExclusions().towardHighway(line));
         HunterLineTrails lineTrails = new HunterLineTrails(exits, forks, runtime::log, line -> navigation.trailExclusions().permitted(line).size() == line.size());
         passageZones = new HunterPassageZones(session, navigation, runtime);

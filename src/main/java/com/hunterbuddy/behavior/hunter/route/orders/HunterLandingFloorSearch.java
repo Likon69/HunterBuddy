@@ -14,21 +14,22 @@ public final class HunterLandingFloorSearch {
     private HunterLandingFloorSearch() {}
 
     public static BlockPos near(WorldReader world, BlockPos center) {
-        HunterDimension dimension = HunterDimension.from(world.identity().dimensionKey());
-        return near(world, center, cell -> flightCanTake(dimension, center.getY(), cell.getY()));
+        return near(world, center, point -> true);
     }
 
     static boolean flightCanTake(HunterDimension dimension, int centerY, int cellY) {
         return dimension != HunterDimension.NETHER || HunterDimension.NETHER.openSky(centerY) || !HunterDimension.NETHER.openSky(cellY);
     }
 
-    static BlockPos near(WorldReader world, BlockPos center, Predicate<BlockPos> takeable) {
-        return scan(center, -1, RADIUS, floorAt(world, takeable));
+    static BlockPos near(WorldReader world, BlockPos center, Predicate<BlockPos> allowed) {
+        return scan(center, -1, RADIUS, takeableFloor(world, center).and(allowed));
     }
 
-    private static Predicate<BlockPos> floorAt(WorldReader world, Predicate<BlockPos> takeable) {
-        return pos -> takeable.test(pos) && world.inBounds(pos) && world.loaded(pos) && world.state(pos).isAir() && FlightTerrain.landing(pos, world)
-            && HunterPortalSite.dry(world, pos) && !HunterHarmfulBlock.harms(world.state(pos.down()));
+    private static Predicate<BlockPos> takeableFloor(WorldReader world, BlockPos center) {
+        HunterDimension dimension = HunterDimension.from(world.identity().dimensionKey());
+        return pos -> flightCanTake(dimension, center.getY(), pos.getY()) && world.inBounds(pos) && world.loaded(pos)
+            && world.state(pos).isAir() && FlightTerrain.landing(pos, world) && HunterPortalSite.dry(world, pos)
+            && !HunterHarmfulBlock.harms(world.state(pos.down()));
     }
 
     static BlockPos scan(BlockPos center, int inner, int outer, Predicate<BlockPos> floor) {
@@ -37,9 +38,8 @@ public final class HunterLandingFloorSearch {
         return scan.best();
     }
 
-    public static Scan bandScan(WorldReader world, BlockPos center, int inner, int outer) {
-        HunterDimension dimension = HunterDimension.from(world.identity().dimensionKey());
-        return new Scan(center, inner, outer, floorAt(world, cell -> flightCanTake(dimension, center.getY(), cell.getY())));
+    static Scan bandScan(WorldReader world, BlockPos center, int inner, int outer, Predicate<BlockPos> allowed) {
+        return new Scan(center, inner, outer, takeableFloor(world, center).and(allowed));
     }
 
     public static final class Scan {

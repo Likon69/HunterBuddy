@@ -18,7 +18,7 @@ import java.util.List;
 
 public final class HunterMapView {
     private static final int LOCAL_TANGENT_CELLS = 5;
-    public enum EndState { FOLLOW, WAIT, CLOSED, CORRIDOR, OFF_BRANCH }
+    public enum EndState { FOLLOW, WAIT, CLOSED, CORRIDOR, OFF_BRANCH, AREA_LIMIT }
     private final HunterTrailMap map;
     private final HunterTrailMap.Tip tip;
     private final HunterGroundPoint player;
@@ -52,7 +52,7 @@ public final class HunterMapView {
         List<Long> candidate = map.onward(policy.follow());
         onward = policy.exclusions().permitted(candidate);
         branches = tip == null ? List.of() : map.exits(tip, policy.exclusions()).stream().map(exit -> {
-            List<Long> line = map.oriented(exit, tip.cell());
+            List<Long> line = exclusions.insideArea(map.oriented(exit, tip.cell()));
             return new HunterTrailBranch(line.getLast(), HunterPolyline.tangent(line), line.size(), false);
         }).toList();
         state = state(candidate, policy.exclusions());
@@ -91,11 +91,15 @@ public final class HunterMapView {
 
     private EndState state(List<Long> candidate, HunterTrailExclusions exclusions) {
         if (map.offBranch()) return EndState.OFF_BRANCH;
-        if (onward.size() != candidate.size()) return EndState.CORRIDOR;
+        if (onward.size() != candidate.size()) {
+            if (!exclusions.outsideArea(candidate.get(onward.size()))) return EndState.CORRIDOR;
+            return flightLine(Math.max(2, onward.size())).isEmpty() ? EndState.AREA_LIMIT : EndState.FOLLOW;
+        }
         if (!flightLine(Math.max(2, onward.size())).isEmpty()) return EndState.FOLLOW;
         if (tip == null) return EndState.WAIT;
         long next = HunterCell.key(HunterCell.x(tip.cell()) + (int) Math.round(Math.cos(tip.tangent())),
             HunterCell.z(tip.cell()) + (int) Math.round(Math.sin(tip.tangent())));
+        if (exclusions.outsideArea(next)) return EndState.AREA_LIMIT;
         if (!exclusions.allowedStep(tip.cell(), next)) return EndState.CORRIDOR;
         return tip.closed() && branches.isEmpty() ? EndState.CLOSED : EndState.WAIT;
     }
@@ -116,8 +120,13 @@ public final class HunterMapView {
     public double cursor() { return map.cursor(); }
     public List<Long> unseenProbes() { return tip == null ? List.of() : tip.rays().stream().filter(HunterTrailMap.Ray::open).map(HunterTrailMap.Ray::last).distinct().toList(); }
     public Long anchor() { return onward.isEmpty() ? null : onward.getFirst(); }
-    public Long cap() { return state == EndState.CORRIDOR && !onward.isEmpty() ? onward.getLast() : tip == null ? null : tip.cell(); }
-    public HunterViewEnd end() { return cap() == null ? null : new HunterViewEnd(cap(), state == EndState.CORRIDOR ? map.tangent() : tip.tangent()); }
+    public Long cap() {
+        if ((state == EndState.CORRIDOR || state == EndState.AREA_LIMIT) && !onward.isEmpty()) return onward.getLast();
+        if (tip == null) return null;
+        if (exclusions.outsideArea(tip.cell())) return onward.isEmpty() ? null : onward.getLast();
+        return tip.cell();
+    }
+    public HunterViewEnd end() { return cap() == null ? null : new HunterViewEnd(cap(), state == EndState.CORRIDOR || state == EndState.AREA_LIMIT ? map.tangent() : tip.tangent()); }
     public Long target() { return onward.isEmpty() ? null : state == EndState.OFF_BRANCH ? onward.get(Math.min(4, onward.size() - 1)) : onward.getLast(); }
     public boolean lost() { return onward.isEmpty(); }
     public int chunkX() { return (int) Math.floor(player.x()); }
@@ -140,6 +149,6 @@ public final class HunterMapView {
     public boolean endAtBorder() { return state == EndState.WAIT; }
     public String probeOrigin() { return "branch-tip:" + branchId(); }
     boolean trailAhead() { return map.trailAhead(); }
-    public boolean closed() { return tip != null && tip.closed() && branches.isEmpty(); }
+    public boolean closed() { return state == EndState.AREA_LIMIT || tip != null && tip.closed() && branches.isEmpty(); }
     public HunterEndCause endCause() { return state == EndState.CORRIDOR ? HunterEndCause.CORRIDOR : closed() ? HunterEndCause.OFF_TRAIL : HunterEndCause.CONTINUES; }
 }

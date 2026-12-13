@@ -46,6 +46,7 @@ final class HunterPilotCandidates {
 
     private HunterFrontPath.Found searched = HunterFrontPath.NOWHERE;
 
+    private long areaRevision;
     private long foundRevision = -1;
 
     private long foundCell;
@@ -83,7 +84,9 @@ final class HunterPilotCandidates {
         long started = System.nanoTime();
         long here = HunterPilotCourse.cellOf(position.point());
         HunterFrontTerrain terrain = new HunterFrontTerrain(navigation, player, session, pilot, position.grid());
-        boolean searchRefreshDue = ((position.grid().perceptionRevision() != foundRevision || here != foundCell)
+        boolean areaChanged = areaRevision != session.areaRevision();
+        if (areaChanged) goalsRun.forgetAreaGoals();
+        boolean searchRefreshDue = areaChanged || ((position.grid().perceptionRevision() != foundRevision || here != foundCell)
             && runState.clockTick() - searchedAt >= searchPause());
         if (searchRefreshDue) search(terrain, here);
         decide(terrain);
@@ -122,7 +125,7 @@ final class HunterPilotCandidates {
     }
 
     private boolean retryable() {
-        return goalsRun.frontPlan().outcome() == HunterFrontPath.Outcome.DEAD_END || goalsRun.frontPlan().outcome() == HunterFrontPath.Outcome.RETURN || exitsRun.known().active()
+        return exitsRun.areaReturnPending() || goalsRun.frontPlan().outcome() == HunterFrontPath.Outcome.DEAD_END || goalsRun.frontPlan().outcome() == HunterFrontPath.Outcome.RETURN || exitsRun.known().active()
             || exitsRun.orderWaiting()
             || exitsRun.closedSeen() && goalsRun.frontPlan().outcome() == HunterFrontPath.Outcome.LOST && !goalsRun.waitingForPerception();
     }
@@ -142,6 +145,7 @@ final class HunterPilotCandidates {
         searched = exitsRun.settle(raw, here, terrain);
         searchNanos = System.nanoTime() - searching;
         runState.noteTiming(HunterMeasurements::search, searchNanos);
+        areaRevision = session.areaRevision();
         foundRevision = position.grid().perceptionRevision();
         foundCell = here;
     }
@@ -198,11 +202,11 @@ final class HunterPilotCandidates {
         return fronts.toString();
     }
 
-    boolean admittedFront() { return goalsRun.frontGoal() != null && goalsRun.frontGoal().admitted(); }
+    boolean admittedFront() { return areaRevision == session.areaRevision() && goalsRun.frontGoal() != null && goalsRun.frontGoal().admitted(); }
 
     HunterFollowGoal path(Sensors sensors) {
         if (selection.following()) return selection.goal();
-        if (goalsRun.frontGoal() == null || goalsRun.endMode()) return null;
+        if (areaRevision != session.areaRevision() || goalsRun.frontGoal() == null || goalsRun.endMode()) return null;
         if (goalsRun.frontGoal().admitted() && !goalsRun.freeFollowing()) return null;
         List<HunterGroundPoint> path = new ArrayList<>(List.of(new HunterGroundPoint(sensors.x(), sensors.z())));
         if (goalsRun.frontGoal().centered() != null) {

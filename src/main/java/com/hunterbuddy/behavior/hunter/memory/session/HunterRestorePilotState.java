@@ -36,9 +36,10 @@ public final class HunterRestorePilotState extends Action {
             if (!bitsRestored()) return new Running("waiting for hunter grid bits");
             if (!route.world().available() || !route.world().loaded(route.world().feet())) return new Running("waiting for the column under the bot to load");
             HunterPilotState state = loaded();
-            route.sessionKeeper().restore(state);
+            route.sessionKeeper().restore(state, route.world().feet());
+            if (route.session().pilotStatePending()) return Success.INSTANCE;
             route.regear().restore(ctx, state.regearReset());
-            decideSurfaceExit();
+            if (route.session().area() == null) decideSurfaceExit();
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }

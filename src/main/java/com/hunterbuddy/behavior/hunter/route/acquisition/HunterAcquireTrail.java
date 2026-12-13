@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.route.acquisition;
 
+import com.hunterbuddy.behavior.hunter.trail.navigation.HunterFrontPath;
 import com.hunterbuddy.behavior.hunter.journal.trace.HunterArrivalModern;
 import com.hunterbuddy.behavior.hunter.journal.trace.HunterFrontierChosen;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterWorldSession;
@@ -104,15 +105,26 @@ public final class HunterAcquireTrail extends Action {
 
 
     private void followBand(long center, double direction, TickContext ctx) {
+        aimBand(route, center, direction, ctx);
+        noteTrailAfterCrossing();
+        route.acquisition().markAcquired();
+        route.runState().waiting(null, ctx.tick());
+    }
+
+    public static void acquireFront(HunterRoute route, HunterFrontPath.Found front, TickContext ctx) {
+        aimBand(route, front.path().getFirst(), direction(front.path().getLast(), ctx), ctx);
+        route.choice().forgetSavedFrontier();
+        route.acquisition().markAcquired();
+        route.runState().waiting(null, ctx.tick());
+    }
+
+    private static void aimBand(HunterRoute route, long center, double direction, TickContext ctx) {
         route.branchControl().selectBand(center, direction, route.pilot());
         route.branchControl().observeVisibleTrail(ctx, route.pilot());
         if (route.branch().modernTrail() != null) route.branch().followHeading(route.branch().modernTrail().steadyHeading());
         HunterMapView view = route.branch().modernTrail() == null ? null : route.branch().modernTrail().view();
         Long target = view == null ? null : view.target();
         route.movement().aim(target == null ? center : target, ctx);
-        noteTrailAfterCrossing();
-        route.acquisition().markAcquired();
-        route.runState().waiting(null, ctx.tick());
     }
 
     private record ArrivalView(int seen, int total, int old, int generated, int trails) {
@@ -182,7 +194,7 @@ public final class HunterAcquireTrail extends Action {
         return nearest;
     }
 
-    private double direction(long cell, TickContext ctx) {
+    private static double direction(long cell, TickContext ctx) {
         return Math.atan2(HunterCell.z(cell) * 16.0 + 8 - ctx.sensors().z(), HunterCell.x(cell) * 16.0 + 8 - ctx.sensors().x());
     }
 
@@ -207,7 +219,7 @@ public final class HunterAcquireTrail extends Action {
         if (view != null) arrivalOldChunks = view.old();
         if (view != null) arrivalViewReady = view.ready();
         if (view != null) arrivalTrails = view.trails();
-        if (view != null && noTrace(view.ready(), !trailInView(grid, route.branch().acquisitionHeading()).found(), ordered(), route.crossingRun().crossingHold().lookOnly())
+        if (route.session().area() == null && view != null && noTrace(view.ready(), !trailInView(grid, route.branch().acquisitionHeading()).found(), ordered(), route.crossingRun().crossingHold().lookOnly())
             && route.acquisition().crossingArrival() && route.passageZones().openCrossing() != null && arrivalPortalPresent(view)) return returnThroughArrivalPortal(ctx, view);
         if (view != null && !route.crossingRun().crossingHold().lookOnly()) decideSurfaceExit(HunterSurfaceExit.Target.BRANCHES, "arrival-view");
         if (view != null && !arrivalViewLogged) {
@@ -357,6 +369,7 @@ public final class HunterAcquireTrail extends Action {
     }
 
     private NodeResult flyToNearestBranch(TickContext ctx) {
+        if (route.session().area() != null) return null;
         HunterSearchTarget nearest = HunterNearestBranch.find(route, ctx.sensors().feetY());
         if (nearest == null) return null;
         route.runtime().log("NEAREST_BRANCH_AFTER_ARRIVAL node=" + route.acquisition().arrivalNode() + " branch=" + nearest.id());
@@ -366,7 +379,7 @@ public final class HunterAcquireTrail extends Action {
 
     private NodeResult acquireSavedFrontier(TickContext ctx) {
         HunterCrossing crossing = route.passageZones().openCrossing();
-        if (crossing != null && !(route.acquisition().arrival() && ordered())) {
+        if (route.session().area() == null && crossing != null && !(route.acquisition().arrival() && ordered())) {
             if (route.acquisition().arrival() && ctx.tick() - arrivalWaitStarted < ARRIVAL_MIN_STAY_TICKS) {
                 return waiting(ctx, "staying at the arrival to look for a trail");
             }
@@ -385,6 +398,7 @@ public final class HunterAcquireTrail extends Action {
             return nearest != null ? nearest : waiting(ctx, "waiting for saved private frontier");
         }
         if (route.choice().next() == null) {
+            if (route.session().area() != null) return route.pilot().checkArea(route, ctx);
             if (frontierWait.open()) HunterFrontierWait.note(route);
             NodeResult nearest = route.acquisition().arrival() ? flyToNearestBranch(ctx) : null;
             if (nearest != null) return nearest;

@@ -19,7 +19,7 @@ public final class HunterChooseRegearAirTarget extends Action {
         try {
             var here = HunterDropPhysics.Motion.of(ctx.sensors()).feet();
             var regear = route.regear();
-            regear.chooseNextAirTarget(here, HunterDropPhysics.predict(ctx.sensors()).fall());
+            regear.chooseNextAirTarget(here, HunterDropPhysics.predict(ctx.sensors()));
             if (regear.airTarget() == null) return fail(FailureCode.UNREACHABLE, "no next regear cell on the trail");
             regear.drop().clear();
             return Success.INSTANCE;

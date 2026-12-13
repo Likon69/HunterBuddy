@@ -1,5 +1,7 @@
 package com.hunterbuddy.behavior.hunter.route.composition;
 
+import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
+import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
 import com.hunterbuddy.behavior.core.result.ExitReason;
 import com.hunterbuddy.behavior.hunter.journal.trace.HunterBtLines;
 import com.hunterbuddy.behavior.bot.BotContext;
@@ -143,6 +145,11 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
         outputs.mining().protectFromBaritone(List.of(Blocks.OBSIDIAN));
         HunterLeadWatch.resumed(route, context.ticks().tick());
         var sensors = context.ticks().sensors();
+        if (route.session().savedArea() != null && !HunterMapOrders.areaCancelQueued(runtime.world().server())
+            && !route.sessionKeeper().resumeArea(route.session().savedArea(), HunterDimension.from(sensors.dimensionKey()), world.feet())) {
+            if (!outputs.flight().claimed()) outputs.flight().claim(context.owner(), () -> outputs.flight().minimumRockets());
+            return;
+        }
         HunterResumeStep.apply(settings.resumeLimits(), HunterResumeDecision.posture(sensors.onGround(), sensors.gliding(), sensors.inWater() || sensors.submerged()),
             outputs.flight()::claimed, () -> outputs.flight().claim(context.owner(), () -> outputs.flight().minimumRockets()), runtime::log);
     }
@@ -167,6 +174,10 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
                 route.selection().releaseAfterStop();
                 route.pilot().cancelMapOrder();
             } else if (crossingReleased) HunterMapSelection.clear(runtime.world().server());
+        }
+        if (route != null && route.runState().areaEnded()) {
+            route.session().cancelArea();
+            HunterMapOrders.hideArea(runtime.world().server());
         }
         if (route != null && route.session().stateRestored()) {
             try {

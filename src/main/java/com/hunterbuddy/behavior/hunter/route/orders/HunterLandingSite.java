@@ -17,6 +17,7 @@ public final class HunterLandingSite {
     private final Supplier<BlockPos> centre;
     private final Runnable noFloor;
     private final IntSupplier reach;
+    private long areaRevision;
     private BlockPos floor;
     private BlockPos pinned;
     private HunterLandingFloorSearch.Scan scan;
@@ -40,6 +41,7 @@ public final class HunterLandingSite {
     }
 
     public boolean ready(Sensors sensors) {
+        refreshArea();
         if (!wanted.getAsBoolean()) {
             clear();
             return false;
@@ -52,7 +54,10 @@ public final class HunterLandingSite {
         return true;
     }
 
-    public boolean searching() { return floor == null && reach.getAsInt() > HunterLandingFloorSearch.RADIUS; }
+    public boolean searching() {
+        if (route.runState().areaEnded() && floor == null) refresh();
+        return floor == null && reach.getAsInt() > HunterLandingFloorSearch.RADIUS;
+    }
 
     public boolean flightNeeded(Sensors sensors) {
         var player = route.world().client().player;
@@ -64,7 +69,16 @@ public final class HunterLandingSite {
         return gliding || floorKnown && distance > HunterLandingFloorSearch.RADIUS;
     }
 
-    public BlockPos floor() { return floor; }
+    public BlockPos floor() {
+        refreshArea();
+        return floor;
+    }
+
+    private void refreshArea() {
+        if (areaRevision == route.session().areaRevision()) return;
+        areaRevision = route.session().areaRevision();
+        clear();
+    }
 
     public void clear() {
         floor = null;
@@ -92,10 +106,10 @@ public final class HunterLandingSite {
             if (searchedAt != NEVER && Math.abs(now - searchedAt) < SEARCH_INTERVAL_TICKS) return;
             searchedAt = now;
             if (pinned == null) pinned = centre.get();
-            floor = searched == HunterLandingFloorSearch.RADIUS ? HunterLandingFloorSearch.near(route.world(), pinned) : null;
+            floor = searched == HunterLandingFloorSearch.RADIUS ? HunterLandingFloorSearch.near(route.world(), pinned, route.navigation().areaTargets()::landing) : null;
             if (floor == null && searched < reach.getAsInt()) {
                 scanOuter = Math.min(searched + BAND, reach.getAsInt());
-                scan = HunterLandingFloorSearch.bandScan(route.world(), pinned, searched, scanOuter);
+                scan = HunterLandingFloorSearch.bandScan(route.world(), pinned, searched, scanOuter, route.navigation().areaTargets()::landing);
             }
         }
         if (scan != null) {

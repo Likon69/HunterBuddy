@@ -78,7 +78,7 @@ public final class HunterRegearAirTree {
     public static boolean airPlatformHeld(HunterRoute route, Sensors sensors) { return flying(sensors) || route.regear().drop().cut() != null; }
 
     private static Node flyToNextCell(HunterRoute route, HunterRegearDropSite site) {
-        HunterAirLeg leg = new HunterAirLeg(new HunterAirApproach(route, () -> route.regear().airTarget()), new HunterWatchAirFlight(route), site::cutReady);
+        HunterAirLeg leg = new HunterAirLeg(HunterAirApproach.regear(route, route.regear()::airTarget), new HunterWatchAirFlight(route), site::cutReady);
         return new Timeout(HunterTreeKit.stageTicks(route), new Sequence("fly-further-on-trail-before-drop",
             HunterTreeKit.steadyFlight(route, new HunterChooseRegearAirTarget(route)),
             new HunterAimAirApproach(leg.approach()),

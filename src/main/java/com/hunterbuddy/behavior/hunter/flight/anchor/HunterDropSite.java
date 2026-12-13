@@ -15,6 +15,8 @@ public interface HunterDropSite {
 
     default boolean cutSafe(Sensors sensors) { return true; }
 
+    default boolean anchorAllowed(BlockPos point) { return true; }
+
     boolean existingSupport();
 
     Node standOnExistingSupport();

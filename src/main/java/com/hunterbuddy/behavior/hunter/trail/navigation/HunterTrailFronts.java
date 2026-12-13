@@ -2,13 +2,20 @@ package com.hunterbuddy.behavior.hunter.trail.navigation;
 
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterRegion;
+import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteSession;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import it.unimi.dsi.fastutil.longs.Long2BooleanOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import java.util.function.Consumer;
 import java.util.function.LongPredicate;
 
 public final class HunterTrailFronts {
     private final HunterTrailChunks chunks;
+    private final HunterRouteSession session;
+    private final Consumer<String> log;
+    private final LongOpenHashSet boundaryEnds = new LongOpenHashSet();
+    private long areaRevision;
     private final Long2BooleanOpenHashMap trails = new Long2BooleanOpenHashMap();
     private final Long2BooleanOpenHashMap known = new Long2BooleanOpenHashMap();
     private long revision = -1;
@@ -17,13 +24,26 @@ public final class HunterTrailFronts {
     private int radius;
     private long flushes;
 
-    public HunterTrailFronts(HunterTrailChunks chunks) { this.chunks = chunks; }
+    public HunterTrailFronts(HunterTrailChunks chunks, HunterRouteSession session, Consumer<String> log) {
+        this.chunks = chunks;
+        this.session = session;
+        this.log = log;
+    }
+
+    private void refreshArea() {
+        if (areaRevision == session.areaRevision()) return;
+        areaRevision = session.areaRevision();
+        known.clear();
+        boundaryEnds.clear();
+        flushes++;
+    }
 
     public static int radius(HunterGrid grid, int viewDistance) { return grid.measuredVd() > 0 ? grid.measuredVd() : viewDistance; }
 
-    public long flushes() { return flushes; }
+    public long flushes() { refreshArea(); return flushes; }
 
     public void refresh(HunterGrid grid, long cell, int pending) {
+        refreshArea();
         if (grid.perceptionRevision() != revision || chunks.kind() != kind) {
             kind = chunks.kind();
             trails.clear();
@@ -44,6 +64,8 @@ public final class HunterTrailFronts {
     }
 
     public boolean front(HunterGrid grid, HunterDimension dimension, long cell) {
+        refreshArea();
+        if (session.outsideArea(dimension, cell)) return false;
         return known.computeIfAbsent(cell, (LongPredicate) key -> trail(grid, dimension, key) && touchesNeverLoaded(grid, dimension, key));
     }
 
@@ -57,9 +79,15 @@ public final class HunterTrailFronts {
     }
 
     private boolean touchesNeverLoaded(HunterGrid grid, HunterDimension dimension, long cell) {
+        boolean outside = false;
         for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
-            if ((dx != 0 || dz != 0) && chunks.neverLoaded(grid, dimension, HunterCell.x(cell) + dx, HunterCell.z(cell) + dz)) return true;
+            if (dx == 0 && dz == 0) continue;
+            int x = HunterCell.x(cell) + dx, z = HunterCell.z(cell) + dz;
+            if (!chunks.neverLoaded(grid, dimension, x, z)) continue;
+            if (!session.outsideArea(dimension, HunterCell.key(x, z))) return true;
+            outside = true;
         }
+        if (outside && boundaryEnds.add(cell)) log.accept("AREA_FRONT_END cell=" + HunterCell.x(cell) + "," + HunterCell.z(cell) + " reason=boundary");
         return false;
     }
 }

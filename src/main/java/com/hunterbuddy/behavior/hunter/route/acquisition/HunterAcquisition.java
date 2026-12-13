@@ -109,8 +109,15 @@ public final class HunterAcquisition {
     public boolean noTrailYet() { return true; }
 
     private int emptyVerdicts;
+    private long verdictRevision;
 
-    public int noteNothingToAcquire() { return ++emptyVerdicts; }
+    public int noteNothingToAcquire() {
+        if (verdictRevision != session.areaRevision()) {
+            verdictRevision = session.areaRevision();
+            clearEmptyVerdicts();
+        }
+        return ++emptyVerdicts;
+    }
 
     public void clearEmptyVerdicts() { emptyVerdicts = 0; }
 

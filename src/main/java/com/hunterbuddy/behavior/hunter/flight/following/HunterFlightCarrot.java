@@ -5,6 +5,7 @@ import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirApproach;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterCruiseAltitude;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterGoalSource;
+import com.hunterbuddy.behavior.hunter.flight.travel.HunterMovement;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterPathReason;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterPathResult;
 import com.hunterbuddy.behavior.hunter.journal.trace.HunterMeasurements;
@@ -29,6 +30,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.LongPredicate;
 import net.minecraft.util.math.BlockPos;
 
 final class HunterFlightCarrot {
@@ -54,6 +56,7 @@ final class HunterFlightCarrot {
     private Long returnFrom;
     private Long returnTo;
     private List<Long> returnPath;
+    private long areaRevision;
     private String returnExit;
     private boolean returnKeptLogged;
     private long observedAt = Long.MIN_VALUE;
@@ -82,6 +85,12 @@ final class HunterFlightCarrot {
     List<HunterGroundPoint> path() { return lavaPath == null ? List.of() : lavaPath; }
 
     void observe(Sensors sensors, FlightPlan plan) {
+        if (areaRevision != route.session().areaRevision()) {
+            areaRevision = route.session().areaRevision();
+            returnPath = null;
+            pointGoal = null;
+            observedAt = Long.MIN_VALUE;
+        }
         if (observedAt == route.runState().clockTick() && Objects.equals(plan.course().destination(), desired)) return;
         observedAt = route.runState().clockTick();
         long started = System.nanoTime();
@@ -92,6 +101,7 @@ final class HunterFlightCarrot {
             route.runState().noteTiming(HunterMeasurements::pilot, System.nanoTime() - evaluating);
             boolean following = !route.pilot().endMode();
             if (following) route.movement().clearTarget();
+            if (route.session().area() != null && outsideArea(route.baritone().elytraDestination())) route.baritone().releaseElytra();
             if (!plan.course().cruiseThrough()) route.baritone().clearPathCorridor();
             long choosing = System.nanoTime();
             HunterPathResult<BlockPos> carrot = chosenCarrot(sensors, plan);
@@ -101,7 +111,7 @@ final class HunterFlightCarrot {
                 desired = cleared;
                 route.movement().noteGoal(source, desired);
             }
-            else if (following) desired = null;
+            else if (following || areaReturn()) desired = null;
             else {
                 BlockPos target = routePoint(plan);
                 if (route.movement().target() == null && (desired == null || route.outputs().completedElytra(desired)
@@ -133,9 +143,11 @@ final class HunterFlightCarrot {
 
     BlockPos settle(Sensors sensors, BlockPos proposed, HunterPathResult<BlockPos> carrot, boolean following) {
         BlockPos held = route.pilot().heldDestination();
+        if (outsideArea(held)) held = null;
         long tick = route.runState().clockTick();
         pending.watch(tick, held);
         BlockPos settled = following ? route.pilot().destination(proposed, sensors) : proposed;
+        if (outsideArea(settled)) settled = null;
         notePending(sensors, carrot, following, held, settled);
         return settled;
     }
@@ -195,14 +207,31 @@ final class HunterFlightCarrot {
         route.runtime().blockage().observe(sensors.feetY(), floor == null ? -1 : sensors.feetY() - floor.cell().getY() - 1, goalY);
     }
 
+    private boolean outsideArea(BlockPos point) {
+        return point != null && route.session().outsideArea(route.session().dimension(), HunterMovement.cellOf(point));
+    }
+
+    private boolean areaReturn() {
+        return route.session().area() != null && (source == HunterGoalSource.BACKTRACK || route.pilot().returningExit() != null);
+    }
+
     private HunterPathResult<BlockPos> towardPoint(Sensors sensors, FlightPlan plan) {
         double distance = Math.max(route.movement().trailFlightDistance(), route.settings().decimal("native-min-carrot"));
         BlockPos goal = routePoint(plan);
         HunterGrid grid = route.runtime().regions().grid();
         if (source != HunterGoalSource.BACKTRACK) returnPath = null;
+        if (outsideArea(goal)) return new HunterPathResult.Pending<>();
+        if (route.session().area() != null && route.branch().frontierChosen()) {
+            returnPath = null;
+            lavaPath = List.of(new HunterGroundPoint(sensors.x(), sensors.z()),
+                new HunterGroundPoint(goal.getX() + 0.5, goal.getZ() + 0.5));
+            return new HunterPathResult.Ready<>(goal);
+        }
         if (source == HunterGoalSource.BACKTRACK && grid != null) {
             long to = HunterCell.key(goal.getX() >> 4, goal.getZ() >> 4);
-            List<Long> back = grid.trailMap().contains(to) ? returnPathTo(grid, sensors, to) : List.of();
+            boolean onMap = grid.trailMap().contains(to);
+            List<Long> back = onMap ? returnPathTo(grid, sensors, to) : List.of();
+            if (onMap && back.isEmpty() && areaReturn()) return new HunterPathResult.Pending<>();
             if (!back.isEmpty()) {
                 HunterGroundPoint here = new HunterGroundPoint(sensors.x(), sensors.z());
                 dropPassedVertices(sensors);
@@ -210,6 +239,10 @@ final class HunterFlightCarrot {
                 List<HunterGroundPoint> followed = follow.along(ahead, sensors);
                 List<HunterGroundPoint> along = trail.extendedToMinimumUnlessGoalNear(followed, here,
                     new HunterGroundPoint(goal.getX() + 0.5, goal.getZ() + 0.5));
+                if (areaReturn()) {
+                    along = route.navigation().trailExclusions().returnPoints(along);
+                    if (along.size() < 2) return new HunterPathResult.Pending<>();
+                }
                 logCarrotReturn(followed, ahead, goal, here);
                 logCarrotGoal(followed, along, goal);
                 return aimed(new HunterPathResult.Ready<>(along), sensors, distance);
@@ -236,7 +269,9 @@ final class HunterFlightCarrot {
         }
         Long from = grid.trailMap().nearestCell(new HunterGroundPoint(sensors.x() / 16, sensors.z() / 16));
         if (sameQuestion(from, to, returnFrom, returnTo, returnPath)) return returnPath;
-        if (from == null || !(grid.trailMap().path(from, to, cell -> false) instanceof HunterPathResult.Ready<List<Long>> ready) || ready.value().isEmpty()) return List.of();
+        if (from == null || route.session().outsideArea(route.session().dimension(), from)) return List.of();
+        LongPredicate forbidden = route.session().area() == null ? cell -> false : route.navigation().trailExclusions()::forbidden;
+        if (!(grid.trailMap().path(from, to, forbidden) instanceof HunterPathResult.Ready<List<Long>> ready) || ready.value().isEmpty()) return List.of();
         returnPath = ready.value();
         returnFrom = from;
         returnTo = to;
@@ -292,6 +327,10 @@ final class HunterFlightCarrot {
     private HunterPathResult<BlockPos> aimed(HunterPathResult<List<HunterGroundPoint>> result, Sensors sensors, double distance) {
         if (!(result instanceof HunterPathResult.Ready<List<HunterGroundPoint>> ready)) return result.map(path -> desired);
         List<HunterGroundPoint> path = ready.value();
+        if (route.session().area() != null) {
+            path = route.navigation().trailExclusions().returnPoints(path);
+            if (path.size() < 2) return new HunterPathResult.Pending<>();
+        }
         if (path.isEmpty()) return new HunterPathResult.Pending<>();
         BlockPos carrot = carrotAt(path, sensors);
         lavaPath = path;
@@ -335,7 +374,9 @@ final class HunterFlightCarrot {
     private boolean openFollow() {
         if (!route.trailObservation().flyingAlongTrail()) return false;
         HunterModernTrail follower = route.branch().modernTrail();
-        return follower != null && (follower.view() == null || !follower.view().closed());
+        if (follower == null) return false;
+        HunterMapView view = follower.view();
+        return view == null || !view.closed() || route.session().area() != null && view.state() == HunterMapView.EndState.AREA_LIMIT;
     }
 
     private BlockPos beyondCrossingPoint(Sensors sensors, FlightPlan plan) {

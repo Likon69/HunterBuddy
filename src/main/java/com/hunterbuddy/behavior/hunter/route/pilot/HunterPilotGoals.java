@@ -102,6 +102,11 @@ public final class HunterPilotGoals {
     }
 
     BlockPos destination(BlockPos proposed, Sensors sensors) {
+        if (outsideArea(destination)) {
+            destination = null;
+            flewToDestination = failedGoal = failedEnded = relaunchPending = false;
+        }
+        if (outsideArea(proposed)) proposed = null;
         rememberRejection();
         if (destination != null && blockedDestinationHeld(sensors)) return destination;
         noteFlight(sensors);
@@ -122,6 +127,10 @@ public final class HunterPilotGoals {
             return destination;
         }
         return destination = null;
+    }
+
+    private boolean outsideArea(BlockPos point) {
+        return point != null && session.outsideArea(session.dimension(), HunterPilotCourse.cellOf(point));
     }
 
     private void renewAfterFailure() {
@@ -239,6 +248,15 @@ public final class HunterPilotGoals {
         return goals.refusals(found, terrain, unavailable);
     }
 
+    void forgetAreaGoals() {
+        beginEvaluation();
+        resetChoice();
+        produced = null;
+        followCandidate = null;
+        stall.forget();
+        trailObservation.noteNativeEnd(false);
+    }
+
     void resetChoice() {
         goals.reset();
     }
@@ -293,7 +311,7 @@ public final class HunterPilotGoals {
     private boolean relocationDue() {
         if (relocationAt != runState.clockTick()) {
             relocationAt = runState.clockTick();
-            relocation = crossingRun.crossingDueNow() || trailObservation.inspectionPending() || requests.requestDue();
+            relocation = (session.area() == null && crossingRun.crossingDueNow()) || trailObservation.inspectionPending() || requests.requestDue();
         }
         return relocation;
     }
@@ -302,7 +320,7 @@ public final class HunterPilotGoals {
         boolean confirmed = !perceptionPending && found.outcome() == HunterFrontPath.Outcome.CLOSED && found.others().isEmpty();
         int open = exits.open(session.dimension()).size();
         if (confirmed && !trailObservation.nativeEndConfirmed()) runtime.log("TRAIL_END tick=" + runState.clockTick() + " player="
-            + HunterPilotCourse.describe(HunterPilotCourse.cellOf(position.point())) + " reason=" + (open == 0 ? "closed" : "all-refused") + " open=" + open);
+            + HunterPilotCourse.describe(HunterPilotCourse.cellOf(position.point())) + " reason=" + (open == 0 ? "closed" : session.area() != null ? "area-transit" : "all-refused") + " open=" + open);
         trailObservation.noteNativeEnd(confirmed);
     }
 

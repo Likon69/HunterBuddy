@@ -18,6 +18,7 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.trail.following.HunterViewEnd;
 import com.hunterbuddy.behavior.hunter.trail.map.HunterTrailMap;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterSegment;
+import com.hunterbuddy.behavior.hunter.trail.navigation.HunterFrontier;
 
 public final class HunterTransitToFrontier extends Action {
     private final HunterRoute route;
@@ -32,14 +33,23 @@ public final class HunterTransitToFrontier extends Action {
     }
 
     @Override
-    protected void onActionStart(TickContext ctx) { arrival.reset(); reached = false; }
+    protected void onActionStart(TickContext ctx) {
+        arrival.reset();
+        if (route.session().area() != null) route.branch().clearLegRefusal();
+        reached = false;
+    }
 
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             BlockPos end = route.navigation().point(route.branch().frontier().target(), ctx.sensors().feetY());
-            reached |= arrival.reached(end, HunterMoveKind.TRANSIT);
-            if (!reached && arrival.withinFlightRange(end)) {
+            boolean area = route.session().area() != null;
+            long here = HunterMovement.cellOf(route.player().feet());
+            boolean inside = !route.session().outsideArea(route.session().dimension(), here);
+            boolean areaExit = area && HunterFrontier.isAreaExit(route.branch().frontier().id());
+            boolean arrived = arrival.reached(end, HunterMoveKind.TRANSIT);
+            reached = inside && (reached || arrived);
+            if (!reached && inside && !areaExit && arrival.withinFlightRange(end)) {
                 arrival.finishFlightPoint();
                 reached = true;
             }
@@ -48,7 +58,9 @@ public final class HunterTransitToFrontier extends Action {
                 if (waypoint instanceof HunterPathResult.Pending<Long>) return new Running("waiting for the known-terrain frontier path");
                 route.movement().aim(waypoint.require(), ctx);
             }
-            if (route.branch().legRefused()) return Success.INSTANCE;
+            if (route.branch().legRefused()) {
+                return area ? fail(FailureCode.REFUSED, "area transit target refused") : Success.INSTANCE;
+            }
             double distance = route.navigation().distance(route.branch().frontier().target());
             if (!Double.isFinite(route.choice().transitBestDistance())) route.choice().noteTransitDistance(distance);
             if (distance <= route.choice().transitBestDistance() - 1) {
@@ -59,6 +71,12 @@ public final class HunterTransitToFrontier extends Action {
             int x = HunterCell.x(route.branch().frontier().target());
             int z = HunterCell.z(route.branch().frontier().target());
             if (!route.runtime().regions().loadAt(x, z)) return new Running("loading frontier region");
+            if (areaExit) {
+                route.pilot().noteAreaExitReached(route.branch().frontier().areaExit());
+                route.branch().chooseFrontier(null);
+                route.movement().clearTarget();
+                return Success.INSTANCE;
+            }
             HunterGrid grid = route.runtime().regions().grid();
             HunterTrailMap.Branch entered = grid.trailMap().branch(route.branch().frontier().segment());
             if (entered != null && route.choice().ledger().unseen(route.branch().frontier().id())) {

@@ -58,6 +58,7 @@ public final class HunterCenterOnBox extends Action {
             if (!box.known() || intent == null) return fail(FailureCode.NO_OPTION, "no regear box to center on");
             Sensors sensors = ctx.sensors();
             BlockPos center = box.center();
+            if (!route.navigation().areaTargets().platform(center)) return fail(FailureCode.UNREACHABLE, "regear floor outside area");
             double dx = center.getX() + 0.5 - sensors.x();
             double dz = center.getZ() + 0.5 - sensors.z();
             double distance = Math.hypot(dx, dz);
@@ -85,7 +86,7 @@ public final class HunterCenterOnBox extends Action {
     private NodeResult settle(TickContext ctx, HunterRegearBox box, Sensors sensors, boolean atLevel) {
         BlockPos beneath = route.world().feet().down();
         if (!box.wallsStarted() && sensors.onGround() && !sensors.inWater() && !sensors.inLava() && beneath.getY() < box.center().getY()
-            && HunterRegearBox.floorFilled(route.world(), beneath) && !HunterRegearBox.lavaNear(route.world(), beneath, 0, 3)) {
+            && route.navigation().areaTargets().platform(beneath) && HunterRegearBox.floorFilled(route.world(), beneath) && !HunterRegearBox.lavaNear(route.world(), beneath, 0, 3)) {
             route.runtime().log("REGEAR_BOX_REANCHORED from=" + box.center().toShortString() + " to=" + beneath.toShortString());
             box.locate(beneath.toImmutable());
             route.regear().save(ctx, "box-reanchored");

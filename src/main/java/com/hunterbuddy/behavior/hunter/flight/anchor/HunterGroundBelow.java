@@ -54,7 +54,7 @@ public final class HunterGroundBelow {
             && !hasLavaNearPlatform(world, floor);
     }
 
-    static HunterDropPhysics.Prediction predictedDrop(Sensors sensors, Floor floor) {
+    public static HunterDropPhysics.Prediction predictedDrop(Sensors sensors, Floor floor) {
         double depth = floor == null ? Double.MAX_VALUE : sensors.feetY() - floor.cell().getY();
         return HunterDropPhysics.predict(sensors, HunterDropPhysics.aimAheadApplies(depth, sensors.velocityY()));
     }

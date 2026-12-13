@@ -24,6 +24,7 @@ import net.minecraft.item.Items;
 import net.minecraft.util.Hand;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
+import java.util.function.Predicate;
 
 public final class HunterPlaceUnderFall extends Action {
     private static final float STRAIGHT_DOWN = 90f;
@@ -37,16 +38,18 @@ public final class HunterPlaceUnderFall extends Action {
     private boolean confirmedNoted;
     private boolean sentOnce;
     private final boolean aimAhead;
+    private final Predicate<BlockPos> allowed;
 
     public HunterPlaceUnderFall(HunterRoute route, Key<BlockPos> block) {
-        this(route, block, false);
+        this(route, block, false, point -> true);
     }
 
-    public HunterPlaceUnderFall(HunterRoute route, Key<BlockPos> block, boolean aimAhead) {
+    public HunterPlaceUnderFall(HunterRoute route, Key<BlockPos> block, boolean aimAhead, Predicate<BlockPos> allowed) {
         super("place-obsidian-in-the-fall");
         this.route = route;
         this.block = block;
         this.aimAhead = aimAhead;
+        this.allowed = allowed;
     }
 
     static long initialSentAt(long tick, boolean aimAheadFirst) { return aimAheadFirst ? tick : tick - CADENCE; }
@@ -151,7 +154,7 @@ public final class HunterPlaceUnderFall extends Action {
     }
 
     private boolean catchable(BlockPos cell, long tick) {
-        return route.world().inBounds(cell) && route.world().loaded(cell) && route.world().state(cell).isReplaceable() && !route.pendingCells().pending(cell, tick);
+        return allowed.test(cell) && route.world().inBounds(cell) && route.world().loaded(cell) && route.world().state(cell).isReplaceable() && !route.pendingCells().pending(cell, tick);
     }
 
     enum Move { SEND, WAIT }
@@ -183,6 +186,7 @@ public final class HunterPlaceUnderFall extends Action {
     }
 
     private NodeResult finish(TickContext ctx, BlockPos platform) {
+        if (!allowed.test(platform)) return fail(FailureCode.REFUSED, "anchor outside area");
         ctx.bb().set(ctx.owner(), block, platform);
         return Success.INSTANCE;
     }

@@ -42,7 +42,7 @@ public final class HunterSurfaceExit {
                     HunterTreeKit.fallback("SURFACE_DIG", new Sequence("dig-then-note", digToSurface(route), done(route, "dig")), noteFailure(route))),
                 retryUnderground(route))),
             new InventoryMilestone("surface-exit-complete", ctx -> route.crossingRun().noteSurfaceExitPending(false)));
-        return HunterTreeKit.guard("overworld-surface-exit-pending", () -> route.crossingRun().surfaceExitPending(),
+        return HunterTreeKit.guard("overworld-surface-exit-pending", route.session().withoutArea(route.crossingRun()::surfaceExitPending),
             HunterTreeKit.fallback("SURFACE_EXIT", new Timeout(Integer.MAX_VALUE, exit), noteFailure(route)));
     }
 

@@ -82,6 +82,7 @@ public final class HunterPilotOrders {
     }
 
     public void applyMapOrders() {
+        if (exitsRun.areaEnded()) return;
         String notReady = !session.stateRestored() ? "state restoration pending" : position.grid() == null ? "terrain memory not loaded"
             : position.point() == null ? "position unknown" : null;
         if (notReady != null) {
@@ -89,10 +90,25 @@ public final class HunterPilotOrders {
             return;
         }
         String server = runtime.world().server();
+        var view = HunterMapOrders.areaView(server);
+        if (session.area() != null && view != null && view.eligible() < 0) publishAreaCounts(server);
         boolean waiting = deferOrders();
         if (!waiting) waitingNoted.clear();
         List<HunterMapOrders.Order> held = new ArrayList<>();
         for (HunterMapOrders.Order order : HunterMapOrders.drain(server)) {
+            if (exitsRun.areaEnded()) { held.add(order); continue; }
+            if (order.kind() == HunterMapOrders.Kind.CANCEL_AREA) {
+                int remaining = session.area() == null ? 0 : exitsRun.remainingAreaExits();
+                session.cancelArea();
+                HunterMapOrders.hideArea(server);
+                runtime.log("AREA_END result=cancelled remaining=" + remaining + " unreachable=0");
+                continue;
+            }
+            if (order.kind() == HunterMapOrders.Kind.EXPLORE_AREA) {
+                if (held.stream().anyMatch(previous -> previous.kind() == HunterMapOrders.Kind.CANCEL)) held.add(order);
+                else exploreArea(server, order.area());
+                continue;
+            }
             if (order.kind() == HunterMapOrders.Kind.LAND) { held.add(order); continue; }
             if (order.selection()) { acquisition.clearViewStart(); held.add(order); continue; }
             if (order.kind() == HunterMapOrders.Kind.FORGET_POINT || order.kind() == HunterMapOrders.Kind.FORGET_VISIBLE) { forget(server, order); continue; }
@@ -140,6 +156,8 @@ public final class HunterPilotOrders {
                     }
                 }
                 case CANCEL -> {
+                    exitsRun.cancelArea();
+                    HunterMapOrders.hideArea(server);
                     if (held.removeIf(landOrder -> landOrder.kind() == HunterMapOrders.Kind.LAND)) {
                         runtime.log("LAND_ORDER state=cancelled");
                         HunterMapOrders.ended(server, "land: cancelled");
@@ -156,6 +174,38 @@ public final class HunterPilotOrders {
         orderHeld = !held.isEmpty();
         if (held.isEmpty()) heldNoted.clear();
         driveOrder();
+    }
+
+    private void exploreArea(String server, HunterExplorationArea area) {
+        String refusal = areaRefusal(area);
+        if (refusal != null) {
+            runtime.log("AREA_REFUSED reason=" + refusal);
+            HunterMapOrders.areaResult(server, HunterOrderState.REFUSED, refusal);
+            return;
+        }
+        session.installArea(area);
+        if (search.active()) search.end("EXPLORE_AREA");
+        if (forced != null && exits.byId(forced).filter(exit -> !exits.inArea(exit)).isPresent())
+            finishOrder(forced, HunterOrderState.REFUSED, "outside-area");
+        if (direct.active() && (session.outsideArea(session.dimension(), direct.cell())
+            || exits.byId(direct.id()).filter(exit -> !exits.inArea(exit)).isPresent()))
+            finishDirect(HunterOrderState.REFUSED, "outside-area");
+        HunterMapOrders.showArea(server, area);
+        publishAreaCounts(server);
+        var bounds = area.bounds();
+        runtime.log("AREA_START dimension=" + area.dimension() + " min=" + bounds.minX() + "," + bounds.minZ()
+            + " max=" + bounds.maxX() + "," + bounds.maxZ());
+        HunterMapOrders.areaResult(server, HunterOrderState.ACCEPTED, "");
+    }
+
+    private void publishAreaCounts(String server) {
+        HunterMapOrders.areaCounts(server, session.area(), exitsRun.remainingAreaExits(), exits.outside(session.dimension()));
+    }
+
+    private String areaRefusal(HunterExplorationArea area) {
+        if (area == null) return "missing-area";
+        if (area.dimension() != session.dimension() || area.dimension() != runtime.world().dimension()) return "other-dimension";
+        return area.contains(player.feet()) ? null : "outside-area";
     }
 
     private static boolean goesDirect(HunterMapOrders.Order order) {
@@ -225,9 +275,15 @@ public final class HunterPilotOrders {
         acquisition.aimMission(HunterPilotCourse.cellOf(position.point()), target, "order-cell");
     }
 
+    private String cellRefusal(HunterDimension dimension, long cell) {
+        if (dimension != session.dimension()) return "other-dimension";
+        if (session.outsideArea(dimension, cell)) return "outside-area";
+        return navigation.trailExclusions().forbidden(cell) ? "toward-highway" : null;
+    }
+
     private void goCell(HunterDimension dimension, long cell, String branch) {
         String id = dimension + ":cell:" + HunterExitRegistry.text(cell);
-        String refusal = dimension != session.dimension() ? "other-dimension" : navigation.trailExclusions().forbidden(cell) ? "toward-highway" : null;
+        String refusal = cellRefusal(dimension, cell);
         if (refusal == null) aim(cell);
         if (refusal != null) refuseClick(id, refusal);
         else if (!navigation.trailCell(cell)) flyDirect(id, cell, null);
@@ -336,7 +392,8 @@ public final class HunterPilotOrders {
 
     private void goOrder(String id) {
         HunterExit exit = exits.byId(id).orElseGet(() -> restoredUserExit(id));
-        String refusal = exit == null ? "unknown-point" : exit.dimension() != session.dimension() ? "other-dimension" : !exit.open() ? "closed" : null;
+        String refusal = exit == null ? "unknown-point" : exit.dimension() != session.dimension() ? "other-dimension" : !exit.open() ? "closed"
+            : !exits.inArea(exit) ? "outside-area" : null;
         if (refusal != null) refuseClick(id, refusal);
         else {
             long here = HunterPilotCourse.cellOf(position.point());
@@ -393,7 +450,7 @@ public final class HunterPilotOrders {
     }
 
     private void releaseUser(String id) {
-        if (exits.byId(id).filter(HunterExitRegistry::user).isPresent()) exits.close(id, "user-done");
+        if (exits.byId(id).filter(exits::inArea).filter(HunterExitRegistry::user).isPresent()) exits.close(id, "user-done");
     }
 
     public boolean forcedActive() { return forced != null && requests.orderBusy() == null; }

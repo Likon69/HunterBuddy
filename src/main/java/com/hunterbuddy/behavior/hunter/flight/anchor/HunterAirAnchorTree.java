@@ -81,14 +81,14 @@ public final class HunterAirAnchorTree {
         return new Sequence("place-anchor",
             new Condition("anchor-column-allowed", sensors -> site.crossing() || site.dropColumnAllowed(sensors)),
             new Condition("no-lava-near-anchor", sensors -> site.crossing() || noLavaBelow(route)),
-            leasedPlacement(route, anchor, site.crossing()),
+            leasedPlacement(route, anchor, site),
             site.noteAnchor().apply(anchor));
     }
 
-    private static Node leasedPlacement(HunterRoute route, Key<BlockPos> anchor, boolean crossing) {
+    private static Node leasedPlacement(HunterRoute route, Key<BlockPos> anchor, HunterDropSite site) {
         Node placement = new Timeout(PLACE_TICKS, new WithLease(Set.of(Resource.SLOT, Resource.LOOK, Resource.INTERACT), LeasePolicy.WAIT,
-            new HunterPlaceUnderFall(route, anchor, true)));
-        if (!crossing) return placement;
+            new HunterPlaceUnderFall(route, anchor, true, site::anchorAllowed)));
+        if (!site.crossing()) return placement;
         return HunterHoldOnSupport.during(route, () -> null, placement);
     }
 

@@ -21,7 +21,7 @@ public final class HunterEndWhenNothingToAcquire extends Action {
 
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
-        if (!route.acquisition().nothingToAcquire() || route.choice().searching()) return fail(FailureCode.NO_OPTION, "no finished empty verdict (read running, or the acquisition failed for another reason)");
+        if (route.session().area() != null || !route.acquisition().nothingToAcquire() || route.choice().searching()) return fail(FailureCode.NO_OPTION, "no finished empty verdict (read running, or the acquisition failed for another reason)");
         int verdicts = route.acquisition().noteNothingToAcquire();
         route.runtime().log("NOTHING_TO_ACQUIRE verdicts=" + verdicts + "/" + VERDICTS);
         if (verdicts < VERDICTS) return fail(FailureCode.NO_OPTION, "nothing to acquire " + verdicts + "/" + VERDICTS);

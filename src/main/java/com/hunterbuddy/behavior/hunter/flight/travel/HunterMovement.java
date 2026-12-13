@@ -10,6 +10,7 @@ import com.hunterbuddy.behavior.hunter.search.HunterSearchSlots;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRunState;
 import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteSession;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNavigation;
+import com.hunterbuddy.behavior.hunter.trail.navigation.HunterFrontier;
 import com.hunterbuddy.behavior.hunter.flight.recovery.HunterFlightRecovery;
 import com.hunterbuddy.behavior.hunter.route.acquisition.HunterAcquisition;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchRun;
@@ -83,7 +84,9 @@ public final class HunterMovement {
             throw new OperationFailure(FailureCode.UNREACHABLE, "movement goal missed " + MAX_ATTEMPTS + " times: " + goal.toShortString());
         }
         if (observed != null && observed.outcome() == Outcome.ARRIVED) return true;
-        if (arrival.reached(goal, kind)) { observe(Outcome.ARRIVED); return true; }
+        boolean reached = kind == HunterMoveKind.TRANSIT && areaExitTarget(cellOf(goal))
+            ? cellOf(player.feet()) == cellOf(goal) : arrival.reached(goal, kind);
+        if (reached) { observe(Outcome.ARRIVED); return true; }
         return false;
     }
 
@@ -144,7 +147,10 @@ public final class HunterMovement {
         flightRecovery.checkRefusedFlight(destination);
         if (flightRecovery.blockedMove() != null && !flightRecovery.blockedMove().matches(destination)) flightRecovery.noteBlockedMove(null);
         HunterGrid grid = runtime.regions().grid();
-        if (!trailAllowed(grid, destination.getX() >> 4, destination.getZ() >> 4)) {
+        long cell = cellOf(destination);
+        if (session.outsideArea(session.dimension(), cell)
+            || session.area() != null && branch.frontierChosen() && navigation.trailExclusions().forbidden(cell)
+            || !areaExitTarget(cell) && !trailAllowed(grid, destination.getX() >> 4, destination.getZ() >> 4)) {
             refuseOffTrail(grid, destination);
             return;
         }
@@ -237,11 +243,23 @@ public final class HunterMovement {
     }
 
     public HunterPathResult<Long> travelWaypoint(long key, String label) {
-        HunterPathResult<Long> waypoint = plannedWaypoint(key, label);
+        boolean frontier = session.area() != null && branch.frontierChosen() && branch.frontier().target() == key;
+        boolean outside = frontier && session.outsideArea(session.dimension(), cellOf(player.feet()));
+        HunterPathResult<Long> waypoint = frontier && (outside || areaExitTarget(key))
+            ? new HunterPathResult.Ready<>(key) : plannedWaypoint(key, label);
+        if (frontier && waypoint instanceof HunterPathResult.None<Long> && !navigation.trailExclusions().forbidden(key)) {
+            navigation.paths().forget();
+            waypoint = new HunterPathResult.Ready<>(key);
+        }
         if (waypoint instanceof HunterPathResult.Ready<Long> ready && ready.value() != null) {
             checkFlightPath(navigation.point(ready.value(), player.feet().getY()));
         }
         return waypoint;
+    }
+
+    private boolean areaExitTarget(long cell) {
+        return session.area() != null && branch.frontierChosen() && cell == branch.frontier().target()
+            && HunterFrontier.isAreaExit(branch.frontier().id()) && !navigation.trailExclusions().forbidden(cell);
     }
 
     private HunterPathResult<Long> plannedWaypoint(long key, String label) {

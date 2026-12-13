@@ -47,6 +47,7 @@ import com.hunterbuddy.behavior.hunter.route.orders.HunterClearMapSelection;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterFinishDirectLanding;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterAutoReconnect;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterLandThenStop;
+import com.hunterbuddy.behavior.hunter.route.orders.HunterRequireLandedDry;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterLandingFloorSearch;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterLandingSite;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterLandingTree;
@@ -88,6 +89,7 @@ import com.hunterbuddy.behavior.hunter.route.line.HunterResumeLine;
 import static com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit.guard;
 
 public final class HunterPilotTree {
+    private static final int AREA_LANDING_SECONDS = 60;
     private static final int BLOCKS_PER_CHUNK = 16;
     private static final String XAERO_MESSAGE = "XaeroPlus Palette New Chunks must be enabled and saved to disk";
     private static final String ROOF_MESSAGE = "Nether under-roof autopilot requires the native Baritone elytra process";
@@ -104,11 +106,20 @@ public final class HunterPilotTree {
         return new Timeout(Integer.MAX_VALUE, pilotTasks(route));
     }
 
-    private static Node decide(HunterRoute route) {
+    private record Emergencies(Node rescue, Node fall, Node escape) {
+        String activeReason() {
+            if (rescue.active()) return "fall-rescue";
+            if (fall.active()) return "lava-fall";
+            return escape.active() ? "lava-escape" : null;
+        }
+    }
+
+    private static Node decide(HunterRoute route, Emergencies emergencies) {
         return new ReactiveSelector("hunter-pilot-decision",
-            HunterFallRescue.guard(route),
-            fallingTowardLava(route),
-            escapeLava(route),
+            emergencies.rescue(),
+            emergencies.fall(),
+            emergencies.escape(),
+            refusedAreaResume(route),
             landAndStop(route),
             landOnOrder(route),
             resumeLandThenContinue(route),
@@ -174,6 +185,18 @@ public final class HunterPilotTree {
         return new Guard(new Condition("in-lava", route.lava()::escapeWanted), HunterTreeKit.fallback("LAVA_ESCAPE",
             HunterLavaEscapeTree.build(route), noteLavaEscapeFailure(route)))
             .stayWhile(new Condition("until-standing-dry", sensors -> !route.lava().standingDry(sensors)));
+    }
+
+    private static Node refusedAreaResume(HunterRoute route) {
+        return guard("area-resume-refused", () -> HunterResumeOutcome.is(HunterResumeOutcome.Mode.AREA_REFUSED),
+            new Sequence("land-and-disconnect-after-area-refusal",
+                new Selector("try-landing-after-area-refusal",
+                    new Timeout(HunterTreeKit.ticks(AREA_LANDING_SECONDS), HunterLandThenStop.build(route, new Succeed())),
+                    new InventoryMilestone("log-area-resume-landing-failure", ctx -> route.runtime().log("END_ACTION forced=disconnect reason=area-resume-landing-failed")),
+                    new Succeed()),
+                new Selector("clear-area-reconnect-if-available",
+                    new InventoryMilestone("forget-area-reconnect-server", ctx -> HunterAutoReconnect.forget(route)), new Succeed()),
+                StopBot.disconnecting(ExitReason.STOPPED, ctx -> "Area resume refused: " + HunterResumeOutcome.reason())));
     }
 
     private static Node resumeLandThenContinue(HunterRoute route) {
@@ -294,7 +317,19 @@ public final class HunterPilotTree {
     private static Node finishEndAction(HunterRoute route) {
         return new Selector("end-landing",
             guard("return-impossible-end", route.runState()::returnImpossible, HunterLandThenStop.buildForImpossibleReturn(route, endAction(route), disconnectAfloat(route))),
-            guard("other-end", () -> !route.runState().returnImpossible(), HunterLandThenStop.build(route, endAction(route))));
+            guard("other-end", route.runState()::ordinaryEnd, HunterLandThenStop.build(route, endAction(route))),
+            guard("area-end", route.runState()::areaEnded, areaLanding(route)));
+    }
+
+    private static Node areaLanding(HunterRoute route) {
+        return new Selector("area-landing",
+            new Sequence("area-already-safely-landed",
+                new Condition("dry-ground", sensors -> HunterRequireLandedDry.notLanded(route, sensors) == null), endAction(route)),
+            new Timeout(HunterTreeKit.ticks(AREA_LANDING_SECONDS), HunterLandThenStop.build(route, endAction(route))),
+            new Sequence("area-landing-failed",
+                new InventoryMilestone("log-failed-landing", ctx -> route.runtime().log("END_ACTION forced=disconnect reason=area-landing-failed")),
+                new InventoryMilestone("forget-auto-reconnect-server", ctx -> HunterAutoReconnect.forget(route)),
+                StopBot.disconnecting(ExitReason.COMPLETED, ctx -> "area landing failed")));
     }
 
     private static Node disconnectAfloat(HunterRoute route) {
@@ -312,7 +347,7 @@ public final class HunterPilotTree {
     }
 
     private static Node crossAndEnd(HunterRoute route) {
-        return guard("skip-selected", route.crossingRun()::skipSelected, HunterTreeKit.fallback("CROSSING",
+        return guard("skip-selected", route.session().withoutArea(route.crossingRun()::skipSelected), HunterTreeKit.fallback("CROSSING",
             crossingAndEnd(route),
             HunterCrossingFailures.end(route)));
     }
@@ -349,7 +384,7 @@ public final class HunterPilotTree {
     }
 
     private static Node leadLevelReturn(HunterRoute route) {
-        return guard("lead-level-return", () -> HunterLeadLevel.due(route),
+        return guard("lead-level-return", route.session().withoutArea(() -> HunterLeadLevel.due(route)),
             HunterTreeKit.fallback("LEAD_LEVEL", new HunterLeadLevelReturn(route), new HunterNoteRouteFailure(route, "LEAD_LEVEL")));
     }
 
@@ -359,7 +394,7 @@ public final class HunterPilotTree {
     }
 
     private static Node searchForGroups(HunterRoute route) {
-        return guard("group-search-active", route.search()::active,
+        return guard("group-search-active", route.session().withoutArea(route.search()::active),
             HunterTreeKit.fallback("SEARCH", HunterSearchTree.build(route), new HunterNoteRouteFailure(route, "SEARCH")));
     }
 
@@ -384,10 +419,11 @@ public final class HunterPilotTree {
     }
 
     private static Node pilotTasks(HunterRoute route) {
-        Node decision = decide(route);
+        Emergencies emergencies = new Emergencies(HunterFallRescue.guard(route), fallingTowardLava(route), escapeLava(route));
+        Node decision = decide(route, emergencies);
         return new Parallel("hunter-pilot", ParallelPolicy.MAIN, RestartPolicy.restart(Integer.MAX_VALUE),
             decision,
-            HunterTreeKit.fallback("TRACE_BRANCH", new HunterTraceBranch(decision, route.runtime()::log), new HunterNoteRouteFailure(route, "TRACE_BRANCH")),
+            HunterTreeKit.fallback("TRACE_BRANCH", new HunterTraceBranch(decision, route.runtime()::log, route.session(), emergencies::activeReason), new HunterNoteRouteFailure(route, "TRACE_BRANCH")),
             HunterTreeKit.fallback("TRACE_SKIP", new HunterTraceSkipEligibility(route), new HunterNoteRouteFailure(route, "TRACE_SKIP")),
             HunterTreeKit.fallback("PERCEIVE", new HunterPerceive(route), new HunterNoteRouteFailure(route, "PERCEIVE")),
             HunterTreeKit.fallback("FOUND", new HunterNoteFound(route), new HunterNoteRouteFailure(route, "FOUND")),
@@ -420,7 +456,7 @@ public final class HunterPilotTree {
 
     private static Node endBranchOrSearch(HunterRoute route) {
         return new Selector("end-the-branch-or-search", endStalledBranch(route), new Sequence("search-known-islands",
-            new Condition("island-known", sensors -> route.search().islandKnown(route.session().dimension())),
+            new Condition("island-known", sensors -> route.session().area() == null && route.search().islandKnown(route.session().dimension())),
             new HunterBeginGroupSearch(route, HunterSearchRequest.Reason.EXHAUSTED)));
     }
 
@@ -460,7 +496,7 @@ public final class HunterPilotTree {
             new HunterNoteAcquisitionFailure(route),
             new Condition("memory-loaded", sensors -> route.session().memoryLoaded()),
             new Condition("acquisition-verdict-returned", sensors -> route.acquisition().verdictReturned()),
-            new Condition("saved-anchor-pending", sensors -> route.acquisition().returnAnchorPending()), new HunterArmAnchorReturn(route));
+            new Condition("saved-anchor-pending", sensors -> route.session().area() == null && route.acquisition().returnAnchorPending()), new HunterArmAnchorReturn(route));
     }
 
     private static Node searchWithoutSavedTrail(HunterRoute route) {
@@ -469,7 +505,7 @@ public final class HunterPilotTree {
             new Condition("memory-loaded", sensors -> route.session().memoryLoaded()),
             new Condition("acquisition-verdict-returned", sensors -> route.acquisition().verdictReturned()),
             new Condition("nothing-to-acquire", sensors -> route.acquisition().nothingToAcquire()),
-            new Condition("island-known", sensors -> route.search().islandKnown(route.session().dimension())),
+            new Condition("island-known", sensors -> route.session().area() == null && route.search().islandKnown(route.session().dimension())),
             new HunterBeginGroupSearch(route, HunterSearchRequest.Reason.NO_TRAIL_AT_START));
     }
 

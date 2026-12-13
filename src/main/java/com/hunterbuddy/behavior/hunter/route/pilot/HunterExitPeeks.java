@@ -26,6 +26,14 @@ final class HunterExitPeeks {
     private final Set<String> peekedExits = new HashSet<>();
     private final Set<String> peekBranches = new HashSet<>();
     private Peek peek;
+    private long areaRevision;
+
+    void refreshArea() {
+        if (areaRevision == session.areaRevision()) return;
+        areaRevision = session.areaRevision();
+        peekedExits.clear();
+        peekBranches.clear();
+    }
 
     record Peek(String exit, String front, long started, String result, boolean received, int newExits) {
         boolean back() { return result != null; }
@@ -73,8 +81,11 @@ final class HunterExitPeeks {
             abort("exit-unavailable");
             return false;
         }
-        boolean received = exit.cells().stream().noneMatch(position::touchesUnreceived);
+        boolean mixed = exits.mixed(exit);
+        boolean received = !mixed && exit.cells().stream().allMatch(position::explored);
         if (received) exits.close(exit.id(), "peek-received");
+        else if (mixed ? exit.cells().stream().noneMatch(position::touchesUnreceived)
+            : session.area() != null && exit.cells().stream().anyMatch(position::areaLimited)) exits.noteInspected(exit);
         else {
             retainBranch(exit.id());
             exits.release(exit.id());

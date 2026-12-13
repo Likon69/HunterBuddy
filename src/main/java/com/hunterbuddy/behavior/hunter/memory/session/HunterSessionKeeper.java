@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.memory.session;
 
+import com.hunterbuddy.behavior.hunter.route.orders.HunterExplorationArea;
 import com.hunterbuddy.behavior.hunter.journal.activity.HunterJournal;
 import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionRun;
 import com.hunterbuddy.behavior.hunter.route.pilot.HunterPilot;
@@ -27,6 +28,8 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNode;
 import com.hunterbuddy.behavior.hunter.map.screen.HunterMapSelection;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
+import com.hunterbuddy.behavior.hunter.route.resume.HunterResumeOutcome;
+import net.minecraft.util.math.BlockPos;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchLedger;
 import java.util.List;
 import java.util.Set;
@@ -35,6 +38,7 @@ import java.util.concurrent.CompletableFuture;
 
 public final class HunterSessionKeeper {
     private final HunterRouteSession session;
+    private HunterPilotState refusedSnapshot;
     private final HunterBranchRun branch;
     private final HunterBranchControl branchControl;
     private final HunterCrossingRun crossingRun;
@@ -78,6 +82,7 @@ public final class HunterSessionKeeper {
     }
 
     public HunterPilotState pilotState() {
+        if (refusedSnapshot != null) return refusedSnapshot;
         Map<HunterDimension, HunterBranchState> snapshot = session.branchesSnapshot();
         if (session.dimension() != null && !session.dataSuspended()) snapshot.put(session.dimension(), branch.branchState(crossingRun.skipSelected()));
         return new HunterPilotState(1, choice.attempts(), choice.ledger().deferrals(runState.clockTick()), snapshot,
@@ -85,10 +90,38 @@ public final class HunterSessionKeeper {
             runState.clockTick())).toList(), passageZones.savedCrossings(), false, runState.endCandidate(), choice.ledger().ends(),
             crossingLearning.learningState(), lineRun.lineSnapshot() != null ? lineRun.lineSnapshot() : search.state(),
             userPortals.snapshot(), pilot.exitState(), selection.plan(), lineRun.lineState(pilot.selectionCrossing(), pilot.crossCell()), lineRun.portalExams().state(), lineRun.detour().state(),
-            HunterMapSelection.snapshot(runtime.world().server()), HunterMapOrders.snapshot(runtime.world().server()));
+            HunterMapSelection.snapshot(runtime.world().server()), HunterMapOrders.snapshot(runtime.world().server()),
+            HunterMapOrders.areaCancelQueued(runtime.world().server()) || runState.areaEnded() ? null : session.savedArea(),
+            session.savedArea() == null ? null : pilot.inspectedExits());
     }
 
-    void restore(HunterPilotState state) {
+    public boolean resumeArea(HunterExplorationArea area, HunterDimension dimension, BlockPos feet) {
+        String server = runtime.world().server();
+        String reason = area.dimension() != dimension ? "other-dimension"
+            : !area.contains(feet) ? "outside-area" : null;
+        if (reason != null) {
+            session.suspendArea(area);
+            HunterMapOrders.hideArea(server);
+            runtime.log("AREA_RESUME inside=false reason=" + reason);
+            HunterResumeOutcome.refuseArea(reason);
+            return false;
+        }
+        session.resumeArea(area);
+        HunterMapOrders.showArea(server, area);
+        runtime.log("AREA_RESUME dimension=" + area.dimension() + " inside=true");
+        return true;
+    }
+
+    void restore(HunterPilotState state, BlockPos feet) {
+        String server = runtime.world().server();
+        if (state.area() == null || HunterMapOrders.areaCancelQueued(server)) {
+            session.cancelArea();
+            HunterMapOrders.hideArea(server);
+        } else if (!resumeArea(state.area(), runtime.world().dimension(), feet)) {
+            refusedSnapshot = state;
+            return;
+        }
+        refusedSnapshot = null;
         crossingLearning.knowledge().learning().restore(state.learning().betas());
         crossingLearning.knowledge().cost().restore(state.learning().durations());
         crossingLearning.pending().restore(state.learning().pendingNode(), state.learning().pendingClasses());
@@ -106,8 +139,10 @@ public final class HunterSessionKeeper {
         closeReturned();
         runState.noteEndCandidate(state.endCandidate());
         search.restore(state.search());
+        if (session.area() != null && search.active()) search.end("EXPLORE_AREA");
         userPortals.restore(state.userPortals());
         pilot.restoreExits(state.exits());
+        if (session.area() != null) pilot.restoreInspections(state.inspectedExits());
         acquisition.noteArrival(false);
         acquisition.clearReturned();
         branchControl.clearBranch();

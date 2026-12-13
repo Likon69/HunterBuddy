@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.trail.exits;
 
+import com.hunterbuddy.behavior.hunter.route.orders.HunterExplorationArea;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterFrontPath;
@@ -14,6 +15,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.LongPredicate;
+import java.util.function.LongSupplier;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 public final class HunterExitRegistry {
@@ -24,6 +27,10 @@ public final class HunterExitRegistry {
     private final Map<String, HunterExit> exits = new LinkedHashMap<>();
     private final Consumer<String> log;
     private final LongPredicate explored;
+    private final Supplier<HunterExplorationArea> area;
+    private final LongSupplier areaRevision;
+    private final Set<String> inspected = new HashSet<>();
+    private long inspectedRevision;
     private int created;
     private int forgottenOldest;
     private java.util.function.BooleanSupplier planning = () -> false;
@@ -34,7 +41,9 @@ public final class HunterExitRegistry {
         boolean beyondView() { return origin.equals(HunterFrontPath.BEYOND_VIEW); }
     }
 
-    public HunterExitRegistry(Consumer<String> log, LongPredicate explored) {
+    public HunterExitRegistry(Consumer<String> log, LongPredicate explored, Supplier<HunterExplorationArea> area, LongSupplier areaRevision) {
+        this.areaRevision = areaRevision;
+        this.area = area;
         this.log = log;
         this.explored = explored;
     }
@@ -46,7 +55,79 @@ public final class HunterExitRegistry {
 
     public int created() { return created; }
     public int forgottenOldest() { return forgottenOldest; }
-    public int open() { return (int) openCount(); }
+    public int open() {
+        HunterExplorationArea active = area.get();
+        return active == null ? (int) openCount() : open(active.dimension()).size();
+    }
+
+    public boolean inArea(HunterExit exit) {
+        HunterExplorationArea active = area.get();
+        return active == null || active.dimension() == exit.dimension() && active.contains(exit.attach())
+            && exit.cells().stream().anyMatch(active::contains);
+    }
+
+    public boolean mixed(HunterExit exit) {
+        HunterExplorationArea active = area.get();
+        if (active == null) return false;
+        HunterExit stored = exits.getOrDefault(exit.id(), exit);
+        return inArea(stored) && stored.cells().stream().anyMatch(cell -> !active.contains(cell));
+    }
+
+    private HunterExit local(HunterExit exit) {
+        HunterExplorationArea active = area.get();
+        if (active == null || !inArea(exit)) return exit;
+        List<Long> cells = inside(exit.cells(), active);
+        List<Long> fragment = inside(exit.fragment(), active);
+        List<Long> backbone = inside(exit.backbone(), active);
+        if (cells == exit.cells() && fragment == exit.fragment() && backbone == exit.backbone() && active.contains(exit.entry())) return exit;
+        return exit.withMemory(fragment, cells, backbone, entryAmong(cells, exit.entry()));
+    }
+
+    public HunterExit target(HunterExit exit, LongPredicate needsLoading) {
+        if (!mixed(exit)) return exit;
+        HunterExit local = local(exit);
+        List<Long> pending = local.cells().stream().filter(needsLoading::test).toList();
+        if (pending.isEmpty() || pending.size() == local.cells().size()) return local;
+        return local.withMemory(local.fragment(), pending, local.backbone(), entryAmong(pending, local.entry()));
+    }
+
+    private static List<Long> inside(List<Long> cells, HunterExplorationArea active) {
+        return cells.stream().allMatch(active::contains) ? cells : cells.stream().filter(active::contains).toList();
+    }
+
+    private void refreshInspections() {
+        long revision = areaRevision.getAsLong();
+        if (revision == inspectedRevision) return;
+        inspectedRevision = revision;
+        inspected.clear();
+    }
+
+    public Set<String> inspectedExits() {
+        refreshInspections();
+        return Set.copyOf(inspected);
+    }
+
+    public void restoreInspections(Set<String> saved) {
+        refreshInspections();
+        inspected.clear();
+        if (area.get() == null || saved == null) return;
+        for (String id : saved) byId(id).filter(HunterExit::open).filter(this::inArea).ifPresent(this::noteInspected);
+    }
+
+    public void noteInspected(HunterExit exit) {
+        refreshInspections();
+        inspected.add(exit.id());
+    }
+
+    public boolean available(HunterExit exit) {
+        if (area.get() == null) return true;
+        refreshInspections();
+        return inArea(exit) && !inspected.contains(exit.id());
+    }
+
+    public int outside(HunterDimension dimension) {
+        return (int) exits.values().stream().filter(exit -> exit.dimension() == dimension && exit.open() && !inArea(exit)).count();
+    }
 
     public List<HunterExit> snapshot() { return List.copyOf(exits.values()); }
 
@@ -58,10 +139,10 @@ public final class HunterExitRegistry {
 
     private long openCount() { return exits.values().stream().filter(HunterExit::open).count(); }
 
-    public Optional<HunterExit> byId(String id) { return Optional.ofNullable(exits.get(id)); }
+    public Optional<HunterExit> byId(String id) { return Optional.ofNullable(exits.get(id)).map(this::local); }
 
     public List<HunterExit> open(HunterDimension dimension) {
-        return exits.values().stream().filter(exit -> exit.dimension() == dimension && exit.open()).toList();
+        return exits.values().stream().filter(exit -> exit.dimension() == dimension && exit.open() && available(exit)).map(this::local).toList();
     }
 
     void register(HunterDimension dimension, Candidate candidate) {
@@ -70,17 +151,25 @@ public final class HunterExitRegistry {
 
     void register(HunterDimension dimension, Candidate candidate, Set<String> preserved) {
         closeReceived(dimension, preserved);
+        if (alreadyInspected(dimension, candidate)) return;
         if (exits.values().stream().anyMatch(exit -> exit.dimension() == dimension && exit.status() == HunterExit.Status.FORGOTTEN && exit.overlaps(candidate.cells()))) return;
         Optional<HunterExit> known = exits.values().stream().filter(exit -> !preserved.contains(exit.id())
-            && exit.dimension() == dimension && exit.open() && exit.overlaps(candidate.cells())).findFirst();
+            && exit.dimension() == dimension && exit.open() && available(exit) && exit.overlaps(candidate.cells())).findFirst();
         if (known.isPresent()) merge(known.get(), candidate);
         else absorbOrCreate(dimension, candidate, preserved);
     }
 
+    private boolean alreadyInspected(HunterDimension dimension, Candidate candidate) {
+        if (area.get() == null) return false;
+        refreshInspections();
+        return inspected.stream().map(exits::get).anyMatch(exit -> exit != null && exit.dimension() == dimension
+            && exit.cells().containsAll(candidate.cells()));
+    }
+
     private void closeReceived(HunterDimension dimension, Set<String> preserved) {
         for (HunterExit exit : List.copyOf(exits.values())) {
-            if (exit.dimension() == dimension && exit.status() == HunterExit.Status.EXPLORE && !preserved.contains(exit.id())
-                && !exit.cells().isEmpty() && exit.cells().stream().allMatch(explored::test)) close(exit.id(), "received");
+            if (exit.dimension() == dimension && exit.status() == HunterExit.Status.EXPLORE && available(exit) && !preserved.contains(exit.id())
+                && !mixed(exit) && !exit.cells().isEmpty() && exit.cells().stream().allMatch(explored::test)) close(exit.id(), "received");
         }
     }
 
@@ -93,8 +182,8 @@ public final class HunterExitRegistry {
     private List<HunterExit> touching(HunterDimension dimension, Candidate candidate, Set<String> preserved) {
         Set<Long> reach = new HashSet<>();
         Stream.concat(candidate.cells().stream(), candidate.fragment().stream()).forEach(cell -> neighbourhood(cell, reach));
-        return exits.values().stream().filter(exit -> !preserved.contains(exit.id()) && exit.dimension() == dimension && exit.open()
-            && Stream.concat(exit.cells().stream(), exit.fragment().stream()).anyMatch(reach::contains)).toList();
+        return exits.values().stream().filter(exit -> !preserved.contains(exit.id()) && exit.dimension() == dimension && exit.open() && available(exit)
+            && !mixed(exit) && Stream.concat(exit.cells().stream(), exit.fragment().stream()).anyMatch(reach::contains)).toList();
     }
 
     private static void neighbourhood(long cell, Set<Long> into) {
@@ -117,6 +206,11 @@ public final class HunterExitRegistry {
     }
 
     private void merge(HunterExit known, Candidate observed) {
+        if (mixed(known)) {
+            List<Long> extra = observed.cells().stream().filter(cell -> !known.cells().contains(cell)).toList();
+            if (!extra.isEmpty()) create(known.dimension(), new Candidate(observed.attach(), observed.entry(), observed.fragment(), observed.backbone(), extra, observed.origin()));
+            return;
+        }
         HunterExit exit = known.status() == HunterExit.Status.ENGAGED ? revisit(known) : known;
         List<Long> merged = Stream.concat(exit.cells().stream(), observed.cells().stream()).distinct().filter(cell -> !explored.test(cell)).toList();
         List<Long> backbone = memory(exit.backbone(), Stream.concat(observed.fragment().stream(), observed.backbone().stream()).toList());
@@ -168,18 +262,19 @@ public final class HunterExitRegistry {
     private void create(HunterDimension dimension, Candidate candidate) {
         List<Long> stored = candidate.cells().stream().filter(cell -> !explored.test(cell)).limit(STORED_CELLS).toList();
         if (stored.isEmpty()) return;
-        if (openCount() >= CAPACITY && planning.getAsBoolean()) {
+        if (openCount() >= CAPACITY && (planning.getAsBoolean() || area.get() != null && oldestAvailable().isEmpty())) {
             log.accept("EXIT_REFUSED reason=capacity attach=" + text(candidate.attach()) + " capacity=" + CAPACITY);
             if (!refusedNoted) refusedNotice.run();
             refusedNoted = true;
             return;
         }
         if (!planning.getAsBoolean()) refusedNoted = false;
-        forgetOldestWhenFull();
         long minimum = stored.stream().mapToLong(Long::longValue).min().orElseThrow();
         String id = dimension + ":" + text(candidate.attach()) + ":" + text(minimum);
         HunterExit exit = new HunterExit(id, dimension, candidate.attach(), entryAmong(stored, candidate.entry()), candidate.fragment(), stored,
             candidate.backbone(), HunterExit.Status.EXPLORE);
+        if (area.get() != null && byId(id).filter(saved -> !available(saved)).isPresent()) return;
+        forgetOldestWhenFull();
         exits.put(id, exit);
         created++;
         note(exit, "new", "noted", candidate.origin() + " entry=" + text(exit.entry()) + " cells=" + candidate.cells().size() + " stored=" + stored.size()
@@ -234,9 +329,14 @@ public final class HunterExitRegistry {
 
     public static String text(long cell) { return HunterCell.x(cell) + "," + HunterCell.z(cell); }
 
+    private Optional<String> oldestAvailable() {
+        return exits.values().stream().filter(exit -> exit.status() == HunterExit.Status.EXPLORE && available(exit) && !mixed(exit))
+            .map(HunterExit::id).findFirst();
+    }
+
     private void forgetOldestWhenFull() {
         if (openCount() < CAPACITY) return;
-        exits.values().stream().filter(exit -> exit.status() == HunterExit.Status.EXPLORE).map(HunterExit::id).findFirst().ifPresent(oldest -> {
+        oldestAvailable().ifPresent(oldest -> {
             forgottenOldest++; close(oldest, "forgotten-oldest capacity=" + CAPACITY); });
     }
 

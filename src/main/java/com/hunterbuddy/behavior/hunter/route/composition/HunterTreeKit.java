@@ -112,7 +112,7 @@ public final class HunterTreeKit {
 
     static Node anchorGliding(HunterRoute route, HunterDropFlight drop) {
         HunterAirStopSite here = new HunterAirStopSite(route, route.world()::feet);
-        return new Sequence("anchor-gliding-bot", new Condition("gliding", Sensors::gliding),
+        return new Sequence("anchor-gliding-bot", new Condition("gliding", sensors -> !route.runState().areaEnded() && sensors.gliding()),
             HunterAirAnchorTree.build(route, drop, here));
     }
 

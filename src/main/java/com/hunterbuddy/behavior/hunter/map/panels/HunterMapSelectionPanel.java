@@ -4,6 +4,8 @@ import com.hunterbuddy.behavior.hunter.map.theme.HunterMapIcons;
 import com.hunterbuddy.behavior.bot.CoordinateCensor;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasPlan;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapButtonStyle;
+import com.hunterbuddy.behavior.hunter.route.orders.HunterExplorationArea;
+import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders.AreaView;
 import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionPlan;
 import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionView;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
@@ -17,10 +19,11 @@ import java.util.function.Supplier;
 
 public final class HunterMapSelectionPanel implements HunterMapSidePanel {
     public record Selection(Set<String> ids, Map<String, Double> chunks, Supplier<HunterSelectionView.View> plan, Supplier<HunterDimension> dimension) {}
+    public record Area(Supplier<HunterExplorationArea> selected, Runnable hunt, Supplier<AreaView> view, Runnable cancel) {}
     public record Commands(Runnable follow, Runnable clear, Runnable crossFollow, Supplier<String> crossLabel) {}
     public record Display(BooleanSupplier selectable, BooleanSupplier editable, Supplier<List<String>> coverage, Supplier<HunterAtlasPlan> atlasPlan) {}
     private record Key(List<String> ids, List<HunterSelectionPlan.Step> steps, int index, Map<String, String> skipped,
-                       boolean censored, List<String> coverage, String coverageLabel, int percent, int plannedPercent) {}
+                       boolean censored, List<String> coverage, String coverageLabel, int percent, int plannedPercent, AreaView area) {}
 
     private static final int SHORT_ID = 12;
     private static final double BLOCKS_PER_CHUNK = 16;
@@ -28,49 +31,74 @@ public final class HunterMapSelectionPanel implements HunterMapSidePanel {
     private final Selection selection;
     private final Commands commands;
     private final Display display;
+    private final Area area;
     private enum OrderView { COLLAPSED, EXPANDED }
     private OrderView orderView = OrderView.COLLAPSED;
     private Key key;
     private List<HunterMapPanelRow> rows = List.of();
 
-    public HunterMapSelectionPanel(Selection selection, Commands commands, Display display) {
+    public HunterMapSelectionPanel(Selection selection, Commands commands, Display display, Area area) {
         this.selection = selection;
         this.commands = commands;
         this.display = display;
+        this.area = area;
     }
 
     @Override public String title() { return "Trail selection"; }
 
     @Override public Look look() { return Look.HEADLINE; }
 
-    @Override public Runnable close() { return () -> runIfVisible(commands.clear()); }
+    @Override public Runnable close() { return branchesSelected() || areaSelected() ? commands.clear() : null; }
 
     @Override public String icon() { return "S"; }
 
-    @Override public boolean visible() { return !selection.ids().isEmpty() && display.selectable().getAsBoolean(); }
+    @Override public boolean visible() { return branchesSelected() || areaSelected() || area.view().get() != null; }
+
+    private boolean branchesSelected() { return !selection.ids().isEmpty() && display.selectable().getAsBoolean(); }
+
+    private boolean areaSelected() { return display.editable().getAsBoolean() && area.selected().get() != null; }
 
     @Override
     public List<HunterMapPanelRow> rows() {
-        if (!visible()) return List.of();
-        boolean editable = display.editable().getAsBoolean();
-        return List.of(
-            HunterMapPanelRow.singleLineIconButton("Follow selection", HunterMapIcons.PLAY, editable ? this::follow : null,
-                editable ? HunterMapButtonStyle.PRIMARY : HunterMapButtonStyle.DISABLED),
-            HunterMapPanelRow.singleLineIconButton(commands.crossLabel().get(), HunterMapIcons.CROSS_ARROW,
-                () -> runIfVisible(commands.crossFollow()), HunterMapButtonStyle.OUTLINE));
+        boolean branchesSelected = branchesSelected();
+        boolean areaSelected = areaSelected();
+        boolean areaActive = area.view().get() != null;
+        if (!branchesSelected && !areaSelected && !areaActive) return List.of();
+
+        List<HunterMapPanelRow> controls = new ArrayList<>();
+        if (branchesSelected) addBranchControls(controls);
+        controls.add(HunterMapPanelRow.singleLineIconButton("Hunt this area", HunterMapIcons.PLAY,
+            areaSelected ? this::huntArea : null, areaSelected ? HunterMapButtonStyle.PRIMARY : HunterMapButtonStyle.DISABLED));
+        controls.add(HunterMapPanelRow.singleLineIconButton("Cancel area", HunterMapIcons.STOP,
+            areaActive ? this::cancelArea : null, areaActive ? HunterMapButtonStyle.OUTLINE : HunterMapButtonStyle.DISABLED));
+        return List.copyOf(controls);
     }
 
-    public Details details() { return new Details(); }
+    private void addBranchControls(List<HunterMapPanelRow> controls) {
+        boolean editable = display.editable().getAsBoolean();
+        controls.add(HunterMapPanelRow.singleLineIconButton("Follow selection", HunterMapIcons.PLAY, editable ? this::follow : null,
+            editable ? HunterMapButtonStyle.PRIMARY : HunterMapButtonStyle.DISABLED));
+        controls.add(HunterMapPanelRow.singleLineIconButton(commands.crossLabel().get(), HunterMapIcons.CROSS_ARROW,
+            this::crossFollow, HunterMapButtonStyle.OUTLINE));
+    }
 
-    public final class Details implements HunterMapSidePanel {
+    public HunterMapSidePanel details() { return new Details(); }
+
+    private final class Details implements HunterMapSidePanel {
         @Override public String title() { return "SELECTION DETAILS"; }
         @Override public String icon() { return "S"; }
-        @Override public boolean visible() { return HunterMapSelectionPanel.this.visible(); }
+        @Override public boolean visible() { return branchesSelected() || area.view().get() != null; }
         @Override public List<HunterMapPanelRow> rows() { return detailRows(); }
     }
 
     private List<HunterMapPanelRow> detailRows() {
-        Key next = capture();
+        AreaView areaView = area.view().get();
+        if (!branchesSelected()) {
+            List<HunterMapPanelRow> standalone = new ArrayList<>();
+            addAreaDetails(standalone, areaView);
+            return List.copyOf(standalone);
+        }
+        Key next = capture(areaView);
         if (!next.equals(key)) {
             key = next;
             rows = build(next);
@@ -78,18 +106,20 @@ public final class HunterMapSelectionPanel implements HunterMapSidePanel {
         return rows;
     }
 
-    private Key capture() {
+    private Key capture(AreaView areaView) {
         HunterSelectionView.View view = selection.plan().get();
         HunterSelectionPlan accepted = view != null && view.plan() != null && view.plan().dimension() == selection.dimension().get() ? view.plan() : null;
         HunterAtlasPlan estimate = display.atlasPlan().get();
         String label = estimate.blocks().isEmpty() ? "" : estimate.coverageLabel();
         int percent = estimate.percent() < 0 ? estimate.plannedPercent() : estimate.percent();
         return new Key(List.copyOf(selection.ids()), accepted == null ? List.of() : accepted.steps(), accepted == null ? NO_ACTIVE_STEP : accepted.index(),
-            view == null ? Map.of() : view.skipped(), CoordinateCensor.active(), display.coverage().get(), label, percent, estimate.plannedPercent());
+            view == null ? Map.of() : view.skipped(), CoordinateCensor.active(), display.coverage().get(), label, percent, estimate.plannedPercent(), areaView);
     }
 
     private List<HunterMapPanelRow> build(Key state) {
-        List<HunterMapPanelRow> built = summary(state);
+        List<HunterMapPanelRow> built = new ArrayList<>();
+        addAreaDetails(built, state.area());
+        addSummary(built, state);
         if (!state.coverageLabel().isEmpty()) built.add(HunterMapPanelRow.progress(state.percent() == state.plannedPercent() ? "Planned coverage (est.)" : "Observed during this line", state.percent()));
         addOrder(built, state);
         if (!state.coverage().isEmpty()) built.add(HunterMapPanelRow.text("Not covered (track: cells)", HunterMapPanelRow.WARM));
@@ -97,11 +127,23 @@ public final class HunterMapSelectionPanel implements HunterMapSidePanel {
         return List.copyOf(built);
     }
 
-    private List<HunterMapPanelRow> summary(Key state) {
+    private void addAreaDetails(List<HunterMapPanelRow> built, AreaView view) {
+        if (view == null) return;
+        if (view.active() == null) built.add(HunterMapPanelRow.text("Area queued"));
+        else {
+            var bounds = view.active().bounds();
+            long width = (long) bounds.maxX() - bounds.minX() + 1;
+            long depth = (long) bounds.maxZ() - bounds.minZ() + 1;
+            built.add(HunterMapPanelRow.text("Area " + width + " x " + depth + " chunks"));
+            if (view.eligible() < 0) built.add(HunterMapPanelRow.text("Waiting for exit counts", HunterMapPanelRow.DIM));
+            else built.add(HunterMapPanelRow.metrics(new HunterMapPanelMetrics("Eligible exits", Integer.toString(view.eligible()),
+                "Outside", Integer.toString(view.outside()), "")));
+        }
+    }
+
+    private void addSummary(List<HunterMapPanelRow> built, Key state) {
         double total = state.ids().stream().mapToDouble(id -> selection.chunks().getOrDefault(id, 0.0)).sum();
-        List<HunterMapPanelRow> built = new ArrayList<>();
         built.add(HunterMapPanelRow.metrics(new HunterMapPanelMetrics("Branches", Integer.toString(state.ids().size()), "Distance", Long.toString(Math.round(total * BLOCKS_PER_CHUNK)), "blocks")));
-        return built;
     }
 
     private void addOrder(List<HunterMapPanelRow> built, Key state) {
@@ -125,7 +167,11 @@ public final class HunterMapSelectionPanel implements HunterMapSidePanel {
         return HunterMapPanelRow.text(text, skipped == null ? HunterMapPanelRow.TEXT : HunterMapPanelRow.WARM);
     }
 
-    private void follow() { if (display.editable().getAsBoolean()) runIfVisible(commands.follow()); }
+    private void follow() { if (branchesSelected() && display.editable().getAsBoolean()) commands.follow().run(); }
 
-    private void runIfVisible(Runnable action) { if (visible()) action.run(); }
+    private void crossFollow() { if (branchesSelected()) commands.crossFollow().run(); }
+
+    private void huntArea() { if (areaSelected()) area.hunt().run(); }
+
+    private void cancelArea() { if (area.view().get() != null) area.cancel().run(); }
 }

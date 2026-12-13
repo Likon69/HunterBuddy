@@ -13,14 +13,19 @@ import java.util.function.Predicate;
 public final class HunterMapOrders {
     public enum Kind {
         FORGET_POINT("forget-point"), FORGET_VISIBLE("forget-visible"), GO_POINT("go-point"), GO_CELL("go-cell"), FOLLOW_SELECTION("follow-selection"),
-            CROSS_SELECTION("cross-selection"), CROSS_LOOK("cross-look"), ADD_VISIT("add-visit"), REMOVE_VISIT("remove-visit"), CANCEL("cancel"), LAND("land");
+            CROSS_SELECTION("cross-selection"), CROSS_LOOK("cross-look"), ADD_VISIT("add-visit"), REMOVE_VISIT("remove-visit"), CANCEL("cancel"), LAND("land"),
+        CANCEL_AREA("cancel-area"), EXPLORE_AREA("explore-area");
 
         public final String label;
 
         Kind(String label) { this.label = label; }
     }
 
-    public record Order(Kind kind, List<String> exits, HunterDimension dimension, long cell) {
+    public record Order(Kind kind, List<String> exits, HunterDimension dimension, long cell, HunterExplorationArea area) {
+        public Order(Kind kind, List<String> exits, HunterDimension dimension, long cell) { this(kind, exits, dimension, cell, null); }
+
+        public Order(HunterExplorationArea area) { this(Kind.EXPLORE_AREA, List.of(), area.dimension(), 0, area); }
+
         public Order(Kind kind, List<String> exits) { this(kind, exits, null, 0); }
 
         public boolean selection() { return kind == Kind.FOLLOW_SELECTION || kind == Kind.CROSS_SELECTION; }
@@ -38,6 +43,10 @@ public final class HunterMapOrders {
         boolean refused() { return state == GoState.REFUSED; }
     }
 
+    public record AreaView(HunterExplorationArea active, int eligible, int outside) {}
+
+    private static final AreaView QUEUED = new AreaView(null, 0, 0);
+    private static final Map<String, AreaView> AREA_VIEWS = new ConcurrentHashMap<>();
     private static final Map<String, Queue<Order>> PENDING = new ConcurrentHashMap<>();
     private static final Map<String, Applied> APPLIED = new ConcurrentHashMap<>();
     private static final Map<String, Go> GO = new ConcurrentHashMap<>();
@@ -58,14 +67,20 @@ public final class HunterMapOrders {
 
     public static void restore(String server, List<Order> saved) {
         Queue<Order> queue = PENDING.get(String.valueOf(server));
-        if (queue != null && !queue.isEmpty()) return;
-        List<Order> orders = saved.stream().filter(HunterMapOrders::persisted).toList();
+        if (cancelQueued(server)) return;
+        boolean hasArea = areaCancelQueued(server) || queue != null && queue.stream().anyMatch(order -> order.kind() == Kind.EXPLORE_AREA);
+        boolean hasOther = queue != null && queue.stream().anyMatch(order -> order.kind() != Kind.EXPLORE_AREA && order.kind() != Kind.CANCEL_AREA);
+        List<Order> orders = saved.stream().filter(HunterMapOrders::persisted)
+            .filter(order -> order.kind() == Kind.EXPLORE_AREA ? !hasArea : !hasOther).toList();
         if (orders.isEmpty()) return;
         PENDING.computeIfAbsent(String.valueOf(server), key -> new ConcurrentLinkedQueue<>()).addAll(orders);
-        running(server, label(orders.getFirst()) + ": queued: starts when the bot is turned on");
+        if (orders.stream().anyMatch(order -> order.kind() == Kind.EXPLORE_AREA)) AREA_VIEWS.putIfAbsent(String.valueOf(server), QUEUED);
+        Order go = orders.stream().filter(HunterMapOrders::goes).findFirst().orElse(null);
+        if (go != null) running(server, label(go) + ": queued: starts when the bot is turned on");
+        else LAST.put(String.valueOf(server), label(orders.getFirst()) + ": queued");
     }
 
-    private static boolean persisted(Order order) { return order.selection() || order.kind() == Kind.CROSS_LOOK; }
+    private static boolean persisted(Order order) { return order.selection() || order.kind() == Kind.CROSS_LOOK || order.kind() == Kind.EXPLORE_AREA; }
 
     public static void place(String server, Order order) {
         boolean off = !HunterBotPause.available();
@@ -80,6 +95,7 @@ public final class HunterMapOrders {
             return;
         }
         Queue<Order> queue = PENDING.computeIfAbsent(String.valueOf(server), key -> new ConcurrentLinkedQueue<>());
+        if (order.kind() == Kind.EXPLORE_AREA || order.kind() == Kind.CANCEL || order.kind() == Kind.CANCEL_AREA) updateAreaQueue(server, order, queue);
         if (goes(order)) queue.removeIf(old -> {
             if (!goes(old)) return false;
             trace(old, "replaced", "superseded by " + order.kind());
@@ -104,6 +120,7 @@ public final class HunterMapOrders {
 
     private static String label(Order order) {
 
+        if (order.kind() == Kind.EXPLORE_AREA) return "hunt this area";
         if (order.kind() == Kind.FOLLOW_SELECTION) {
             return "follow selection";
         }
@@ -118,6 +135,55 @@ public final class HunterMapOrders {
 
     private static boolean goes(Order order) { return order.kind() == Kind.GO_POINT || order.kind() == Kind.GO_CELL || order.selection()
         || order.kind() == Kind.CROSS_LOOK; }
+
+    private static void updateAreaQueue(String server, Order order, Queue<Order> queue) {
+        boolean removed = queue.removeIf(old -> old.kind() == Kind.EXPLORE_AREA);
+        if (order.kind() == Kind.EXPLORE_AREA) {
+            AREA_VIEWS.putIfAbsent(String.valueOf(server), QUEUED);
+            LAST.put(String.valueOf(server), label(order) + ": queued");
+        } else if (removed || activeArea(server) != null) {
+            hideArea(server);
+            Go go = GO.get(String.valueOf(server));
+            if (order.kind() == Kind.CANCEL_AREA && go != null && go.active()) LAST.put(String.valueOf(server), go.text());
+            else areaResult(server, HunterOrderState.CANCELLED, "");
+        }
+    }
+
+    public static void showArea(String server, HunterExplorationArea area) {
+        AREA_VIEWS.put(String.valueOf(server), new AreaView(area, -1, -1));
+    }
+
+    public static void areaCounts(String server, HunterExplorationArea area, int eligible, int outside) {
+        AREA_VIEWS.computeIfPresent(String.valueOf(server), (key, view) ->
+            area.equals(view.active()) ? new AreaView(area, eligible, outside) : view);
+    }
+
+    public static AreaView areaView(String server) { return AREA_VIEWS.get(String.valueOf(server)); }
+
+    public static HunterExplorationArea activeArea(String server) {
+        AreaView view = areaView(server);
+        return view == null ? null : view.active();
+    }
+
+    public static void hideArea(String server) {
+        Queue<Order> queue = PENDING.get(String.valueOf(server));
+        if (queue != null && queue.stream().anyMatch(order -> order.kind() == Kind.EXPLORE_AREA))
+            AREA_VIEWS.put(String.valueOf(server), QUEUED);
+        else AREA_VIEWS.remove(String.valueOf(server));
+    }
+
+    public static boolean areaOrder(String server) { return areaView(server) != null; }
+
+    public static boolean areaCancelQueued(String server) {
+        Queue<Order> queue = PENDING.get(String.valueOf(server));
+        return queue != null && queue.stream().anyMatch(order -> order.kind() == Kind.CANCEL || order.kind() == Kind.CANCEL_AREA);
+    }
+
+    public static void areaResult(String server, HunterOrderState state, String reason) {
+        if (state == HunterOrderState.REFUSED) AREA_VIEWS.remove(String.valueOf(server), QUEUED);
+        noted(server, state, reason);
+        LAST.put(String.valueOf(server), "hunt this area: " + state.label() + (reason.isEmpty() ? "" : ": " + reason));
+    }
 
     public static boolean cancelQueued(String server) {
         Queue<Order> queue = PENDING.get(String.valueOf(server));
@@ -222,6 +288,7 @@ public final class HunterMapOrders {
 
     private static void clear(String server) {
         PENDING.remove(String.valueOf(server));
+        hideArea(server);
         APPLIED.remove(String.valueOf(server));
         GO.remove(String.valueOf(server));
     }

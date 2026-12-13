@@ -41,7 +41,7 @@ public final class HunterRegearReturnTree {
     }
 
     private static Node flyTowardSite(HunterRoute route, HunterRegearReturnSite site) {
-        HunterAirLeg leg = new HunterAirLeg(new HunterAirApproach(route, route.regear()::site), new HunterWatchAirFlight(route), site::cutReady);
+        HunterAirLeg leg = new HunterAirLeg(HunterAirApproach.regear(route, route.regear()::site), new HunterWatchAirFlight(route), site::cutReady);
         return new Timeout(HunterTreeKit.regearTicks(route), new Sequence("fly-toward-the-regear-site", new HunterAimAirApproach(leg.approach()),
             new ReactiveSelector("regear-site-flight",
                 new Guard(new Condition("cut-ready-over-the-box", site::cutReady), HunterRegearAirTree.acceptSafeColumn()),

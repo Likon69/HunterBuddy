@@ -3,7 +3,7 @@ package com.hunterbuddy.behavior.hunter.route.resume;
 import java.util.function.LongSupplier;
 
 public final class HunterResumeOutcome {
-    public enum Mode { NONE, RECOVER, STOP, ABANDONED }
+    public enum Mode { NONE, RECOVER, STOP, ABANDONED, AREA_REFUSED }
 
     static final long GIVE_UP_MS = 60_000L;
     private static final long NANOS_PER_MILLI = 1_000_000L;
@@ -22,6 +22,8 @@ public final class HunterResumeOutcome {
     public static synchronized void requestRecover(String why) { begin(Mode.RECOVER, why); }
 
     public static synchronized void requestStop(String why) { begin(Mode.STOP, why); }
+
+    public static synchronized void refuseArea(String why) { begin(Mode.AREA_REFUSED, why); }
 
     public static synchronized Mode mode() { return mode; }
 

@@ -326,6 +326,13 @@ public final class HunterBranchControl {
         HunterMapView view = branch.modernTrail() == null ? null : branch.modernTrail().view();
         if (view != null) trailObservation.addModernFrontiers(view);
         Long cap = view == null ? null : view.cap();
+        if (cutByArea(view)) {
+            stopAtLimit(cap);
+            notifyEnd(grid, cap, null, HunterEndPlace.AREA_LIMIT);
+            clearBranch();
+            if (hadBranch) ctx.progress("hunter branch reached area limit");
+            return;
+        }
         HunterNode portal = endPlace == HunterEndPlace.NONE || cap == null ? null : skipMemory.portalNear(cap);
         EndSpot spot = endSpot(endPlace, cap, portal);
         double endCorridor = branch.era() == ChunkEra.MODERN_STORED ? settings.integer("modern-highway-corridor") : navigation.tuning().highwayTolerance();
@@ -337,10 +344,30 @@ public final class HunterBranchControl {
         runtime.log("BRANCH_FINISHED confirmedEnd=" + confirmed + " reason=" + reason + " end=" + (retained ? spot.reason() : "none")
             + " cap=" + (cap == null ? "none" : HunterCell.x(cap) + "," + HunterCell.z(cap)) + " portal=" + (portal == null ? "none" : portal.id())
             + endDiagnostics(view));
-        endListener.accept(new HunterBranchEnd(grid == null ? null : grid.trailMap().engaged(), cap, portal == null ? null : portal.id(),
-            endPlace, grid == null ? id -> null : grid.trailMap()::continuedFrom));
+        notifyEnd(grid, cap, portal, endPlace);
         clearBranch();
         if (hadBranch) ctx.progress("hunter branch finished: " + reason);
+    }
+
+    private void notifyEnd(HunterGrid grid, Long cap, HunterNode portal, HunterEndPlace place) {
+        endListener.accept(new HunterBranchEnd(grid == null ? null : grid.trailMap().engaged(), cap, portal == null ? null : portal.id(),
+            place, grid == null ? id -> null : grid.trailMap()::continuedFrom));
+    }
+
+    private void stopAtLimit(Long cap) {
+        HunterFrontier frontier = branch.branchFrontier();
+        if (frontier == null || session.area().containsNeighbourhood(frontier.target())) return;
+        if (java.util.Objects.equals(frontier.target(), cap) || java.util.Objects.equals(frontier.target(), branch.lastKnown()))
+            choice.stopInArea(frontier.id());
+    }
+
+    private boolean cutByArea(HunterMapView view) {
+        var area = session.area();
+        if (area == null) return false;
+        if (session.dimension() != area.dimension()) return true;
+        if (branch.lastKnown() != null && !area.containsNeighbourhood(branch.lastKnown())) return true;
+        return view != null && (view.state() == HunterMapView.EndState.AREA_LIMIT
+            || view.cap() != null && !area.containsNeighbourhood(view.cap()));
     }
 
     private record EndSpot(Long cell, String reason) {}
@@ -400,7 +427,9 @@ public final class HunterBranchControl {
     }
 
     void settleBranch(String kind) {
-        branchIds().forEach(id -> choice.settle(id, kind));
+        HunterMapView view = branch.modernTrail() == null ? null : branch.modernTrail().view();
+        if (session.area() != null && cutByArea(view)) stopAtLimit(view == null ? null : view.cap());
+        else branchIds().forEach(id -> choice.settle(id, kind));
     }
 
     void postpone(String reason) { postpone(reason, ""); }

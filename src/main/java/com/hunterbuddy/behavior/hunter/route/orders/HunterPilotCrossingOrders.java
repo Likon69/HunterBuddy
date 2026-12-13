@@ -87,7 +87,7 @@ public final class HunterPilotCrossingOrders {
     private String cellRefusal(HunterMapOrders.Order order, HunterDimension dimension, LongPredicate trail) {
         long cell = order.cell();
         return order.dimension() != dimension ? "other-dimension" : !trail.test(cell) ? "not-trail"
-            : navigation.trailExclusions().forbidden(cell) ? "toward-highway" : materialsRefusal();
+            : navigation.trailExclusions().forbiddenWithoutArea(cell) ? "toward-highway" : materialsRefusal();
     }
 
     private String materialsRefusal() {
@@ -128,6 +128,10 @@ public final class HunterPilotCrossingOrders {
             noteCrossing(id, HunterOrderState.REFUSED, refusal);
             look = false;
             return refusal;
+        }
+        if (session.area() != null) {
+            session.suspendArea(session.area());
+            HunterMapOrders.hideArea(runtime.world().server());
         }
         lineRun.detour().yieldToOrder();
         cancelOrder.run();

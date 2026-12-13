@@ -9,6 +9,7 @@ import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasTarget;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGridBits;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterBranchRequest;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterCrossLookHere;
+import com.hunterbuddy.behavior.hunter.route.orders.HunterExplorationArea;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import java.util.List;
@@ -50,6 +51,10 @@ final class HunterMapActions implements HunterMapActionEntries.Actions {
         }
         confirmations.clearCross();
         HunterMapOrders.place(server, new HunterMapOrders.Order(HunterMapOrders.Kind.CROSS_SELECTION, List.copyOf(selection.ids()), dimension.get(), 0));
+    }
+
+    void huntArea(HunterExplorationArea area) {
+        HunterMapOrders.place(server, new HunterMapOrders.Order(area));
     }
 
     void followSelection() {
@@ -169,7 +174,7 @@ final class HunterMapActions implements HunterMapActionEntries.Actions {
     @Override
     public boolean onTrailCell(HunterAtlasTarget target) { return HunterAtlasMaps.atlas(server, dimension.get()).terrain().trailAt(target.cell()); }
 
-    public boolean orderActive() { return HunterMapOrders.active(server) || HunterBranchRequest.current(server) != null && HunterBranchRequest.current(server).active(); }
+    public boolean orderActive() { return HunterMapOrders.areaOrder(server) || HunterMapOrders.active(server) || HunterBranchRequest.current(server) != null && HunterBranchRequest.current(server).active(); }
 
     public void cancel() {
         HunterBranchRequest.cancel(server);

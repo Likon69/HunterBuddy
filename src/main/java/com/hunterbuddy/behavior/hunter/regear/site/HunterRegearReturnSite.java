@@ -23,11 +23,21 @@ final class HunterRegearReturnSite implements HunterDropSite {
     }
 
     @Override
-    public boolean dropColumnAllowed(Sensors sensors) { return true; }
+    public boolean dropColumnAllowed(Sensors sensors) {
+        if (route.session().area() == null) return true;
+        if (!route.navigation().areaTargets().regear(route.regear().site())) return false;
+        if (!route.regear().box().known()) return anchorNotes.dropColumnAllowed(sensors);
+        return route.navigation().areaTargets().regear(HunterDropPhysics.Motion.of(sensors).feet());
+    }
+
+    @Override
+    public boolean anchorAllowed(BlockPos point) {
+        return route.regear().box().known() ? route.navigation().areaTargets().regear(point) : anchorNotes.anchorAllowed(point);
+    }
 
     @Override
     public boolean cutReady(Sensors sensors) {
-        if (!sensors.gliding() || !HunterGroundBelow.cutForRegear(route.world(), sensors, route.settings().integer("lava-anchor-margin"))) return false;
+        if (!sensors.gliding() || !dropColumnAllowed(sensors) || !HunterGroundBelow.cutForRegear(route.world(), sensors, route.settings().integer("lava-anchor-margin"))) return false;
         if (!route.regear().box().known()) return withinCutDistance(sensors);
         return fallsOntoFloor(HunterDropPhysics.Motion.of(sensors));
     }
@@ -52,7 +62,7 @@ final class HunterRegearReturnSite implements HunterDropSite {
         BlockPos cell = HunterDropPhysics.landing(initial, floor.getY(), pos -> HunterPortalSite.air(route.world(), pos));
         if (cell == null || cell.getX() != floor.getX() || cell.getZ() != floor.getZ()) return false;
         int drop = initial.feet().getY() - floor.getY() - 1;
-        return drop >= 0 && drop <= route.settings().integer("regear-return-max-drop")
+        return route.navigation().areaTargets().regear(floor) && drop >= 0 && drop <= route.settings().integer("regear-return-max-drop")
             && HunterAnchorSupport.solidStand(route.world(), floor.up());
     }
 

@@ -75,6 +75,8 @@ final class HunterExitArrival {
     }
 
     boolean within(HunterExit exit, long here) {
+        if (exits.mixed(exit)) return exits.target(exit, position::touchesUnreceived).cells().stream()
+            .anyMatch(cell -> HunterFrontPath.cellsApart(cell, here) <= marginCells());
         return HunterFrontPath.cellsApart(exit.attach(), here) <= marginCells() || exit.cells().stream().anyMatch(cell -> HunterFrontPath.cellsApart(cell, here) <= marginCells());
     }
 
@@ -89,7 +91,8 @@ final class HunterExitArrival {
         }
         peeks.forgetBranch(exit.id());
         newExits.clear();
-        exits.engage(exit.id());
+        if (canClose(exit) || HunterExitRegistry.user(exit)) exits.engage(exit.id());
+        else if (!exits.mixed(exit) || exit.cells().stream().noneMatch(position::touchesUnreceived)) exits.noteInspected(exit);
         currentReturn.end("reached");
     }
 
@@ -97,7 +100,12 @@ final class HunterExitArrival {
 
     void closeReached(long here) {
         exits.open(session.dimension()).stream().filter(exit -> !peeks.reserves(exit)
-            && !HunterExitRegistry.user(exit)).filter(exit -> exit.cells().contains(here)).map(HunterExit::id).forEach(exits::close);
+            && !HunterExitRegistry.user(exit)).filter(exit -> exit.cells().contains(here))
+            .filter(this::canClose).map(HunterExit::id).forEach(exits::close);
+    }
+
+    private boolean canClose(HunterExit exit) {
+        return session.area() == null || !exits.mixed(exit) && exit.cells().stream().noneMatch(position::areaLimited);
     }
 
     void closeReceived() {
@@ -105,7 +113,7 @@ final class HunterExitArrival {
             boolean reserved = peeks.reserves(exit);
             boolean user = HunterExitRegistry.user(exit);
             long unreceived = exit.cells().stream().filter(position::touchesUnreceived).count();
-            if (!reserved && !user && unreceived == 0) exits.close(exit.id(), "received");
+            if (!reserved && !user && unreceived == 0 && canClose(exit)) exits.close(exit.id(), "received");
             else noteKept(exit, reserved, user, unreceived);
         }
     }

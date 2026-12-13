@@ -47,8 +47,12 @@ public final class HunterBranchChoice {
     private CompletableFuture<HunterFrontier> saved;
     private static final long SLOW_READ_MILLIS = 2_000;
     private long savedReadAt = Long.MIN_VALUE;
+    private final Set<String> missingAreaPaths = new HashSet<>();
+    private final Set<String> failedAreaTransits = new HashSet<>();
     private boolean slowReadNoted;
     private final HunterFrontierRanking ranking = new HunterFrontierRanking();
+    private long areaRevision;
+    private final Set<String> areaStops = new HashSet<>();
     private final Set<String> refusedFrontiers = new HashSet<>();
     private HunterFrontier next;
     private boolean resuming;
@@ -112,7 +116,31 @@ public final class HunterBranchChoice {
             + " noKnownPath=" + noKnownPath + " usableAfterRules=" + usable + " resuming=" + resuming;
     }
 
+    private void refreshArea() {
+        if (areaRevision == session.areaRevision()) return;
+        areaRevision = session.areaRevision();
+        areaStops.clear();
+        failedAreaTransits.clear();
+        missingAreaPaths.clear();
+        refusedFrontiers.clear();
+        saved = null;
+        savedReadAt = Long.MIN_VALUE;
+        next = null;
+        reveal.reset();
+    }
+
+    private boolean availableInArea(HunterFrontier frontier) {
+        refreshArea();
+        return session.area() == null || !session.outsideArea(session.dimension(), frontier.target()) && !areaStops.contains(frontier.id());
+    }
+
+    void stopInArea(String id) {
+        refreshArea();
+        areaStops.add(id);
+    }
+
     public HunterFrontier best(boolean crossingSelected) {
+        refreshArea();
         linkUnseenFrontiers();
         HunterFrontier waiting = branchParkedForCrossing(crossingSelected);
         if (waiting != null) return from("parked-crossing", waiting);
@@ -137,7 +165,7 @@ public final class HunterBranchChoice {
     }
 
     private HunterFrontier frontierOf(HunterGrid grid, String branchId) {
-        return grid.frontier().values().stream().filter(frontier -> frontier.segment().equals(branchId)).findFirst().orElse(null);
+        return grid.frontier().values().stream().filter(frontier -> frontier.segment().equals(branchId) && availableInArea(frontier)).findFirst().orElse(null);
     }
 
     private HunterFrontier requestedFrontier() {
@@ -189,7 +217,22 @@ public final class HunterBranchChoice {
         return settleOne(id, kind, reason, confirmed);
     }
 
+    private boolean interiorBranch(String id) {
+        HunterGrid grid = runtime.regions().grid();
+        if (grid == null || session.area().dimension() != session.dimension()) return false;
+        HunterFrontier frontier = grid.frontier().get(id);
+        if (frontier == null || !session.area().contains(frontier.target())) return false;
+        HunterSegment segment = grid.segments().get(frontier.segment());
+        if (segment != null) return segment.centerline().stream().allMatch(session.area()::contains);
+        var trail = grid.trailMap().branch(frontier.segment());
+        return trail != null && trail.line().stream().allMatch(session.area()::contains);
+    }
+
     private boolean settleOne(String id, String kind, String reason, boolean confirmed) {
+        if (session.area() != null && !interiorBranch(id)) {
+            stopInArea(id);
+            return true;
+        }
         if (ledger.finish(session.dimension(), id, kind)) {
             runtime.log("BRANCH_END id=" + id + " dim=" + session.dimension() + " kind=" + kind + " reason=" + reason + " confirmed=" + confirmed);
         }
@@ -199,6 +242,7 @@ public final class HunterBranchChoice {
     public void park(String id, String reason, Long branchTarget) { park(id, reason, branchTarget, ""); }
 
     void park(String id, String reason, Long branchTarget, String detail) {
+        if (failAreaTransit(id)) return;
         ledger.park(session.dimension(), id, reason, runState.clockTick(), branchTarget, branchTarget == null ? 0 : observations.countTrail(branchTarget));
         runtime.log("BRANCH_PARKED id=" + id + " dim=" + session.dimension() + " reason=" + reason + " resumes=" + ledger.resumes(id) + detail);
     }
@@ -283,6 +327,7 @@ public final class HunterBranchChoice {
     }
 
     private boolean followable(HunterGrid grid, HunterFrontier branch) {
+        if (!availableInArea(branch)) return false;
         HunterSegment segment = grid.segments().get(branch.segment());
         return segment == null || !segment.era().trail() || navigation.trailChunks().follows(segment.era());
     }
@@ -411,6 +456,10 @@ public final class HunterBranchChoice {
     private boolean knownFrontierPath(HunterGrid grid, HunterFrontier branch, double length) {
         if (deferred(branch.id())) { fieldPending = true; fieldPendingWhy = "deferred-after-wait id=" + branch.id(); return false; }
         if (Double.isNaN(length)) { waitingIds.add(branch.id()); fieldPending = true; fieldPendingWhy = "path-computation-running id=" + branch.id(); return false; }
+        if (session.area() != null && availableInArea(branch)) {
+            if (Double.isFinite(length)) missingAreaPaths.remove(branch.id());
+            else missingAreaPaths.add(branch.id());
+        }
         if (Double.isFinite(length)) { unknownFrontiers.remove(branch.id()); return true; }
         unknownFrontiers.add(branch.id());
         return false;
@@ -426,6 +475,47 @@ public final class HunterBranchChoice {
         return grid == null ? List.of() : followableFrontiers(grid).stream()
             .filter(branch -> unknownFrontiers.contains(branch.id()) && !refusedFrontiers.contains(branch.id()) && retryReady(branch) && !ledger.ended(session.dimension(), branch.id()))
             .sorted(Comparator.comparingDouble((HunterFrontier branch) -> navigation.distance(branch.target())).thenComparing(HunterFrontier::id)).toList();
+    }
+
+    public boolean areaTransitFailed(String id) { return failedAreaTransits.contains(id); }
+
+    public boolean failAreaTransit(String id) {
+        if (session.area() == null || !HunterFrontier.isAreaExit(id)) return false;
+        failedAreaTransits.add(id);
+        return true;
+    }
+
+    public void beginAreaTransit(HunterFrontier frontier) {
+        branch.chooseFrontier(frontier);
+        branch.reopenFrontiers();
+        noteTransitDistance(Double.POSITIVE_INFINITY);
+        navigation.paths().forget();
+    }
+
+    public void recheckAreaBranches() {
+        forgetSavedFrontier();
+        reveal.reset();
+    }
+
+    public Set<String> deferredInArea() {
+        Set<String> deferred = new HashSet<>();
+        for (HunterFrontier frontier : followableFrontiers(runtime.regions().grid())) {
+            if (deferredCanonical(frontier) && !ledger.ended(session.dimension(), frontier.id())
+                && !refusedFrontiers.contains(frontier.id())) deferred.add(frontier.id());
+        }
+        return deferred;
+    }
+
+    public Set<String> unreachableInArea() {
+        Set<String> remaining = new HashSet<>(missingAreaPaths);
+        remaining.removeAll(runtime.regions().grid().frontier().keySet());
+        for (HunterFrontier frontier : followableFrontiers(runtime.regions().grid())) {
+            String id = frontier.id();
+            if (ledger.endedAs(session.dimension(), id, HunterBranchLedger.UNREACHABLE)
+                || !ledger.ended(session.dimension(), id) && !refusedFrontiers.contains(id)
+                && unknownFrontiers.contains(id)) remaining.add(id);
+        }
+        return remaining;
     }
 
     public boolean inaccessibleBranchRemains() {
@@ -471,6 +561,7 @@ public final class HunterBranchChoice {
     }
 
     private void settleUnreachable(HunterFrontier branch) {
+        if (session.area() != null) missingAreaPaths.add(branch.id());
         settle(branch.id(), HunterBranchLedger.UNREACHABLE);
         search.noteIsland(session.dimension(), branch.id(), branch.target());
         runtime.log("BRANCH_UNREACHABLE id=" + branch.id() + " dim=" + session.dimension() + " resumes=" + ledger.resumes(branch.id()));
@@ -499,6 +590,7 @@ public final class HunterBranchChoice {
         excluded.addAll(unknownFrontiers);
         excluded.addAll(visitedFrontiers);
         excluded.addAll(refusedFrontiers);
+        excluded.addAll(areaStops);
         ledger.parkedIds().stream().filter(id -> ledger.unseen(id) && !unseenReady(id)).forEach(excluded::add);
         if (grid == null) return excluded;
         for (String id : grid.traversed()) { excluded.add(id + ":A"); excluded.add(id + ":B"); }
@@ -512,6 +604,10 @@ public final class HunterBranchChoice {
     }
 
     private boolean savedFrontierUsable() {
+        if (!availableInArea(next)) {
+            refusedFrontiers.add(next.id());
+            return discardSavedFrontier();
+        }
         HunterGrid grid = runtime.regions().grid();
         if (grid != null && !revealing(grid, next)) return discardSavedFrontier();
         linkUnseenAlias(next);

@@ -7,6 +7,7 @@ import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.journal.alerts.HunterAlerts;
 import com.hunterbuddy.behavior.hunter.journal.alerts.HunterAnomalies;
 import com.hunterbuddy.behavior.hunter.journal.alerts.HunterStageId;
+import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
 import com.hunterbuddy.behavior.hunter.route.resume.HunterResumeWatch;
 import com.hunterbuddy.behavior.hunter.journal.trace.HunterMeasurements;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
@@ -85,6 +86,23 @@ public final class HunterRunState {
     void noteClockTick(long value) {
         clockTick = value;
         HunterResumeWatch.alive();
+    }
+
+    boolean ordinaryEnd() { return !returnImpossible() && !areaEnded(); }
+
+    public boolean areaEnded() { return end != null && end.endsArea(); }
+
+    public void finishArea(HunterRouteEnd.Kind kind, int remaining, int unreachable) {
+        if (end != null) return;
+        String result = switch (kind) {
+            case AREA_COMPLETE -> "complete";
+            case AREA_PARTIAL -> "partial";
+            case AREA_CANCELLED -> "cancelled";
+            default -> throw new IllegalArgumentException("Expected an area result");
+        };
+        finishRun(new HunterRouteEnd(kind, "area " + result));
+        HunterMapOrders.hideArea(runtime.world().server());
+        runtime.log("AREA_END result=" + result + " remaining=" + remaining + " unreachable=" + unreachable);
     }
 
     void finishRun(HunterRouteEnd value) { end = value; }

@@ -115,7 +115,7 @@ public final class HunterRouteTree {
 
     private static List<Node> refusedOrMissing(HunterRoute route) {
         return List.of(
-            guard("arrival-hunter-portal", () -> HunterArrivalPortalKind.returnDue(route), fallback("ARRIVAL_RETURN",
+            guard("arrival-hunter-portal", route.session().withoutArea(() -> HunterArrivalPortalKind.returnDue(route)), fallback("ARRIVAL_RETURN",
                 new HunterSelectArrivalReturn(route), noteRouteFailure(route, "ARRIVAL_RETURN"))),
             guard("public-leg-refused", route.branch()::publicLegRefused, fallback("ROUTE", new HunterDropRefusedLeg(route), noteRouteFailure(route, "ROUTE"))),
             guard("trail-memory-missing", route::trailMemoryMissing, fallback("ROUTE", endBranch(route, "current trail unavailable", HunterEndPlace.NONE),
@@ -209,13 +209,13 @@ public final class HunterRouteTree {
     }
 
     private static Node lookReturn(HunterRoute route) {
-        return guard("look-return-due", route.crossingRun()::lookReturnDue, fallback("RETURN_CROSSING", new Sequence("look-return-start",
+        return guard("look-return-due", route.session().withoutArea(route.crossingRun()::lookReturnDue), fallback("RETURN_CROSSING", new Sequence("look-return-start",
             new InventoryMilestone("note-look-return", ctx -> route.runtime().log("LOOK_RETURN crossing=" + route.passageZones().openCrossing().id())),
             new HunterChooseReturn(route)), noteRouteFailure(route, "RETURN_CROSSING")));
     }
 
     private static boolean noTraceReturnWaits(HunterRoute route) {
-        return route.acquisition().noTraceReturnPending() && !route.crossingRun().skipSelected() && route.passageZones().openCrossing() != null;
+        return route.session().area() == null && route.acquisition().noTraceReturnPending() && !route.crossingRun().skipSelected() && route.passageZones().openCrossing() != null;
     }
 
     private static Node noTraceReturnDue(HunterRoute route) {
@@ -236,10 +236,10 @@ public final class HunterRouteTree {
     private static List<Node> leadCrossing(HunterRoute route) {
         return List.of(
             guard("lead-stack-lost", () -> HunterLeadLevel.stackLost(route), fallback("LEAD_STACK", new HunterLeadStackLost(route), noteRouteFailure(route, "LEAD_STACK"))),
-            guard("lead-level-return", () -> HunterLeadLevel.due(route), fallback("LEAD_LEVEL", new HunterLeadLevelReturn(route), noteRouteFailure(route, "LEAD_LEVEL"))),
-            guard("lead-cross", () -> HunterLeadCrossGuard.due(route), fallback("LEAD_CROSS", new HunterLeadCross(route), noteRouteFailure(route, "LEAD_CROSS"))),
-            guard("lead-return", () -> HunterLeadReturn.due(route), fallback("RETURN_CROSSING", new HunterChooseReturn(route), noteRouteFailure(route, "RETURN_CROSSING"))),
-            guard("lead-return-exhausted", () -> HunterLeadReturn.exhaustedReason(route) != null, fallback("LEAD_RELEASE", new HunterReleaseLead(route), noteRouteFailure(route, "LEAD_RELEASE"))));
+            guard("lead-level-return", route.session().withoutArea(() -> HunterLeadLevel.due(route)), fallback("LEAD_LEVEL", new HunterLeadLevelReturn(route), noteRouteFailure(route, "LEAD_LEVEL"))),
+            guard("lead-cross", route.session().withoutArea(() -> HunterLeadCrossGuard.due(route)), fallback("LEAD_CROSS", new HunterLeadCross(route), noteRouteFailure(route, "LEAD_CROSS"))),
+            guard("lead-return", route.session().withoutArea(() -> HunterLeadReturn.due(route)), fallback("RETURN_CROSSING", new HunterChooseReturn(route), noteRouteFailure(route, "RETURN_CROSSING"))),
+            guard("lead-return-exhausted", route.session().withoutArea(() -> HunterLeadReturn.exhaustedReason(route) != null), fallback("LEAD_RELEASE", new HunterReleaseLead(route), noteRouteFailure(route, "LEAD_RELEASE"))));
     }
 
     public static Node leadOverResumeLine(HunterRoute route) {
@@ -257,35 +257,54 @@ public final class HunterRouteTree {
             }));
     }
 
+    private static boolean returnDueAfterLine(HunterRoute route) {
+        return route.passageZones().sideEnded() && route.crossingRun().returnCrossingDue();
+    }
+
     private static Node returnAfterLine(HunterRoute route) {
-        return guard("return-after-line", () -> route.passageZones().sideEnded() && route.crossingRun().returnCrossingDue(),
+        return guard("return-after-line", route.session().withoutArea(() -> returnDueAfterLine(route)),
             fallback("RETURN_CROSSING", new Sequence("return-after-line-start",
                 new InventoryMilestone("note-return-after-line", ctx -> route.runtime().log("RETURN_AFTER_LINE crossing=" + route.passageZones().openCrossing().id())),
                 new HunterChooseReturn(route)), noteRouteFailure(route, "RETURN_CROSSING")));
     }
 
     private static List<Node> choosingTheNextBranch(HunterRoute route) {
+        List<Node> choices = new ArrayList<>();
+        choices.add(requestUnservable(route));
+        choices.addAll(automaticCrossings(route));
+        choices.addAll(remainingBranches(route));
+        return choices;
+    }
+
+    private static List<Node> automaticCrossings(HunterRoute route) {
         return List.of(
-            requestUnservable(route),
-            guard("known-field-pending", route.crossingRun()::knownFieldPending, fallback("ROUTE", new HunterAwaitKnownField(route), noteRouteFailure(route, "ROUTE"))),
-            guard("crossing-approach-due", route.crossingApproach()::crossingApproachDue, fallback("CROSSING", new Deferred("crossing-approach",
+            guard("known-field-pending", route.session().withoutArea(route.crossingRun()::knownFieldPending), fallback("ROUTE", new HunterAwaitKnownField(route), noteRouteFailure(route, "ROUTE"))),
+            guard("crossing-approach-due", route.session().withoutArea(route.crossingApproach()::crossingApproachDue), fallback("CROSSING", new Deferred("crossing-approach",
                 () -> approachCrossing(route)), new HunterNoteApproachFailure(route))),
-            guard("user-crossing-stay-over", route.crossingRun()::userCrossingStayOver, fallback("CROSSING", new HunterEndUserCrossingStay(route),
+            guard("user-crossing-stay-over", route.session().withoutArea(route.crossingRun()::userCrossingStayOver), fallback("CROSSING", new HunterEndUserCrossingStay(route),
                 noteRouteFailure(route, "CROSSING"))),
-            guard("portal-candidate-due", route.crossingRun()::portalCandidateDue, fallback("CROSSING", new HunterChooseSkip(route), noteRouteFailure(route, "CROSSING"))),
-            guard("late-end-due", route.crossingRun()::lateEndDue, fallback("CROSSING", new HunterChooseSkip(route), noteRouteFailure(route, "CROSSING"))),
-            guard("return-crossing-due", route.crossingRun()::returnCrossingDue, fallback("RETURN_CROSSING", new HunterChooseReturn(route),
-                noteRouteFailure(route, "RETURN_CROSSING"))),
-            guard("crossing-postponed-while-player-near", route.crossingRun()::crossingWaitsForPlayerToLeave, fallback("ROUTE", new HunterAwaitPlayerLeft(),
+            guard("portal-candidate-due", route.session().withoutArea(route.crossingRun()::portalCandidateDue), fallback("CROSSING", new HunterChooseSkip(route), noteRouteFailure(route, "CROSSING"))),
+            guard("late-end-due", route.session().withoutArea(route.crossingRun()::lateEndDue), fallback("CROSSING", new HunterChooseSkip(route), noteRouteFailure(route, "CROSSING"))),
+            guard("return-crossing-due", route.session().withoutArea(route.crossingRun()::returnCrossingDue), fallback("RETURN_CROSSING", new HunterChooseReturn(route),
+                noteRouteFailure(route, "RETURN_CROSSING"))));
+    }
+
+    private static List<Node> remainingBranches(HunterRoute route) {
+        return List.of(
+            guard("crossing-postponed-while-player-near", route.session().withoutArea(route.crossingRun()::crossingWaitsForPlayerToLeave), fallback("ROUTE", new HunterAwaitPlayerLeft(),
                 noteRouteFailure(route, "ROUTE"))),
-            guard("other-dimension-branches-open", route.crossingRun()::otherDimensionBranchesOpen, fallback("CROSSING", new HunterQueueOwnPortal(route),
+            guard("other-dimension-branches-open", route.session().withoutArea(route.crossingRun()::otherDimensionBranchesOpen), fallback("CROSSING", new HunterQueueOwnPortal(route),
                 noteRouteFailure(route, "CROSSING"))),
-            guard("user-crossing-awaiting", route.pilot()::userCrossingAwaiting, fallback("ROUTE", new HunterAwaitUserCrossing(), noteRouteFailure(route, "ROUTE"))),
-            guard("frontiers-exhausted-island-known", () -> route.branch().frontiersExhausted() && !route.choice().inaccessibleBranchRemains()
-                && route.search().islandKnown(route.session().dimension()), fallback("ROUTE",
+            guard("user-crossing-awaiting", route.session().withoutArea(route.pilot()::userCrossingAwaiting), fallback("ROUTE", new HunterAwaitUserCrossing(), noteRouteFailure(route, "ROUTE"))),
+            guard("frontiers-exhausted-island-known", route.session().withoutArea(() -> exhaustedIsland(route)), fallback("ROUTE",
                 new HunterBeginGroupSearch(route, HunterSearchRequest.Reason.EXHAUSTED), noteRouteFailure(route, "ROUTE"))),
             guard("no-branch", route.branch()::noBranch, fallback("SELECT", new Timeout(route.settings().integer("acquire-seconds") * 20,
                 new HunterChooseFrontier(route)), noteRouteFailure(route, "SELECT"))));
+    }
+
+    private static boolean exhaustedIsland(HunterRoute route) {
+        return route.branch().frontiersExhausted() && !route.choice().inaccessibleBranchRemains()
+            && route.search().islandKnown(route.session().dimension());
     }
 
     public static Guard crossingDueNow(HunterRoute route) {
@@ -293,8 +312,8 @@ public final class HunterRouteTree {
     }
 
     public static Guard crossingDueNow(HunterRoute route, BooleanSupplier allowed) {
-        return new Guard(new Condition("crossing-due-now", sensors -> allowed.getAsBoolean() && route.crossingRun().crossingDueNow()), fallback("CROSSING_NOW", parkThenCross(route),
-            noteRouteFailure(route, "CROSSING_NOW"))).stayWhile(new Condition("crossing-not-yet-selected", sensors -> allowed.getAsBoolean() && route.crossingRun().crossingNotSelected()));
+        return new Guard(new Condition("crossing-due-now", sensors -> route.session().area() == null && allowed.getAsBoolean() && route.crossingRun().crossingDueNow()), fallback("CROSSING_NOW", parkThenCross(route),
+            noteRouteFailure(route, "CROSSING_NOW"))).stayWhile(new Condition("crossing-not-yet-selected", sensors -> route.session().area() == null && allowed.getAsBoolean() && route.crossingRun().crossingNotSelected()));
     }
 
     private static Node requestDue(HunterRoute route) {

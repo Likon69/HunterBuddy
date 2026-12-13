@@ -32,7 +32,9 @@ public final class HunterLandThenStop {
     }
 
     private static Node build(HunterRoute route, Node stop, String name, Node landed) {
-        HunterLandingSite site = new HunterLandingSite(route, () -> true);
+        HunterLandingSite site = new HunterLandingSite(route, () -> true, () -> route.world().client().player.getBlockPos(), () -> {},
+            () -> route.runState().areaEnded() && route.world().client().player.isGliding()
+                ? route.player().viewDistance() * 16 : HunterLandingFloorSearch.RADIUS);
         Node[] steps = landed == null
             ? new Node[] {regainGlideIfFalling(route), new Condition("landing-floor-search", sensors -> site.ready(sensors) || sensors.gliding()),
                 new HunterAwaitLandingFloor(site), HunterLandingTree.flyDownIfGliding(route, site), landFreelyIfStillGliding(route), stop}
@@ -48,7 +50,7 @@ public final class HunterLandThenStop {
     }
 
     private static Node landFreelyIfStillGliding(HunterRoute route) {
-        return new Selector("land-freely-if-still-gliding", new Sequence("free-landing", new Condition("still-gliding", Sensors::gliding),
+        return new Selector("land-freely-if-still-gliding", new Sequence("free-landing", new Condition("still-gliding", sensors -> sensors.gliding() && route.session().area() == null),
             HunterRecoveryLanding.build(route)), new Succeed());
     }
 }

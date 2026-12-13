@@ -7,6 +7,7 @@ import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirAnchorTree;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAwaitDropSupport;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterDropFlight;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterDropSite;
+import com.hunterbuddy.behavior.hunter.flight.anchor.HunterDropPhysics;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterGroundBelow;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterRescuedCut;
 import com.hunterbuddy.behavior.hunter.flight.recovery.HunterAirborneDanger;
@@ -22,7 +23,15 @@ public final class HunterRegearDropSite implements HunterDropSite {
     public HunterRegearDropSite(HunterRoute route) { this.route = route; }
 
     @Override
-    public boolean dropColumnAllowed(Sensors sensors) { return true; }
+    public boolean dropColumnAllowed(Sensors sensors) {
+        if (route.session().area() == null) return true;
+        BlockPos feet = HunterDropPhysics.Motion.of(sensors).feet();
+        if (!route.navigation().areaTargets().regear(feet) || !anchorAllowed(HunterDropPhysics.catchCell(sensors))) return false;
+        return anchorAllowed(HunterGroundBelow.predictedDrop(sensors, HunterGroundBelow.scan(route.world(), feet)).cell());
+    }
+
+    @Override
+    public boolean anchorAllowed(BlockPos point) { return route.navigation().areaTargets().platform(point); }
 
     @Override
     public boolean cutReady(Sensors sensors) {

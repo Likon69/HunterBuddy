@@ -1,5 +1,8 @@
 package com.hunterbuddy.behavior.hunter.route.pilot;
 
+import com.hunterbuddy.behavior.core.result.NodeResult;
+import com.hunterbuddy.behavior.core.runtime.TickContext;
+import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import java.util.function.LongPredicate;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterOrderState;
 import com.hunterbuddy.behavior.hunter.trail.exits.HunterLineTrails;
@@ -42,6 +45,7 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.trail.exits.HunterExit;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNode;
 import java.util.List;
+import java.util.Set;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterPilot {
@@ -152,10 +156,21 @@ public final class HunterPilot {
 
     public void noteMovement(Sensors sensors) { progress.noteMovement(sensors); }
 
+    public Set<String> inspectedExits() { return exitsRun.registry().inspectedExits(); }
+
+    public void restoreInspections(Set<String> saved) { exitsRun.registry().restoreInspections(saved); }
+
     public List<HunterExit> exitState() { return exitsRun.exitState(); }
 
 
 
+
+    public NodeResult checkArea(HunterRoute route, TickContext ctx) { return exitsRun.checkArea(route, ctx); }
+
+    public void noteAreaExitReached(String id) {
+        var registry = exitsRun.registry();
+        registry.byId(id).filter(HunterExit::open).ifPresent(registry::noteInspected);
+    }
 
     public boolean noOpenExits(HunterDimension dimension) { return exitsRun.noOpenExits(dimension); }
 

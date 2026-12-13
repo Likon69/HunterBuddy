@@ -2,6 +2,7 @@ package com.hunterbuddy.behavior.hunter.route.line;
 
 import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteSession;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchEnd;
+import com.hunterbuddy.behavior.hunter.route.branches.HunterEndPlace;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchState;
 import com.hunterbuddy.behavior.hunter.trail.map.HunterTrailMap;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
@@ -216,6 +217,10 @@ public final class HunterLineDetour {
 
     public void noteBranchEnd(HunterBranchEnd end, Supplier<String> candidate) {
         if (kept == null || !endsLead(end)) return;
+        if (end.place() == HunterEndPlace.AREA_LIMIT) {
+            markOver(true);
+            return;
+        }
         lastEnd = end;
         runtime.log("LEAD_TRAIL_END " + endText(end));
         runtime.log(candidate.get());

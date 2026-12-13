@@ -39,6 +39,7 @@ public final class HunterNavigation {
     private static final int SEGMENT_REACH_CHUNKS = 8;
     private static final int SEGMENT_BOX_CHUNKS = 16;
     private final HunterTrailFronts fronts;
+    private final HunterAreaTargets areaTargets;
     private final HunterKnownPaths paths;
     private final HunterHighways highways = new HunterHighways();
     private HunterTuning measuredTuning;
@@ -245,7 +246,7 @@ public final class HunterNavigation {
             : grid.trailMap().oriented(branch, frontier.target());
         HunterTrailExclusions exclusions = trailExclusions();
         return exclusions.towardHighway(line) || userPortalCell(frontier.target())
-            || line.size() > 1 && !exclusions.allowedStep(line.getFirst(), line.get(1));
+            || line.size() > 1 && !exclusions.outsideArea(line.get(1)) && !exclusions.allowedStep(line.getFirst(), line.get(1));
     }
 
     public String unreachableReason(long key) { return paths.blocked(); }
@@ -267,8 +268,7 @@ public final class HunterNavigation {
     }
 
     public HunterTrailExclusions trailExclusions() {
-        return new HunterTrailExclusions(session.dimension(), settings.integer("modern-highway-corridor"),
-            settings.decimal("highway-relevance-blocks"), this::userPortalCell);
+        return new HunterTrailExclusions(session.dimension(), settings, session, this::userPortalCell);
     }
 
     public boolean userPortalCell(long cell) {
@@ -282,6 +282,8 @@ public final class HunterNavigation {
     }
 
     public int nearestTrailReach() { return NEAREST_TRAIL_REACH; }
+
+    public HunterAreaTargets areaTargets() { return areaTargets; }
 
     public HunterTrailFronts fronts() { return fronts; }
 
@@ -301,7 +303,8 @@ public final class HunterNavigation {
         this.settings = settings;
         this.session = session;
         this.userPortals = userPortals;
-        fronts = new HunterTrailFronts(chunks);
+        areaTargets = new HunterAreaTargets(session, runtime::log);
+        fronts = new HunterTrailFronts(chunks, session, runtime::log);
         paths = new HunterKnownPaths(this, () -> tuning().highwayTolerance(), player::viewDistance,
             () -> settings.integer("analysis-ticks"), runState::clockTick, runtime::log);
     }

@@ -4,7 +4,10 @@ import com.hunterbuddy.behavior.hunter.map.theme.HunterMapTheme;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlas;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasCanvas;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasData;
+import com.hunterbuddy.behavior.hunter.memory.regions.HunterGridBits;
+import com.hunterbuddy.behavior.hunter.route.orders.HunterExplorationArea;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
+import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
 import java.util.List;
 import com.hunterbuddy.behavior.hunter.map.scale.HunterMapTooltip;
@@ -18,6 +21,7 @@ final class HunterMapAreaSelection {
 
     private HunterGroundPoint start;
     private HunterGroundPoint corner;
+    private HunterExplorationArea selected;
 
     void begin(double x, double y) {
         start = new HunterGroundPoint(x, y);
@@ -28,9 +32,42 @@ final class HunterMapAreaSelection {
 
     boolean active() { return start != null; }
 
+    void remember(HunterDimension dimension, HunterAtlasCanvas probe) {
+        long a = probe.cellAt(start), b = probe.cellAt(corner);
+        selected = new HunterExplorationArea(dimension, new HunterGridBits.Rect(
+            Math.min(HunterCell.x(a), HunterCell.x(b)), Math.max(HunterCell.x(a), HunterCell.x(b)),
+            Math.min(HunterCell.z(a), HunterCell.z(b)), Math.max(HunterCell.z(a), HunterCell.z(b))));
+    }
+
+    HunterExplorationArea selected() { return selected; }
+
+    void clear() { selected = null; }
+
     void end() {
         start = null;
         corner = null;
+    }
+
+    void drawOutlines(HunterAtlasCanvas canvas, HunterDimension dimension, HunterExplorationArea activeArea) {
+        if (selected != null && selected.dimension() == dimension && !selected.equals(activeArea))
+            outline(canvas, selected.bounds(), OUTLINE_COLOR);
+        if (activeArea != null && activeArea.dimension() == dimension)
+            outline(canvas, activeArea.bounds(), HunterMapTheme.TRAIL_LINE);
+    }
+
+    private static void outline(HunterAtlasCanvas canvas, HunterGridBits.Rect bounds, int color) {
+        HunterGroundPoint a = canvas.toScreen(bounds.minX(), bounds.minZ());
+        HunterGroundPoint b = canvas.toScreen(bounds.maxX() + 1.0, bounds.minZ());
+        HunterGroundPoint c = canvas.toScreen(bounds.maxX() + 1.0, bounds.maxZ() + 1.0);
+        HunterGroundPoint d = canvas.toScreen(bounds.minX(), bounds.maxZ() + 1.0);
+        edge(canvas, a, b, color);
+        edge(canvas, b, c, color);
+        edge(canvas, c, d, color);
+        edge(canvas, d, a, color);
+    }
+
+    private static void edge(HunterAtlasCanvas canvas, HunterGroundPoint a, HunterGroundPoint b, int color) {
+        canvas.surface().line(new HunterAtlasCanvas.Segment(a.x(), a.z(), b.x(), b.z()), color, 1, 0, false);
     }
 
     void draw(DrawContext context, TextRenderer text, HunterAtlasCanvas probe) {

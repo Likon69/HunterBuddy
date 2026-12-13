@@ -21,6 +21,7 @@ import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalMaterials;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterDropFlight;
+import com.hunterbuddy.behavior.hunter.flight.anchor.HunterDropPhysics;
 import com.hunterbuddy.behavior.hunter.regear.inventory.HunterConversionSite;
 import com.hunterbuddy.behavior.hunter.regear.inventory.HunterLowBoxRule;
 import com.hunterbuddy.behavior.hunter.regear.inventory.HunterRegearChest;
@@ -556,7 +557,7 @@ public final class HunterRegear {
     public void finishCleanup() { done = true; started = false; }
     public void resumeCleanup() { done = false; started = true; }
 
-    public void chooseNextAirTarget(BlockPos here, double fall) { approach.chooseNextTarget(here, fall, settings.integer("lava-anchor-margin")); }
+    public void chooseNextAirTarget(BlockPos here, HunterDropPhysics.Prediction drop) { approach.chooseNextTarget(here, drop, settings.integer("lava-anchor-margin")); }
 
     public HunterRegear(HunterMovement movement, HunterBranchRun branch, HunterCrossingHold hold,
                         HunterRouteSession session, HunterNavigation navigation, HunterRunState runState, HunterPlayerView player,

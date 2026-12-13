@@ -48,6 +48,8 @@ final class HunterReturnPass {
         return refusal != null && refusal.holds(cell);
     }
 
+    void clearRefusals() { refusals.clear(); }
+
     void releaseRefusals(long cell) { refusals.values().removeIf(refusal -> !refusal.holds(cell)); }
 
     boolean skipped(String id) { return skipped.contains(id); }

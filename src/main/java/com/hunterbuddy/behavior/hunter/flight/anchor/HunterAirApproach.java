@@ -5,11 +5,13 @@ import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.search.HunterSearchTree;
 import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
 import java.util.List;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterAirApproach {
     public static final int AIR_DISTANCE = 16;
+    private static final Predicate<BlockPos> UNRESTRICTED = point -> true;
     private static final int RETARGET_BLOCKS = 8;
     public static final int RETARGET_HEIGHT = 2;
     private final HunterRoute route;
@@ -18,18 +20,24 @@ public final class HunterAirApproach {
     private final HunterApproachDirection direction = new HunterApproachDirection();
     private BlockPos destination;
     private final HunterClimbRule climbRule;
+    private final Predicate<BlockPos> allowed;
+
+    public static HunterAirApproach regear(HunterRoute route, Supplier<BlockPos> target) {
+        return new HunterAirApproach(route, target, false, null, route.navigation().areaTargets()::regear);
+    }
 
     public HunterAirApproach(HunterRoute route, Supplier<BlockPos> target) { this(route, target, false); }
 
     public HunterAirApproach(HunterRoute route, Supplier<BlockPos> target, boolean searchTarget) {
-        this(route, target, searchTarget, null);
+        this(route, target, searchTarget, null, UNRESTRICTED);
     }
 
     public HunterAirApproach(HunterRoute route, Supplier<BlockPos> target, HunterClimbRule climbRule) {
-        this(route, target, false, climbRule);
+        this(route, target, false, climbRule, UNRESTRICTED);
     }
 
-    private HunterAirApproach(HunterRoute route, Supplier<BlockPos> target, boolean searchTarget, HunterClimbRule climbRule) {
+    private HunterAirApproach(HunterRoute route, Supplier<BlockPos> target, boolean searchTarget, HunterClimbRule climbRule, Predicate<BlockPos> allowed) {
+        this.allowed = allowed;
         this.climbRule = climbRule;
         this.route = route;
         this.target = target;
@@ -51,11 +59,20 @@ public final class HunterAirApproach {
 
     public void aim(Sensors sensors) {
         BlockPos point = target.get();
+        if (!allowed.test(point)) {
+            destination = null;
+            return;
+        }
         double distance = horizontalDistance(sensors, point);
         if (HunterApproachDirection.due(direction.aimed(), direction.refined(), distance <= route.settings().decimal("native-arrival-distance"), passed(sensors))) fixDirection(sensors, point, distance);
         BlockPos carrot = carrotBeyond(point, sensors);
         BlockPos next = climbRule == null ? carrot : climbRule.goal(sensors, point, carrot, destination);
-        if (destination == null || movedEnough(next)) destination = next;
+        if (!allowed.test(next)) next = point.withY(next.getY());
+        if (destination == null || !allowed.test(destination) || movedEnough(next)) destination = next;
+    }
+
+    boolean targetAllowed() {
+        return allowed == UNRESTRICTED || route.session().area() == null || allowed.test(target.get());
     }
 
     public boolean climbs() { return climbRule != null; }
@@ -76,7 +93,10 @@ public final class HunterAirApproach {
 
     public BlockPos point() { return target.get(); }
 
-    public BlockPos commanded() { return destination != null ? destination : target.get(); }
+    public BlockPos commanded() {
+        BlockPos point = destination != null ? destination : target.get();
+        return point == null || allowed.test(point) ? point : null;
+    }
 
     public boolean dataSearchOffTrail() {
         return route.search().dataUnavailable() && !route.navigation().dataFlightLineValid(route.player().x(), route.player().z(), commanded());
@@ -90,7 +110,7 @@ public final class HunterAirApproach {
     }
 
     boolean missedCut(Sensors sensors, HunterWatchAirFlight flight) {
-        return !sensors.gliding() || passed(sensors) || flight.stopped();
+        return !sensors.gliding() || !targetAllowed() || passed(sensors) || flight.stopped();
     }
 
     public boolean passed(Sensors sensors) {

@@ -7,12 +7,14 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hunter.flight.following.HunterTrailCourse;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
+import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteSession;
 import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterCourseSearch;
 import net.minecraft.util.math.BlockPos;
 
 public final class HunterPilotPosition {
     private final HunterRouteRuntime runtime;
+    private final HunterRouteSession session;
     private final HunterSettings settings;
     private final HunterPlayerView playerView;
 
@@ -69,15 +71,24 @@ public final class HunterPilotPosition {
         return grounded;
     }
 
+    boolean areaLimited(long cell) {
+        var area = session.area();
+        return area != null && (area.dimension() != session.dimension() || !area.containsNeighbourhood(cell));
+    }
+
+    public boolean explored(long cell) { return !areaLimited(cell) && !touchesUnreceived(cell); }
+
     public boolean touchesUnreceived(long cell) {
         for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
-            if (!grid().wasReceived(HunterCell.key(HunterCell.x(cell) + dx, HunterCell.z(cell) + dz))) return true;
+            long neighbour = HunterCell.key(HunterCell.x(cell) + dx, HunterCell.z(cell) + dz);
+            if (!session.outsideArea(session.dimension(), neighbour) && !grid().wasReceived(neighbour)) return true;
         }
         return false;
     }
 
 
-    public HunterPilotPosition(HunterRouteRuntime runtime, HunterSettings settings, HunterPlayerView playerView) {
+    public HunterPilotPosition(HunterRouteRuntime runtime, HunterSettings settings, HunterPlayerView playerView, HunterRouteSession session) {
+        this.session = session;
         this.runtime = runtime;
         this.settings = settings;
         this.playerView = playerView;

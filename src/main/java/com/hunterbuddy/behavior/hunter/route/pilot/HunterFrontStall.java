@@ -45,7 +45,7 @@ final class HunterFrontStall {
         idle();
     }
 
-    private void forget() {
+    void forget() {
         skipped.clear();
         stalledGoal = NONE;
         idle();

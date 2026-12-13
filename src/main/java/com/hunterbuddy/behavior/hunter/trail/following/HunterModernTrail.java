@@ -67,6 +67,7 @@ public final class HunterModernTrail {
     private BlockPos turn;
     private Long observedCell;
     private long observedTick = -20;
+    private long observedArea;
     private long observedPerception = Long.MIN_VALUE;
     private double followed;
     private double approach;
@@ -103,6 +104,11 @@ public final class HunterModernTrail {
         if (returning || grid == null) return false;
         noteMapProgress(ctx, grid);
         long cell = HunterCell.key(ctx.sensors().feetX() >> 4, ctx.sensors().feetZ() >> 4);
+        if (observedArea != session.areaRevision()) {
+            observedArea = session.areaRevision();
+            resetUnseen();
+            observedCell = null;
+        }
         if (view != null && observedCell != null && observedCell == cell && observedPerception == grid.perceptionRevision()
             && ctx.tick() - observedTick < OBSERVATION_TICKS) return false;
         forgetSpentIfFar(ctx, radius);
@@ -156,8 +162,7 @@ public final class HunterModernTrail {
     private HunterMapView view(HunterGrid grid, HunterDimension dimension, HunterViewInput input) {
         return new HunterMapView(new HunterMapView.Input(grid, dimension, navigation, new HunterGroundPoint(input.x() / 16, input.z() / 16)),
             new HunterMapView.Policy(steadyHeading(), settings.integer("modern-follow-chunks"),
-                new HunterTrailExclusions(dimension, settings.integer("modern-highway-corridor"), settings.decimal("highway-relevance-blocks"),
-                    cell -> live && navigation.userPortalCell(cell))));
+                new HunterTrailExclusions(dimension, settings, session, cell -> live && navigation.userPortalCell(cell))));
     }
 
     public void noteFollow(TickContext ctx, HunterHighways highways, HunterDimension dimension) {
@@ -339,7 +344,7 @@ public final class HunterModernTrail {
             double distance = this.player.viewDistance();
             for (HunterTrailMap.Branch branch : candidates) for (long cell : branch.line()) {
                 double next = player.distanceTo(HunterPolyline.point(cell));
-                if (next >= distance || !navigation.knowledge(grid, dimension, cell).trail()) continue;
+                if (next >= distance || session.outsideArea(dimension, cell) || !navigation.knowledge(grid, dimension, cell).trail()) continue;
                 nearest = branch;
                 entrance = cell;
                 distance = next;

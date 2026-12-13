@@ -1,5 +1,11 @@
 package com.hunterbuddy.behavior.hunter.route.pilot;
 
+import com.hunterbuddy.behavior.hunter.route.acquisition.HunterAcquireTrail;
+import com.hunterbuddy.behavior.core.result.NodeResult;
+import com.hunterbuddy.behavior.core.result.Success;
+import com.hunterbuddy.behavior.core.runtime.TickContext;
+import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
+import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteEnd;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterPassageZones;
 import com.hunterbuddy.behavior.hunter.crossing.choice.HunterSkipMemory;
 import com.hunterbuddy.behavior.hunter.search.HunterSearchSlots;
@@ -31,6 +37,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class HunterPilotExits {
+    private final HunterRunState runState;
     private final HunterPilotPosition position;
     private final HunterPilotGoals goalsRun;
     private final HunterExitRegistry exits;
@@ -51,6 +58,7 @@ public final class HunterPilotExits {
     private final HunterExitPeeks peeks;
 
     private final HunterReturnDecision decision;
+    private final HunterAreaMission mission;
 
     private final HunterFrontDeparture frontDeparture = new HunterFrontDeparture();
 
@@ -74,11 +82,7 @@ public final class HunterPilotExits {
     void observeSelectionExits() {
         position.refreshGrid();
         if (position.grid() == null) return;
-        navigation.fronts().refresh(position.grid(), HunterCell.key(navigation.x(), navigation.z()),
-            HunterTrailFronts.radius(position.grid(), player.viewDistance()));
-        HunterFrontPath.Found observed = HunterFrontPath.search(
-            new HunterFrontTerrain(navigation, player, session, pilot, position.grid()),
-            HunterCell.key(navigation.x(), navigation.z()), null, branch.heading());
+        HunterFrontPath.Found observed = visibleFront(visibleTerrain(), branch.heading());
         List<HunterFrontPath.Other> others = new ArrayList<>(observed.others().stream().filter(other -> !selection.contains(other.cell())).toList());
         if (!observed.path().isEmpty() && !selection.contains(observed.path().getLast())) {
             long attach = observed.path().getFirst();
@@ -89,6 +93,44 @@ public final class HunterPilotExits {
 
 
     List<HunterExit> exitState() { return exits.snapshot(); }
+
+    boolean areaReturnPending() { return decision.areaReturnPending(); }
+
+    private HunterFrontTerrain visibleTerrain() {
+        long here = HunterCell.key(navigation.x(), navigation.z());
+        navigation.fronts().refresh(position.grid(), here, HunterTrailFronts.radius(position.grid(), player.viewDistance()));
+        return new HunterFrontTerrain(navigation, player, session, pilot, position.grid());
+    }
+
+    private HunterFrontPath.Found visibleFront(HunterFrontTerrain terrain, double heading) {
+        return HunterFrontPath.search(terrain, HunterCell.key(navigation.x(), navigation.z()), null, heading);
+    }
+
+    NodeResult checkArea(HunterRoute route, TickContext ctx) {
+        position.refreshGrid();
+        long here = HunterCell.key(navigation.x(), navigation.z());
+        if (!session.stateRestored() || position.grid() == null || route.choice().searching() || !branch.noCurrentBranch())
+            return mission.waiting("waiting for area memory and position");
+        if (session.outsideArea(session.dimension(), here)) return decision.resumeAreaReturn(route, here, mission);
+        var terrain = visibleTerrain();
+        if (terrain.waiting()) return mission.waiting("waiting for area perception");
+        var front = visibleFront(terrain, branch.acquisitionHeading());
+        if (!front.others().isEmpty()) forks.register(session.dimension(), front);
+        if (front.outcome() == HunterFrontPath.Outcome.FRONT || front.outcome() == HunterFrontPath.Outcome.REACH) {
+            HunterAcquireTrail.acquireFront(route, front, ctx);
+            return Success.INSTANCE;
+        }
+        return decision.resumeAreaReturn(route, here, mission);
+    }
+
+    public boolean areaEnded() { return runState.areaEnded(); }
+
+    public int remainingAreaExits() { return decision.areaExits().size(); }
+
+    public void cancelArea() {
+        if (session.area() == null) session.cancelArea();
+        else runState.finishArea(HunterRouteEnd.Kind.AREA_CANCELLED, remainingAreaExits(), 0);
+    }
 
     boolean noOpenExits(HunterDimension dimension) { return exits.open(dimension).isEmpty(); }
 
@@ -117,6 +159,7 @@ public final class HunterPilotExits {
     boolean watchReturn(long here) { return decision.watchReturn(here); }
 
     HunterFrontPath.Found settle(HunterFrontPath.Found result, long here, HunterFrontTerrain terrain) {
+        if (session.area() != null) mission.following();
         return decision.settle(result, here, terrain);
     }
 
@@ -166,10 +209,12 @@ public final class HunterPilotExits {
                      HunterSettings settings, HunterRunState runState, HunterCrossingRun crossingRun, HunterPilot pilot,
                      HunterAcquisition acquisition, HunterBranchRequests requests, HunterSearchSlots search,
                      HunterSkipMemory skipMemory, HunterPassageZones passageZones) {
+        mission = new HunterAreaMission(acquisition);
         this.position = position;
         this.goalsRun = goalsRun;
         this.exits = exits;
         this.session = session;
+        this.runState = runState;
         this.navigation = navigation;
         this.lineRun = lineRun;
         this.player = player;

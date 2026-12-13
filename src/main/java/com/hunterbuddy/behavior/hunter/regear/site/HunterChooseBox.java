@@ -50,7 +50,7 @@ public final class HunterChooseBox extends Action {
                     return known;
                 },
                 pos -> nearPortal(route.world(), pos), pos -> {
-                    boolean fits = HunterRegearBox.fits(route.world(), pos);
+                    boolean fits = route.navigation().areaTargets().platform(pos) && HunterRegearBox.fits(route.world(), pos);
                     if (!fits) doesNotFit[0]++;
                     return fits;
                 },
