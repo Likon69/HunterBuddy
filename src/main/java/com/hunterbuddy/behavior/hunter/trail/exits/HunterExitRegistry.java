@@ -4,6 +4,7 @@ import com.hunterbuddy.behavior.hunter.route.orders.HunterExplorationArea;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterFrontPath;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -152,11 +153,21 @@ public final class HunterExitRegistry {
     void register(HunterDimension dimension, Candidate candidate, Set<String> preserved) {
         closeReceived(dimension, preserved);
         if (alreadyInspected(dimension, candidate)) return;
-        if (exits.values().stream().anyMatch(exit -> exit.dimension() == dimension && exit.status() == HunterExit.Status.FORGOTTEN && exit.overlaps(candidate.cells()))) return;
+        LongOpenHashSet candidateCells = new LongOpenHashSet(candidate.cells());
+        if (exits.values().stream().anyMatch(exit -> exit.dimension() == dimension && exit.status() == HunterExit.Status.FORGOTTEN
+            && overlaps(exit, candidateCells))) return;
         Optional<HunterExit> known = exits.values().stream().filter(exit -> !preserved.contains(exit.id())
-            && exit.dimension() == dimension && exit.open() && available(exit) && exit.overlaps(candidate.cells())).findFirst();
+            && exit.dimension() == dimension && exit.open() && available(exit)
+            && overlaps(exit, candidateCells)).findFirst();
         if (known.isPresent()) merge(known.get(), candidate);
         else absorbOrCreate(dimension, candidate, preserved);
+    }
+
+    private static boolean overlaps(HunterExit exit, LongOpenHashSet candidateCells) {
+        for (long cell : exit.cells()) {
+            if (candidateCells.contains(cell)) return true;
+        }
+        return false;
     }
 
     private boolean alreadyInspected(HunterDimension dimension, Candidate candidate) {
