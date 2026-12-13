@@ -52,7 +52,10 @@ public final class HunterChooseFrontier extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            if (!route.choice().frontierReady(route.crossingRun().skipSelected())) {
+            boolean ready = route.choice().frontierReady(route.crossingRun().skipSelected());
+            if (route.session().area() != null && (ready ? route.choice().next() == null : route.choice().areaSelectionExpired()))
+                return route.pilot().checkArea(route, ctx, ready);
+            if (!ready) {
                 if (ctx.tick() % FRONTIER_WAIT_LOG_TICKS == 0) route.runtime().log("FRONTIER_WAIT " + route.choice().waitReason());
                 if (route.session().area() == null && route.acquisition().returned() && !route.choice().fieldPending()) {
                     if (HunterNearestBranch.begin(route, ctx.tick(), ctx.sensors().feetY(), "RETURN")) {
@@ -66,7 +69,6 @@ public final class HunterChooseFrontier extends Action {
                 return new Running("reading saved frontier without loading remote cells");
             }
             if (route.choice().next() == null) {
-                if (route.session().area() != null) return route.pilot().checkArea(route, ctx);
                 route.runtime().log("FRONTIER_NONE " + route.choice().discardSummary());
                 route.branch().exhaustFrontiers();
                 return Success.INSTANCE;

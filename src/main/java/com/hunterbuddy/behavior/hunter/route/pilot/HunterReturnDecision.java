@@ -404,13 +404,14 @@ final class HunterReturnDecision {
             .filter(exit -> exit.status() == HunterExit.Status.EXPLORE && !HunterExitRegistry.user(exit)).toList();
     }
 
-    NodeResult resumeAreaReturn(HunterRoute route, long here, HunterAreaMission mission) {
+    NodeResult resumeAreaReturn(HunterRoute route, long here, HunterAreaMission mission, boolean frontiersReady) {
         if (areaRevision != session.areaRevision()) refreshArea();
         var open = areaExits();
         var candidates = open.stream().filter(exit -> !route.choice().areaTransitFailed(transitId(exit))).toList();
+        AreaTarget next = nearestAreaTarget(returnTargets(candidates), here,
+            cell -> route.choice().areaTargetFailed(cell) || navigation.trailExclusions().forbidden(cell));
+        if (next == null) return mission.confirm(route, open, frontiersReady);
         logAreaReturn(candidates.size());
-        AreaTarget next = nearestAreaTarget(returnTargets(candidates), here, navigation.trailExclusions()::forbidden);
-        if (next == null) return mission.confirm(route, open);
         long target = next.cell();
         if (here == target && inspectAreaExit(next.exit(), here)) {
             if (exits.available(next.exit())) route.choice().failAreaTransit(transitId(next.exit()));

@@ -165,7 +165,9 @@ public final class HunterPilot {
 
 
 
-    public NodeResult checkArea(HunterRoute route, TickContext ctx) { return exitsRun.checkArea(route, ctx); }
+    public NodeResult checkArea(HunterRoute route, TickContext ctx, boolean frontiersReady) {
+        return exitsRun.checkArea(route, ctx, frontiersReady);
+    }
 
     public void noteAreaExitReached(String id) {
         var registry = exitsRun.registry();

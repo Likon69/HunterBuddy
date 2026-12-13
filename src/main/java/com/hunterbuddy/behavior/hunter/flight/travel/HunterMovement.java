@@ -83,11 +83,15 @@ public final class HunterMovement {
         if (observed != null && observed.outcome() == Outcome.EXHAUSTED) {
             throw new OperationFailure(FailureCode.UNREACHABLE, "movement goal missed " + MAX_ATTEMPTS + " times: " + goal.toShortString());
         }
-        if (observed != null && observed.outcome() == Outcome.ARRIVED) return true;
-        boolean reached = kind == HunterMoveKind.TRANSIT && areaExitTarget(cellOf(goal))
-            ? cellOf(player.feet()) == cellOf(goal) : arrival.reached(goal, kind);
-        if (reached) { observe(Outcome.ARRIVED); return true; }
-        return false;
+        boolean arrived = observed != null && observed.outcome() == Outcome.ARRIVED;
+        boolean reached = kind == HunterMoveKind.TRANSIT && session.area() != null
+            ? areaTransitReached(session, cellOf(player.feet()), cellOf(goal)) : arrived || arrival.reached(goal, kind);
+        if (reached && !arrived) observe(Outcome.ARRIVED);
+        return reached;
+    }
+
+    static boolean areaTransitReached(HunterRouteSession session, long here, long goal) {
+        return here == goal && !session.outsideArea(session.dimension(), goal);
     }
 
     public void missed() {

@@ -19,7 +19,8 @@ final class HunterAreaMission {
 
     HunterAreaMission(HunterAcquisition acquisition) { this.acquisition = acquisition; }
 
-    NodeResult confirm(HunterRoute route, List<HunterExit> exits) {
+    NodeResult confirm(HunterRoute route, List<HunterExit> exits, boolean dataReady) {
+        if (!dataReady && !route.choice().areaSelectionExpired()) return waiting("waiting for area frontier data");
         Set<String> unreachable = route.choice().unreachableInArea();
         Set<String> remaining = new HashSet<>(route.choice().deferredInArea());
         remaining.addAll(unreachable);
@@ -28,13 +29,18 @@ final class HunterAreaMission {
             remaining.add(id);
             unreachable.add(id);
         }
-        if (!confirmed(remaining, unreachable)) {
+        boolean confirmed = dataReady && confirmed(remaining, unreachable);
+        if (!confirmed && !route.choice().areaSelectionExpired()) {
             route.choice().recheckAreaBranches();
             return new Running("confirming area exhaustion");
         }
-        var kind = remaining.isEmpty() ? HunterRouteEnd.Kind.AREA_COMPLETE : HunterRouteEnd.Kind.AREA_PARTIAL;
+        var kind = result(confirmed, remaining);
         route.runState().finishArea(kind, remaining.size(), unreachable.size());
         return Success.INSTANCE;
+    }
+
+    static HunterRouteEnd.Kind result(boolean confirmed, Set<String> remaining) {
+        return confirmed && remaining.isEmpty() ? HunterRouteEnd.Kind.AREA_COMPLETE : HunterRouteEnd.Kind.AREA_PARTIAL;
     }
 
     boolean confirmed(Set<String> remaining, Set<String> unreachable) {

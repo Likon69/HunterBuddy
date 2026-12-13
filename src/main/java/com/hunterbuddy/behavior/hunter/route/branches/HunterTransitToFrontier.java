@@ -48,8 +48,8 @@ public final class HunterTransitToFrontier extends Action {
             boolean inside = !route.session().outsideArea(route.session().dimension(), here);
             boolean areaExit = area && HunterFrontier.isAreaExit(route.branch().frontier().id());
             boolean arrived = arrival.reached(end, HunterMoveKind.TRANSIT);
-            reached = inside && (reached || arrived);
-            if (!reached && inside && !areaExit && arrival.withinFlightRange(end)) {
+            reached = inside && (arrived || !area && reached);
+            if (!reached && !area && arrival.withinFlightRange(end)) {
                 arrival.finishFlightPoint();
                 reached = true;
             }
@@ -103,6 +103,7 @@ public final class HunterTransitToFrontier extends Action {
                 frontier().target(), route.branch().frontier().heading()));
             ctx.progress("hunter frontier reached=" + route.branch().frontier().id());
             route.branch().rememberFrontier(route.branch().frontier());
+            if (area) route.choice().stopInArea(route.branch().frontier().id());
             route.branch().chooseFrontier(null);
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }

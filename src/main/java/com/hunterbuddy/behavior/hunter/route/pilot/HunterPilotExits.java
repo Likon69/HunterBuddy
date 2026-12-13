@@ -106,21 +106,21 @@ public final class HunterPilotExits {
         return HunterFrontPath.search(terrain, HunterCell.key(navigation.x(), navigation.z()), null, heading);
     }
 
-    NodeResult checkArea(HunterRoute route, TickContext ctx) {
+    NodeResult checkArea(HunterRoute route, TickContext ctx, boolean frontiersReady) {
         position.refreshGrid();
+        if (!branch.noCurrentBranch()) return mission.waiting("waiting for area branch");
+        if (!session.stateRestored() || position.grid() == null) return mission.confirm(route, decision.areaExits(), false);
         long here = HunterCell.key(navigation.x(), navigation.z());
-        if (!session.stateRestored() || position.grid() == null || route.choice().searching() || !branch.noCurrentBranch())
-            return mission.waiting("waiting for area memory and position");
-        if (session.outsideArea(session.dimension(), here)) return decision.resumeAreaReturn(route, here, mission);
+        if (session.outsideArea(session.dimension(), here)) return decision.resumeAreaReturn(route, here, mission, frontiersReady);
         var terrain = visibleTerrain();
-        if (terrain.waiting()) return mission.waiting("waiting for area perception");
+        if (terrain.waiting()) return mission.confirm(route, decision.areaExits(), false);
         var front = visibleFront(terrain, branch.acquisitionHeading());
         if (!front.others().isEmpty()) forks.register(session.dimension(), front);
         if (front.outcome() == HunterFrontPath.Outcome.FRONT || front.outcome() == HunterFrontPath.Outcome.REACH) {
             HunterAcquireTrail.acquireFront(route, front, ctx);
             return Success.INSTANCE;
         }
-        return decision.resumeAreaReturn(route, here, mission);
+        return decision.resumeAreaReturn(route, here, mission, frontiersReady);
     }
 
     public boolean areaEnded() { return runState.areaEnded(); }
@@ -159,7 +159,7 @@ public final class HunterPilotExits {
     boolean watchReturn(long here) { return decision.watchReturn(here); }
 
     HunterFrontPath.Found settle(HunterFrontPath.Found result, long here, HunterFrontTerrain terrain) {
-        if (session.area() != null) mission.following();
+        if (session.area() != null && branch.following()) mission.following();
         return decision.settle(result, here, terrain);
     }
 

@@ -392,13 +392,14 @@ public final class HunterAcquireTrail extends Action {
         }
         boolean ready = route.choice().frontierReady(route.crossingRun().skipSelected());
         route.acquisition().noteFrontierWait(!ready);
+        if (route.session().area() != null && (ready ? route.choice().next() == null : route.choice().areaSelectionExpired()))
+            return route.pilot().checkArea(route, ctx, ready);
         if (!ready) {
             if (frontierWait.open()) route.runtime().log("FRONTIER_WAIT " + route.choice().waitReason());
             NodeResult nearest = route.acquisition().arrival() && !route.choice().fieldPending() ? flyToNearestBranch(ctx) : null;
             return nearest != null ? nearest : waiting(ctx, "waiting for saved private frontier");
         }
         if (route.choice().next() == null) {
-            if (route.session().area() != null) return route.pilot().checkArea(route, ctx);
             if (frontierWait.open()) HunterFrontierWait.note(route);
             NodeResult nearest = route.acquisition().arrival() ? flyToNearestBranch(ctx) : null;
             if (nearest != null) return nearest;
