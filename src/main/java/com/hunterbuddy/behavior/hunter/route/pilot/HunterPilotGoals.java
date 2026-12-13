@@ -160,6 +160,7 @@ public final class HunterPilotGoals {
     private boolean holding(Sensors sensors) {
         if (failedGoal || !keptStillUsable(sensors) || unavailable(HunterPilotCourse.cellOf(destination))) return false;
         double distance = position.blocksTo(destination);
+        if (session.area() != null && (distance <= BaritoneElytraTo.ARRIVAL_RANGE || outputs.completedElytra(destination))) return false;
         long ticks = runState.clockTick() - heldSince;
         if (distance <= heldDistance - BaritoneElytraTo.ARRIVAL_RANGE) return false;
         if (ticks < HunterStallClock.STALL_TICKS) return true;
