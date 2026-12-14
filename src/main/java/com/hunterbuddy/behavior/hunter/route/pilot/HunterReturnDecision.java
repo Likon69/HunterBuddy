@@ -70,6 +70,7 @@ final class HunterReturnDecision {
     private final HunterOrderArrivalLog arrivalLog;
     private final HunterBehindFront behindFront;
     private final HunterOtherSideEnd otherSideEnd;
+    private final HunterTrailRecon recon;
 
     record AreaTarget(HunterExit exit, long cell) {}
 
@@ -123,7 +124,10 @@ final class HunterReturnDecision {
         boolean reaching = result.outcome() == HunterFrontPath.Outcome.FRONT || result.outcome() == HunterFrontPath.Outcome.REACH;
         boolean returnKept = keepsReturn(result);
         lastFront.noteSearch(result.outcome() == HunterFrontPath.Outcome.CLOSED || result.outcome() == HunterFrontPath.Outcome.DEAD_END, runState.clockTick());
-        if (result.outcome() == HunterFrontPath.Outcome.FRONT && !returnKept) lastFront.note(result.path().getLast());
+        if (result.outcome() == HunterFrontPath.Outcome.FRONT && !returnKept) {
+            lastFront.note(result.path().getLast());
+            recon.follow(here, terrain.windowRadius());
+        }
         if (reaching && !returnKept) endFoundReturn(result);
         if (reaching || !result.others().isEmpty()) {
             Set<String> before = settings.exitsAtOnce() && reaching && !current.active()
@@ -196,6 +200,8 @@ final class HunterReturnDecision {
     }
 
     private HunterFrontPath.Found returnTo(HunterFrontPath.Found closed, long here, HunterFrontTerrain terrain, String cause) {
+        Optional<HunterFrontPath.Found> probe = reconnoitres(cause) ? recon.advance(here, terrain) : Optional.empty();
+        if (probe.isPresent()) return probe.get();
         ReturnStart start = prepare(closed, here, cause);
         Optional<HunterFrontPath.Found> answer = arrivalAnswer(closed, here, terrain, cause, start);
         if (answer.isPresent()) return answer.get();
@@ -322,6 +328,10 @@ final class HunterReturnDecision {
         if (current.active() || peeks.current() != null || orders.forcedActive()) return HunterContinueBeyond.Continuation.NONE;
         return beyond.narrow(forks.groups(closed), openExits().stream().filter(exit -> !exit.id().equals(orders.departedFront())).toList(), here,
             branch.missionHeading(), headings.branchTangent(), position.grid().trailMap().followedHeading(), branch.acquisitionHeading(), headings.midView(), position.grid()::wasFlown);
+    }
+
+    private boolean reconnoitres(String cause) {
+        return returnsWhileTrailContinues(cause) && !frontDeparture.active() && !crossingOrders.active();
     }
 
     private boolean returnsWhileTrailContinues(String cause) {
@@ -514,5 +524,6 @@ final class HunterReturnDecision {
         arrivalLog = new HunterOrderArrivalLog(position, branch, player, exits, orders);
         otherSideEnd = new HunterOtherSideEnd(session, passageZones, orders, current, peeks, why, exits, runtime);
         behindFront = new HunterBehindFront(current, peeks, orders, frontDeparture, goalsRun, why, runtime);
+        recon = new HunterTrailRecon(navigation, session, position, runState, runtime);
     }
 }

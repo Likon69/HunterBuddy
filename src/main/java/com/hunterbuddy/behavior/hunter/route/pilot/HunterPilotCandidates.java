@@ -26,7 +26,7 @@ import java.util.Locale;
 final class HunterPilotCandidates {
     private static final int PAUSE_FACTOR = 10;
 
-    private static final int PAUSE_CAP_TICKS = 40;
+    static final int PAUSE_CAP_TICKS = 40;
 
     private static final long TICK_NANOS = 50_000_000L;
 

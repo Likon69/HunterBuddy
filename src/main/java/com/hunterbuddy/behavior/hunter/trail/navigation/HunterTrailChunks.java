@@ -61,6 +61,10 @@ public final class HunterTrailChunks {
         return false;
     }
 
+    public boolean interrupts(HunterGrid grid, HunterDimension dimension, int x, int z) {
+        return kind.get() == HunterTrailKind.MODERN_ONLY && rawEra(grid, dimension, x, z) == ChunkEra.OLD_112;
+    }
+
     void noteZoneUse(HunterGrid grid, HunterDimension dimension, int x, int z) {
         if (nearTrail(grid, dimension, x, z)) return;
         HunterPassageZone zone = zoneAt(dimension, x, z);
