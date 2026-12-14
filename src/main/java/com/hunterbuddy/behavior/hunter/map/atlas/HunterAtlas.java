@@ -8,6 +8,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterRegion;
 import com.hunterbuddy.HunterBuddyAddon;
 import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionCorridor;
+import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionGrouping;
 import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionPlanner;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
@@ -28,6 +29,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.LongFunction;
+import java.util.function.Predicate;
 
 public final class HunterAtlas {
     private static final int SAVE_TICKS = 100;
@@ -51,6 +53,8 @@ public final class HunterAtlas {
     private long publishedRevision = -1;
     private long terrainRevision = -1;
     private long marksRevision;
+    private long branchRevision;
+    private final Map<String, Set<Long>> updatedBranchTiles = new HashMap<>();
     private long notesRevision;
     private HunterAtlasScene.Source sceneSource;
     private final Map<Long, HunterAtlasData.Tile> tiles = new HashMap<>();
@@ -120,7 +124,7 @@ public final class HunterAtlas {
             publishedRevision = sceneRevision;
             terrainRevision = terrain.revision();
             long revision = sceneSource == null ? 0 : sceneSource.revision() + 1;
-            sceneSource = new HunterAtlasScene.Source(revision, terrain.tiles(), List.copyOf(tiles.values()), followed, fates, returnPath, plan(), Map.copyOf(branchWidths));
+            sceneSource = new HunterAtlasScene.Source(revision, terrain.tiles(), List.copyOf(tiles.values()), followed, fates, returnPath, plan(), Map.copyOf(branchWidths), branchVersions());
         }
         scenes.update(sceneSource);
     }
@@ -297,13 +301,78 @@ public final class HunterAtlas {
 
     public long notesRevision() { return notesRevision; }
 
+    private Map<String, Double> branchVersions() {
+        var versions = new HashMap<>(file.versions());
+        versions.replaceAll((id, length) -> recorded.containsKey(id) ? recorded.get(id).summary().blocks() : length);
+        return Map.copyOf(versions);
+    }
+
+    private void eachSelected(Collection<String> ids, java.util.function.BiConsumer<Long, HunterAtlasData.Line> consumer) {
+        var versions = branchVersions();
+        for (String id : ids) {
+            Collection<Long> keys = updatedBranchTiles.get(id);
+            if (keys == null) keys = file.branchTiles(id);
+            for (long key : keys) {
+                var tile = tiles.get(key);
+                var lines = tile == null ? file.savedBranches().get(key) : tile.lines();
+                if (lines == null) continue;
+                var line = lines.get(id);
+                if (line != null && line.kind() == HunterAtlasData.Kind.BRANCH && HunterAtlasMarks.current(line, versions)) {
+                    consumer.accept(key, line);
+                }
+            }
+        }
+    }
+
+    private void eachBranch(java.util.function.LongPredicate include, java.util.function.BiConsumer<Long, HunterAtlasData.Line> consumer) {
+        var versions = branchVersions();
+        file.savedBranches().forEach((key, lines) -> {
+            if (!include.test(key) || tiles.containsKey(key)) return;
+            for (var line : lines.values()) if (HunterAtlasMarks.current(line, versions)) consumer.accept(key, line);
+        });
+        tiles.forEach((key, tile) -> {
+            if (!include.test(key)) return;
+            for (var line : tile.lines().values()) {
+                if (line.kind() == HunterAtlasData.Kind.BRANCH && HunterAtlasMarks.current(line, versions)) consumer.accept(key, line);
+            }
+        });
+    }
+
+    public List<HunterAtlasData.Line> matchingBranches(HunterAtlasData.Bounds area, Predicate<HunterAtlasData.Line> matches) {
+        var bounds = new HunterAtlasData.Bounds(area.minX() - 1, area.minZ() - 1, area.maxX() + 1, area.maxZ() + 1);
+        Map<String, HunterAtlasData.Line> selected = new LinkedHashMap<>();
+        eachBranch(bounds::contains, (key, line) -> {
+            if (!selected.containsKey(line.id()) && matches.test(line)) selected.put(line.id(), line);
+        });
+        return List.copyOf(selected.values());
+    }
+
+    public List<String> distinctSelection(List<String> ids) {
+        int margin = (int) Math.ceil(2 * HunterAtlasData.DETAIL_CHUNKS[0]);
+        return new HunterSelectionGrouping(margin, terrain::trailAt).distinct(ids, selectionPaths(new HashSet<>(ids)));
+    }
+
+    public Map<String, HunterTrailMap.Branch> selectionPaths(Set<String> ids) {
+        Map<String, List<HunterAtlasMarks.Piece>> pieces = new HashMap<>();
+        eachSelected(ids, (key, line) -> {
+            var parts = pieces.computeIfAbsent(line.id(), ignored -> new ArrayList<>());
+            for (var points : line.levels().getFirst()) parts.add(new HunterAtlasMarks.Piece(key, points));
+        });
+        Map<String, HunterTrailMap.Branch> paths = new HashMap<>();
+        pieces.forEach((id, parts) -> {
+            List<Long> line = HunterAtlasMarks.join(parts);
+            if (line.size() >= 2) paths.put(id, new HunterTrailMap.Branch(id, null, line, width(id)));
+        });
+        return Map.copyOf(paths);
+    }
+
     public Set<Long> lineRegions(Collection<String> ids) {
         Set<Long> regions = new HashSet<>();
-        tiles.forEach((key, tile) -> {
-            for (String id : ids) if (tile.lines().containsKey(id)) regions.add(key);
-        });
+        eachSelected(ids, (key, line) -> regions.add(key));
         return regions;
     }
+
+    public long branchRevision() { return branchRevision * 2 + (file.savedBranches().isEmpty() ? 0 : 1); }
 
     public int loaded() { return tiles.size(); }
 
@@ -485,6 +554,8 @@ public final class HunterAtlas {
     CompletableFuture<Void> reset() {
         mcpRelease();
         forgotten.clear();
+        branchRevision++;
+        updatedBranchTiles.clear();
         tiles.clear(); loading.clear(); dirty.clear(); queuedLines.clear(); queuedMarks.clear(); recorded.clear(); saving.clear(); sceneRevision++; marksRevision++;
         queuedRemovals.clear(); removals.clear(); flownLines.clear();
         observedGrid = new WeakReference<>(null);
@@ -552,6 +623,13 @@ public final class HunterAtlas {
             marks.keySet().removeAll(gone);
             marks.putAll(queuedMarks.getOrDefault(key, Map.of()));
             HunterAtlasData.Tile next = new HunterAtlasData.Tile(lines, marks);
+            if (!next.lines().equals(tile.lines())) {
+                for (var line : queuedLines.getOrDefault(key, Map.of()).values()) {
+                    if (line.kind() != HunterAtlasData.Kind.BRANCH) continue;
+                    updatedBranchTiles.computeIfAbsent(line.id(), id -> new HashSet<>(file.branchTiles(id))).add(key);
+                    branchRevision++;
+                }
+            }
             if (!next.equals(tile)) { tiles.put(key, next); dirty.put(key, next); sceneRevision++; marksRevision++; }
             if (!gone.isEmpty()) removals.computeIfAbsent(key, ignored -> new HashSet<>()).addAll(gone);
             queuedLines.remove(key); queuedMarks.remove(key); queuedRemovals.remove(key);

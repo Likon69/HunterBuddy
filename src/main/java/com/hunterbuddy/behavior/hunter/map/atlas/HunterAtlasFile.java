@@ -1,6 +1,7 @@
 package com.hunterbuddy.behavior.hunter.map.atlas;
 
 import com.google.gson.Gson;
+import java.io.BufferedInputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
@@ -12,7 +13,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -32,10 +36,14 @@ final class HunterAtlasFile {
         thread.setDaemon(true);
         return thread;
     });
+    private final Map<Long, HunterAtlasData.Tile> preload = new HashMap<>();
     private final Gson gson = new Gson();
     private final Path path;
     private volatile Map<Long, Entry> index = Map.of();
     private final CompletableFuture<Void> opening;
+    private volatile Map<String, Double> versions = Map.of();
+    private volatile Map<Long, Map<String, HunterAtlasData.Line>> savedBranches = Map.of();
+    private volatile Map<String, List<Long>> branchTiles = Map.of();
 
     private record Entry(long offset, int bytes) {}
 
@@ -45,6 +53,9 @@ final class HunterAtlasFile {
     }
 
     Set<Long> keys() { return index.keySet(); }
+    Map<Long, Map<String, HunterAtlasData.Line>> savedBranches() { return savedBranches; }
+    List<Long> branchTiles(String id) { return branchTiles.getOrDefault(id, List.of()); }
+    Map<String, Double> versions() { return versions; }
     boolean failed() { return opening.isCompletedExceptionally(); }
 
     CompletableFuture<HunterAtlasData.Tile> load(long key) {
@@ -71,9 +82,20 @@ final class HunterAtlasFile {
         }, WORKER);
     }
 
-    CompletableFuture<Void> clear() { return CompletableFuture.runAsync(() -> { opening.join(); write(Map.of(), Set.of()); }, WORKER); }
+    CompletableFuture<Void> clear() {
+        return CompletableFuture.runAsync(() -> {
+            opening.join();
+            write(Map.of(), Set.of());
+            preload.clear();
+            versions = Map.of();
+            branchTiles = Map.of();
+            savedBranches = Map.of();
+        }, WORKER);
+    }
 
     private HunterAtlasData.Tile tile(long key) {
+        HunterAtlasData.Tile cached = preload.remove(key);
+        if (cached != null) return cached;
         Entry entry = index.get(key);
         if (entry == null) return HunterAtlasData.Tile.empty();
         try (FileChannel input = FileChannel.open(path, StandardOpenOption.READ)) {
@@ -88,7 +110,7 @@ final class HunterAtlasFile {
 
     private Map<Long, Entry> readIndex() {
         if (!Files.exists(path)) return Map.of();
-        try (DataInputStream input = new DataInputStream(Files.newInputStream(path))) {
+        try (DataInputStream input = new DataInputStream(new BufferedInputStream(Files.newInputStream(path)))) {
             if (input.readInt() != MAGIC || input.readInt() != VERSION) throw new IOException("Unsupported atlas data");
             int count = input.readInt();
             if (count < 0 || count > MAX_TILES) throw new IOException("Invalid atlas index size");
@@ -102,6 +124,32 @@ final class HunterAtlasFile {
                 if (invalidTileRange) throw new IOException("Invalid atlas tile range");
                 entries.put(key, entry);
             }
+            Map<Long, Map<String, HunterAtlasData.Line>> branches = new HashMap<>();
+            long offset = first;
+            for (var item : entries.entrySet().stream().sorted(java.util.Comparator.comparingLong(e -> e.getValue().offset())).toList()) {
+                Entry entry = item.getValue();
+                input.skipNBytes(entry.offset() - offset);
+                byte[] bytes = input.readNBytes(entry.bytes());
+                offset = entry.offset() + entry.bytes();
+                try {
+                    HunterAtlasData.Tile tile = gson.fromJson(new String(bytes, StandardCharsets.UTF_8), HunterAtlasData.Tile.class);
+                    if (tile == null) continue;
+                    if (size <= MAX_TILE_BYTES) preload.put(item.getKey(), known(tile));
+                    Map<String, HunterAtlasData.Line> lines = new HashMap<>();
+                    for (var line : tile.lines().values()) {
+                        if (line.kind() == HunterAtlasData.Kind.BRANCH) lines.put(line.id(), line);
+                    }
+                    if (!lines.isEmpty()) branches.put(item.getKey(), Map.copyOf(lines));
+                } catch (com.google.gson.JsonParseException ex) {
+                    continue;
+                }
+            }
+            Map<String, List<Long>> keys = new HashMap<>();
+            branches.forEach((key, lines) -> lines.keySet().forEach(id -> keys.computeIfAbsent(id, ignored -> new ArrayList<>()).add(key)));
+            keys.replaceAll((id, locations) -> List.copyOf(locations));
+            versions = HunterAtlasMarks.versions(branches);
+            branchTiles = Collections.unmodifiableMap(keys);
+            savedBranches = Collections.unmodifiableMap(branches);
             return Map.copyOf(entries);
         } catch (IOException ex) { throw new IllegalStateException("Cannot open atlas; original file preserved", ex); }
     }

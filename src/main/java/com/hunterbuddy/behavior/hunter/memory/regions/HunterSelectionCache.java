@@ -33,7 +33,7 @@ public final class HunterSelectionCache {
         Map<String, HunterTrailMap.Branch> found = new HashMap<>();
         for (String id : ids) {
             Held held = HELD.get(key(server, dimension, id));
-            if (held == null || nowMs - held.atMs() > LIFETIME_MS) return null;
+            if (held == null || nowMs - held.atMs() > LIFETIME_MS) continue;
             found.put(id, held.branch());
         }
         return Map.copyOf(found);

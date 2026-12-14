@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.map.screen;
 
+import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasMaps;
 import com.hunterbuddy.behavior.hunter.route.line.HunterLineVisitStore;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import java.util.EnumMap;
@@ -14,10 +15,6 @@ public final class HunterMapSelection {
     private static final Map<String, Map<String, Double>> LENGTHS = new HashMap<>();
     private HunterMapSelection() {}
     public static List<String> get(String server, HunterDimension dimension) { return SELECTED.getOrDefault(server + "|" + dimension, List.of()); }
-    static void set(String server, HunterDimension dimension, List<String> ids) {
-        SELECTED.put(server + "|" + dimension, List.copyOf(new LinkedHashSet<>(ids)));
-        HunterMapVeil.instance().select(server, dimension, ids);
-    }
     public static void clear(String server) {
         HunterLineVisitStore.clear(server);
         for (HunterDimension dimension : HunterDimension.values()) set(server, dimension, List.of(), Map.of());
@@ -40,7 +37,12 @@ public final class HunterMapSelection {
 
     static Map<String, Double> lengths(String server, HunterDimension dimension) { return LENGTHS.getOrDefault(server + "|" + dimension, Map.of()); }
     static void set(String server, HunterDimension dimension, List<String> ids, Map<String, Double> lengths) {
-        set(server, dimension, ids);
-        LENGTHS.put(server + "|" + dimension, Map.copyOf(lengths));
+        List<String> selected = List.copyOf(new LinkedHashSet<>(ids));
+        if (selected.size() > 1) selected = HunterAtlasMaps.atlas(server, dimension).distinctSelection(selected);
+        Map<String, Double> kept = new LinkedHashMap<>();
+        for (String id : selected) if (lengths.containsKey(id)) kept.put(id, lengths.get(id));
+        SELECTED.put(server + "|" + dimension, selected);
+        LENGTHS.put(server + "|" + dimension, Map.copyOf(kept));
+        HunterMapVeil.instance().select(server, dimension, selected);
     }
 }

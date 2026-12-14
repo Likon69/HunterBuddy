@@ -11,6 +11,8 @@ import com.hunterbuddy.behavior.hunter.spatial.ChunkEra;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCellKnowledge;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
+import it.unimi.dsi.fastutil.longs.Long2ObjectMaps;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -306,7 +308,7 @@ public final class HunterAtlasTerrain {
 
     private void publishSnapshot() {
         if (!changed) return;
-        published = Map.copyOf(tiles);
+        published = Long2ObjectMaps.unmodifiable(new Long2ObjectOpenHashMap<>(tiles));
         revision++;
         changed = false;
     }

@@ -115,9 +115,10 @@ public final class HunterMcpBridge {
             lengths.put(id, summary.blocks() / BLOCKS_PER_CHUNK);
         }
         HunterMapScreen.mcpSelection(server, dimension, selection, lengths);
-        testMark("MCP_SELECT ids=" + selection.size() + " dimension=" + dimension);
+        int count = HunterMapSelection.get(server, dimension).size();
+        testMark("MCP_SELECT ids=" + count + " dimension=" + dimension);
         JsonObject result = new JsonObject();
-        result.addProperty("selected", selection.size());
+        result.addProperty("selected", count);
         return result;
     }
 

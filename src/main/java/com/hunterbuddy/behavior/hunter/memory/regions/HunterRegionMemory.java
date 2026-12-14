@@ -132,8 +132,7 @@ public final class HunterRegionMemory implements AutoCloseable, HunterRouteRegio
         Set<String> missing = new HashSet<>(ids);
         missing.removeAll(resident.keySet());
         if (missing.isEmpty()) return CompletableFuture.completedFuture(resident);
-        return savedSelection(missing, dimension).thenCompose(branches -> branches != null ? CompletableFuture.completedFuture(branches)
-            : HunterSelectionCache.remember(world.server(), dimension, store.selectionBranches(world.server(), dimension, Set.copyOf(missing)))).thenApply(saved -> {
+        return savedSelection(missing, dimension).thenApply(saved -> {
             Map<String, HunterTrailMap.Branch> merged = new HashMap<>(saved);
             merged.putAll(resident);
             return Map.copyOf(merged);
@@ -144,17 +143,25 @@ public final class HunterRegionMemory implements AutoCloseable, HunterRouteRegio
         String server = world.server();
         long started = System.nanoTime();
         var held = HunterSelectionCache.branches(server, dimension, ids, System.currentTimeMillis());
-        if (held != null) {
+        if (held.size() == ids.size()) {
             log.accept("HunterBot SELECTION_READ_CACHED ids=" + ids.size());
             return CompletableFuture.completedFuture(held);
         }
-        Set<Long> regions = HunterAtlasMaps.atlas(server, dimension).lineRegions(ids);
-        if (regions.isEmpty()) return CompletableFuture.completedFuture(null);
-        return HunterSelectionRegions.read(store, server, dimension, regions, ids).thenApply(data -> {
-            log.accept("HunterBot SELECTION_READ_REGIONS ids=" + ids.size() + " regions=" + regions.size() + " found=" + data.branches().size() + " readMs=" + (System.nanoTime() - started) / 1_000_000);
-            if (!data.branches().keySet().containsAll(ids)) return null;
+        Set<String> unread = new HashSet<>(ids);
+        unread.removeAll(held.keySet());
+        var atlas = HunterAtlasMaps.atlas(server, dimension);
+        Set<Long> regions = atlas.lineRegions(unread);
+        if (regions.isEmpty() && held.isEmpty()) {
+            return HunterSelectionCache.remember(server, dimension, store.selectionBranches(server, dimension, Set.copyOf(unread)));
+        }
+        var paths = atlas.selectionPaths(unread);
+        return HunterSelectionRegions.read(store, server, dimension, regions, unread).thenApply(data -> {
+            log.accept("HunterBot SELECTION_READ_REGIONS ids=" + unread.size() + " regions=" + regions.size() + " found=" + data.branches().size() + " readMs=" + (System.nanoTime() - started) / 1_000_000);
             HunterSelectionCache.put(server, dimension, data.branches(), System.currentTimeMillis());
-            return data.branches();
+            Map<String, HunterTrailMap.Branch> combined = new HashMap<>(paths);
+            combined.putAll(held);
+            combined.putAll(data.branches());
+            return Map.copyOf(combined);
         });
     }
 

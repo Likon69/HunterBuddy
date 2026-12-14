@@ -70,14 +70,20 @@ final class HunterMapBranchSelection {
         if (line == null) { HunterMapSelection.set(server, dimension, List.of(), Map.of()); return; }
         if (toggle && selected.remove(line.id())) selectedLengths.remove(line.id());
         else add(line);
-        HunterMapSelection.set(server, dimension, List.copyOf(selected), selectedLengths);
+        publish(server, dimension);
     }
 
     void chooseLines(Collection<HunterAtlasData.Line> lines, boolean add, String server, HunterDimension dimension) {
         if (lines.isEmpty()) return;
         if (!add) clear();
         lines.forEach(this::add);
+        publish(server, dimension);
+    }
+
+    private void publish(String server, HunterDimension dimension) {
         HunterMapSelection.set(server, dimension, List.copyOf(selected), selectedLengths);
+        clear();
+        restore(server, dimension);
     }
 
     private void add(HunterAtlasData.Line line) {

@@ -34,7 +34,7 @@ public final class HunterAtlasScene {
     private volatile Cached recentOverlay;
 
     record Source(long revision, Map<Long, HunterAtlasTerrainTile> terrain, List<HunterAtlasData.Tile> tiles,
-                  String followed, HunterAtlasData.Fates fates, List<Long> returnPath, HunterAtlasPlan plan, Map<String, Double> widths) {}
+                  String followed, HunterAtlasData.Fates fates, List<Long> returnPath, HunterAtlasPlan plan, Map<String, Double> widths, Map<String, Double> versions) {}
     record Hit(HunterAtlasData.Line line, HunterAtlasData.Role role, double x1, double z1, double x2, double z2, double halfWidth) {}
     record Path(Hit hit, HunterAtlasData.Role role) {}
     public record Composition(Map<HunterAtlasData.Marker, Integer> markers, int stashes, int portals, int total) {
@@ -158,6 +158,7 @@ public final class HunterAtlasScene {
                 if ((key.hidden() >> mark.marker().ordinal() & 1) == 0 && inside(bounds, x, z)) marks.put(mark.marker() + ":" + mark.id() + ":" + mark.cell(), mark);
             }
             for (HunterAtlasData.Line line : tile.lines().values()) {
+                if (line.kind() == HunterAtlasData.Kind.BRANCH && !HunterAtlasMarks.current(line, source.versions())) continue;
                 HunterAtlasData.Role role = role(source, line);
                 if (line.kind() != HunterAtlasData.Kind.BRANCH && (key.overlay() || !key.history())) continue;
                 for (List<Long> piece : line.levels().get(Math.min(key.level() / 2, line.levels().size() - 1))) for (int at = 1; at < piece.size(); at++) {
@@ -166,8 +167,7 @@ public final class HunterAtlasScene {
                         source.widths().getOrDefault(line.id(), 0.0) / 2);
                     if (line.kind() == HunterAtlasData.Kind.BRANCH && !key.overlay()) {
                         index(hits, hit, bounds, hitStep);
-                    }
-                    else if (intersects(bounds, hit)) paths.add(new Path(hit, role));
+                    } else if (intersects(bounds, hit)) paths.add(new Path(hit, role));
                 }
             }
         }

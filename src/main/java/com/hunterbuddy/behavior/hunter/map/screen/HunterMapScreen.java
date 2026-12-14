@@ -453,7 +453,8 @@ public final class HunterMapScreen extends HunterScaledScreen {
     public static void mcpSelection(String server, HunterDimension dimension, List<String> ids, Map<String, Double> lengths) {
         HunterMapSelection.set(server, dimension, ids, lengths);
         if (MinecraftClient.getInstance().currentScreen instanceof HunterMapScreen screen && screen.server.equals(server)) {
-            screen.selection.acceptSelection(screen.dimension, dimension, ids, lengths);
+            screen.selection.acceptSelection(screen.dimension, dimension, HunterMapSelection.get(server, dimension),
+                HunterMapSelection.lengths(server, dimension));
         }
     }
 

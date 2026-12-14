@@ -25,6 +25,10 @@ public record HunterAtlasPlan(List<Block> blocks, List<List<Long>> route, List<L
         transit = List.copyOf(transit);
     }
 
+    public HunterAtlasPlan withoutTransit() {
+        return transit.isEmpty() ? this : new HunterAtlasPlan(blocks, route, List.of(), percent, plannedPercent, returnCell, frameChunks);
+    }
+
     public HunterAtlasPlan scaled(double toOther) {
         List<Block> scaled = blocks.stream().map(block -> block.scaled(toOther)).toList();
         return new HunterAtlasPlan(scaled, route.stream().map(leg -> scaleLeg(leg, toOther)).toList(), transit.stream().map(leg -> scaleLeg(leg, toOther)).toList(), percent, plannedPercent, returnCell == null ? null : scaleCell(returnCell, toOther), (int) Math.ceil(frameChunks * toOther));

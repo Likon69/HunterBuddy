@@ -18,12 +18,28 @@ public final class HunterSelectionRegions {
     private HunterSelectionRegions() {}
 
     public static CompletableFuture<Data> read(HunterMemoryStore store, String server, HunterDimension dimension, Set<Long> keys, Set<String> ids) {
+        return load(store, server, dimension, keys).thenApply(snapshots -> combine(snapshots, ids));
+    }
+
+    private static CompletableFuture<List<HunterRegionSnapshot>> load(HunterMemoryStore store, String server, HunterDimension dimension, Iterable<Long> keys) {
         List<CompletableFuture<HunterRegionSnapshot>> loading = new ArrayList<>();
         for (long key : keys) loading.add(store.load(server, dimension, key).exceptionally(failure -> {
             HunterBuddyAddon.LOG.warn("HunterBot SELECTION_REGION_UNREADABLE key=" + HunterCell.x(key) + "," + HunterCell.z(key) + " reason=" + failure);
             return null;
         }));
-        return CompletableFuture.allOf(loading.toArray(CompletableFuture[]::new)).thenApply(ignored -> combine(loading.stream().map(CompletableFuture::join).toList(), ids));
+        return CompletableFuture.allOf(loading.toArray(CompletableFuture[]::new)).thenApply(ignored -> loading.stream().map(CompletableFuture::join).toList());
+    }
+
+    public static CompletableFuture<Data> preview(HunterMemoryStore store, String server, HunterDimension dimension, Set<Long> keys, Set<String> ids) {
+        List<Long> ordered = List.copyOf(keys);
+        List<HunterRegionSnapshot> snapshots = new ArrayList<>();
+        CompletableFuture<Void> pending = CompletableFuture.completedFuture(null);
+        int batch = 16;
+        for (int i = 0; i < ordered.size(); i += batch) {
+            var group = ordered.subList(i, Math.min(i + batch, ordered.size()));
+            pending = pending.thenCompose(ignored -> load(store, server, dimension, group).thenAccept(snapshots::addAll));
+        }
+        return pending.thenApply(ignored -> combine(snapshots, ids));
     }
 
     private static Data combine(List<HunterRegionSnapshot> snapshots, Set<String> ids) {

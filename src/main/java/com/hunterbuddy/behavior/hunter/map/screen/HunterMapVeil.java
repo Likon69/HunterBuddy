@@ -37,7 +37,7 @@ public final class HunterMapVeil {
     private static final Preview EMPTY = new Preview(Set.of(), HunterAtlasPlan.NONE);
     private static final double SLOW_SNAPSHOT_MS = 5;
 
-    private record Signature(List<String> ids, int loaded, int liveCells) {}
+    private record Signature(List<String> ids, long revision, int liveCells) {}
 
     private record Preview(Set<Long> band, HunterAtlasPlan plan) {}
 
@@ -124,7 +124,7 @@ public final class HunterMapVeil {
     }
 
     private void fromMemory(HunterDimension dimension, List<String> ids, Map<String, HunterTrailMap.Branch> live, HunterGrid grid) {
-        Signature signature = new Signature(ids, 0, live.values().stream().mapToInt(branch -> branch.line().size()).sum());
+        Signature signature = new Signature(ids, -1, live.values().stream().mapToInt(branch -> branch.line().size()).sum());
         if (signature.equals(computed.get(dimension))) return;
         computed.put(dimension, signature);
         cancel(dimension);
@@ -146,19 +146,23 @@ public final class HunterMapVeil {
 
     private void readFiles(HunterDimension dimension, List<String> ids) {
         HunterAtlas atlas = HunterAtlasMaps.atlas(server, dimension);
-        Signature signature = new Signature(ids, atlas.loaded(), 0);
+        Signature signature = new Signature(ids, atlas.branchRevision(), 0);
         if (signature.equals(computed.get(dimension))) return;
         Set<Long> keys = atlas.lineRegions(ids);
         if (keys.isEmpty()) return;
+        var paths = atlas.selectionPaths(new HashSet<>(ids));
+        String sourceServer = server;
         computed.put(dimension, signature);
         cancel(dimension);
-        Set<Long> around = new HashSet<>();
+        Set<Long> around = new LinkedHashSet<>(keys);
         for (long key : keys) for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) around.add(HunterCell.key(HunterCell.x(key) + dx, HunterCell.z(key) + dz));
         Start start = Start.of(dimension);
         HunterLineTracks.Projection projection = projection(dimension);
-        pending.put(dimension, HunterSelectionPlanner.then(HunterSelectionRegions.read(store, server, dimension, around, new HashSet<>(ids)).thenApply(data -> {
-            HunterSelectionCache.put(server, dimension, data.branches(), System.currentTimeMillis());
-            return data;
+        pending.put(dimension, HunterSelectionPlanner.then(HunterSelectionRegions.preview(store, server, dimension, around, new HashSet<>(ids)).thenApply(data -> {
+            HunterSelectionCache.put(sourceServer, dimension, data.branches(), System.currentTimeMillis());
+            Map<String, HunterTrailMap.Branch> combined = new HashMap<>(paths);
+            combined.putAll(data.branches());
+            return new HunterSelectionRegions.Data(Map.copyOf(combined), data.junctions(), data.trail());
         }), HunterSelectionPlanner.Lane.VEIL,
             data -> preview(new HunterSelectionPlanner.Selection(dimension, ids, data.branches(), data.junctions()), ground(start, data.trail(), projection), start, projection)));
     }
@@ -174,7 +178,7 @@ public final class HunterMapVeil {
     private void publish(HunterDimension dimension, Preview preview) {
         HunterAtlasMaps.atlas(server, dimension).veil(new LongOpenHashSet(preview.band()));
         HunterAtlasMaps.atlas(server, dimension.opposite()).previewOfOtherSelection(preview.plan());
-        HunterAtlasMaps.atlas(server, dimension).previewOfOwnSelection(preview.plan().scaled(1 / dimension.project(1)));
+        HunterAtlasMaps.atlas(server, dimension).previewOfOwnSelection(preview.plan().withoutTransit().scaled(1 / dimension.project(1)));
     }
 
     private static Preview preview(HunterSelectionPlanner.Selection selection, HunterSelectionPlanner.Ground ground, Start start, HunterLineTracks.Projection projection) {

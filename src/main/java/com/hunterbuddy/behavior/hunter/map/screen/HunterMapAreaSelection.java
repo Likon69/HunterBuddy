@@ -92,10 +92,8 @@ final class HunterMapAreaSelection {
         HunterGroundPoint a = probe.world(start), b = probe.world(corner);
         double minX = Math.min(a.x(), b.x()), maxX = Math.max(a.x(), b.x());
         double minZ = Math.min(a.z(), b.z()), maxZ = Math.max(a.z(), b.z());
-        return atlas.mcpLines().stream()
-            .filter(line -> line.kind() == HunterAtlasData.Kind.BRANCH)
-            .filter(line -> crosses(line, minX, maxX, minZ, maxZ))
-            .toList();
+        var area = new HunterAtlasData.Bounds(minX, minZ, maxX, maxZ);
+        return atlas.matchingBranches(area, line -> crosses(line, minX, maxX, minZ, maxZ));
     }
 
     private static boolean crosses(HunterAtlasData.Line line, double minX, double maxX, double minZ, double maxZ) {
