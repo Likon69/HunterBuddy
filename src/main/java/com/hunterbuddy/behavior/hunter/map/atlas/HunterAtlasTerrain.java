@@ -144,7 +144,7 @@ public final class HunterAtlasTerrain {
             ChunkEra era = remembered == null ? ChunkEra.UNSEEN : remembered.era();
             if (route != null && grid.isLoaded(cell)) {
                 HunterCellKnowledge loaded = route.navigation().knowledge(grid, dimension, cell);
-                era = switch (loaded.source()) {
+                era = switch (route.navigation().trailChunks().shownSource(loaded, dimension, cell)) {
                     case XAERO_OLD -> ChunkEra.OLD_112;
                     case XAERO_STORED -> ChunkEra.MODERN_STORED;
                     case XAERO_FRESH -> ChunkEra.MODERN_FRESH_MINE;

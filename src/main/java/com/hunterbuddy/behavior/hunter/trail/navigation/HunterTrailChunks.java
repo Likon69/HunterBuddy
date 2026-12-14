@@ -82,7 +82,7 @@ public final class HunterTrailChunks {
         HunterCell cell = grid == null ? null : grid.cell(x, z);
         boolean loaded = grid != null && grid.isLoaded(key);
         if (!loaded) return new HunterCellKnowledge(HunterCellKnowledge.State.UNKNOWN, HunterCellKnowledge.Source.UNOBSERVED, ChunkEra.UNSEEN);
-        if (flags.old(x, z, dimension)) return classified(admitted(ChunkEra.OLD_112), HunterCellKnowledge.Source.XAERO_OLD);
+        if (flags.old(x, z, dimension) && !storedOverOld(x, z, dimension)) return classified(admitted(ChunkEra.OLD_112), HunterCellKnowledge.Source.XAERO_OLD);
         if (flags.fresh(x, z, dimension)) return classified(admitted(ChunkEra.MODERN_FRESH_MINE), HunterCellKnowledge.Source.XAERO_FRESH);
         if (flags.stored(x, z, dimension)) return classified(admitted(ChunkEra.MODERN_STORED), HunterCellKnowledge.Source.XAERO_STORED);
         if (cell == null || cell.era() == ChunkEra.UNSEEN) return new HunterCellKnowledge(HunterCellKnowledge.State.PENDING, HunterCellKnowledge.Source.LOADED, ChunkEra.UNSEEN);
@@ -93,7 +93,16 @@ public final class HunterTrailChunks {
         if (grid == null || grid.isLoaded(key)) return knowledge(grid, dimension, key);
         HunterCell cell = grid.cell(HunterCell.x(key), HunterCell.z(key));
         if (cell == null || cell.era() == ChunkEra.UNSEEN) return knowledge(grid, dimension, key);
-        return classified(admitted(cell.era()), HunterCellKnowledge.Source.PALETTE);
+        boolean modern = cell.era() == ChunkEra.OLD_112 && storedOverOld(cell.x(), cell.z(), dimension);
+        return classified(admitted(modern ? ChunkEra.MODERN_STORED : cell.era()), HunterCellKnowledge.Source.PALETTE);
+    }
+
+    private boolean storedOverOld(int x, int z, HunterDimension dimension) {
+        return kind.get() == HunterTrailKind.MODERN_ONLY && flags.stored(x, z, dimension);
+    }
+
+    public HunterCellKnowledge.Source shownSource(HunterCellKnowledge known, HunterDimension dimension, long key) {
+        return flags.old(HunterCell.x(key), HunterCell.z(key), dimension) ? HunterCellKnowledge.Source.XAERO_OLD : known.source();
     }
 
     private static HunterCellKnowledge classified(ChunkEra era, HunterCellKnowledge.Source source) {
@@ -120,7 +129,7 @@ public final class HunterTrailChunks {
 
     private ChunkEra rawEra(HunterGrid grid, HunterDimension dimension, int x, int z) {
         HunterCell cell = grid == null ? null : grid.cell(x, z);
-        if (flags.old(x, z, dimension) || cell != null && cell.era() == ChunkEra.OLD_112) return ChunkEra.OLD_112;
+        if ((flags.old(x, z, dimension) || cell != null && cell.era() == ChunkEra.OLD_112) && !storedOverOld(x, z, dimension)) return ChunkEra.OLD_112;
         if (flags.fresh(x, z, dimension)) return ChunkEra.MODERN_FRESH_MINE;
         if (flags.stored(x, z, dimension)) return ChunkEra.MODERN_STORED;
         return cell == null ? ChunkEra.UNSEEN : cell.era();
