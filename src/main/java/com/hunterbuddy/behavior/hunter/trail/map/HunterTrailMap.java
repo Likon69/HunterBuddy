@@ -134,7 +134,7 @@ public final class HunterTrailMap {
 
     Tip readTip(View view) { return head.readTip(view); }
 
-    void reanchor(Branch branch) { cursorState.reanchor(branch); }
+    public void reanchor(Branch branch) { cursorState.reanchor(branch); }
     void publishObservedFrontiers(View view, Branch branch, Tip tip) { frontiers.publishObservedFrontiers(view, branch, tip); }
 
     void logFront(View view, List<Long> line, int grown) { frontiers.logFront(view, line, grown); }

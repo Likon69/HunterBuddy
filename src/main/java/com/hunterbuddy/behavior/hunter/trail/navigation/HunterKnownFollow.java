@@ -143,7 +143,9 @@ public final class HunterKnownFollow {
         release();
         long angle = Math.round(Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, cosine)))));
         note("turn:" + id + ":" + end, () -> "KNOWN_TURN known=" + onward.ahead().size() + " mission=" + HunterDegrees.of(mission) + " angle=" + angle);
-        return path(id, start, onward.ahead(), terrain, here, usable);
+        map.reanchor(map.branch(id));
+        List<Long> line = map.onward(chunks);
+        return path(id, line.getFirst(), knownAhead(line, terrain), terrain, here, usable);
     }
 
     private boolean followedBehind(List<Long> behindLine) {
