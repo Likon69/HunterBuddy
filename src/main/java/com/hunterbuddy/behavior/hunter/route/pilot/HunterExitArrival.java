@@ -22,30 +22,45 @@ final class HunterExitArrival {
     private final HunterNewExits newExits;
     private final HunterFrontDeparture frontDeparture;
     private final HunterPlayerView player;
+    private final HunterReturnPass pass;
+    private final HunterPilotGoals goals;
     private final HunterStallClock stall = new HunterStallClock();
+    private final HunterStallClock advance = new HunterStallClock();
     private String stalledFor;
     private long progressNotedAt = Long.MIN_VALUE / 2;
 
     void reachExit(long here) {
         if (!currentReturn.active()) {
             stall.reset();
+            advance.reset();
             stalledFor = null;
             return;
         }
         if (!currentReturn.id().equals(stalledFor)) {
             stall.reset();
+            advance.reset();
             stalledFor = currentReturn.id();
         }
         exits.byId(currentReturn.id()).filter(HunterExit::open).ifPresent(exit -> {
             if (within(exit, here)) arrive(exit);
-            else if (stalledInView(exit, here)) arriveStalled(exit, here);
+            else checkStall(exit, here);
         });
     }
 
-    private boolean stalledInView(HunterExit exit, long here) {
+    private void checkStall(HunterExit exit, long here) {
         long distance = HunterFrontPath.cellsApart(here, exit.attach());
-        boolean stalled = stall.noProgress(distance, runState.clockTick());
-        return stalled && position.grid() != null && distance <= HunterTrailFronts.radius(position.grid(), player.viewDistance());
+        boolean advancing = !advance.noProgress(currentReturn.remaining(), runState.clockTick());
+        if (!stall.noProgress(distance, runState.clockTick()) || position.grid() == null) return;
+        int view = HunterTrailFronts.radius(position.grid(), player.viewDistance());
+        if (distance <= view) arriveStalled(exit, here);
+        else if (!advancing && peeks.current() == null && !currentReturn.ordered()) setAside(exit, here, view);
+    }
+
+    private void setAside(HunterExit exit, long here, int radius) {
+        pass.refuse(exit.id(), here, radius);
+        goals.releaseDestination();
+        stall.reset();
+        currentReturn.end("stalled-out-of-view");
     }
 
     private void arriveStalled(HunterExit exit, long here) {
@@ -125,8 +140,10 @@ final class HunterExitArrival {
             + " user=" + user + " cells=" + exit.cells().size() + " cellsWithUnreceivedNeighbour=" + unreceived);
     }
 
-    HunterExitArrival(HunterExitRegistry exits, HunterRouteSession session, HunterPilotPosition position, HunterRouteRuntime runtime, HunterRunState runState, HunterCurrentReturn currentReturn, HunterExitPeeks peeks, HunterNewExits newExits, HunterFrontDeparture frontDeparture, HunterPlayerView player) {
+    HunterExitArrival(HunterExitRegistry exits, HunterRouteSession session, HunterPilotPosition position, HunterRouteRuntime runtime, HunterRunState runState, HunterCurrentReturn currentReturn, HunterExitPeeks peeks, HunterNewExits newExits, HunterFrontDeparture frontDeparture, HunterPlayerView player, HunterReturnPass pass, HunterPilotGoals goals) {
         this.player = player;
+        this.pass = pass;
+        this.goals = goals;
         this.exits = exits;
         this.session = session;
         this.position = position;

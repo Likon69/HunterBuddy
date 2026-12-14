@@ -515,7 +515,7 @@ final class HunterReturnDecision {
         this.headings = headings;
         this.orders = orders;
         this.crossingOrders = crossingOrders;
-        arrival = new HunterExitArrival(exits, session, position, runtime, runState, current, peeks, newExits, frontDeparture, player);
+        arrival = new HunterExitArrival(exits, session, position, runtime, runState, current, peeks, newExits, frontDeparture, player, pass, goalsRun);
         onwardPicker = new HunterReturnPick(runtime::log, exits::available);
         returnPicker = new HunterReturnPick(runtime::log, exits::available);
         restoredExits = new HunterRestoredExits(message -> runtime.log(message));

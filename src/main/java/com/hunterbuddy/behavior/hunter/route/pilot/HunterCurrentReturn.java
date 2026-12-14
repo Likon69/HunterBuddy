@@ -20,6 +20,7 @@ final class HunterCurrentReturn {
     private String exit;
     private String screenReason;
     private String foundFrontExit;
+    private int remaining;
 
     String id() { return exit; }
 
@@ -27,12 +28,17 @@ final class HunterCurrentReturn {
 
     boolean active() { return exit != null; }
 
+    int remaining() { return remaining; }
+
+    boolean ordered() { return exit != null && exit.equals(orders.requestedExit()); }
+
     boolean repeated() { return exit != null && exit.equals(foundFrontExit); }
 
     void noteFrontFound() { foundFrontExit = exit; }
 
     void begin(HunterReturnPick.Pick pick) {
         HunterExit target = pick.exit();
+        remaining = pick.path().size();
         if (target.id().equals(exit)) return;
         exit = target.id();
         orders.leaveFront(target.id());

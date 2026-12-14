@@ -224,6 +224,8 @@ public final class HunterPilotGoals {
         return destination != null && position.blocksTo(destination) <= BaritoneElytraTo.ARRIVAL_RANGE;
     }
 
+    void releaseDestination() { destination = null; }
+
     void beginBranch() {
         destination = null;
         followCandidate = null;
