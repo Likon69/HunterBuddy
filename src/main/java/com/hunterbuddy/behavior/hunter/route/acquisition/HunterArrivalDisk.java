@@ -30,12 +30,30 @@ public final class HunterArrivalDisk {
 
     private HunterArrivalDisk() {}
 
-    static Set<Long> connected(List<int[]> stored) {
+    static Set<Long> connected(List<int[]> stored, int band) {
         Set<Long> eligible = new HashSet<>();
         for (int[] offset : stored) eligible.add(key(offset[0], offset[1]));
+        List<int[]> seeds = stored.stream().filter(offset -> Math.max(Math.abs(offset[0]), Math.abs(offset[1])) <= SEED_CHUNKS).toList();
+        if (!seeds.isEmpty()) return spread(eligible, seeds);
+        Set<Long> largest = new HashSet<>();
+        for (int[] offset : stored) {
+            if (largest.contains(key(offset[0], offset[1]))) continue;
+            Set<Long> component = spread(eligible, List.<int[]>of(offset));
+            if (component.size() > largest.size() && span(component) >= band) largest = component;
+        }
+        return largest;
+    }
+
+    private static int span(Set<Long> cells) {
+        var x = cells.stream().mapToInt(cell -> (int) (cell >> 32)).summaryStatistics();
+        var z = cells.stream().mapToInt(Long::intValue).summaryStatistics();
+        return Math.max(x.getMax() - x.getMin(), z.getMax() - z.getMin());
+    }
+
+    private static Set<Long> spread(Set<Long> eligible, List<int[]> seeds) {
         ArrayDeque<int[]> queue = new ArrayDeque<>();
         Set<Long> disk = new HashSet<>();
-        for (int[] offset : stored) if (Math.max(Math.abs(offset[0]), Math.abs(offset[1])) <= SEED_CHUNKS && disk.add(key(offset[0], offset[1]))) queue.add(offset);
+        for (int[] offset : seeds) if (disk.add(key(offset[0], offset[1]))) queue.add(offset);
         while (!queue.isEmpty()) {
             int[] at = queue.poll();
             for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
@@ -50,7 +68,7 @@ public final class HunterArrivalDisk {
 
     public static Outcome decide(List<int[]> stored, boolean viewReady, int viewRadius, int margin, double preferredBearing) {
         if (!viewReady) return new Outcome(Kind.UNDECIDABLE, stored.size(), 0, 0, 0, -1, null);
-        Set<Long> disk = connected(stored);
+        Set<Long> disk = connected(stored, margin);
         if (disk.isEmpty()) return new Outcome(Kind.NONE, stored.size(), 0, 0, 0, -1, null);
         double[] farthest = new double[SECTORS];
         for (long cell : disk) {

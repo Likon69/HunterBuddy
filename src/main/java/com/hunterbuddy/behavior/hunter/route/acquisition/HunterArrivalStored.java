@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.route.acquisition;
 
+import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossing;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortal;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
@@ -18,9 +19,13 @@ public final class HunterArrivalStored {
 
     private static List<HunterPortal> ownPortalsNear(HunterRoute route, HunterGrid grid, int x, int z) {
         int reach = 2 * route.player().viewDistance();
+        HunterCrossing crossing = route.passageZones().openCrossing();
+        int arrivalX = crossing == null ? x : Math.floorDiv(crossing.destination().block().getX(), 16);
+        int arrivalZ = crossing == null ? z : Math.floorDiv(crossing.destination().block().getZ(), 16);
         return grid.portalIndex().query(x - reach, z - reach, x + reach, z + reach).stream()
             .filter(portal -> portal.source() == HunterPortal.Source.OWN || portal.treatedAsOwn())
-            .filter(portal -> Math.hypot(portal.x() / 16 - x, portal.z() / 16 - z) > HunterArrivalDisk.SEED_CHUNKS).toList();
+            .filter(portal -> Math.max(Math.abs((int) Math.floor(portal.x() / 16) - arrivalX), Math.abs((int) Math.floor(portal.z() / 16) - arrivalZ))
+                > HunterArrivalDisk.SEED_CHUNKS).toList();
     }
 
     private static boolean nearOwnPortal(List<HunterPortal> own, int chunkX, int chunkZ, int view) {

@@ -325,7 +325,7 @@ public final class HunterAcquireTrail extends Action {
 
     private InView nearestStored(HunterArrivalStored.Cells stored) {
         int[] nearest = null;
-        Set<Long> connected = HunterArrivalDisk.connected(stored.offsets());
+        Set<Long> connected = HunterArrivalDisk.connected(stored.offsets(), route.settings().integer("acquire-band-chunks"));
         for (int[] offset : stored.offsets()) if (HunterArrivalDisk.inside(connected, offset[0], offset[1]) && Math.max(Math.abs(offset[0]), Math.abs(offset[1])) > HunterArrivalDisk.SEED_CHUNKS && (nearest == null || Math.hypot(offset[0], offset[1]) < Math.hypot(nearest[0], nearest[1]))) nearest = offset;
         return nearest == null ? InView.NONE : new InView(null, null, HunterCell.key(route.navigation().x() + nearest[0], route.navigation().z() + nearest[1]));
     }
