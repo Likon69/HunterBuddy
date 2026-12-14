@@ -76,7 +76,7 @@ public final class HunterFallbackReader {
         if (!regions.regionReady(request.dimension(), at.getX(), at.getZ()) || !neighborsLoaded(at)) return false;
         Shape shape = shape(request);
         if (shape == null) return !request.lit() || verdict(request, HunterPortal.Marker.PLAIN, null);
-        if (shape.corners() < 4) return verdict(request, HunterPortal.Marker.PLAIN, null);
+        if (shape.corners() < 4) return verdict(request, shape.hunter() ? HunterPortal.Marker.FLOATING : HunterPortal.Marker.PLAIN, null);
         BlockPos base = shape.base();
         HunterCell cell = regions.regionReady(request.dimension(), base.getX(), base.getZ())
             ? regions.grid(request.dimension()).cell(base.getX() >> 4, base.getZ() >> 4) : null;
@@ -129,13 +129,13 @@ public final class HunterFallbackReader {
     private Shape shape(Request request) {
         if (request.lit()) {
             HunterPortalShape portal = HunterPortalShape.read(world, request.at());
-            return portal == null ? null : new Shape(portal.base(), portal.along(), portal.width(), portal.height(), portal.corners());
+            return portal == null ? null : new Shape(portal.base(), portal.along(), portal.width(), portal.height(), portal.corners(), portal.hunterFrame());
         }
         Shape found = null;
         for (Direction along : new Direction[] {Direction.EAST, Direction.SOUTH}) {
             HunterFrameShape frame = HunterFrameShape.read(world, request.at(), along);
             if (frame == null) continue;
-            Shape shape = new Shape(frame.base(), frame.along(), frame.width(), frame.height(), frame.corners());
+            Shape shape = new Shape(frame.base(), frame.along(), frame.width(), frame.height(), frame.corners(), false);
             if (shape.width() == 2 && shape.height() == 3) return shape;
             if (found == null) found = shape;
         }
@@ -145,6 +145,6 @@ public final class HunterFallbackReader {
     private record Request(HunterDimension dimension, int session, String id, BlockPos at, boolean lit, long deadline) {
     }
 
-    private record Shape(BlockPos base, Direction along, int width, int height, int corners) {
+    private record Shape(BlockPos base, Direction along, int width, int height, int corners, boolean hunter) {
     }
 }

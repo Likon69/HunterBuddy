@@ -115,7 +115,7 @@ public final class HunterChooseCrossingTarget extends Action {
         if (check.skipNode() != null && check.skipNode().square() == HunterNode.Square.SEEN_PORTAL
             && !HunterPortalGeometry.matchesFrame(check.skipNode(), portal,
                 check.route().runtime().regions().grid(check.originDimension()).portalReadings().shape(portal.id()))) return false;
-        if (portal.marker() == HunterPortal.Marker.FLOATING && !portal.treatedAsOwn()) return false;
+        if (portal.refusedAsHunterFrame(check.returning())) return false;
         if (check.returning() && HunterPortalAccess.refuted(check.route().world(), portal)) return false;
         if (portal.treatedAsOwn() && !check.returning()
             && (check.skipNode() == null || check.skipNode().square() != HunterNode.Square.OWN_PORTAL)) return false;

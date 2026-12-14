@@ -15,7 +15,6 @@ public final class HunterPortalFrames {
     public static final String DEPARTURE = "departure";
     public static final String IGNITE = "ignite";
     public static final String ARM = "arm";
-    private static final int HUNTER_FRAME_CORNERS = 0;
     private static final int NO_RANK = -1;
     private static final int OBSERVED_RANK = 0;
     private static final int BORROWED_RANK = 1;
@@ -104,7 +103,7 @@ public final class HunterPortalFrames {
         }
         BlockPos base = shape.base();
         register(route, dimension, new HunterPortal(id, base.getX(), base.getY(), base.getZ(), HunterPortal.Source.BORROWED, System.currentTimeMillis(),
-            HunterPortal.Marker.UNREAD, null, linked), reason);
+            shape.hunterFrame() ? HunterPortal.Marker.FLOATING : HunterPortal.Marker.UNREAD, null, linked), reason);
     }
 
     public HunterPortal observe(HunterGrid grid, BlockPos point, long now) {
@@ -137,7 +136,7 @@ public final class HunterPortalFrames {
             grid.portalReadings().rememberSeen(id, shape);
         }
         HunterPortal anchor = ownContaining(grid, shape);
-        HunterPortal.Marker marker = shape.corners() == HUNTER_FRAME_CORNERS ? HunterPortal.Marker.FLOATING
+        HunterPortal.Marker marker = shape.hunterFrame() ? HunterPortal.Marker.FLOATING
             : known == null || known.marker() == HunterPortal.Marker.FLOATING ? HunterPortal.Marker.UNREAD : known.marker();
         BlockPos base = shape.base();
         HunterPortal portal = reobserved(known, anchor, new HunterPortal(id, base.getX(), base.getY(), base.getZ(),

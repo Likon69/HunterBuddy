@@ -48,7 +48,7 @@ public final class HunterReadSeenPortal extends Action {
         if (!known.id().equals(portal.id())) grid.replacePortal(known.id(), portal.id());
         check.reused().reuse(portal);
         if (check.route().ownPortals().userPortals().isUser(check.originDimension(), portal)
-            || portal.source() == HunterPortal.Source.OBSERVED && portal.marker() == HunterPortal.Marker.FLOATING) {
+            || portal.refusedAsHunterFrame(check.returning())) {
             check.reused().lose();
             check.abort("seen portal is excluded", check.returning() ? HunterCheckRecord.Result.FAILED_RETURN : HunterCheckRecord.Result.ABORTED);
             return;

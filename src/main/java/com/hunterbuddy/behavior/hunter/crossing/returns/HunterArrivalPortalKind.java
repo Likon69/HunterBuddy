@@ -10,14 +10,13 @@ import net.minecraft.util.math.Direction;
 public enum HunterArrivalPortalKind {
     SHAPE, DROWNED;
     static final double ARRIVAL_RADIUS_BLOCKS = 8;
-    private static final int HUNTER_FRAME_CORNERS = 0;
 
     public static HunterArrivalPortalKind of(HunterRoute route) {
         HunterCrossing crossing = arrivalCrossingInReach(route);
         if (crossing == null) return null;
         HunterPortalShape shape = HunterPortalShape.nearby(route.world(), route.world().feet());
         if (shape == null) return null;
-        return classify(shape.corners(), waterBeside(route, shape));
+        return classify(shape.hunterFrame(), waterBeside(route, shape));
     }
 
     public static boolean present(HunterRoute route) { return portalInReach(route) != null; }
@@ -52,5 +51,5 @@ public enum HunterArrivalPortalKind {
         return false;
     }
 
-    static HunterArrivalPortalKind classify(int corners, boolean drowned) { return drowned ? DROWNED : corners == HUNTER_FRAME_CORNERS ? SHAPE : null; }
+    static HunterArrivalPortalKind classify(boolean hunterFrame, boolean drowned) { return drowned ? DROWNED : hunterFrame ? SHAPE : null; }
 }

@@ -6,7 +6,9 @@ import net.minecraft.block.NetherPortalBlock;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 
-public record HunterPortalShape(BlockPos base, Direction along, int width, int height, int corners) {
+public record HunterPortalShape(BlockPos base, Direction along, int width, int height, int corners, int upperCorners) {
+    public boolean hunterFrame() { return corners == 0 || corners == 2 && upperCorners == 2; }
+
     public boolean contains(BlockPos pos) {
         if (pos.getY() < base.getY() || pos.getY() >= base.getY() + height) return false;
         return along == Direction.EAST ? pos.getZ() == base.getZ() && pos.getX() >= base.getX() && pos.getX() < base.getX() + width
@@ -28,9 +30,12 @@ public record HunterPortalShape(BlockPos base, Direction along, int width, int h
             for (int y = 0; y < height; y++) if (!portal(world, base.offset(along, x).up(y))) return null;
         }
         for (int y = 0; y < height; y++) if (!obsidian(world, base.offset(along, -1).up(y)) || !obsidian(world, base.offset(along, width).up(y))) return null;
-        int corners = 0;
-        for (int x : new int[]{-1, width}) for (int y : new int[]{-1, height}) if (obsidian(world, base.offset(along, x).up(y))) corners++;
-        return new HunterPortalShape(base, along, width, height, corners);
+        int corners = 0, upperCorners = 0;
+        for (int x : new int[]{-1, width}) for (int y : new int[]{-1, height}) if (obsidian(world, base.offset(along, x).up(y))) {
+            corners++;
+            if (y == height) upperCorners++;
+        }
+        return new HunterPortalShape(base, along, width, height, corners, upperCorners);
     }
 
     public static HunterPortalShape nearby(WorldReader world, BlockPos point) {

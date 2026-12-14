@@ -26,5 +26,8 @@ public record HunterPortal(String id, double x, double y, double z, Source sourc
 
     public enum Source { OBSERVED, INFERRED, OWN, BORROWED }
     public boolean treatedAsOwn() { return source == Source.OWN || source == Source.BORROWED; }
+    public boolean refusedAsHunterFrame(boolean returning) {
+        return marker == Marker.FLOATING && (!treatedAsOwn() || !returning && source == Source.BORROWED);
+    }
     public enum Marker { UNREAD, PLAIN, CORNERED, FALLBACK, FLOATING }
 }
