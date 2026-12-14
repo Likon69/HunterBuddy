@@ -34,7 +34,7 @@ public final class HunterSelectionTree {
             new HunterPlanSelection(route, request), new HunterAcceptSelection(route, request));
         return HunterTreeKit.guard("follow-selection-order-pending", () -> HunterMapOrders.selectionPending(route.runtime().world().server())
             && route.crossingRun().skip() == null && !route.crossingApproach().crossingApproachActive() && !route.regear().needed(),
-            HunterTreeKit.fallback("SELECTION_ORDER", HunterTreeKit.steadyFlight(route, prepare), new HunterRejectSelection(route, request)));
+            HunterTreeKit.fallback("SELECTION_ORDER", HunterTreeKit.heldGlide(route, prepare), new HunterRejectSelection(route, request)));
     }
 
     public static Node crossOrders(HunterRoute route) {
