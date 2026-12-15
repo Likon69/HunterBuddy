@@ -2,6 +2,7 @@ package com.hunterbuddy.modules;
 
 import com.hunterbuddy.HunterBuddyAddon;
 import com.hunterbuddy.modules.mine.MiningSource;
+import com.hunterbuddy.modules.nuker.NukerPickSelection;
 import com.hunterbuddy.modules.nuker.NukerSettings;
 import com.hunterbuddy.modules.nuker.NukerTargets;
 import java.util.function.Predicate;
@@ -9,13 +10,18 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.orbit.EventHandler;
+import net.minecraft.block.Block;
 import net.minecraft.client.gui.screen.ingame.InventoryScreen;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.BlockPos;
 
 public final class HNuker extends Module implements MiningSource {
     private final NukerSettings config = new NukerSettings(settings);
-    private final NukerTargets targets = new NukerTargets(config);
+    private final NukerPickSelection selection = new NukerPickSelection();
+    private final NukerTargets targets = new NukerTargets(config, selection);
     private String status = "Idle";
+    private boolean pickKeyDown;
 
     public HNuker() {
         super(HunterBuddyAddon.UTILITY_CATEGORY, "h-nuker", "Selects nearby blocks for HMine, using its tools, timing and double-break engine.");
@@ -32,11 +38,13 @@ public final class HNuker extends Module implements MiningSource {
     public void onDeactivate() {
         HMine mine = Modules.get().get(HMine.class);
         if (mine != null) mine.releaseSource(this);
+        selection.clear();
         status = "Idle";
     }
 
     @EventHandler(priority = 100)
     private void onTick(TickEvent.Pre event) {
+        handlePickKey();
         HMine mine = Modules.get().get(HMine.class);
         if (mine == null || !mine.isActive()) {
             status = "HMine off";
@@ -52,6 +60,21 @@ public final class HNuker extends Module implements MiningSource {
             return;
         }
         if (!mine.acquireSource(this)) status = "HMine busy";
+    }
+
+    private void handlePickKey() {
+        boolean free = mc.currentScreen == null;
+        boolean pressed = free && config.pickKey.get().isPressed();
+        if (pressed && !pickKeyDown) {
+            if (mc.crosshairTarget instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK && mc.world != null) {
+                Block block = mc.world.getBlockState(hit.getBlockPos()).getBlock();
+                boolean added = selection.toggle(block);
+                info("(highlight)%s(default) %s%s", block.getName().getString(),
+                    added ? "added" : "removed",
+                    selection.active() ? " (" + selection.infoTag() + ")" : "");
+            }
+        }
+        pickKeyDown = pressed;
     }
 
     @Override
@@ -85,6 +108,7 @@ public final class HNuker extends Module implements MiningSource {
 
     @Override
     public String getInfoString() {
+        if (selection.active()) return status + " " + selection.infoTag();
         return status;
     }
 }

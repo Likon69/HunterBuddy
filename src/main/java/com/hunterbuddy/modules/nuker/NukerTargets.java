@@ -3,6 +3,7 @@ package com.hunterbuddy.modules.nuker;
 import com.hunterbuddy.modules.HMine;
 import java.util.function.Predicate;
 import meteordevelopment.meteorclient.MeteorClient;
+import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.FluidBlock;
 import net.minecraft.client.MinecraftClient;
@@ -25,8 +26,11 @@ public final class NukerTargets {
     private final NukerSettings config;
     private final BlockPos.Mutable cursor = new BlockPos.Mutable();
 
-    public NukerTargets(NukerSettings config) {
+    private final NukerPickSelection selection;
+
+    public NukerTargets(NukerSettings config, NukerPickSelection selection) {
         this.config = config;
+        this.selection = selection;
     }
 
     public BlockPos next(HMine mine, Predicate<BlockPos> unavailable) {
@@ -81,7 +85,7 @@ public final class NukerTargets {
         BlockState state = mc.world.getBlockState(pos);
         if (state.isAir() || state.getBlock() instanceof FluidBlock || state.getHardness(mc.world, pos) < 0) return false;
         if (mine.excludedFromAutomation(state)) return false;
-        if (!NukerRules.filterAllows(config.filter.get(), config.blocks.get().contains(state.getBlock()))) return false;
+        if (!blockAllowed(state.getBlock())) return false;
         if (config.ignoreStandingBlock.get()) {
             Box body = view.body;
             if (pos.equals(view.support)
@@ -94,6 +98,18 @@ public final class NukerTargets {
         if (component == null || component.damagePerBlock() == 0) return true;
         return NukerRules.toolSafe(tool.getMaxDamage(), tool.getDamage(), config.minimumDurability.get(),
             component.damagePerBlock() * mine.miningCapacity());
+    }
+
+    private boolean blockAllowed(Block block) {
+        if (selection.active()) return selection.allows(block);
+        return NukerRules.filterAllows(config.filter.get(), listedOrVariant(block));
+    }
+
+    private boolean listedOrVariant(Block block) {
+        for (Block listed : config.blocks.get()) {
+            if (NukerRules.sameBlockType(listed, block)) return true;
+        }
+        return false;
     }
 
     private boolean visible(BlockPos pos, BlockState state, Vec3d eye, double range) {

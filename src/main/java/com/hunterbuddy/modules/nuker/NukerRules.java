@@ -1,5 +1,9 @@
 package com.hunterbuddy.modules.nuker;
 
+import net.minecraft.block.Block;
+import net.minecraft.item.Item;
+import net.minecraft.item.Items;
+
 public final class NukerRules {
     public enum Shape {
         All, Flatten, Tunnel
@@ -48,6 +52,13 @@ public final class NukerRules {
         if (maximum <= 0) return true;
         int reserve = Math.max(1, (int) Math.ceil(maximum * (percent / 100.0)));
         return maximum - damage >= reserve + Math.max(1, reservedDamage);
+    }
+
+    public static boolean sameBlockType(Block a, Block b) {
+        if (a == b) return true;
+        Item itemA = a.asItem();
+        Item itemB = b.asItem();
+        return itemA != Items.AIR && itemA == itemB;
     }
 
     public static boolean better(Order order, double distance, float speed, double bestDistance, float bestSpeed) {

@@ -6,9 +6,11 @@ import meteordevelopment.meteorclient.settings.BoolSetting;
 import meteordevelopment.meteorclient.settings.DoubleSetting;
 import meteordevelopment.meteorclient.settings.EnumSetting;
 import meteordevelopment.meteorclient.settings.IntSetting;
+import meteordevelopment.meteorclient.settings.KeybindSetting;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.settings.Settings;
+import meteordevelopment.meteorclient.utils.misc.Keybind;
 import net.minecraft.block.Block;
 
 public final class NukerSettings {
@@ -22,6 +24,7 @@ public final class NukerSettings {
     public final Setting<Boolean> antiBreak;
     public final Setting<Integer> minimumDurability;
     public final Setting<Boolean> render;
+    public final Setting<Keybind> pickKey;
 
     public NukerSettings(Settings settings) {
         SettingGroup general = settings.getDefaultGroup();
@@ -75,6 +78,11 @@ public final class NukerSettings {
             .range(0, 100)
             .sliderRange(0, 100)
             .visible(antiBreak::get)
+            .build());
+        pickKey = general.add(new KeybindSetting.Builder()
+            .name("pick-key")
+            .description("Press while looking at a block to mine only that type. Press again to remove it. Clears when the module is turned off.")
+            .defaultValue(Keybind.none())
             .build());
         render = rendering.add(new BoolSetting.Builder()
             .name("render")
