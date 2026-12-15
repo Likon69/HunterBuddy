@@ -7,6 +7,7 @@ import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.Enchantments;
 import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffectUtil;
 import net.minecraft.entity.effect.StatusEffects;
@@ -68,7 +69,7 @@ public final class BreakMath {
         return true;
     }
 
-    public static float speed(ClientPlayerEntity p, BlockState s) {
+    public static float toolSpeed(ClientPlayerEntity p, BlockState s) {
         ItemStack stack = p.getInventory().getStack(bestToolSlot(p, s));
         float f = stack.getMiningSpeedMultiplier(s);
 
@@ -79,6 +80,40 @@ public final class BreakMath {
             }
         }
 
+        return applyEffects(p, f);
+    }
+
+    public static float effectiveSpeed(ClientPlayerEntity p, BlockState s) {
+        int best = bestToolSlot(p, s);
+        ItemStack stack = p.getInventory().getStack(best);
+        float f = stack.getMiningSpeedMultiplier(s);
+
+        if (f > 1.0F && best == selected(p)) {
+            f += (float) p.getAttributeValue(EntityAttributes.MINING_EFFICIENCY);
+        }
+
+        return applyEffects(p, f);
+    }
+
+    public static float delta(ClientPlayerEntity p, BlockState s, BlockView world, BlockPos pos) {
+        return rawDelta(toolSpeed(p, s), p, s, world, pos);
+    }
+
+    public static float effectiveDelta(ClientPlayerEntity p, BlockState s, BlockView world, BlockPos pos) {
+        return rawDelta(effectiveSpeed(p, s), p, s, world, pos);
+    }
+
+    private static float rawDelta(float speed, ClientPlayerEntity p, BlockState s, BlockView world, BlockPos pos) {
+        float h = s.getHardness(world, pos);
+        if (h == -1.0F) {
+            return 0.0F;
+        }
+
+        int divisor = harvestable(p, s) ? 30 : 100;
+        return speed / h / divisor;
+    }
+
+    private static float applyEffects(ClientPlayerEntity p, float f) {
         if (StatusEffectUtil.hasHaste(p)) {
             f *= 1.0F + (StatusEffectUtil.getHasteAmplifier(p) + 1) * 0.2F;
         }
@@ -102,16 +137,6 @@ public final class BreakMath {
         }
 
         return f;
-    }
-
-    public static float delta(ClientPlayerEntity p, BlockState s, BlockView world, BlockPos pos) {
-        float h = s.getHardness(world, pos);
-        if (h == -1.0F) {
-            return 0.0F;
-        }
-
-        int divisor = harvestable(p, s) ? 30 : 100;
-        return speed(p, s) / h / divisor;
     }
 
     private static int selected(ClientPlayerEntity p) {

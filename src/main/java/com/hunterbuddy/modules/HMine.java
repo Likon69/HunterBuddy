@@ -664,7 +664,7 @@ public class HMine extends Module {
             return state.calcBlockBreakingDelta(this.mc.player, this.mc.world, pos);
         }
 
-        return BreakMath.delta(this.mc.player, state, this.mc.world, pos);
+        return BreakMath.effectiveDelta(this.mc.player, state, this.mc.world, pos);
     }
 
     private double distSq(BlockPos pos) {
@@ -1166,7 +1166,7 @@ public class HMine extends Module {
     public boolean stopNear() {
         if (this.mc.player == null || this.mc.world == null) return false;
         for (MiningData d : this.active) {
-            if (d.started && !cleared(d.state()) && d.damage + BreakMath.delta(this.mc.player, d.state(), this.mc.world, d.position) >= 1.0f) return true;
+            if (d.started && !cleared(d.state()) && d.damage + BreakMath.effectiveDelta(this.mc.player, d.state(), this.mc.world, d.position) >= 1.0f) return true;
         }
         return false;
     }
