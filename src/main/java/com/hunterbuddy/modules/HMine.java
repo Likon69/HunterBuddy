@@ -405,7 +405,6 @@ public class HMine extends Module {
         }
     };
 
-    private int capacity = 1;
     private BlockPos blockedByPress;
     private int lastEventTick = -100;
     private long lastStopAt;
@@ -503,10 +502,6 @@ public class HMine extends Module {
 
         private BlockState state() {
             return HMine.this.mc.world.getBlockState(this.position);
-        }
-
-        private int bestTool() {
-            return BreakMath.bestToolSlotOrNone(HMine.this.mc.player, this.state());
         }
 
         @Override
@@ -742,16 +737,12 @@ public class HMine extends Module {
         return this.vanillaOneShot.get() && state.calcBlockBreakingDelta(this.mc.player, this.mc.world, pos) >= 1.0F;
     }
 
-    private boolean packetMined(MiningData d) {
-        return this.active.size() == 2 && this.active.get(1) == d;
-    }
-
     private MiningData first() {
         return this.active.isEmpty() ? null : this.active.get(0);
     }
 
     private void addFirst(MiningData d) {
-        while (this.active.size() >= this.capacity && !this.active.isEmpty()) {
+        while (this.active.size() >= this.miningCapacity() && !this.active.isEmpty()) {
             MiningData dropped = this.active.remove(this.active.size() - 1);
             this.cancel(dropped);
         }
@@ -760,8 +751,7 @@ public class HMine extends Module {
     }
 
     private void syncCapacity() {
-        this.capacity = this.doubleBreak.get() ? 2 : 1;
-        while (this.active.size() > this.capacity) {
+        while (this.active.size() > this.miningCapacity()) {
             MiningData dropped = this.active.remove(this.active.size() - 1);
             this.cancel(dropped);
         }
@@ -788,7 +778,6 @@ public class HMine extends Module {
         this.sourceWorld = null;
         this.doubleQueue.stop(false);
         this.active.clear();
-        this.capacity = this.doubleBreak.get() ? 2 : 1;
         this.tool.forget();
         this.resetAutoBlocks();
     }
@@ -901,7 +890,7 @@ public class HMine extends Module {
     }
 
     private boolean runAutoMine() {
-        int cap = this.doubleBreak.get() ? 2 : 1;
+        int cap = this.miningCapacity();
         long now = System.currentTimeMillis();
 
         if (this.standUp.get() && this.mc.player.getPose() == EntityPose.SWIMMING && this.active.size() < cap
@@ -959,21 +948,8 @@ public class HMine extends Module {
             }
 
             BlockState current = d.state();
-            if (!this.packetMined(d) || (!cleared(current) && (!d.attempted || !d.attemptOlder(500L)))) {
-                d.addDamage(this.breakDelta(current, d.position));
-                this.workedThisTick = true;
-                if (this.packetMined(d) && d.damage >= 1.0F && d.bestTool() != -1) {
-                    if (this.mc.player.isUsingItem() && !this.keepWhileUsing.get()) {
-                        return true;
-                    }
-
-                    if (!d.attempted) {
-                        d.markAttempt(true);
-                    }
-                }
-            } else {
-                dropped.add(d);
-            }
+            d.addDamage(this.breakDelta(current, d.position));
+            this.workedThisTick = true;
         }
 
         this.active.removeAll(dropped);
@@ -1279,11 +1255,7 @@ public class HMine extends Module {
             return;
         }
 
-        int cap = this.doubleBreak.get() ? 2 : 1;
-        this.syncCapacity();
-        if (this.active.size() <= cap) {
-            this.queueMiningData(d);
-        }
+        this.queueMiningData(d);
     }
 
     private void park(MiningData d, boolean useQueue) {
@@ -1449,7 +1421,7 @@ public class HMine extends Module {
             return;
         }
 
-        this.renderer.draw3D(event, this.mc.world, this.active, d -> this.doubleQueue.running ? this.doubleQueue.renderLimit(d) : this.packetMined(d) ? 1.0 : this.speed.get(),
+        this.renderer.draw3D(event, this.mc.world, this.active, d -> this.doubleQueue.running ? this.doubleQueue.renderLimit(d) : this.speed.get(),
             this.waitingPositions(), this.look());
     }
 
