@@ -1803,7 +1803,7 @@ public class HMine extends Module {
 
             BlockState state = HMine.this.mc.world.getBlockState(target.pos);
 
-            if (state.isAir()) {
+            if (cleared(state)) {
                 this.confirm(target);
                 return;
             }
@@ -1889,7 +1889,7 @@ public class HMine extends Module {
         private void verify(Target target) {
             BlockState state = HMine.this.mc.world.getBlockState(target.pos);
 
-            if (state.isAir()) {
+            if (cleared(state)) {
                 this.confirm(target);
                 return;
             }
