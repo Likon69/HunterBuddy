@@ -9,6 +9,7 @@ import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckContext;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterRequirePortalFlightBudget;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterReusedPortalTree;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterRetargetAirApproach;
+import com.hunterbuddy.behavior.hunter.flight.takeoff.HunterCrawlHeadTree;
 import com.hunterbuddy.behavior.hunter.flight.takeoff.HunterTakeoffOwner;
 import com.hunterbuddy.behavior.hunter.flight.takeoff.HunterPortalPlatformTakeoff;
 import com.hunterbuddy.behavior.hunter.flight.takeoff.HunterTakeoffTree;
@@ -111,6 +112,7 @@ public final class HunterNativeTravelTree {
         return new ReactiveSelector("native-elytra-travel",
             new Guard(new Condition("underground-surface-exit-pending", sensors -> course.flightHeld()),
                 new WaitUntil(new Condition("never", sensors -> false), Integer.MAX_VALUE)),
+            HunterCrawlHeadTree.clear(course.plan(), course.log(), takeoff),
             recoverTakeoff(course),
             recoverStuckTakeoff(course),
             relaunchWhenLandedEnRoute(course),
