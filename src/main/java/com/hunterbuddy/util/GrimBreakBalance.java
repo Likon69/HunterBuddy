@@ -134,11 +134,6 @@ public final class GrimBreakBalance {
 
     /** START_DESTROY_BLOCK left the client. */
     public void onStart(BlockPos pos, long now) {
-        // Grim credits fifty milliseconds to the very first start of a session and nothing after
-        // that, so this only ever fires once.
-        startBreak = now - (target == null ? 50L : 0L);
-        finishStart = now;
-
         double breakDelay = now - lastFinishBreak;
 
         if (breakDelay >= DECAY_DELAY) {
@@ -147,26 +142,25 @@ public final class GrimBreakBalance {
             delayBalance += FULL_DELAY - breakDelay;
         }
 
-        target = pos.toImmutable();
-        targetBroken = false;
-
-        // The damage is read from Grim's world, not ours, and the two disagree on exactly one
-        // spot: a position it has already been told broke is air to it while the server has yet
-        // to tell us anything. Air has no hardness, so the damage there is unbounded and the
-        // block is predicted to take no time at all -- which is the whole point of sending a
-        // finish before the start, and the reason that trick is worth anything.
-        maximumBlockDamage = pos.equals(lastFinished) ? Double.POSITIVE_INFINITY : damageAt.applyAsDouble(pos);
+        double damage = damageAt.applyAsDouble(pos);
+        if (damage < 1.0) {
+            startBreak = now - (target == null ? 50L : 0L);
+            finishStart = now;
+            target = pos.toImmutable();
+            targetBroken = false;
+            maximumBlockDamage = pos.equals(lastFinished) ? Double.POSITIVE_INFINITY : damage;
+        }
 
         clamp();
     }
 
     /** STOP_DESTROY_BLOCK left the client: a finish, whatever this client calls it. */
-    public void onFinish(BlockPos pos, long now) {
-        // A finish with nothing started before it is not measured at all.
+    public boolean onFinish(BlockPos pos, long now) {
         if (target == null) {
             lastFinished = pos.toImmutable();
-            return;
+            return false;
         }
+        if (!pos.equals(target)) return false;
 
         double predicted = maximumBlockDamage <= 0.0
             ? Double.POSITIVE_INFINITY
@@ -196,6 +190,7 @@ public final class GrimBreakBalance {
             lastFinished = pos.toImmutable();
             if (pos.equals(target)) targetBroken = true;
         }
+        return true;
     }
 
     public boolean canFinish(BlockPos pos, long now) {
