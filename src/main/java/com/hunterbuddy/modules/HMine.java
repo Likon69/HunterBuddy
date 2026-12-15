@@ -412,6 +412,7 @@ public class HMine extends Module {
     private boolean lastWasInstant;
     private boolean workedThisTick;
     private boolean swungThisTick;
+    private boolean vanillaBrokenThisTick;
     private boolean huntKeyDown;
     private boolean queueClearKeyDown;
     private boolean instantKeyDown;
@@ -603,8 +604,27 @@ public class HMine extends Module {
         for (int i = occupied; i < this.miningCapacity(); i++) {
             BlockPos pos = this.source.next(this.unavailable);
             if (pos == null || this.unavailable.test(pos) || !this.source.accepts(pos)) return;
+            BlockState state = this.mc.world.getBlockState(pos);
+            if (this.isVanillaOneShot(state, pos)) {
+                if (!this.vanillaBrokenThisTick
+                    && (!this.grim.get() || this.balance.canStart(GrimBreakBalance.FLAG, System.currentTimeMillis()))) {
+                    this.vanillaBreak(pos);
+                    continue;
+                }
+                return;
+            }
             this.queueInternal(new MiningData(pos, EnemyBlocks.facing(pos)));
         }
+    }
+
+    private void vanillaBreak(BlockPos pos) {
+        Direction side = EnemyBlocks.facing(pos);
+        this.mc.interactionManager.sendSequencedPacket(this.mc.world, sequence -> {
+            this.mc.interactionManager.breakBlock(pos);
+            return new PlayerActionC2SPacket(PlayerActionC2SPacket.Action.START_DESTROY_BLOCK, pos, side, sequence);
+        });
+        this.swingOnce();
+        this.vanillaBrokenThisTick = true;
     }
 
     private boolean renderEnabled() {
@@ -715,6 +735,10 @@ public class HMine extends Module {
             return true;
         }
 
+        return this.isVanillaOneShot(state, pos);
+    }
+
+    private boolean isVanillaOneShot(BlockState state, BlockPos pos) {
         return this.vanillaOneShot.get() && state.calcBlockBreakingDelta(this.mc.player, this.mc.world, pos) >= 1.0F;
     }
 
@@ -835,6 +859,7 @@ public class HMine extends Module {
     private void onTick(TickEvent.Pre event) {
         this.workedThisTick = false;
         this.swungThisTick = false;
+        this.vanillaBrokenThisTick = false;
 
         if (this.mc.player == null || this.mc.world == null || this.mc.interactionManager == null || this.mc.player.isCreative() || this.mc.player.isSpectator()) {
             return;
@@ -1532,7 +1557,7 @@ public class HMine extends Module {
         private void fill() {
             if (HMine.this.waiting.isEmpty()) return;
             if (this.primary == null) {
-                if (!this.startable()) return;
+                if (HMine.this.vanillaBrokenThisTick || !this.startable()) return;
                 Target target = this.next();
                 if (target != null) this.begin(target);
             }
