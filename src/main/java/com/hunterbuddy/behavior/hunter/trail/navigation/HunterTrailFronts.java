@@ -18,9 +18,11 @@ public final class HunterTrailFronts {
     private long areaRevision;
     private final Long2BooleanOpenHashMap trails = new Long2BooleanOpenHashMap();
     private final Long2BooleanOpenHashMap known = new Long2BooleanOpenHashMap();
+    private final Long2BooleanOpenHashMap anyTrails = new Long2BooleanOpenHashMap();
     private long revision = -1;
     private HunterTrailKind kind;
     private long player;
+    private long walkedFrom = Long.MIN_VALUE;
     private int radius;
     private long flushes;
 
@@ -47,6 +49,7 @@ public final class HunterTrailFronts {
         if (grid.perceptionRevision() != revision || chunks.kind() != kind) {
             kind = chunks.kind();
             trails.clear();
+            anyTrails.clear();
             known.clear();
             flushes++;
             revision = grid.perceptionRevision();
@@ -67,6 +70,21 @@ public final class HunterTrailFronts {
         refreshArea();
         if (session.outsideArea(dimension, cell)) return false;
         return known.computeIfAbsent(cell, (LongPredicate) key -> trail(grid, dimension, key) && touchesNeverLoaded(grid, dimension, key));
+    }
+
+    public boolean walkDue(long from) {
+        if (chunks.kind() == HunterTrailKind.BOTH || from == walkedFrom) return false;
+        walkedFrom = from;
+        return true;
+    }
+
+    boolean anyTrail(HunterGrid grid, HunterDimension dimension, long cell) {
+        return anyTrails.computeIfAbsent(cell, (LongPredicate) key -> chunks.rawEra(grid, dimension, HunterCell.x(key), HunterCell.z(key)).trail());
+    }
+
+    boolean anyFront(HunterGrid grid, HunterDimension dimension, long cell) {
+        refreshArea();
+        return !session.outsideArea(dimension, cell) && anyTrail(grid, dimension, cell) && touchesNeverLoaded(grid, dimension, cell);
     }
 
     public boolean inside(long center, long cell) {
