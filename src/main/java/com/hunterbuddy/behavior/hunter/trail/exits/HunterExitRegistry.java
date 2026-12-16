@@ -179,7 +179,7 @@ public final class HunterExitRegistry {
 
     private void closeReceived(HunterDimension dimension, Set<String> preserved) {
         for (HunterExit exit : List.copyOf(exits.values())) {
-            if (exit.dimension() == dimension && exit.status() == HunterExit.Status.EXPLORE && available(exit) && !preserved.contains(exit.id())
+            if (exit.dimension() == dimension && exit.status() == HunterExit.Status.EXPLORE && inArea(exit) && !preserved.contains(exit.id())
                 && !mixed(exit) && !exit.cells().isEmpty() && exit.cells().stream().allMatch(explored::test)) close(exit.id(), "received");
         }
     }
