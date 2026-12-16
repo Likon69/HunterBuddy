@@ -1,6 +1,7 @@
 package com.hunterbuddy.behavior.hunter.flight.takeoff;
 
 import com.hunterbuddy.behavior.core.runtime.Sensors;
+import com.hunterbuddy.behavior.hunter.crossing.passage.HunterStepOut;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalPlatforms;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterCavity;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
@@ -50,11 +51,9 @@ public final class HunterPortalPlatformTakeoff {
 
     public boolean ownLaunch(Sensors sensors) {
         if (!plan.world().available()) return false;
-        return launchFromSupport(platforms.nearest(dimension.get(), plan.world().feet(), PLATFORM_REACH), cell -> launchFrom(sensors, cell));
-    }
-
-    static boolean launchFromSupport(Optional<BlockPos> support, java.util.function.Function<BlockPos, Optional<Float>> launch) {
-        return launchCellOf(support, launch).isPresent();
+        BlockPos feet = plan.world().feet();
+        boolean inside = HunterStepOut.coveredOrInPortal(plan.world(), plan.outputs());
+        return !inside && platforms.nearest(dimension.get(), feet, PLATFORM_REACH).isPresent() && launchFrom(sensors, feet).isPresent();
     }
 
     static Optional<BlockPos> launchCellOf(Optional<BlockPos> support, java.util.function.Function<BlockPos, Optional<Float>> launch) {

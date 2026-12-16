@@ -29,7 +29,7 @@ public final class HunterStepOut {
         return sensors.onGround() ? Kind.GROUND : Kind.NONE;
     }
 
-    private static boolean coveredOrInPortal(WorldReader world, Outputs outputs) {
+    public static boolean coveredOrInPortal(WorldReader world, Outputs outputs) {
         return HunterAscentColumn.protectedAbove(world, outputs) != null || world.state(world.feet()).isOf(Blocks.NETHER_PORTAL)
             || world.state(world.feet().up()).isOf(Blocks.NETHER_PORTAL);
     }
