@@ -79,11 +79,7 @@ public final class HunterPilotPosition {
     public boolean explored(long cell) { return !areaLimited(cell) && !touchesUnreceived(cell); }
 
     public boolean touchesUnreceived(long cell) {
-        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
-            long neighbour = HunterCell.key(HunterCell.x(cell) + dx, HunterCell.z(cell) + dz);
-            if (!session.outsideArea(session.dimension(), neighbour) && !grid().wasReceived(neighbour)) return true;
-        }
-        return false;
+        return grid().touchesUnreceived(cell, neighbour -> !session.outsideArea(session.dimension(), neighbour));
     }
 
 

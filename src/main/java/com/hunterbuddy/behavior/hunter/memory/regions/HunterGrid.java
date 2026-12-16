@@ -37,6 +37,13 @@ public final class HunterGrid {
     public void loaded(long key) { coverage.loaded(key); }
     public boolean isLoaded(long key) { return coverage.isLoaded(key); }
     public boolean wasReceived(long key) { return coverage.wasReceived(key); }
+    public boolean touchesUnreceived(long cell, LongPredicate counted) {
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+            long neighbour = HunterCell.key(HunterCell.x(cell) + dx, HunterCell.z(cell) + dz);
+            if (counted.test(neighbour) && !wasReceived(neighbour)) return true;
+        }
+        return false;
+    }
     public boolean wasFlown(long key) { return coverage.wasFlown(key); }
     public int flownCount(Collection<Long> cells) { return (int) cells.stream().filter(coverage::wasFlown).count(); }
     public void noteFlown(long key) { coverage.noteFlown(key); }
