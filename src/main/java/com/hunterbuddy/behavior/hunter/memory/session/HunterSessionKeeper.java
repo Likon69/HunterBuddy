@@ -114,7 +114,7 @@ public final class HunterSessionKeeper {
 
     void restore(HunterPilotState state, BlockPos feet) {
         String server = runtime.world().server();
-        if (state.area() == null || HunterMapOrders.areaCancelQueued(server)) {
+        if (state.area() == null || HunterMapOrders.areaCancelQueued(server) || HunterMapOrders.areaQueued(server)) {
             session.cancelArea();
             HunterMapOrders.hideArea(server);
         } else if (!resumeArea(state.area(), runtime.world().dimension(), feet)) {
