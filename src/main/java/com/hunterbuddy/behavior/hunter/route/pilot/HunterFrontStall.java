@@ -13,7 +13,7 @@ final class HunterFrontStall {
     private final LongOpenHashSet skipped = new LongOpenHashSet();
     private String branch = "";
     private long anchor = NONE;
-    private long stalledGoal = NONE;
+    private long stalledAt = NONE;
 
     HunterFrontStall(HunterRouteRuntime runtime) { this.runtime = runtime; }
 
@@ -24,30 +24,33 @@ final class HunterFrontStall {
         clock.reset();
     }
 
-    void watch(String branchKey, long goal, long here, int midView, int viewRadius, long now) {
+    void leave(long here, int viewRadius) {
+        if (stalledAt != NONE && HunterFrontPath.cellsApart(here, stalledAt) > viewRadius) forget();
+    }
+
+    void watch(String branchKey, long goal, long here, int midView, long now) {
         if (!branchKey.equals(branch)) {
             branch = branchKey;
             forget();
         }
-        if (stalledGoal != NONE && HunterFrontPath.cellsApart(here, stalledGoal) > viewRadius) forget();
         if (anchor == NONE || HunterFrontPath.cellsApart(goal, anchor) > midView) {
             anchor = goal;
             clock.reset();
         }
         long distance = HunterFrontPath.cellsApart(here, goal);
-        if (clock.noProgress(distance, now)) skip(goal, midView, distance, now);
+        if (clock.noProgress(distance, now)) skip(goal, here, midView, distance, now);
     }
 
-    private void skip(long goal, int midView, long distance, long now) {
+    private void skip(long goal, long here, int midView, long distance, long now) {
         for (int dx = -midView; dx <= midView; dx++) for (int dz = -midView; dz <= midView; dz++) skipped.add(HunterCell.key(HunterCell.x(goal) + dx, HunterCell.z(goal) + dz));
-        stalledGoal = goal;
+        stalledAt = here;
         runtime.log("FRONT_STALLED_SKIPPED cell=" + HunterCell.x(goal) + "," + HunterCell.z(goal) + " ticks=" + clock.idle(now) + " distance=" + distance + " skipped=" + skipped.size());
         idle();
     }
 
     void forget() {
         skipped.clear();
-        stalledGoal = NONE;
+        stalledAt = NONE;
         idle();
     }
 }
