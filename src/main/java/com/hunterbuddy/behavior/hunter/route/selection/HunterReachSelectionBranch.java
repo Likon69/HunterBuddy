@@ -27,7 +27,7 @@ final class HunterReachSelectionBranch extends Action {
             BlockPos entry = route.navigation().point(start, ctx.sensors().feetY());
             if (route.movement().reached(entry, HunterMoveKind.TRANSIT)) return Success.INSTANCE;
             double away = Math.hypot(ctx.sensors().x() - entry.getX(), ctx.sensors().z() - entry.getZ());
-            if (away <= ENTRY_RANGE_BLOCKS) {
+            if (away <= ENTRY_RANGE_BLOCKS || route.movement().completedNear(entry)) {
                 route.movement().finishFlightPoint();
                 route.runtime().log("SELECTION_ACCESS_ENTERED id=" + route.selection().plan().current().id() + " distance=" + Math.round(away));
                 return Success.INSTANCE;

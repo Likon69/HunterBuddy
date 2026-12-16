@@ -10,6 +10,7 @@ public final class HunterPathBlockage {
     private static final long WINDOW_MILLIS = 20_000;
     private static final String MARK = "Recalculated segment around path blockage";
     private static volatile long lastComplete = -1;
+    private static volatile net.minecraft.util.math.BlockPos completedGoal;
     private final Consumer<String> log;
     private final AtomicInteger count = new AtomicInteger();
     private long reportedAt = System.currentTimeMillis();
@@ -33,11 +34,16 @@ public final class HunterPathBlockage {
             log.accept("ELYTRA_GOAL_SEEN msg=" + kind + " pos=none");
             return;
         }
+        if ("complete".equals(kind)) completedGoal = goal;
         log.accept("ELYTRA_GOAL_SEEN msg=" + kind + " pos=" + goal.getX() + "," + goal.getY() + "," + goal.getZ()
             + " dist=" + Math.round(Math.sqrt(player.getBlockPos().getSquaredDistance(goal))) + " sentDist=" + Math.round(BaritoneBridge.lastSentDistance()));
     }
 
     public static long lastComplete() { return lastComplete; }
+
+    public static net.minecraft.util.math.BlockPos completedGoal() { return completedGoal; }
+
+    public static void forgetCompleted() { completedGoal = null; }
 
     public void observe(int feetY, int gap, int goalY) {
         long now = System.currentTimeMillis();
