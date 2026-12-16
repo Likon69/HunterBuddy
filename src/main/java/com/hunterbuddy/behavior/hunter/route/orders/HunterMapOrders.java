@@ -68,7 +68,7 @@ public final class HunterMapOrders {
     public static void restore(String server, List<Order> saved) {
         Queue<Order> queue = PENDING.get(String.valueOf(server));
         if (cancelQueued(server)) return;
-        boolean hasArea = areaCancelQueued(server) || queue != null && queue.stream().anyMatch(order -> order.kind() == Kind.EXPLORE_AREA);
+        boolean hasArea = areaCancelQueued(server) || areaQueued(server);
         boolean hasOther = queue != null && queue.stream().anyMatch(order -> order.kind() != Kind.EXPLORE_AREA && order.kind() != Kind.CANCEL_AREA);
         List<Order> orders = saved.stream().filter(HunterMapOrders::persisted)
             .filter(order -> order.kind() == Kind.EXPLORE_AREA ? !hasArea : !hasOther).toList();
@@ -139,7 +139,7 @@ public final class HunterMapOrders {
     private static void updateAreaQueue(String server, Order order, Queue<Order> queue) {
         boolean removed = queue.removeIf(old -> old.kind() == Kind.EXPLORE_AREA);
         if (order.kind() == Kind.EXPLORE_AREA) {
-            AREA_VIEWS.putIfAbsent(String.valueOf(server), QUEUED);
+            AREA_VIEWS.put(String.valueOf(server), QUEUED);
             LAST.put(String.valueOf(server), label(order) + ": queued");
         } else if (removed || activeArea(server) != null) {
             hideArea(server);
@@ -166,13 +166,17 @@ public final class HunterMapOrders {
     }
 
     public static void hideArea(String server) {
-        Queue<Order> queue = PENDING.get(String.valueOf(server));
-        if (queue != null && queue.stream().anyMatch(order -> order.kind() == Kind.EXPLORE_AREA))
+        if (areaQueued(server))
             AREA_VIEWS.put(String.valueOf(server), QUEUED);
         else AREA_VIEWS.remove(String.valueOf(server));
     }
 
     public static boolean areaOrder(String server) { return areaView(server) != null; }
+
+    public static boolean areaQueued(String server) {
+        Queue<Order> queue = PENDING.get(String.valueOf(server));
+        return queue != null && queue.stream().anyMatch(order -> order.kind() == Kind.EXPLORE_AREA);
+    }
 
     public static boolean areaCancelQueued(String server) {
         Queue<Order> queue = PENDING.get(String.valueOf(server));
