@@ -118,9 +118,9 @@ final class HunterFrontierReveal {
         long player = HunterCell.key(navigation.x(), navigation.z());
         int regions = navigation.trailChunks().reliableRegions();
         if (entry.outside(HunterCell.x(player), HunterCell.z(player), regions)) {
-            boolean accepted = session.area() == null;
-            entry.settle(accepted, null, ++stamp, navigation.fronts().flushes());
-            return accepted;
+            if (session.area() != null && (entry.refused() || !grid.touchesUnreceived(frontier.target(), cell -> !session.outsideArea(session.dimension(), cell)))) return false;
+            entry.settle(true, null, ++stamp, navigation.fronts().flushes());
+            return true;
         }
         if (entry.known && entry.candidate && entry.witness != null && stillFront(grid, player, entry.witness)) return true;
         if (entry.refused()) return false;
