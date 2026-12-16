@@ -4,6 +4,7 @@ import com.hunterbuddy.behavior.hunter.trail.navigation.HunterTrailChunks;
 import com.hunterbuddy.behavior.hunter.trail.exits.HunterLineTrails;
 import com.hunterbuddy.behavior.hunter.trail.exits.HunterForkExits;
 import com.hunterbuddy.behavior.hunter.trail.exits.HunterExitRegistry;
+import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.route.pilot.HunterPilotPosition;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterCourse;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossingHold;
@@ -121,6 +122,8 @@ public final class HunterRoute {
         flightRecovery = new HunterFlightRecovery(runState, runtime, world);
         navigation = new HunterNavigation(trailChunks, runtime, player, settings, session, runState, userPortals);
         HunterExitRegistry exits = new HunterExitRegistry(runtime::log, position::explored, session::area, session::inspectionRevision);
+        exits.eras((dimension, cell) -> trailChunks.rawEra(dimension == session.dimension() ? position.grid() : null, dimension,
+            HunterCell.x(cell), HunterCell.z(cell)), trailChunks::follows);
         HunterForkExits forks = new HunterForkExits(exits, runtime::log, line -> navigation.trailExclusions().towardHighway(line));
         HunterLineTrails lineTrails = new HunterLineTrails(exits, forks, runtime::log, line -> navigation.trailExclusions().permitted(line).size() == line.size());
         passageZones = new HunterPassageZones(session, navigation, runtime);
