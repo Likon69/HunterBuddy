@@ -52,6 +52,7 @@ public final class HunterMovement {
 
     private BlockPos target;
     private static final double YAW_TO_HEADING = 90;
+    private static final double COMPLETED_COLUMN_BLOCKS = 16;
     private HunterGoalSource goalSource;
     private FlightPlan flightPlan;
     private BooleanSupplier nativeProbe;
@@ -72,6 +73,7 @@ public final class HunterMovement {
         intent = new Intent(UUID.randomUUID().toString(), ++version, kind, goal.toImmutable());
         observed = null;
         attempts = 0;
+        HunterPathBlockage.forgetCompleted();
         arrival.reset();
         if (target() != null && !HunterBlockedMove.sameColumn(target(), goal)) clearTarget();
         flightRecovery.retargetFlight(goal);
@@ -86,7 +88,7 @@ public final class HunterMovement {
         boolean arrived = observed != null && observed.outcome() == Outcome.ARRIVED;
         boolean areaTransit = kind == HunterMoveKind.TRANSIT && session.area() != null;
         boolean reached = areaTransit
-            ? !session.outsideArea(session.dimension(), cellOf(goal)) && withinFlightRange(goal) : arrived || arrival.reached(goal, kind);
+            ? !session.outsideArea(session.dimension(), cellOf(goal)) && (withinFlightRange(goal) || completedNear(goal)) : arrived || arrival.reached(goal, kind);
         if (reached && !arrived && areaTransit) finishFlightPoint();
         if (reached && !arrived) observe(Outcome.ARRIVED);
         return reached;
@@ -206,6 +208,12 @@ public final class HunterMovement {
             (HunterCell.z(turn) - HunterCell.z(branch.lastKnown())) * 16.0);
         return navigation.highways().distance(session.dimension(), turn) - navigation.highways().distance(session.dimension(),
             branch.lastKnown()) > 0.5 * distance;
+    }
+
+    public boolean completedNear(BlockPos goal) {
+        BlockPos done = HunterPathBlockage.completedGoal();
+        return done != null && Math.hypot(done.getX() - goal.getX(), done.getZ() - goal.getZ()) <= COMPLETED_COLUMN_BLOCKS
+            && Math.hypot(player.x() - goal.getX(), player.z() - goal.getZ()) <= 2 * BaritoneElytraTo.ARRIVAL_RANGE;
     }
 
     public boolean withinFlightRange(BlockPos point) {
