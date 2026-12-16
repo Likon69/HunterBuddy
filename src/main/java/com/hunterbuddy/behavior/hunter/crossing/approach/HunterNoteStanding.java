@@ -37,7 +37,7 @@ public final class HunterNoteStanding extends Action {
                 logged = true;
             }
             if (!ctx.sensors().onGround()) return new Running("waiting to stand after the crossing drop");
-            BlockPos support = check.route().world().feet().down();
+            BlockPos support = HunterGroundBelow.floorUnderfoot(check.route().world());
             if (!support.equals(block) && !HunterGroundBelow.dryFloorUnderfoot(check.route().world())) {
                 return fail(FailureCode.UNREACHABLE, "touched down without safe support near the crossing anchor");
             }

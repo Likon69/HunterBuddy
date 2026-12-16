@@ -2,6 +2,7 @@ package com.hunterbuddy.behavior.hunter.flight.anchor;
 
 import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hunter.regear.site.HunterRegearBox;
+import com.hunterbuddy.behavior.mc.flight.FlightTerrain;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
@@ -10,6 +11,7 @@ import net.minecraft.block.Blocks;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.tag.FluidTags;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
 
 public final class HunterGroundBelow {
     private static final int PLATFORM_SCAN_MIN = -2;
@@ -42,14 +44,21 @@ public final class HunterGroundBelow {
         return "void-below";
     }
 
+    public static BlockPos floorUnderfoot(WorldReader world) {
+        var player = world.client().player;
+        BlockPos floor = FlightTerrain.floorBelow(new Vec3d(player.getX(), player.getY(), player.getZ()));
+        boolean full = world.state(floor).isFullCube(world.client().world, floor) && !world.state(floor).getCollisionShape(world.client().world, floor).isEmpty();
+        return full ? floor : world.feet().down();
+    }
+
     public static boolean dryFloorUnderfoot(WorldReader world) {
-        BlockPos feet = world.feet();
-        return drySupportUnderfoot(world)
-            && Block.isShapeFullCube(world.state(feet.down()).getCollisionShape(world.client().world, feet.down()));
+        BlockPos floor = floorUnderfoot(world);
+        return drySupportUnderfoot(world) && (!floor.equals(world.feet().down())
+            || Block.isShapeFullCube(world.state(floor).getCollisionShape(world.client().world, floor)));
     }
 
     public static boolean drySupportUnderfoot(WorldReader world) {
-        BlockPos floor = world.feet().down();
+        BlockPos floor = floorUnderfoot(world);
         return HunterRegearBox.floorFilled(world, floor) && world.state(floor).getFluidState().isEmpty()
             && !hasLavaNearPlatform(world, floor);
     }
