@@ -205,7 +205,7 @@ public final class HunterPilotOrders {
     private String areaRefusal(HunterExplorationArea area) {
         if (area == null) return "missing-area";
         if (area.dimension() != session.dimension() || area.dimension() != runtime.world().dimension()) return "other-dimension";
-        return area.contains(player.feet()) ? null : "outside-area";
+        return null;
     }
 
     private static boolean goesDirect(HunterMapOrders.Order order) {

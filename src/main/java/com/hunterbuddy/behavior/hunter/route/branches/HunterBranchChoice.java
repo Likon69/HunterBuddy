@@ -86,7 +86,10 @@ public final class HunterBranchChoice {
 
     void noteFailure(String id) { ledger.noteFailure(id); }
 
+    void forgetAreaEntry() { failedAreaTransits.removeIf(id -> id.startsWith(HunterFrontier.areaExitId("entry:"))); }
+
     public void forgetUnknownFrontiers() {
+        forgetAreaEntry();
         unknownFrontiers.clear();
         observations.clearEnds();
     }

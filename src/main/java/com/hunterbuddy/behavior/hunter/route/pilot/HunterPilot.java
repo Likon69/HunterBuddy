@@ -62,6 +62,8 @@ public final class HunterPilot {
     private final HunterPilotOrders orders;
     private final HunterPilotExits exitsRun;
     private final HunterPilotCandidates candidates;
+    private final HunterRouteSession session;
+    private final HunterBranchControl branchControl;
 
 
     public HunterActivity.Target activityTarget() { return goalsRun.activityTarget(); }
@@ -91,7 +93,9 @@ public final class HunterPilot {
     public void applyMapOrders(Sensors sensors) {
         position.refreshGrid();
         position.observe(sensors);
+        long area = session.areaRevision();
         orders.applyMapOrders();
+        if (area != session.areaRevision() && session.outsideArea(session.dimension(), HunterCell.key(navigation.x(), navigation.z()))) branchControl.clearBranch();
     }
 
     public boolean guidedFlight() { return selection.active() || orders.directActive(); }
@@ -230,6 +234,8 @@ public final class HunterPilot {
                        HunterForkExits forks, HunterLineTrails lineTrails, java.util.function.BooleanSupplier freeFollow) {
         this.selection = selection;
         this.navigation = navigation;
+        this.session = session;
+        this.branchControl = branchControl;
         this.position = position;
         courseRun = new HunterPilotCourse(position, course, runState, session, branch, navigation, runtime, trailObservation);
         goalsRun = new HunterPilotGoals(position, courseRun, outputs, runState, runtime, selection, flightRecovery, movement, baritone,
