@@ -124,6 +124,7 @@ public final class HunterBranchChoice {
     private void refreshArea() {
         if (areaRevision == session.areaRevision()) return;
         areaRevision = session.areaRevision();
+        ledger.parkedIds().stream().filter(HunterFrontier::isAreaExit).forEach(ledger::forget);
         areaStops.clear();
         failedAreaTransits.clear();
         failedAreaTargets.clear();
@@ -498,9 +499,13 @@ public final class HunterBranchChoice {
 
     public boolean areaTargetFailed(long cell) { return failedAreaTargets.contains(cell); }
 
-    boolean failAreaTransit(HunterFrontier frontier) {
+    boolean failAreaTransit(HunterFrontier frontier, boolean timedOut) {
         if (session.area() == null) return false;
         refreshArea();
+        ledger.park(session.dimension(), frontier.id(), "area transit", runState.clockTick(), frontier.target(), 0);
+        ledger.noteFailure(frontier.id());
+        if (timedOut && ledger.failures(frontier.id()) < settings.integer("branch-failure-resumes")) return true;
+        if (HunterFrontier.isAreaExit(frontier.id())) ledger.forget(frontier.id());
         failedAreaTransits.add(frontier.id());
         failedAreaTargets.add(frontier.target());
         return true;
@@ -674,6 +679,7 @@ public final class HunterBranchChoice {
     public int transitBudgetTicks() {
         double blocks = branch.frontier() == null ? 0 : navigation.travelDistance(runtime.regions().grid(), player.x() / 16,
             player.z() / 16, branch.frontier().target()) * 16;
+        if (session.area() != null && branch.frontier() != null && !Double.isFinite(blocks)) blocks = navigation.distance(branch.frontier().target()) * 16;
         int ticks = Double.isFinite(blocks) ? budgetTicks(blocks) : UNKNOWN_TRANSIT_BUDGET_TICKS;
         runtime.log("TRANSIT_BUDGET blocks=" + blocks + " ticks=" + ticks);
         return ticks;
