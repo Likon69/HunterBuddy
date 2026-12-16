@@ -64,7 +64,7 @@ final class HunterPilotProgress {
 
     void noteMovement(Sensors sensors) {
         HunterGroundPoint here = new HunterGroundPoint(sensors.x() / HunterPilotCourse.CELL_BLOCKS, sensors.z() / HunterPilotCourse.CELL_BLOCKS);
-        if (stablePlayer == null || here.distanceTo(stablePlayer) * HunterPilotCourse.CELL_BLOCKS <= settings.integer("stalled-move-blocks")) return;
+        if (stablePlayer != null && here.distanceTo(stablePlayer) * HunterPilotCourse.CELL_BLOCKS <= settings.integer("stalled-move-blocks")) return;
         stableSince = runState.clockTick();
         stablePlayer = here;
     }
