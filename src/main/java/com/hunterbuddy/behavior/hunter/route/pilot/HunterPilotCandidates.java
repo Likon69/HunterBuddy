@@ -142,7 +142,7 @@ final class HunterPilotCandidates {
         if (exitsRun.returning() == null && !exitsRun.peeking() && !goalsRun.endMode()) exitsRun.known().advance(position.grid().trailMap());
         HunterFrontPath.Found raw = HunterFrontPath.search(terrain, here, goalsRun.producedGoal(), branch.acquisitionHeading());
         noteSearch(raw, System.nanoTime() - searching, terrain.heldFronts());
-        exitsRun.noteOtherEra(branch.acquisitionHeading());
+        exitsRun.noteSeenExits(branch.acquisitionHeading());
         searched = exitsRun.settle(raw, here, terrain);
         searchNanos = System.nanoTime() - searching;
         runState.noteTiming(HunterMeasurements::search, searchNanos);

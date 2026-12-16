@@ -23,7 +23,7 @@ public final class HunterFrontTerrain implements HunterFrontPath.Terrain, Hunter
     private static final byte ALLOWED = 1;
     private static final byte FORBIDDEN = 2;
     private long areaRevision;
-    private boolean anyEra;
+    private boolean seeing;
     private final Long2ByteOpenHashMap forbidden = new Long2ByteOpenHashMap();
 
     public HunterFrontTerrain(HunterNavigation navigation, HunterPlayerView player, HunterRouteSession session,
@@ -38,25 +38,27 @@ public final class HunterFrontTerrain implements HunterFrontPath.Terrain, Hunter
         radius = Math.max(1, Math.min(HunterCourseSearch.VIEW_CHUNKS, player.viewDistance()));
     }
 
-    public HunterFrontTerrain anyEra() {
-        anyEra = true;
+    public HunterFrontTerrain seeing() {
+        seeing = true;
         return this;
     }
 
     @Override public boolean trail(long cell) {
-        return !exclusions.outsideArea(cell) && (anyEra ? navigation.fronts().anyTrail(grid, session.dimension(), cell)
-            : navigation.fronts().trail(grid, session.dimension(), cell));
+        return seeing ? navigation.fronts().anyTrail(grid, session.dimension(), cell)
+            : !exclusions.outsideArea(cell) && navigation.fronts().trail(grid, session.dimension(), cell);
     }
 
     @Override public boolean front(long cell) {
-        return anyEra ? navigation.fronts().anyFront(grid, session.dimension(), cell) : navigation.fronts().front(grid, session.dimension(), cell);
+        return seeing ? navigation.fronts().anyFront(grid, session.dimension(), cell) : navigation.fronts().front(grid, session.dimension(), cell);
     }
 
     @Override public boolean inside(long cell) { return navigation.fronts().inside(HunterCell.key(navigation.x(), navigation.z()), cell); }
 
     @Override public boolean fresh(long cell) { return !grid.wasReceived(cell); }
 
-    @Override public boolean step(long from, long to) { return !forbidden(to) && exclusions.allowedStep(from, to); }
+    @Override public boolean step(long from, long to) {
+        return !forbidden(to) && (seeing ? exclusions.allowedStepWithoutArea(from, to) : exclusions.allowedStep(from, to));
+    }
 
     private boolean forbidden(long cell) {
         if (areaRevision != session.areaRevision()) {
@@ -66,7 +68,7 @@ public final class HunterFrontTerrain implements HunterFrontPath.Terrain, Hunter
         }
         byte known = forbidden.get(cell);
         if (known == UNKNOWN) {
-            known = exclusions.forbidden(cell) ? FORBIDDEN : ALLOWED;
+            known = (seeing ? exclusions.forbiddenWithoutArea(cell) : exclusions.forbidden(cell)) ? FORBIDDEN : ALLOWED;
             forbidden.put(cell, known);
         }
         return known == FORBIDDEN;
@@ -81,11 +83,11 @@ public final class HunterFrontTerrain implements HunterFrontPath.Terrain, Hunter
     @Override public double forwardHeading() { return pilot.forwardHeading(); }
     @Override public double missionHeading() { return pilot.missionHeading(); }
     @Override public void behindFronts(int count, boolean closed) {
-        if (!anyEra) pilot.noteBehindFronts(count, closed);
+        if (!seeing) pilot.noteBehindFronts(count, closed);
     }
     @Override public boolean projectedKnown(long cell) { return navigation.aboveKnownTrail(cell); }
     @Override public void aboveKnown(int count) {
-        if (!anyEra) pilot.noteAboveKnown(count);
+        if (!seeing) pilot.noteAboveKnown(count);
     }
     @Override public boolean skippedFront(long cell) { return pilot.frontSkipped(cell); }
 
@@ -114,7 +116,7 @@ public final class HunterFrontTerrain implements HunterFrontPath.Terrain, Hunter
     @Override public boolean overflown(long cell) { return grid.wasFlown(cell); }
 
     @Override public boolean inWindow(long cell) {
-        return !exclusions.outsideArea(cell) && (within(cell, radius) || held(cell));
+        return (seeing || !exclusions.outsideArea(cell)) && (within(cell, radius) || held(cell));
     }
 
     public int heldFronts() { return held.size(); }
