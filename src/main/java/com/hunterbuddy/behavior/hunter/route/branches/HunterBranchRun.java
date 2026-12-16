@@ -196,7 +196,7 @@ public final class HunterBranchRun {
         this.segment = segment;
         this.heading = heading;
         this.lastKnown = lastKnown;
-        this.frontier = frontier;
+        this.frontier = frontier != null && session.area() == null && HunterFrontier.isAreaExit(frontier.id()) ? null : frontier;
     }
 
     void follow(HunterSegment segment, double heading, Long lastKnown, HunterModernTrail modernTrail) {
