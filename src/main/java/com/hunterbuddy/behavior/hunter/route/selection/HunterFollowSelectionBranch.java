@@ -43,6 +43,10 @@ final class HunterFollowSelectionBranch extends Action {
                     || Math.hypot(ctx.sensors().x() - end.getX(), ctx.sensors().z() - end.getZ()) <= HunterSelectionGoal.END_AIR_BLOCKS);
             if (HunterSelectionGoal.compact(line, flight.vertex(), player, flight.remaining())) return compactEnd(line, flight.vertex());
             if (branchReached) return Success.INSTANCE;
+            if (HunterSelectionGoal.retraces(line, flight.vertex())) {
+                route.runtime().log("SELECTION_RETRACE_END vertex=" + flight.vertex() + " cells=" + line.size());
+                return Success.INSTANCE;
+            }
             route.branch().followHeading(flight.heading());
             HunterGrid grid = route.runtime().regions().grid();
             if (grid == null) return fail(FailureCode.UNREACHABLE, "selected branch terrain unavailable");
