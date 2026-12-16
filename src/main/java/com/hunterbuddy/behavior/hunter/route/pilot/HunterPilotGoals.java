@@ -206,7 +206,7 @@ public final class HunterPilotGoals {
     }
 
     boolean unavailable(long cell) {
-        return refused.getOrDefault(courseRun.memoryKey(), Set.of()).contains(cell) || isReached(cell)
+        return refused.getOrDefault(courseRun.memoryKey(), Set.of()).contains(cell) || isReached(cell) || stall.skipped(cell)
             || flightRecovery.rejectedFlight(navigation.point(cell, player.feet().getY())) != null;
     }
 
@@ -359,9 +359,10 @@ public final class HunterPilotGoals {
     boolean frontSkipped(long cell) { return stall.skipped(cell); }
 
     void watchFront(long here, boolean returning) {
+        stall.leave(here, HunterTrailFronts.radius(position.grid(), player.viewDistance()));
         if (goal == null || returning || found.outcome() != HunterFrontPath.Outcome.FRONT) stall.idle();
         else stall.watch(courseRun.memoryKey() == null ? "" : courseRun.memoryKey(), goal.target(), here, HunterTrailHeadings.midView(player.viewDistance()),
-            HunterTrailFronts.radius(position.grid(), player.viewDistance()), runState.clockTick());
+            runState.clockTick());
     }
 
     void rememberProduced() {
