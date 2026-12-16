@@ -26,7 +26,7 @@ public final class HunterDeferFrontier extends Action {
             route.runState().noteFailure(ctx, this, "TRANSIT");
             boolean line = route.branch().lineReachActive();
             route.branch().endLineReach();
-            if (route.branch().frontier() != null && !route.choice().failAreaTransit(route.branch().frontier())
+            if (route.branch().frontier() != null && !route.choice().failAreaTransit(route.branch().frontier(), failure != null && failure.code() == FailureCode.TIMEOUT)
                 && (failure == null || failure.code() != FailureCode.BUDGET)) {
                 route.choice().park(route.branch().frontier().id(), "transit failed: " + route.runState().failure(ctx), route.branch().frontier().target());
                 if (line) route.choice().noteFailure(route.branch().frontier().id());
