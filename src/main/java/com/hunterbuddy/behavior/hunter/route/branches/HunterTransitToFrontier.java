@@ -77,7 +77,8 @@ public final class HunterTransitToFrontier extends Action {
                     route.choice().failAreaTransit(route.branch().frontier().id());
                 route.branch().chooseFrontier(null);
                 route.movement().clearTarget();
-                chainNextExit(ctx);
+                route.pilot().checkArea(route, ctx, route.choice().frontierReady(route.crossingRun().skipSelected()));
+                if (route.branch().noCurrentBranch()) chainNextExit(ctx);
                 return Success.INSTANCE;
             }
             HunterGrid grid = route.runtime().regions().grid();
