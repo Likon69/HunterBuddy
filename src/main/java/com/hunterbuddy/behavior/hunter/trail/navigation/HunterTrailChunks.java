@@ -127,7 +127,13 @@ public final class HunterTrailChunks {
         return admitted(rawEra(grid, dimension, x, z));
     }
 
-    private ChunkEra rawEra(HunterGrid grid, HunterDimension dimension, int x, int z) {
+    public boolean excluded(HunterGrid grid, HunterDimension dimension, int x, int z) {
+        if (kind.get() == HunterTrailKind.BOTH) return false;
+        ChunkEra raw = rawEra(grid, dimension, x, z);
+        return raw.trail() && !admitted(raw).trail();
+    }
+
+    public ChunkEra rawEra(HunterGrid grid, HunterDimension dimension, int x, int z) {
         HunterCell cell = grid == null ? null : grid.cell(x, z);
         if ((flags.old(x, z, dimension) || cell != null && cell.era() == ChunkEra.OLD_112) && !storedOverOld(x, z, dimension)) return ChunkEra.OLD_112;
         if (flags.fresh(x, z, dimension)) return ChunkEra.MODERN_FRESH_MINE;

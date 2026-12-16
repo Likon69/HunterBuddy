@@ -78,17 +78,32 @@ public final class HunterPilotExits {
 
     int exitsForgotten() { return exits.forgottenOldest(); }
 
+    void noteOtherEra(double heading) {
+        long here = HunterCell.key(navigation.x(), navigation.z());
+        if (!navigation.fronts().walkDue(here)) return;
+        HunterFrontPath.Found found = HunterFrontPath.search(visibleTerrain().anyEra(), here, null, heading);
+        List<HunterFrontPath.Other> others = withPathEnd(found);
+        others.removeIf(other -> !navigation.trailChunks().excluded(position.grid(), session.dimension(), HunterCell.x(other.cell()), HunterCell.z(other.cell())));
+        forks.registerExcluded(session.dimension(), new HunterFrontPath.Found(found.outcome(), List.of(), found.tie(), others, found.census()));
+    }
+
+    private static List<HunterFrontPath.Other> withPathEnd(HunterFrontPath.Found found) {
+        List<HunterFrontPath.Other> others = new ArrayList<>(found.others());
+        if (!found.path().isEmpty()) {
+            long attach = found.path().getFirst();
+            others.add(new HunterFrontPath.Other(found.path().getLast(), attach, found.path().size(), found.path(), List.of(attach), "fork"));
+        }
+        return others;
+    }
+
     int exitsOpen() { return exits.open(); }
 
     void observeSelectionExits() {
         position.refreshGrid();
         if (position.grid() == null) return;
         HunterFrontPath.Found observed = visibleFront(visibleTerrain(), branch.heading());
-        List<HunterFrontPath.Other> others = new ArrayList<>(observed.others().stream().filter(other -> !selection.contains(other.cell())).toList());
-        if (!observed.path().isEmpty() && !selection.contains(observed.path().getLast())) {
-            long attach = observed.path().getFirst();
-            others.add(new HunterFrontPath.Other(observed.path().getLast(), attach, observed.path().size(), observed.path(), List.of(attach), "fork"));
-        }
+        List<HunterFrontPath.Other> others = withPathEnd(observed);
+        others.removeIf(other -> selection.contains(other.cell()));
         forks.register(session.dimension(), new HunterFrontPath.Found(observed.outcome(), List.of(), observed.tie(), others, observed.census()));
     }
 
@@ -112,6 +127,7 @@ public final class HunterPilotExits {
     }
 
     private HunterFrontPath.Found visibleFront(HunterFrontTerrain terrain, double heading) {
+        noteOtherEra(heading);
         return HunterFrontPath.search(terrain, HunterCell.key(navigation.x(), navigation.z()), null, heading);
     }
 

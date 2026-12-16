@@ -1,8 +1,10 @@
 package com.hunterbuddy.behavior.hunter.trail.exits;
 
+import com.hunterbuddy.behavior.hunter.spatial.ChunkEra;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterFrontPath;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -18,6 +20,7 @@ public final class HunterForkExits {
     private final HunterExitRegistry exits;
     private final Consumer<String> log;
     private final Predicate<List<Long>> towardHighway;
+    private LongOpenHashSet lastExcluded = new LongOpenHashSet();
 
     public HunterForkExits(HunterExitRegistry exits, Consumer<String> log, Predicate<List<Long>> towardHighway) {
         this.exits = exits;
@@ -26,7 +29,15 @@ public final class HunterForkExits {
     }
 
     public void register(HunterDimension dimension, HunterFrontPath.Found found) {
-        register(dimension, found, Set.of());
+        register(dimension, found, Set.of(), false);
+    }
+
+    public void registerExcluded(HunterDimension dimension, HunterFrontPath.Found found) {
+        LongOpenHashSet cells = new LongOpenHashSet();
+        found.others().forEach(other -> cells.add(other.cell()));
+        if (cells.isEmpty() || cells.equals(lastExcluded)) return;
+        lastExcluded = cells;
+        register(dimension, found, Set.of(), true);
     }
 
     public List<List<HunterFrontPath.Other>> groups(HunterFrontPath.Found found) {
@@ -43,7 +54,7 @@ public final class HunterForkExits {
         return groups;
     }
 
-    private void register(HunterDimension dimension, HunterFrontPath.Found found, Set<String> preserved) {
+    private void register(HunterDimension dimension, HunterFrontPath.Found found, Set<String> preserved, boolean otherEra) {
         for (List<HunterFrontPath.Other> members : groups(found)) {
             HunterExitRegistry.Candidate candidate = candidate(members);
             if (!candidate.beyondView() && towardHighway.test(candidate.fragment())) {
@@ -51,7 +62,9 @@ public final class HunterForkExits {
                     + HunterExitRegistry.text(candidate.entry()) + " reason=toward-highway cells=" + candidate.cells().size());
                 continue;
             }
-            exits.register(dimension, candidate, preserved);
+            ChunkEra era = otherEra ? exits.eraOf(dimension, candidate.cells()) : null;
+            if (otherEra && era == null) continue;
+            exits.register(dimension, candidate.withEra(era), preserved);
         }
     }
 
@@ -73,7 +86,7 @@ public final class HunterForkExits {
                 path.subList(at, path.size()), path.subList(0, at + 1).reversed(), other.origin()));
         }
         register(dimension, new HunterFrontPath.Found(found.outcome(), List.of(front.entry()), found.tie(), beyond, found.census()),
-            Set.of(inspected.id(), front.id()));
+            Set.of(inspected.id(), front.id()), false);
         return (int) exits.open(dimension).stream().filter(exit -> !known.contains(exit.id())
             && !exit.id().equals(inspected.id()) && !exit.id().equals(front.id())).count();
     }
