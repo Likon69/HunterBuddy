@@ -7,6 +7,7 @@ import java.util.Set;
 
 import com.hunterbuddy.util.PortalBlocks;
 import com.hunterbuddy.HunterBuddyAddon;
+import com.hunterbuddy.modules.mixin.accessors.GameRendererGuiAccessor;
 
 import it.unimi.dsi.fastutil.ints.Int2FloatOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
@@ -24,7 +25,6 @@ import meteordevelopment.meteorclient.settings.EnumSetting;
 import meteordevelopment.meteorclient.settings.IntSetting;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
-import meteordevelopment.meteorclient.mixininterface.IGameRenderer;
 import meteordevelopment.meteorclient.systems.config.Config;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.Utils;
@@ -33,6 +33,7 @@ import meteordevelopment.meteorclient.utils.render.RenderUtils;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 import meteordevelopment.orbit.EventHandler;
+import net.minecraft.client.render.fog.FogRenderer;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.EquipmentSlot;
@@ -689,7 +690,9 @@ public class EntityView extends Module {
         for (int i = layoutCount - 1; i >= 0; i--) drawBackground(event, layouts.get(i));
         for (int i = layoutCount - 1; i >= 0; i--) drawIcons(event, layouts.get(i));
 
-        ((IGameRenderer) mc.gameRenderer).meteor$flushGuiState();
+        GameRendererGuiAccessor gui = (GameRendererGuiAccessor) mc.gameRenderer;
+        gui.hb$getGuiRenderer().render(gui.hb$getFogRenderer().getFogBuffer(FogRenderer.FogType.NONE));
+        gui.hb$getGuiRenderer().incrementFrame();
 
         // GuiRenderer installs its own orthographic projection while it drains the
         // state and leaves it behind. Meteor's own renderers read the static

@@ -4,11 +4,21 @@ plugins {
 
 base {
     archivesName = project.archives_base_name
-    version = project.mod_version
+    version = "${project.mod_version}-mc${project.minecraft_version}"
     group = project.maven_group
 }
 
 repositories {
+    maven {
+        name = "Xaero"
+        url = "https://chocolateminecraft.com/maven"
+        content { includeGroup "xaero.lib" }
+    }
+    maven {
+        name = "Modrinth"
+        url = "https://api.modrinth.com/maven"
+        content { includeGroup "maven.modrinth" }
+    }
     maven {
         name = "Meteor Dev Releases"
         url = "https://maven.meteordev.org/releases"
@@ -36,10 +46,10 @@ dependencies {
     modImplementation "com.github.ben-manes.caffeine:caffeine:3.1.8"
     modImplementation files("libs/LambdaEvents-2.4.2.jar")
     modImplementation "com.google.code.gson:gson:2.10.1"
-    // Xaero mods — bundled locally (same versions as mlep references).
-    modImplementation files("libs/XaeroPlus-2.33.1+fabric-1.21.11-WM1.41.2-MM26.1.4.jar")
-    modImplementation files("libs/xaerominimap-fabric-1.21.11-26.1.4.jar")
-    modImplementation files("libs/xaeroworldmap-fabric-1.21.11-1.41.2.jar")
+    modImplementation "xaero.lib:xaerolib-fabric-1.21.10:1.1.0"
+    modImplementation "maven.modrinth:xaeroplus:vio5eyIx"
+    modImplementation "maven.modrinth:xaeros-minimap:nOC5YfLm"
+    modImplementation "maven.modrinth:xaeros-world-map:HvDSoIwh"
 }
 
 loom {

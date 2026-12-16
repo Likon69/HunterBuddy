@@ -120,7 +120,7 @@ public final class HudBackgroundBlur implements AutoCloseable {
                 pass.setPipeline(MASK);
                 pass.enableScissor(left, main.textureHeight - bottom, Math.max(0, right - left), Math.max(0, bottom - top));
                 pass.setUniform("MaskData", maskSlice);
-                pass.bindTexture("u_Texture", targets[0].getColorAttachmentView(), RenderSystem.getSamplerCache().get(FilterMode.LINEAR));
+                pass.bindSampler("u_Texture", targets[0].getColorAttachmentView());
                 pass.setVertexBuffer(0, FullScreenRenderer.vbo);
                 pass.setIndexBuffer(FullScreenRenderer.ibo, VertexFormat.IndexType.INT);
                 pass.drawIndexed(0, 0, 6, 1);
@@ -129,7 +129,7 @@ public final class HudBackgroundBlur implements AutoCloseable {
         }
         MeshRenderer.begin().attachments(main).pipeline(MASK).fullscreen()
             .uniform("MaskData", maskUniforms.write(mask))
-            .sampler("u_Texture", targets[0].getColorAttachmentView(), RenderSystem.getSamplerCache().get(FilterMode.LINEAR))
+            .sampler("u_Texture", targets[0].getColorAttachmentView())
             .end();
     }
 
@@ -148,6 +148,7 @@ public final class HudBackgroundBlur implements AutoCloseable {
             for (int i = 0; i < targets.length; i++) {
                 targets[i] = new SimpleFramebuffer("HunterBuddy ModuleToast Blur", Math.max(1, main.textureWidth >> i),
                     Math.max(1, main.textureHeight >> i), false);
+                targets[i].setFilter(FilterMode.LINEAR);
             }
             downUniforms = new FixedUniformStorage<>("HunterBuddy ModuleToast BlurData", 16, 3);
             maskUniforms = new FixedUniformStorage<>("HunterBuddy ModuleToast MaskData", 32, MASK_SLOTS);
@@ -170,10 +171,16 @@ public final class HudBackgroundBlur implements AutoCloseable {
     }
 
     private void pass(Framebuffer source, int target, RenderPipeline pipeline) {
-        MeshRenderer.begin().attachments(targets[target]).pipeline(pipeline).fullscreen()
-            .uniform("BlurData", blurData[target])
-            .sampler("u_Texture", source.getColorAttachmentView(), RenderSystem.getSamplerCache().get(FilterMode.LINEAR))
-            .end();
+        FilterMode previousFilter = source.filterMode;
+        source.setFilter(FilterMode.LINEAR);
+        try {
+            MeshRenderer.begin().attachments(targets[target]).pipeline(pipeline).fullscreen()
+                .uniform("BlurData", blurData[target])
+                .sampler("u_Texture", source.getColorAttachmentView())
+                .end();
+        } finally {
+            source.setFilter(previousFilter);
+        }
     }
 
     private void compile() {

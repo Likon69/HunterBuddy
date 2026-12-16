@@ -260,8 +260,8 @@ public class HbGuiTheme extends MeteorGuiTheme {
     }
 
     @Override
-    public WWidget module(Module module, String title) {
-        return clickGui() ? w(new HbModuleEntry(module, title)) : super.module(module, title);
+    public WWidget module(Module module) {
+        return clickGui() ? w(new HbModuleEntry(module, module.title)) : super.module(module);
     }
 
     @Override

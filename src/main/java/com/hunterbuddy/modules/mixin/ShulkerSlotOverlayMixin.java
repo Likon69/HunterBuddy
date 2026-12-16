@@ -12,8 +12,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(HandledScreen.class)
 public abstract class ShulkerSlotOverlayMixin {
-    @Inject(method = "drawSlot(Lnet/minecraft/client/gui/DrawContext;Lnet/minecraft/screen/slot/Slot;II)V", at = @At("TAIL"))
-    private void hunterBuddy$drawShulkerOverlay(DrawContext context, Slot slot, int mouseX, int mouseY, CallbackInfo ci) {
+    @Inject(method = "drawSlot(Lnet/minecraft/client/gui/DrawContext;Lnet/minecraft/screen/slot/Slot;)V", at = @At("TAIL"))
+    private void hunterBuddy$drawShulkerOverlay(DrawContext context, Slot slot, CallbackInfo ci) {
         Modules modules = Modules.get();
         if (modules == null) return;
 

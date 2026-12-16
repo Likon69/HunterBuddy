@@ -192,7 +192,7 @@ public final class SpeedBlurPass {
             .fullscreen()
             .uniform("PostData", SpeedBlurUniforms.post(main.textureWidth, main.textureHeight))
             .uniform("BlurData", SpeedBlurUniforms.blur(data))
-            .sampler("u_Scene", scene.getColorAttachmentView(), RenderSystem.getSamplerCache().get(FilterMode.LINEAR))
+            .sampler("u_Scene", scene.getColorAttachmentView())
             .end();
     }
 
@@ -202,6 +202,7 @@ public final class SpeedBlurPass {
         } else if (scene.textureWidth != width || scene.textureHeight != height) {
             scene.resize(width, height);
         }
+        scene.setFilter(FilterMode.LINEAR);
     }
 
     private static void reset() {

@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class CloudRendererSkyboxMixin {
     @Inject(method = "renderClouds", at = @At("HEAD"), cancellable = true)
     private void hb$hideClouds(int color, CloudRenderMode mode, float cloudHeight, Vec3d cameraPos,
-                               long time, float tickProgress, CallbackInfo ci) {
+                               float cloudTicks, CallbackInfo ci) {
         if (SkyboxRenderer.hidesClouds()) ci.cancel();
     }
 }

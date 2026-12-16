@@ -1010,7 +1010,7 @@ public class ChunkRadarHud extends HudElement {
 
             Renderer2D.TEXTURE.begin();
             Renderer2D.TEXTURE.texQuad(x + px, y + py, w, h, degrees, 0.0, 0.0, 1.0, 1.0, c);
-            Renderer2D.TEXTURE.render(texture.getGlTextureView(), texture.getSampler());
+            Renderer2D.TEXTURE.render(texture.getGlTextureView());
         });
 
         return true;

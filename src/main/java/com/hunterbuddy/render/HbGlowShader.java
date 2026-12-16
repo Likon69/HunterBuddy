@@ -126,7 +126,8 @@ public final class HbGlowShader {
         // NEAREST everywhere: both passes read the silhouette as discrete texels.
         // Linear filtering would blend a transparent neighbour's black into the
         // colour and hand the distance search fractional coverage it cannot use.
-        var nearest = RenderSystem.getSamplerCache().get(FilterMode.NEAREST);
+        capture.setFilter(FilterMode.NEAREST);
+        scratch.setFilter(FilterMode.NEAREST);
 
         // Pass 1 — horizontal dilation, the cheap rejection mask.
         MeshRenderer.begin()
@@ -135,7 +136,7 @@ public final class HbGlowShader {
             .fullscreen()
             .uniform("PostData", GlowUniforms.post(width, height, time))
             .uniform("MaskData", GlowUniforms.mask(reach))
-            .sampler("u_Texture", capture.getColorAttachmentView(), nearest)
+            .sampler("u_Texture", capture.getColorAttachmentView())
             .end();
 
         // Pass 2 — distance-field outline, glow and fill onto the main framebuffer.
@@ -148,8 +149,8 @@ public final class HbGlowShader {
                 thickness, radius, (float) shader.glowIntensity(),
                 (float) shader.fillOpacity(), shader.glowSamples(), flags
             ))
-            .sampler("u_Origin", capture.getColorAttachmentView(), nearest)
-            .sampler("u_Mask", scratch.getColorAttachmentView(), nearest)
+            .sampler("u_Origin", capture.getColorAttachmentView())
+            .sampler("u_Mask", scratch.getColorAttachmentView())
             .end();
     }
 

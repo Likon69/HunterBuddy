@@ -6,7 +6,6 @@ import static org.lwjgl.glfw.GLFW.glfwGetTime;
 import com.hunterbuddy.HunterBuddyAddon;
 import com.hunterbuddy.modules.Skybox;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
 import meteordevelopment.meteorclient.renderer.MeshRenderer;
 import meteordevelopment.meteorclient.systems.modules.Modules;
@@ -64,7 +63,7 @@ public final class SkyboxRenderer {
                     .attachments(mc.getFramebuffer())
                     .pipeline(HbRenderPipelines.SKYBOX_UPSCALE)
                     .fullscreen()
-                    .sampler("SkyTexture", target.getColorAttachmentView(), RenderSystem.getSamplerCache().get(FilterMode.LINEAR))
+                    .sampler("SkyTexture", target.getColorAttachmentView())
                     .end();
             }
             return true;
@@ -90,6 +89,7 @@ public final class SkyboxRenderer {
         } else if (skyTarget.textureWidth != width || skyTarget.textureHeight != height) {
             skyTarget.resize(width, height);
         }
+        skyTarget.setFilter(FilterMode.LINEAR);
         return skyTarget;
     }
 
