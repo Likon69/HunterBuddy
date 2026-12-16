@@ -5,7 +5,7 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.ShapeContext;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.EntityPosition;
+import net.minecraft.entity.player.PlayerPosition;
 import net.minecraft.network.packet.s2c.play.PlayerPositionLookS2CPacket;
 import net.minecraft.network.packet.s2c.play.ChunkDeltaUpdateS2CPacket;
 import net.minecraft.registry.Registries;
@@ -45,7 +45,7 @@ public final class TridentClientSupport {
         support = pos.toImmutable();
         preparedState = state;
         previousState = world.getBlockState(support);
-        origin = mc.player.getEntityPos();
+        origin = mc.player.getPos();
         this.trace = trace;
     }
 
@@ -55,7 +55,7 @@ public final class TridentClientSupport {
         teleportTarget = null;
         if (!currentWorld() || mc.player == null || mc.player.hasVehicle()) return;
         pendingTeleport = packet;
-        teleportTarget = EntityPosition.apply(EntityPosition.fromEntity(mc.player), packet.change(), packet.relatives()).position();
+        teleportTarget = PlayerPosition.apply(PlayerPosition.fromEntity(mc.player), packet.change(), packet.relatives()).position();
     }
 
     public void afterTeleport(PlayerPositionLookS2CPacket packet) {
@@ -64,7 +64,7 @@ public final class TridentClientSupport {
         pendingTeleport = null;
         teleportTarget = null;
         if (!currentWorld() || mc.player == null || mc.player.hasVehicle() || mirrored) return;
-        if (!mc.player.getEntityPos().equals(target)) return;
+        if (!mc.player.getPos().equals(target)) return;
         if (!world.getChunkManager().isChunkLoaded(support.getX() >> 4, support.getZ() >> 4)) return;
         if (!world.getBlockState(support).isAir()) return;
         var shape = preparedState.getCollisionShape(world, support, ShapeContext.of(mc.player));

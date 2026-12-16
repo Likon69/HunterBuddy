@@ -10,7 +10,7 @@ import com.hunterbuddy.behavior.hunter.map.theme.HunterMapIcons;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterBotPause;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterBotStatus;
 import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.Click;
+import com.hunterbuddy.gui.input.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.text.Text;
 

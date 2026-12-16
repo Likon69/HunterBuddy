@@ -627,7 +627,7 @@ public class EntityView extends Module {
     private boolean isOccluded(Vec3d camera, LivingEntity entity) {
         if (!blocked(camera, entity.getEyePos())) return false;
         if (!blocked(camera, entity.getBoundingBox().getCenter())) return false;
-        return blocked(camera, entity.getEntityPos().add(0.0, 0.1, 0.0));
+        return blocked(camera, entity.getPos().add(0.0, 0.1, 0.0));
     }
 
     private boolean blocked(Vec3d from, Vec3d to) {

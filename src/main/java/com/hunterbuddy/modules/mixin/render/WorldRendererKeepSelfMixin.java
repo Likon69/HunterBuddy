@@ -15,11 +15,11 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(WorldRenderer.class)
 public abstract class WorldRendererKeepSelfMixin {
     @ModifyExpressionValue(
-        method = "fillEntityRenderStates",
+        method = "getEntitiesToRender",
         require = 0,
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/render/entity/EntityRenderManager;shouldRender(Lnet/minecraft/entity/Entity;Lnet/minecraft/client/render/Frustum;DDD)Z"
+            target = "Lnet/minecraft/client/render/entity/EntityRenderDispatcher;shouldRender(Lnet/minecraft/entity/Entity;Lnet/minecraft/client/render/Frustum;DDD)Z"
         )
     )
     private boolean hb$keepSelfPastCulling(boolean original, @Local Entity entity, @Local(argsOnly = true) Camera camera) {
@@ -27,7 +27,7 @@ public abstract class WorldRendererKeepSelfMixin {
     }
 
     @ModifyExpressionValue(
-        method = "fillEntityRenderStates",
+        method = "getEntitiesToRender",
         require = 0,
         at = @At(
             value = "INVOKE",

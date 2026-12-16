@@ -18,7 +18,7 @@ public final class FlightSession {
 
     public void update(ClientPlayerEntity player, long now) {
         boolean flying = player.isGliding();
-        Vec3d position = player.getEntityPos();
+        Vec3d position = player.getPos();
         if (flying && !wasFlying) beginFlight(position, now);
         if (flying) accumulate(player, position, now);
         else lastPosition = null;

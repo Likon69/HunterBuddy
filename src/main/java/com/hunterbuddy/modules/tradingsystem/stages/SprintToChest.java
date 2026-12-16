@@ -28,7 +28,7 @@ public class SprintToChest extends Stage {
 
 
         boolean isAlreadyWithin = this.chest.getChestPosition(super.mainModule).isWithinDistance(
-            getPlayer().getEntityPos(),
+            getPlayer().getPos(),
             super.mainModule.baritoneStopDistance.get() + 1
         );
 

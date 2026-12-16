@@ -53,7 +53,7 @@ final class FlowRenderer {
             pulse = new RenderFrame.Pulse(wave, animation.pulseAlpha.get(), animation.pulseSize.get());
         }
         double range = options.general.renderDistance.get();
-        return new RenderFrame(mc.player.getEntityPos(), range * range, pulse, fadeStep());
+        return new RenderFrame(mc.player.getPos(), range * range, pulse, fadeStep());
     }
 
     private double fadeStep() {

@@ -58,9 +58,8 @@ import java.util.Map;
 import java.util.Set;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterBotPause;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.Click;
+import com.hunterbuddy.gui.input.Click;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.input.KeyInput;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import org.lwjgl.glfw.GLFW;
@@ -445,7 +444,7 @@ public final class HunterMapScreen extends HunterScaledScreen {
         if (showsThePlayersDimension()) targetSelection.choose(dimension, picked);
         panels.revealTop();
         HunterAtlasCanvas.Hover hit = probe.hit(HunterAtlasMaps.atlas(server, dimension));
-        if (selectable()) selection.chooseLine(hit == null ? null : hit.line(), (click.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0, server, dimension);
+        if (selectable()) selection.chooseLine(hit == null ? null : hit.line(), click.control(), server, dimension);
         noteSelection(click, "reason=" + (hit == null ? "empty" : "branch") + " target=" + picked.kind()
             + (picked.kind() == HunterAtlasTarget.Kind.MARK ? " mark=" + picked.mark().id() + " marker=" + picked.mark().marker() : "") + " " + probe.hitReport());
     }
@@ -463,7 +462,7 @@ public final class HunterMapScreen extends HunterScaledScreen {
         HunterAtlasCanvas probe = new HunterAtlasCanvas(null, textRenderer, view(), new HunterGroundPoint(click.x(), click.y()), Set.of(), null).groupHits(rendering.badges());
         area.remember(dimension, probe);
         List<HunterAtlasData.Line> branches = selectable() ? area.branches(HunterAtlasMaps.atlas(server, dimension), probe) : List.of();
-        if (selectable()) selection.chooseLines(branches, (click.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0, server, dimension);
+        if (selectable()) selection.chooseLines(branches, click.control(), server, dimension);
         confirmations.reset();
         HunterAtlasTarget pointed = probe.target(HunterAtlasMaps.atlas(server, dimension));
         if (showsThePlayersDimension()) targetSelection.choose(dimension, branches.isEmpty() ? pointed : new HunterAtlasTarget(HunterAtlasTarget.Kind.BRANCH, null, branches.getFirst(), pointed.cell()));
@@ -491,21 +490,21 @@ public final class HunterMapScreen extends HunterScaledScreen {
     private String dimensionName() { return dimension == HunterDimension.NETHER ? "Nether" : "Overworld"; }
 
     @Override
-    public boolean keyPressed(KeyInput input) {
-        if (input.key() == GLFW.GLFW_KEY_ESCAPE) {
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
             var state = new HunterMapEscape.State(pointPlacement.active(), menusOpen(), chosenTarget() != null || targetSelection.group(dimension) != null || area.selected() != null || !selection.ids().isEmpty());
             switch (HunterMapEscape.next(state)) {
                 case PLACEMENT -> { pointPlacement.cancel(); return true; }
                 case MENU -> { closeMenus(); return true; }
                 case SELECTION -> { area.clear(); targetSelection.clear(); confirmations.reset(); selection.clear(); return true; }
-                case CLOSE -> { return super.keyPressed(input); }
+                case CLOSE -> { return super.keyPressed(keyCode, scanCode, modifiers); }
             }
         }
-        return super.keyPressed(input);
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override
-    protected boolean clicked(Click click, boolean doubled) {
+    protected boolean clicked(Click click) {
         prepareLayout();
         boolean menuWasOpen = menusOpen();
         if (rendering.clickStatus(click)) return swallowed("bar:status", click);
@@ -516,7 +515,7 @@ public final class HunterMapScreen extends HunterScaledScreen {
         if (panels.click(click, width)) return swallowed("panel", click);
         if (trailLegend.contains(click.x(), click.y())) return swallowed("widget", click);
         if (chooseGroupAt(click)) return true;
-        if (click.button() != HunterMapPointer.RIGHT_BUTTON && widgetsClicked(click, doubled)) return swallowed("widget", click);
+        if (click.button() != HunterMapPointer.RIGHT_BUTTON && widgetsClicked(click)) return swallowed("widget", click);
         return pointer.begin(click);
     }
 

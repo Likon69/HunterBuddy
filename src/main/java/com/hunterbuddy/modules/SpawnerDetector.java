@@ -4754,7 +4754,7 @@ public class SpawnerDetector extends Module {
         autoRunAbandoned = true;
         autoAscendFromAbort = true;
         autoWatchdogAbandonedSite = autoSite.center;
-        Vec3d origin = mc.player.getEntityPos();
+        Vec3d origin = mc.player.getPos();
         for (ShipwreckSite.Chest chest : autoSite.shipwreck.chests()) {
             if (chest.status() == ShipwreckSite.ChestStatus.PRESENT && !isVisited(chest.pos())) {
                 autoWatchdogRetryOrigins.putIfAbsent(chest.pos(), origin);
@@ -5631,7 +5631,7 @@ public class SpawnerDetector extends Module {
     private void tryStartAutoFarm() {
         if (state != AutoState.IDLE) return;
         if (autoWatchdogIdlePos != null) {
-            if (mc.player.getEntityPos().squaredDistanceTo(autoWatchdogIdlePos) < 4.0) return;
+            if (mc.player.getPos().squaredDistanceTo(autoWatchdogIdlePos) < 4.0) return;
             autoWatchdogIdlePos = null;
         }
         if (mc.world.getRegistryKey() != net.minecraft.world.World.OVERWORLD) return;
@@ -5869,7 +5869,7 @@ public class SpawnerDetector extends Module {
     }
 
     private boolean autoNoProgressWatchdog(long now) {
-        Vec3d pos = mc.player.getEntityPos();
+        Vec3d pos = mc.player.getPos();
         int mined = com.hunterbuddy.util.SessionStats.get().blocksMined();
         long events = autoProgressServerEvents.get();
         double cruiseGain = 0.0;
@@ -5939,7 +5939,7 @@ public class SpawnerDetector extends Module {
         if (!center.equals(autoWatchdogAbandonedSite)) {
             autoWatchdogAbandonedSite = center;
             if (autoAbandonedOnce.add(center)) {
-                autoWatchdogRetryOrigins.put(center, mc.player.getEntityPos());
+                autoWatchdogRetryOrigins.put(center, mc.player.getPos());
                 autoLog("WATCHDOG", center, "abandoned once, retry after flying 32 blocks away");
             } else if (!isVisited(center)) {
                 markVisited(center, "abandoned twice");
@@ -6002,7 +6002,7 @@ public class SpawnerDetector extends Module {
         BaritoneHelper.stopAllPathing();
         releaseAllAutoKeys();
         if (takeoff.isActive()) takeoff.cancel();
-        autoWatchdogIdlePos = mc.player.getEntityPos();
+        autoWatchdogIdlePos = mc.player.getPos();
         resetAutoState();
     }
 
@@ -7116,7 +7116,7 @@ public class SpawnerDetector extends Module {
     }
 
     private boolean tickStuckBreak(String stateLabel, BlockPos goal, boolean repath) {
-        Vec3d pos = mc.player.getEntityPos();
+        Vec3d pos = mc.player.getPos();
         IBaritone bt = repath ? primaryBaritone() : null;
         if (autoStuckBreakPos == null) {
             if (autoStuckRefPos == null || Math.hypot(pos.x - autoStuckRefPos.x, pos.z - autoStuckRefPos.z) > 0.3
@@ -11769,7 +11769,7 @@ public class SpawnerDetector extends Module {
 
         if (stateTicks == 1) {
             autoSwimUpLastY = mc.player.getY();
-            autoSwimUpProgressPos = mc.player.getEntityPos();
+            autoSwimUpProgressPos = mc.player.getPos();
             autoSwimUpOnColumn = false;
             autoSwimUpProgressTick = 0;
             autoSwimUpOutOfWaterTicks = 0;
@@ -11845,7 +11845,7 @@ public class SpawnerDetector extends Module {
         }
 
         double swimUpY = mc.player.getY();
-        Vec3d swimUpPos = mc.player.getEntityPos();
+        Vec3d swimUpPos = mc.player.getPos();
         boolean walkingProgress = !onSwimUpColumn && !swimUpOpenWater && Math.hypot(swimUpPos.x - autoSwimUpProgressPos.x,
             swimUpPos.z - autoSwimUpProgressPos.z) >= 0.5;
         if (swimUpY >= autoSwimUpLastY + 0.5 || walkingProgress || (onSwimUpColumn && !autoSwimUpOnColumn)) {

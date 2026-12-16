@@ -4,7 +4,6 @@ import com.hunterbuddy.gui.theme.HbAlignmentGrid;
 import meteordevelopment.meteorclient.gui.renderer.GuiRenderer;
 import meteordevelopment.meteorclient.gui.utils.WindowConfig;
 import meteordevelopment.meteorclient.utils.misc.input.Input;
-import net.minecraft.client.gui.Click;
 import org.lwjgl.glfw.GLFW;
 import meteordevelopment.meteorclient.gui.utils.Cell;
 import meteordevelopment.meteorclient.gui.widgets.WWidget;
@@ -171,8 +170,8 @@ public class HbWindow extends WWindow implements HbWidget {
         private boolean engaged;
 
         @Override
-        public boolean onMouseClicked(Click click, boolean doubled) {
-            boolean handled = super.onMouseClicked(click, doubled);
+        public boolean onMouseClicked(double mouseX, double mouseY, int button, boolean used) {
+            boolean handled = super.onMouseClicked(mouseX, mouseY, button, used);
             if (dragging) {
                 rawX = HbWindow.this.x;
                 rawY = HbWindow.this.y;
@@ -184,8 +183,8 @@ public class HbWindow extends WWindow implements HbWidget {
         }
 
         @Override
-        public boolean onMouseReleased(Click click) {
-            boolean handled = super.onMouseReleased(click);
+        public boolean onMouseReleased(double mouseX, double mouseY, int button) {
+            boolean handled = super.onMouseReleased(mouseX, mouseY, button);
             guides = List.of();
             return handled;
         }

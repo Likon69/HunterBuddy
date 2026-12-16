@@ -378,7 +378,7 @@ public class ChunkRadarHud extends HudElement {
             return;
         }
 
-        Vec3d at = MeteorClient.mc.player.getEntityPos();
+        Vec3d at = MeteorClient.mc.player.getPos();
         centreX = at.x / 16.0;
         centreZ = at.z / 16.0;
         scale = box / (radius.get() * 2.0);

@@ -93,7 +93,7 @@ final class SorterActivation {
     private void onKey(KeyEvent event) {
         if (event.action == KeyAction.Press && !event.isCancelled() && canWatchInput()
             && inputHandler != null && mc.player.currentScreenHandler == inputHandler
-            && (event.input.key() == GLFW.GLFW_KEY_ESCAPE || mc.options.inventoryKey.matchesKey(event.input))) {
+            && (event.key == GLFW.GLFW_KEY_ESCAPE || mc.options.inventoryKey.matchesKey(event.key, 0))) {
             manuallyClosing = inputHandler;
         }
     }

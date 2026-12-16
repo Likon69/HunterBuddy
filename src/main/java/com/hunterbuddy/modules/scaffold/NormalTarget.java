@@ -40,7 +40,7 @@ final class NormalTarget {
         }
         reset();
         if (settings.airPlace.get()) {
-            BlockPos position = underFeet(player.getEntityPos());
+            BlockPos position = underFeet(player.getPos());
             if (!SupportHit.usable(position)) return null;
             BlockHitResult hit = SupportHit.air(position, eye, reach);
             if (hit == null) return null;
@@ -48,7 +48,7 @@ final class NormalTarget {
             expires = now + HOLD_MS;
             return target;
         }
-        ScaffoldPath path = ScaffoldPath.create(player.getEntityPos(), player.getVelocity(),
+        ScaffoldPath path = ScaffoldPath.create(player.getPos(), player.getVelocity(),
             MovementKeys.direction(mc.options, player.getYaw()), settings.velocityPredict.get());
         target = search(path, eye, reach, false);
         if (target == null) target = search(path, eye, reach, true);

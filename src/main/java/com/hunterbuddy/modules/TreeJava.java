@@ -69,6 +69,7 @@ import meteordevelopment.meteorclient.systems.modules.Modules;
 import net.minecraft.client.gui.screen.NoticeScreen;
 import net.minecraft.client.gui.screen.TitleScreen;
 import net.minecraft.text.Text;
+import net.minecraft.client.gui.screen.GameMenuScreen;
 
 public final class TreeJava extends Module {
     private final SettingGroup general = settings.getDefaultGroup();
@@ -204,7 +205,7 @@ public final class TreeJava extends Module {
             engine.startBot(engine.bots().create(name));
         } catch (RuntimeException ex) {
             error("%s", ex.getMessage());
-            disable();
+            if (isActive()) toggle();
         }
     }
 
@@ -230,12 +231,12 @@ public final class TreeJava extends Module {
         requireLiveBot(name);
         requestedBot = name;
         try {
-            enable();
+            if (!isActive()) toggle();
         } finally {
             requestedBot = null;
         }
         if (!isActive() || engine.snapshot().state() == RootState.STOPPED) {
-            disable();
+            if (isActive()) toggle();
             throw new IllegalStateException("Bot " + name + " failed to start; see stop report");
         }
     }
@@ -288,7 +289,7 @@ public final class TreeJava extends Module {
         if (reason == ExitReason.WORLD_CHANGED) engine.outputs().worldLost();
         engine.stopBot(reason, detail);
         finishStopped();
-        if (isActive()) disable();
+        if (isActive()) toggle();
     }
 
     public void tickEngine() {
@@ -330,12 +331,12 @@ public final class TreeJava extends Module {
         EngineSnapshot snapshot = engine.snapshot();
         if (snapshot.state() != RootState.STOPPED) return;
         StopReport report = snapshot.stop();
-        disable();
+        if (isActive()) toggle();
         if (report == null || !report.disconnect() || report == disconnectedStop) return;
         disconnectedStop = report;
         mc.send(() -> {
             if (!world.available()) return;
-            mc.disconnect(Text.literal(report.detail()));
+            GameMenuScreen.disconnect(mc, Text.literal(report.detail()));
             mc.setScreen(new NoticeScreen(() -> mc.setScreen(new TitleScreen()), Text.literal("TreeJava stopped"), Text.literal(CoordinateCensor.apply(report.detail()))));
         });
     }

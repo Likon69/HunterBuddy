@@ -16,6 +16,7 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Vector2d;
 import org.joml.Vector3f;
+import meteordevelopment.meteorclient.renderer.FullScreenRenderer;
 
 public final class SpeedBlurPass {
     private static final double IDLE_SPEED = 0.6;
@@ -189,7 +190,7 @@ public final class SpeedBlurPass {
         MeshRenderer.begin()
             .attachments(main)
             .pipeline(HbRenderPipelines.SPEED_BLUR)
-            .fullscreen()
+            .mesh(FullScreenRenderer.mesh)
             .uniform("PostData", SpeedBlurUniforms.post(main.textureWidth, main.textureHeight))
             .uniform("BlurData", SpeedBlurUniforms.blur(data))
             .sampler("u_Scene", scene.getColorAttachmentView())

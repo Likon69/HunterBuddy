@@ -4,7 +4,7 @@ import com.hunterbuddy.behavior.hunter.map.panels.HunterMapPanels;
 import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
-import net.minecraft.client.gui.Click;
+import com.hunterbuddy.gui.input.Click;
 import net.minecraft.client.gui.screen.Screen;
 
 final class HunterMapPointer {

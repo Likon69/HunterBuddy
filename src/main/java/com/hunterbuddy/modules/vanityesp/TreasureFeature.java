@@ -93,7 +93,7 @@ final class TreasureFeature implements VanityFeature {
     @Override
     public void render(Render3DEvent event) {
         if (!options.buriedTreasure.get() || !options.treasureStyle.drawsShapes() || mc.player == null) return;
-        Vec3d player = mc.player.getEntityPos();
+        Vec3d player = mc.player.getPos();
         for (BlockPos pos : announced) {
             if (!looted.contains(pos) && pos.isWithinDistance(player, SHOW_DISTANCE)) {
                 Outline.block(event, pos, options.treasureStyle);

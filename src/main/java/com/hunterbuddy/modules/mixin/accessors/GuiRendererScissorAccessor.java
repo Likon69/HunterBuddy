@@ -1,6 +1,6 @@
 package com.hunterbuddy.modules.mixin.accessors;
 
-import it.unimi.dsi.fastutil.Stack;
+import java.util.Stack;
 import meteordevelopment.meteorclient.gui.renderer.GuiRenderer;
 import meteordevelopment.meteorclient.gui.renderer.Scissor;
 import org.spongepowered.asm.mixin.Mixin;

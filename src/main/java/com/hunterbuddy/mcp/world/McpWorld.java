@@ -40,7 +40,7 @@ public final class McpWorld {
         JsonArray entities = new JsonArray();
         mc.world.getOtherEntities(mc.player, mc.player.getBoundingBox().expand(radius), entity -> entity.squaredDistanceTo(mc.player) <= radius * radius)
             .stream().sorted(Comparator.comparingDouble(entity -> entity.squaredDistanceTo(mc.player))).forEach(entity -> {
-                JsonObject result = positions.json(entity.getEntityPos()); result.addProperty("type", Registries.ENTITY_TYPE.getId(entity.getType()).toString());
+                JsonObject result = positions.json(entity.getPos()); result.addProperty("type", Registries.ENTITY_TYPE.getId(entity.getType()).toString());
                 result.addProperty("distance", entity.distanceTo(mc.player)); result.addProperty("provenance", "loaded");
                 if (entity instanceof net.minecraft.entity.player.PlayerEntity) result.addProperty("name", entity.getName().getString());
                 entities.add(result);

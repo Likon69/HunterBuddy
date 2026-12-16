@@ -52,6 +52,6 @@ final class EntityRules {
     }
 
     private static Vec3d above(Entity entity, double height) {
-        return entity.getEntityPos().add(0.0, height, 0.0);
+        return entity.getPos().add(0.0, height, 0.0);
     }
 }

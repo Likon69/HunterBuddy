@@ -14,12 +14,12 @@ public final class BounceHazards {
    public static Entity nearest(
       ClientWorld world, ClientPlayerEntity player, Vec3d heading, Set<EntityType<?>> types, double range, double width, double height
    ) {
-      Vec3d origin = player.getEntityPos();
+      Vec3d origin = player.getPos();
       Entity nearest = null;
       double nearestAhead = range;
       for (Entity entity : world.getEntities()) {
          if (!types.contains(entity.getType())) continue;
-         Vec3d offset = entity.getEntityPos().subtract(origin);
+         Vec3d offset = entity.getPos().subtract(origin);
          double ahead = offset.x * heading.x + offset.z * heading.z;
          double lateral = Math.abs(offset.x * heading.z - offset.z * heading.x);
          if (ahead <= 0.0 || ahead > nearestAhead) continue;

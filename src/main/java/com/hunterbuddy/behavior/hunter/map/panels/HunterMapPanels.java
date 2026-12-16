@@ -10,7 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.Click;
+import com.hunterbuddy.gui.input.Click;
 import net.minecraft.client.gui.DrawContext;
 
 public final class HunterMapPanels {

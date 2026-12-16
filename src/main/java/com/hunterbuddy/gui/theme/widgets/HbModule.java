@@ -7,7 +7,6 @@ import meteordevelopment.meteorclient.gui.widgets.WWidget;
 import meteordevelopment.meteorclient.gui.widgets.pressable.WPressable;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.render.color.Color;
-import net.minecraft.client.gui.Click;
 
 import static org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_LEFT;
 import static org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_RIGHT;
@@ -52,9 +51,9 @@ public class HbModule extends WPressable implements HbWidget {
     }
 
     @Override
-    public boolean onMouseClicked(Click click, boolean doubled) {
-        if (separated() && click.y() < y + theme().hbScale(7)) return false;
-        return super.onMouseClicked(click, doubled);
+    public boolean onMouseClicked(double mouseX, double mouseY, int button, boolean used) {
+        if (separated() && mouseY < y + theme().hbScale(7)) return false;
+        return super.onMouseClicked(mouseX, mouseY, button, used);
     }
 
     @Override

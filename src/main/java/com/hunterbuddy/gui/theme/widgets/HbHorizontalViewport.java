@@ -3,7 +3,6 @@ package com.hunterbuddy.gui.theme.widgets;
 import meteordevelopment.meteorclient.gui.renderer.GuiRenderer;
 import meteordevelopment.meteorclient.gui.widgets.WWidget;
 import meteordevelopment.meteorclient.gui.widgets.containers.WContainer;
-import net.minecraft.client.gui.Click;
 
 public final class HbHorizontalViewport extends WContainer implements HbWidget {
     private final WWidget content;
@@ -53,15 +52,20 @@ public final class HbHorizontalViewport extends WContainer implements HbWidget {
 
     @Override
     protected boolean propagateEvents(WWidget widget) {
-        return widget.isFocused() || mouseOver && !dragging;
+        return !dragging;
     }
 
     @Override
-    public boolean onMouseClicked(Click click, boolean doubled) {
-        if (click.button() != 0 || !mouseOver || overflow() == 0 || click.y() < y + height - theme().hbScale(8)) return false;
+    public boolean mouseClicked(double mouseX, double mouseY, int button, boolean used) {
+        boolean handled = super.mouseClicked(mouseX, mouseY, button, used || !mouseOver);
+        return mouseOver ? handled : used;
+    }
+
+    @Override
+    public boolean onMouseClicked(double mouseX, double mouseY, int button, boolean used) {
+        if (used || button != 0 || !mouseOver || overflow() == 0 || mouseY < y + height - theme().hbScale(8)) return false;
         dragging = true;
-        setFocused(true);
-        scrollTo(click.x());
+        scrollTo(mouseX);
         return true;
     }
 
@@ -82,10 +86,9 @@ public final class HbHorizontalViewport extends WContainer implements HbWidget {
     }
 
     @Override
-    public boolean onMouseReleased(Click click) {
+    public boolean onMouseReleased(double mouseX, double mouseY, int button) {
         boolean used = dragging;
         dragging = false;
-        setFocused(false);
         return used;
     }
 

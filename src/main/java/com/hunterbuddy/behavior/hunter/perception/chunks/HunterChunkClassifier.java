@@ -29,7 +29,7 @@ public final class HunterChunkClassifier {
         Blocks.BIG_DRIPLEAF, Blocks.BIG_DRIPLEAF_STEM, Blocks.SMALL_DRIPLEAF, Blocks.MOSS_BLOCK,
         Blocks.CAVE_VINES, Blocks.CAVE_VINES_PLANT);
     private static final Set<Block> NETHER_MARKERS = Set.of(Blocks.ANCIENT_DEBRIS, Blocks.BLACKSTONE,
-        Blocks.BASALT, Blocks.CRIMSON_NYLIUM, Blocks.WARPED_NYLIUM, Blocks.NETHER_GOLD_ORE, Blocks.IRON_CHAIN);
+        Blocks.BASALT, Blocks.CRIMSON_NYLIUM, Blocks.WARPED_NYLIUM, Blocks.NETHER_GOLD_ORE, Blocks.CHAIN);
     private final HunterPaletteScanner scanner = new HunterPaletteScanner();
 
     public Observation classify(HunterChunkSnapshot chunk, int minSections) {

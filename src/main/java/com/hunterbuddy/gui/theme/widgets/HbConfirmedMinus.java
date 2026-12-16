@@ -2,7 +2,6 @@ package com.hunterbuddy.gui.theme.widgets;
 
 import meteordevelopment.meteorclient.gui.renderer.GuiRenderer;
 import meteordevelopment.meteorclient.gui.widgets.pressable.WConfirmedMinus;
-import net.minecraft.client.gui.Click;
 
 public class HbConfirmedMinus extends WConfirmedMinus implements HbWidget {
     private final HbPressLatch latch = new HbPressLatch();
@@ -18,9 +17,9 @@ public class HbConfirmedMinus extends WConfirmedMinus implements HbWidget {
     }
 
     @Override
-    public boolean onMouseReleased(Click click) {
+    public boolean onMouseReleased(double mouseX, double mouseY, int button) {
         if (pressed) latch.release();
-        return super.onMouseReleased(click);
+        return super.onMouseReleased(mouseX, mouseY, button);
     }
 
     @Override

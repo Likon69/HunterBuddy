@@ -211,7 +211,7 @@ public class FlightTrail extends Module {
             float yaw = mc.player.getYaw();
             float pitch = mc.player.getPitch();
             Vec3d look = lookVector(yaw, pitch);
-            Vec3d[] wingtips = wingtipPositions(yaw, pitch, mc.player.getEntityPos(), now, 1.0F);
+            Vec3d[] wingtips = wingtipPositions(yaw, pitch, mc.player.getPos(), now, 1.0F);
             Vec3d gap = look.multiply(-trailGap.get());
             double smokeFrac = smokeFraction(speedFraction());
 

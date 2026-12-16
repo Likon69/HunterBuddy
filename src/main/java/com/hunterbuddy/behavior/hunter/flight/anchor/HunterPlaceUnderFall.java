@@ -107,7 +107,7 @@ public final class HunterPlaceUnderFall extends Action {
     private List<BlockPos> candidateCells(TickContext ctx, ClientPlayerEntity player, BlockPos fallback) {
         List<BlockPos> cells = new ArrayList<>();
         if (catchable(fallback, ctx.tick()) && PlacementUtils.canPlace(fallback, false)) cells.add(fallback);
-        for (BlockPos cell : AirCatch.cells(player.getEntityPos(), player.getVelocity(), player.getEyePos(), cell -> catchable(cell, ctx.tick()))) {
+        for (BlockPos cell : AirCatch.cells(player.getPos(), player.getVelocity(), player.getEyePos(), cell -> catchable(cell, ctx.tick()))) {
             if (!cells.contains(cell)) cells.add(cell);
         }
         return cells;

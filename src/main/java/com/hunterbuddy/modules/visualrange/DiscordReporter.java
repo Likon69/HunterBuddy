@@ -38,7 +38,7 @@ public final class DiscordReporter {
 
     private static String senderName() {
         MinecraftClient mc = MeteorClient.mc;
-        if (mc.player != null) return mc.player.getGameProfile().name();
+        if (mc.player != null) return mc.player.getGameProfile().getName();
         if (mc.getSession() != null) return mc.getSession().getUsername();
         return UNKNOWN_SENDER;
     }

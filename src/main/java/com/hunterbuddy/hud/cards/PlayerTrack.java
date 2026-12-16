@@ -4,7 +4,7 @@ import java.util.ArrayDeque;
 import java.util.Arrays;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.player.SkinTextures;
+import net.minecraft.client.util.SkinTextures;
 import net.minecraft.item.ItemStack;
 
 public final class PlayerTrack {
@@ -42,7 +42,7 @@ public final class PlayerTrack {
     }
 
     public void observe(PlayerEntity player, SkinTextures skin, double distance, long now) {
-        name = player.getGameProfile().name();
+        name = player.getGameProfile().getName();
         this.skin = skin;
         lastSeenAt = now;
         this.distance = distance;

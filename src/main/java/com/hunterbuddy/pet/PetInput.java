@@ -32,7 +32,7 @@ public final class PetInput {
         }
         for (KeyBinding binding : bindings) {
             InputUtil.Key key = InputUtil.fromTranslationKey(binding.getBoundKeyTranslationKey());
-            if (key.getCategory() == InputUtil.Type.KEYSYM && InputUtil.isKeyPressed(mc.getWindow(), key.getCode())) return true;
+            if (key.getCategory() == InputUtil.Type.KEYSYM && InputUtil.isKeyPressed(mc.getWindow().getHandle(), key.getCode())) return true;
             if (key.getCategory() == InputUtil.Type.MOUSE
                 && GLFW.glfwGetMouseButton(mc.getWindow().getHandle(), key.getCode()) == GLFW.GLFW_PRESS) return true;
         }

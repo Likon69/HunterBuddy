@@ -23,7 +23,6 @@ public abstract class WorldRendererSkyboxMixin {
                                   Camera camera,
                                   Matrix4f positionMatrix,
                                   Matrix4f projectionMatrix,
-                                  Matrix4f matrix4f2,
                                   GpuBufferSlice fog,
                                   Vector4f fogColor,
                                   boolean shouldRenderSky,

@@ -42,8 +42,8 @@ final class RegearTargets {
         Vec3d velocity = player.getVelocity();
         double horizontalSquared = velocity.x * velocity.x + velocity.z * velocity.z;
         boolean moving = Math.abs(velocity.y) > VERTICAL_TRIGGER || horizontalSquared > HORIZONTAL_TRIGGER_SQUARED;
-        if (!settings.velocityPredict.get() || !moving) return player.getEntityPos();
-        return player.getEntityPos().add(velocity.multiply(PREDICTION_FACTOR));
+        if (!settings.velocityPredict.get() || !moving) return player.getPos();
+        return player.getPos().add(velocity.multiply(PREDICTION_FACTOR));
     }
 
     private Vec3d extended(Vec3d position, ClientPlayerEntity player, MinecraftClient mc) {

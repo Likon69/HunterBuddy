@@ -55,7 +55,7 @@ public final class PvpWatch {
         if (!settings.crystalPop.get() || MeteorClient.mc.world == null) return;
         destroy.getEntityIds().forEach(id -> {
             Entity entity = MeteorClient.mc.world.getEntityById(id);
-            if (entity instanceof EndCrystalEntity) announcer.announce(PvpEvent.CRYSTAL_POPPED, entity.getEntityPos());
+            if (entity instanceof EndCrystalEntity) announcer.announce(PvpEvent.CRYSTAL_POPPED, entity.getPos());
         });
     }
 

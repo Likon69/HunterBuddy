@@ -336,7 +336,7 @@ public class PearlButler extends Module {
 
     private double gap(BlockPos pos) {
         if (mc.player == null || pos == null) return Double.POSITIVE_INFINITY;
-        return mc.player.getEntityPos().distanceTo(Vec3d.ofCenter(pos));
+        return mc.player.getPos().distanceTo(Vec3d.ofCenter(pos));
     }
 
     private boolean isNear(BlockPos pos) {

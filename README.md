@@ -21,11 +21,11 @@ Support, updates and the community are on Discord: [discord.gg/v5B78esCEu](https
   <a href="https://discord.gg/v5B78esCEu"><img src=".github/hunterbuddy-discord.png" alt="Join the HunterBuddy Discord"></a>
 </p>
 
-Target of branch `1.21.10`: **Minecraft 1.21.10 only** (Yarn `1.21.10+build.3`, Fabric Loader `0.18.4`, Meteor `1.21.10-SNAPSHOT`).
+Target of branch `1.21.8`: **Minecraft 1.21.8 only** (Yarn `1.21.8+build.1`, Fabric Loader `0.18.4`, Meteor `1.21.8-SNAPSHOT`).
 
 ## Installation
 
-Use **Minecraft 1.21.10** with **Java 21** and **Fabric Loader 0.18.4 or newer**. Put `hunterbuddy-1.1.0-mc1.21.10.jar` and Meteor Client for 1.21.10 in your instance's `mods` folder. For travel and pathfinding, add [HunterBuddy Baritone](https://github.com/Likon69/hunterbuddy-baritone). For maps and waypoints, add Xaero's Minimap, Xaero's World Map and XaeroPlus. HunterBot uses all four. Install the Fabric versions for 1.21.10 and launch with Fabric. The matching map builds are XaeroPlus 2.33.1, Xaero's Minimap 26.1.4 and Xaero's World Map 1.41.2, plus [XaeroLib 1.1.0](https://chocolateminecraft.com/maven/xaero/lib/xaerolib-fabric-1.21.10/1.1.0/xaerolib-fabric-1.21.10-1.1.0.jar).
+Use **Minecraft 1.21.8** with **Java 21** and **Fabric Loader 0.18.4 or newer**. Put `hunterbuddy-1.1.0-mc1.21.8.jar` and Meteor Client for 1.21.8 in your instance's `mods` folder. For travel and pathfinding, add [HunterBuddy Baritone](https://github.com/Likon69/hunterbuddy-baritone). For maps and waypoints, add Xaero's Minimap, Xaero's World Map and XaeroPlus. HunterBot uses all four. Install the Fabric versions for 1.21.8 and launch with Fabric. The matching map builds are XaeroPlus 2.33.1, Xaero's Minimap 26.1.4 and Xaero's World Map 1.41.2, plus [XaeroLib 1.1.0](https://chocolateminecraft.com/maven/xaero/lib/xaerolib-fabric-1.21.8/1.1.0/xaerolib-fabric-1.21.8-1.1.0.jar).
 
 ## HunterBot
 
@@ -243,9 +243,9 @@ Java 21 is required. Use the included Gradle wrapper:
 .\gradlew.bat build
 ```
 
-On macOS or Linux, run `bash ./gradlew build`. Gradle downloads the pinned Minecraft 1.21.10 map dependencies from Modrinth and Xaero's Maven repository.
+On macOS or Linux, run `bash ./gradlew build`. Gradle downloads the pinned Minecraft 1.21.8 map dependencies from Modrinth and Xaero's Maven repository.
 
-The built addon JAR is written to `build/libs/hunterbuddy-1.1.0-mc1.21.10.jar`.
+The built addon JAR is written to `build/libs/hunterbuddy-1.1.0-mc1.21.8.jar`.
 
 ## Credits and provenance
 

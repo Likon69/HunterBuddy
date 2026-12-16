@@ -30,7 +30,7 @@ public final class GroundItemLabels {
     }
 
     public void render(Render2DEvent event) {
-        Vec3d player = MeteorClient.mc.player.getEntityPos();
+        Vec3d player = MeteorClient.mc.player.getPos();
         for (ItemEntity item : closestItems(player)) draw(event, item, player);
     }
 
@@ -39,9 +39,9 @@ public final class GroundItemLabels {
         for (Entity entity : MeteorClient.mc.world.getEntities()) {
             if (!(entity instanceof ItemEntity item)) continue;
             if (!settings.trackedItems.get().contains(item.getStack().getItem())) continue;
-            if (item.getEntityPos().distanceTo(player) > MIN_DISTANCE) items.add(item);
+            if (item.getPos().distanceTo(player) > MIN_DISTANCE) items.add(item);
         }
-        items.sort(Comparator.comparingDouble(item -> item.getEntityPos().squaredDistanceTo(player)));
+        items.sort(Comparator.comparingDouble(item -> item.getPos().squaredDistanceTo(player)));
         return items.subList(0, Math.min(MAX_LABELS, items.size()));
     }
 

@@ -37,7 +37,7 @@ public final class PlayerRangeWatch {
     public void tick() {
         Map<UUID, PlayerEntity> present = presentPlayers();
         for (Map.Entry<UUID, PlayerEntity> entry : present.entrySet()) {
-            if (!tracked.contains(entry.getKey()) && isReportable(entry.getValue().getGameProfile().name())) {
+            if (!tracked.contains(entry.getKey()) && isReportable(entry.getValue().getGameProfile().getName())) {
                 announceEntry(entry.getValue());
             }
         }
@@ -53,7 +53,7 @@ public final class PlayerRangeWatch {
         for (PlayerEntity player : MeteorClient.mc.world.getPlayers()) {
             if (PlayerIdentity.isSelf(player)) continue;
             present.put(player.getUuid(), player);
-            names.put(player.getUuid(), player.getGameProfile().name());
+            names.put(player.getUuid(), player.getGameProfile().getName());
         }
         return present;
     }
@@ -63,7 +63,7 @@ public final class PlayerRangeWatch {
     }
 
     private void announceEntry(PlayerEntity player) {
-        String name = player.getGameProfile().name();
+        String name = player.getGameProfile().getName();
         BlockPos position = player.getBlockPos();
         boolean withGear = settings.playerEquipment.get();
         String gear = withGear ? PlayerEquipment.describe(player) : "";
@@ -102,7 +102,7 @@ public final class PlayerRangeWatch {
 
     private String departedName(UUID id) {
         PlayerListEntry entry = MeteorClient.mc.getNetworkHandler().getPlayerListEntry(id);
-        if (entry != null) return entry.getProfile().name();
+        if (entry != null) return entry.getProfile().getName();
         return names.getOrDefault(id, id.toString());
     }
 

@@ -45,7 +45,7 @@ public final class PetHudCapture {
     public static void finish() {
         capturing = false;
         PetSurfaces surfaces = PetSurfaces.INSTANCE;
-        if (!surfaces.enabled || !surfaces.meteor || MeteorClient.mc.options.hudHidden || MeteorClient.mc.debugHudEntryList.isF3Enabled()) return;
+        if (!surfaces.enabled || !surfaces.meteor || MeteorClient.mc.options.hudHidden || MeteorClient.mc.getDebugHud().shouldShowDebugHud()) return;
         Hud hud = Hud.get();
         if (hud == null || !hud.active || ((PetHudAccess) hud).hunterbuddy$shouldHideHud()) return;
         List<HudElement> elements = ((PetHudAccess) hud).hunterbuddy$elements();

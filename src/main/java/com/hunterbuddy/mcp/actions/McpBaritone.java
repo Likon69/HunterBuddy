@@ -115,7 +115,7 @@ public final class McpBaritone {
             BlockPos pos = rendered.getGoalPos(); JsonObject target = positions.json(pos.toCenterPos());
             var player = MinecraftClient.getInstance().player;
             if (goal instanceof GoalXZ) { target.remove("y"); result.addProperty("distance", Math.hypot(player.getX() - pos.getX(), player.getZ() - pos.getZ())); }
-            else result.addProperty("distance", player.getEntityPos().distanceTo(pos.toCenterPos()));
+            else result.addProperty("distance", player.getPos().distanceTo(pos.toCenterPos()));
             result.add("goal", target);
         }
         else result.add("goal", JsonNull.INSTANCE);

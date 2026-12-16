@@ -452,7 +452,7 @@ public class WaypointFollower extends Module {
         this.clearLanding();
         this.waypointsCompletedThisSession = 0;
         this.totalDistanceTraveled = 0.0;
-        this.lastPlayerPos = mc.player.getEntityPos();
+        this.lastPlayerPos = mc.player.getPos();
     }
 
     private void resetRouteList() {
@@ -754,7 +754,7 @@ public class WaypointFollower extends Module {
 
     private BlockPos getClosestWaypoint() {
         if (mc.player == null) return null;
-        Vec3d at = mc.player.getEntityPos();
+        Vec3d at = mc.player.getPos();
         BlockPos closest = null;
         double closestDistance = Double.MAX_VALUE;
         for (BlockPos waypoint : this.waypointsToFollow) {
@@ -1006,7 +1006,7 @@ public class WaypointFollower extends Module {
 
     private void completeBaritoneArrival(BlockPos waypoint) {
         if (mc.player == null) return;
-        Vec3d at = mc.player.getEntityPos();
+        Vec3d at = mc.player.getPos();
         double distance = Math.hypot(at.getX() - this.toGoalCoord(waypoint.getX()),
             at.getZ() - this.toGoalCoord(waypoint.getZ()));
         if (distance > this.reach()) return;
@@ -1095,7 +1095,7 @@ public class WaypointFollower extends Module {
         if (waypoint == null || mc.player == null) return;
         Vec3d target = new Vec3d(this.toNetherCoord(waypoint.getX()), waypoint.getY(), this.toNetherCoord(waypoint.getZ()));
         this.rotateYawTowards(target);
-        if (this.getHorizontalDistance(mc.player.getEntityPos(), target) >= this.reach()) return;
+        if (this.getHorizontalDistance(mc.player.getPos(), target) >= this.reach()) return;
         this.removeCurrentWaypoint(waypoint);
         this.celebrateWhenManualRouteEnds();
     }
@@ -1151,7 +1151,7 @@ public class WaypointFollower extends Module {
 
     private void finishIfArrived(BlockPos waypoint) {
         Vec3d target = this.getAdjustedWaypointPos(waypoint);
-        if (this.getHorizontalDistance(mc.player.getEntityPos(), target) >= this.reachDistance.get()) return;
+        if (this.getHorizontalDistance(mc.player.getPos(), target) >= this.reachDistance.get()) return;
         if (this.handOverLanding(waypoint)) return;
         this.removeCurrentWaypoint(waypoint);
         if (!this.waypointsToFollow.isEmpty()) return;
@@ -1172,7 +1172,7 @@ public class WaypointFollower extends Module {
         if (mc.player == null) return;
         Vec3d target = this.getAdjustedWaypointPos(nextWaypoint);
         this.rotateYawTowards(target);
-        if (this.getHorizontalDistance(mc.player.getEntityPos(), target) >= this.reachDistance.get()) return;
+        if (this.getHorizontalDistance(mc.player.getPos(), target) >= this.reachDistance.get()) return;
         this.removeCurrentWaypoint(nextWaypoint);
         this.celebrateWhenManualRouteEnds();
     }
@@ -1271,7 +1271,7 @@ public class WaypointFollower extends Module {
         this.waypointsToFollow.clear();
         this.waypointLoadRetries = 0;
         this.waypointsFullyLoaded = false;
-        this.lastPlayerPos = mc.player.getEntityPos();
+        this.lastPlayerPos = mc.player.getPos();
         this.startAsyncWaypointLoad();
     }
 
@@ -1290,7 +1290,7 @@ public class WaypointFollower extends Module {
     }
 
     private void trackTravel() {
-        Vec3d now = mc.player.getEntityPos();
+        Vec3d now = mc.player.getPos();
         if (this.lastPlayerPos != null) this.accumulateTravel(now);
         this.lastPlayerPos = now;
     }
@@ -1388,7 +1388,7 @@ public class WaypointFollower extends Module {
     private void appendDistance(StringBuilder info) {
         BlockPos next = this.getNextWaypoint();
         if (next == null || mc.player == null) return;
-        double distance = this.getHorizontalDistance(mc.player.getEntityPos(), this.getAdjustedWaypointPos(next));
+        double distance = this.getHorizontalDistance(mc.player.getPos(), this.getAdjustedWaypointPos(next));
         info.append(" - ").append(String.format("%.0f", distance)).append("m");
     }
 
@@ -2666,7 +2666,7 @@ public class WaypointFollower extends Module {
      * world file on every mark is the thing that used to freeze the game.
      */
     private void recordBreadcrumb(ClientPlayerEntity player) {
-        Vec3d at = player.getEntityPos();
+        Vec3d at = player.getPos();
         double owX = at.getX() * 8.0;
         double owZ = at.getZ() * 8.0;
 
@@ -2734,7 +2734,7 @@ public class WaypointFollower extends Module {
 
     private void addHuntWaypoint(WaypointSet set, String prefix, int number, int x, int z) {
         String symbol = prefix.isEmpty() ? "H" : String.valueOf(Character.toUpperCase(prefix.charAt(0)));
-        int y = mc.player == null ? 64 : (int) mc.player.getEntityPos().getY();
+        int y = mc.player == null ? 64 : (int) mc.player.getPos().getY();
         set.add(new Waypoint(x, y, z, prefix + number, symbol, 14, 0, false));
     }
 
@@ -2834,7 +2834,7 @@ public class WaypointFollower extends Module {
     public double hudDistance() {
         Vec3d target = this.hudTargetPos();
         if (target == null || mc.player == null) return -1.0;
-        return this.getHorizontalDistance(mc.player.getEntityPos(), target);
+        return this.getHorizontalDistance(mc.player.getPos(), target);
     }
 
     /** Yaw toward the current waypoint, or NaN without one. */
@@ -2857,7 +2857,7 @@ public class WaypointFollower extends Module {
     }
 
     private float hudYawToward(Vec3d target) {
-        Vec3d at = mc.player.getEntityPos();
+        Vec3d at = mc.player.getPos();
         return (float) (Math.atan2(target.getZ() - at.getZ(), target.getX() - at.getX()) * 180.0 / Math.PI) - 90.0F;
     }
 

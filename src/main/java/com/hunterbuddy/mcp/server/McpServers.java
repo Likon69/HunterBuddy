@@ -40,7 +40,7 @@ public final class McpServers {
         var mc = MinecraftClient.getInstance();
         if (mc.world == null) throw new IllegalArgumentException("no world open");
         var parent = mc.currentScreen == null ? new GameMenuScreen(true) : mc.currentScreen;
-        mc.getAbuseReportContext().tryShowDraftScreen(mc, parent, () -> mc.disconnect(ClientWorld.QUITTING_MULTIPLAYER_TEXT), true);
+        mc.getAbuseReportContext().tryShowDraftScreen(mc, parent, () -> GameMenuScreen.disconnect(mc, ClientWorld.QUITTING_MULTIPLAYER_TEXT), true);
         return state(mc);
     }
     private static JsonObject state(MinecraftClient client) {

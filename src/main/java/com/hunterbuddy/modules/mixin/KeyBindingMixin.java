@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class KeyBindingMixin {
     @Final
     @Shadow
-    private String id;
+    private String translationKey;
     @Unique
     private ElytraBounce hunterBuddy$bounce;
 
@@ -26,7 +26,7 @@ public abstract class KeyBindingMixin {
         if (this.hunterBuddy$bounce == null) this.hunterBuddy$bounce = modules.get(ElytraBounce.class);
         ElytraBounce bounce = this.hunterBuddy$bounce;
         if (bounce == null || !bounce.isActive() || !bounce.enabled()) return;
-        Boolean held = bounce.keyOverride(this.id);
+        Boolean held = bounce.keyOverride(this.translationKey);
         if (held != null) cir.setReturnValue(held);
     }
 }

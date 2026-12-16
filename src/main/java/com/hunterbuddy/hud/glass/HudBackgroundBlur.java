@@ -17,7 +17,6 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import meteordevelopment.meteorclient.MeteorClient;
-import meteordevelopment.meteorclient.renderer.FixedUniformStorage;
 import meteordevelopment.meteorclient.renderer.MeshRenderer;
 import meteordevelopment.meteorclient.renderer.MeteorRenderPipelines;
 import meteordevelopment.meteorclient.renderer.MeteorVertexFormats;
@@ -48,8 +47,8 @@ public final class HudBackgroundBlur implements AutoCloseable {
     private final Framebuffer[] targets = new Framebuffer[3];
     private final GpuBufferSlice[] blurData = new GpuBufferSlice[3];
     private final MaskData mask = new MaskData();
-    private FixedUniformStorage<DownData> downUniforms;
-    private FixedUniformStorage<MaskData> maskUniforms;
+    private DynamicUniformStorage<DownData> downUniforms;
+    private DynamicUniformStorage<MaskData> maskUniforms;
     private static final int MASK_SLOTS = 6;
     private static int revision;
     private final BlurCadence cadence;
@@ -121,13 +120,13 @@ public final class HudBackgroundBlur implements AutoCloseable {
                 pass.enableScissor(left, main.textureHeight - bottom, Math.max(0, right - left), Math.max(0, bottom - top));
                 pass.setUniform("MaskData", maskSlice);
                 pass.bindSampler("u_Texture", targets[0].getColorAttachmentView());
-                pass.setVertexBuffer(0, FullScreenRenderer.vbo);
-                pass.setIndexBuffer(FullScreenRenderer.ibo, VertexFormat.IndexType.INT);
+                pass.setVertexBuffer(0, FullScreenRenderer.mesh.getVertexBuffer());
+                pass.setIndexBuffer(FullScreenRenderer.mesh.getIndexBuffer(), VertexFormat.IndexType.INT);
                 pass.drawIndexed(0, 0, 6, 1);
             }
             return;
         }
-        MeshRenderer.begin().attachments(main).pipeline(MASK).fullscreen()
+        MeshRenderer.begin().attachments(main).pipeline(MASK).mesh(FullScreenRenderer.mesh)
             .uniform("MaskData", maskUniforms.write(mask))
             .sampler("u_Texture", targets[0].getColorAttachmentView())
             .end();
@@ -150,8 +149,8 @@ public final class HudBackgroundBlur implements AutoCloseable {
                     Math.max(1, main.textureHeight >> i), false);
                 targets[i].setFilter(FilterMode.LINEAR);
             }
-            downUniforms = new FixedUniformStorage<>("HunterBuddy ModuleToast BlurData", 16, 3);
-            maskUniforms = new FixedUniformStorage<>("HunterBuddy ModuleToast MaskData", 32, MASK_SLOTS);
+            downUniforms = new DynamicUniformStorage<>("HunterBuddy ModuleToast BlurData", 16, 3);
+            maskUniforms = new DynamicUniformStorage<>("HunterBuddy ModuleToast MaskData", 32, MASK_SLOTS);
             loadedStrength = 0;
         }
         if (loadedStrength != strength) {
@@ -174,7 +173,7 @@ public final class HudBackgroundBlur implements AutoCloseable {
         FilterMode previousFilter = source.filterMode;
         source.setFilter(FilterMode.LINEAR);
         try {
-            MeshRenderer.begin().attachments(targets[target]).pipeline(pipeline).fullscreen()
+            MeshRenderer.begin().attachments(targets[target]).pipeline(pipeline).mesh(FullScreenRenderer.mesh)
                 .uniform("BlurData", blurData[target])
                 .sampler("u_Texture", source.getColorAttachmentView())
                 .end();

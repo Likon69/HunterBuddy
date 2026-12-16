@@ -4,11 +4,10 @@ import com.hunterbuddy.modules.messenger.Messenger;
 import com.hunterbuddy.chatdock.ChatDock;
 import com.hunterbuddy.modules.messenger.ui.MessengerOverlay;
 import com.hunterbuddy.modules.messenger.ui.Pointer;
-import net.minecraft.client.gui.Click;
+import com.hunterbuddy.gui.input.DoubleClick;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ChatScreen;
 import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.client.input.KeyInput;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -24,6 +23,9 @@ public abstract class ChatScreenOverlayMixin {
 
     @Unique
     private boolean hunterBuddy$ownsInput;
+
+    @Unique
+    private final DoubleClick hunterBuddy$doubleClick = new DoubleClick();
 
     @Unique
     private static MessengerOverlay hunterBuddy$overlay() {
@@ -44,15 +46,16 @@ public abstract class ChatScreenOverlayMixin {
     }
 
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
-    private void hunterBuddy$click(Click click, boolean doubled, CallbackInfoReturnable<Boolean> cir) {
-        if (ChatDock.INSTANCE.click(Pointer.fromGui(click.x()), Pointer.fromGui(click.y()), click.button())) {
+    private void hunterBuddy$click(double mouseX, double mouseY, int button, CallbackInfoReturnable<Boolean> cir) {
+        boolean doubled = hunterBuddy$doubleClick.press(button);
+        if (ChatDock.INSTANCE.click(Pointer.fromGui(mouseX), Pointer.fromGui(mouseY), button)) {
             cir.setReturnValue(true);
             return;
         }
         MessengerOverlay overlay = hunterBuddy$overlay();
         if (overlay == null) return;
 
-        if (overlay.mouseClicked(Pointer.fromGui(click.x()), Pointer.fromGui(click.y()), click.button(), doubled)) {
+        if (overlay.mouseClicked(Pointer.fromGui(mouseX), Pointer.fromGui(mouseY), button, doubled)) {
             cir.setReturnValue(true);
         }
     }
@@ -72,15 +75,15 @@ public abstract class ChatScreenOverlayMixin {
     }
 
     @Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
-    private void hunterBuddy$key(KeyInput input, CallbackInfoReturnable<Boolean> cir) {
-        if (ChatDock.INSTANCE.key(input.key(), input.modifiers())) {
+    private void hunterBuddy$key(int keyCode, int scanCode, int modifiers, CallbackInfoReturnable<Boolean> cir) {
+        if (ChatDock.INSTANCE.key(keyCode, modifiers)) {
             cir.setReturnValue(true);
             return;
         }
         MessengerOverlay overlay = hunterBuddy$overlay();
         if (overlay == null) return;
 
-        if (overlay.keyPressed(input.key(), input.modifiers())) {
+        if (overlay.keyPressed(keyCode, modifiers)) {
             cir.setReturnValue(true);
         }
     }

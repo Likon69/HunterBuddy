@@ -15,11 +15,11 @@ import meteordevelopment.meteorclient.gui.widgets.containers.WWindow;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.utils.Utils;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 
 import java.util.ArrayList;
 import java.util.List;
+import meteordevelopment.meteorclient.gui.widgets.containers.WView;
 
 public class HbModulesScreen extends ModulesScreen {
     private final List<HbModuleEntry> expanded = new ArrayList<>();
@@ -121,14 +121,21 @@ public class HbModulesScreen extends ModulesScreen {
     }
 
     @Override
-    public boolean mouseClicked(Click click, boolean doubled) {
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (!locked) {
             prune();
             for (HbModuleEntry entry : expanded) {
-                if (entry.mouseOver && entry.getView().mouseOver) clipboardTarget = entry;
+                if (entry.mouseOver && isViewHovered(entry)) clipboardTarget = entry;
             }
         }
-        return super.mouseClicked(click, doubled);
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    private static boolean isViewHovered(WWidget widget) {
+        for (WWidget parent = widget.parent; parent != null; parent = parent.parent) {
+            if (parent instanceof WView view) return view.mouseOver;
+        }
+        return false;
     }
 
     @Override
@@ -209,24 +216,24 @@ public class HbModulesScreen extends ModulesScreen {
         }
 
         @Override
-        public boolean mouseClicked(Click click, boolean doubled) {
-            captured = hit(click.x(), click.y());
+        public boolean mouseClicked(double mouseX, double mouseY, int button, boolean used) {
+            captured = hit(mouseX, mouseY);
             if (captured != null) raise(captured);
-            mouseMoved(click.x(), click.y(), click.x(), click.y());
+            mouseMoved(mouseX, mouseY, mouseX, mouseY);
             for (WWindow window : windows) {
-                if (window != captured && window.isFocused()) window.mouseClicked(click, doubled);
+                if (window != captured) window.mouseClicked(mouseX, mouseY, button, true);
             }
             if (captured == null) return false;
-            captured.mouseClicked(click, doubled);
+            captured.mouseClicked(mouseX, mouseY, button, used);
             return true;
         }
 
         @Override
-        public boolean mouseReleased(Click click) {
+        public boolean mouseReleased(double mouseX, double mouseY, int button) {
             if (captured == null) return false;
             WWindow window = captured;
             captured = null;
-            window.mouseReleased(click);
+            window.mouseReleased(mouseX, mouseY, button);
             return true;
         }
 

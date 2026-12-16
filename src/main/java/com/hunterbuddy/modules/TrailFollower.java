@@ -477,7 +477,7 @@ public class TrailFollower extends Module {
                 }
                 boolean resuming = this.resumeValid && resumeWindowMs > 0L
                     && currentDimension.equals(this.resumeDimension)
-                    && this.mc.player.getEntityPos().distanceTo(this.resumePos) <= this.resumeMaxDistance.get()
+                    && this.mc.player.getPos().distanceTo(this.resumePos) <= this.resumeMaxDistance.get()
                     && now - this.resumeAt <= resumeWindowMs
                     && Math.abs(MathHelper.wrapDegrees(this.mc.player.getYaw() - this.resumeYaw)) <= 90.0;
                 this.initialYaw = resuming ? this.resumeYaw : this.getActualYaw(this.mc.player.getYaw());
@@ -488,7 +488,7 @@ public class TrailFollower extends Module {
                     )
                     .normalize()
                     .multiply(this.pathDistance.get());
-                Vec3d targetPos = this.mc.player.getEntityPos().add(offset);
+                Vec3d targetPos = this.mc.player.getPos().add(offset);
 
                 for (int i = 0; i < this.maxTrailLength.get().intValue() * this.startDirectionWeighting.get(); i++) {
                     this.trail.add(targetPos);
@@ -532,7 +532,7 @@ public class TrailFollower extends Module {
             this.resumeDesiredYaw = this.heading.wanted();
             this.resumeChunks = this.chunksFoundSinceStart;
             this.resumeDimension = this.mc.world.getRegistryKey();
-            this.resumePos = this.mc.player.getEntityPos();
+            this.resumePos = this.mc.player.getPos();
             this.resumeAt = System.currentTimeMillis();
             this.resumeValid = true;
         }
@@ -660,7 +660,7 @@ public class TrailFollower extends Module {
                             if (!this.trail.isEmpty()) {
                                 Vec3d baritoneTarget;
                                 if (this.netherPathMode.get() == TrailFollower.NetherPathMode.AVERAGE) {
-                                    baritoneTarget = this.offsetAlongYaw(this.mc.player.getEntityPos(), this.targetYaw, this.pathDistanceActual);
+                                    baritoneTarget = this.offsetAlongYaw(this.mc.player.getPos(), this.targetYaw, this.pathDistanceActual);
                                 } else {
                                     baritoneTarget = this.trail.getLast();
                                 }
@@ -671,7 +671,7 @@ public class TrailFollower extends Module {
                                     .setGoalAndPath(new GoalXZ((int)baritoneTarget.x, (int)baritoneTarget.z));
                             }
                         } else {
-                            Vec3d targetPos = this.offsetAlongYaw(this.mc.player.getEntityPos(), this.targetYaw, this.pathDistanceActual);
+                            Vec3d targetPos = this.offsetAlongYaw(this.mc.player.getPos(), this.targetYaw, this.pathDistanceActual);
                             BaritoneAPI.getProvider()
                                 .getPrimaryBaritone()
                                 .getCustomGoalProcess()
@@ -697,7 +697,7 @@ public class TrailFollower extends Module {
     @EventHandler
     private void onRender(Render3DEvent event) {
         if (this.started && this.debug.get()) {
-            Vec3d targetPos = this.offsetAlongYaw(this.mc.player.getEntityPos(), this.targetYaw, 10.0);
+            Vec3d targetPos = this.offsetAlongYaw(this.mc.player.getPos(), this.targetYaw, 10.0);
             event.renderer
                 .line(
                     this.mc.player.getX(),
@@ -828,8 +828,8 @@ public class TrailFollower extends Module {
                                     if (!this.trail.isEmpty()) {
                                         Vec3d averagePos = this.calculateForwardWeightedAverage(this.trail);
                                         if (averagePos != null) {
-                                            Vec3d positionVec = averagePos.subtract(this.mc.player.getEntityPos()).normalize();
-                                            Vec3d targetPos = this.mc.player.getEntityPos().add(positionVec.multiply(10.0));
+                                            Vec3d positionVec = averagePos.subtract(this.mc.player.getPos()).normalize();
+                                            Vec3d targetPos = this.mc.player.getPos().add(positionVec.multiply(10.0));
                                             double calculatedYaw = Rotations.getYaw(targetPos);
                                             double decayedWeight = this.getDecayedInitialWeight();
                                             if (decayedWeight > 0.01) {
@@ -864,7 +864,7 @@ public class TrailFollower extends Module {
         double sumX = 0.0;
         double sumZ = 0.0;
         double totalWeight = 0.0;
-        Vec3d playerPos = this.mc.player.getEntityPos();
+        Vec3d playerPos = this.mc.player.getPos();
 
         for (Vec3d pos : positions) {
             double w = TrailHeading.weight(
@@ -923,7 +923,7 @@ public class TrailFollower extends Module {
         this.info(message);
         if (!this.webhookLink.get().isEmpty()) {
             String link = this.webhookLink.get();
-            String sender = this.mc.player.getGameProfile().name();
+            String sender = this.mc.player.getGameProfile().getName();
             meteordevelopment.meteorclient.utils.network.MeteorExecutor.execute(() -> Utils.sendWebhook(link, "TrailFollower", message, null, sender));
         }
     }

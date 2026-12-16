@@ -15,7 +15,7 @@ import java.util.Set;
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.events.game.GameLeftEvent;
 import meteordevelopment.meteorclient.events.meteor.KeyEvent;
-import meteordevelopment.meteorclient.events.meteor.MouseClickEvent;
+import meteordevelopment.meteorclient.events.meteor.MouseButtonEvent;
 import meteordevelopment.meteorclient.events.packets.InventoryEvent;
 import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.gui.GuiTheme;
@@ -330,15 +330,15 @@ public final class SorterSetup {
     @EventHandler
     private void onKey(KeyEvent event) {
         if (!owner.isActive() && mc.currentScreen == null && event.action == KeyAction.Release
-            && owner.tagKey().matches(event.input)) {
+            && owner.tagKey().matches(true, event.key, event.modifiers)) {
             tag();
         }
     }
 
     @EventHandler
-    private void onMouse(MouseClickEvent event) {
+    private void onMouse(MouseButtonEvent event) {
         if (!owner.isActive() && mc.currentScreen == null && event.action == KeyAction.Release
-            && owner.tagKey().matches(event.input)) {
+            && owner.tagKey().matches(false, event.button, 0)) {
             tag();
         }
     }

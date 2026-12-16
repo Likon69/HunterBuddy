@@ -21,7 +21,7 @@ final class HbTextBatches {
 
     void add(GuiRenderer renderer, String text, double x, double y, double size, Color color, boolean strong, double alpha) {
         if (text.isEmpty()) return;
-        Scissor scissor = ((GuiRendererScissorAccessor) (Object) renderer).hunterbuddy$getScissorStack().top();
+        Scissor scissor = ((GuiRendererScissorAccessor) (Object) renderer).hunterbuddy$getScissorStack().peek();
         Zone zone = zones.get(scissor);
         if (zone == null) {
             zone = new Zone();

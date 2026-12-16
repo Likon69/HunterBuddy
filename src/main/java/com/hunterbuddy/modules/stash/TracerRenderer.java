@@ -23,7 +23,7 @@ public final class TracerRenderer {
 
     public void render(Render3DEvent event) {
         if (board.isEmpty() || MeteorClient.mc.player == null) return;
-        Vec3d viewer = MeteorClient.mc.player.getEntityPos();
+        Vec3d viewer = MeteorClient.mc.player.getPos();
         board.removeNear(viewer, settings.hideAtDistance.get());
         if (!settings.renderTracer.get() && !settings.renderColumn.get()) return;
         for (Vec3d point : board.all().values()) {

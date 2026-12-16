@@ -53,7 +53,7 @@ public class SprintStage extends Stage {
         }
 
         boolean isAlreadyWithin = targetPosition.isWithinDistance(
-            getPlayer().getEntityPos(),
+            getPlayer().getPos(),
             super.mainModule.baritoneStopDistance.get()
         );
 
@@ -96,7 +96,7 @@ public class SprintStage extends Stage {
         BlockPos origin = target.getBlockPos();
         var world = client.world;
         var box = target.getBoundingBox();
-        Vec3d playerPosition = getPlayer().getEntityPos();
+        Vec3d playerPosition = getPlayer().getPos();
         BlockPos best = null;
         double bestDistance = Double.POSITIVE_INFINITY;
         for (int x = -2; x <= 2; x++) {

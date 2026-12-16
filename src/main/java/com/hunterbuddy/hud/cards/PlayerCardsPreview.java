@@ -2,7 +2,7 @@ package com.hunterbuddy.hud.cards;
 
 import java.util.List;
 import net.minecraft.client.util.DefaultSkinHelper;
-import net.minecraft.entity.player.SkinTextures;
+import net.minecraft.client.util.SkinTextures;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 

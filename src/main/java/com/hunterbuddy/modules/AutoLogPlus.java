@@ -387,7 +387,7 @@ public class AutoLogPlus extends Module
         }
         if (logPosition.get())
         {
-            double distanceToTarget = mc.player.getEntityPos().multiply(1,0,1).distanceTo(position.get().toCenterPos().multiply(1,0,1));
+            double distanceToTarget = mc.player.getPos().multiply(1,0,1).distanceTo(position.get().toCenterPos().multiply(1,0,1));
             if (distanceToTarget < distance.get())
             {
                 logOut("Player was within " + distanceToTarget + " blocks of the target position.", stopAutoReconnect.get());
@@ -421,7 +421,7 @@ public class AutoLogPlus extends Module
                 }
                 double rangeSquared = mc.player.squaredDistanceTo(entity);
                 if (lethalCrystal.get() && entity instanceof EndCrystalEntity && rangeSquared <= crystalSquared
-                    && DamageUtils.crystalDamage(mc.player, entity.getEntityPos()) >= health) {
+                    && DamageUtils.crystalDamage(mc.player, entity.getPos()) >= health) {
                     logOut("An End crystal in range could deal lethal damage.", stopAutoReconnect.get());
                     return;
                 }

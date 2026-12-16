@@ -65,13 +65,13 @@ public final class PingSampler {
         PlayerListEntry entry = handler.getPlayerListEntry(MeteorClient.mc.player.getUuid());
         if (entry != null) return entry;
 
-        String name = MeteorClient.mc.player.getGameProfile().name();
+        String name = MeteorClient.mc.player.getGameProfile().getName();
 
         entry = handler.getPlayerListEntry(name);
         if (entry != null) return entry;
 
         for (PlayerListEntry candidate : handler.getPlayerList()) {
-            if (candidate.getProfile() != null && name.equalsIgnoreCase(candidate.getProfile().name())) {
+            if (candidate.getProfile() != null && name.equalsIgnoreCase(candidate.getProfile().getName())) {
                 return candidate;
             }
         }

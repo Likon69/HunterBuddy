@@ -10,7 +10,7 @@ import java.util.List;
 
 public class TraderUtils {
     public static VillagerEntity getNearestCleric(PlayerEntity player, List<Integer> blocked, int range) {
-        return player.getEntityWorld().getEntitiesByClass(
+        return player.getWorld().getEntitiesByClass(
                 VillagerEntity.class,
                 new Box(player.getBlockPos()).expand(range),
                 (villager) -> {

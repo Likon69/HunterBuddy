@@ -71,7 +71,7 @@ final class StackedFeature implements VanityFeature {
 
     private void outline(Render3DEvent event, Entity entity) {
         Outline.box(event, entity.getBoundingBox(), options.stackedStyle);
-        Outline.tracer(event, entity.getEntityPos().add(0.0, TRACER_HEIGHT, 0.0), options.stackedStyle);
+        Outline.tracer(event, entity.getPos().add(0.0, TRACER_HEIGHT, 0.0), options.stackedStyle);
     }
 
     private void announce(BlockPos pos, List<Entity> members) {

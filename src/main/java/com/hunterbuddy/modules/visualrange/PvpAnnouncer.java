@@ -42,13 +42,13 @@ public final class PvpAnnouncer {
         double nearestDistance = pvp.pvpRange.get();
         for (PlayerEntity player : MeteorClient.mc.world.getPlayers()) {
             if (!isCandidate(player)) continue;
-            double distance = player.getEntityPos().distanceTo(point);
+            double distance = player.getPos().distanceTo(point);
             if (distance <= nearestDistance) {
                 nearest = player;
                 nearestDistance = distance;
             }
         }
-        return nearest == null ? UNKNOWN_PLAYER : nearest.getGameProfile().name();
+        return nearest == null ? UNKNOWN_PLAYER : nearest.getGameProfile().getName();
     }
 
     private boolean isCandidate(PlayerEntity player) {

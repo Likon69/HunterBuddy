@@ -15,6 +15,6 @@ public final class PlayerIdentity {
         if (me == null) return false;
         return other == me
             || Objects.equals(other.getUuid(), me.getUuid())
-            || Objects.equals(other.getGameProfile().name(), me.getGameProfile().name());
+            || Objects.equals(other.getGameProfile().getName(), me.getGameProfile().getName());
     }
 }

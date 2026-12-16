@@ -815,7 +815,9 @@ public final class TridentFly extends Module {
 
     private <T extends PacketListener> void applyPing(T listener, Packet<T> packet) {
         if (mc.isOnThread()) packet.apply(listener);
-        else mc.getPacketApplyBatcher().add(listener, packet);
+        else mc.execute(() -> {
+            if (listener.accepts(packet)) packet.apply(listener);
+         });
     }
 
     private boolean hasSteeringInput() {

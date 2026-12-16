@@ -1,10 +1,8 @@
 package com.hunterbuddy.chatdock;
 
 import com.hunterbuddy.modules.messenger.ui.Pointer;
-import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.input.KeyInput;
 import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
 
@@ -26,9 +24,9 @@ public final class HunterBuddyScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(Click click, boolean doubled) {
-        return ChatDock.INSTANCE.click(Pointer.fromGui(click.x()), Pointer.fromGui(click.y()), click.button())
-            || super.mouseClicked(click, doubled);
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        return ChatDock.INSTANCE.click(Pointer.fromGui(mouseX), Pointer.fromGui(mouseY), button)
+            || super.mouseClicked(mouseX, mouseY, button);
     }
 
     @Override
@@ -38,9 +36,9 @@ public final class HunterBuddyScreen extends Screen {
     }
 
     @Override
-    public boolean keyPressed(KeyInput input) {
-        if (input.key() == GLFW.GLFW_KEY_ESCAPE) return super.keyPressed(input);
-        return ChatDock.INSTANCE.key(input.key(), input.modifiers()) || super.keyPressed(input);
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (keyCode == GLFW.GLFW_KEY_ESCAPE) return super.keyPressed(keyCode, scanCode, modifiers);
+        return ChatDock.INSTANCE.key(keyCode, modifiers) || super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override

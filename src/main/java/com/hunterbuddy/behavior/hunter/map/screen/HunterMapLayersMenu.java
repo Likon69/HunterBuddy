@@ -6,7 +6,7 @@ import com.hunterbuddy.behavior.hunter.map.theme.HunterMapButtonStyle;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.Click;
+import com.hunterbuddy.gui.input.Click;
 
 final class HunterMapLayersMenu implements HunterMapMenu {
     private final HunterMapLayers layers;

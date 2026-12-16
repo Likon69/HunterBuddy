@@ -40,7 +40,7 @@ final class AimMath {
     }
 
     static Vec3d hitPoint(Entity entity, RotationUtils.HitVector hit) {
-        Vec3d feet = entity.getEntityPos();
+        Vec3d feet = entity.getPos();
         Vec3d torso = feet.add(0.0, entity.getHeight() / 2.0, 0.0);
         Vec3d eyes = entity.getEyePos();
         return switch (hit) {

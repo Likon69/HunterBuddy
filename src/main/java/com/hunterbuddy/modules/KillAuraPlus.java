@@ -1208,7 +1208,7 @@ public class KillAuraPlus extends Module {
     }
 
     private Vec3d aimPoint(Entity target) {
-        Vec3d feet = target.getEntityPos();
+        Vec3d feet = target.getPos();
 
         return switch (aimAt.get()) {
             case Feet -> feet;

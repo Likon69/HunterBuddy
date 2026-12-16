@@ -18,7 +18,7 @@ public final class DetectionRenderer {
 
     public void render(Render3DEvent event) {
         if (mc.player == null) return;
-        Vec3d viewer = mc.player.getEntityPos();
+        Vec3d viewer = mc.player.getPos();
         double limit = (double) options.renderDistance.get() * options.renderDistance.get();
         for (Set<BlockPos> blocks : engine.cache().chunkBlocks()) {
             for (BlockPos pos : blocks) {

@@ -3,7 +3,7 @@ package com.hunterbuddy.behavior.hunter.map.menus;
 import com.hunterbuddy.behavior.hunter.map.controls.HunterMapTool;
 import java.util.EnumMap;
 import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.Click;
+import com.hunterbuddy.gui.input.Click;
 
 public final class HunterMapMenus {
     public enum Kind {

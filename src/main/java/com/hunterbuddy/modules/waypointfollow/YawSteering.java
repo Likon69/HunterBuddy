@@ -22,7 +22,7 @@ public final class YawSteering {
     private static void steer(Vec3d target, double deadzone, Turn turn) {
         ClientPlayerEntity player = MeteorClient.mc.player;
         if (player == null) return;
-        float targetYaw = yawToward(player.getEntityPos(), target);
+        float targetYaw = yawToward(player.getPos(), target);
         float error = MathHelper.wrapDegrees(targetYaw - player.getYaw());
         if (Math.abs(error) > deadzone) player.setYaw(turn.apply(player.getYaw(), targetYaw, error));
     }

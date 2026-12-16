@@ -126,7 +126,9 @@ public final class GlideClearHold {
       if (MeteorClient.mc.isOnThread()) {
          packet.apply(listener);
       } else {
-         MeteorClient.mc.getPacketApplyBatcher().add(listener, packet);
+         MeteorClient.mc.execute(() -> {
+            if (listener.accepts(packet)) packet.apply(listener);
+         });
       }
    }
 }

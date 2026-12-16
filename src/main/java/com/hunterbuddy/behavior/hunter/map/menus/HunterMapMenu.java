@@ -2,7 +2,7 @@ package com.hunterbuddy.behavior.hunter.map.menus;
 
 import com.hunterbuddy.behavior.hunter.map.controls.HunterMapMouse;
 import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.Click;
+import com.hunterbuddy.gui.input.Click;
 import net.minecraft.client.gui.DrawContext;
 
 public interface HunterMapMenu {

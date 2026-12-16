@@ -1654,7 +1654,7 @@ public class AutoFlyingRegear extends Module {
       }
 
       Vec3d centerTarget = Vec3d.ofCenter(this.platformCenter);
-      Vec3d playerPos = this.mc.player.getEntityPos();
+      Vec3d playerPos = this.mc.player.getPos();
       double deltaX = centerTarget.x - playerPos.x;
       double deltaZ = centerTarget.z - playerPos.z;
       double distance = Math.sqrt(deltaX * deltaX + deltaZ * deltaZ);
@@ -1892,7 +1892,7 @@ public class AutoFlyingRegear extends Module {
                BlockPos above = pos.up();
                BlockState aboveState = this.mc.world.getBlockState(above);
                if (!aboveState.isReplaceable() && !aboveState.isAir() && this.hMine != null && this.hMine.isActive()) {
-                  Vec3d playerPos = this.mc.player.getEntityPos();
+                  Vec3d playerPos = this.mc.player.getPos();
                   Vec3d blockCenter = Vec3d.ofCenter(above);
                   double dx = playerPos.x - blockCenter.x;
                   double dy = playerPos.y + this.mc.player.getEyeHeight(this.mc.player.getPose()) - blockCenter.y;
@@ -1957,7 +1957,7 @@ public class AutoFlyingRegear extends Module {
                this.currentBlockIndex = 0;
                this.platformPlacementAttempts.clear();
                Vec3d centerTarget = Vec3d.ofCenter(this.platformCenter);
-               Vec3d playerPos = this.mc.player.getEntityPos();
+               Vec3d playerPos = this.mc.player.getPos();
                double distance = Math.sqrt(
                   Math.pow(centerTarget.x - playerPos.x, 2.0) + Math.pow(centerTarget.z - playerPos.z, 2.0)
                );
@@ -2017,7 +2017,7 @@ public class AutoFlyingRegear extends Module {
    private void handleCreatingWalls() {
       if (!this.wallsStarted) {
          Vec3d centerTarget = Vec3d.ofCenter(this.platformCenter);
-         Vec3d playerPos = this.mc.player.getEntityPos();
+         Vec3d playerPos = this.mc.player.getPos();
          double distance = Math.sqrt(
             Math.pow(centerTarget.x - playerPos.x, 2.0) + Math.pow(centerTarget.z - playerPos.z, 2.0)
          );
@@ -2250,7 +2250,7 @@ public class AutoFlyingRegear extends Module {
    }
 
    private Direction faceFromEye(BlockPos pos) {
-      Vec3d playerPos = this.mc.player.getEntityPos();
+      Vec3d playerPos = this.mc.player.getPos();
       Vec3d blockCenter = Vec3d.ofCenter(pos);
       double dx = playerPos.x - blockCenter.x;
       double dy = playerPos.y + this.mc.player.getEyeHeight(this.mc.player.getPose()) - blockCenter.y;
@@ -2459,7 +2459,7 @@ public class AutoFlyingRegear extends Module {
       } else {
          if (this.stateTickCounter == 1) {
             Vec3d targetCenter = Vec3d.ofCenter(this.platformCenter);
-            Vec3d playerPos = this.mc.player.getEntityPos();
+            Vec3d playerPos = this.mc.player.getPos();
             double distance = Math.sqrt(
                Math.pow(targetCenter.x - playerPos.x, 2.0) + Math.pow(targetCenter.z - playerPos.z, 2.0)
             );
@@ -2649,7 +2649,7 @@ public class AutoFlyingRegear extends Module {
    private void handleOpeningEchest() {
       BlockPos standPos = this.echestPos.add(-1, -1, 0);
       Vec3d targetCenter = Vec3d.ofCenter(standPos.up());
-      Vec3d playerPos = this.mc.player.getEntityPos();
+      Vec3d playerPos = this.mc.player.getPos();
       double distance = playerPos.distanceTo(targetCenter);
       if (distance > 0.3) {
          if (this.stateTickCounter == 1) {
@@ -2919,7 +2919,7 @@ public class AutoFlyingRegear extends Module {
 
    private boolean centerOnPlatform(String label) {
       Vec3d targetCenter = Vec3d.ofCenter(this.platformCenter);
-      Vec3d playerPos = this.mc.player.getEntityPos();
+      Vec3d playerPos = this.mc.player.getPos();
       double deltaX = targetCenter.x - playerPos.x;
       double deltaZ = targetCenter.z - playerPos.z;
       double horizontalDistance = Math.sqrt(deltaX * deltaX + deltaZ * deltaZ);
@@ -3690,7 +3690,7 @@ public class AutoFlyingRegear extends Module {
    private void handleOpeningEchestReturn() {
       BlockPos standPos = this.echestPos.add(-1, -1, 0);
       Vec3d targetCenter = Vec3d.ofCenter(standPos.up());
-      Vec3d playerPos = this.mc.player.getEntityPos();
+      Vec3d playerPos = this.mc.player.getPos();
       double distance = playerPos.distanceTo(targetCenter);
       if (distance > 0.3) {
          if (this.stateTickCounter == 1) {
@@ -4597,7 +4597,7 @@ public class AutoFlyingRegear extends Module {
                return;
             }
 
-            Vec3d playerPos = this.mc.player.getEntityPos();
+            Vec3d playerPos = this.mc.player.getPos();
             Vec3d blockCenter = Vec3d.ofCenter(pos);
             double dx = playerPos.x - blockCenter.x;
             double dy = playerPos.y + this.mc.player.getEyeHeight(this.mc.player.getPose()) - blockCenter.y;

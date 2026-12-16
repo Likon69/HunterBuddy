@@ -296,7 +296,7 @@ public class Messenger extends Module {
 
     public void openChat(String peer) {
         conversation(peer);
-        mc.setScreen(new ChatScreen("", false));
+        mc.setScreen(new ChatScreen(""));
         overlay.openWindow(peer, false);
     }
 

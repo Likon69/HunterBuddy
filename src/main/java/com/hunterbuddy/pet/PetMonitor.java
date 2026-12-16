@@ -58,7 +58,7 @@ public final class PetMonitor {
         var players = mc.world.getPlayers();
         for (int i = 0; i < players.size(); i++) {
             PlayerEntity player = players.get(i);
-            if (player == mc.player || Friends.get().get(player.getGameProfile().name()) != null) continue;
+            if (player == mc.player || Friends.get().get(player.getGameProfile().getName()) != null) continue;
             if (closeEnough(mc.player.squaredDistanceTo(player), dangerRange)) { close = true; break; }
         }
         danger = close;

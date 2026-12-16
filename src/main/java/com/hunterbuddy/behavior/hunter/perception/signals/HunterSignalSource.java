@@ -134,7 +134,7 @@ public final class HunterSignalSource {
     @EventHandler
     private void added(EntityAddedEvent event) {
         Frame current = frame;
-        if (current != null && event.entity.getEntityWorld() == client.world) track(current, event.entity.getId());
+        if (current != null && event.entity.getWorld() == client.world) track(current, event.entity.getId());
     }
 
     @EventHandler

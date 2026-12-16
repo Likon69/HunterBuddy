@@ -14,6 +14,7 @@ import net.minecraft.client.gl.Framebuffer;
 import net.minecraft.client.gl.SimpleFramebuffer;
 import net.minecraft.client.world.ClientWorld;
 import org.joml.Vector4f;
+import meteordevelopment.meteorclient.renderer.FullScreenRenderer;
 
 public final class SkyboxRenderer {
     private static final float TICKS_PER_DAY = 24000.0f;
@@ -55,14 +56,14 @@ public final class SkyboxRenderer {
             MeshRenderer.begin()
                 .attachments(target)
                 .pipeline(HbRenderPipelines.SKYBOX)
-                .fullscreen()
+                .mesh(FullScreenRenderer.mesh)
                 .uniform("SkyData", sky)
                 .end();
             if (target != mc.getFramebuffer()) {
                 MeshRenderer.begin()
                     .attachments(mc.getFramebuffer())
                     .pipeline(HbRenderPipelines.SKYBOX_UPSCALE)
-                    .fullscreen()
+                    .mesh(FullScreenRenderer.mesh)
                     .sampler("SkyTexture", target.getColorAttachmentView())
                     .end();
             }

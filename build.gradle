@@ -46,10 +46,10 @@ dependencies {
     modImplementation "com.github.ben-manes.caffeine:caffeine:3.1.8"
     modImplementation files("libs/LambdaEvents-2.4.2.jar")
     modImplementation "com.google.code.gson:gson:2.10.1"
-    modImplementation "xaero.lib:xaerolib-fabric-1.21.10:1.1.0"
-    modImplementation "maven.modrinth:xaeroplus:vio5eyIx"
-    modImplementation "maven.modrinth:xaeros-minimap:nOC5YfLm"
-    modImplementation "maven.modrinth:xaeros-world-map:HvDSoIwh"
+    modImplementation "xaero.lib:xaerolib-fabric-1.21.8:1.1.0"
+    modImplementation "maven.modrinth:xaeroplus:nfwF7mt2"
+    modImplementation "maven.modrinth:xaeros-minimap:aKjeW0tQ"
+    modImplementation "maven.modrinth:xaeros-world-map:PBlogZtD"
 }
 
 loom {

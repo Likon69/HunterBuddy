@@ -120,7 +120,7 @@ public class TimerPace {
             return;
         }
 
-        Vec3d pos = mc.player.getEntityPos();
+        Vec3d pos = mc.player.getPos();
         if (lastPos != null) {
             double dx = pos.x - lastPos.x;
             double dz = pos.z - lastPos.z;

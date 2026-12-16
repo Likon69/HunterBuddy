@@ -684,7 +684,7 @@ public class OldChunkNotifier extends Module {
             return;
         }
 
-        String playerName = mc.player != null ? mc.player.getGameProfile().name() : "Unknown";
+        String playerName = mc.player != null ? mc.player.getGameProfile().getName() : "Unknown";
         String json = buildWebhookJson(anchor, cluster, playerName, pingId);
         long deliveryId = nextWebhookDeliveryId++;
         Delivery delivery = new Delivery(anchor, cluster.size());
@@ -740,7 +740,7 @@ public class OldChunkNotifier extends Module {
         String pingId = null;
         if (ping.get() && discordId.get().trim().matches("\\d+")) pingId = discordId.get().trim();
 
-        String playerName = mc.player != null ? mc.player.getGameProfile().name() : "Unknown";
+        String playerName = mc.player != null ? mc.player.getGameProfile().getName() : "Unknown";
         String json = buildWebhookJson(delivery.anchor, cluster, playerName, pingId);
         URI editUri = URI.create(webhookUri.toString() + "/messages/" + delivery.messageId);
         int size = cluster.size();

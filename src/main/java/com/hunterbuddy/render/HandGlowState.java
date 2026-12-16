@@ -6,28 +6,10 @@ import com.hunterbuddy.modules.Shader;
 import meteordevelopment.meteorclient.mixininterface.IWorldRenderer;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import net.minecraft.client.gl.Framebuffer;
+import net.minecraft.client.render.OutlineVertexConsumerProvider;
+import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.util.math.ColorHelper;
 
-/**
- * Makes the first-person hand (held item + arm) participate in the vanilla
- * entity-outline pass, so the {@link Shader} module's outline and glow cover it
- * like Future 3.0 does.
- *
- * <p>Vanilla already knows how to do this: every render command carries an
- * {@code outlineColor}, and {@code ItemCommandRenderer} /
- * {@code ModelCommandRenderer} re-render the command into the shared
- * {@code OutlineVertexConsumerProvider} whenever that colour is non-zero. The
- * hand simply always submits {@code 0}. So we:
- * <ol>
- *   <li>redirect the outline render target to {@link HbGlowShader}'s capture for
- *       the whole window in which {@code GameRenderer.renderHand} submits,</li>
- *   <li>rewrite the outline colour of every command submitted inside it,</li>
- *   <li>drain the outline provider once the hand has been dispatched, still
- *       inside that window.</li>
- * </ol>
- * {@link HbGlowShader} then picks the hand up with everything else. Vanilla's own
- * outline is not involved: {@code WorldRendererOutlineMixin} suppresses both its
- * sobel pass and its blit while the module is compositing.
- */
 public final class HandGlowState {
     private static boolean submitting;
     private static int color;
@@ -42,12 +24,6 @@ public final class HandGlowState {
         // skips the AFTER injection and leaves two states orphaned. Both are
         // cleared here so a single broken frame cannot poison every frame after
         // it.
-        //
-        // The stuck flag is the worse of the two: end() lives in that same
-        // skipped injection, and while it stays armed the queue mixin rewrites
-        // the outline colour of everything submitted, not just the hand. The
-        // world pass runs before renderHand, so the next frame would paint every
-        // mob, player and block entity in the hand's colour.
         submitting = false;
 
         if (pushedRenderer != null) {
@@ -91,9 +67,12 @@ public final class HandGlowState {
         submitting = false;
     }
 
-    /** Rewrites an {@code outlineColor} argument while the hand is being submitted. */
-    public static int outlineColor(int original) {
-        return submitting ? color : original;
+    public static VertexConsumerProvider vertexConsumers(VertexConsumerProvider original) {
+        if (!submitting || color == 0) return original;
+
+        OutlineVertexConsumerProvider outline = mc.getBufferBuilders().getOutlineVertexConsumers();
+        outline.setColor(ColorHelper.getRed(color), ColorHelper.getGreen(color), ColorHelper.getBlue(color), ColorHelper.getAlpha(color));
+        return outline;
     }
 
     /**

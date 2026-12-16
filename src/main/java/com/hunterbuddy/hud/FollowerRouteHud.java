@@ -238,7 +238,7 @@ public class FollowerRouteHud extends HudElement {
         if (closest) {
             List<BlockPos> pool = new java.util.ArrayList<>(route);
             List<BlockPos> picked = new java.util.ArrayList<>(shown);
-            Vec3d from = MeteorClient.mc.player.getEntityPos();
+            Vec3d from = MeteorClient.mc.player.getPos();
 
             for (int i = 0; i < shown; i++) {
                 int best = 0;

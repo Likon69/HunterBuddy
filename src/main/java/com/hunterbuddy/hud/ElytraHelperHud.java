@@ -62,7 +62,7 @@ public class ElytraHelperHud extends HudElement {
         if (config.sections.showAverageSpeed.get()) writer.pair(labels.average(), speedText(session.averageSpeed()));
         if (config.sections.showPeakSpeed.get()) writer.pair(labels.peak(), speedText(session.peakSpeed()));
         if (session.hasStartPosition()) {
-            writer.pair(labels.fromStart(), HelperFormats.distance(session.distanceFromStart(player.getEntityPos())));
+            writer.pair(labels.fromStart(), HelperFormats.distance(session.distanceFromStart(player.getPos())));
         }
     }
 

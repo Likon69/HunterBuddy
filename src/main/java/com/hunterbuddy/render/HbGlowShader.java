@@ -13,6 +13,7 @@ import meteordevelopment.orbit.EventHandler;
 import net.minecraft.client.gl.Framebuffer;
 import net.minecraft.client.gl.SimpleFramebuffer;
 import org.jetbrains.annotations.Nullable;
+import meteordevelopment.meteorclient.renderer.FullScreenRenderer;
 
 /**
  * Glow post-process for the {@link Shader} module.
@@ -133,7 +134,7 @@ public final class HbGlowShader {
         MeshRenderer.begin()
             .attachments(scratch.getColorAttachmentView(), null)
             .pipeline(HbRenderPipelines.GLOW_MASK)
-            .fullscreen()
+            .mesh(FullScreenRenderer.mesh)
             .uniform("PostData", GlowUniforms.post(width, height, time))
             .uniform("MaskData", GlowUniforms.mask(reach))
             .sampler("u_Texture", capture.getColorAttachmentView())
@@ -143,7 +144,7 @@ public final class HbGlowShader {
         MeshRenderer.begin()
             .attachments(mc.getFramebuffer())
             .pipeline(HbRenderPipelines.GLOW_COMPOSITE)
-            .fullscreen()
+            .mesh(FullScreenRenderer.mesh)
             .uniform("PostData", GlowUniforms.post(width, height, time))
             .uniform("GlowData", GlowUniforms.glow(
                 thickness, radius, (float) shader.glowIntensity(),

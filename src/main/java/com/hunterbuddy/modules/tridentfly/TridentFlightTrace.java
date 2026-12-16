@@ -186,7 +186,7 @@ public final class TridentFlightTrace {
                 "packetListTruncated", truncated, "columnRelativeY", columnRelativeY, "baritoneDriving", baritoneDriving));
             this.prepared = prepared;
             if (setback) measurements.confound("setback_pending");
-            emit("TF_PUSH_RESULT", measurements.sample(tick, System.nanoTime(), mc.player.getEntityPos(),
+            emit("TF_PUSH_RESULT", measurements.sample(tick, System.nanoTime(), mc.player.getPos(),
                 mc.player.isGliding(), mc.player.horizontalCollision, mc.player.verticalCollision, sentYaw, sentPitch));
             postExpected = false;
             phase = "post";
@@ -287,7 +287,7 @@ public final class TridentFlightTrace {
         sentPitch = Float.NaN;
         resetPackets();
         dropped.set(0);
-        Vec3d origin = mc.player.getEntityPos();
+        Vec3d origin = mc.player.getPos();
         measurements = new TridentFlightMeasurements(origin);
         support = new TridentSupportTrace(mc, origin, started);
         publish();
@@ -469,7 +469,7 @@ public final class TridentFlightTrace {
         value.addProperty("attemptContext", attempt);
         value.addProperty("ns", System.nanoTime() - started);
         if (mc.player != null && mc.world == world && measurements != null)
-            value.add("relativePosition", measurements.relative(mc.player.getEntityPos()));
+            value.add("relativePosition", measurements.relative(mc.player.getPos()));
         HunterBuddyAddon.LOG.info("{} {}", label, value);
     }
 

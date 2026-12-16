@@ -34,7 +34,7 @@ import meteordevelopment.meteorclient.events.game.GameJoinedEvent;
 import meteordevelopment.meteorclient.events.game.GameLeftEvent;
 import meteordevelopment.meteorclient.events.game.ReceiveMessageEvent;
 import meteordevelopment.meteorclient.events.meteor.KeyEvent;
-import meteordevelopment.meteorclient.events.meteor.MouseClickEvent;
+import meteordevelopment.meteorclient.events.meteor.MouseButtonEvent;
 import meteordevelopment.meteorclient.events.meteor.MouseScrollEvent;
 import meteordevelopment.meteorclient.events.packets.PacketEvent;
 import meteordevelopment.meteorclient.events.render.Render2DEvent;
@@ -206,7 +206,7 @@ public final class Pet extends Module {
     }
 
     @EventHandler
-    private void onClick(MouseClickEvent event) {
+    private void onClick(MouseButtonEvent event) {
         input(System.currentTimeMillis());
     }
 
@@ -218,7 +218,7 @@ public final class Pet extends Module {
     @EventHandler
     private void onMessage(ReceiveMessageEvent event) {
         if (mc.player == null) return;
-        if (PetChatMention.mentions(event.getMessage().getString(), mc.player.getGameProfile().name())) PetEvents.publish(PetEvent.CHAT_MENTION);
+        if (PetChatMention.mentions(event.getMessage().getString(), mc.player.getGameProfile().getName())) PetEvents.publish(PetEvent.CHAT_MENTION);
     }
 
     @EventHandler

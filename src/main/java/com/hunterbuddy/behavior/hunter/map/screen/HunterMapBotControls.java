@@ -3,7 +3,7 @@ package com.hunterbuddy.behavior.hunter.map.screen;
 import com.hunterbuddy.behavior.hunter.map.controls.HunterMapMouse;
 import java.util.List;
 import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.Click;
+import com.hunterbuddy.gui.input.Click;
 import net.minecraft.client.gui.DrawContext;
 
 final class HunterMapBotControls {

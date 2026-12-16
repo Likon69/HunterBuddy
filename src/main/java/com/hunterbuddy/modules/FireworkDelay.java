@@ -14,7 +14,7 @@ import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.systems.modules.Modules;
-import net.minecraft.entity.EntityPosition;
+import net.minecraft.entity.player.PlayerPosition;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.c2s.common.CommonPongC2SPacket;
 import net.minecraft.network.packet.s2c.play.EntitiesDestroyS2CPacket;
@@ -229,10 +229,10 @@ public class FireworkDelay extends Module {
    private boolean isSetbackTeleport(PlayerPositionLookS2CPacket packet) {
       if (mc.player == null) return true;
 
-      EntityPosition change = packet.change();
+      PlayerPosition change = packet.change();
       Set<PositionFlag> relatives = packet.relatives();
       Vec3d target = change.position();
-      Vec3d current = mc.player.getEntityPos();
+      Vec3d current = mc.player.getPos();
 
       double dx = relatives.contains(PositionFlag.X) ? target.x : target.x - current.x;
       double dy = relatives.contains(PositionFlag.Y) ? target.y : target.y - current.y;
