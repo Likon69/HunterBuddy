@@ -34,7 +34,7 @@ final class HunterAreaMission {
             route.choice().recheckAreaBranches();
             return new Running("confirming area exhaustion");
         }
-        var kind = result(confirmed, remaining);
+        var kind = result(confirmed && route.session().area().contains(route.player().feet()), remaining);
         route.runState().finishArea(kind, remaining.size(), unreachable.size());
         return Success.INSTANCE;
     }

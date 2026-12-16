@@ -190,6 +190,7 @@ public final class HunterBranchControl {
     }
 
     public void resumeBand(long center, double direction) {
+        choice.forgetAreaEntry();
         branch.follow(null, direction, center, new HunterModernTrail(settings, direction, acquisition.arrival(),
             runtime, navigation, player, world, session));
         acquisition.clearEraAnchors();

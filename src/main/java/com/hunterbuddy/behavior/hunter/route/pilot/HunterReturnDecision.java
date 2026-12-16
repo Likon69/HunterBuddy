@@ -435,16 +435,22 @@ final class HunterReturnDecision {
         return next == null || next.cell() == here ? null : areaTransit(next, here);
     }
 
-    private HunterFrontier areaTransit(AreaTarget next, long here) {
-        long target = next.cell();
+    private HunterFrontier areaTransit(AreaTarget next, long here) { return areaTransit(transitId(next.exit()), next.cell(), here); }
+
+    private HunterFrontier areaTransit(String id, long target, long here) {
         double heading = Math.atan2(HunterCell.z(target) - HunterCell.z(here), HunterCell.x(target) - HunterCell.x(here));
-        return new HunterFrontier(transitId(next.exit()), "", "", target, heading, 0, player.epochMs());
+        return new HunterFrontier(id, "", "", target, heading, 0, player.epochMs());
     }
 
     NodeResult resumeAreaReturn(HunterRoute route, TickContext ctx, long here, HunterAreaMission mission, boolean frontiersReady) {
         var candidates = eligibleAreaExits(route);
         AreaTarget next = nearestAreaExit(route, here, candidates);
-        if (next == null) return mission.confirm(route, areaExits(), frontiersReady);
+        if (next == null) {
+            HunterFrontier entry = !route.choice().unreachableInArea().isEmpty() || !frontiersReady && route.choice().areaSelectionExpired() ? areaEntry(here) : null;
+            if (entry == null || route.choice().areaTransitFailed(entry.id())) return mission.confirm(route, areaExits(), frontiersReady);
+            HunterAreaTransit.start(route, entry, ctx);
+            return Success.INSTANCE;
+        }
         logAreaReturn(candidates.size());
         long target = next.cell();
         if (here == target && inspectAreaExit(next.exit(), here)) {
@@ -453,6 +459,26 @@ final class HunterReturnDecision {
         }
         HunterAreaTransit.start(route, areaTransit(next, here), ctx);
         return Success.INSTANCE;
+    }
+
+    private HunterFrontier areaEntry(long here) {
+        if (!session.outsideArea(session.dimension(), here)) return null;
+        var bounds = session.area().bounds();
+        var exclusions = navigation.trailExclusions();
+        long nearest = here;
+        long distance = Long.MAX_VALUE;
+        for (int x = bounds.minX(); x <= bounds.maxX(); x++) {
+            boolean side = x == bounds.minX() || x == bounds.maxX();
+            for (int z = bounds.minZ(); z <= bounds.maxZ(); z += side ? 1 : Math.max(1, bounds.maxZ() - bounds.minZ())) {
+                long cell = HunterCell.key(x, z);
+                long dx = x - HunterCell.x(here), dz = z - HunterCell.z(here);
+                long apart = dx * dx + dz * dz;
+                if (apart >= distance || exclusions.forbidden(cell)) continue;
+                nearest = cell;
+                distance = apart;
+            }
+        }
+        return distance == Long.MAX_VALUE ? null : areaTransit(HunterFrontier.areaExitId("entry:" + nearest), nearest, here);
     }
 
     static AreaTarget nearestAreaTarget(List<HunterExit> exits, long here, LongPredicate forbidden) {
