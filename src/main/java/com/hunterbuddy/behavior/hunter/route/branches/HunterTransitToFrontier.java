@@ -73,6 +73,8 @@ public final class HunterTransitToFrontier extends Action {
             if (!route.runtime().regions().loadAt(x, z)) return new Running("loading frontier region");
             if (areaExit) {
                 route.pilot().noteAreaExitReached(route.branch().frontier().areaExit());
+                if (route.branch().frontier().areaExit().startsWith("entry:") && !route.pilot().areaExitReachable(route))
+                    route.choice().failAreaTransit(route.branch().frontier().id());
                 route.branch().chooseFrontier(null);
                 route.movement().clearTarget();
                 chainNextExit(ctx);
