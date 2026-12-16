@@ -53,8 +53,8 @@ public record HbPalette(Color window, Color row, Color hover, Color accent, Colo
     }
 
     private static void paintThreeState(HbGuiTheme theme, String name, Color normal, Color hovered, Color pressed) {
-        paint(theme.settings.get(name + "-color", SettingColor.class), normal);
-        paint(theme.settings.get("hovered-" + name + "-color", SettingColor.class), hovered);
-        paint(theme.settings.get("pressed-" + name + "-color", SettingColor.class), pressed);
+        paint((Setting<SettingColor>) theme.settings.get(name + "-color"), normal);
+        paint((Setting<SettingColor>) theme.settings.get("hovered-" + name + "-color"), hovered);
+        paint((Setting<SettingColor>) theme.settings.get("pressed-" + name + "-color"), pressed);
     }
 }

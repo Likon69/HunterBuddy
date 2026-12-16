@@ -1,11 +1,12 @@
 package com.hunterbuddy.pet;
 
+import net.minecraft.client.render.RenderLayer;
+import net.minecraft.util.math.RotationAxis;
 import java.util.Arrays;
 import java.util.Random;
 import meteordevelopment.meteorclient.MeteorClient;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gl.RenderPipelines;
-import org.joml.Matrix3x2fStack;
+import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.text.OrderedText;
 import net.minecraft.text.Style;
 
@@ -177,17 +178,17 @@ public final class PetEffects {
     }
 
     public void render(DrawContext context, PetResources.Rig rig, float size) {
-        Matrix3x2fStack matrices = context.getMatrices();
+        MatrixStack matrices = context.getMatrices();
         float scale = size / rig.height();
         for (int i = 0; i < BOTTLES; i++) {
             if (life[i] <= 0) continue;
-            matrices.pushMatrix();
-            matrices.translate(bx[i], by[i]);
-            matrices.rotate(rotation[i]);
-            matrices.scale(scale, scale);
-            context.drawTexture(RenderPipelines.GUI_TEXTURED, rig.bottle(), -Math.round(rig.neckX()), -Math.round(rig.neckY()),
+            matrices.push();
+            matrices.translate(bx[i], by[i], 0.0f);
+            matrices.multiply(RotationAxis.POSITIVE_Z.rotation(rotation[i]));
+            matrices.scale(scale, scale, 1.0f);
+            context.drawTexture(RenderLayer::getGuiTextured, rig.bottle(), -Math.round(rig.neckX()), -Math.round(rig.neckY()),
                 0, 0, rig.bottleWidth(), rig.bottleHeight(), rig.bottleWidth(), rig.bottleHeight());
-            matrices.popMatrix();
+            matrices.pop();
         }
         for (int i = 0; i < PARTICLES; i++) {
             if (remaining[i] <= 0) continue;

@@ -28,13 +28,13 @@ public final class CardIcons {
             DrawContext context = renderer.drawContext;
             double gui = MeteorClient.mc.getWindow().getScaleFactor();
             var matrices = context.getMatrices();
-            matrices.pushMatrix();
+            matrices.push();
             try {
-                matrices.translate((float) (x / gui), (float) (y / gui));
-                matrices.scale((float) (size / (NATIVE_SIZE * gui)));
+                matrices.translate((float) (x / gui), (float) (y / gui), 0.0f);
+                matrices.scale((float) (size / (NATIVE_SIZE * gui)), (float) (size / (NATIVE_SIZE * gui)), 1.0f);
                 draw.accept(context);
             } finally {
-                matrices.popMatrix();
+                matrices.pop();
             }
         });
     }

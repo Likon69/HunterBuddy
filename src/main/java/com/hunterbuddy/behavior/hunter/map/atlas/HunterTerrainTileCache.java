@@ -53,7 +53,7 @@ final class HunterTerrainTileCache implements AutoCloseable {
             return;
         }
         Identifier id = Identifier.of("hunterbuddy", prefix + "/" + serial++);
-        NativeImageBackedTexture texture = new NativeImageBackedTexture(() -> id.toString(), built.image());
+        NativeImageBackedTexture texture = new NativeImageBackedTexture(built.image());
         MinecraftClient.getInstance().getTextureManager().registerTexture(id, texture);
         tiles.put(built.key(), new Tile(id, texture, built.stamp(), built.signature(), now));
         trim(keep, wanted);

@@ -1,5 +1,6 @@
 package com.hunterbuddy.modules;
 
+import net.minecraft.client.render.RenderLayer;
 import com.hunterbuddy.modules.regear.util.ModuleToggles;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -102,7 +103,6 @@ import net.minecraft.block.entity.SignBlockEntity;
 import net.minecraft.block.entity.MobSpawnerBlockEntity;
 import net.minecraft.block.entity.TrialSpawnerBlockEntity;
 import net.minecraft.block.enums.TrialSpawnerState;
-import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.sound.PositionedSoundInstance;
 import net.minecraft.util.Identifier;
@@ -1398,7 +1398,7 @@ public class SpawnerDetector extends Module {
         try {
             var entry = spawner.getLogic().spawnEntry;
             if (entry == null) return null;
-            String id = entry.getNbt().getString("id", "");
+            String id = entry.getNbt().getString("id");
             return id.isEmpty() ? null : id;
         } catch (Exception e) {
             return null;
@@ -2907,11 +2907,11 @@ public class SpawnerDetector extends Module {
         ctx.drawText(tr, line1, textX, textY, new Color(255, 255, 255, (int) (255 * factor)).getPacked(), true);
 
         if (line2 != null) {
-            ctx.getMatrices().pushMatrix();
-            ctx.getMatrices().translate(textX, textY + fh + 1);
-            ctx.getMatrices().scale(LABEL_LINE2_SCALE, LABEL_LINE2_SCALE);
+            ctx.getMatrices().push();
+            ctx.getMatrices().translate(textX, textY + fh + 1, 0.0f);
+            ctx.getMatrices().scale(LABEL_LINE2_SCALE, LABEL_LINE2_SCALE, 1.0f);
             ctx.drawText(tr, line2, 0, 0, new Color(200, 200, 200, (int) (235 * factor)).getPacked(), true);
-            ctx.getMatrices().popMatrix();
+            ctx.getMatrices().pop();
         }
     }
 
@@ -2963,10 +2963,10 @@ public class SpawnerDetector extends Module {
         int iconY = top + LABEL_MARGIN - 1;
         int tint = new Color(255, 255, 255, alpha).getPacked();
 
-        ctx.drawTexture(RenderPipelines.GUI_TEXTURED, icon.texture(), iconX, iconY, icon.u(), icon.v(),
+        ctx.drawTexture(RenderLayer::getGuiTextured, icon.texture(), iconX, iconY, icon.u(), icon.v(),
             iconSize, iconSize, 8, 8, icon.texWidth(), icon.texHeight(), tint);
         if (icon.hat()) {
-            ctx.drawTexture(RenderPipelines.GUI_TEXTURED, icon.texture(), iconX, iconY, 40, 8,
+            ctx.drawTexture(RenderLayer::getGuiTextured, icon.texture(), iconX, iconY, 40, 8,
                 iconSize, iconSize, 8, 8, icon.texWidth(), icon.texHeight(), tint);
         }
 
@@ -2975,11 +2975,11 @@ public class SpawnerDetector extends Module {
         ctx.drawText(tr, line1Suffix, textX, textY, new Color(255, 255, 255, alpha).getPacked(), true);
 
         if (line2 != null) {
-            ctx.getMatrices().pushMatrix();
-            ctx.getMatrices().translate(iconX, textY + fh + 1);
-            ctx.getMatrices().scale(LABEL_LINE2_SCALE, LABEL_LINE2_SCALE);
+            ctx.getMatrices().push();
+            ctx.getMatrices().translate(iconX, textY + fh + 1, 0.0f);
+            ctx.getMatrices().scale(LABEL_LINE2_SCALE, LABEL_LINE2_SCALE, 1.0f);
             ctx.drawText(tr, line2, 0, 0, new Color(200, 200, 200, (int) (235 * factor)).getPacked(), true);
-            ctx.getMatrices().popMatrix();
+            ctx.getMatrices().pop();
         }
     }
 
@@ -4460,7 +4460,7 @@ public class SpawnerDetector extends Module {
     }
 
     private boolean hasPickaxe() {
-        for (ItemStack stack : mc.player.getInventory().getMainStacks()) {
+        for (ItemStack stack : mc.player.getInventory().main) {
             if (stack.isIn(ItemTags.PICKAXES)) return true;
         }
         return mc.player.getEquippedStack(EquipmentSlot.OFFHAND).isIn(ItemTags.PICKAXES);
@@ -4468,7 +4468,7 @@ public class SpawnerDetector extends Module {
 
     private int countRockets() {
         int count = 0;
-        for (ItemStack stack : mc.player.getInventory().getMainStacks()) {
+        for (ItemStack stack : mc.player.getInventory().main) {
             if (stack.getItem() == Items.FIREWORK_ROCKET) count += stack.getCount();
         }
         ItemStack off = mc.player.getEquippedStack(EquipmentSlot.OFFHAND);
@@ -4478,7 +4478,7 @@ public class SpawnerDetector extends Module {
 
     private int countObsidian() {
         int count = 0;
-        for (ItemStack stack : mc.player.getInventory().getMainStacks()) {
+        for (ItemStack stack : mc.player.getInventory().main) {
             if (stack.getItem() == Items.OBSIDIAN) count += stack.getCount();
         }
         ItemStack off = mc.player.getEquippedStack(EquipmentSlot.OFFHAND);
@@ -4489,7 +4489,7 @@ public class SpawnerDetector extends Module {
     private boolean hasFreeSlotOrThrowaway() {
         int throwaway = 0;
         boolean freeSlot = false;
-        for (ItemStack stack : mc.player.getInventory().getMainStacks()) {
+        for (ItemStack stack : mc.player.getInventory().main) {
             if (stack.isEmpty()) {
                 freeSlot = true;
                 continue;
@@ -8449,7 +8449,7 @@ public class SpawnerDetector extends Module {
         if (eat != null && eat.isEating()) return;
 
         int pickaxe = ensurePickaxeInHotbar(mc.world.getBlockState(autoRoomSpawnerPos));
-        if (pickaxe >= 0 && mc.player.getInventory().getSelectedSlot() != pickaxe) {
+        if (pickaxe >= 0 && mc.player.getInventory().selectedSlot != pickaxe) {
             Utils.setPressed(mc.options.attackKey, false);
             InvUtils.swap(pickaxe, false);
             autoLog("ROOM", autoRoomSpawnerPos, "pickaxe in hand slot=" + pickaxe);

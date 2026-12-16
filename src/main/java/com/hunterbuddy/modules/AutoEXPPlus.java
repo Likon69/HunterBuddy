@@ -180,7 +180,8 @@ public class AutoEXPPlus extends Module {
 
         if (repairingI == -1) {
             if (mode.get() != Mode.Hands) {
-                for (EquipmentSlot slot : AttributeModifierSlot.ARMOR) {
+                for (EquipmentSlot slot : EquipmentSlot.values()) {
+                    if (!AttributeModifierSlot.ARMOR.matches(slot)) continue;
                     ItemStack stack = mc.player.getEquippedStack(slot);
                     if (elytraRotationActive() && stack.getItem() == Items.ELYTRA) {
                         // The rotation repairs up to swap-at instead of max-threshold, otherwise a
@@ -202,7 +203,7 @@ public class AutoEXPPlus extends Module {
             if (mode.get() != Mode.Armor && repairingI == -1) {
                 for (Hand hand : Hand.values()) {
                     if (needsRepair(mc.player.getStackInHand(hand), minThreshold.get())) {
-                        repairingI = hand == Hand.MAIN_HAND ? mc.player.getInventory().getSelectedSlot() : SlotUtils.OFFHAND;
+                        repairingI = hand == Hand.MAIN_HAND ? mc.player.getInventory().selectedSlot : SlotUtils.OFFHAND;
                         break;
                     }
                 }

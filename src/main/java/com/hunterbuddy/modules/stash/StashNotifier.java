@@ -54,7 +54,7 @@ public final class StashNotifier {
 
     private void toast() {
         MeteorClient.mc.getToastManager().add(
-            new MeteorToast.Builder(title.get()).icon(Items.CHEST).text("Stash Found!").build());
+            new MeteorToast(Items.CHEST, title.get(), "Stash Found!"));
     }
 
     private void ding() {

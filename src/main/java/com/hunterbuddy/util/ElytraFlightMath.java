@@ -78,7 +78,7 @@ public final class ElytraFlightMath {
         if (player == null) return 0;
 
         int total = 0;
-        var inventory = player.getInventory().getMainStacks();
+        var inventory = player.getInventory().main;
 
         for (int i = 0; i < inventory.size(); i++) {
             total += flightSecondsOf(inventory.get(i), reservePct);
@@ -92,7 +92,7 @@ public final class ElytraFlightMath {
         if (player == null) return 0;
 
         int count = 0;
-        var inventory = player.getInventory().getMainStacks();
+        var inventory = player.getInventory().main;
 
         for (int i = 0; i < inventory.size(); i++) {
             if (flightSecondsOf(inventory.get(i), reservePct) > 0) count++;

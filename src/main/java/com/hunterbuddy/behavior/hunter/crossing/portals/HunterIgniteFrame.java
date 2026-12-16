@@ -58,7 +58,7 @@ public final class HunterIgniteFrame extends Action {
         if (slot < 0) return fail(FailureCode.MISSING_ITEM, "usable flint and steel missing from hotbar");
         ClientPlayerEntity player = world.client().player;
         check.route().outputs().slot(ctx.owner(), new SlotIntent(slot, true));
-        if (player.getInventory().getSelectedSlot() != slot) InvUtils.swap(slot, false);
+        if (player.getInventory().selectedSlot != slot) InvUtils.swap(slot, false);
         if (ServerSlot.get().slot() != slot) ServerSlot.get().select(slot);
         BlockPos interior = check.portalState().site().origin().up();
         world.client().interactionManager.interactBlock(player, Hand.MAIN_HAND, new BlockHitResult(Vec3d.ofCenter(interior), Direction.UP, interior, false));

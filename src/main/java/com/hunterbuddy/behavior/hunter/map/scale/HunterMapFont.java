@@ -43,10 +43,10 @@ public final class HunterMapFont {
         double screen = HunterMapUiScale.chosen();
         float scale = (float) factor;
         var matrices = context.getMatrices();
-        matrices.pushMatrix();
-        matrices.translate((float) (Math.round(x * screen) / screen), (float) (Math.round(y * screen) / screen));
-        matrices.scale(scale, scale);
+        matrices.push();
+        matrices.translate((float) (Math.round(x * screen) / screen), (float) (Math.round(y * screen) / screen), 0.0f);
+        matrices.scale(scale, scale, 1.0f);
         drawing.run();
-        matrices.popMatrix();
+        matrices.pop();
     }
 }

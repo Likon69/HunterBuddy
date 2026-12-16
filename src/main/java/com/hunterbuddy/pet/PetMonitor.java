@@ -38,7 +38,7 @@ public final class PetMonitor {
         boost = modules.get(FireworkDelay.class);
         follower = modules.get(WaypointFollower.class);
         ElytraSwap elytra = modules.get(ElytraSwap.class);
-        wornAt = elytra == null ? null : elytra.settings.get("Durability Threshold", Integer.class);
+        wornAt = elytra == null ? null : (Setting<Integer>) elytra.settings.get("Durability Threshold");
         flags = 0;
         initialized = false;
         combatQuiet = false;

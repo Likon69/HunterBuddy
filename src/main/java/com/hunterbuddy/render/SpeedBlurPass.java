@@ -1,12 +1,14 @@
 package com.hunterbuddy.render;
 
+import com.hunterbuddy.render.gl.Framebuffers;
+import com.hunterbuddy.render.gl.HbShader;
+import com.hunterbuddy.render.gl.HbShaders;
+import org.lwjgl.opengl.GL11C;
+
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
 import com.hunterbuddy.modules.SpeedBlur;
 import com.hunterbuddy.modules.mixin.accessors.GameRendererFovAccessor;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
-import meteordevelopment.meteorclient.renderer.MeshRenderer;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import net.minecraft.client.gl.Framebuffer;
 import net.minecraft.client.gl.SimpleFramebuffer;
@@ -16,7 +18,6 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Vector2d;
 import org.joml.Vector3f;
-import meteordevelopment.meteorclient.renderer.FullScreenRenderer;
 
 public final class SpeedBlurPass {
     private static final double IDLE_SPEED = 0.6;
@@ -64,7 +65,7 @@ public final class SpeedBlurPass {
         boolean first = lastFrameNanos == 0L || previousPosition == null;
         lastFrameNanos = now;
 
-        Vec3d position = camera.getCameraPos();
+        Vec3d position = camera.getPos();
         float yaw = camera.getYaw();
         float pitch = camera.getPitch();
 
@@ -77,7 +78,7 @@ public final class SpeedBlurPass {
 
         dt = Math.min(dt, MAX_FRAME_SECONDS);
 
-        float fov = ((GameRendererFovAccessor) mc.gameRenderer).hb$getFov(camera, camera.getLastTickProgress(), true);
+        float fov = ((GameRendererFovAccessor) mc.gameRenderer).hb$getFov(camera, camera.getLastTickDelta(), true);
         double tanHalf = Math.tan(Math.toRadians(fov) * 0.5);
         double aspect = (double) mc.getWindow().getFramebufferWidth() / mc.getWindow().getFramebufferHeight();
 
@@ -158,8 +159,8 @@ public final class SpeedBlurPass {
         double[] none = {0.0, 0.0, 0.0};
         if (!camera.isThirdPerson()) return none;
 
-        Vec3d centre = player.getLerpedPos(camera.getLastTickProgress()).add(0.0, player.getHeight() * 0.5, 0.0);
-        Vec3d offset = centre.subtract(camera.getCameraPos());
+        Vec3d centre = player.getLerpedPos(camera.getLastTickDelta()).add(0.0, player.getHeight() * 0.5, 0.0);
+        Vec3d offset = centre.subtract(camera.getPos());
         Vector3f view = new Vector3f((float) offset.x, (float) offset.y, (float) offset.z);
         camera.getRotation().transformInverse(view);
 
@@ -181,29 +182,24 @@ public final class SpeedBlurPass {
         int height = Math.min(main.textureHeight, scene.textureHeight);
         if (width <= 0 || height <= 0) return;
 
-        RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(
-            main.getColorAttachment(), scene.getColorAttachment(), 0, 0, 0, 0, 0, width, height
-        );
+        Framebuffers.copyColor(main, scene, width, height);
 
-        SpeedBlurUniforms.flipFrame();
-
-        MeshRenderer.begin()
-            .attachments(main)
-            .pipeline(HbRenderPipelines.SPEED_BLUR)
-            .mesh(FullScreenRenderer.mesh)
-            .uniform("PostData", SpeedBlurUniforms.post(main.textureWidth, main.textureHeight))
-            .uniform("BlurData", SpeedBlurUniforms.blur(data))
-            .sampler("u_Scene", scene.getColorAttachmentView())
-            .end();
+        HbShader shader = HbShaders.speedBlur();
+        main.beginWrite(true);
+        shader.bind();
+        SpeedBlurUniforms.post(shader, main.textureWidth, main.textureHeight);
+        data.apply(shader);
+        shader.texture("u_Scene", 0, scene.getColorAttachment());
+        shader.drawFullscreen(false);
     }
 
     private static void ensureScene(int width, int height) {
         if (scene == null) {
-            scene = new SimpleFramebuffer("HunterBuddy Speed Blur Scene", width, height, false);
+            scene = new SimpleFramebuffer(width, height, false);
         } else if (scene.textureWidth != width || scene.textureHeight != height) {
             scene.resize(width, height);
         }
-        scene.setFilter(FilterMode.LINEAR);
+        scene.setTexFilter(GL11C.GL_LINEAR);
     }
 
     private static void reset() {

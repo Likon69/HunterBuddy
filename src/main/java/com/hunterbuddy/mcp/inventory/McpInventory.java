@@ -47,7 +47,7 @@ public final class McpInventory {
             for (var slot : mc.player.currentScreenHandler.slots) if (slot.inventory == mc.player.getInventory() && slot.getIndex() == i) { screenSlot = slot.id; break; }
             item.addProperty("screenSlot", screenSlot); slots.add(item);
         }
-        JsonObject result = new JsonObject(); result.add("slots", slots); result.addProperty("selected", mc.player.getInventory().getSelectedSlot());
+        JsonObject result = new JsonObject(); result.add("slots", slots); result.addProperty("selected", mc.player.getInventory().selectedSlot);
         result.add("offhand", McpItems.describe(mc.player.getOffHandStack(), 40));
         JsonArray armor = new JsonArray();
         for (var slot : java.util.List.of(net.minecraft.entity.EquipmentSlot.FEET, net.minecraft.entity.EquipmentSlot.LEGS,

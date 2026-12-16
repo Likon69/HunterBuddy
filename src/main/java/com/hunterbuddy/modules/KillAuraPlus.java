@@ -644,7 +644,7 @@ public class KillAuraPlus extends Module {
         current = target;
 
         long now = System.currentTimeMillis();
-        int selected = mc.player.getInventory().getSelectedSlot();
+        int selected = mc.player.getInventory().selectedSlot;
         silentSlot = -1;
 
         // Two ways of saying "leave my hands alone": moving the slot off the one
@@ -1033,7 +1033,7 @@ public class KillAuraPlus extends Module {
         if (weapon.isEmpty()) return 0.0f;
 
         try {
-            return DamageUtils.getAttackDamage(mc.player, target, weapon);
+            return target instanceof LivingEntity living ? DamageUtils.getAttackDamage(mc.player, living, weapon) : 0.0f;
         }
         catch (Exception e) {
             HunterBuddyAddon.LOG.warn("KillAuraPlus: could not weigh {} against {}",
@@ -1195,7 +1195,7 @@ public class KillAuraPlus extends Module {
         // lands here, which drags you back to the sword and cancels the meal --
         // the exact thing hands-off exists to prevent, undone on the way out.
         boolean ours = mc.player != null && ourSlot != -1
-            && mc.player.getInventory().getSelectedSlot() == ourSlot;
+            && mc.player.getInventory().selectedSlot == ourSlot;
 
         if (swapped && swapBack.get() && previousSlot != -1 && ours) {
             InvUtils.swap(previousSlot, false);
@@ -1241,9 +1241,9 @@ public class KillAuraPlus extends Module {
         if (render.get() == RenderMode.Off) return;
         if (current == null || !current.isAlive() || mc.player == null) return;
 
-        double x = MathHelper.lerp(event.tickDelta, current.lastX, current.getX());
-        double y = MathHelper.lerp(event.tickDelta, current.lastY, current.getY());
-        double z = MathHelper.lerp(event.tickDelta, current.lastZ, current.getZ());
+        double x = MathHelper.lerp(event.tickDelta, current.prevX, current.getX());
+        double y = MathHelper.lerp(event.tickDelta, current.prevY, current.getY());
+        double z = MathHelper.lerp(event.tickDelta, current.prevZ, current.getZ());
 
         if (render.get() == RenderMode.Box || render.get() == RenderMode.Both) {
             box(event, x, y, z);

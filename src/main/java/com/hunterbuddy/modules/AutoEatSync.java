@@ -206,7 +206,7 @@ public class AutoEatSync extends Module {
         }
 
         if (eating) {
-            if (eatSlot != SlotUtils.OFFHAND && mc.player.getInventory().getSelectedSlot() != eatSlot) {
+            if (eatSlot != SlotUtils.OFFHAND && mc.player.getInventory().selectedSlot != eatSlot) {
                 prevSlot = -1;
                 stopEating("hand-taken");
                 handRetryAfterTick = tickCounter + 60;
@@ -475,7 +475,7 @@ public class AutoEatSync extends Module {
         ElytraBounce bounce = Modules.get().get(ElytraBounce.class);
         if (bounce != null && !bounce.prepareForEating()) return;
 
-        if (prevSlot == -1) prevSlot = mc.player.getInventory().getSelectedSlot();
+        if (prevSlot == -1) prevSlot = mc.player.getInventory().selectedSlot;
         if (!changeSlot(slot)) return;
 
         mc.options.useKey.setPressed(true);

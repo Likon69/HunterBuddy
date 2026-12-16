@@ -562,6 +562,6 @@ public class SignReader extends Module {
         Color fill = new Color(base.r, base.g, base.b, (int) Math.round(base.a * (textColor.a / 255.0)));
         Renderer2D.COLOR.begin();
         Renderer2D.COLOR.quad(x, y, w, h, fill);
-        Renderer2D.COLOR.render();
+        Renderer2D.COLOR.render(null);
     }
 }

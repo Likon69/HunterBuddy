@@ -14,6 +14,7 @@ import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtList;
 import net.minecraft.registry.Registries;
 import net.minecraft.util.Identifier;
+import net.minecraft.nbt.NbtElement;
 
 public final class ShulkerContents {
     private ShulkerContents() {
@@ -34,21 +35,17 @@ public final class ShulkerContents {
         if (custom == null || custom.isEmpty()) return totals;
 
         NbtCompound root = custom.copyNbt();
-        NbtCompound blockEntity = root.getCompound("BlockEntityTag").orElse(null);
-        if (blockEntity == null) return totals;
-        NbtList items = blockEntity.getList("Items").orElse(null);
-        if (items == null) return totals;
+        NbtList items = root.getCompound("BlockEntityTag").getList("Items", NbtElement.COMPOUND_TYPE);
 
         for (int i = 0; i < items.size(); i++) {
-            NbtCompound entry = items.getCompound(i).orElse(null);
-            if (entry == null) continue;
+            NbtCompound entry = items.getCompound(i);
 
-            String id = entry.getString("id", "");
+            String id = entry.getString("id");
             if (id.isEmpty()) continue;
 
             int count = 1;
-            if (entry.contains("count")) count = entry.getInt("count", 1);
-            else if (entry.contains("Count")) count = entry.getByte("Count", (byte) 1);
+            if (entry.contains("count")) count = entry.getInt("count");
+            else if (entry.contains("Count")) count = entry.getByte("Count");
 
             Identifier identifier = Identifier.tryParse(id);
             if (identifier == null) continue;

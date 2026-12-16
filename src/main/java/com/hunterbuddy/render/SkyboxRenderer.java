@@ -1,20 +1,20 @@
 package com.hunterbuddy.render;
 
+import com.hunterbuddy.render.gl.HbShader;
+import com.hunterbuddy.render.gl.HbShaders;
+import org.lwjgl.opengl.GL11C;
+
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 import static org.lwjgl.glfw.GLFW.glfwGetTime;
 
 import com.hunterbuddy.HunterBuddyAddon;
 import com.hunterbuddy.modules.Skybox;
-import com.mojang.blaze3d.buffers.GpuBufferSlice;
-import com.mojang.blaze3d.textures.FilterMode;
-import meteordevelopment.meteorclient.renderer.MeshRenderer;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 import net.minecraft.client.gl.Framebuffer;
 import net.minecraft.client.gl.SimpleFramebuffer;
 import net.minecraft.client.world.ClientWorld;
 import org.joml.Vector4f;
-import meteordevelopment.meteorclient.renderer.FullScreenRenderer;
 
 public final class SkyboxRenderer {
     private static final float TICKS_PER_DAY = 24000.0f;
@@ -52,20 +52,17 @@ public final class SkyboxRenderer {
         try {
             Skybox module = module();
             Framebuffer target = target(module.style(end));
-            GpuBufferSlice sky = SkyboxUniforms.sky(data(module, end));
-            MeshRenderer.begin()
-                .attachments(target)
-                .pipeline(HbRenderPipelines.SKYBOX)
-                .mesh(FullScreenRenderer.mesh)
-                .uniform("SkyData", sky)
-                .end();
+            HbShader sky = HbShaders.skybox();
+            target.beginWrite(true);
+            sky.bind();
+            data(module, end).apply(sky);
+            sky.drawFullscreen(false);
             if (target != mc.getFramebuffer()) {
-                MeshRenderer.begin()
-                    .attachments(mc.getFramebuffer())
-                    .pipeline(HbRenderPipelines.SKYBOX_UPSCALE)
-                    .mesh(FullScreenRenderer.mesh)
-                    .sampler("SkyTexture", target.getColorAttachmentView())
-                    .end();
+                HbShader upscale = HbShaders.skyboxUpscale();
+                mc.getFramebuffer().beginWrite(true);
+                upscale.bind();
+                upscale.texture("SkyTexture", 0, target.getColorAttachment());
+                upscale.drawFullscreen(false);
             }
             return true;
         } catch (RuntimeException e) {
@@ -86,11 +83,11 @@ public final class SkyboxRenderer {
         int width = Math.max(1, (main.textureWidth + divisor - 1) / divisor);
         int height = Math.max(1, (main.textureHeight + divisor - 1) / divisor);
         if (skyTarget == null) {
-            skyTarget = new SimpleFramebuffer("HunterBuddy - Space Sky", width, height, false);
+            skyTarget = new SimpleFramebuffer(width, height, false);
         } else if (skyTarget.textureWidth != width || skyTarget.textureHeight != height) {
             skyTarget.resize(width, height);
         }
-        skyTarget.setFilter(FilterMode.LINEAR);
+        skyTarget.setTexFilter(GL11C.GL_LINEAR);
         return skyTarget;
     }
 
@@ -141,6 +138,6 @@ public final class SkyboxRenderer {
     private static float rain(Skybox module, boolean end) {
         ClientWorld world = mc.world;
         if (end || world == null || !module.rainDims()) return 0.0f;
-        return world.getRainGradient(mc.getRenderTickCounter().getTickProgress(false));
+        return world.getRainGradient(mc.getRenderTickCounter().getTickDelta(false));
     }
 }

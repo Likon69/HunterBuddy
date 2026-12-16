@@ -122,21 +122,21 @@ public class ShulkerPeek extends Module {
             }
         }
 
-        ctx.getMatrices().pushMatrix();
-        ctx.getMatrices().translate((float) cornerX, (float) cornerY);
-        if (s != 16) ctx.getMatrices().scale(s / 16f, s / 16f);
+        ctx.getMatrices().push();
+        ctx.getMatrices().translate((float) cornerX, (float) cornerY, 0.0f);
+        if (s != 16) ctx.getMatrices().scale(s / 16f, s / 16f, 1.0f);
         ctx.drawItemWithoutEntity(new ItemStack(main), 0, 0);
-        ctx.getMatrices().popMatrix();
+        ctx.getMatrices().pop();
 
         String indicator = multipleIndicator.get();
         if (mixed && !indicator.isEmpty()) {
             float k = multipleSize.get() / 8f;
             int w = mc.textRenderer.getWidth(indicator);
-            ctx.getMatrices().pushMatrix();
-            ctx.getMatrices().translate(x + 16 - 1 - w * k, (float) (y + 1));
-            ctx.getMatrices().scale(k, k);
+            ctx.getMatrices().push();
+            ctx.getMatrices().translate(x + 16 - 1 - w * k, (float) (y + 1), 0.0f);
+            ctx.getMatrices().scale(k, k, 1.0f);
             ctx.drawText(mc.textRenderer, indicator, 0, 0, 0xFFFFFF00, true);
-            ctx.getMatrices().popMatrix();
+            ctx.getMatrices().pop();
         }
     }
 }

@@ -725,7 +725,7 @@ public final class TridentFly extends Module {
     private void placeWaterColumn() {
         if (restoreServerSlot < 0) {
             int currentServerSlot = ServerSlot.get().slot();
-            restoreServerSlot = currentServerSlot >= 0 ? currentServerSlot : mc.player.getInventory().getSelectedSlot();
+            restoreServerSlot = currentServerSlot >= 0 ? currentServerSlot : mc.player.getInventory().selectedSlot;
         }
 
         BlockPos waterPos = new BlockPos(MathHelper.floor(mc.player.getX()),
@@ -1150,7 +1150,7 @@ public final class TridentFly extends Module {
 
     private void restoreServerSelection() {
         if (restoreServerSlot < 0) return;
-        int slot = mc.player != null ? mc.player.getInventory().getSelectedSlot() : restoreServerSlot;
+        int slot = mc.player != null ? mc.player.getInventory().selectedSlot : restoreServerSlot;
         ServerSlot.get().select(slot);
         restoreServerSlot = -1;
         // The support transaction ends after the push or an abort. Do not let

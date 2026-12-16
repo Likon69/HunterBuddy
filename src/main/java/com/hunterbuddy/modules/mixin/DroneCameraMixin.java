@@ -29,7 +29,7 @@ public abstract class DroneCameraMixin {
         if (droneCamera == null) return;
 
         Camera self = (Camera) (Object) this;
-        DronePose pose = droneCamera.pose(self.getCameraPos(), self.getYaw(), self.getPitch(), focusedEntity, tickProgress);
+        DronePose pose = droneCamera.pose(self.getPos(), self.getYaw(), self.getPitch(), focusedEntity, tickProgress);
         if (pose == null) return;
 
         if (pose.thirdPerson()) thirdPerson = true;

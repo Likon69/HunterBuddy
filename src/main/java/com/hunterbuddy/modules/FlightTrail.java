@@ -303,7 +303,7 @@ public class FlightTrail extends Module {
         }
 
         if (leftShape != null && rightShape != null) {
-            float bodyYaw = MathHelper.lerpAngleDegrees(tickDelta, mc.player.lastBodyYaw, mc.player.bodyYaw);
+            float bodyYaw = MathHelper.lerpAngleDegrees(tickDelta, mc.player.prevBodyYaw, mc.player.bodyYaw);
             float glideAngle = WingTipTracker.glideAngle(WingTipTracker.glidingProgress(mc.player.getGlidingTicks() + tickDelta), pitch);
             return new Vec3d[] {
                 bodyPos.add(WingTipTracker.toWorld(leftShape, bodyYaw, glideAngle)),

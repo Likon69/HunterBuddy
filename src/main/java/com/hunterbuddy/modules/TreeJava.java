@@ -70,6 +70,7 @@ import net.minecraft.client.gui.screen.NoticeScreen;
 import net.minecraft.client.gui.screen.TitleScreen;
 import net.minecraft.text.Text;
 import net.minecraft.client.gui.screen.GameMenuScreen;
+import com.hunterbuddy.modules.mixin.accessors.GameMenuScreenAccessor;
 
 public final class TreeJava extends Module {
     private final SettingGroup general = settings.getDefaultGroup();
@@ -336,7 +337,7 @@ public final class TreeJava extends Module {
         disconnectedStop = report;
         mc.send(() -> {
             if (!world.available()) return;
-            GameMenuScreen.disconnect(mc, Text.literal(report.detail()));
+            ((GameMenuScreenAccessor) new GameMenuScreen(true)).hb$disconnect();
             mc.setScreen(new NoticeScreen(() -> mc.setScreen(new TitleScreen()), Text.literal("TreeJava stopped"), Text.literal(CoordinateCensor.apply(report.detail()))));
         });
     }

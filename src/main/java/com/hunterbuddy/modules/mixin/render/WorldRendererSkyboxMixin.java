@@ -1,14 +1,14 @@
 package com.hunterbuddy.modules.mixin.render;
 
 import com.hunterbuddy.render.SkyboxState;
-import com.hunterbuddy.render.SkyboxUniforms;
-import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.render.BackgroundRenderer;
 import net.minecraft.client.render.Camera;
+import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.client.render.WorldRenderer;
 import net.minecraft.client.util.ObjectAllocator;
 import org.joml.Matrix4f;
-import org.joml.Vector4f;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -21,13 +21,14 @@ public abstract class WorldRendererSkyboxMixin {
                                   RenderTickCounter tickCounter,
                                   boolean renderBlockOutline,
                                   Camera camera,
+                                  GameRenderer gameRenderer,
                                   Matrix4f positionMatrix,
                                   Matrix4f projectionMatrix,
-                                  GpuBufferSlice fog,
-                                  Vector4f fogColor,
-                                  boolean shouldRenderSky,
                                   CallbackInfo ci) {
-        SkyboxUniforms.flipFrame();
-        SkyboxState.capture(positionMatrix, projectionMatrix, fogColor);
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.world == null) return;
+        float tickDelta = tickCounter.getTickDelta(false);
+        SkyboxState.capture(positionMatrix, projectionMatrix, BackgroundRenderer.getFogColor(camera, tickDelta,
+            client.world, client.options.getClampedViewDistance(), gameRenderer.getSkyDarkness(tickDelta)));
     }
 }

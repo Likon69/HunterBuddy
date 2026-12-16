@@ -7,7 +7,6 @@ import java.util.Set;
 
 import com.hunterbuddy.util.PortalBlocks;
 import com.hunterbuddy.HunterBuddyAddon;
-import com.hunterbuddy.modules.mixin.accessors.GameRendererGuiAccessor;
 
 import it.unimi.dsi.fastutil.ints.Int2FloatOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
@@ -33,7 +32,6 @@ import meteordevelopment.meteorclient.utils.render.RenderUtils;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.client.render.fog.FogRenderer;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.EquipmentSlot;
@@ -541,7 +539,7 @@ public class EntityView extends Module {
             return;
         }
 
-        Vec3d camera = mc.gameRenderer.getCamera().getCameraPos();
+        Vec3d camera = mc.gameRenderer.getCamera().getPos();
 
         // In front of the gate below, not behind it: naming what is on the floor
         // and outlining portals have nothing to do with wanting gear tags, and
@@ -668,7 +666,7 @@ public class EntityView extends Module {
         }
 
         float step = advanceAppearClock();
-        Vec3d camera = mc.gameRenderer.getCamera().getCameraPos();
+        Vec3d camera = mc.gameRenderer.getCamera().getPos();
 
         layoutCount = 0;
 
@@ -690,9 +688,7 @@ public class EntityView extends Module {
         for (int i = layoutCount - 1; i >= 0; i--) drawBackground(event, layouts.get(i));
         for (int i = layoutCount - 1; i >= 0; i--) drawIcons(event, layouts.get(i));
 
-        GameRendererGuiAccessor gui = (GameRendererGuiAccessor) mc.gameRenderer;
-        gui.hb$getGuiRenderer().render(gui.hb$getFogRenderer().getFogBuffer(FogRenderer.FogType.NONE));
-        gui.hb$getGuiRenderer().incrementFrame();
+        event.drawContext.draw();
 
         // GuiRenderer installs its own orthographic projection while it drains the
         // state and leaves it behind. Meteor's own renderers read the static
@@ -859,18 +855,18 @@ public class EntityView extends Module {
             text.begin(1.0, false, true);
             double width = text.getWidth(label);
             double height = text.getHeight();
-            text.end();
+            text.end(null);
 
             if (itemBackground.get()) {
                 Renderer2D.COLOR.begin();
                 Renderer2D.COLOR.quad(-width / 2.0 - 2.0, -height - 1.0, width + 4.0, height + 2.0,
                     itemBackgroundColor.get());
-                Renderer2D.COLOR.render();
+                Renderer2D.COLOR.render(null);
             }
 
             text.begin(1.0, false, true);
             text.render(label, -width / 2.0, -height, itemColor.get(), shadow);
-            text.end();
+            text.end(null);
 
             NametagUtils.end(event.drawContext);
         }
@@ -977,7 +973,7 @@ public class EntityView extends Module {
             -layout.totalWidth / 2.0 - 2, layout.blockTop - 2,
             layout.totalWidth + 4, height + 4,
             fade(backgroundColor.get(), alphaOf(layout)));
-        Renderer2D.COLOR.render();
+        Renderer2D.COLOR.render(null);
 
         NametagUtils.end(event.drawContext);
     }
@@ -995,7 +991,7 @@ public class EntityView extends Module {
                 double iconX = x + (layout.cellWidths[i] - layout.iconSize) / 2.0;
                 RenderUtils.drawItem(event.drawContext, stack,
                     (int) Math.round(iconX), (int) Math.round(iconTop),
-                    layout.iconScale, true, null, false);
+                    layout.iconScale, true, null);
             }
 
             x += layout.cellWidths[i] + layout.spacing;
@@ -1051,7 +1047,7 @@ public class EntityView extends Module {
                     sx += layout.cellWidths[i] + layout.spacing;
                 }
 
-                Renderer2D.COLOR.render();
+                Renderer2D.COLOR.render(null);
             }
         }
 
@@ -1074,7 +1070,7 @@ public class EntityView extends Module {
         Color base = new Color(stack.getItemBarColor()).a(255);
         text.begin(0.75 * iconScale.get(), false, true);
         text.render(label, x, y, fade(base, alpha), shadow);
-        text.end();
+        text.end(null);
     }
 
 

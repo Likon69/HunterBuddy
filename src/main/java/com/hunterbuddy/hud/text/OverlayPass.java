@@ -10,7 +10,7 @@ public final class OverlayPass {
 
     public static void begin(DrawContext context) {
         Utils.unscaledProjection();
-        context.createNewRootLayer();
+        context.draw();
         Renderer2D.COLOR.begin();
         VanillaTextRenderer.INSTANCE.scaleIndividually = true;
         VanillaTextRenderer.INSTANCE.begin();
@@ -19,12 +19,12 @@ public final class OverlayPass {
 
     public static void end(DrawContext context) {
         try {
-            Renderer2D.COLOR.render();
-            VanillaTextRenderer.INSTANCE.end();
+            Renderer2D.COLOR.render(null);
+            VanillaTextRenderer.INSTANCE.end(null);
         } finally {
             HudText.overlay(false);
             VanillaTextRenderer.INSTANCE.scaleIndividually = false;
-            context.createNewRootLayer();
+            context.draw();
             Utils.scaledProjection();
         }
     }

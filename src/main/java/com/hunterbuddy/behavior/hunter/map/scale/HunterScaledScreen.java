@@ -37,13 +37,13 @@ public abstract class HunterScaledScreen extends Screen {
     @Override
     public final void render(DrawContext context, int mouseX, int mouseY, float delta) {
         var matrices = context.getMatrices();
-        matrices.pushMatrix();
+        matrices.push();
         try {
             float scale = metrics.drawScale();
-            matrices.scale(scale, scale);
+            matrices.scale(scale, scale, 1.0f);
             paint(context, (int) Math.round(metrics.toVirtual(mouseX)), (int) Math.round(metrics.toVirtual(mouseY)), delta);
             HunterMapTooltip.flush(context);
-        } finally { matrices.popMatrix(); }
+        } finally { matrices.pop(); }
     }
 
     protected final void renderWidgets(DrawContext context, int mouseX, int mouseY, float delta) { super.render(context, mouseX, mouseY, delta); }

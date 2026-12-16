@@ -2,6 +2,7 @@ package com.hunterbuddy.gui.theme;
 
 import meteordevelopment.meteorclient.renderer.text.TextRenderer;
 import meteordevelopment.meteorclient.utils.render.color.Color;
+import net.minecraft.client.util.math.MatrixStack;
 
 final class HbScreenText implements TextRenderer {
     private final HbTypography typography;
@@ -59,7 +60,7 @@ final class HbScreenText implements TextRenderer {
         }
         font.setAlpha(alpha);
         double result = font.render(text, x, y, HbDraw.textColor(readable, color), shadow);
-        if (standalone) end();
+        if (standalone) end(null);
         return result;
     }
 
@@ -69,9 +70,9 @@ final class HbScreenText implements TextRenderer {
     }
 
     @Override
-    public void end() {
+    public void end(MatrixStack matrices) {
         if (!building) throw new IllegalStateException("Theme text rendering is not active.");
-        if (started) typography.font(false).end();
+        if (started) typography.font(false).end(matrices);
         started = false;
         building = false;
     }

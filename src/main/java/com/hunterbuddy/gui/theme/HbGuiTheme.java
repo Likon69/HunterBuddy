@@ -2,7 +2,6 @@ package com.hunterbuddy.gui.theme;
 
 import com.hunterbuddy.gui.theme.widgets.HbCheckbox;
 import com.hunterbuddy.gui.theme.widgets.HbButton;
-import com.hunterbuddy.gui.theme.widgets.HbConfirmedButton;
 import com.hunterbuddy.gui.theme.widgets.HbSeparator;
 import com.hunterbuddy.gui.theme.widgets.HbTextBox;
 import com.hunterbuddy.gui.theme.widgets.HbLabel;
@@ -15,7 +14,6 @@ import com.hunterbuddy.gui.theme.screens.HbModulesScreen;
 import com.hunterbuddy.gui.theme.widgets.HbSlider;
 import com.hunterbuddy.gui.theme.widgets.HbTriangle;
 import com.hunterbuddy.gui.theme.widgets.HbWindow;
-import com.hunterbuddy.gui.theme.widgets.HbConfirmedMinus;
 import com.hunterbuddy.gui.theme.widgets.HbMinus;
 import com.hunterbuddy.gui.theme.widgets.HbPlus;
 import com.hunterbuddy.gui.theme.widgets.HbQuad;
@@ -49,8 +47,6 @@ import meteordevelopment.meteorclient.gui.widgets.input.WDropdown;
 import meteordevelopment.meteorclient.gui.widgets.input.WSlider;
 import meteordevelopment.meteorclient.gui.widgets.input.WTextBox;
 import meteordevelopment.meteorclient.gui.widgets.pressable.WButton;
-import meteordevelopment.meteorclient.gui.widgets.pressable.WConfirmedButton;
-import meteordevelopment.meteorclient.gui.widgets.pressable.WConfirmedMinus;
 import meteordevelopment.meteorclient.gui.widgets.pressable.WMinus;
 import meteordevelopment.meteorclient.gui.widgets.pressable.WPlus;
 import meteordevelopment.meteorclient.gui.widgets.pressable.WCheckbox;
@@ -295,11 +291,6 @@ public class HbGuiTheme extends MeteorGuiTheme {
     }
 
     @Override
-    protected WConfirmedButton confirmedButton(String text, String confirmText, GuiTexture texture) {
-        return w(new HbConfirmedButton(text, confirmText, texture));
-    }
-
-    @Override
     public WTextBox textBox(String text, String placeholder, CharFilter filter, Class<? extends WTextBox.Renderer> renderer) {
         return w(new HbTextBox(text, placeholder, filter, renderer));
     }
@@ -323,11 +314,6 @@ public class HbGuiTheme extends MeteorGuiTheme {
     @Override
     public WMinus minus() {
         return w(new HbMinus());
-    }
-
-    @Override
-    public WConfirmedMinus confirmedMinus() {
-        return w(new HbConfirmedMinus());
     }
 
     @Override

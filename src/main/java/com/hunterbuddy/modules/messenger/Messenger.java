@@ -101,7 +101,7 @@ public class Messenger extends Module {
 
         if (mc.player != null) {
             Optional<OutgoingQueue.Pending> next = outbox.poll(System.currentTimeMillis(), cfg.sendInterval.get());
-            next.ifPresent(p -> ChatUtils.sendPlayerMsg("/" + cfg.command() + " " + p.peer() + " " + p.text(), false));
+            next.ifPresent(p -> ChatUtils.sendPlayerMsg("/" + cfg.command() + " " + p.peer() + " " + p.text()));
         }
 
         if (dirty && System.currentTimeMillis() - lastSave >= SAVE_INTERVAL_MS) save();

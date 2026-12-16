@@ -1,10 +1,8 @@
 package com.hunterbuddy.modules.mixin;
 
-import com.hunterbuddy.modules.mixin.accessors.InputMovementAccessor;
 import com.hunterbuddy.util.QuietClicks;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.util.PlayerInput;
-import net.minecraft.util.math.Vec2f;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -21,7 +19,8 @@ public abstract class QuietClicksMixin {
 
       ClientPlayerEntity self = (ClientPlayerEntity) (Object) this;
       self.input.playerInput = PlayerInput.DEFAULT;
-      ((InputMovementAccessor) self.input).hunterBuddy$setMovementVector(Vec2f.ZERO);
+      self.input.movementSideways = 0.0F;
+      self.input.movementForward = 0.0F;
       self.setSprinting(false);
    }
 }

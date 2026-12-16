@@ -42,14 +42,14 @@ final class InventoryPackets {
 
     void inventory(InventoryEvent event) {
         session.claim();
-        receipts.observeContents(event.packet.syncId(), event.packet.contents());
-        if (manual.authority(event.packet.syncId(), event.packet.revision())) {
-            for (int slot = 0; slot < event.packet.contents().size(); slot++) manual.current().receive(slot, event.packet.contents().get(slot).copy());
-            manual.current().cursor(event.packet.cursorStack().copy()); manual.current().confirm(session.handler());
+        receipts.observeContents(event.packet.getSyncId(), event.packet.getContents());
+        if (manual.authority(event.packet.getSyncId(), event.packet.getRevision())) {
+            for (int slot = 0; slot < event.packet.getContents().size(); slot++) manual.current().receive(slot, event.packet.getContents().get(slot).copy());
+            manual.current().cursor(event.packet.getCursorStack().copy()); manual.current().confirm(session.handler());
         }
-        if (!tickets.receiptAuthority() || event.packet.syncId() != tickets.current().transaction().syncId() || event.packet.revision() <= tickets.current().revision()) return;
-        for (int slot = 0; slot < event.packet.contents().size(); slot++) confirmations.acceptSlot(slot, event.packet.contents().get(slot));
-        confirmations.acceptCursor(StackValue.of(event.packet.cursorStack()));
+        if (!tickets.receiptAuthority() || event.packet.getSyncId() != tickets.current().transaction().syncId() || event.packet.getRevision() <= tickets.current().revision()) return;
+        for (int slot = 0; slot < event.packet.getContents().size(); slot++) confirmations.acceptSlot(slot, event.packet.getContents().get(slot));
+        confirmations.acceptCursor(StackValue.of(event.packet.getCursorStack()));
     }
 
     void slot(ContainerSlotUpdateEvent event) {
@@ -97,11 +97,11 @@ final class InventoryPackets {
     void send(PacketEvent.Send event) {
         if (session.requestPending() && emitter.foreign() && event.packet instanceof PlayerInteractBlockC2SPacket) session.cancelRequest();
         if (event.packet instanceof ClickSlotC2SPacket click && emitter.foreign()) {
-            manual.foreignClick(click.syncId());
-            boolean unconfirmedForeignClick = (tickets.current() != null && click.syncId() == tickets.current().transaction().syncId() && !tickets.current().finished()
+            manual.foreignClick(click.getSyncId());
+            boolean unconfirmedForeignClick = (tickets.current() != null && click.getSyncId() == tickets.current().transaction().syncId() && !tickets.current().finished()
                 && (!tickets.current().confirmed() || tickets.current().transaction().action() == SlotActionType.PICKUP));
             if (unconfirmedForeignClick && !unrelatedThrow(click)) quarantine.quarantine("another actor clicked the inventory");
-            if (session.handler() != null && click.syncId() == session.handler().syncId) {
+            if (session.handler() != null && click.getSyncId() == session.handler().syncId) {
                 if (world.available() && session.handler() != world.client().player.playerScreenHandler) quarantine.disown(session.handler());
                 session.forgetScreen();
             }
@@ -110,7 +110,7 @@ final class InventoryPackets {
 
     private boolean unrelatedThrow(ClickSlotC2SPacket click) {
         InventoryTransaction transaction = tickets.current().transaction();
-        return click.actionType() == SlotActionType.THROW && transaction.action() != SlotActionType.PICKUP
-            && click.slot() != transaction.fromSlot() && click.slot() != transaction.toSlot();
+        return click.getActionType() == SlotActionType.THROW && transaction.action() != SlotActionType.PICKUP
+            && click.getSlot() != transaction.fromSlot() && click.getSlot() != transaction.toSlot();
     }
 }

@@ -1,10 +1,8 @@
 #version 330 core
 
 uniform sampler2D u_Texture;
-layout(std140) uniform MaskData {
-    vec4 u_Rect;
-    vec4 u_Screen;
-};
+uniform vec4 u_Rect;
+uniform vec4 u_Screen;
 
 in vec2 v_TexCoord;
 out vec4 fragColor;

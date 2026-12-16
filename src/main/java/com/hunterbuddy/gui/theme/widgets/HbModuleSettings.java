@@ -204,9 +204,8 @@ public class HbModuleSettings extends WVerticalList implements HbWidget {
 
     public boolean fromClipboard() {
         NbtCompound tag = NbtUtils.fromClipboard();
-        if (tag == null || !tag.getString("name", "").equals(module.name)) return false;
-        var settingsTag = tag.getCompound("settings");
-        if (settingsTag.isPresent()) module.settings.fromTag(settingsTag.get());
+        if (tag == null || !tag.getString("name").equals(module.name)) return false;
+        if (tag.contains("settings")) module.settings.fromTag(tag.getCompound("settings"));
         else module.settings.reset();
         cancelBinding();
         clear();

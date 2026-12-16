@@ -20,7 +20,7 @@ public class RenderUtils {
         for (Entity entity : world.getEntities()) {
             if (blocked.contains(entity.getId())) continue;
             if (!(entity instanceof VillagerEntity villager)) continue;
-            if (!villager.getVillagerData().profession().matchesKey(VillagerProfession.CLERIC)) continue;
+            if (villager.getVillagerData().getProfession() != VillagerProfession.CLERIC) continue;
 
             drawBoundingBox(event, entity);
         }

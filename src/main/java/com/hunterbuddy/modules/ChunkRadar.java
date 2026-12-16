@@ -2238,13 +2238,13 @@ public class ChunkRadar extends Module {
         float delta = MathHelper.wrapDegrees(alignTarget - current);
 
         if (Math.abs(delta) <= 0.5F) {
-            mc.player.lastYaw = current;
+            mc.player.prevYaw = current;
             mc.player.setYaw(alignTarget);
             alignTarget = Float.NaN;
             return;
         }
 
-        mc.player.lastYaw = current;
+        mc.player.prevYaw = current;
         mc.player.setYaw(current + MathHelper.clamp(delta, -ALIGN_STEP_DEGREES, ALIGN_STEP_DEGREES));
     }
 

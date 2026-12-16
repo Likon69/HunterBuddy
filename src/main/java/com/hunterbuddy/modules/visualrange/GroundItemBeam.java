@@ -21,12 +21,16 @@ public final class GroundItemBeam {
 
     private final GroundItemSettings settings;
 
+    private Renderer3D depthTested;
+
     public GroundItemBeam(GroundItemSettings settings) {
         this.settings = settings;
     }
 
     public void render(Render3DEvent event) {
-        Renderer3D renderer = settings.throughWalls.get() ? event.renderer : event.depthRenderer;
+        boolean throughWalls = settings.throughWalls.get();
+        Renderer3D renderer = throughWalls ? event.renderer : depthTested();
+        if (!throughWalls) renderer.begin();
         SettingColor color = settings.beamColor.get();
         Color halo = new Color(color.r, color.g, color.b, (int) Math.round(color.a * HALO_ALPHA_SCALE));
         for (Entity entity : MeteorClient.mc.world.getEntities()) {
@@ -37,6 +41,16 @@ public final class GroundItemBeam {
             drawBeam(renderer, at, HALO_HALF_WIDTH, halo);
             drawCube(renderer, at, color);
         }
+        if (!throughWalls) renderer.render(event.matrices);
+    }
+
+    private Renderer3D depthTested() {
+        if (depthTested == null) {
+            depthTested = new Renderer3D();
+            depthTested.lines.depthTest = true;
+            depthTested.triangles.depthTest = true;
+        }
+        return depthTested;
     }
 
     private void drawBeam(Renderer3D renderer, Vec3d at, double halfWidth, Color color) {

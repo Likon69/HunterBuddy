@@ -27,7 +27,7 @@ public final class ActionSwap {
         ClientPlayerInteractionManager manager = mc.interactionManager;
         if (player == null || manager == null || mc.getNetworkHandler() == null || slot < 0 || slot > 8) return;
 
-        int origin = player.getInventory().getSelectedSlot();
+        int origin = player.getInventory().selectedSlot;
         if (slot == origin) {
             action.run();
             return;

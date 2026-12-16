@@ -1,6 +1,6 @@
 package com.hunterbuddy.modules.mixin.render;
 
-import com.hunterbuddy.render.HbRenderPipelines;
+import com.hunterbuddy.render.gl.HbShaders;
 import net.minecraft.client.gl.ShaderLoader;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -15,6 +15,6 @@ public abstract class ShaderLoaderGlowMixin {
         at = @At("TAIL")
     )
     private void hb$reloadPipelines(CallbackInfo info) {
-        HbRenderPipelines.precompile();
+        HbShaders.load();
     }
 }

@@ -5,11 +5,9 @@ in vec2 v_OneTexel;
 
 uniform sampler2D u_Scene;
 
-layout (std140) uniform BlurData {
-    vec4 u_FocusPan;
-    vec4 u_Subject;
-    vec4 u_Params;
-};
+uniform vec4 u_FocusPan;
+uniform vec4 u_Subject;
+uniform vec4 u_Params;
 
 out vec4 color;
 

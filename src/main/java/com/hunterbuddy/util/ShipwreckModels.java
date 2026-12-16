@@ -19,6 +19,7 @@ import net.minecraft.util.BlockMirror;
 import net.minecraft.util.BlockRotation;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.nbt.NbtElement;
 
 public final class ShipwreckModels {
     private static final String[] SHAPES = {
@@ -109,17 +110,17 @@ public final class ShipwreckModels {
     }
 
     private static Model read(String name, NbtCompound root) throws IOException {
-        NbtList palettes = root.getListOrEmpty("palettes");
+        NbtList palettes = root.getList("palettes", NbtElement.LIST_TYPE);
         if (palettes.size() != 8) throw new IOException(name + ": expected eight palettes");
-        NbtList palette = palettes.getListOrEmpty(0);
+        NbtList palette = palettes.getList(0);
         for (int p = 1; p < palettes.size(); p++) {
-            NbtList other = palettes.getListOrEmpty(p);
+            NbtList other = palettes.getList(p);
             if (other.size() != palette.size()) throw new IOException(name + ": different palette sizes");
             for (int i = 0; i < palette.size(); i++) {
-                NbtCompound a = palette.getCompoundOrEmpty(i);
-                NbtCompound b = other.getCompoundOrEmpty(i);
-                if (family(a.getString("Name", "")) != family(b.getString("Name", ""))
-                    || !a.getCompoundOrEmpty("Properties").equals(b.getCompoundOrEmpty("Properties"))) {
+                NbtCompound a = palette.getCompound(i);
+                NbtCompound b = other.getCompound(i);
+                if (family(a.getString("Name")) != family(b.getString("Name"))
+                    || !a.getCompound("Properties").equals(b.getCompound("Properties"))) {
                     throw new IOException(name + ": palettes differ beyond wood at " + p + "/" + i);
                 }
             }
@@ -127,17 +128,17 @@ public final class ShipwreckModels {
         List<BlockPos> positions = new ArrayList<>();
         List<Integer> families = new ArrayList<>();
         List<Chest> chests = new ArrayList<>();
-        NbtList blocks = root.getListOrEmpty("blocks");
+        NbtList blocks = root.getList("blocks", NbtElement.COMPOUND_TYPE);
         for (int i = 0; i < blocks.size(); i++) {
-            NbtCompound entry = blocks.getCompoundOrEmpty(i);
-            int state = entry.getInt("state", -1);
+            NbtCompound entry = blocks.getCompound(i);
+            int state = entry.contains("state") ? entry.getInt("state") : -1;
             if (state < 0 || state >= palette.size()) throw new IOException(name + ": invalid state");
-            String id = palette.getCompoundOrEmpty(state).getString("Name", "");
-            NbtList pos = entry.getListOrEmpty("pos");
+            String id = palette.getCompound(state).getString("Name");
+            NbtList pos = entry.getList("pos", NbtElement.INT_TYPE);
             if (pos.size() != 3) throw new IOException(name + ": invalid position");
-            BlockPos local = new BlockPos(pos.getInt(0, 0), pos.getInt(1, 0), pos.getInt(2, 0));
+            BlockPos local = new BlockPos(pos.getInt(0), pos.getInt(1), pos.getInt(2));
             if (id.equals("minecraft:structure_block")) {
-                String type = entry.getCompoundOrEmpty("nbt").getString("metadata", "");
+                String type = entry.getCompound("nbt").getString("metadata");
                 if (type.equals("supply_chest") || type.equals("map_chest") || type.equals("treasure_chest")) {
                     chests.add(new Chest(type, local.down()));
                 }
@@ -148,7 +149,7 @@ public final class ShipwreckModels {
         }
         if (positions.isEmpty() || chests.isEmpty()) throw new IOException(name + ": empty model");
         chests.sort(Comparator.comparingInt(c -> chestOrder(c.type)));
-        NbtList size = root.getListOrEmpty("size");
+        NbtList size = root.getList("size", NbtElement.INT_TYPE);
         if (size.size() != 3) throw new IOException(name + ": invalid size");
         Variant[] variants = new Variant[4];
         BlockRotation[] rotations = BlockRotation.values();
@@ -171,9 +172,9 @@ public final class ShipwreckModels {
                 probes[c] = nearby.stream().limit(3).mapToInt(Integer::intValue).toArray();
             }
             BlockPos a = StructureTemplate.transformAround(BlockPos.ORIGIN, BlockMirror.NONE, rotation, PIVOT);
-            BlockPos b = StructureTemplate.transformAround(new BlockPos(size.getInt(0, 0) - 1, 0, size.getInt(2, 0) - 1), BlockMirror.NONE, rotation, PIVOT);
+            BlockPos b = StructureTemplate.transformAround(new BlockPos(size.getInt(0) - 1, 0, size.getInt(2) - 1), BlockMirror.NONE, rotation, PIVOT);
             variants[r] = new Variant(rotation, x, y, z, f, rotatedChests, probes,
-                Math.min(a.getX(), b.getX()), Math.max(a.getX(), b.getX()), 0, size.getInt(1, 0) - 1,
+                Math.min(a.getX(), b.getX()), Math.max(a.getX(), b.getX()), 0, size.getInt(1) - 1,
                 Math.min(a.getZ(), b.getZ()), Math.max(a.getZ(), b.getZ()));
         }
         return new Model(name, variants);

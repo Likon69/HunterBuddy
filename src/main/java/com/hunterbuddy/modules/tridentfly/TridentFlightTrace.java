@@ -345,7 +345,7 @@ public final class TridentFlightTrace {
 
     private void observeUse(PlayerInteractItemC2SPacket use, boolean queued, boolean prepared) {
         boolean known = use.getHand() == Hand.OFF_HAND || sentSlot >= 0;
-        int slot = known ? sentSlot : mc.player.getInventory().getSelectedSlot();
+        int slot = known ? sentSlot : mc.player.getInventory().selectedSlot;
         var item = use.getHand() == Hand.OFF_HAND ? mc.player.getOffHandStack() : mc.player.getInventory().getStack(slot);
         String caller = fireworkCaller();
         if (!item.isOf(Items.FIREWORK_ROCKET) && caller == null) return;

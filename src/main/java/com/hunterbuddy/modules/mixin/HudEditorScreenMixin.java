@@ -60,6 +60,6 @@ public abstract class HudEditorScreenMixin {
         splitLinesAnimation = Math.clamp(splitLinesAnimation + (increment ? delta : -delta) * 6, 0, 1);
         Renderer2D.COLOR.begin();
         hunterBuddy$painter.paintBackdrop(theme, increment, delta, splitLinesAnimation);
-        Renderer2D.COLOR.render();
+        Renderer2D.COLOR.render(null);
     }
 }

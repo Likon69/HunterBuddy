@@ -177,7 +177,7 @@ public final class HunterPlaceUnderFall extends Action {
         player.setYaw(angles[0]);
         player.setPitch(angles[1]);
         route.outputs().slot(ctx.owner(), new SlotIntent(slot, true));
-        if (player.getInventory().getSelectedSlot() != slot) InvUtils.swap(slot, false);
+        if (player.getInventory().selectedSlot != slot) InvUtils.swap(slot, false);
         if (ServerSlot.get().slot() != slot) ServerSlot.get().select(slot);
     }
 

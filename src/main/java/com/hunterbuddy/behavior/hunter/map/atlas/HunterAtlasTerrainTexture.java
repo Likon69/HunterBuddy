@@ -1,12 +1,14 @@
 package com.hunterbuddy.behavior.hunter.map.atlas;
 
+import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.client.render.RenderLayer;
+import net.minecraft.util.math.RotationAxis;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
-import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 
 public final class HunterAtlasTerrainTexture implements AutoCloseable {
@@ -109,32 +111,32 @@ public final class HunterAtlasTerrainTexture implements AutoCloseable {
 
     private void drawTile(DrawContext context, HunterAtlasCanvas.View view, HunterTerrainTileGrid.Key key, HunterTerrainTileCache.Tile tile, int u, int v, int regionWidth, int regionHeight) {
         var matrices = context.getMatrices();
-        matrices.pushMatrix();
+        matrices.push();
         try {
             place(matrices, view, key);
-            context.drawTexture(RenderPipelines.GUI_TEXTURED, tile.id(), 0, 0, (float) u, (float) v, HunterTerrainTileGrid.TEXELS, HunterTerrainTileGrid.TEXELS,
+            context.drawTexture(RenderLayer::getGuiTextured, tile.id(), 0, 0, (float) u, (float) v, HunterTerrainTileGrid.TEXELS, HunterTerrainTileGrid.TEXELS,
                 regionWidth, regionHeight, HunterTerrainTileGrid.TEXELS, HunterTerrainTileGrid.TEXELS);
-        } finally { matrices.popMatrix(); }
+        } finally { matrices.pop(); }
     }
 
     private void drawChild(DrawContext context, HunterAtlasCanvas.View view, HunterTerrainTileGrid.Key key, HunterTerrainTileGrid.Key child, HunterTerrainTileCache.Tile tile, int half) {
         var matrices = context.getMatrices();
-        matrices.pushMatrix();
+        matrices.push();
         try {
             place(matrices, view, key);
             int x = (child.x() - key.x() * 2) * half, z = (child.z() - key.z() * 2) * half;
-            context.drawTexture(RenderPipelines.GUI_TEXTURED, tile.id(), x, z, 0f, 0f, half, half, HunterTerrainTileGrid.TEXELS, HunterTerrainTileGrid.TEXELS,
+            context.drawTexture(RenderLayer::getGuiTextured, tile.id(), x, z, 0f, 0f, half, half, HunterTerrainTileGrid.TEXELS, HunterTerrainTileGrid.TEXELS,
                 HunterTerrainTileGrid.TEXELS, HunterTerrainTileGrid.TEXELS);
-        } finally { matrices.popMatrix(); }
+        } finally { matrices.pop(); }
     }
 
-    private static void place(org.joml.Matrix3x2fStack matrices, HunterAtlasCanvas.View view, HunterTerrainTileGrid.Key key) {
+    private static void place(MatrixStack matrices, HunterAtlasCanvas.View view, HunterTerrainTileGrid.Key key) {
         double middleX = (view.screen().minX() + view.screen().maxX()) / 2, middleZ = (view.screen().minZ() + view.screen().maxZ()) / 2;
         double dx = (HunterTerrainTileGrid.originX(key) - view.center().x()) * view.scale(), dz = (HunterTerrainTileGrid.originZ(key) - view.center().z()) * view.scale();
         double cos = Math.cos(view.rotation()), sin = Math.sin(view.rotation());
         float zoom = (float) (view.scale() / HunterTerrainTileGrid.texelScale(key.level()));
-        matrices.translate((float) (middleX + dx * cos - dz * sin), (float) (middleZ + dx * sin + dz * cos));
-        matrices.rotate((float) view.rotation());
-        matrices.scale(zoom, zoom);
+        matrices.translate((float) (middleX + dx * cos - dz * sin), (float) (middleZ + dx * sin + dz * cos), 0.0f);
+        matrices.multiply(RotationAxis.POSITIVE_Z.rotation((float) view.rotation()));
+        matrices.scale(zoom, zoom, 1.0f);
     }
 }

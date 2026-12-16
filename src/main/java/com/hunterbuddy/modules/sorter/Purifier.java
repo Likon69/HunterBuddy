@@ -140,7 +140,7 @@ public final class Purifier {
 
     private void startJob(PurificationPlan plan, PackingPlan fillingPlan, int slot, int delay) {
         this.fillingPlan = fillingPlan;
-        selectedSlot = mc.player.getInventory().getSelectedSlot();
+        selectedSlot = mc.player.getInventory().selectedSlot;
         expectedFillContents = null;
         contentsSyncId = -1;
         completedShulker = ItemStack.EMPTY;

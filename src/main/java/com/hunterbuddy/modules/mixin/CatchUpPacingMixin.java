@@ -24,13 +24,13 @@ public abstract class CatchUpPacingMixin {
     private static final int MAX_TICKS_PER_FRAME = 3;
 
     @Shadow
-    private float tickProgress;
+    private float tickDelta;
 
     @Inject(method = "beginRenderTick(JZ)I", at = @At("RETURN"), cancellable = true)
     private void hunterBuddy$paceCatchUp(long timeMillis, boolean paused, CallbackInfoReturnable<Integer> cir) {
         int ticks = cir.getReturnValue();
         if (ticks > MAX_TICKS_PER_FRAME && hunterBuddy$pacingWanted()) {
-            this.tickProgress = this.tickProgress + (float)(ticks - MAX_TICKS_PER_FRAME);
+            this.tickDelta = this.tickDelta + (float)(ticks - MAX_TICKS_PER_FRAME);
             cir.setReturnValue(MAX_TICKS_PER_FRAME);
         }
     }

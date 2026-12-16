@@ -540,7 +540,7 @@ public class HMine extends Module {
     }
 
     public ItemStack miningTool(BlockState state) {
-        int slot = this.autoSwap.get() == Swap.OFF ? this.mc.player.getInventory().getSelectedSlot()
+        int slot = this.autoSwap.get() == Swap.OFF ? this.mc.player.getInventory().selectedSlot
             : BreakMath.bestToolSlot(this.mc.player, state);
         return this.mc.player.getInventory().getStack(slot);
     }

@@ -1,14 +1,12 @@
 #version 330 core
 
-layout (std140) uniform SkyData {
-    mat4 InvViewProj;
-    vec4 Params;
-    vec4 Color0;
-    vec4 Color1;
-    vec4 Color2;
-    vec4 Misc;
-    vec4 Fog;
-};
+uniform mat4 InvViewProj;
+uniform vec4 Params;
+uniform vec4 Color0;
+uniform vec4 Color1;
+uniform vec4 Color2;
+uniform vec4 Misc;
+uniform vec4 Fog;
 
 in vec2 v_Ndc;
 

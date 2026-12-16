@@ -1,13 +1,10 @@
 package com.hunterbuddy.modules.mixin;
 
 import com.hunterbuddy.modules.KillAuraPlus;
-import com.hunterbuddy.modules.mixin.accessors.InputMovementAccessor;
 import com.hunterbuddy.util.BaritoneNextRotation;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec2f;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -57,41 +54,16 @@ public abstract class AuraMoveFixMixin {
         if (Float.isNaN(aim)) return;
 
         ClientPlayerEntity player = (ClientPlayerEntity) (Object) this;
-        InputMovementAccessor input = (InputMovementAccessor) player.input;
-        Vec2f movementVector = input.hunterBuddy$getMovementVector();
-        if (movementVector == null) return;
-
-        float sideways = movementVector.x;
-        float forward = movementVector.y;
+        float sideways = player.input.movementSideways;
+        float forward = player.input.movementForward;
         if (sideways == 0.0F && forward == 0.0F) return;
 
-        // Vanilla has already normalised what the keys gave, and the yaw here is
-        // the one travel() uses: the camera's, or the target's while Baritone
-        // walks. Meteor writes the aim onto the movement packet at
-        // the end of the tick, long after this and after travel().
         float[] next = BaritoneNextRotation.get();
         double delta = Math.toRadians(MathHelper.wrapDegrees(aim - (next == null ? player.getYaw() : next[0])));
         float cos = (float) Math.cos(delta);
         float sin = (float) Math.sin(delta);
 
-        float turnedSideways = sideways * cos - forward * sin;
-        float turnedForward = forward * cos + sideways * sin;
-
-        float scale = hunterBuddy$spread(sideways, forward) / hunterBuddy$spread(turnedSideways, turnedForward);
-
-        // Written straight onto the field. The addon's Input mixin renormalises to
-        // one when both components are set through it, which would throw the scale
-        // above away and leave the speed wrong in exactly the case it fixes.
-        input.hunterBuddy$setMovementVector(new Vec2f(turnedSideways * scale, turnedForward * scale));
-    }
-
-    /** The direction factor of {@code getDirectionalMovementSpeedMultiplier}, same formula. */
-    @Unique
-    private static float hunterBuddy$spread(float x, float y) {
-        float ax = Math.abs(x);
-        float ay = Math.abs(y);
-        float ratio = ay > ax ? ax / ay : ay / ax;
-
-        return (float) Math.sqrt(1.0F + ratio * ratio);
+        player.input.movementSideways = sideways * cos - forward * sin;
+        player.input.movementForward = forward * cos + sideways * sin;
     }
 }

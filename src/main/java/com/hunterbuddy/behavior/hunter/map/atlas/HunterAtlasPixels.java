@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.map.atlas;
 
+import net.minecraft.util.math.RotationAxis;
 import com.hunterbuddy.behavior.hunter.map.scale.HunterMapFont;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterHighways;
 import java.util.ArrayList;
@@ -43,13 +44,13 @@ final class HunterAtlasPixels implements HunterAtlasCanvas.Surface {
     public void area(double x, double y, double width, double height, double rotation, int color) {
         if (context == null) return;
         var matrices = context.getMatrices();
-        matrices.pushMatrix();
+        matrices.push();
         try {
-            matrices.translate((float) x, (float) y);
-            matrices.rotate((float) rotation);
-            matrices.scale((float) width, (float) height);
+            matrices.translate((float) x, (float) y, 0.0f);
+            matrices.multiply(RotationAxis.POSITIVE_Z.rotation((float) rotation));
+            matrices.scale((float) width, (float) height, 1.0f);
             context.fill(0, 0, 1, 1, color);
-        } finally { matrices.popMatrix(); }
+        } finally { matrices.pop(); }
     }
 
     @Override

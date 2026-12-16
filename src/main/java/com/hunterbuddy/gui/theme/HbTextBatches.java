@@ -80,7 +80,7 @@ final class HbTextBatches {
                     operation.text = null;
                     operation = operation.next;
                 }
-                font.end();
+                font.end(null);
                 group.first = null;
                 group.last = null;
             }

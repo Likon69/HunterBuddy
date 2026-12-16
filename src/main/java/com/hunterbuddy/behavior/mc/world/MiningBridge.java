@@ -184,7 +184,7 @@ public final class MiningBridge {
     public int bestTool(BlockPos pos) {
         if (pos.equals(toolPos)) return heldTool;
         int faster = BreakMath.fasterThanHeld(world.client().player, world.state(pos));
-        return faster < 0 ? world.client().player.getInventory().getSelectedSlot() : faster;
+        return faster < 0 ? world.client().player.getInventory().selectedSlot : faster;
     }
 
     public boolean canQueue(BlockPos pos) {

@@ -2,7 +2,6 @@ package com.hunterbuddy.modules;
 
 import com.hunterbuddy.HunterBuddyAddon;
 import com.hunterbuddy.render.HbGlowShader;
-import com.hunterbuddy.render.HbRenderPipelines;
 import com.hunterbuddy.render.ImageFrustum;
 import com.hunterbuddy.util.DugHoles;
 import com.hunterbuddy.util.PortalBlocks;
@@ -21,10 +20,7 @@ import meteordevelopment.meteorclient.events.render.Render3DEvent;
 import meteordevelopment.meteorclient.events.world.BlockUpdateEvent;
 import meteordevelopment.meteorclient.events.world.ChunkDataEvent;
 import meteordevelopment.meteorclient.events.world.TickEvent.Post;
-import meteordevelopment.meteorclient.renderer.MeshBuilder;
-import meteordevelopment.meteorclient.renderer.MeshRenderer;
 import meteordevelopment.meteorclient.renderer.ShapeMode;
-import meteordevelopment.meteorclient.utils.render.MeshBuilderVertexConsumerProvider;
 import meteordevelopment.meteorclient.utils.render.SimpleBlockRenderer;
 import net.minecraft.client.gl.Framebuffer;
 import meteordevelopment.meteorclient.settings.BoolSetting.Builder;
@@ -76,6 +72,12 @@ import net.minecraft.client.world.ClientChunkManager;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.world.Heightmap;
 import net.minecraft.world.chunk.WorldChunk;
+import meteordevelopment.meteorclient.renderer.DrawMode;
+import meteordevelopment.meteorclient.renderer.GL;
+import meteordevelopment.meteorclient.renderer.Mesh;
+import meteordevelopment.meteorclient.renderer.ShaderMesh;
+import meteordevelopment.meteorclient.renderer.Shaders;
+import meteordevelopment.meteorclient.utils.render.MeshVertexConsumerProvider;
 
 public class Shader extends Module {
     /**
@@ -330,8 +332,8 @@ public class Shader extends Module {
     private final Set<BlockPos> portalPositions = Collections.newSetFromMap(new ConcurrentHashMap<>());
 
     /** Block geometry for the current frame, blitted into the silhouette buffer. */
-    private final MeshBuilder blockMesh = new MeshBuilder(HbRenderPipelines.WORLD_SILHOUETTE);
-    private final MeshBuilderVertexConsumerProvider blockMeshProvider = new MeshBuilderVertexConsumerProvider(blockMesh);
+    private final Mesh blockMesh = silhouetteMesh();
+    private final MeshVertexConsumerProvider blockMeshProvider = new MeshVertexConsumerProvider(blockMesh);
     private final Color storageScratch = new Color();
 
     private final java.util.Map<Long, ChunkHoles> holesCache = new ConcurrentHashMap<>();
@@ -726,11 +728,18 @@ public class Shader extends Module {
 
         if (!any) return;
 
-        MeshRenderer.begin()
-            .attachments(target)
-            .pipeline(HbRenderPipelines.WORLD_SILHOUETTE)
-            .mesh(blockMesh, event.matrices)
-            .end();
+        target.beginWrite(false);
+        blockMesh.beginRender(event.matrices);
+        GL.disableBlend();
+        blockMesh.render(event.matrices);
+        blockMesh.endRender();
+        mc.getFramebuffer().beginWrite(false);
+    }
+
+    private static Mesh silhouetteMesh() {
+        Mesh mesh = new ShaderMesh(Shaders.POS_COLOR, DrawMode.Triangles, Mesh.Attrib.Vec3, Mesh.Attrib.Color);
+        mesh.depthTest = false;
+        return mesh;
     }
 
     private static boolean inView(BlockPos pos) {
@@ -836,7 +845,7 @@ public class Shader extends Module {
             {x1, y2, z1}, {x1, y2, z2}, {x2, y2, z1}, {x2, y2, z2}
         };
 
-        Vec3d cam = mc.gameRenderer.getCamera().getCameraPos();
+        Vec3d cam = mc.gameRenderer.getCamera().getPos();
         double tanHalfFov = Math.tan(Math.toRadians(mc.options.getFov().getValue() / 2.0));
         int screenHeight = mc.getWindow().getFramebufferHeight();
 

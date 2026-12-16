@@ -77,7 +77,7 @@ public abstract class ElytraWingTipCaptureMixin {
         matrices.push();
         // The same real transform the wing itself is about to render with, read one tick early instead of
         // guessed at: pivot, then the pitch/roll/yaw the game already computed for this exact frame.
-        wing.applyTransform(matrices);
+        wing.rotate(matrices);
         Matrix4f positionMatrix = matrices.peek().getPositionMatrix();
 
         Vector4f point = new Vector4f((float) local.x, (float) local.y, (float) local.z, 1.0F);
@@ -85,7 +85,7 @@ public abstract class ElytraWingTipCaptureMixin {
 
         // Entity rendering is camera-relative for float precision at large coordinates; adding the camera's
         // own world position back is what turns this into an absolute position FlightTrail can use directly.
-        Vec3d cameraPos = MinecraftClient.getInstance().gameRenderer.getCamera().getCameraPos();
+        Vec3d cameraPos = MinecraftClient.getInstance().gameRenderer.getCamera().getPos();
         Vec3d world = new Vec3d(point.x() + cameraPos.x, point.y() + cameraPos.y, point.z() + cameraPos.z);
 
         matrices.pop();

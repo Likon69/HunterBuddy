@@ -5,10 +5,10 @@ import net.minecraft.util.DyeColor;
 
 public record SignStyle(String color, boolean glowing) {
     public static SignStyle of(SignText text) {
-        return new SignStyle(text.getColor().getId(), text.isGlowing());
+        return new SignStyle(text.getColor().getName(), text.isGlowing());
     }
 
     public DyeColor dye() {
-        return DyeColor.byId(color, null);
+        return DyeColor.byName(color, null);
     }
 }

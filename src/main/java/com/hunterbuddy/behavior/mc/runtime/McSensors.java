@@ -61,7 +61,7 @@ public final class McSensors {
             client.player.isOnGround(), client.player.isTouchingWater(), client.player.isSubmergedInWater(), client.player.isInLava(),
             client.player.isGliding(), client.player.isClimbing(), client.player.horizontalCollision,
             client.player.getHealth(), client.player.getHungerManager().getFoodLevel(), client.player.getAir(), client.player.isDead(), server.hurtThisTick(),
-            server.lastAttackerId(), client.player.getInventory().getSelectedSlot(), ServerSlot.get().slot(),
+            server.lastAttackerId(), client.player.getInventory().selectedSlot, ServerSlot.get().slot(),
             client.currentScreen != null, screenOwner.getAsBoolean() || regear != null && regear.isRunning()
                 && client.currentScreen instanceof HandledScreen<?>, client.currentScreen == null ? "none" : client.currentScreen.getClass().getSimpleName(),
                     client.player.isUsingItem(),

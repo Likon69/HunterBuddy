@@ -200,7 +200,7 @@ public final class ChatDock {
             glass.card(renderer, x, y, size, size, s, 1, true, preferences.dockBackground());
             if (expanded || buttonContains(mx, my)) glass.pill(renderer, x + 3 * s, y + 3 * s, size - 6 * s, size - 6 * s, s,
                 glass.tint(preferences.dockAccent(), expanded ? 0.2 : 0.12));
-            Renderer2D.COLOR.render();
+            Renderer2D.COLOR.render(null);
             Renderer2D.COLOR.begin();
             renderer.texture(BEE, x + 6 * s, y + 6 * s, beeSize, beeSize, glass.white(1));
             if (expanded) drawMenu(renderer, sw, sh, mx, my);

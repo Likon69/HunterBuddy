@@ -18,7 +18,7 @@ public class TraderUtils {
                         return false;
                     }
 
-                    return villager.getVillagerData().profession().matchesKey(VillagerProfession.CLERIC);
+                    return villager.getVillagerData().getProfession() == VillagerProfession.CLERIC;
                 }
             )
             .parallelStream()

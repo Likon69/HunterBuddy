@@ -7,7 +7,7 @@ import meteordevelopment.meteorclient.systems.hud.Hud;
 import meteordevelopment.meteorclient.systems.hud.HudElement;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.util.Identifier;
-import org.joml.Matrix3x2f;
+import org.joml.Matrix4f;
 
 public final class PetHudCapture {
     private static boolean capturing;
@@ -25,10 +25,10 @@ public final class PetHudCapture {
         if (!capturing || !texture.getNamespace().equals("minecraft")) return;
         PetSurfaces surfaces = PetSurfaces.INSTANCE;
         String path = texture.getPath();
-        Matrix3x2f matrix = context.getMatrices();
-        float scale = MeteorClient.mc.getWindow().getScaleFactor();
-        float left = (matrix.m00() * x + matrix.m20()) * scale;
-        float right = (matrix.m00() * (x + width) + matrix.m20()) * scale;
+        Matrix4f matrix = context.getMatrices().peek().getPositionMatrix();
+        float scale = (float) MeteorClient.mc.getWindow().getScaleFactor();
+        float left = (matrix.m00() * x + matrix.m30()) * scale;
+        float right = (matrix.m00() * (x + width) + matrix.m30()) * scale;
         int kind;
         if (path.equals("hud/hotbar")) {
             surfaces.excludeFloor(left - surfaces.petSize * 0.4f, right + surfaces.petSize * 0.4f);
@@ -39,7 +39,7 @@ public final class PetHudCapture {
             || path.startsWith("hud/armor_") || path.startsWith("hud/experience_bar"))) kind = 2;
         else return;
         surfaces.add(left, right,
-            (matrix.m11() * y + matrix.m21()) * scale, kind);
+            (matrix.m11() * y + matrix.m31()) * scale, kind);
     }
 
     public static void finish() {

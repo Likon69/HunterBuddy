@@ -23,9 +23,7 @@ in vec2 v_OneTexel;
 
 uniform sampler2D u_Texture;
 
-layout (std140) uniform MaskData {
-    float u_Radius;
-};
+uniform float u_Radius;
 
 out vec4 color;
 

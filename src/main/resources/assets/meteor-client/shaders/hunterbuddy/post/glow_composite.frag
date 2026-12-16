@@ -25,14 +25,12 @@ in vec2 v_OneTexel;
 uniform sampler2D u_Origin; // raw silhouettes
 uniform sampler2D u_Mask;   // horizontally dilated coverage
 
-layout (std140) uniform GlowData {
-    float u_Thickness;
-    float u_Radius;
-    float u_Intensity;
-    float u_FillOpacity;
-    int u_Quality;
-    int u_Flags; // bit 0 = glow, bit 1 = fill, bit 2 = outline
-};
+uniform float u_Thickness;
+uniform float u_Radius;
+uniform float u_Intensity;
+uniform float u_FillOpacity;
+uniform int u_Quality;
+uniform int u_Flags; // bit 0 = glow, bit 1 = fill, bit 2 = outline
 
 out vec4 color;
 

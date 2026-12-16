@@ -154,7 +154,7 @@ public final class HunterSignalSource {
         } else if (event.packet instanceof PlayerInteractItemC2SPacket) action(current, HunterOwnActions.Action.USE, null);
         else if (event.packet instanceof PlayerInteractEntityC2SPacket) action(current, HunterOwnActions.Action.ATTACK, null);
         else if (event.packet instanceof CloseHandledScreenC2SPacket) action(current, HunterOwnActions.Action.CLOSE, null);
-        else if (event.packet instanceof ClickSlotC2SPacket packet && (packet.actionType() == SlotActionType.THROW || packet.slot() == -999)) {
+        else if (event.packet instanceof ClickSlotC2SPacket packet && (packet.getActionType() == SlotActionType.THROW || packet.getSlot() == -999)) {
             action(current, HunterOwnActions.Action.DROP, null);
         }
     }
@@ -312,12 +312,12 @@ public final class HunterSignalSource {
         else if (entity instanceof AbstractMinecartEntity && !(entity instanceof ChestMinecartEntity)) kind = HunterSignal.Kind.MINECART;
         else if (entity instanceof ItemFrameEntity) kind = HunterSignal.Kind.FRAME;
         else if (entity instanceof ArmorStandEntity stand) { if (!equipment.naturalArmorStand(stand)) kind = HunterSignal.Kind.ARMOR_STAND; }
-        else if (entity instanceof TameableEntity pet && pet.isTamed() && pet.getOwnerReference() != null) {
+        else if (entity instanceof TameableEntity pet && pet.isTamed() && pet.getOwnerUuid() != null) {
             kind = HunterSignal.Kind.TAMED;
-            own = pet.getOwnerReference().getUuid().equals(client.player.getUuid());
-        } else if (entity instanceof AbstractHorseEntity horse && horse.isTame() && horse.getOwnerReference() != null) {
+            own = pet.getOwnerUuid().equals(client.player.getUuid());
+        } else if (entity instanceof AbstractHorseEntity horse && horse.isTame() && horse.getOwnerUuid() != null) {
             kind = HunterSignal.Kind.TAMED;
-            own = horse.getOwnerReference().getUuid().equals(client.player.getUuid());
+            own = horse.getOwnerUuid().equals(client.player.getUuid());
         } else if (entity instanceof ZombifiedPiglinEntity && frame.dimension() == HunterDimension.OVERWORLD && entity.isOnGround()) {
             kind = HunterSignal.Kind.PIGLIN;
         }

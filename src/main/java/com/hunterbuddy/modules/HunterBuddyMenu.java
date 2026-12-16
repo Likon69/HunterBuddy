@@ -78,7 +78,7 @@ public final class HunterBuddyMenu extends Module implements DockPreferences {
 
     @Override
     public Module fromTag(NbtCompound tag) {
-        return super.fromTag("log".equals(tag.getString("name", "")) ? DockMigration.convert(tag) : tag);
+        return super.fromTag("log".equals(tag.getString("name")) ? DockMigration.convert(tag) : tag);
     }
 
     @Override

@@ -2,7 +2,6 @@ package com.hunterbuddy.pet;
 
 import java.util.Random;
 import meteordevelopment.meteorclient.MeteorClient;
-import net.minecraft.client.sound.SoundSystem;
 
 public final class PetSfxPlayback implements PetSfx.Backend {
     private final Random random = new Random();
@@ -36,7 +35,8 @@ public final class PetSfxPlayback implements PetSfx.Backend {
             return false;
         }
         voice.configure(volume * sample.volume, sample.low + random.nextFloat() * (sample.high - sample.low));
-        if (MeteorClient.mc.getSoundManager().play(voice) == SoundSystem.PlayResult.NOT_STARTED) {
+        MeteorClient.mc.getSoundManager().play(voice);
+        if (!MeteorClient.mc.getSoundManager().isPlaying(voice)) {
             refusal = "the sound engine did not start the sound";
             return false;
         }

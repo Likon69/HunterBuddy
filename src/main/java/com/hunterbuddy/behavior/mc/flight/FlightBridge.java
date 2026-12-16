@@ -125,7 +125,7 @@ public final class FlightBridge {
     public boolean rocketBySlotSwap(TickContext ctx) {
         require(ctx, Resource.INTERACT);
         if (ctx.landing() || swappedRocketRefusal() != null || !world.client().player.isGliding()) return false;
-        int held = world.client().player.getInventory().getSelectedSlot();
+        int held = world.client().player.getInventory().selectedSlot;
         int rockets = world.findSlot(Rockets::isPlain);
         if (rockets != held && !InvUtils.swap(rockets, false)) return false;
         boolean accepted = world.client().interactionManager.interactItem(world.client().player, Hand.MAIN_HAND).isAccepted();

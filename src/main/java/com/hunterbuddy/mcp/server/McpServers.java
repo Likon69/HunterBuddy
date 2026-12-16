@@ -8,8 +8,8 @@ import net.minecraft.client.gui.screen.multiplayer.ConnectScreen;
 import net.minecraft.client.network.ServerAddress;
 import net.minecraft.client.network.ServerInfo;
 import net.minecraft.client.option.ServerList;
-import net.minecraft.client.world.ClientWorld;
 import com.hunterbuddy.mcp.game.McpScreens;
+import com.hunterbuddy.modules.mixin.accessors.GameMenuScreenAccessor;
 
 public final class McpServers {
     private final McpConnectPolicy policy;
@@ -40,7 +40,7 @@ public final class McpServers {
         var mc = MinecraftClient.getInstance();
         if (mc.world == null) throw new IllegalArgumentException("no world open");
         var parent = mc.currentScreen == null ? new GameMenuScreen(true) : mc.currentScreen;
-        mc.getAbuseReportContext().tryShowDraftScreen(mc, parent, () -> GameMenuScreen.disconnect(mc, ClientWorld.QUITTING_MULTIPLAYER_TEXT), true);
+        mc.getAbuseReportContext().tryShowDraftScreen(mc, parent, () -> ((GameMenuScreenAccessor) new GameMenuScreen(true)).hb$disconnect(), true);
         return state(mc);
     }
     private static JsonObject state(MinecraftClient client) {

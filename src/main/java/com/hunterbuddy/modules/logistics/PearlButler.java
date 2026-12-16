@@ -3,7 +3,6 @@ package com.hunterbuddy.modules.logistics;
 import com.hunterbuddy.HunterBuddyAddon;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import meteordevelopment.meteorclient.events.game.ReceiveMessageEvent;
 import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.gui.GuiTheme;
@@ -32,6 +31,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.nbt.NbtElement;
 
 public class PearlButler extends Module {
     private static final String SAVE_KEY = "loadLocations";
@@ -178,28 +178,22 @@ public class PearlButler extends Module {
     public Module fromTag(NbtCompound tag) {
         super.fromTag(tag);
         places.clear();
-        Optional<NbtList> saved = tag.getList(SAVE_KEY);
-        if (saved.isPresent()) {
-            NbtList entries = saved.get();
-            for (int i = 0; i < entries.size(); i++) {
-                Optional<NbtCompound> entry = entries.getCompound(i);
-                if (entry.isPresent()) places.add(readPlace(entry.get()));
-            }
-        }
+        NbtList entries = tag.getList(SAVE_KEY, NbtElement.COMPOUND_TYPE);
+        for (int i = 0; i < entries.size(); i++) places.add(readPlace(entries.getCompound(i)));
         return this;
     }
 
     private static LoadLocation readPlace(NbtCompound entry) {
         LoadLocation place = new LoadLocation();
-        place.word = entry.getString("keyword").orElse("");
-        place.kind = parseKind(entry.getString("mode").orElse("TRAPDOOR"));
+        place.word = entry.getString("keyword");
+        place.kind = parseKind(entry.contains("mode") ? entry.getString("mode") : "TRAPDOOR");
         place.spot = new BlockPos(
-            entry.getInt("x").orElse(0),
-            entry.getInt("y").orElse(0),
-            entry.getInt("z").orElse(0)
+            entry.getInt("x"),
+            entry.getInt("y"),
+            entry.getInt("z")
         );
-        place.closedSecs = entry.getDouble("closeTime").orElse(1.0);
-        place.standSecs = entry.getDouble("standTime").orElse(0.0);
+        place.closedSecs = entry.contains("closeTime") ? entry.getDouble("closeTime") : 1.0;
+        place.standSecs = entry.getDouble("standTime");
         return place;
     }
 

@@ -34,7 +34,7 @@ public final class DroneClimbDetector {
     }
 
     public boolean update(World world, LivingEntity player, Vec3d focus, DroneScene scene, double dt) {
-        double measured = (player.getY() - player.lastY) * TICKS_PER_SECOND;
+        double measured = (player.getY() - player.prevY) * TICKS_PER_SECOND;
         rise += (measured - rise) * DroneEasing.follow(dt, RISE_TAU);
 
         boolean gliding = player.isGliding();

@@ -144,8 +144,8 @@ public class HbModulesScreen extends ModulesScreen {
     }
 
     @Override
-    public void renderCustom(DrawContext context, int mouseX, int mouseY, float delta) {
-        ((HbGuiTheme) theme).inClickGui(() -> super.renderCustom(context, mouseX, mouseY, delta));
+    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+        ((HbGuiTheme) theme).inClickGui(() -> super.render(context, mouseX, mouseY, delta));
     }
 
     @Override

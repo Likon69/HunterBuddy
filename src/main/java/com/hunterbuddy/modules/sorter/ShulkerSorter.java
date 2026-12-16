@@ -510,10 +510,10 @@ public class ShulkerSorter extends Module {
     @EventHandler
     private void onInventory(InventoryEvent event) {
         if (mc.player != null && mc.player.currentScreenHandler instanceof GenericContainerScreenHandler handler
-            && event.packet.syncId() == handler.syncId) {
+            && event.packet.getSyncId() == handler.syncId) {
             contentsSyncId = handler.syncId;
         } else if (mc.player != null && mc.player.currentScreenHandler instanceof ShulkerBoxScreenHandler handler
-            && event.packet.syncId() == handler.syncId) {
+            && event.packet.getSyncId() == handler.syncId) {
             purifier.receiveContents(handler.syncId);
         }
     }

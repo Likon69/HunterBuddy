@@ -43,7 +43,7 @@ public final class McpInteractions {
             catch (IllegalArgumentException error) { throw new IllegalArgumentException("invalid face"); }
             Vec3d point = pos.toCenterPos().add(Vec3d.of(face.getVector()).multiply(0.5));
             if (mc.player.getEyePos().distanceTo(point) > mc.player.getBlockInteractionRange()) throw new IllegalArgumentException("not aimed at target block");
-            var player = mc.player; var world = mc.world; var stack = held.copy(); int selected = player.getInventory().getSelectedSlot();
+            var player = mc.player; var world = mc.world; var stack = held.copy(); int selected = player.getInventory().selectedSlot;
             if (mc.getCameraEntity() != player) throw new IllegalArgumentException("not aimed at target block");
             return pendingUse.start(() -> {
                 Vec3d delta = point.subtract(player.getEyePos());
@@ -52,7 +52,7 @@ public final class McpInteractions {
             }, () -> {
                 if (mc.player != player || mc.world != world || !player.isAlive() || mc.currentScreen != null) throw new IllegalArgumentException("use context changed");
                 if (mc.getCameraEntity() != player) throw new IllegalArgumentException("not aimed at target block");
-                if (selected != player.getInventory().getSelectedSlot() || !net.minecraft.item.ItemStack.areEqual(stack,
+                if (selected != player.getInventory().selectedSlot || !net.minecraft.item.ItemStack.areEqual(stack,
                     player.getMainHandStack())) throw new IllegalArgumentException("held item changed");
                 if (!positions.loaded(pos)) throw new IllegalArgumentException("not loaded");
                 mc.gameRenderer.updateCrosshairTarget(1);

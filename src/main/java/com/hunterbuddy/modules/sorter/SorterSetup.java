@@ -347,7 +347,7 @@ public final class SorterSetup {
     private void onInventory(InventoryEvent event) {
         if (isInspecting() && mc.player != null
             && mc.player.currentScreenHandler instanceof GenericContainerScreenHandler handler
-            && event.packet.syncId() == handler.syncId) {
+            && event.packet.getSyncId() == handler.syncId) {
             receivedSyncId = handler.syncId;
         }
     }

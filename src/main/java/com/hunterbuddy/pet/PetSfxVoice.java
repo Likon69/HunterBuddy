@@ -7,7 +7,7 @@ import net.minecraft.sound.SoundEvent;
 
 final class PetSfxVoice extends AbstractSoundInstance {
     PetSfxVoice(SoundEvent event) {
-        super(event, SoundCategory.UI, SoundInstance.createRandom());
+        super(event, SoundCategory.MASTER, SoundInstance.createRandom());
         attenuationType = AttenuationType.NONE;
         relative = true;
     }

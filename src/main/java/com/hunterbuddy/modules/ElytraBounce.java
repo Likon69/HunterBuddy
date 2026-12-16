@@ -359,7 +359,7 @@ public class ElytraBounce extends Module {
    @EventHandler
    private void onReceivePacket(Receive event) {
       this.probeReceive(event.packet);
-      if (event.packet instanceof InventoryS2CPacket inventory && inventory.syncId() == 0) {
+      if (event.packet instanceof InventoryS2CPacket inventory && inventory.getSyncId() == 0) {
          this.fakeFlyPendingSequence = -1;
          this.fakeFlyAckedAt = -1L;
          this.fakeFlyDesynced = false;
@@ -1295,8 +1295,8 @@ public class ElytraBounce extends Module {
          );
       } else if (packet instanceof net.minecraft.network.packet.s2c.common.CommonPingS2CPacket ping) {
          probe.line("IN-PING", Integer.toString(ping.getParameter()));
-      } else if (packet instanceof InventoryS2CPacket inventory && inventory.syncId() == 0) {
-         probe.line("IN-INV", "rev=" + inventory.revision());
+      } else if (packet instanceof InventoryS2CPacket inventory && inventory.getSyncId() == 0) {
+         probe.line("IN-INV", "rev=" + inventory.getRevision());
       } else if (packet instanceof PlayerActionResponseS2CPacket ack) {
          probe.line("IN-ACK", "seq=" + ack.sequence());
       } else if (packet instanceof net.minecraft.network.packet.s2c.play.ScreenHandlerSlotUpdateS2CPacket slot && slot.getSyncId() == 0) {

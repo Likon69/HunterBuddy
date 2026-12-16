@@ -50,7 +50,7 @@ public final class FollowerRocket {
     }
 
     private void fireFromInventory(int slot) {
-        int selected = mc.player.getInventory().getSelectedSlot();
+        int selected = mc.player.getInventory().selectedSlot;
         InvUtils.move().from(slot).to(selected);
         interact();
         InvUtils.move().from(selected).to(slot);

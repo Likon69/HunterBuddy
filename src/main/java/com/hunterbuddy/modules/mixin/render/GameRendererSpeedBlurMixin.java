@@ -13,7 +13,8 @@ public abstract class GameRendererSpeedBlurMixin {
         method = "render",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/render/fog/FogRenderer;rotate()V"
+            target = "Lcom/mojang/blaze3d/systems/RenderSystem;clear(I)V",
+            ordinal = 0
         )
     )
     private void hb$speedBlur(CallbackInfo ci) {

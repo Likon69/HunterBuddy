@@ -2,7 +2,9 @@ package com.hunterbuddy.pet;
 
 import meteordevelopment.meteorclient.MeteorClient;
 import net.minecraft.client.gui.DrawContext;
-import org.joml.Matrix3x2fStack;
+import net.minecraft.client.util.math.MatrixStack;
+import org.joml.Matrix3x2f;
+import org.joml.Matrix4f;
 
 public final class PetRenderer {
     public float anchorX;
@@ -44,7 +46,7 @@ public final class PetRenderer {
 
     public void render(DrawContext context, PetResources.Rig rig, PetMotion motion, PetPose pose,
                        PetEffects effects, PetDialogue dialogue, PetFullPose fullPose, float size, float delta) {
-        Matrix3x2fStack matrices = context.getMatrices();
+        MatrixStack matrices = context.getMatrices();
         float x = motion.previousX + (motion.x - motion.previousX) * delta;
         float y = motion.previousY + (motion.y - motion.previousY) * delta;
         float blend = fullPose.previousBlend + (fullPose.blend - fullPose.previousBlend) * delta;
@@ -52,10 +54,10 @@ public final class PetRenderer {
         float squash = fullPose.previousSquash + (fullPose.squash - fullPose.previousSquash) * delta;
         boolean showImage = fullPose.current != null && blend >= squash && (blend > 0 || squash == 0);
         if (!showImage && squash > 0) {
-            matrices.pushMatrix();
+            matrices.push();
             squash(matrices, x, squash);
             puppet(context, rig, motion, 1);
-            matrices.popMatrix();
+            matrices.pop();
         }
         float age = fullPose.age(delta);
         float mix = fullPose.previousMix + (fullPose.mix - fullPose.previousMix) * delta;
@@ -70,30 +72,34 @@ public final class PetRenderer {
         eyes(rig, motion, fullPose, size, delta);
         int left = Math.round(Math.max(4, Math.min(motion.width - bubbleWidth * textScale - 4, anchorX - bubbleWidth * textScale / 2)));
         int top = Math.round(Math.max(4, anchorY - bubbleHeight * textScale - 12));
-        matrices.pushMatrix();
-        matrices.translate(left, top);
-        matrices.scale(textScale, textScale);
+        matrices.push();
+        matrices.translate(left, top, 0.0f);
+        matrices.scale(textScale, textScale, 1.0f);
         context.fill(0, 0, bubbleWidth, bubbleHeight, 0xe81b1c24);
         for (int i = 0; i < line.text.length; i++) context.drawText(MeteorClient.mc.textRenderer, line.text[i], 6, 5 + i * 10, 0xfff8f4e8, false);
-        matrices.popMatrix();
+        matrices.pop();
     }
 
     private void whole(DrawContext context, PetResources.Rig rig, PetResources.FullPose pose, float age, int direction,
                        float size, float breathing, float alpha, float x, float y) {
-        Matrix3x2fStack matrices = context.getMatrices();
+        MatrixStack matrices = context.getMatrices();
         image.update(pose, rig.height(), size, age, direction, breathing, x, y);
-        matrices.pushMatrix();
+        matrices.push();
         squash(matrices, x, breathing);
-        matrices.mul(image.matrix);
-        if (direction < 0) matrices.scale(-1, 1);
+        multiply(matrices, image.matrix);
+        if (direction < 0) matrices.scale(-1, 1, 1.0f);
         PetImages.draw(context, pose.texture(), 0, 0, pose.width(), pose.height(), direction, ((int) (alpha * 255) << 24) | 0xffffff);
-        matrices.popMatrix();
+        matrices.pop();
     }
 
-    private static void squash(Matrix3x2fStack matrices, float x, float width) {
-        matrices.translate(x, 0);
-        matrices.scale(Math.max(0.02f, width), 1);
-        matrices.translate(-x, 0);
+    private static void multiply(MatrixStack matrices, Matrix3x2f flat) {
+        matrices.multiplyPositionMatrix(new Matrix4f().m00(flat.m00).m01(flat.m01).m10(flat.m10).m11(flat.m11).m30(flat.m20).m31(flat.m21));
+    }
+
+    private static void squash(MatrixStack matrices, float x, float width) {
+        matrices.translate(x, 0, 0.0f);
+        matrices.scale(Math.max(0.02f, width), 1, 1.0f);
+        matrices.translate(-x, 0, 0.0f);
     }
 
     private void puppet(DrawContext context, PetResources.Rig rig, PetMotion motion, float alpha) {
@@ -111,12 +117,12 @@ public final class PetRenderer {
     }
 
     private void part(DrawContext context, PetResources.Part part, int direction, float alpha) {
-        Matrix3x2fStack matrices = context.getMatrices();
-        matrices.pushMatrix();
-        matrices.mul(skeleton.matrices[part.index()]);
-        if (direction < 0) matrices.scale(-1, 1);
+        MatrixStack matrices = context.getMatrices();
+        matrices.push();
+        multiply(matrices, skeleton.matrices[part.index()]);
+        if (direction < 0) matrices.scale(-1, 1, 1.0f);
         PetImages.draw(context, part.texture(), Math.round(part.x()), Math.round(part.y()), part.width(), part.height(),
             direction, ((int) (alpha * 255) << 24) | 0xffffff);
-        matrices.popMatrix();
+        matrices.pop();
     }
 }

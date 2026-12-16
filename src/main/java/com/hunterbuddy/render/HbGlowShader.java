@@ -1,19 +1,21 @@
 package com.hunterbuddy.render;
 
+import com.hunterbuddy.render.gl.Framebuffers;
+import com.hunterbuddy.render.gl.HbShader;
+import com.hunterbuddy.render.gl.HbShaders;
+import meteordevelopment.meteorclient.renderer.GL;
+import org.lwjgl.opengl.GL11C;
+
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 import static org.lwjgl.glfw.GLFW.glfwGetTime;
 
 import com.hunterbuddy.modules.Shader;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
 import meteordevelopment.meteorclient.events.render.Render2DEvent;
-import meteordevelopment.meteorclient.renderer.MeshRenderer;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.orbit.EventHandler;
 import net.minecraft.client.gl.Framebuffer;
 import net.minecraft.client.gl.SimpleFramebuffer;
 import org.jetbrains.annotations.Nullable;
-import meteordevelopment.meteorclient.renderer.FullScreenRenderer;
 
 /**
  * Glow post-process for the {@link Shader} module.
@@ -74,12 +76,9 @@ public final class HbGlowShader {
         int copyHeight = Math.min(source.textureHeight, capture.textureHeight);
         if (copyWidth <= 0 || copyHeight <= 0) return;
 
-        var encoder = RenderSystem.getDevice().createCommandEncoder();
-        encoder.copyTextureToTexture(
-            source.getColorAttachment(), capture.getColorAttachment(),
-            0, 0, 0, 0, 0, copyWidth, copyHeight
-        );
-        encoder.clearDepthTexture(capture.getDepthAttachment(), 1.0);
+        Framebuffers.copyColor(source, capture, copyWidth, copyHeight);
+        Framebuffers.clearDepth(capture);
+        mc.getFramebuffer().beginWrite(true);
 
         hasContent = true;
     }
@@ -95,8 +94,6 @@ public final class HbGlowShader {
     @EventHandler
     private static void onRender2D(Render2DEvent event) {
         // Must happen exactly once per frame, whether or not we draw.
-        GlowUniforms.flipFrame();
-
         try {
             render();
         } finally {
@@ -127,46 +124,47 @@ public final class HbGlowShader {
         // NEAREST everywhere: both passes read the silhouette as discrete texels.
         // Linear filtering would blend a transparent neighbour's black into the
         // colour and hand the distance search fractional coverage it cannot use.
-        capture.setFilter(FilterMode.NEAREST);
-        scratch.setFilter(FilterMode.NEAREST);
+        capture.setTexFilter(GL11C.GL_NEAREST);
+        scratch.setTexFilter(GL11C.GL_NEAREST);
 
-        // Pass 1 — horizontal dilation, the cheap rejection mask.
-        MeshRenderer.begin()
-            .attachments(scratch.getColorAttachmentView(), null)
-            .pipeline(HbRenderPipelines.GLOW_MASK)
-            .mesh(FullScreenRenderer.mesh)
-            .uniform("PostData", GlowUniforms.post(width, height, time))
-            .uniform("MaskData", GlowUniforms.mask(reach))
-            .sampler("u_Texture", capture.getColorAttachmentView())
-            .end();
+        HbShader mask = HbShaders.glowMask();
+        scratch.beginWrite(true);
+        mask.bind();
+        GlowUniforms.post(mask, width, height, time);
+        GlowUniforms.mask(mask, reach);
+        mask.texture("u_Texture", 0, capture.getColorAttachment());
+        mask.drawFullscreen(false);
 
-        // Pass 2 — distance-field outline, glow and fill onto the main framebuffer.
-        MeshRenderer.begin()
-            .attachments(mc.getFramebuffer())
-            .pipeline(HbRenderPipelines.GLOW_COMPOSITE)
-            .mesh(FullScreenRenderer.mesh)
-            .uniform("PostData", GlowUniforms.post(width, height, time))
-            .uniform("GlowData", GlowUniforms.glow(
-                thickness, radius, (float) shader.glowIntensity(),
-                (float) shader.fillOpacity(), shader.glowSamples(), flags
-            ))
-            .sampler("u_Origin", capture.getColorAttachmentView())
-            .sampler("u_Mask", scratch.getColorAttachmentView())
-            .end();
+        HbShader composite = HbShaders.glowComposite();
+        mc.getFramebuffer().beginWrite(true);
+        composite.bind();
+        GlowUniforms.post(composite, width, height, time);
+        GlowUniforms.glow(
+            composite, thickness, radius, (float) shader.glowIntensity(),
+            (float) shader.fillOpacity(), shader.glowSamples(), flags
+        );
+        composite.texture("u_Origin", 0, capture.getColorAttachment());
+        composite.texture("u_Mask", 1, scratch.getColorAttachment());
+        composite.drawFullscreen(true);
+        GL.resetTextureSlot();
     }
 
     private static void ensureBuffers(int width, int height) {
         if (capture == null) {
             // Depth is needed so the hand's outline geometry has a depth
             // attachment to render against; the blur scratch never does.
-            capture = new SimpleFramebuffer("HunterBuddy Glow Capture", width, height, true);
-            scratch = new SimpleFramebuffer("HunterBuddy Glow Blur", width, height, false);
+            capture = new SimpleFramebuffer(width, height, true);
+            scratch = new SimpleFramebuffer(width, height, false);
+            capture.setClearColor(0.0f, 0.0f, 0.0f, 0.0f);
+            scratch.setClearColor(0.0f, 0.0f, 0.0f, 0.0f);
+            mc.getFramebuffer().beginWrite(true);
             return;
         }
 
         if (capture.textureWidth != width || capture.textureHeight != height) {
             capture.resize(width, height);
             scratch.resize(width, height);
+            mc.getFramebuffer().beginWrite(true);
         }
     }
 }

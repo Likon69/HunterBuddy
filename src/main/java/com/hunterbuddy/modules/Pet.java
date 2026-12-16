@@ -344,15 +344,15 @@ public final class Pet extends Module {
         PetHudCapture.finish();
         PetResources.Rig rig = PetResources.INSTANCE.rig;
         if (rig == null || mc.player == null || mc.world == null) return;
-        float guiScale = mc.getWindow().getScaleFactor();
-        event.drawContext.getMatrices().pushMatrix();
-        event.drawContext.getMatrices().scale(1 / guiScale, 1 / guiScale);
+        float guiScale = (float) mc.getWindow().getScaleFactor();
+        event.drawContext.getMatrices().push();
+        event.drawContext.getMatrices().scale(1 / guiScale, 1 / guiScale, 1.0f);
         event.drawContext.enableScissor(0, 0, motion.width, motion.height);
         try {
             renderer.render(event.drawContext, rig, motion, pose, effects, dialogue, fullPose, size.get(), event.tickDelta);
         } finally {
             event.drawContext.disableScissor();
-            event.drawContext.getMatrices().popMatrix();
+            event.drawContext.getMatrices().pop();
         }
     }
 }

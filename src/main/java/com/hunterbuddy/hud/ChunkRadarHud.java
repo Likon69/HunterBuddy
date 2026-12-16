@@ -28,6 +28,7 @@ import net.minecraft.world.World;
 
 import java.util.List;
 import java.util.Locale;
+import meteordevelopment.meteorclient.renderer.GL;
 
 /**
  * The trail seen from above.
@@ -1010,7 +1011,8 @@ public class ChunkRadarHud extends HudElement {
 
             Renderer2D.TEXTURE.begin();
             Renderer2D.TEXTURE.texQuad(x + px, y + py, w, h, degrees, 0.0, 0.0, 1.0, 1.0, c);
-            Renderer2D.TEXTURE.render(texture.getGlTextureView());
+            GL.bindTexture(texture.getGlId(), 0);
+            Renderer2D.TEXTURE.render(null);
         });
 
         return true;

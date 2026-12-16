@@ -28,12 +28,12 @@ public final class SlotOutput {
         WorldIdentity identity = WorldIdentity.capture(client);
         if (lease != null && (!lease.owner().equals(current.owner()) || !identity.equals(world))) release(tick);
         if (lease == null) {
-            originalSlot = client.player.getInventory().getSelectedSlot();
+            originalSlot = client.player.getInventory().selectedSlot;
             world = identity;
         }
         lease = current;
         restore = intent.restore();
-        int selected = client.player.getInventory().getSelectedSlot();
+        int selected = client.player.getInventory().selectedSlot;
         int server = ServerSlot.get().slot();
         if ((selected != intent.slot() || server != intent.slot()) && tick - changedAt < HOLD_TICKS) return;
         if (selected != intent.slot() || server != intent.slot()) {
@@ -58,11 +58,11 @@ public final class SlotOutput {
 
     public void release(long tick) {
         boolean canRestore = lease != null && restore && originalSlot >= 0 && client.player != null && client.world != null
-            && WorldIdentity.capture(client).equals(world) && client.player.getInventory().getSelectedSlot() == appliedSlot
+            && WorldIdentity.capture(client).equals(world) && client.player.getInventory().selectedSlot == appliedSlot
             && ServerSlot.get().slot() == appliedSlot;
         int previous = originalSlot;
         discard();
-        if (canRestore && client.player.getInventory().getSelectedSlot() != previous) {
+        if (canRestore && client.player.getInventory().selectedSlot != previous) {
             InvUtils.swap(previous, false);
             if (ServerSlot.get().slot() != previous) ServerSlot.get().select(previous);
             changedAt = tick;

@@ -8,10 +8,11 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.Fog;
 
 @Mixin(SkyRendering.class)
 public abstract class SkyRenderingSkyboxMixin {
-    @Inject(method = "renderTopSky", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "renderSky", at = @At("HEAD"), cancellable = true)
     private void hb$replaceTopSky(float red, float green, float blue, CallbackInfo ci) {
         if (SkyboxRenderer.replacesOverworld() && SkyboxRenderer.draw(false)) ci.cancel();
     }
@@ -29,7 +30,7 @@ public abstract class SkyRenderingSkyboxMixin {
 
     @Inject(method = "renderCelestialBodies", at = @At("HEAD"), cancellable = true)
     private void hb$hideCelestialBodies(MatrixStack matrices, VertexConsumerProvider.Immediate vertexConsumers, float skyAngle,
-                                        int moonPhase, float rainGradient, float starBrightness, CallbackInfo ci) {
+                                        int moonPhase, float rainGradient, float starBrightness, Fog fog, CallbackInfo ci) {
         if (SkyboxRenderer.hidesCelestialBodies()) ci.cancel();
     }
 

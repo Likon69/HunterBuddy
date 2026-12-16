@@ -4,6 +4,7 @@ import it.unimi.dsi.fastutil.objects.Object2DoubleLinkedOpenHashMap;
 import meteordevelopment.meteorclient.gui.renderer.GuiRenderer;
 import meteordevelopment.meteorclient.renderer.text.TextRenderer;
 import meteordevelopment.meteorclient.utils.render.color.Color;
+import net.minecraft.client.util.math.MatrixStack;
 
 public final class HbTypography implements TextRenderer {
     private static final String ELLIPSIS = "...";
@@ -141,9 +142,9 @@ public final class HbTypography implements TextRenderer {
     }
 
     @Override
-    public void end() {
+    public void end(MatrixStack matrices) {
         if (!building) throw new IllegalStateException("Theme text rendering is not active.");
-        if (fontStarted) font(false).end();
+        if (fontStarted) font(false).end(matrices);
         fontStarted = false;
         building = false;
     }

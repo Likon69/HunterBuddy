@@ -8,12 +8,13 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.joml.Matrix4f;
 
 @Mixin(CloudRenderer.class)
 public abstract class CloudRendererSkyboxMixin {
     @Inject(method = "renderClouds", at = @At("HEAD"), cancellable = true)
-    private void hb$hideClouds(int color, CloudRenderMode mode, float cloudHeight, Vec3d cameraPos,
-                               float cloudTicks, CallbackInfo ci) {
+    private void hb$hideClouds(int color, CloudRenderMode mode, float cloudHeight, Matrix4f positionMatrix,
+                               Matrix4f projectionMatrix, Vec3d cameraPos, float cloudTicks, CallbackInfo ci) {
         if (SkyboxRenderer.hidesClouds()) ci.cancel();
     }
 }

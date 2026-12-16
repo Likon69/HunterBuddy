@@ -12,8 +12,8 @@ public final class LoadedChunks {
 
     public static List<WorldChunk> read(WorldReader world) {
         ClientChunkManagerAccessor manager = (ClientChunkManagerAccessor) world.client().world.getChunkManager();
-        ClientChunkMapAccessor map = (ClientChunkMapAccessor) (Object) manager.meteor$getChunks();
-        AtomicReferenceArray<WorldChunk> array = map.meteor$getChunks();
+        ClientChunkMapAccessor map = (ClientChunkMapAccessor) (Object) manager.getChunks();
+        AtomicReferenceArray<WorldChunk> array = map.getChunks();
         List<WorldChunk> result = new ArrayList<>();
         for (int i = 0; i < array.length(); i++) {
             WorldChunk chunk = array.get(i);

@@ -15,7 +15,7 @@ public final class HunterMapUiScale {
     public record Metrics(int framebufferWidth, int framebufferHeight, int gameScale, double uiScale) {
         public static Metrics now() {
             Window window = MinecraftClient.getInstance().getWindow();
-            return new Metrics(window.getFramebufferWidth(), window.getFramebufferHeight(), window.getScaleFactor(), chosen());
+            return new Metrics(window.getFramebufferWidth(), window.getFramebufferHeight(), (int) window.getScaleFactor(), chosen());
         }
 
         public int width() { return (int) Math.ceil(framebufferWidth / uiScale); }

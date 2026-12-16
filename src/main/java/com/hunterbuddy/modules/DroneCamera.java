@@ -151,7 +151,7 @@ public class DroneCamera extends Module {
         }
 
         Vec3d focus = player.getLerpedPos(tickProgress).add(0.0, player.getHeight() * 0.5, 0.0);
-        Vec3d motion = new Vec3d(player.getX() - player.lastX, player.getY() - player.lastY, player.getZ() - player.lastZ);
+        Vec3d motion = new Vec3d(player.getX() - player.prevX, player.getY() - player.prevY, player.getZ() - player.prevZ);
         Set<DroneShot> allowed = EnumSet.noneOf(DroneShot.class);
         shotToggles.forEach((shot, toggle) -> {
             if (toggle.get()) allowed.add(shot);

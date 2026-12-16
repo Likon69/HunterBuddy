@@ -13,11 +13,11 @@ public final class DockMigration {
         result.putString("name", "hunterbuddy-menu");
         NbtList menu = new NbtList();
         NbtList log = new NbtList();
-        for (NbtElement element : legacy.getCompoundOrEmpty("settings").getListOrEmpty("groups")) {
+        for (NbtElement element : legacy.getCompound("settings").getList("groups", NbtElement.COMPOUND_TYPE)) {
             if (!(element instanceof NbtCompound group)) continue;
-            for (NbtElement value : group.getListOrEmpty("settings")) {
+            for (NbtElement value : group.getList("settings", NbtElement.COMPOUND_TYPE)) {
                 if (!(value instanceof NbtCompound setting)) continue;
-                String name = setting.getString("name", "");
+                String name = setting.getString("name");
                 if (name.equals("dock-x") || name.equals("dock-y") || name.equals("menu-key")) menu.add(setting.copy());
                 else if (name.equals("scale")) {
                     menu.add(setting.copy());
