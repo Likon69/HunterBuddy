@@ -88,7 +88,9 @@ public final class HunterMovement {
         boolean arrived = observed != null && observed.outcome() == Outcome.ARRIVED;
         boolean areaTransit = kind == HunterMoveKind.TRANSIT && session.area() != null;
         boolean reached = areaTransit
-            ? !session.outsideArea(session.dimension(), cellOf(goal)) && (withinFlightRange(goal) || completedNear(goal)) : arrived || arrival.reached(goal, kind);
+            ? !session.outsideArea(session.dimension(), cellOf(goal))
+                && (areaExitTarget(cellOf(goal)) ? loadedAround(cellOf(goal)) : withinFlightRange(goal) || completedNear(goal))
+            : arrived || arrival.reached(goal, kind);
         if (reached && !arrived && areaTransit) finishFlightPoint();
         if (reached && !arrived) observe(Outcome.ARRIVED);
         return reached;
@@ -267,8 +269,13 @@ public final class HunterMovement {
         return waypoint;
     }
 
+    private boolean loadedAround(long cell) {
+        HunterGrid grid = runtime.regions().grid();
+        return grid != null && !grid.touchesUnreceived(cell, neighbour -> !session.outsideArea(session.dimension(), neighbour));
+    }
+
     private boolean areaExitTarget(long cell) {
-        return session.area() != null && branch.frontierChosen() && cell == branch.frontier().target()
+        return session.area() != null && branch.frontierChosen()
             && HunterFrontier.isAreaExit(branch.frontier().id()) && !navigation.trailExclusions().forbidden(cell);
     }
 

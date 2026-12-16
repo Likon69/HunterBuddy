@@ -180,7 +180,8 @@ public final class HunterPilot {
 
     public void noteAreaExitReached(String id) {
         var registry = exitsRun.registry();
-        registry.byId(id).filter(HunterExit::open).ifPresent(registry::noteInspected);
+        registry.byId(id).filter(HunterExit::open).filter(exit -> exit.cells().stream().noneMatch(position::touchesUnreceived))
+            .ifPresent(registry::noteInspected);
         registry.closeReceived(session.dimension(), Set.of());
     }
 
