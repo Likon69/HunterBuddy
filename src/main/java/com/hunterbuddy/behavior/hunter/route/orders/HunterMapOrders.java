@@ -204,8 +204,8 @@ public final class HunterMapOrders {
         return queue == null ? null : queue.peek();
     }
 
-    public static boolean selectionPending(String server) { Order order = peekSelection(server); return order != null && order.kind() == Kind.FOLLOW_SELECTION; }
-    public static boolean crossSelectionPending(String server) { Order order = peekSelection(server); return order != null && order.kind() == Kind.CROSS_SELECTION; }
+    public static boolean selectionPending(String server) { Order order = peekSelection(server); return order != null && order.kind() == Kind.FOLLOW_SELECTION && !cancelQueued(server); }
+    public static boolean crossSelectionPending(String server) { Order order = peekSelection(server); return order != null && order.kind() == Kind.CROSS_SELECTION && !cancelQueued(server); }
     public static boolean crossingOrderPending(String server) { return crossingOrderPending(server, order -> true); }
 
     public static boolean portalCrossingPending(String server, HunterDimension here) {
