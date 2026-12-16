@@ -49,9 +49,11 @@ public final class FlightTerrain {
             && Block.isFaceFullSquare(world.state(floor).getCollisionShape(world.client().world, floor), Direction.UP);
     }
 
+    public static BlockPos floorBelow(Vec3d feet) { return BlockPos.ofFloored(feet.x, Math.nextDown(feet.y), feet.z); }
+
     public static boolean launch(Vec3d feet, WorldReader world) {
         if (feet == null || !world.available()) return false;
-        BlockPos floor = BlockPos.ofFloored(feet.x, Math.nextDown(feet.y), feet.z);
+        BlockPos floor = floorBelow(feet);
         BlockPos point = BlockPos.ofFloored(feet.x, feet.y, feet.z);
         if (!world.inBounds(floor) || !world.loaded(floor) || !world.inBounds(point) || !world.loaded(point)
             || world.state(floor).getCollisionShape(world.client().world, floor).isEmpty()
