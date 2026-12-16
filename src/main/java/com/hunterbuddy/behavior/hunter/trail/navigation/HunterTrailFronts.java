@@ -73,7 +73,7 @@ public final class HunterTrailFronts {
     }
 
     public boolean walkDue(long from) {
-        if (chunks.kind() == HunterTrailKind.BOTH || from == walkedFrom) return false;
+        if (chunks.kind() == HunterTrailKind.BOTH && session.area() == null || from == walkedFrom) return false;
         walkedFrom = from;
         return true;
     }

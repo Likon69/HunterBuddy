@@ -33,8 +33,10 @@ public final class HunterTrailExclusions {
 
     public boolean forbiddenWithoutArea(long cell) { return portal.test(cell) || highways.distance(dimension, cell) <= corridor; }
 
-    public boolean allowedStep(long from, long to) {
-        if (outsideArea(to) || portal.test(to)) return false;
+    public boolean allowedStep(long from, long to) { return !outsideArea(to) && allowedStepWithoutArea(from, to); }
+
+    public boolean allowedStepWithoutArea(long from, long to) {
+        if (portal.test(to)) return false;
         if (from == to) return true;
         double next = highways.distance(dimension, to);
         return next > corridor || next > highways.distance(dimension, from) + DISTANCE_EPSILON;
