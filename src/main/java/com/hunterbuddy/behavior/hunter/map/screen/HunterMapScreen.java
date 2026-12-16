@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.map.screen;
 
+import com.hunterbuddy.behavior.hunter.memory.regions.HunterMemoryStore;
 import com.hunterbuddy.behavior.hunter.route.line.HunterLineVisits;
 import com.hunterbuddy.behavior.hunter.map.scale.HunterMapFont;
 import com.hunterbuddy.HunterBuddyAddon;
@@ -65,6 +66,7 @@ import net.minecraft.util.Formatting;
 import org.lwjgl.glfw.GLFW;
 
 public final class HunterMapScreen extends HunterScaledScreen {
+    private static final java.util.Set<String> SAVED_AREAS_READ = new java.util.HashSet<>();
     private static final int LAVA_MENU_GAP = 4;
     private static final long BOT_REFUSAL_MS = 4000;
     private static final int STOP_WIDTH = 76;
@@ -121,9 +123,17 @@ public final class HunterMapScreen extends HunterScaledScreen {
         visible = new HunterMapVisible(server, () -> this.dimension, viewport, layers, selection, this::view);
         actions = new HunterMapActions(server, () -> this.dimension, selection, confirmations, visible, clearing::forgetOnly, targetSelection::clear);
         selection.restore(server, dimension);
+        showSavedArea(server);
         viewport.centerOnPlayer(dimension, HunterMapViewport.Cause.FOLLOW);
         cellPoints = new HunterMapCellPoints(viewport, rendering::grid, this::frame, server, () -> this.dimension, visits);
         looks = new HunterMapLook(viewport, rendering::grid, this::frame, this::botOnMap, () -> followBot = false);
+    }
+
+    private static void showSavedArea(String server) {
+        if (!SAVED_AREAS_READ.add(server)) return;
+        HunterMemoryStore.open(HunterBuddyAddon.LOG::info).loadPilotState(server).thenAcceptAsync(state -> {
+            if (state.area() != null && !HunterMapOrders.areaOrder(server) && !HunterMapOrders.areaCancelQueued(server)) HunterMapOrders.showArea(server, state.area());
+        }, MinecraftClient.getInstance());
     }
 
     public static void open() {

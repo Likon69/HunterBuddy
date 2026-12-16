@@ -145,7 +145,7 @@ public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
         outputs.mining().protectFromBaritone(List.of(Blocks.OBSIDIAN));
         HunterLeadWatch.resumed(route, context.ticks().tick());
         var sensors = context.ticks().sensors();
-        if (route.session().savedArea() != null && !HunterMapOrders.areaCancelQueued(runtime.world().server())
+        if (route.session().savedArea() != null && !HunterMapOrders.areaCancelQueued(runtime.world().server()) && !HunterMapOrders.areaQueued(runtime.world().server())
             && !route.sessionKeeper().resumeArea(route.session().savedArea(), HunterDimension.from(sensors.dimensionKey()), world.feet())) {
             if (!outputs.flight().claimed()) outputs.flight().claim(context.owner(), () -> outputs.flight().minimumRockets());
             return;
