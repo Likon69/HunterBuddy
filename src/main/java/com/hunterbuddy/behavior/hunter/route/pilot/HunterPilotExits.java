@@ -36,6 +36,7 @@ import com.hunterbuddy.behavior.hunter.trail.navigation.HunterKnownFollow;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterTrailFronts;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.LongPredicate;
 
 public final class HunterPilotExits {
     private final HunterRunState runState;
@@ -78,13 +79,24 @@ public final class HunterPilotExits {
 
     int exitsForgotten() { return exits.forgottenOldest(); }
 
-    void noteOtherEra(double heading) {
+    void noteSeenExits(double heading) {
         long here = HunterCell.key(navigation.x(), navigation.z());
         if (!navigation.fronts().walkDue(here)) return;
-        HunterFrontPath.Found found = HunterFrontPath.search(visibleTerrain().anyEra(), here, null, heading);
-        List<HunterFrontPath.Other> others = withPathEnd(found);
-        others.removeIf(other -> !navigation.trailChunks().excluded(position.grid(), session.dimension(), HunterCell.x(other.cell()), HunterCell.z(other.cell())));
-        forks.registerExcluded(session.dimension(), new HunterFrontPath.Found(found.outcome(), List.of(), found.tie(), others, found.census()));
+        HunterFrontPath.Found found = HunterFrontPath.search(visibleTerrain().seeing(), here, null, heading);
+        LongPredicate outside = cell -> session.outsideArea(session.dimension(), cell);
+        List<HunterFrontPath.Other> followed = withPathEnd(found);
+        followed.removeIf(other -> outside.test(other.cell()));
+        List<HunterFrontPath.Other> excluded = followed.stream().filter(other -> navigation.trailChunks()
+            .excluded(position.grid(), session.dimension(), HunterCell.x(other.cell()), HunterCell.z(other.cell()))).toList();
+        followed.removeAll(excluded);
+        followed.removeIf(other -> !other.crosses(outside));
+        forks.registerExcluded(session.dimension(), seen(found, excluded, outside));
+        if (!followed.isEmpty()) forks.register(session.dimension(), seen(found, followed, outside));
+    }
+
+    private static HunterFrontPath.Found seen(HunterFrontPath.Found found, List<HunterFrontPath.Other> others, LongPredicate outside) {
+        return new HunterFrontPath.Found(found.outcome(), List.of(), found.tie(), others.stream().map(other -> other.attachedInside(outside)).toList(),
+            found.census());
     }
 
     private static List<HunterFrontPath.Other> withPathEnd(HunterFrontPath.Found found) {
@@ -127,7 +139,7 @@ public final class HunterPilotExits {
     }
 
     private HunterFrontPath.Found visibleFront(HunterFrontTerrain terrain, double heading) {
-        noteOtherEra(heading);
+        noteSeenExits(heading);
         return HunterFrontPath.search(terrain, HunterCell.key(navigation.x(), navigation.z()), null, heading);
     }
 

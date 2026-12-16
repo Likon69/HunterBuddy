@@ -9,6 +9,7 @@ import it.unimi.dsi.fastutil.longs.Long2LongLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2LongMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.function.LongPredicate;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
@@ -18,7 +19,20 @@ public final class HunterFrontPath {
 
     public enum Outcome { FRONT, REACH, DEAD_END, CLOSED, LOST, RETURN }
 
-    public record Other(long cell, long attach, int depth, List<Long> fragment, List<Long> backbone, String origin) {}
+    public record Other(long cell, long attach, int depth, List<Long> fragment, List<Long> backbone, String origin) {
+        public boolean crosses(LongPredicate outside) {
+            return fragment.stream().anyMatch(outside::test) || backbone.stream().anyMatch(outside::test);
+        }
+
+        public Other attachedInside(LongPredicate outside) {
+            if (!outside.test(attach)) return this;
+            int first = 0;
+            while (outside.test(fragment.get(first))) first++;
+            List<Long> back = new ArrayList<>(fragment.subList(0, first + 1).reversed());
+            back.addAll(backbone.subList(1, backbone.size()));
+            return new Other(cell, fragment.get(first), depth, fragment.subList(first, fragment.size()), back, origin);
+        }
+    }
 
     public record Census(int view, int far, int edges, int visited) {}
 
