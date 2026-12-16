@@ -8,6 +8,7 @@ import com.hunterbuddy.behavior.core.result.Running;
 import com.hunterbuddy.behavior.core.result.Success;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterMoveKind;
+import com.hunterbuddy.behavior.hunter.flight.following.HunterPathBlockage;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterMovement;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterPathResult;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
@@ -21,6 +22,7 @@ import com.hunterbuddy.behavior.hunter.trail.navigation.HunterSegment;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterFrontier;
 
 public final class HunterTransitToFrontier extends Action {
+    private static final int OVERSHOOT_CHUNKS = 4;
     private final HunterRoute route;
     private final HunterMovement arrival;
     private boolean reached;
@@ -53,7 +55,14 @@ public final class HunterTransitToFrontier extends Action {
                 arrival.finishFlightPoint();
                 reached = true;
             }
-            if (!reached) {
+            if (!reached && areaExit) {
+                BlockPos past = route.navigation().point(pastTarget(route.branch().frontier()), ctx.sensors().feetY());
+                if (arrival.completedNear(past)) {
+                    HunterPathBlockage.forgetCompleted();
+                    return fail(FailureCode.TIMEOUT, "area exit not loaded after flying past it");
+                }
+                arrival.aim(past, ctx);
+            } else if (!reached) {
                 HunterPathResult<Long> waypoint = route.movement().travelWaypoint(route.branch().frontier().target(), "FRONTIER_PATH id=" + route.branch().frontier().id());
                 if (waypoint instanceof HunterPathResult.Pending<Long>) return new Running("waiting for the known-terrain frontier path");
                 route.movement().aim(waypoint.require(), ctx);
@@ -113,6 +122,16 @@ public final class HunterTransitToFrontier extends Action {
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
     }
+    private long pastTarget(HunterFrontier frontier) {
+        int x = HunterCell.x(frontier.target()), z = HunterCell.z(frontier.target());
+        for (int step = OVERSHOOT_CHUNKS; step > 0; step--) {
+            long cell = HunterCell.key(x + (int) Math.round(step * Math.cos(frontier.heading())),
+                z + (int) Math.round(step * Math.sin(frontier.heading())));
+            if (!route.navigation().trailExclusions().forbidden(cell)) return cell;
+        }
+        return frontier.target();
+    }
+
     private void chainNextExit(TickContext ctx) {
         HunterFrontier next = route.pilot().nextAreaExit(route);
         if (next == null) return;

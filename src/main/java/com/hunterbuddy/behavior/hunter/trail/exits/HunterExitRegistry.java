@@ -108,7 +108,7 @@ public final class HunterExitRegistry {
     }
 
     public HunterExit target(HunterExit exit, LongPredicate needsLoading) {
-        if (!mixed(exit)) return exit;
+        if (area.get() == null) return exit;
         HunterExit local = local(exit);
         List<Long> pending = local.cells().stream().filter(needsLoading::test).toList();
         if (pending.isEmpty() || pending.size() == local.cells().size()) return local;
