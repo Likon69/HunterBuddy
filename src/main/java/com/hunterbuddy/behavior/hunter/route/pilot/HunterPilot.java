@@ -181,6 +181,7 @@ public final class HunterPilot {
     public void noteAreaExitReached(String id) {
         var registry = exitsRun.registry();
         registry.byId(id).filter(HunterExit::open).ifPresent(registry::noteInspected);
+        registry.closeReceived(session.dimension(), Set.of());
     }
 
     public boolean noOpenExits(HunterDimension dimension) { return exitsRun.noOpenExits(dimension); }
