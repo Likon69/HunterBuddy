@@ -249,7 +249,8 @@ public final class HunterExitRegistry {
             if (!extra.isEmpty()) create(known.dimension(), new Candidate(observed.attach(), observed.entry(), observed.fragment(), observed.backbone(), extra, observed.origin(), observed.era()));
             return;
         }
-        HunterExit current = known.status() == HunterExit.Status.ENGAGED ? revisit(known) : known;
+        boolean extended = observed.cells().stream().anyMatch(cell -> !known.cells().contains(cell));
+        HunterExit current = known.status() == HunterExit.Status.ENGAGED && extended ? revisit(known) : known;
         HunterExit exit = current.era() == observed.era() ? current : current.withEra(null);
         if (exit != current) exits.put(exit.id(), exit);
         List<Long> merged = Stream.concat(exit.cells().stream(), observed.cells().stream()).distinct().filter(cell -> !explored.test(cell)).toList();
