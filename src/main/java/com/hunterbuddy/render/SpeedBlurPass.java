@@ -57,7 +57,7 @@ public final class SpeedBlurPass {
             return;
         }
 
-        Camera camera = mc.gameRenderer.getMainCamera();
+        Camera camera = mc.gameRenderer.mainCamera();
         long now = System.nanoTime();
         double dt = (now - lastFrameNanos) / 1.0e9;
         boolean first = lastFrameNanos == 0L || previousPosition == null;

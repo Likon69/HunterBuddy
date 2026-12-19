@@ -542,7 +542,7 @@ public class EntityView extends Module {
             return;
         }
 
-        Vec3 camera = mc.gameRenderer.getMainCamera().position();
+        Vec3 camera = mc.gameRenderer.mainCamera().position();
 
         // In front of the gate below, not behind it: naming what is on the floor
         // and outlining portals have nothing to do with wanting gear tags, and
@@ -669,7 +669,7 @@ public class EntityView extends Module {
         }
 
         float step = advanceAppearClock();
-        Vec3 camera = mc.gameRenderer.getMainCamera().position();
+        Vec3 camera = mc.gameRenderer.mainCamera().position();
 
         layoutCount = 0;
 

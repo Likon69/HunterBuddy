@@ -119,7 +119,7 @@ public abstract class ElytraWingTipCaptureMixin {
 
         // Entity rendering is camera-relative for float precision at large coordinates; adding the camera's
         // own world position back is what turns this into an absolute position FlightTrail can use directly.
-        Vec3 cameraPos = Minecraft.getInstance().gameRenderer.getMainCamera().position();
+        Vec3 cameraPos = Minecraft.getInstance().gameRenderer.mainCamera().position();
         Vec3 world = new Vec3(point.x() + cameraPos.x, point.y() + cameraPos.y, point.z() + cameraPos.z);
 
         matrices.popPose();

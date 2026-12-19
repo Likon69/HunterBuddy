@@ -800,7 +800,7 @@ public class Pitch40 extends Module {
          || event.packet instanceof net.minecraft.network.protocol.common.ClientboundDisconnectPacket
          || event.packet instanceof net.minecraft.network.protocol.game.ClientboundExplodePacket explosion && explosion.playerKnockback().isPresent()
          || event.packet instanceof net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket velocity
-            && velocity.getId() == player.getId()) {
+            && velocity.id() == player.getId()) {
          GlideClearHold.flushAheadOfTeleport();
          this.chestSwapBurstHand = null;
          this.chestSwapNextBurst = player.tickCount + (Integer)this.swapInterval.get();

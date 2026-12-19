@@ -392,7 +392,7 @@ public class ElytraBounce extends Module {
          this.routeKey = null;
          this.realGliding = false;
       } else if (event.packet instanceof net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket velocity
-         && this.mc.player != null && velocity.getId() == this.mc.player.getId()) {
+         && this.mc.player != null && velocity.id() == this.mc.player.getId()) {
          this.releaseHeldGlideState();
       } else if (event.packet instanceof net.minecraft.network.protocol.game.ClientboundExplodePacket explosion
          && explosion.playerKnockback().isPresent()) {

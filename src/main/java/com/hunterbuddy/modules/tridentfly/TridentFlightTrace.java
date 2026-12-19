@@ -7,7 +7,6 @@ import com.google.gson.JsonObject;
 import com.hunterbuddy.HunterBuddyAddon;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.packet.c2s.play.*;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
@@ -415,7 +414,7 @@ public final class TridentFlightTrace {
                 "moduleTickAtReceive", event.context.tick, "attemptAtReceive", event.context.attempt,
                 "evidence", "position_correction_packet_received", "cause", "unknown", "supportObservation", support.setback(packet)));
         } else if (mc.player != null && event.packet instanceof ClientboundSetEntityMotionPacket velocity
-            && velocity.getId() == mc.player.getId()) measurements.confound("server_velocity");
+            && velocity.id() == mc.player.getId()) measurements.confound("server_velocity");
     }
 
     private void sentObserved(Observation event) {

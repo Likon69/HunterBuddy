@@ -835,7 +835,7 @@ public class Shader extends Module {
             {x1, y2, z1}, {x1, y2, z2}, {x2, y2, z1}, {x2, y2, z2}
         };
 
-        Vec3 cam = mc.gameRenderer.getMainCamera().position();
+        Vec3 cam = mc.gameRenderer.mainCamera().position();
         double tanHalfFov = Math.tan(Math.toRadians(mc.options.fov().get() / 2.0));
         int screenHeight = mc.getWindow().getHeight();
 
