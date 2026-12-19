@@ -3,17 +3,12 @@ package com.hunterbuddy.modules.mixin.render;
 import com.hunterbuddy.modules.mixin.accessors.ElytraEntityModelAccessor;
 import com.hunterbuddy.util.WingTipTracker;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.object.equipment.ElytraModel;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.OutlineBufferSource;
-import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
-import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
@@ -47,7 +42,7 @@ public abstract class ElytraWingTipCaptureMixin {
     private static final double WING_TIP_RADIUS_SQ = 9.0;
 
     @Inject(
-        method = "renderModel(Lnet/minecraft/client/renderer/SubmitNodeStorage$ModelSubmit;Lnet/minecraft/client/renderer/rendertype/RenderType;Lcom/mojang/blaze3d/vertex/VertexConsumer;Lnet/minecraft/client/renderer/OutlineBufferSource;Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;)V",
+        method = "prepareModel(Lnet/minecraft/client/renderer/feature/ModelFeatureRenderer$Submit;)V",
         // Not HEAD: at HEAD, model2.setAngles(model.state()) has not run yet, so the shared wing ModelParts
         // still hold whatever pose the previous setAngles+render call (last frame's, or another elytra-
         // wearing entity queued earlier this same frame) left in them. Landing right after this exact call,
@@ -60,8 +55,7 @@ public abstract class ElytraWingTipCaptureMixin {
         )
     )
     private <S> void hb$captureWingTips(
-        SubmitNodeStorage.ModelSubmit<S> command, RenderType renderLayer, VertexConsumer vertexConsumer,
-        OutlineBufferSource outlineVertexConsumers, MultiBufferSource.BufferSource crumblingOverlayVertexConsumers, CallbackInfo ci
+        ModelFeatureRenderer.Submit<S> command, CallbackInfo ci
     ) {
         if (!(command.model() instanceof ElytraModel elytraModel)) return;
 
