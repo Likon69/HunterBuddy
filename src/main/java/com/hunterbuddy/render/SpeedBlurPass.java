@@ -197,7 +197,7 @@ public final class SpeedBlurPass {
 
     private static void ensureScene(int width, int height) {
         if (scene == null) {
-            scene = new TextureTarget("HunterBuddy Speed Blur Scene", width, height, false);
+            scene = new TextureTarget("HunterBuddy Speed Blur Scene", width, height, false, com.mojang.blaze3d.GpuFormat.RGBA8_UNORM);
         } else if (scene.width != width || scene.height != height) {
             scene.resize(width, height);
         }

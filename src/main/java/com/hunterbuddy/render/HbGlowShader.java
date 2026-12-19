@@ -157,8 +157,8 @@ public final class HbGlowShader {
         if (capture == null) {
             // Depth is needed so the hand's outline geometry has a depth
             // attachment to render against; the blur scratch never does.
-            capture = new TextureTarget("HunterBuddy Glow Capture", width, height, true);
-            scratch = new TextureTarget("HunterBuddy Glow Blur", width, height, false);
+            capture = new TextureTarget("HunterBuddy Glow Capture", width, height, true, com.mojang.blaze3d.GpuFormat.RGBA8_UNORM);
+            scratch = new TextureTarget("HunterBuddy Glow Blur", width, height, false, com.mojang.blaze3d.GpuFormat.RGBA8_UNORM);
             return;
         }
 

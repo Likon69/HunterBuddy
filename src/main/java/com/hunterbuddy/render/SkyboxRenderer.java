@@ -86,7 +86,7 @@ public final class SkyboxRenderer {
         int width = Math.max(1, (main.width + divisor - 1) / divisor);
         int height = Math.max(1, (main.height + divisor - 1) / divisor);
         if (skyTarget == null) {
-            skyTarget = new TextureTarget("HunterBuddy - Space Sky", width, height, false);
+            skyTarget = new TextureTarget("HunterBuddy - Space Sky", width, height, false, com.mojang.blaze3d.GpuFormat.RGBA8_UNORM);
         } else if (skyTarget.width != width || skyTarget.height != height) {
             skyTarget.resize(width, height);
         }
