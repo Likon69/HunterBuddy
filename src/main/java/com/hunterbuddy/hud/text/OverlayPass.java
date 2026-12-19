@@ -13,7 +13,7 @@ public final class OverlayPass {
         context.nextStratum();
         Renderer2D.COLOR.begin();
         VanillaTextRenderer.INSTANCE.scaleIndividually = true;
-        VanillaTextRenderer.INSTANCE.begin();
+        VanillaTextRenderer.INSTANCE.begin(context);
         HudText.overlay(true);
     }
 

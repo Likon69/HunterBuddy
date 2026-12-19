@@ -4,6 +4,7 @@ import it.unimi.dsi.fastutil.objects.Object2DoubleLinkedOpenHashMap;
 import meteordevelopment.meteorclient.gui.renderer.GuiRenderer;
 import meteordevelopment.meteorclient.renderer.text.TextRenderer;
 import meteordevelopment.meteorclient.utils.render.color.Color;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 public final class HbTypography implements TextRenderer {
     private static final String ELLIPSIS = "...";
@@ -20,6 +21,7 @@ public final class HbTypography implements TextRenderer {
     private String requested;
     private double alpha = 1;
     private double nativeScale;
+    private GuiGraphicsExtractor graphics;
     private boolean building;
     private boolean fontStarted;
 
@@ -99,9 +101,10 @@ public final class HbTypography implements TextRenderer {
     }
 
     @Override
-    public void begin(double scale, boolean scaleOnly, boolean big) {
+    public void begin(GuiGraphicsExtractor graphics, double scale, boolean scaleOnly, boolean big) {
         if (building) throw new IllegalStateException("Theme text rendering is already active.");
         nativeScale = scale;
+        this.graphics = graphics;
         building = true;
         fontStarted = false;
     }
@@ -122,16 +125,14 @@ public final class HbTypography implements TextRenderer {
     @Override
     public double render(String text, double x, double y, Color color, boolean shadow) {
         if (text.isEmpty()) return x;
-        boolean standalone = !building;
-        if (standalone) begin(1, false, false);
+        if (!building) throw new IllegalStateException("Theme text rendering is not active.");
         TextRenderer font = font(false);
         if (!fontStarted) {
-            font.begin(nativeScale * theme.textSize(11) / regularHeight);
+            font.begin(graphics, nativeScale * theme.textSize(11) / regularHeight);
             fontStarted = true;
         }
         font.setAlpha(alpha);
         double result = font.render(text, x, y, color, shadow);
-        if (standalone) end();
         return result;
     }
 
@@ -143,6 +144,7 @@ public final class HbTypography implements TextRenderer {
     @Override
     public void end() {
         if (!building) throw new IllegalStateException("Theme text rendering is not active.");
+        graphics = null;
         if (fontStarted) font(false).end();
         fontStarted = false;
         building = false;

@@ -52,7 +52,7 @@ public class HbItem extends WItem {
                 clip.exclude(Math.floor(window.x), Math.floor(window.y), Math.ceil(window.width), Math.ceil(height));
             }
         }
-        var context = ((GuiRendererScissorAccessor) renderer).hunterbuddy$getDrawContext();
+        var context = ((GuiRendererScissorAccessor) renderer).hunterbuddy$getGraphics();
         for (int i = 0; i < clip.size(); i++) {
             context.enableScissor((int) Math.ceil(clip.edge(i, 0)), (int) Math.ceil(clip.edge(i, 1)),
                 (int) Math.floor(clip.edge(i, 2)), (int) Math.floor(clip.edge(i, 3)));

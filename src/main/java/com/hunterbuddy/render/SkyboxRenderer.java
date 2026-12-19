@@ -59,9 +59,9 @@ public final class SkyboxRenderer {
                 .fullscreen()
                 .uniform("SkyData", sky)
                 .end();
-            if (target != mc.getMainRenderTarget()) {
+            if (target != mc.gameRenderer.mainRenderTarget()) {
                 MeshRenderer.begin()
-                    .attachments(mc.getMainRenderTarget())
+                    .attachments(mc.gameRenderer.mainRenderTarget())
                     .pipeline(HbRenderPipelines.SKYBOX_UPSCALE)
                     .fullscreen()
                     .sampler("SkyTexture", target.getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR))
@@ -76,7 +76,7 @@ public final class SkyboxRenderer {
     }
 
     private static RenderTarget target(SkyboxStyle style) {
-        RenderTarget main = mc.getMainRenderTarget();
+        RenderTarget main = mc.gameRenderer.mainRenderTarget();
         int divisor = switch (style) {
             case BLACK_HOLE -> 2;
             default -> 1;

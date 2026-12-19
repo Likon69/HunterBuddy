@@ -156,7 +156,7 @@ public final class ChatDock {
         double gui = window.getGuiScale();
         double cs = MeteorClient.mc.options.chatScale().get();
         double right = (ChatComponent.getWidth(MeteorClient.mc.options.chatWidth().get()) + 8 * cs) * gui;
-        double top = (window.getGuiScaledHeight() - 40) * gui - MeteorClient.mc.gui.getChat().getLinesPerPage()
+        double top = (window.getGuiScaledHeight() - 40) * gui - MeteorClient.mc.gui.hud.getChat().getLinesPerPage()
             * (int) (9 * (MeteorClient.mc.options.chatLineSpacing().get() + 1)) * cs * gui;
         HudRenderer renderer = HudRenderer.INSTANCE;
         OverlayPass.begin(context);

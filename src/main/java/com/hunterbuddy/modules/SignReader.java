@@ -26,6 +26,7 @@ import meteordevelopment.meteorclient.utils.render.NametagUtils;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 import meteordevelopment.orbit.EventHandler;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -301,16 +302,16 @@ public class SignReader extends Module {
         if (!bunches.isEmpty()) {
             Set<SignInfo> done = new HashSet<>();
             Set<BlockPos> liveKeys = new HashSet<>();
-            for (Bunch b : bunches) drawBunch(b, done, liveKeys);
+            for (Bunch b : bunches) drawBunch(event.graphics, b, done, liveKeys);
             rotors.keySet().retainAll(liveKeys);
             for (SignInfo s : signs) {
-                if (s.onScreen && !done.contains(s)) drawSign(s, s.sx, s.sy);
+                if (s.onScreen && !done.contains(s)) drawSign(event.graphics, s, s.sx, s.sy);
             }
         } else if (bunchOn.get() && bunchStyle.get() == ClusterMode.Cycle && !signs.isEmpty()) {
-            drawGlobalRotation();
+            drawGlobalRotation(event.graphics);
         } else {
             for (SignInfo s : signs) {
-                if (s.onScreen) drawSign(s, s.sx, s.sy);
+                if (s.onScreen) drawSign(event.graphics, s, s.sx, s.sy);
             }
         }
     }
@@ -416,7 +417,7 @@ public class SignReader extends Module {
         }
     }
 
-    private void drawBunch(Bunch b, Set<SignInfo> done, Set<BlockPos> liveKeys) {
+    private void drawBunch(GuiGraphicsExtractor graphics, Bunch b, Set<SignInfo> done, Set<BlockPos> liveKeys) {
         double cx = b.cx();
         double cy = b.cy();
         int total = b.members.size();
@@ -427,11 +428,11 @@ public class SignReader extends Module {
                 double y = cy;
                 for (int i = 0; i < shown; i++) {
                     SignInfo s = b.members.get(i);
-                    drawSign(s, cx, y);
+                    drawSign(graphics, s, cx, y);
                     done.add(s);
-                    y += heightOf(s) + stackGap.get();
+                    y += heightOf(graphics, s) + stackGap.get();
                 }
-                if (total > shown && tallyOn.get()) drawLabel("+" + (total - shown) + " more", cx, y, 0.8, tally);
+                if (total > shown && tallyOn.get()) drawLabel(graphics, "+" + (total - shown) + " more", cx, y, 0.8, tally);
             }
             case Cycle -> {
                 liveKeys.add(b.lead.block);
@@ -442,29 +443,29 @@ public class SignReader extends Module {
                 });
                 advance(r, total);
                 SignInfo cur = b.members.get(r.index);
-                drawSign(cur, cx, cy);
+                drawSign(graphics, cur, cx, cy);
                 done.addAll(b.members);
-                if (tallyOn.get()) drawLabel("[" + (r.index + 1) + "/" + total + "]", cx, cy + heightOf(cur) / 2 + 15, 0.7, tally);
+                if (tallyOn.get()) drawLabel(graphics, "[" + (r.index + 1) + "/" + total + "]", cx, cy + heightOf(graphics, cur) / 2 + 15, 0.7, tally);
             }
             case Count -> {
-                drawSign(b.lead, cx, cy);
+                drawSign(graphics, b.lead, cx, cy);
                 done.addAll(b.members);
-                drawLabel("(" + total + " signs)", cx, cy + heightOf(b.lead) / 2 + 10, 0.8, tally);
+                drawLabel(graphics, "(" + total + " signs)", cx, cy + heightOf(graphics, b.lead) / 2 + 10, 0.8, tally);
             }
             case Smart -> {
                 int n = Math.min(total, bunchShown.get());
                 if (n == 1) {
-                    drawSign(b.members.get(0), cx, cy);
+                    drawSign(graphics, b.members.get(0), cx, cy);
                     done.add(b.members.get(0));
                 } else {
                     double radius = 30 + 5 * n;
                     for (int i = 0; i < n; i++) {
                         double angle = i * 2 * Math.PI / n - Math.PI / 2;
                         SignInfo s = b.members.get(i);
-                        drawSign(s, cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius);
+                        drawSign(graphics, s, cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius);
                         done.add(s);
                     }
-                    if (tallyOn.get() && total > n) drawLabel("+" + (total - n), cx, cy, 0.9, tally);
+                    if (tallyOn.get() && total > n) drawLabel(graphics, "+" + (total - n), cx, cy, 0.9, tally);
                 }
             }
         }
@@ -479,7 +480,7 @@ public class SignReader extends Module {
         }
     }
 
-    private void drawGlobalRotation() {
+    private void drawGlobalRotation(GuiGraphicsExtractor graphics) {
         long now = System.currentTimeMillis();
         int size = signs.size();
         if (globalRotor.stamp == 0) {
@@ -491,9 +492,9 @@ public class SignReader extends Module {
         if (globalRotor.index >= size) globalRotor.index = 0;
         SignInfo cur = signs.get(globalRotor.index);
         if (!cur.onScreen) return;
-        drawSign(cur, cur.sx, cur.sy);
+        drawSign(graphics, cur, cur.sx, cur.sy);
         if (tallyOn.get() && size > 1) {
-            drawLabel("[" + (globalRotor.index + 1) + "/" + size + "]", cur.sx, cur.sy + heightOf(cur) / 2 + 15, 0.7, tallyTint.get());
+            drawLabel(graphics, "[" + (globalRotor.index + 1) + "/" + size + "]", cur.sx, cur.sy + heightOf(graphics, cur) / 2 + 15, 0.7, tallyTint.get());
         }
     }
 
@@ -501,38 +502,38 @@ public class SignReader extends Module {
         return stackLines.get() && !s.rows.isEmpty();
     }
 
-    private double lineHeight(double scale) {
-        font.begin(scale, false, true);
+    private double lineHeight(GuiGraphicsExtractor graphics, double scale) {
+        font.begin(graphics, scale, false, true);
         double h = font.getHeight();
         font.end();
         return h;
     }
 
-    private double textWidth(String text, double scale) {
-        font.begin(scale, false, true);
+    private double textWidth(GuiGraphicsExtractor graphics, String text, double scale) {
+        font.begin(graphics, scale, false, true);
         double w = font.getWidth(text);
         font.end();
         return w;
     }
 
-    private double heightOf(SignInfo s) {
-        double lh = lineHeight(1);
+    private double heightOf(GuiGraphicsExtractor graphics, SignInfo s) {
+        double lh = lineHeight(graphics, 1);
         if (multiline(s)) return s.rows.size() * lh + 2 * PAD;
         return lh + 2 * PAD;
     }
 
-    private void drawSign(SignInfo s, double x, double y) {
+    private void drawSign(GuiGraphicsExtractor graphics, SignInfo s, double x, double y) {
         Color tint = textTint.get();
         if (multiline(s)) {
-            double lh = lineHeight(1);
+            double lh = lineHeight(graphics, 1);
             double widest = 0;
-            for (String row : s.rows) widest = Math.max(widest, textWidth(row, 1));
+            for (String row : s.rows) widest = Math.max(widest, textWidth(graphics, row, 1));
             double boxW = widest + 2 * PAD;
             double boxH = s.rows.size() * lh + 2 * PAD;
             double left = x - boxW / 2;
             double top = y - boxH / 2;
             fillBox(left, top, boxW, boxH, tint);
-            font.begin(1, false, true);
+            font.begin(graphics, 1, false, true);
             double ty = top + PAD;
             for (String row : s.rows) {
                 if (row.isEmpty()) continue;
@@ -541,17 +542,17 @@ public class SignReader extends Module {
             }
             font.end();
         } else if (!s.flat.isEmpty()) {
-            drawLabel(s.flat, x, y, 1, tint);
+            drawLabel(graphics, s.flat, x, y, 1, tint);
         }
     }
 
-    private void drawLabel(String text, double x, double y, double scale, Color color) {
-        double w = textWidth(text, scale) + 2 * PAD;
-        double h = lineHeight(scale) + 2 * PAD;
+    private void drawLabel(GuiGraphicsExtractor graphics, String text, double x, double y, double scale, Color color) {
+        double w = textWidth(graphics, text, scale) + 2 * PAD;
+        double h = lineHeight(graphics, scale) + 2 * PAD;
         double left = x - w / 2;
         double top = y - h / 2;
         fillBox(left, top, w, h, color);
-        font.begin(scale, false, true);
+        font.begin(graphics, scale, false, true);
         font.render(text, left + PAD, top + PAD, color);
         font.end();
     }

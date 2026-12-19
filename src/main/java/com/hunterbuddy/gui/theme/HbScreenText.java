@@ -2,6 +2,7 @@ package com.hunterbuddy.gui.theme;
 
 import meteordevelopment.meteorclient.renderer.text.TextRenderer;
 import meteordevelopment.meteorclient.utils.render.color.Color;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 final class HbScreenText implements TextRenderer {
     private final HbTypography typography;
@@ -9,6 +10,7 @@ final class HbScreenText implements TextRenderer {
     private final Color readable = new Color();
     private double alpha = 1;
     private double scale = 1;
+    private GuiGraphicsExtractor graphics;
     private boolean building;
     private boolean started;
 
@@ -27,9 +29,10 @@ final class HbScreenText implements TextRenderer {
     }
 
     @Override
-    public void begin(double scale, boolean scaleOnly, boolean big) {
+    public void begin(GuiGraphicsExtractor graphics, double scale, boolean scaleOnly, boolean big) {
         if (building) throw new IllegalStateException("Theme text rendering is already active.");
         this.scale = scale;
+        this.graphics = graphics;
         building = true;
         started = false;
     }
@@ -50,16 +53,14 @@ final class HbScreenText implements TextRenderer {
     @Override
     public double render(String text, double x, double y, Color color, boolean shadow) {
         if (text.isEmpty()) return x;
-        boolean standalone = !building;
-        if (standalone) begin(1, false, false);
+        if (!building) throw new IllegalStateException("Theme text rendering is not active.");
         TextRenderer font = typography.font(false);
         if (!started) {
-            font.begin(scale * ratio());
+            font.begin(graphics, scale * ratio());
             started = true;
         }
         font.setAlpha(alpha);
         double result = font.render(text, x, y, HbDraw.textColor(readable, color), shadow);
-        if (standalone) end();
         return result;
     }
 
@@ -71,6 +72,7 @@ final class HbScreenText implements TextRenderer {
     @Override
     public void end() {
         if (!building) throw new IllegalStateException("Theme text rendering is not active.");
+        graphics = null;
         if (started) typography.font(false).end();
         started = false;
         building = false;

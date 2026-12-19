@@ -229,8 +229,8 @@ public class SignHistory extends Module {
         if (watch == null || mc.player == null || !showOriginalText.get()) return;
 
         String dimension = StashDimensions.current();
-        if (showDestroyed.get()) ghostRenderer.labels(watch.destroyed(dimension), mc.player.getEyePosition(), range.get(), textColor.get());
-        if (showChanged.get()) ghostRenderer.labels(watch.modified(dimension), mc.player.getEyePosition(), range.get(), textColor.get());
+        if (showDestroyed.get()) ghostRenderer.labels(event.graphics, watch.destroyed(dimension), mc.player.getEyePosition(), range.get(), textColor.get());
+        if (showChanged.get()) ghostRenderer.labels(event.graphics, watch.modified(dimension), mc.player.getEyePosition(), range.get(), textColor.get());
     }
 
     private void followWorld() {

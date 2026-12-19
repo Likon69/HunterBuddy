@@ -5,6 +5,7 @@ import meteordevelopment.meteorclient.gui.renderer.GuiRenderer;
 import meteordevelopment.meteorclient.gui.renderer.Scissor;
 import meteordevelopment.meteorclient.renderer.text.TextRenderer;
 import meteordevelopment.meteorclient.utils.render.color.Color;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
@@ -21,13 +22,15 @@ final class HbTextBatches {
 
     void add(GuiRenderer renderer, String text, double x, double y, double size, Color color, boolean strong, double alpha) {
         if (text.isEmpty()) return;
-        Scissor scissor = ((GuiRendererScissorAccessor) (Object) renderer).hunterbuddy$getScissorStack().top();
+        var accessor = (GuiRendererScissorAccessor) (Object) renderer;
+        Scissor scissor = accessor.hunterbuddy$getScissorStack().top();
         Zone zone = zones.get(scissor);
         if (zone == null) {
             zone = new Zone();
             zones.put(scissor, zone);
         }
         if (!zone.scheduled) {
+            zone.graphics = accessor.hunterbuddy$getGraphics();
             renderer.post(zone);
             zone.scheduled = true;
         }
@@ -39,6 +42,7 @@ final class HbTextBatches {
         private final ArrayList<Group> groups = new ArrayList<>();
         private int used;
         private boolean scheduled;
+        private GuiGraphicsExtractor graphics;
 
         void add(String text, double x, double y, double size, Color color, boolean strong, double alpha) {
             if (used == pool.size()) pool.add(new Operation());
@@ -72,7 +76,7 @@ final class HbTextBatches {
                 Group group = groups.get(i);
                 if (group.first == null) continue;
                 TextRenderer font = typography.font(group.strong);
-                font.begin(theme.hbScale(group.size / typography.baseHeight(group.strong)));
+                font.begin(graphics, theme.hbScale(group.size / typography.baseHeight(group.strong)));
                 Operation operation = group.first;
                 while (operation != null) {
                     font.setAlpha(operation.alpha);
@@ -85,6 +89,7 @@ final class HbTextBatches {
                 group.last = null;
             }
             used = 0;
+            graphics = null;
             scheduled = false;
         }
     }

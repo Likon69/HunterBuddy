@@ -93,7 +93,7 @@ public final class HudBackgroundBlur implements AutoCloseable {
         if (!prepared) prepare();
         if (!available) return;
         flush();
-        RenderTarget main = MeteorClient.mc.getMainRenderTarget();
+        RenderTarget main = MeteorClient.mc.gameRenderer.mainRenderTarget();
         float sx = (float) main.width / Utils.getWindowWidth();
         float sy = (float) main.height / Utils.getWindowHeight();
         mask.x = (float) x * sx;
@@ -137,7 +137,7 @@ public final class HudBackgroundBlur implements AutoCloseable {
         prepared = true;
         compile();
         if (!available) return;
-        RenderTarget main = MeteorClient.mc.getMainRenderTarget();
+        RenderTarget main = MeteorClient.mc.gameRenderer.mainRenderTarget();
         if (main.width < 4 || main.height < 4) {
             available = false;
             compiled = -1;

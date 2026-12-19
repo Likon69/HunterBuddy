@@ -173,7 +173,7 @@ public final class SpeedBlurPass {
     }
 
     private static void draw(SpeedBlurUniforms.BlurData data) {
-        RenderTarget main = mc.getMainRenderTarget();
+        RenderTarget main = mc.gameRenderer.mainRenderTarget();
         ensureScene(main.width, main.height);
 
         int width = Math.min(main.width, scene.width);

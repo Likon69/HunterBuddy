@@ -33,6 +33,7 @@ import meteordevelopment.meteorclient.utils.render.RenderUtils;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 import meteordevelopment.orbit.EventHandler;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Entity;
@@ -853,7 +854,7 @@ public class EntityView extends Module {
 
             NametagUtils.begin(pos, event.graphics);
 
-            text.begin(1.0, false, true);
+            text.begin(event.graphics, 1.0, false, true);
             double width = text.getWidth(label);
             double height = text.getHeight();
             text.end();
@@ -865,7 +866,7 @@ public class EntityView extends Module {
                 Renderer2D.COLOR.render();
             }
 
-            text.begin(1.0, false, true);
+            text.begin(event.graphics, 1.0, false, true);
             text.render(label, -width / 2.0, -height, itemColor.get(), shadow);
             text.end();
 
@@ -1021,7 +1022,7 @@ public class EntityView extends Module {
 
                 if (!stack.isEmpty()) {
                     double iconX = tx + (layout.cellWidths[i] - layout.iconSize) / 2.0;
-                    drawDurability(text, stack, iconX, iconTop, alpha, shadow);
+                    drawDurability(event.graphics, text, stack, iconX, iconTop, alpha, shadow);
                 }
 
                 tx += layout.cellWidths[i] + layout.spacing;
@@ -1055,7 +1056,7 @@ public class EntityView extends Module {
         NametagUtils.end(event.graphics);
     }
 
-    private void drawDurability(TextRenderer text, ItemStack stack, double x, double y, float alpha, boolean shadow) {
+    private void drawDurability(GuiGraphicsExtractor graphics, TextRenderer text, ItemStack stack, double x, double y, float alpha, boolean shadow) {
         if (durability.get() == Durability.None || !stack.isDamageableItem()) return;
 
         int max = stack.getMaxDamage();
@@ -1069,7 +1070,7 @@ public class EntityView extends Module {
         };
 
         Color base = new Color(stack.getBarColor()).a(255);
-        text.begin(0.75 * iconScale.get(), false, true);
+        text.begin(graphics, 0.75 * iconScale.get(), false, true);
         text.render(label, x, y, fade(base, alpha), shadow);
         text.end();
     }

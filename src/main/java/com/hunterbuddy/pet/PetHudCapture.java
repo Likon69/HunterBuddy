@@ -18,7 +18,7 @@ public final class PetHudCapture {
     public static void begin() {
         PetSurfaces surfaces = PetSurfaces.INSTANCE;
         surfaces.begin(MeteorClient.mc.getWindow().getWidth(), MeteorClient.mc.getWindow().getHeight());
-        capturing = surfaces.enabled && !MeteorClient.mc.options.hideGui;
+        capturing = surfaces.enabled && !MeteorClient.mc.gameRenderer.gameRenderState().guiRenderState.isHudHidden;
     }
 
     public static void texture(GuiGraphicsExtractor context, Identifier texture, int x, int y, int width, int height) {
@@ -45,7 +45,7 @@ public final class PetHudCapture {
     public static void finish() {
         capturing = false;
         PetSurfaces surfaces = PetSurfaces.INSTANCE;
-        if (!surfaces.enabled || !surfaces.meteor || MeteorClient.mc.options.hideGui || MeteorClient.mc.debugEntries.isOverlayVisible()) return;
+        if (!surfaces.enabled || !surfaces.meteor || MeteorClient.mc.gameRenderer.gameRenderState().guiRenderState.isHudHidden || MeteorClient.mc.debugEntries.isOverlayVisible()) return;
         Hud hud = Hud.get();
         if (hud == null || !hud.active || ((PetHudAccess) hud).hunterbuddy$shouldHideHud()) return;
         List<HudElement> elements = ((PetHudAccess) hud).hunterbuddy$elements();

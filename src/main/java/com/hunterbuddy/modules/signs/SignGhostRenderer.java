@@ -6,6 +6,7 @@ import meteordevelopment.meteorclient.renderer.ShapeMode;
 import meteordevelopment.meteorclient.renderer.text.TextRenderer;
 import meteordevelopment.meteorclient.utils.render.NametagUtils;
 import meteordevelopment.meteorclient.utils.render.color.Color;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3d;
 
@@ -18,10 +19,10 @@ public final class SignGhostRenderer {
         }
     }
 
-    public void labels(List<SignRecord> ghosts, Vec3 viewer, double range, Color color) {
+    public void labels(GuiGraphicsExtractor graphics, List<SignRecord> ghosts, Vec3 viewer, double range, Color color) {
         TextRenderer font = TextRenderer.get();
         Vector3d point = new Vector3d();
-        font.begin(1, false, true);
+        font.begin(graphics, 1, false, true);
         for (SignRecord ghost : ghosts) {
             SignKey key = ghost.key();
             if (!inRange(key, viewer, range)) continue;

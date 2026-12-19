@@ -93,7 +93,7 @@ final class HunterMinimapText implements Runnable, HunterAtlasMeteor.Text {
     private double height(double scale) {
         TextRenderer font = TextRenderer.get();
         if (font instanceof VanillaTextRenderer) return Minecraft.getInstance().font.lineHeight * scale;
-        font.begin(scale / VANILLA_FACTOR, true, false);
+        font.begin(HudRenderer.INSTANCE.graphics, scale / VANILLA_FACTOR, true, false);
         try {
             return font.getHeight();
         } finally {
@@ -104,7 +104,7 @@ final class HunterMinimapText implements Runnable, HunterAtlasMeteor.Text {
     private double measure(String text, double scale) {
         TextRenderer font = TextRenderer.get();
         if (font instanceof VanillaTextRenderer) return Minecraft.getInstance().font.width(text) * scale;
-        font.begin(scale / VANILLA_FACTOR, true, false);
+        font.begin(HudRenderer.INSTANCE.graphics, scale / VANILLA_FACTOR, true, false);
         try {
             return font.getWidth(text);
         } finally {
@@ -131,7 +131,7 @@ final class HunterMinimapText implements Runnable, HunterAtlasMeteor.Text {
     private void drawVanilla(VanillaTextRenderer renderer) {
         boolean previous = renderer.scaleIndividually;
         renderer.scaleIndividually = true;
-        renderer.begin();
+        renderer.begin(HudRenderer.INSTANCE.graphics);
         try {
             labels(label -> drawGrid(renderer, label));
         } finally {
@@ -154,7 +154,7 @@ final class HunterMinimapText implements Runnable, HunterAtlasMeteor.Text {
         Map<Double, List<Label>> bySize = new LinkedHashMap<>();
         labels(label -> bySize.computeIfAbsent(label.scale(), ignored -> new ArrayList<>()).add(label));
         bySize.forEach((scale, group) -> {
-            font.begin(scale / VANILLA_FACTOR);
+            font.begin(HudRenderer.INSTANCE.graphics, scale / VANILLA_FACTOR);
             try {
                 for (Label label : group) font.render(label.text(), label.x(), label.y(), color(label.color()), false);
             } finally {

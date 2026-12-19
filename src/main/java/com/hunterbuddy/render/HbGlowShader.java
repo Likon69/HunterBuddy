@@ -140,7 +140,7 @@ public final class HbGlowShader {
 
         // Pass 2 — distance-field outline, glow and fill onto the main framebuffer.
         MeshRenderer.begin()
-            .attachments(mc.getMainRenderTarget())
+            .attachments(mc.gameRenderer.mainRenderTarget())
             .pipeline(HbRenderPipelines.GLOW_COMPOSITE)
             .fullscreen()
             .uniform("PostData", GlowUniforms.post(width, height, time))
